@@ -121,6 +121,8 @@ erDiagram
 
 ### 4.1 `tblClearingCalendar` — lịch chốt kỳ (AC-FULL)
 
+> **Mục đích:** Bảng này quy định "lịch" cho từng kỳ bù trừ (theo ngày hoặc theo tháng) — kỳ nào bắt đầu/kết thúc khi nào, và các mốc thời gian khóa dữ liệu (`SoftLockAt`, `HardLockAt`) để sau đó không ai được sửa dữ liệu chuyến đi/vé của kỳ đó nữa. Nó phục vụ bước đầu tiên của quy trình: "chốt dữ liệu" trước khi tính phân bổ doanh thu, đảm bảo số liệu đầu vào ổn định và có thể kiểm toán lại. Hệ thống (job tự động) tạo và cập nhật trạng thái các dòng này theo lịch vận hành; nhân viên trung tâm bù trừ (`CLEARING_OPERATOR`) chỉ tham chiếu để biết kỳ nào đang mở, đang khóa mềm hay đã đóng.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | ClearingCalendarId | int | NN | PK | |
@@ -132,6 +134,8 @@ erDiagram
 `UX (PeriodType, PeriodStart)`.
 
 ### 4.2 `tblDeductionRule` — khấu trừ trước khi chia **[Q4]** (AC-FULL)
+
+> **Mục đích:** Bảng này lưu danh mục các khoản phải trừ ra khỏi doanh thu trước khi chia tiền cho nhà vận hành, ví dụ phí bảo hiểm hành khách hay phí trung gian thanh toán, cùng cách tính (phần trăm, cố định theo vé, hay số tiền cố định) và thời gian áp dụng. Nó phục vụ bước "khấu trừ" trong quy trình bù trừ: khi gom sao kê (`tblOperatorStatement`), hệ thống tra các quy tắc đang hiệu lực để trừ đúng, đủ trước khi ra số tiền thực trả. Bộ phận tài chính/pháp chế là người cấu hình (thường gắn với văn bản pháp lý — `LegalDocumentId`), còn hệ thống tính toán bù trừ sẽ tự động áp dụng khi chạy kỳ.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -146,6 +150,8 @@ erDiagram
 | Status | varchar(10) | NN | | |
 
 ### 4.3 `tblPassAllocation` — phân bổ một vé thời gian (AC-FULL)
+
+> **Mục đích:** Mỗi dòng của bảng này đại diện cho kết quả tính toán "số tiền của một vé thời gian (vé tháng/tuần/ngày) sẽ được chia như thế nào cho các tuyến mà hành khách đã thực sự đi", vì khách trả tiền một lần nhưng có thể dùng vé đi nhiều tuyến/nhiều phương thức khác nhau trong suốt thời hạn vé. Nó là bước lõi của công thức DTi: tổng giá vé (`PricePaidVnd`) được giữ nguyên, còn "trọng số" (`TotalWeightMilli`, tính từ số lượt lên xe và quãng đường trên từng tuyến) quyết định tỷ lệ chia — kết quả chi tiết theo từng tuyến nằm ở `tblPassAllocationLine` liên kết. Hệ thống tự động tính bảng này khi vé hết hạn hoặc hết cửa sổ sử dụng (cuối ngày/cuối tháng), sau đó dữ liệu được đưa vào một kỳ `tblSettlementRun` để tổng hợp sao kê và chi trả cho nhà vận hành.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -164,6 +170,8 @@ erDiagram
 `UX (PassengerTicketId, WindowStart, WindowEnd) WHERE Status <> 'VOID'`.
 
 ### 4.4 `tblPassAllocationLine` — phân rã 1–n theo tuyến (AC-MIN)
+
+> **Mục đích:** Đây là phần "chi tiết" của một `tblPassAllocation` — mỗi dòng cho biết trong tổng số tiền của một vé thời gian, tuyến nào (của nhà vận hành nào, phương thức nào) được chia bao nhiêu tiền, dựa trên số lần lên xe và tổng quãng đường hành khách đã đi trên tuyến đó. Nó phục vụ trực tiếp cho công thức DTi và là căn cứ để sau này tổng hợp doanh thu theo từng nhà vận hành/tuyến trong `tblSettlementLine`. Hệ thống tự sinh các dòng này ngay khi tính `tblPassAllocation`, và phải đảm bảo tổng tiền các dòng cộng lại đúng bằng giá vé đã trả (có áp dụng quy tắc làm tròn phần dư lớn nhất để không bị lệch vài đồng).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -192,6 +200,8 @@ Ràng buộc ứng dụng (kiểm sau khi insert đủ dòng):
 
 ### 4.5 `tblFreeTicketMonthlyCalc` — quy đổi doanh thu vé miễn phí (AC-FULL)
 
+> **Mục đích:** Vé miễn phí (cho đối tượng ưu tiên) không thu tiền, nhưng nhà vận hành vẫn phải được bù đắp chi phí chở khách — bảng này tính ra "mỗi thẻ miễn phí trong tháng tương đương bao nhiêu tiền doanh thu" dựa trên quãng đường trung bình của nhóm dùng vé miễn phí so với nhóm mua vé tháng ưu tiên, nhân với giá vé tháng ưu tiên trung bình. Nó phục vụ bước "quy đổi doanh thu vé miễn phí" trong quy trình bù trừ — biến một chính sách an sinh xã hội thành một khoản tiền trợ giá cụ thể (`TotalImputedRevenueVnd`) để sau đó chia cho các tuyến (`tblFreeTicketAllocationLine`) và đưa vào sao kê. Hệ thống chạy tính toán này vào cuối mỗi tháng, dựa trên số liệu chuyến đi thực tế của các thẻ miễn phí, trước khi gộp vào kỳ bù trừ.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | FreeTicketMonthlyCalcId | uuid | NN | PK | |
@@ -213,6 +223,8 @@ Ràng buộc ứng dụng (kiểm sau khi insert đủ dòng):
 
 QĐ chỉ quy định **tổng**. Đề xuất mặc định: phân bổ `TotalImputedRevenueVnd` theo DTi trên **tập ride dùng quyền FREE** trong tháng (cùng công thức trọng số).
 
+> **Mục đích:** Bảng này là bước tiếp theo của `tblFreeTicketMonthlyCalc` — sau khi đã biết tổng số tiền trợ giá tương đương của vé miễn phí trong tháng, cần chia số tiền đó về từng tuyến cụ thể (tuyến nào chở nhiều lượt khách miễn phí hơn thì được chia nhiều hơn), dùng cùng cách tính trọng số như công thức DTi. Nó phục vụ cho việc nhà vận hành nhận được khoản trợ giá đúng theo tuyến mình khai thác, nguồn tiền ở đây là `STATE_SUBSIDY` (ngân sách nhà nước) chứ không phải tiền hành khách trả. Hệ thống tự tính các dòng này cùng lúc với `tblFreeTicketMonthlyCalc` vào cuối tháng, trước khi đưa vào kỳ bù trừ.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | FreeTicketAllocationLineId | bigint | NN | PK | |
@@ -228,6 +240,8 @@ Nguồn tiền của các dòng này = `STATE_SUBSIDY` (không phải tiền HK)
 
 ### 4.7 `tblUnallocatedRevenuePool` — quỹ vé không đi **[Q5]** (AC-FULL)
 
+> **Mục đích:** Có những vé thời gian mà hành khách mua nhưng không dùng để lên xe lần nào trong suốt thời hạn hiệu lực (trọng số phân bổ bằng 0) — tiền đã thu nhưng không biết chia cho tuyến/nhà vận hành nào, nên được giữ tạm ở "quỹ chờ" này thay vì mất đi hoặc chia sai. Nó phục vụ việc minh bạch hoá dòng tiền trong trường hợp ngoại lệ của phân bổ doanh thu, chờ quyết định chính sách (xử lý: trả lại, ghi nhận vào kỳ bù trừ sau, hay xóa sổ). Hệ thống tự động đẩy khoản tiền vào đây khi phát hiện `tblPassAllocation` có `TotalWeightMilli = 0`; bộ phận nghiệp vụ/chính sách (trung tâm bù trừ, cơ quan quản lý) là người quyết định trạng thái cuối cùng (`RELEASED_TO_SETTLEMENT` hay `WRITTEN_OFF`).
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | PoolId | uuid | NN | PK | |
@@ -238,6 +252,8 @@ Nguồn tiền của các dòng này = `STATE_SUBSIDY` (không phải tiền HK)
 | ResolutionNote | varchar(300) | NULL | | |
 
 ### 4.8 `tblSettlementRun` — kỳ bù trừ (AC-FULL)
+
+> **Mục đích:** Đây là "chứng từ gốc" đại diện cho một lần chạy bù trừ doanh thu trọn vẹn — gắn với một khoảng thời gian cụ thể (một ngày hoặc một tháng), gom toàn bộ doanh thu vé lượt, kết quả phân bổ vé thời gian và quy đổi vé miễn phí thành các con số tổng (tổng doanh thu, tổng khấu trừ, tổng phải trả ròng...). Nó phục vụ như "đầu mối" xuyên suốt toàn bộ vòng đời bù trừ: từ tính toán (`DRAFT` → `CALCULATED`), trình duyệt 2 cấp (`PENDING_APPROVAL` → `APPROVED`), đến chi trả (`PAYOUT_IN_PROGRESS` → `CLOSED`); nếu phát hiện sai sót sau khi đã duyệt thì không sửa trực tiếp mà phải tạo một run mới loại `ADJUSTMENT` trỏ về run cũ. Nhân viên trung tâm bù trừ (`CLEARING_OPERATOR`, vai trò "maker") khởi tạo và tính toán run này; sau đó các cấp phê duyệt (Trung tâm QL&ĐH GT, Sở Xây dựng) và bộ phận chi trả sẽ tiếp tục xử lý trên cùng bản ghi.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -270,6 +286,8 @@ DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED → PAYOUT_IN_PROGRESS �
 
 ### 4.9 `tblSettlementLine` — chi tiết doanh thu theo org/tuyến/loại (AC-MIN)
 
+> **Mục đích:** Bảng này là lớp "sổ cái chi tiết" của một kỳ bù trừ — mỗi dòng ghi một khoản tiền cụ thể (doanh thu vé lượt, phần vé thời gian được phân bổ, trợ giá vé miễn phí, khoản khấu trừ, hay tiền mặt đã thu hộ...) gắn với một tổ chức, một tuyến (hoặc cấp tổ chức nói chung) và đánh dấu rõ là tiền "được cộng" (`CR`) hay "bị trừ/nợ" (`DR`). Nó phục vụ bước tổng hợp trong quy trình bù trừ: từ các nguồn khác nhau (phân bổ vé thời gian, quy đổi vé miễn phí, quy tắc khấu trừ, tiền mặt thu hộ) gom lại thành các dòng đồng nhất để sau đó cộng dồn ra sao kê theo từng nhà vận hành. Hệ thống tự sinh các dòng này khi chạy một `tblSettlementRun`, dựa trên dữ liệu từ `tblPassAllocation`, `tblFreeTicketMonthlyCalc`, `tblDeductionRule` và dữ liệu thanh toán.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | SettlementLineId | bigint | NN | PK | |
@@ -291,6 +309,8 @@ Index: `(SettlementRunId, OrganizationId, RevenueClass)`.
 
 ### 4.10 `tblOperatorStatement` — sao kê nhà vận hành (AC-FULL)
 
+> **Mục đích:** Đây là bản "sao kê tổng hợp" cho một nhà vận hành trong một kỳ bù trừ cụ thể — gộp tất cả các dòng chi tiết (`tblSettlementLine`) của tổ chức đó lại thành các con số dễ hiểu: tổng doanh thu, tổng trợ giá, tiền mặt đã thu hộ, khoản bị khấu trừ, và cuối cùng là số tiền thực phải trả ròng (có thể âm nếu org phải nộp lại tiền). Nó phục vụ trực tiếp cho hai bước sau trong quy trình: trình duyệt 2 cấp và tạo lệnh chi trả — là "con số mà nhà vận hành nhìn vào" để biết mình được/phải trả bao nhiêu. Hệ thống tự động tạo và tính ra bảng này khi gom xong các dòng chi tiết của một kỳ; kế toán của từng nhà vận hành chỉ được xem sao kê của chính tổ chức mình (`DataScope = OWN_ORGANIZATION`).
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | OperatorStatementId | uuid | NN | PK | |
@@ -309,6 +329,8 @@ Index: `(SettlementRunId, OrganizationId, RevenueClass)`.
 
 ### 4.11 `tblApprovalPolicy` — cấu hình bước duyệt (AC-FULL)
 
+> **Mục đích:** Bảng này định nghĩa trước "quy trình duyệt" bắt buộc cho việc bù trừ doanh thu — cần bao nhiêu bước, mỗi bước ai (vai trò/loại tổ chức nào) có quyền duyệt, bước nào là bắt buộc. Nó phục vụ nguyên tắc kiểm soát kép (dual-control) trong tài chính: đảm bảo một kỳ bù trừ không thể tự động chi tiền mà phải qua ít nhất 2 cấp phê duyệt độc lập (theo đề án hiện tại là Trung tâm Quản lý & Điều hành giao thông rồi đến Sở Xây dựng). Đây là bảng cấu hình tĩnh, ít thay đổi — do quản trị hệ thống/nghiệp vụ thiết lập khi triển khai, và được `tblSettlementApproval` tham chiếu để kiểm tra mỗi quyết định duyệt có đúng người, đúng bước hay không.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | ApprovalPolicyId | smallint | NN | PK | |
@@ -321,6 +343,8 @@ Index: `(SettlementRunId, OrganizationId, RevenueClass)`.
 Seed 2 bước bắt buộc theo Agenda: Trung tâm QL&ĐH GT và Sở Xây dựng.
 
 ### 4.12 `tblSettlementApproval` — nhật ký duyệt (AC-MIN)
+
+> **Mục đích:** Bảng này ghi lại lịch sử từng quyết định duyệt hoặc từ chối đối với một kỳ bù trừ, theo đúng từng bước quy định ở `tblApprovalPolicy` (ai duyệt, duyệt lúc nào, đồng ý hay từ chối, ghi chú gì). Nó phục vụ cho yêu cầu minh bạch và chống gian lận trong bước "duyệt 2 cấp": người tính toán (maker) không được tự duyệt, bước sau chỉ được duyệt khi bước trước đã được duyệt, và nếu bị từ chối thì kỳ bù trừ quay lại trạng thái nháp để tính lại. Người thực hiện là các cấp phê duyệt được phân quyền (`CLEARING_APPROVER`, `REGULATOR_APPROVER`), thao tác này đòi hỏi xác thực nhiều lớp (MFA) do mức độ nhạy cảm cao.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -340,6 +364,8 @@ Ràng buộc ứng dụng / trigger:
 4. Quyền `SETTLEMENT:APPROVE` là **IsSensitive** → MFA.
 
 ### 4.13 `tblPayout` — chi trả (AC-FULL)
+
+> **Mục đích:** Đây là bước cuối cùng của toàn bộ chu trình bù trừ — lệnh chi trả tiền thực tế cho nhà vận hành vào tài khoản ngân hàng đã đăng ký, chỉ được tạo sau khi sao kê (`tblOperatorStatement`) của kỳ đó đã được duyệt đủ 2 cấp và số tiền phải trả ròng dương. Nó phục vụ việc theo dõi tiến độ chi trả thực tế (đã gửi lệnh, ngân hàng đã xử lý, thất bại...) tách biệt với việc "tính toán số tiền phải trả", để kế toán/tài chính có thể đối soát với ngân hàng. Bộ phận tài chính của Trung tâm (lý tưởng là tách biệt với người phê duyệt) là người thực hiện thao tác này sau khi `tblOperatorStatement` chuyển trạng thái `FINAL`.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|

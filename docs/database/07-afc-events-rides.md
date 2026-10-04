@@ -80,6 +80,8 @@ erDiagram
 
 ### 4.1 `tblAfcRawEvent` — staging sự kiện thô (AC-MIN, partition)
 
+> **Mục đích:** Bảng này là "vùng đệm" lưu nguyên văn mọi tín hiệu quẹt thẻ/mã QR mà thiết bị AFC (cổng soát vé, đầu đọc trên xe bus/BRT, cổng vào ga metro) gửi về server, trước khi hệ thống kịp kiểm tra tính hợp lệ. Nó tồn tại để xử lý thực tế vận hành: thiết bị có thể mất kết nối, gửi lại dữ liệu cũ khi có mạng trở lại, hoặc gửi payload sai định dạng do lỗi firmware — nếu ghi thẳng vào bảng sự kiện chính thức thì rủi ro trừ tiền hai lần hoặc làm bẩn dữ liệu báo cáo. Dữ liệu do chính thiết bị AFC tạo ra (qua kênh truyền nhận có ký số mTLS); hệ thống backend đọc vào ngay khi nhận (để phản hồi nhanh cho thiết bị), sau đó một tiến trình xác thực sẽ "promote" các bản ghi hợp lệ sang `tblTapEvent`, còn bản ghi lỗi/trùng thì giữ lại đây để tra soát sau.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | RawEventId | bigint | NN | PK | |
@@ -98,6 +100,8 @@ Index: `(DeviceSerial, ReceivedAt DESC)`; BRIN `(ReceivedAt)`.
 **Vì sao cần staging:** thiết bị offline / lệch schema firmware / chữ ký sai không được làm hỏng bảng fact sạch. Pipeline: nhận (ack nhanh) → validate chữ ký mTLS + schema → promote → `tblTapEvent`.
 
 ### 4.2 `tblTapEvent` — sự kiện quẹt đã chuẩn hóa (AC-MIN, partition)
+
+> **Mục đích:** Đây là bảng "sự thật" ghi lại từng lượt quẹt thẻ/mã vé hợp lệ (quẹt vào `IN`, quẹt ra `OUT`, hoặc soát vé trên xe `INSPECT`) sau khi đã được xác thực và làm sạch từ `tblAfcRawEvent`. Mỗi dòng trả lời câu hỏi: ai quẹt, quẹt ở đâu, lúc nào, bằng phương tiện gì, và kết quả cho qua hay từ chối (`ResultCode`) kèm lý do. Đây là nguyên liệu đầu vào trực tiếp để bước tiếp theo ghép thành "chuyến đi" (`tblRide`) — hệ thống AFC tại cổng/thiết bị tạo ra dữ liệu này theo thời gian thực mỗi khi hành khách quẹt thẻ, còn các module ghép chuyến, tính cước và tra cứu lịch sử đi lại của hành khách (cho nhân viên soát vé, bộ phận CSKH, hoặc chính hành khách xem lịch sử) sẽ đọc lại dữ liệu này.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -123,6 +127,8 @@ Index: `(DeviceSerial, ReceivedAt DESC)`; BRIN `(ReceivedAt)`.
 Ràng buộc: `UX (DeviceId, DeviceSeq, BusinessDate)`. Index nóng: `(FareMediumId, TappedAt DESC)`, `(TransitAccountId, TappedAt DESC)`, `(BusinessDate, RouteVariantId)`.
 
 ### 4.3 `tblRide` — chuyến đi đã ghép (AC-MIN, partition)
+
+> **Mục đích:** Bảng này đại diện cho một "chuyến đi" hoàn chỉnh của hành khách — được ghép từ một lượt quẹt vào và (nếu có) lượt quẹt ra tương ứng trong `tblTapEvent` — kèm theo kết quả tính cước cuối cùng (quãng đường, số tiền, hình thức chi trả: ví điện tử, vé lượt, vé thời gian, hay diện miễn phí). Đây chính là "sản phẩm" trung tâm của cả domain: nó trả lời câu hỏi nghiệp vụ "hành khách này đã đi tuyến nào, hết bao nhiêu tiền, ai trả" và là nguồn dữ liệu đầu vào cho bước ghi sổ cái/trừ tiền và cho toàn bộ bài toán bù trừ doanh thu giữa các nhà vận hành (domain 08). Ride được tạo và cập nhật tự động bởi tiến trình ghép chuyến (job chạy theo thời gian thực hoặc định kỳ) ngay sau khi có tap-in/tap-out mới; nhân viên vận hành, hệ thống báo cáo, và module bù trừ sẽ đọc dữ liệu này để đối soát và tính toán.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -190,6 +196,8 @@ Metro bán trước theo cặp ga: vẫn tính bằng engine + cự ly; `tblMetr
 
 ### 4.5 `tblRideAdjustment` — điều chỉnh sau khóa dữ liệu (AC-FULL)
 
+> **Mục đích:** Bảng này lưu các "chứng từ điều chỉnh" cho một chuyến đi đã tính cước xong, áp dụng khi dữ liệu của ngày đó đã bị khóa (không được sửa trực tiếp nữa) nhưng vẫn phát sinh thay đổi hợp lệ — ví dụ thiết bị offline gửi muộn sự kiện quẹt ra, hành khách khiếu nại và được chấp nhận hoàn/truy thu tiền, hoặc phát hiện tính sai quãng đường. Thay vì sửa đè lên số liệu gốc (gây sai lệch lịch sử đã dùng để bù trừ), hệ thống tạo thêm một bản ghi điều chỉnh ghi rõ số tiền cũ/mới và phần chênh lệch, để kỳ bù trừ tiếp theo cộng dồn phần chênh lệch này. Bộ phận nghiệp vụ/CSKH (xử lý khiếu nại) hoặc job xử lý dữ liệu muộn tạo ra bản ghi này; module bù trừ doanh thu và báo cáo tài chính là bên tiêu thụ chính.
+
 Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến muộn hoặc khiếu nại được chấp nhận:
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
@@ -212,6 +220,8 @@ Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến mu�
 
 ### 4.6 `tblBlacklistEntry` — danh sách chặn đẩy xuống thiết bị (AC-FULL)
 
+> **Mục đích:** Bảng này lưu danh sách các thẻ vé, vé điện tử hoặc tài khoản giao thông cần bị **chặn không cho sử dụng** tại cổng soát vé — ví dụ thẻ báo mất, vé bị nghi gian lận, tài khoản chưa thanh toán hoặc đã đóng. Mục đích nghiệp vụ là ngăn hành khách dùng phương tiện thanh toán không hợp lệ để đi tàu/xe, kể cả khi thiết bị đang hoạt động offline (không gọi được server trung tâm) — vì vậy mỗi thiết bị AFC định kỳ tải danh sách này về bộ nhớ cục bộ. Nhân viên vận hành/CSKH hoặc hệ thống phát hiện gian lận tạo ra bản ghi khi ghi nhận sự cố; bản thân thiết bị AFC là bên tiêu thụ, dùng `Version` tăng dần để chỉ đồng bộ phần thay đổi (delta) thay vì tải lại toàn bộ danh sách mỗi lần.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | BlacklistEntryId | bigint | NN | PK | |
@@ -227,6 +237,8 @@ Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến mu�
 `CK (num_nonnulls(FareMediumId, PassengerTicketId, TransitAccountId) = 1)`. Thiết bị kéo `WHERE Version > :lastSyncVersion`.
 
 ### 4.7 `tblBusinessDateLock` — chốt ngày vận hành (AC-FULL)
+
+> **Mục đích:** Bảng này theo dõi trạng thái "khóa sổ" của từng ngày vận hành (`OPEN` → `SOFT_LOCK` → `HARD_LOCK`), tương tự việc kế toán chốt sổ cuối kỳ. Nó phục vụ bài toán: sau một khoảng thời gian (grace period), dữ liệu của ngày đó được xem là ổn định để chạy bù trừ doanh thu và không nên bị thay đổi tùy tiện nữa — nếu còn `OPEN` thì dữ liệu đến muộn được cập nhật thẳng vào chuyến đi; khi đã `SOFT_LOCK`/`HARD_LOCK` thì mọi thay đổi phải đi qua `tblRideAdjustment` để giữ nguyên vẹn số liệu gốc đã dùng cho báo cáo/bù trừ. Hệ thống (job tự động theo lịch) hoặc người quản trị bù trừ đặt trạng thái khóa; các module ghép chuyến, tính cước và bù trừ đều kiểm tra bảng này trước khi quyết định ghi đè trực tiếp hay tạo điều chỉnh.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|

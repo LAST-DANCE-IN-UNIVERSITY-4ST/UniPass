@@ -28,7 +28,7 @@ erDiagram
     varchar LoginIdentifier UK
   }
   tblStaff {
-    uuid StaffId PK_FK
+    uuid StaffId "PK, FK"
     int OrganizationId FK
   }
   tblRole {
@@ -41,8 +41,8 @@ erDiagram
     varchar PermissionCode UK
   }
   tblRolePermission {
-    smallint RoleId PK_FK
-    smallint PermissionId PK_FK
+    smallint RoleId "PK, FK"
+    smallint PermissionId "PK, FK"
   }
   tblUserRole {
     bigint UserRoleId PK
@@ -71,6 +71,8 @@ erDiagram
 
 ### 4.1 `tblUserAccount` — tài khoản đăng nhập (AC-FULL)
 
+> **Mục đích:** Đây là bảng gốc lưu thông tin đăng nhập (định danh, mật khẩu đã băm, trạng thái khóa/mở) dùng chung cho cả ba loại chủ thể của hệ thống: nhân viên, hành khách và tài khoản dịch vụ máy-máy. Mọi lượt đăng nhập, đổi mật khẩu, khóa tài khoản do nhập sai nhiều lần đều thao tác trên bảng này, và `UserAccountId` của nó chính là định danh (`sub`) được nhúng vào JWT cũng như cột `CreatedBy` của hầu hết các bảng khác trong toàn hệ thống. Tài khoản được tạo khi nhân viên được cấp quyền truy cập, khi hành khách đăng ký trên app, hoặc khi thiết lập một tài khoản dịch vụ đối tác; sau đó bảng này được dùng ở mọi bước xác thực và truy vết nguồn gốc dữ liệu.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | UserAccountId | uuid | NN | PK | UUIDv7 |
@@ -88,6 +90,8 @@ Ràng buộc: `CK_UserType_Status`. Index: `UX (LoginIdentifier)`.
 
 ### 4.2 `tblStaff` — hồ sơ nhân viên (AC-FULL)
 
+> **Mục đích:** Bảng lưu hồ sơ nghiệp vụ của nhân viên (mã nhân viên, họ tên, chức danh, tổ chức công tác) — là phần mở rộng 1-1 của `tblUserAccount`, tách riêng vì không phải mọi tài khoản đều là nhân viên (hành khách, tài khoản dịch vụ không cần các thông tin này). Dữ liệu này phục vụ việc xác định nhân viên thuộc đơn vị nào (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính...) để từ đó giới hạn phạm vi dữ liệu họ được thấy và được thao tác. Phòng Nhân sự/Quản trị hệ thống tạo và cập nhật bản ghi khi tuyển dụng, điều chuyển hoặc chấm dứt công tác nhân viên.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | StaffId | uuid | NN | PK, FK→tblUserAccount | Chung PK (lớp S) |
@@ -102,6 +106,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 
 ### 4.3 `tblServiceClient` — tài khoản dịch vụ (AC-FULL)
 
+> **Mục đích:** Bảng này cấp "tài khoản đăng nhập" cho các hệ thống máy-máy chứ không phải con người — ví dụ cổng thanh toán (VNPAY), hệ thống truyền dữ liệu của nhà vận hành bus/BRT/metro. Cũng giống `tblStaff`, đây là phần mở rộng 1-1 của `tblUserAccount` nhưng mang thông tin đặc thù cho tích hợp hệ thống: client secret, danh sách IP được phép gọi, hạn dùng secret. Nó được dùng khi các hệ thống đối tác gọi API của UniPass (ví dụ xác nhận thanh toán, nạp dữ liệu chuyến đi) và cần được xác thực, giới hạn quyền truy cập như một "người dùng" thông thường trong RBAC.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | ServiceClientId | uuid | NN | PK, FK→tblUserAccount | Chung PK |
@@ -112,6 +118,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 | SecretExpiresAt | timestamptz | NULL | | Bắt buộc xoay vòng |
 
 ### 4.4 `tblRefreshToken` — phiên đăng nhập (AC-MIN)
+
+> **Mục đích:** Bảng theo dõi các phiên đăng nhập còn hiệu lực của một tài khoản, cho phép ứng dụng (web/app) xin cấp lại access token mới mà không bắt người dùng đăng nhập lại liên tục. Nó phục vụ tình huống thực tế như: người dùng mở app sau vài ngày vẫn còn đăng nhập, hoặc hệ thống phát hiện một token cũ bị dùng lại (dấu hiệu rò rỉ/đánh cắp) thì thu hồi toàn bộ "gia đình" token liên quan (`FamilyId`) để chặn truy cập trái phép. Bản ghi được hệ thống backend tạo ra mỗi lần đăng nhập thành công hoặc mỗi lần làm mới token, và chỉ lưu bản băm của token (không lưu token gốc) vì lý do an toàn.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -126,6 +134,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 
 ### 4.5 `tblMfaFactor` (AC-FULL)
 
+> **Mục đích:** Bảng lưu các phương thức xác thực đa lớp (MFA) mà một tài khoản đã đăng ký, ví dụ ứng dụng TOTP (Google Authenticator), OTP qua SMS hoặc email. Mục tiêu nghiệp vụ là tăng an toàn cho các thao tác nhạy cảm — ví dụ nhân viên Trung tâm QL&ĐH duyệt một đợt bù trừ doanh thu, hoặc thay đổi chính sách giá vé — bằng cách bắt buộc xác minh thêm ngoài mật khẩu. Người dùng (chủ yếu là nhân viên có quyền nhạy cảm) đăng ký yếu tố MFA khi được cấu hình bắt buộc, và hệ thống kiểm tra lại yếu tố này mỗi khi họ thực hiện hành động được đánh dấu `IsSensitive = true`.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | MfaFactorId | uuid | NN | PK | |
@@ -137,6 +147,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 **Bắt buộc MFA** cho các quyền `IsSensitive = true` (duyệt bù trừ, khóa kỳ, thay đổi giá).
 
 ### 4.6 `tblRole` (AC-FULL)
+
+> **Mục đích:** Đây là danh mục các "vai trò" trong hệ thống — ví dụ nhân viên quầy bán vé, kế toán nhà vận hành, người lập bù trừ, người duyệt bù trừ, cán bộ giám sát của Sở Xây dựng... Vai trò gom nhóm một tập quyền hạn lại với nhau và quy định phạm vi dữ liệu mặc định (`DataScope`) mà người giữ vai trò đó được xem/thao tác, ví dụ chỉ dữ liệu của tổ chức mình hay toàn hệ thống. Danh mục này do quản trị hệ thống khai báo/seed từ đầu (các vai trò hệ thống không được xóa) và được gán cho từng tài khoản thông qua `tblUserRole`; khi quyền của một vai trò thay đổi, `PermissionsUpdatedAt` được cập nhật để làm mới cache quyền.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -150,6 +162,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 
 ### 4.7 `tblPermission` (AC-FULL)
 
+> **Mục đích:** Bảng danh mục các quyền hạn chi tiết nhất trong hệ thống, mỗi quyền gắn với một hành động cụ thể trên một loại tài nguyên nghiệp vụ, ví dụ `SETTLEMENT:APPROVE` (duyệt bù trừ), `TICKET:SELL_COUNTER` (bán vé tại quầy), `AUDIT:READ` (xem nhật ký kiểm toán). Đây là đơn vị nhỏ nhất để kiểm soát truy cập — một vai trò sẽ được gán một tập các quyền này thông qua `tblRolePermission`. Cờ `IsSensitive` đánh dấu các quyền liên quan đến tiền/chính sách giá để hệ thống bắt buộc xác thực MFA và ghi log đầy đủ khi sử dụng. Danh mục này do đội ngũ phát triển/quản trị hệ thống định nghĩa và seed sẵn, ít thay đổi trong vận hành hàng ngày.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | PermissionId | smallint | NN | PK | |
@@ -161,6 +175,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 
 ### 4.8 `tblRolePermission` — phân rã n–n Role ↔ Permission (AC-NONE)
 
+> **Mục đích:** Đây là bảng nối thể hiện quan hệ nhiều-nhiều giữa vai trò và quyền hạn: một vai trò có thể có nhiều quyền, và một quyền có thể thuộc nhiều vai trò khác nhau (ví dụ `SETTLEMENT:READ` vừa thuộc vai trò kế toán nhà vận hành vừa thuộc vai trò kiểm toán). Bảng này cần tách riêng vì quan hệ n-n không thể biểu diễn trực tiếp bằng khóa ngoại đơn giữa hai bảng `tblRole` và `tblPermission`. Khi quản trị viên cấu hình hoặc điều chỉnh ma trận quyền (ví dụ bổ sung quyền mới cho một vai trò), thao tác thực chất là thêm/xóa dòng trong bảng này; hệ thống đọc bảng này ở bước đăng nhập để gộp toàn bộ quyền của người dùng.
+
 | Cột | Kiểu | Null | Khóa |
 |---|---|---|---|
 | RoleId | smallint | NN | PK, FK→tblRole |
@@ -170,6 +186,8 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 Index phụ: `IX (PermissionId, RoleId)` để trả lời "role nào có quyền này".
 
 ### 4.9 `tblUserRole` — phân rã n–n UserAccount ↔ Role (AC-FULL)
+
+> **Mục đích:** Bảng này ghi nhận việc gán vai trò cho từng tài khoản cụ thể — ví dụ "tài khoản A giữ vai trò Kế toán nhà vận hành tại tổ chức Transerco từ ngày X". Nó phục vụ các tình huống thực tế như: một nhân viên có thể được cấp nhiều vai trò, một vai trò có thể được ủy quyền tạm thời (có `ValidFrom`/`ValidTo`, ví dụ nghỉ phép bàn giao quyền duyệt), và việc gán vai trò luôn gắn với phạm vi tổ chức (`OrganizationId`) để một nhân viên không thể vô tình có quyền trên dữ liệu của tổ chức khác. Quản trị hệ thống hoặc quản lý trực tiếp (`GrantedBy`) tạo/thu hồi các dòng này khi tuyển dụng, điều chuyển, hoặc ủy quyền tạm thời; hệ thống đọc bảng này ở mỗi lượt đăng nhập để xác định tập vai trò hiệu lực của người dùng.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -185,6 +203,8 @@ Index phụ: `IX (PermissionId, RoleId)` để trả lời "role nào có quyề
 Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE ValidTo IS NULL`; `CK`: role `ORGANIZATION` ⇒ `OrganizationId NOT NULL`.
 
 ### 4.10 `tblRoleConflict` — tách nhiệm vụ (AC-NONE)
+
+> **Mục đích:** Bảng khai báo các cặp vai trò bị coi là xung đột lợi ích và không được phép cùng gán cho một người — ví dụ một người vừa là `CLEARING_OPERATOR` (người lập bù trừ) vừa là `CLEARING_APPROVER` (người duyệt bù trừ) thì có thể tự lập rồi tự duyệt hồ sơ của chính mình, vi phạm nguyên tắc tách nhiệm vụ (maker/checker) trong quy trình tài chính. Đây thực chất là một bảng nối n-n trên chính `tblRole` (tự tham chiếu) để liệt kê các cặp bị cấm. Quản trị hệ thống khai báo danh sách này khi thiết kế phân quyền, và hệ thống kiểm tra nó bằng trigger mỗi khi có người cố gắn thêm một vai trò mới vào `tblUserRole`, từ chối nếu tài khoản đã giữ vai trò xung đột.
 
 | Cột | Kiểu | Null | Khóa |
 |---|---|---|---|

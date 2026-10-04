@@ -64,6 +64,8 @@ erDiagram
 
 ### 4.1 `tblLegalDocument` — văn bản pháp lý (AC-FULL)
 
+> **Mục đích:** Bảng này lưu danh mục các văn bản pháp lý (quyết định UBND, nghị quyết HĐND, dự thảo phương án giá...) làm căn cứ cho mọi mức giá và quy tắc tính vé trong hệ thống. Nó phục vụ việc truy vết "giá này lấy từ đâu, văn bản nào, còn hiệu lực hay đã bị thay thế" — rất quan trọng khi bị kiểm toán, thanh tra hoặc khi có khiếu nại về giá vé. Bộ phận pháp chế/quản lý giá là người nhập văn bản mới vào đây trước, sau đó các bảng giá (`tblFareRule`, `tblTicketPrice`, `tblFareAdjustmentRun`) mới được phép tham chiếu đến nó làm căn cứ ban hành.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | LegalDocumentId | int | NN | PK | |
@@ -78,6 +80,8 @@ erDiagram
 Seed gợi ý: phương án vé liên thông (DRAFT), QĐ 3680/QĐ-UBND ngày 16/7/2024 (tiêu chuẩn AFC), NQ 07/2019/NQ-HĐND (ưu tiên/miễn phí), QĐ 5290/QĐ-UBND ngày 9/10/2024 (giá bus hiện hành đến khi AFC triển khai).
 
 ### 4.2 `tblFareRule` — quy tắc tính vé lượt (AC-FULL)
+
+> **Mục đích:** Bảng này lưu công thức tính giá vé lượt theo cự ly di chuyển (Giá mở cửa + Cự ly × Giá/km), áp dụng chung cho cả bus và metro, phân biệt theo phương tiện và hình thức thanh toán (điện tử hay tiền mặt). Đây là "nguồn sự thật" duy nhất để engine tính tiền thực tế mỗi khi khách lên/xuống phương tiện — mọi vé lượt bán ra đều phải tính qua công thức này, không được lấy số tiền có sẵn ở đâu khác. Đội kỹ thuật vé/giá cấu hình bảng này mỗi khi có văn bản giá mới, còn hệ thống soát vé (AFC) và backend tính giá là bên đọc và áp dụng khi xử lý từng lượt đi.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -107,6 +111,8 @@ Ví dụ: `8000*1000 + 700*850 = 8.595.000` → `8.595` VND. Giá điện tử t
 
 ### 4.3 `tblMetroFareMatrix` — cache giá theo cặp ga (AC-NONE)
 
+> **Mục đích:** Bảng này lưu sẵn giá vé đã tính trước cho từng cặp ga metro (ví dụ Ga 1 → Ga 12 là 18.625đ), giúp app bán vé và màn hình quầy vé hiển thị/tra cứu giá ngay lập tức mà không cần tính toán lại mỗi lần. Đây chỉ là bảng "cache" sinh ra tự động từ `tblFareRule`, phục vụ tình huống hành khách hoặc nhân viên bán vé muốn xem nhanh giá giữa hai ga cụ thể; tuyệt đối không dùng để trừ tiền thực tế khi khách đi tàu. Hệ thống tự động dựng lại (regenerate) toàn bộ bảng này mỗi khi `tblFareRule` thay đổi, nên dữ liệu ở đây luôn chỉ mang tính tham khảo/hiển thị.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | FareRuleId | int | NN | PK, FK | |
@@ -120,6 +126,8 @@ Ví dụ: `8000*1000 + 700*850 = 8.595.000` → `8.595` VND. Giá điện tử t
 Chỉ phục vụ **hiển thị/bán vé lượt theo cặp ga** (app, quầy) và tra cứu nhanh. Nguồn sự thật vẫn là `tblFareRule` + cự ly. Có test đối chiếu từng ô với Phụ lục III của QĐ.
 
 ### 4.4 `tblTicketProduct` — danh mục loại vé (AC-FULL)
+
+> **Mục đích:** Bảng này định nghĩa các "loại sản phẩm vé" mà hành khách có thể mua — vé lượt, vé ngày/tuần/tháng, vé liên tuyến hay đa phương thức, vé bổ sung... — cùng các quy tắc áp dụng như thời hạn sử dụng, phạm vi tuyến được đi, và cách phân bổ doanh thu giữa các đơn vị vận hành. Nó phục vụ cả việc bán vé (app/quầy vé biết có những loại vé nào để chào bán) lẫn việc tính toán vận hành phía sau (ví dụ vé tháng liên tuyến phải chia doanh thu theo `PRORATA_DTI` cho từng tuyến khách đã đi). Đội sản phẩm/kinh doanh vé là người thiết lập danh mục này dựa trên quyết định của cơ quan quản lý, còn hệ thống bán vé và hệ thống phân bổ doanh thu (domain 08) là bên sử dụng để biết cách xử lý từng loại vé.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -150,6 +158,8 @@ Quy tắc `AllocationMethod` mặc định (theo QĐ mục 3.4):
 
 ### 4.5 `tblTicketPrice` — giá vé thời gian (AC-FULL)
 
+> **Mục đích:** Bảng này lưu số tiền cụ thể (bằng VND) cho từng loại vé khai báo ở `tblTicketProduct`, theo từng giai đoạn hiệu lực và từng hạng đối tượng (phổ thông hoặc ưu tiên — người cao tuổi, học sinh sinh viên...). Đây là nơi hệ thống bán vé tra giá thực tế khi khách mua vé tháng/tuần/ngày, ví dụ vé tháng bus một tuyến hạng phổ thông là 140.000đ. Bộ phận quản lý giá nhập dữ liệu vào đây mỗi khi có văn bản giá mới, và vì không được sửa giá cũ (chỉ đóng hiệu lực rồi thêm dòng mới) nên lịch sử giá tại mọi thời điểm luôn tra cứu lại chính xác được.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | TicketPriceId | int | NN | PK | |
@@ -173,6 +183,8 @@ Ví dụ nạp từ QĐ (VND, vé tháng, phổ thông / ưu tiên):
 
 ### 4.6 `tblNetworkLengthSnapshot` (AC-FULL)
 
+> **Mục đích:** Bảng này lưu "ảnh chụp" tổng chiều dài mạng lưới bus + metro tại một năm cụ thể (ví dụ năm gốc và năm tính toán), dùng làm đầu vào cho thành phần ΔML trong công thức điều chỉnh giá ΔG. Nó phục vụ tình huống hàng năm cơ quan quản lý cần đánh giá "mạng lưới đã mở rộng bao nhiêu" để quyết định có điều chỉnh giá vé hay không, thay vì phải tính lại chiều dài mạng lưới thủ công mỗi lần. Dữ liệu có thể do hệ thống tự tính từ domain 02 (quản lý tuyến/lộ trình) hoặc nhập thủ công, và được `tblFareAdjustmentRun` sử dụng làm căn cứ khi chạy mô phỏng điều chỉnh giá.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | NetworkLengthSnapshotId | int | NN | PK | |
@@ -184,6 +196,8 @@ Ví dụ nạp từ QĐ (VND, vé tháng, phổ thông / ưu tiên):
 `Lg`, `Ltt` của công thức ΔML = tổng chiều dài **bus + metro** của năm gốc/năm tính.
 
 ### 4.7 `tblFareAdjustmentRun` — mô phỏng ΔG (AC-FULL)
+
+> **Mục đích:** Bảng này ghi lại mỗi lần hệ thống chạy thử công thức điều chỉnh giá ΔG (dựa trên biến động chi phí vận hành, thu nhập bình quân và độ mở rộng mạng lưới), cùng toàn bộ số liệu đầu vào/đầu ra và kết quả đề xuất. Nó phục vụ tình huống cơ quan quản lý muốn mô phỏng "nếu điều chỉnh giá theo công thức này thì ra số bao nhiêu phần trăm" trước khi quyết định có ban hành chính thức hay không — bảng chỉ lưu kết quả tính toán/đề xuất, không tự động thay đổi giá vé đang áp dụng. Bộ phận quản lý giá tạo ra các lượt chạy này; khi một lượt chạy được phê duyệt (`ADOPTED`), nó gắn với văn bản pháp lý chính thức và từ đó mới sinh ra dòng `tblFareRule`/`tblTicketPrice` mới có hiệu lực.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
