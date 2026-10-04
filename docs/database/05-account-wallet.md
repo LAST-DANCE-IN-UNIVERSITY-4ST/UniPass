@@ -1,0 +1,178 @@
+# 05 – Tài khoản giao thông, Phương tiện thanh toán & Sổ cái
+
+## 1. Phạm vi
+
+Mô hình **Account-Based Ticketing (ABT)**: mọi quyền lợi và tiền thuộc về **tài khoản**, còn QR/thẻ NFC/CCCD/thẻ ngân hàng chỉ là *phương tiện nhận diện* (credential) trỏ về tài khoản. Lợi ích so với bản cũ (số dư nằm trong `fare_media`):
+
+- Mất/đổi thẻ hoặc điện thoại không làm mất vé tháng và số dư.
+- Một người dùng nhiều phương tiện (QR + thẻ CCCD) chung một ví, chung vé tháng.
+- Thẻ ngân hàng EMV (Visa) không có số dư lưu trữ → vẫn thuộc một tài khoản thanh toán sau.
+- Mọi biến động tiền là **sổ cái bất biến**; số dư chỉ là bản cache được đối soát.
+
+## 2. Sơ đồ quan hệ
+
+```mermaid
+erDiagram
+  tblPassenger ||--o{ tblTransitAccount : "1-n (by type)"
+  tblTransitAccount ||--|| tblAccountBalance : "1-1 shared PK"
+  tblTransitAccount ||--o{ tblFareMedium : "1-n current"
+  tblFareMedium ||--o{ tblMediumBindingHistory : "n-n over time"
+  tblTransitAccount ||--o{ tblMediumBindingHistory : "n-n over time"
+  tblTransitAccount ||--o{ tblLedgerEntry : "1-n"
+  tblLedgerEntry ||--o| tblLedgerEntry : "reversal"
+
+  tblTransitAccount {
+    uuid TransitAccountId PK
+    uuid PassengerId FK
+    varchar AccountType
+    varchar Status
+  }
+  tblAccountBalance {
+    uuid TransitAccountId PK_FK
+    bigint BalanceVnd
+    bigint OverdraftLimitVnd
+  }
+  tblFareMedium {
+    uuid FareMediumId PK
+    uuid TransitAccountId FK
+    varchar MediumType
+    bytea TokenHash
+  }
+  tblLedgerEntry {
+    bigint LedgerEntryId PK
+    date BusinessDate PK
+    uuid TransitAccountId FK
+    varchar Direction
+    bigint AmountVnd
+  }
+```
+
+## 3. Xử lý ID trong domain này
+
+| Bảng | Lớp ID | Quyết định |
+|---|---|---|
+| `tblTransitAccount` | E – UUIDv7 | Khóa nghiệp vụ trung tâm của hành khách; có trong token, vé, chuyến đi. UUIDv7 giúp chèn tuần tự và không đoán được |
+| `tblAccountBalance` | S – chung PK với `tblTransitAccount` | **Tách 1–1 vì tần suất ghi khác nhau**: số dư đổi theo từng giao dịch (hot row, bị `UPDATE` liên tục → tạo dead tuple), còn `tblTransitAccount` hầu như không đổi. Tách ra giữ bảng chính "lạnh", HOT-update hiệu quả, khóa dòng nhỏ |
+| `tblFareMedium` | E – UUIDv7 + `TokenHash` | ID nội bộ ổn định; **giá trị đọc được từ thiết bị** (UID NFC, mã QR, token thẻ) chỉ lưu dạng hash trong `TokenHash` (UNIQUE cùng `MediumType`) – tra cứu O(1) lúc quẹt, không lưu số thẻ thật (PCI/PII) |
+| `tblMediumBindingHistory` | bigint identity | Lịch sử gán thẻ ↔ tài khoản |
+| `tblLedgerEntry` | **F** – bigint + partition `BusinessDate`, PK `(LedgerEntryId, BusinessDate)` | Dòng sổ cái ghi rất nhiều, chỉ thêm; ID tăng dần cho index gọn và partition theo tháng |
+
+Idempotency của ghi sổ cái: khóa `LEDGER:<loại>:<mã nguồn>` trong `tblIdempotencyKey` (domain 11), kiểm tra và ghi **cùng transaction** với dòng sổ cái → xử lý lại sự kiện (retry, gửi lại offline) không bao giờ trừ tiền hai lần.
+
+## 4. Chi tiết bảng
+
+### 4.1 `tblTransitAccount` (AC-FULL)
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| TransitAccountId | uuid | NN | PK | |
+| PassengerId | uuid | NULL | FK→tblPassenger, IX | NULL với tài khoản thẻ ngân hàng ẩn danh |
+| AccountType | varchar(15) | NN | | `STORED_VALUE` (ví), `OPEN_LOOP_CARD` (thẻ ngân hàng trả sau) |
+| Status | varchar(10) | NN | | `ACTIVE`, `SUSPENDED`, `CLOSED` |
+| OpenedAt / ClosedAt | timestamptz | NN / NULL | | |
+
+`UX (PassengerId, AccountType) WHERE Status <> 'CLOSED' AND PassengerId IS NOT NULL` ⇒ mỗi hành khách tối đa 1 ví đang mở: quan hệ Passenger 1–n TransitAccount về cấu trúc nhưng **1–1 theo từng loại**.
+
+Vé thời gian gắn vào tài khoản qua `tblPassengerTicket.TransitAccountId` (domain 06), không gắn vào thẻ.
+
+### 4.2 `tblAccountBalance` — 1–1 (AC-NONE)
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| TransitAccountId | uuid | NN | PK, FK | Chung PK |
+| BalanceVnd | bigint | NN | | |
+| OverdraftLimitVnd | bigint | NN | | Hạn mức âm cho phép (vd quên quẹt ra bị tính đến cuối tuyến) |
+| LastLedgerEntryId | bigint | NULL | | Dòng sổ cái gần nhất đã áp dụng |
+| UpdatedAt | timestamptz | NN | | |
+| RowVersion | int | NN | | Khóa lạc quan |
+
+`CK (BalanceVnd >= -OverdraftLimitVnd)`.
+
+Cập nhật nguyên tử trong **một transaction** với việc ghi sổ cái:
+
+```sql
+UPDATE tblAccountBalance
+   SET BalanceVnd = BalanceVnd + :delta, LastLedgerEntryId = :entryId, UpdatedAt = now(), RowVersion = RowVersion + 1
+ WHERE TransitAccountId = :id
+RETURNING BalanceVnd;   -- giá trị này ghi vào tblLedgerEntry.BalanceAfterVnd
+```
+
+Job đêm đối soát `BalanceVnd = Σ(CR) − Σ(DR)` theo từng tài khoản; lệch → tạo `tblFraudAlert`/sự cố.
+
+### 4.3 `tblFareMedium` (AC-FULL)
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| FareMediumId | uuid | NN | PK | |
+| TransitAccountId | uuid | NULL | FK, IX | Tài khoản đang gắn (NULL: thẻ chưa kích hoạt, vé giấy ẩn danh) |
+| MediumType | varchar(15) | NN | | `APP_QR` (QR động), `NFC_CARD`, `CCCD_CHIP`, `BANK_CARD_EMV`, `PAPER_QR_TICKET` (vé lượt in tại quầy), `STAMP_QR` (tem QR dán vé tháng) |
+| TokenHash | bytea | NN | UX (với MediumType) | HMAC của UID/token |
+| TokenLast4 | varchar(4) | NULL | | Hiển thị |
+| KeyRef | varchar(80) | NULL | | Tham chiếu khóa ký QR động/khóa dẫn xuất NFC (KMS) |
+| Status | varchar(10) | NN | | `ACTIVE`, `BLOCKED`, `LOST`, `EXPIRED` |
+| IssuedAt / ExpiresAt | timestamptz | NN / NULL | | |
+| IssuedByOrganizationId | int | NULL | FK→tblOrganization | Ga cấp thẻ cứng NFC cho trẻ chưa có CCCD |
+| BlockedAt / BlockReason | timestamptz / varchar(200) | NULL | | |
+
+`CCCD_CHIP` ≠ xác thực CCCD: việc *xác thực danh tính* nằm ở `tblPassengerIdentity` (domain 03); ở đây chỉ là một phương tiện để quẹt.
+
+QR động: mã chứa `(FareMediumId, thời điểm, chữ ký)` hết hạn sau vài chục giây; thiết bị xác minh chữ ký offline bằng khóa công khai.
+
+### 4.4 `tblMediumBindingHistory` — phân rã n–n Medium ↔ Account theo thời gian (AC-MIN)
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| BindingId | bigint | NN | PK | |
+| FareMediumId | uuid | NN | FK, IX | |
+| TransitAccountId | uuid | NN | FK, IX | |
+| BoundAt | timestamptz | NN | | |
+| UnboundAt | timestamptz | NULL | | |
+| BoundBy | uuid | NN | FK→tblUserAccount | |
+| Reason | varchar(100) | NULL | | |
+
+`EX (FareMediumId =, tstzrange(BoundAt, UnboundAt) &&)`. **Vì sao vừa có `tblFareMedium.TransitAccountId` vừa có bảng lịch sử:** đường quẹt (hot path, hàng triệu lần/ngày) chỉ cần 1 lần đọc `tblFareMedium`; lịch sử phục vụ tra soát ("thẻ này thuộc ai ngày X"). `tblRide` còn **snapshot `TransitAccountId`** nên bù trừ không cần đọc lịch sử.
+
+### 4.5 `tblLedgerEntry` — sổ cái bất biến (AC-MIN, partition theo tháng)
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| LedgerEntryId | bigint | NN | PK | |
+| BusinessDate | date | NN | PK, khóa partition | |
+| PostedAt | timestamptz | NN | | |
+| TransitAccountId | uuid | NN | IX | |
+| EntryType | varchar(20) | NN | | `TOPUP`, `TICKET_PURCHASE`, `FARE_CHARGE`, `SUPPLEMENT_CHARGE`, `REFUND`, `ADJUSTMENT`, `REVERSAL` |
+| Direction | char(2) | NN | | `CR` (cộng vào ví), `DR` (trừ khỏi ví) |
+| AmountVnd | bigint | NN | | `> 0`; dấu do `Direction` |
+| BalanceAfterVnd | bigint | NN | | Số dư sau ghi |
+| RideId | bigint | NULL | | Nguồn: chuyến đi (FK logic) |
+| RideBusinessDate | date | NULL | | Kèm `RideId` để truy partition |
+| TicketOrderId | uuid | NULL | | Nguồn: đơn hàng (FK vật lý) |
+| PaymentId | uuid | NULL | | Nguồn: thanh toán/nạp tiền (FK vật lý) |
+| RideAdjustmentId | uuid | NULL | | Nguồn: điều chỉnh/khiếu nại (FK vật lý) |
+| ReversalOfLedgerEntryId | bigint | NULL | | Bút toán đảo (FK logic) |
+| ReversalOfBusinessDate | date | NULL | | |
+
+Ràng buộc: `CK (AmountVnd > 0)`, `CK (num_nonnulls(RideId, TicketOrderId, PaymentId, RideAdjustmentId) = 1)` (quan hệ loại trừ – xem README mục 6). Index: `(TransitAccountId, PostedAt DESC)` cho sao kê, BRIN `(PostedAt)`.
+
+Quyền DB: ứng dụng chỉ có `INSERT, SELECT`; thu hồi `UPDATE, DELETE` (hoặc trigger chặn). Sửa sai = **bút toán đảo** (`REVERSAL`) + dòng đúng.
+
+## 5. Bảng quan hệ
+
+| Cha | Con | Loại | FK | ON DELETE | Ghi chú |
+|---|---|---|---|---|---|
+| tblPassenger | tblTransitAccount | 1 – n | PassengerId | RESTRICT | UNIQUE một ví đang mở |
+| tblTransitAccount | tblAccountBalance | **1 – 1** | TransitAccountId | RESTRICT | Shared PK; tách vì khác tần suất ghi |
+| tblTransitAccount | tblFareMedium | 1 – n | TransitAccountId | SET NULL không áp dụng → RESTRICT | Gỡ gán qua lịch sử |
+| tblFareMedium ↔ tblTransitAccount | tblMediumBindingHistory | n – n theo thời gian | FareMediumId, TransitAccountId | RESTRICT | Phân rã |
+| tblTransitAccount | tblLedgerEntry | 1 – n | TransitAccountId | RESTRICT | |
+| tblLedgerEntry | tblLedgerEntry | 1 – 0..1 (đảo) | ReversalOf… | — | FK logic |
+| tblTicketOrder / tblPayment / tblRideAdjustment | tblLedgerEntry | 1 – n | TicketOrderId / PaymentId / RideAdjustmentId | RESTRICT | Loại trừ lẫn nhau |
+| tblRide | tblLedgerEntry | 1 – n | RideId (+Date) | — | FK logic (fact↔fact) |
+
+## 6. Quy tắc nghiệp vụ
+
+1. Vé lượt trả bằng ví: ghi `DR` loại `FARE_CHARGE` khi hoàn tất chuyến (tap-out), không phải lúc tap-in. Tap-in chỉ kiểm tra số dư ≥ ngưỡng vào ga (`tblSystemParameter: MIN_ENTRY_BALANCE_VND`).
+2. Mua vé tháng bằng ví: `DR` loại `TICKET_PURCHASE` gắn `TicketOrderId`. Tiền này là **doanh thu chờ phân bổ** (liability) cho tới khi chạy `tblPassAllocation` (domain 08), không phải doanh thu của bất kỳ nhà vận hành nào lúc mua.
+3. Thẻ ngân hàng EMV: không có `tblAccountBalance` thực; tài khoản `OPEN_LOOP_CARD` chỉ gom cước để đẩy sang cổng thanh toán, ghi `tblLedgerEntry` loại `FARE_CHARGE` với `PaymentId` là lần quyết toán.
+4. Không cho `UPDATE` `AccountType`; đổi loại = tài khoản mới.
+5. Khóa tài khoản (`Status ≠ ACTIVE`) hoặc phương tiện (`BLOCKED`) phải được đẩy xuống thiết bị qua `tblBlacklistEntry` (domain 07) trong thời gian quy định.
