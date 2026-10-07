@@ -158,6 +158,7 @@ Ràng buộc: `CK (ShareRatio > 0 AND ShareRatio <= 1)`; constraint trigger: v�
 | StopKind | varchar(15) | NN | | `BUS_STOP`, `BRT_STATION`, `METRO_STATION`, `PLATFORM` |
 | ParentStopId | int | NULL | FK self | Sân ga/cổng → nhà ga |
 | Latitude / Longitude | numeric(9,6) | NN | | Dùng định vị điểm xuống cho bus; có thể thêm `geography(Point)` (PostGIS) + GiST |
+| ZoneCode | varchar(12) | NN | | `RING1` hoặc `OUTSIDE`. Điểm lên `RING1` + xe buýt trợ giá trong 01/07/2026–30/06/2027 → miễn cước (NĐ/NQ thành phố về Vành đai 1) |
 | Status | varchar(10) | NN | | |
 
 ### 4.8 `tblRouteVariantStop` — phân rã n–n RouteVariant ↔ Stop (AC-FULL)

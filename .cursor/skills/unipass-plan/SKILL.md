@@ -1,0 +1,28 @@
+---
+name: unipass-plan
+description: Step 2 of a UniPass Jira task. After the spec is approved, write PLAN.md and generate TEST.md cases only from that spec. Use when step 1 is approved and no code has been written. Do not invent expected numbers.
+---
+
+# Plan and test cases
+
+Follow step 2 in `docs/agent/orchestrator.md`.
+
+1. Read the approved `SPECS.md`. If any Answer cell is empty, return to step 1.
+2. Choose the one framework the spec requires. A formula has one backend. Next.js is the UI when the spec has a screen.
+3. Write `PLAN.md`: functions, files, the scenario-test file, the unit-test file, and the exact test command. Name the spec section for each item.
+4. Write `TEST.md` cases from those sections. Kind is `function` or `screen`. Expected values are copied from the spec, not calculated from a new assumption.
+5. If price, fare, or allocation is in scope, include at least one of the locked cases: 8.595; bus hold/release; 216.585 + 83.415 = 300.000.
+6. If a case needs a missing number, add a question and stop. Do not pick the number.
+7. Do not create source files or test files.
+8. Ask the user to confirm the plan and the cases. Stop until `approve 2` or `đồng ý bước 2`.
+
+Load the matching convention skill so the file paths match it: `unipass-nextjs`, `unipass-fastapi`, or `unipass-spring-boot`.
+
+## References
+
+| Item | Source |
+|---|---|
+| Process | `docs/agent/orchestrator.md` |
+| Next.js tests | https://nextjs.org/docs/app/guides/testing |
+| FastAPI tests | https://fastapi.tiangolo.com/tutorial/testing/ |
+| Spring Boot tests | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html |

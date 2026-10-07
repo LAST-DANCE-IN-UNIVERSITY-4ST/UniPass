@@ -105,7 +105,7 @@ Job đêm đối soát `BalanceVnd = Σ(CR) − Σ(DR)` theo từng tài khoản
 
 ### 4.3 `tblFareMedium` (AC-FULL)
 
-> **Mục đích:** Bảng này lưu các "phương tiện nhận diện" mà hành khách thực sự dùng để quẹt qua cổng soát vé — mã QR động trên app, thẻ NFC vật lý, CCCD gắn chip, thẻ ngân hàng EMV, vé giấy in tại quầy, hay tem QR dán trên vé tháng. Mỗi phương tiện chỉ là một "chìa khóa" trỏ về một tài khoản giao thông (`TransitAccountId`) chứ bản thân nó không giữ tiền hay vé; nhờ vậy một người có thể dùng nhiều phương tiện khác nhau (vừa quẹt QR trên điện thoại, vừa quẹt thẻ CCCD) mà vẫn trừ vào cùng một ví. Dữ liệu này được tạo ra khi hành khách đăng ký/kích hoạt một phương tiện mới (qua app, tại quầy ga, hoặc cấp thẻ cứng cho trẻ em chưa có CCCD), và được thiết bị đầu đọc tại cổng soát vé tra cứu liên tục mỗi lần quẹt (qua `TokenHash`) để xác định ngay tài khoản nào đang đi, không cần biết danh tính thật của khách.
+> **Mục đích:** Bảng này lưu các "phương tiện nhận diện" mà hành khách thực sự dùng để quẹt qua cổng soát vé — mã QR động trên app, thẻ NFC vật lý, CCCD gắn chip, thẻ ngân hàng EMV, vé giấy in tại quầy, hay tem QR dán trên vé tháng. Mỗi phương tiện chỉ là một "chìa khóa" trỏ về một tài khoản giao thông (`TransitAccountId`) chứ bản thân nó không giữ tiền hay vé; Tiền và vé nằm ở tài khoản. Theo TRAMOC, tại một thời điểm chỉ **một** thẻ ảo hoặc thẻ vật lý được kích hoạt; CCCD chỉ là phương tiện soát thêm cho nhóm miễn phí. Dữ liệu này được tạo ra khi hành khách đăng ký/kích hoạt một phương tiện mới (qua app, tại quầy ga, hoặc cấp thẻ cứng cho trẻ em chưa có CCCD), và được thiết bị đầu đọc tại cổng soát vé tra cứu liên tục mỗi lần quẹt (qua `TokenHash`) để xác định ngay tài khoản nào đang đi, không cần biết danh tính thật của khách.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -120,9 +120,11 @@ Job đêm đối soát `BalanceVnd = Σ(CR) − Σ(DR)` theo từng tài khoản
 | IssuedByOrganizationId | int | NULL | FK→tblOrganization | Ga cấp thẻ cứng NFC cho trẻ chưa có CCCD |
 | BlockedAt / BlockReason | timestamptz / varchar(200) | NULL | | |
 
-`CCCD_CHIP` ≠ xác thực CCCD: việc *xác thực danh tính* nằm ở `tblPassengerIdentity` (domain 03); ở đây chỉ là một phương tiện để quẹt.
+`CCCD_CHIP` ≠ xác thực CCCD: việc *xác thực danh tính* nằm ở `tblPassengerIdentity` (domain 03); ở đây chỉ là một phương tiện để quẹt (người ≥ 60 và trẻ < 6 được dùng CCCD hoặc thẻ ảo).
 
-QR động: mã chứa `(FareMediumId, thời điểm, chữ ký)` hết hạn sau vài chục giây; thiết bị xác minh chữ ký offline bằng khóa công khai.
+**Một thẻ đang dùng (TRAMOC):** mỗi tài khoản định danh chỉ kích hoạt **một** trong hai loại thẻ tại một thời điểm — ảo (`APP_QR`) hoặc vật lý (`NFC_CARD`). Ràng buộc: `UX (TransitAccountId) WHERE Status = 'ACTIVE' AND MediumType IN ('APP_QR','NFC_CARD')`. Đổi loại = khóa medium cũ (`Status` không còn `ACTIVE`) rồi kích hoạt medium mới. CCCD dùng để soát vé miễn phí **không** tính vào ràng buộc này.
+
+QR động: mã chứa `(FareMediumId, thời điểm, chữ ký)`, **làm mới mỗi 30 giây** (quy trình thẻ ảo TRAMOC); thiết bị xác minh chữ ký offline bằng khóa công khai.
 
 ### 4.4 `tblMediumBindingHistory` — phân rã n–n Medium ↔ Account theo thời gian (AC-MIN)
 
@@ -150,7 +152,7 @@ QR động: mã chứa `(FareMediumId, thời điểm, chữ ký)` hết hạn s
 | BusinessDate | date | NN | PK, khóa partition | |
 | PostedAt | timestamptz | NN | | |
 | TransitAccountId | uuid | NN | IX | |
-| EntryType | varchar(20) | NN | | `TOPUP`, `TICKET_PURCHASE`, `FARE_CHARGE`, `SUPPLEMENT_CHARGE`, `REFUND`, `ADJUSTMENT`, `REVERSAL` |
+| EntryType | varchar(24) | NN | | `TOPUP`, `TICKET_PURCHASE`, `FARE_HOLD`, `FARE_RELEASE`, `FARE_CHARGE`, `SUPPLEMENT_CHARGE`, `REFUND`, `ADJUSTMENT`, `REVERSAL` |
 | Direction | char(2) | NN | | `CR` (cộng vào ví), `DR` (trừ khỏi ví) |
 | AmountVnd | bigint | NN | | `> 0`; dấu do `Direction` |
 | BalanceAfterVnd | bigint | NN | | Số dư sau ghi |
@@ -181,7 +183,7 @@ Quyền DB: ứng dụng chỉ có `INSERT, SELECT`; thu hồi `UPDATE, DELETE` 
 
 ## 6. Quy tắc nghiệp vụ
 
-1. Vé lượt trả bằng ví: ghi `DR` loại `FARE_CHARGE` khi hoàn tất chuyến (tap-out), không phải lúc tap-in. Tap-in chỉ kiểm tra số dư ≥ ngưỡng vào ga (`tblSystemParameter: MIN_ENTRY_BALANCE_VND`).
+1. **Vé lượt xe buýt điện tử (đúng quy trình TRAMOC, không phải trừ tiền một lần lúc xuống):** lúc tap-in hệ thống tính cước **từ điểm lên đến cuối tuyến** và ghi `DR` loại `FARE_HOLD` (tạm giữ). Lúc tap-out tính lại cước thực (`lên → xuống`) và ghi `CR` loại `FARE_RELEASE` bằng phần thừa. Quên tap-out thì số đã tạm giữ trở thành cước cuối, không có dòng release. Metro cổng / vé lượt trả trước theo cặp ga vẫn dùng `FARE_CHARGE` một lần vì giá đã biết trước khi vào. `MIN_ENTRY_BALANCE_VND` chỉ là sàn; với bus điện tử số dư phải ≥ cước đến cuối tuyến.
 2. Mua vé tháng bằng ví: `DR` loại `TICKET_PURCHASE` gắn `TicketOrderId`. Tiền này là **doanh thu chờ phân bổ** (liability) cho tới khi chạy `tblPassAllocation` (domain 08), không phải doanh thu của bất kỳ nhà vận hành nào lúc mua.
 3. Thẻ ngân hàng EMV: không có `tblAccountBalance` thực; tài khoản `OPEN_LOOP_CARD` chỉ gom cước để đẩy sang cổng thanh toán, ghi `tblLedgerEntry` loại `FARE_CHARGE` với `PaymentId` là lần quyết toán.
 4. Không cho `UPDATE` `AccountType`; đổi loại = tài khoản mới.

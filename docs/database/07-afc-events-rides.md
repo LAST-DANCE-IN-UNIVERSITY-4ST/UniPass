@@ -153,7 +153,9 @@ Ràng buộc: `UX (DeviceId, DeviceSeq, BusinessDate)`. Index nóng: `(FareMediu
 | FareRuleId | int | NULL | | Snapshot |
 | BaseFareVnd / PerKmVnd | int | NULL | | Snapshot tham số |
 | PaymentClass | varchar(10) | NULL | | `ELECTRONIC`, `CASH` |
-| FareAmountVnd | bigint | NULL | | Cước tính được (0 nếu TIME_PASS/FREE) |
+| HeldAmountVnd | bigint | NULL | | Bus điện tử: cước tạm giữ lúc lên (= đến cuối tuyến) |
+| ReleasedAmountVnd | bigint | NULL | | Phần hoàn lúc xuống = Held − cước thực; 0 nếu quên xuống |
+| FareAmountVnd | bigint | NULL | | Cước cuối (0 nếu TIME_PASS/FREE/miễn Vành đai 1) |
 | FareWeightMilli | bigint | NULL | | `a·Base·1000 + DistanceM·PerKm` — tử số DTi (domain 08) |
 | Status | varchar(20) | NN | | `OPEN`, `COMPLETED`, `EXIT_INFERRED`, `CANCELLED`, `DISPUTED`, `FARE_FAILED` |
 | FareStatus | varchar(15) | NN | | `PENDING`, `CHARGED`, `COVERED_BY_PASS`, `COVERED_BY_FREE`, `WAIVED`, `FAILED` |
@@ -176,13 +178,17 @@ Ràng buộc chính:
 2. `TapType = OUT` → tìm ride `OPEN` cùng `FareMediumId` (hoặc cùng `TransitAccountId`) trong cửa sổ tối đa `MAX_RIDE_HOURS` (tham số), cùng `ModeId`/tuyến hợp lệ → gắn `TapOutId`, `COMPLETED`.
 3. Job định kỳ: ride `OPEN` quá hạn → `EXIT_INFERRED`, gán đích = terminal của `RouteVariant`, tính cước theo `BOARD_TO_TERMINAL` (khớp QĐ + tài liệu BRT).
 
-**B. Chọn quyền chi trả (thứ tự)**
+**B. Chọn quyền chi trả (thứ tự) — khớp thiết bị trên xe buýt TRAMOC**
 
-1. `FREE` entitlement APPROVED còn hiệu lực → `CoverageType = FREE_ENTITLEMENT`, `FareAmountVnd = 0`, vẫn ghi `FareWeightMilli` để phân bổ trợ giá.
-2. Vé thời gian ACTIVE còn hiệu lực, `CoverageScope` khớp mode/tuyến → `TIME_PASS`.
-3. Vé lượt SINGLE trình đúng (metro: đúng cặp ga) → `SINGLE_TICKET`.
-4. Ví `STORED_VALUE` đủ tiền → tính theo `tblFareRule`, ghi DR sổ cái.
-5. Không đủ → `DENY_INSUFFICIENT` lúc IN, hoặc `FARE_FAILED` nếu đã vào.
+1. Chính sách miễn cước theo vùng còn hiệu lực (xe buýt, điểm lên thuộc Vành đai 1, 01/07/2026–30/06/2027) → `CoverageType = ZONE_WAIVER`, `FareAmountVnd = 0`, vẫn ghi `FareWeightMilli` (doanh thu trợ giá).
+2. `FREE` entitlement APPROVED còn hiệu lực → `FREE_ENTITLEMENT`, cước 0. Thông báo thiết bị: thẻ hợp lệ. Vẫn bắt tap-out để thống kê.
+3. Vé thời gian ACTIVE, đúng phạm vi tuyến → `TIME_PASS`. Tap-in chỉ xác thực hạn dùng. Từ chối với mã: chưa gia hạn, không đúng tuyến, đã khóa, đã vô hiệu. Tap-out **không trừ tiền**, chỉ ghi lịch sử để phân bổ DTi.
+4. Vé lượt metro đúng cặp ga → `SINGLE_TICKET`, đã thu lúc mua.
+5. Ví điện tử, xe buýt:
+   - Tap-in: `fare_hold` = cước điểm lên → cuối tuyến. Số dư < hold → `DENY_INSUFFICIENT`. Đủ → `DR FARE_HOLD`, `HeldAmountVnd = fare_hold`, ride `OPEN`.
+   - Tap-out: `fare_actual` = cước điểm lên → điểm xuống. `ReleasedAmountVnd = Held − actual`. Ghi `CR FARE_RELEASE` nếu release > 0. `FareAmountVnd = actual`.
+   - Quên tap-out: `FareAmountVnd = HeldAmountVnd`, `ReleasedAmountVnd = 0`, `EXIT_INFERRED` (đúng câu “bằng đúng số tiền đã tạm giữ”).
+6. Tiền mặt trên xe: nhân viên bấm “Vé lượt”, in vé, thu tiền = cước đến cuối tuyến. Không có hold/release, không bắt tap-out. `PaymentClass = CASH`.
 
 **C. Công thức vé lượt (số nguyên)**
 

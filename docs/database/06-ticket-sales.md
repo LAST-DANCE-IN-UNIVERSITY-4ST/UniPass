@@ -262,3 +262,29 @@ Ràng buộc:
 5. **Idempotency:** mọi API tạo đơn/thanh toán bắt buộc header idempotency → `tblIdempotencyKey` (domain 11) + cột `tblTicketOrder.IdempotencyKey`.
 6. **Quyền RBAC liên quan:** `TICKET:PURCHASE` (app), `TICKET:SELL_COUNTER` (quầy), `WALLET:TOPUP`, `TICKET:REFUND` (sensitive — cần MFA + maker≠checker nếu số tiền vượt ngưỡng).
 7. **Tiền mặt thu hộ** trên `tblPayment.CollectedByOrganizationId` sẽ bị **trừ** khỏi số phải trả ròng cho tổ chức đó khi lập sao kê bù trừ (domain 08).
+
+### 4.6 `tblPhysicalCardRequest` — đăng ký thẻ vật lý (cổng vedientuonline / quầy Kim Mã) (AC-FULL)
+
+Đúng luồng TRAMOC: người không dùng app vẫn đăng ký thẻ chip bằng CCCD + SĐT + ảnh, chọn đối tượng, địa chỉ nhận, mua vé và thanh toán. Thẻ giao sau 3–5 ngày làm việc (web) hoặc cấp ngay tại quầy 1 Kim Mã.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| PhysicalCardRequestId | uuid | NN | PK | |
+| RequestNo | varchar(30) | NN | UX | |
+| Channel | varchar(10) | NN | | `WEB`, `COUNTER` |
+| PassengerId | uuid | NULL | FK | Điền sau khi đối soát CCCD |
+| PhoneNumber | varchar(20) | NN | | |
+| IdNumberHash | bytea | NN | IX | HMAC CCCD |
+| PhotoFrontKey / PhotoBackKey / PortraitKey | varchar(300) | NN | | Ảnh 2 mặt CCCD + chân dung trên object storage |
+| RequestedClass | varchar(10) | NN | | `STANDARD`, `PRIORITY`, `FREE` |
+| PassengerEntitlementId | uuid | NULL | FK | Nếu ưu tiên/miễn phí đã duyệt |
+| DeliveryMethod | varchar(12) | NN | | `COURIER`, `PICKUP_KIM_MA` |
+| DeliveryAddress | varchar(300) | NULL | | Bắt buộc nếu COURIER |
+| TicketOrderId | uuid | NULL | FK | Đơn mua vé kèm đăng ký (bước 6 trên web) |
+| Status | varchar(15) | NN | | `SUBMITTED`, `APPROVED`, `REJECTED`, `PRODUCING`, `SHIPPED`, `READY_PICKUP`, `ACTIVATED` |
+| FareMediumId | uuid | NULL | FK | Thẻ chip sau khi kích hoạt |
+| SubmittedAt / ActivatedAt | timestamptz | NN / NULL | | |
+
+Quan hệ: `tblPassenger 1–n tblPhysicalCardRequest`, `tblTicketOrder 1–0..1` (đơn kèm đăng ký), `tblPhysicalCardRequest 1–0..1 tblFareMedium`. `ON DELETE RESTRICT`.
+
+Đổi vé giấy tại quầy: cùng bảng, `Channel = COUNTER`, nhân viên đối chiếu giấy cũ rồi `ACTIVATED` ngay — không cần trạng thái giao hàng.

@@ -1,0 +1,31 @@
+---
+description: Five-step approval gate for every UniPass task. Search sources first. Do not guess. Log each Jira task under .vibe.
+alwaysApply: true
+---
+
+# Task gate
+
+Every task or function (code, migration, test, screen) follows `docs/agent/orchestrator.md`.
+
+- Step 1 compares the task with `docs/database/` and writes `.vibe/<jira-key>/SPECS.md` plus questions. The human answers. Do not guess. Only `approve 1` or `đồng ý bước 1` opens step 2, and only when every Answer cell is filled.
+- Step 2 writes `PLAN.md` and `TEST.md` from that spec. Only `approve 2` allows code.
+- Step 3 implements only `PLAN.md`, using `unipass-clean-code` and the one framework the plan names. Only `approve 3` allows tests. Ask the human to read the code against the spec first.
+- Step 4 runs the generated cases, then writes and runs the unit tests. Only `approve 4` allows staging.
+- Step 5 `git add`s this task's business files, gives the message `<jira-key>: <what the code does>`, and writes `DELIVERY.md`. Do not commit, push, or deploy. Only `approve 5` closes the task.
+
+Do not self-approve. "ok" and "continue" do not count. Update `.cursor/agent-gate.json` to match the table in the orchestrator.
+
+Before any step, search reputable primary sources. If the work would adopt a library, tool, or public agent repository that the orchestrator does not already list as approved, ask the user and wait. Record sources in `SESSION.md` and in `SPECS.md` under References.
+
+A fare formula lives in one backend. Next.js does not calculate it.
+
+Database: `docs/database/`. Code only P0 tables in `docs/database/00-danh-gia-va-pham-vi.md` unless the user approved a wider scope at step 1.
+
+Thesis pages go to `docs/report/` through the skill `unipass-gen-docs`, one owner's part at a time. Domain SRS files live in `docs/specs/`.
+
+## References
+
+| Item | Source |
+|---|---|
+| Cursor project rules | https://cursor.com/docs/rules |
+| Process | `docs/agent/orchestrator.md` |

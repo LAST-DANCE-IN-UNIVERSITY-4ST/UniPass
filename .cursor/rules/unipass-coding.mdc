@@ -1,0 +1,19 @@
+---
+description: UniPass coding constraints after implement is approved
+globs: "**/*.{sql,java,kt,ts,tsx,py}"
+alwaysApply: false
+---
+
+# Code
+
+- Money is an integer number of VND. Distance is metres. Do not use float for fares.
+- Electronic bus: `FARE_HOLD` on boarding (through the end of the route), `FARE_RELEASE` of the surplus on alighting. No release if the rider does not tap out.
+- One account has at most one `APP_QR` or `NFC_CARD` in `ACTIVE`.
+- Do not change a number locked in the spec so a test passes. Change the code, or ask again at step 2.
+- Do not add a function or file that is not in `.vibe/<jira-key>/PLAN.md`.
+- Do not add a library, tool, or public agent repository unless that item is listed under References in `SPECS.md` and the user has approved it.
+- Follow `unipass-clean-code` and the one framework rule the plan names: `unipass-nextjs`, `unipass-fastapi`, or `unipass-spring-boot`.
+
+## References
+
+Domain rules come from `docs/database/00-danh-gia-va-pham-vi.md`. No extra library is adopted by this rule.

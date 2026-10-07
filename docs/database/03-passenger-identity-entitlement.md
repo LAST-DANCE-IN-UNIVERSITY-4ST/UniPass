@@ -151,6 +151,7 @@ Seed:
 | `FREE_CHILD_UNDER6` | FREE | ✔ (< 6) | Hết hiệu lực khi tròn 6 tuổi |
 | `FREE_DISABLED` | FREE | ✘ | Giấy xác nhận khuyết tật |
 | `FREE_MERIT` | FREE | ✘ | Người có công với cách mạng |
+| `FREE_POOR` | FREE | ✘ | Nhân khẩu hộ nghèo (TRAMOC 2026: thẻ ảo hoặc thẻ chip; căn cứ văn bản cần gắn `tblLegalDocument`) |
 | `PRIORITY_STUDENT` | PRIORITY | ✘ | HS phổ thông, SV ĐH/CĐ/TCCN, học nghề (không kể hệ vừa học vừa làm) |
 | `PRIORITY_IZ_WORKER` | PRIORITY | ✘ | Công nhân khu công nghiệp |
 
