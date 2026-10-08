@@ -4,7 +4,7 @@ Ngày đối chiếu: 07/10/2026. Hạn đồ án: **20/11/2026** (~6,5 tuần).
 
 ## 1. Kết luận
 
-Công thức giá và phân bổ DTi **đúng** với phương án vé liên thông (file `QD-3316-2025.pdf`, vẫn là dự thảo chưa có số hiệu). Mô hình tài khoản – thẻ – sổ cái **đúng hướng** ABT.
+Công thức giá và phân bổ DTi **đúng** với QĐ 3316/QĐ-UBND ngày 27/06/2025, đã đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025. Diễn giải và bảng giá nằm ở [can-cu-qd-3316.md](can-cu-qd-3316.md). Mô hình tài khoản – thẻ – sổ cái **đúng hướng** ABT.
 
 Thiết kế **chưa chuẩn vận hành** ở ba điểm so với quy trình Trung tâm QL&ĐH GT Hà Nội đang áp dụng từ 01/07/2026 (cổng [vedientuonline.com.vn](https://vedientuonline.com.vn/), tường thuật trên [Báo Lao Động](https://laodong.vn/xa-hoi/cach-doi-sang-the-dien-tu-khi-ve-thang-giay-xe-buyt-het-hieu-luc-tu-17-1724136.ldo) và [VTV](https://www.vietnam.vn/ha-noi-trien-khai-dong-loat-the-ve-giao-thong-dien-tu-tren-xe-buyt-tro-gia)):
 
@@ -48,7 +48,7 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 | AI | `tblTicketRecommendation`, `tblFraudAlert` | Model registry, forecast, what-if, RAG |
 | Nền | `tblIdempotencyKey` | Audit hash-chain, outbox, job (dùng log ứng dụng) |
 
-Khoảng **38 bảng**. Đủ demo: đăng ký → mua vé tháng hoặc nạp ví → quẹt lên/xuống → tạm giữ/hoàn → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
+Khoảng **38 bảng**. Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
 
 ## 4. Lịch (07/10 → 20/11)
 
@@ -57,8 +57,8 @@ Lịch này giả định người trả lời câu hỏi QA trong ngày. Agent 
 | Tuần | Việc | Xong khi |
 |---|---|---|
 | 07–08/10 | Khóa agent: 5 bước, convention Next.js / FastAPI / Spring Boot, clean code. Không tạo app rỗng | Một task Jira đi hết vòng mà không tự điền chỗ tài liệu bỏ trống |
-| 09–15/10 | Migration P0 + seed giá QĐ (bus/metro/đa phương thức, ưu tiên) + 1 tuyến bus, 1 tuyến metro, 8–12 điểm dừng có `ZoneCode` | Test đơn vị: 8.595đ và bus 1 km tiền mặt = 4.000đ |
-| 16–22/10 | API ví, đơn vé, thẻ vật lý, kích hoạt vé tháng lần quẹt đầu | Mua vé tháng ưu tiên đúng giá 50% |
+| 09–15/10 | Migration P0 + seed ba vé đa phương thức (ngày, tuần, tháng) + 1 tuyến bus, 1 tuyến metro, 8–12 điểm dừng có `ZoneCode` | Test đơn vị: 8.595đ và bus 1 km tiền mặt = 4.000đ |
+| 16–22/10 | API ví, đơn vé, thẻ vật lý, kích hoạt vé tháng đa phương thức lần quẹt đầu | Mua vé tháng ưu tiên đúng 250.000 đồng |
 | 23–29/10 | Tap-in hold, tap-out release, quên xuống, vé thời gian không trừ tiền, miễn Vành đai 1 | Một kịch bản A đi metro + BRT trong file nghiệp vụ ra đúng 216.585 / 83.415 |
 | 30/10–06/11 | Job phân bổ + settlement + 2 API duyệt | Tổng dòng = giá vé; maker không tự duyệt |
 | 07–13/11 | Web tối thiểu + AI gợi ý vé (so sánh giá các gói trên lịch sử ride) + rule hai lần quẹt không thể di chuyển kịp | Demo được trước hội đồng |

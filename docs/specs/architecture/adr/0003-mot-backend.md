@@ -2,27 +2,24 @@
 
 | Mục | Giá trị |
 |---|---|
-| Trạng thái | `PROPOSED` |
-| Ngày | 2026-10-07 |
-| Người quyết | Chưa chọn. Cần trả lời trước task code đầu tiên. |
+| Trạng thái | `ACCEPTED` |
+| Ngày | 2026-10-08 |
+| Người quyết | Nhóm UniPass. Chọn Spring Boot trong file kiến trúc demo. |
 
 ## Bối cảnh
 
-Repo sẽ có màn hình Next.js, API FastAPI, và API Spring Boot. Công thức giá, tạm giữ, và DTi nếu viết hai lần sẽ lệch và không kịp 20/11.
+Repo có màn hình Next.js và API Spring Boot. Công thức giá và DTi nếu viết thêm ở một backend khác sẽ lệch và không kịp 20/11.
 
-Nguồn: [00-danh-gia-va-pham-vi.md](../../../database/00-danh-gia-va-pham-vi.md), mục lịch.
+Nguồn: [02-cong-nghe-va-demo.md](../02-cong-nghe-va-demo.md).
 
 ## Quyết định
 
-Chưa chốt. Hai hướng đang để ngỏ:
-
-| Hướng | Ý |
-|---|---|
-| A | FastAPI giữ công thức. Spring Boot không tính lại. |
-| B | Spring Boot giữ công thức. FastAPI không tính lại. |
+Hướng B. Spring Boot giữ công thức giá, tạm giữ và DTi. Không dựng FastAPI.
 
 Next.js chỉ hiện số API trả về.
 
+Spring Boot 3.4, Java 21, gói `vn.unipass`, Maven Wrapper. Bố cục `server/`.
+
 ## Hệ quả
 
-Khi trạng thái còn `PROPOSED`, agent không code công thức ở backend nào. Sau khi chọn, ghi hướng vào ô này và đổi trạng thái thành `ACCEPTED`.
+Task code công thức chỉ được sửa trong `server/`. Màn hình nằm ở `web/`.

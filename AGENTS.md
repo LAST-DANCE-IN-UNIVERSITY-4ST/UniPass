@@ -258,7 +258,7 @@ Source dependencies point inward.
 
 Next.js shows numbers the API returns. It does not recompute a fare.
 
-One formula has one backend. The user has not yet chosen whether FastAPI or Spring Boot owns fare, wallet, and clearing. Until they answer, do not implement that formula in either. Next.js is the UI when the spec has a screen.
+One formula has one backend. On 2026-10-08 the team chose Spring Boot for fare, wallet, clearing, and DTi. Do not implement that formula in FastAPI. Next.js is the UI when the spec has a screen. The demo shape is `docs/specs/architecture/02-cong-nghe-va-demo.md`.
 
 Other deadline cuts:
 

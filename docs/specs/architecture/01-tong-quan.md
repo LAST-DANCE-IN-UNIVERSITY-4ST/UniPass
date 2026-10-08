@@ -18,7 +18,7 @@ Xong khi demo đi hết đường: đăng ký, mua vé hoặc nạp ví, quẹt 
 
 - Hạn nộp 20/11/2026. Chỉ code khoảng 38 bảng P0 trong [00-danh-gia-va-pham-vi.md](../../database/00-danh-gia-va-pham-vi.md).
 - Tiền là số nguyên VND. Cự ly là mét.
-- Công thức giá và DTi lấy từ phương án vé liên thông, file `QD-3316-2025.pdf`, vẫn là dự thảo.
+- Công thức giá và DTi lấy từ QĐ 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025. Bản diễn giải: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md).
 - Ba người: Tuấn Anh, Bảo, Kiên. Phần việc ở [00-phan-cong.md](../../report/00-phan-cong.md).
 
 ## 3. Phạm vi
@@ -31,7 +31,7 @@ Ngoài hệ thống đợt này: EMV, PostGIS, khiếu nại, thông báo, báo 
 
 - Bảng và công thức đã nằm ở `docs/database/`. Spec này chỉ nói hệ thống phải làm gì.
 - Công thức giá nằm trong miền nghiệp vụ, không nằm trong màn hình Next.js.
-- Một công thức chỉ nằm ở một backend. Chưa chọn FastAPI hay Spring Boot. Xem [ADR-0003](adr/0003-mot-backend.md).
+- Một công thức chỉ nằm ở Spring Boot. Xem [ADR-0003](adr/0003-mot-backend.md) và [cách demo](02-cong-nghe-va-demo.md).
 - AI chỉ đọc. AI không ghi số tiền.
 
 ## 5. Khối xây dựng
@@ -52,7 +52,7 @@ Ngoài hệ thống đợt này: EMV, PostGIS, khiếu nại, thông báo, báo 
 
 ## 7. Triển khai
 
-Chưa dựng app rỗng. Khi có task, màn hình ở `web/`, API Python ở `api/`, API Java ở `server/`. Chỉ một trong hai API giữ công thức.
+Chưa dựng app rỗng. Khi có task, màn hình ở `web/`, API ở `server/`. Spring Boot giữ công thức. Cách demo nằm ở [02-cong-nghe-va-demo.md](02-cong-nghe-va-demo.md).
 
 ## 8. Quy tắc xuyên suốt
 
@@ -66,7 +66,7 @@ Chưa dựng app rỗng. Khi có task, màn hình ở `web/`, API Python ở `ap
 |---|---|
 | [0001 Phạm vi P0](adr/0001-pham-vi-p0.md) | ACCEPTED |
 | [0002 Tiền là số nguyên](adr/0002-tien-so-nguyen.md) | ACCEPTED |
-| [0003 Một backend cho công thức](adr/0003-mot-backend.md) | PROPOSED |
+| [0003 Một backend cho công thức](adr/0003-mot-backend.md) | ACCEPTED |
 
 ## 10. Chất lượng
 
@@ -80,9 +80,9 @@ Ba bài dưới đây phải ra đúng số đã ghi. Không làm tròn lại th
 
 ## 11. Rủi ro
 
-- QĐ giá vẫn là dự thảo. Giá seed gắn trạng thái nháp cho đến khi có số hiệu. [Q1]
-- Chưa chọn backend thì chưa code công thức.
-- Câu hỏi Q2–Q10 trong [README database](../../database/README.md) còn trống. Spec ghi lại, không tự trả lời.
+- [Q1] và [Q6] đã có câu trả lời trong [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md). Giá seed gắn văn bản chính thức.
+- Công thức nằm ở Spring Boot. FastAPI không được dựng để tính lại.
+- Câu hỏi Q2–Q5 và Q7–Q10 trong [README database](../../database/README.md) còn trống. Spec ghi lại, không tự trả lời.
 
 ## 12. Thuật ngữ
 

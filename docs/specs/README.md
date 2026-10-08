@@ -20,7 +20,7 @@ Việc từng task Jira vẫn nằm ở `.vibe/<mã>/`, không ghi đè lên đ�
 | Thư mục | Người | File |
 |---|---|---|
 | [template](template/srs.md) | Cả nhóm | Mẫu SRS và [mẫu ADR](template/adr.md) |
-| [architecture](architecture/01-tong-quan.md) | Cả nhóm | Một trang kiến trúc và [ba ADR](architecture/adr/0001-pham-vi-p0.md) |
+| [architecture](architecture/01-tong-quan.md) | Cả nhóm | Một trang kiến trúc, [công nghệ và demo](architecture/02-cong-nghe-va-demo.md), [ba ADR](architecture/adr/0001-pham-vi-p0.md) |
 | [tuan-anh](tuan-anh/srs-01-dang-nhap.md) | Tuấn Anh | Đăng nhập, [tuyến](tuan-anh/srs-02-mang-luoi.md), [hành khách](tuan-anh/srs-03-hanh-khach.md) |
 | [bao](bao/srs-04-gia.md) | Bảo | Giá, [ví](bao/srs-05-vi.md), [bán vé](bao/srs-06-ban-ve.md) |
 | [kien](kien/srs-07-chuyen-di.md) | Kiên | Chuyến đi, [bù trừ](kien/srs-08-bu-tru.md), [gợi ý](kien/srs-10-ai.md) |

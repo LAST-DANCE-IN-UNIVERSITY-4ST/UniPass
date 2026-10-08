@@ -4,8 +4,8 @@
 
 Quản lý **ai là hành khách**, **đã xác thực bằng giấy tờ gì**, và **được hưởng ưu tiên/miễn phí theo căn cứ nào**. Đây là domain quyết định:
 
-- Mức giá vé tháng (ưu tiên = giảm 50% so với phổ thông, theo QĐ).
-- Quyền đi miễn phí (≥ 60 tuổi, < 6 tuổi, người khuyết tật, người có công – theo NQ 07/2019/NQ-HĐND và tài liệu mua vé Metro).
+- Mức giá vé tháng: học sinh, sinh viên, công nhân khu công nghiệp được hỗ trợ 50% (NQ 07/2019/NQ-HĐND, Điều 2 khoản 3 điểm c).
+- Quyền đi miễn phí: người có công, người khuyết tật, người cao tuổi, trẻ em dưới 6 tuổi, nhân khẩu hộ nghèo (cùng nghị quyết, điểm b, và mục 3 phụ lục QĐ 5290/QĐ-UBND).
 - Số thẻ miễn phí **thực tế sử dụng** trong tháng (đầu vào công thức doanh thu vé miễn phí – domain 08).
 
 ### Sai lệch so với bản thiết kế cũ cần sửa
@@ -136,7 +136,7 @@ Ràng buộc: `UX (IdentityType, IdNumberHash)`; `UX (PassengerId) WHERE IsPrima
 | EntitlementTypeId | smallint | NN | PK | |
 | EntitlementCode | varchar(30) | NN | UX | Xem bảng seed |
 | EntitlementName | varchar(150) | NN | | |
-| EntitlementClass | varchar(10) | NN | | `FREE` (vé không tính tiền) / `PRIORITY` (giá ưu tiên) |
+| EntitlementClass | varchar(10) | NN | | `FREE` (miễn vé) / `PRIORITY` (hỗ trợ 50% vé tháng đa phương thức) |
 | AutoDerivedFromDob | bool | NN | | Hệ thống tự cấp theo tuổi |
 | MinAgeYears / MaxAgeYears | smallint | NULL | | Ngưỡng tuổi |
 | RequiresEvidence | bool | NN | | |
@@ -147,13 +147,15 @@ Seed:
 
 | EntitlementCode | Class | Tự sinh theo tuổi | Ghi chú |
 |---|---|---|---|
-| `FREE_ELDERLY` | FREE | ✔ (≥ 60) | Tài liệu Metro ghi "trên 60 tuổi" – cần xác nhận ngưỡng ≥60 hay >60 **[Q]** |
-| `FREE_CHILD_UNDER6` | FREE | ✔ (< 6) | Hết hiệu lực khi tròn 6 tuổi |
-| `FREE_DISABLED` | FREE | ✘ | Giấy xác nhận khuyết tật |
-| `FREE_MERIT` | FREE | ✘ | Người có công với cách mạng |
-| `FREE_POOR` | FREE | ✘ | Nhân khẩu hộ nghèo (TRAMOC 2026: thẻ ảo hoặc thẻ chip; căn cứ văn bản cần gắn `tblLegalDocument`) |
-| `PRIORITY_STUDENT` | PRIORITY | ✘ | HS phổ thông, SV ĐH/CĐ/TCCN, học nghề (không kể hệ vừa học vừa làm) |
-| `PRIORITY_IZ_WORKER` | PRIORITY | ✘ | Công nhân khu công nghiệp |
+| `FREE_ELDERLY` | FREE | ✔ (từ đủ 60) | NQ 07 và QĐ 5290 ghi "người cao tuổi", không ghi "trên 60". Mốc trong seed là từ đủ 60 |
+| `FREE_CHILD_UNDER6` | FREE | ✔ (< 6) | Đúng chữ "trẻ em dưới 6 tuổi". Hết khi tròn 6 tuổi |
+| `FREE_DISABLED` | FREE | ✘ | Người khuyết tật. Giấy xác nhận |
+| `FREE_MERIT` | FREE | ✘ | Người có công |
+| `FREE_POOR` | FREE | ✘ | Nhân khẩu thuộc hộ nghèo. NQ 07 điểm b và QĐ 5290 mục 3 |
+| `PRIORITY_STUDENT` | PRIORITY | ✘ | Học sinh phổ thông; sinh viên đại học, cao đẳng, trung học chuyên nghiệp, dạy nghề, không kể hệ vừa học vừa làm. QĐ 5290 mục a và chú thích [1] QĐ 3316 |
+| `PRIORITY_IZ_WORKER` | PRIORITY | ✘ | Công nhân khu công nghiệp. Cùng hai chỗ trên. Chỉ áp vào vé tháng đa phương thức |
+
+Vé tháng tập thể giảm 30% (NQ 07 điểm d, QĐ 5290 mục b) nằm ngoài phạm vi bài toán, không có mã seed.
 
 ### 4.5 `tblPassengerEntitlement` — phân rã n–n Passenger ↔ EntitlementType (AC-FULL)
 

@@ -1,2 +1,3 @@
 .cursor/agent-gate.json
 docs/agent-runs/
+.env
