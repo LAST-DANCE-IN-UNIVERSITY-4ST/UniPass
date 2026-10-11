@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-07` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Kiên |
+| Người phụ trách | Tuấn Anh. Chuyển từ Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [07-afc-events-rides.md](../../database/07-afc-events-rides.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -14,7 +14,9 @@
 
 ### 1.1 Mục đích
 
-Tài liệu này nói một lần quẹt trở thành một chuyến, rồi thành cước. Đây là phần Kiên nối với ví của Bảo.
+Tài liệu này nói một lần quẹt trở thành một chuyến, rồi thành cước. Đây là phần Tuấn Anh nối với ví của Bảo.
+
+Chuyến là đầu vào của bù trừ. Số lần lên `a` và cự ly `b` của từng tuyến, nhà vận hành chụp lúc đi, và cước vé lượt đều lấy từ bảng chuyến ([08 §1](../../database/08-revenue-clearing.md)). Phần chia của Kiên đọc chuyến qua `RideQuery` ở [03-giao-dien-module.md](../architecture/03-giao-dien-module.md).
 
 ### 1.2 Phạm vi
 
@@ -88,6 +90,7 @@ Buýt 6 km: giữ bằng cước đến cuối tuyến giả lập. Hoàn bằng
 |---|---|---|---|
 | Q8 | Vé thời gian quên quẹt ra thì cự ly `b` lấy thế nào | Tử số DTi | |
 | Q9 | Bao nhiêu ngày cho dữ liệu trễ | Khóa ngày. Demo không có dữ liệu muộn | |
+| Q11 | Demo có trả theo lượt bằng ví khi đi buýt không. `00 §3` và `02-cong-nghe-va-demo §6` ghi không bán vé lượt. UP-RIDE-04..06 và bài buýt 6 km lại cần | Có thì UP-RIDE-04..06 chạy qua API và kỳ bù trừ có dòng `SINGLE_RIDE`. Không thì chỉ là test đơn vị | |
 
 ### 5.2 Ngoài phạm vi
 

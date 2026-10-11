@@ -43,9 +43,11 @@ server/                       Spring Boot
 
 | Module | Người | Việc trong demo |
 |---|---|---|
-| Đăng nhập, tuyến, hành khách | Tuấn Anh | Có hồ sơ, có điểm dừng để cổng chọn |
-| Giá, bán vé, thẻ | Bảo | Ba vé đa phương thức và QR 30 giây |
-| Chuyến đi, chia tiền, duyệt | Kiên | Quẹt lên, quẹt xuống, chia DTi, hai người duyệt |
+| Thu: giá, ví, bán vé, thẻ, gợi ý vé | Bảo | Ba vé đa phương thức, QR 30 giây, gợi ý vé, Docker Compose |
+| Đo: tuyến, hành khách, quẹt thẻ, cảnh báo gian lận | Tuấn Anh | Hồ sơ, điểm dừng, trang cổng soát vé, quẹt lên, quẹt xuống, một cảnh báo |
+| Chia & Duyệt: đăng nhập, chia tiền, duyệt | Kiên | Đăng nhập nhân viên, chốt kỳ, chia DTi, hai người duyệt |
+
+Giao diện giữa ba module: [03-giao-dien-module.md](03-giao-dien-module.md).
 
 `tblFareRule` không phải một loại vé bán thêm. Khách mua vé tháng trả một lần. Khi đi, hệ thống không trừ ví. Cuối kỳ, thước giá mở cửa và giá một km (buýt 3.000 + 450, metro 8.000 + 850) chỉ để chia số tiền vé ấy cho từng tuyến.
 

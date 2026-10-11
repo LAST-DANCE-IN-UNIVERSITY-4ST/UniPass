@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-05` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo |
+| Người phụ trách | Bảo, [module Thu](00-module-thu.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [05-account-wallet.md](../../database/05-account-wallet.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -25,7 +25,7 @@ Một tài khoản đi lại, một số dư, một thẻ đang hoạt động (
 | Người dùng | Việc họ làm |
 |---|---|
 | Hành khách | Nạp ví, xem một thẻ đang dùng |
-| Phần chuyến đi của Kiên | Ghi tạm giữ khi lên buýt, ghi hoàn khi xuống |
+| Phần chuyến đi của Tuấn Anh | Gọi tạm giữ khi lên buýt, gọi hoàn khi xuống, qua `Wallet` ở [03-giao-dien-module.md](../architecture/03-giao-dien-module.md) |
 
 ### 1.4 Giới hạn
 

@@ -20,11 +20,13 @@ Việc từng task Jira vẫn nằm ở `.vibe/<mã>/`, không ghi đè lên đ�
 | Thư mục | Người | File |
 |---|---|---|
 | [template](template/srs.md) | Cả nhóm | Mẫu SRS và [mẫu ADR](template/adr.md) |
-| [architecture](architecture/01-tong-quan.md) | Cả nhóm | Một trang kiến trúc, [công nghệ và demo](architecture/02-cong-nghe-va-demo.md), [ba ADR](architecture/adr/0001-pham-vi-p0.md) |
-| [tuan-anh](tuan-anh/srs-01-dang-nhap.md) | Tuấn Anh | Đăng nhập, [tuyến](tuan-anh/srs-02-mang-luoi.md), [hành khách](tuan-anh/srs-03-hanh-khach.md) |
-| [bao](bao/srs-04-gia.md) | Bảo | Giá, [ví](bao/srs-05-vi.md), [bán vé](bao/srs-06-ban-ve.md) |
-| [kien](kien/srs-07-chuyen-di.md) | Kiên | Chuyến đi, [bù trừ](kien/srs-08-bu-tru.md), [gợi ý](kien/srs-10-ai.md) |
-| [shared](shared/srs-09-khieu-nai.md) | Cả nhóm | Khiếu nại để giấy, [nền tảng](shared/srs-11-nen-tang.md) |
+| [architecture](architecture/01-tong-quan.md) | Cả nhóm | Một trang kiến trúc, [công nghệ và demo](architecture/02-cong-nghe-va-demo.md), [giao diện giữa module](architecture/03-giao-dien-module.md), [ba ADR](architecture/adr/0001-pham-vi-p0.md) |
+| [bao](bao/00-module-thu.md) | Bảo — module **Thu** | [Giá](bao/srs-04-gia.md), [ví](bao/srs-05-vi.md), [bán vé](bao/srs-06-ban-ve.md), [gợi ý vé](bao/srs-10a-goi-y-ve.md) |
+| [tuan-anh](tuan-anh/00-module-do.md) | Tuấn Anh — module **Đo** | [Tuyến](tuan-anh/srs-02-mang-luoi.md), [hành khách](tuan-anh/srs-03-hanh-khach.md), [chuyến đi](tuan-anh/srs-07-chuyen-di.md), [cảnh báo gian lận](tuan-anh/srs-10b-canh-bao-gian-lan.md) |
+| [kien](kien/00-module-chia.md) | Kiên — module **Chia & Duyệt** | [Đăng nhập](kien/srs-01-dang-nhap.md), [bù trừ](kien/srs-08-bu-tru.md) |
+| [shared](shared/srs-09-khieu-nai.md) | Cả nhóm | Khiếu nại để giấy, [nền tảng](shared/srs-11-nen-tang.md) (khóa chống gửi trùng thuộc Bảo) |
+
+Mỗi thư mục người có một file `00-module-*.md`. File đó nói module làm gì trong bài toán bù trừ, liệt kê SRS, bảng P0, giao diện, bài kiểm tra bắt buộc, lịch và câu hỏi còn mở. Phân công đổi ngày 11/10/2026: chia theo chuỗi Thu → Đo → Chia để ba phần có khối lượng và độ khó gần bằng nhau.
 
 ## Cách đọc một file
 

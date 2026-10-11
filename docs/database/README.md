@@ -159,3 +159,6 @@ Nguyên tắc: mũi tên là phụ thuộc FK. **Domain 10 (AI) chỉ đọc**, 
 | Q8 | Vé thời gian quên quẹt ra: tính `b` thế nào | `tblRide.DistanceSource` |
 | Q9 | Mốc khóa dữ liệu trễ (thiết bị offline) | `tblSystemParameter: LATE_DATA_GRACE_DAYS`, `tblBusinessDateLock` |
 | Q10 | "Người dùng vé tháng" trong công thức vé miễn phí gồm nhóm nào | `tblFreeTicketMonthlyCalc.CohortDefinition` |
+| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không. [00 §3](00-danh-gia-va-pham-vi.md) ghi không bán vé lượt, nhưng bài kiểm tra buýt 6 km và UP-SALE-04 cần | `tblLedgerEntry` `FARE_HOLD`/`FARE_RELEASE` qua API, `tblSettlementLine` `SINGLE_RIDE`, `CASH_OFFSET` |
+| Q12 | Seed demo có mấy tổ chức: số nhà vận hành, có `CLEARING_CENTER` và `REGULATOR` không | `tblOrganization`, `tblOperatorStatement` (một dòng mỗi tổ chức), duyệt hai cấp |
+| Q13 | `tblApprovalPolicy` không có trong P0. Hai bước duyệt viết cứng trong service hay thêm bảng | `tblSettlementApproval.StepNo`, danh sách P0 |

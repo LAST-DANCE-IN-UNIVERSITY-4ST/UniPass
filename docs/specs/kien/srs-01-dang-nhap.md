@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-01` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Tuấn Anh |
+| Người phụ trách | Kiên. Chuyển từ Tuấn Anh ngày 11/10/2026, xem [module Chia](00-module-chia.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [01-iam-rbac.md](../../database/01-iam-rbac.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -14,7 +14,9 @@
 
 ### 1.1 Mục đích
 
-Tài liệu này nói nhân viên vào hệ thống thế nào, và vai trò nào được làm việc gì. Dùng cho Tuấn Anh khi viết migration và API đăng nhập.
+Tài liệu này nói nhân viên vào hệ thống thế nào, và vai trò nào được làm việc gì. Dùng cho Kiên khi viết migration và API đăng nhập.
+
+Phần này nằm trong module Chia vì duyệt bù trừ hai cấp, quyền `SETTLEMENT:APPROVE`, và việc kế toán nhà vận hành chỉ thấy sao kê của tổ chức mình đều là quy tắc phân quyền ([08 §8](../../database/08-revenue-clearing.md)). Hai module còn lại gọi kiểm tra quyền qua giao diện `AuthZ` ở [03-giao-dien-module.md](../architecture/03-giao-dien-module.md).
 
 ### 1.2 Phạm vi
 
