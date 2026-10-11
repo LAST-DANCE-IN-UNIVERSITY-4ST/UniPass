@@ -182,7 +182,7 @@ Read the approved spec. If any answer is empty, return to step 1.
 - The three `docs/overview/` files for this function. Do not create them yet.
 - The exact test command.
 
-`TEST.md` cases are generated from the spec. Columns: id, spec section, kind (`function` or `screen`), input, expected, result. Leave Result empty. If a case needs a number the spec does not contain, add a question and stop. Do not pick the number.
+`TEST.md` cases are generated from the spec. Columns: id, spec section, kind (`function` or `screen`), input, expected, result. Leave Result empty. If a case needs a number the spec does not contain, add a question and stop. Do not pick the number. Also list Unit behaviors with `unipass-unit-test`: one row per business behavior, each with its oracle and the bug it catches.
 
 Show the plan and the cases. Stop until `approve 2`.
 
@@ -200,7 +200,7 @@ When the diff is done, write the three `docs/overview/` pages (`unipass-overview
 
 1. Add scenario tests that encode every `TEST.md` row, in that framework's style. Run the plan's command. Fill Result.
 2. On failure, fix production code inside the plan and run again. Do not edit the expected value or the spec to force a pass.
-3. When those cases pass, add the unit-test file and run it. Domain unit tests boot no server. Fill the unit-test table.
+3. When those cases pass, add the unit-test file, one test per `TEST.md` Unit behaviors row, following `unipass-unit-test`. Domain unit tests boot no server. Run it and fill the unit-test table.
 4. Report both runs.
 5. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
 
@@ -349,6 +349,8 @@ The human commits. The agent proposes the message and stages the task files afte
 | Spring Boot | `.cursor/rules/unipass-spring-boot.mdc` | `java`, `kt` |
 | Function thesis pages | `.cursor/skills/unipass-overview-docs/` | Read before a function. Write after its code |
 | Spec review | `.cursor/skills/unipass-review/` | Before the human confirms step 3 or step 4 |
-| Same skills | `.claude/skills/` and `.cursor/skills/` | Step skills plus `unipass-gen-docs`, `unipass-overview-docs`, `unipass-review` |
+| Unit tests from behavior | `.cursor/skills/unipass-unit-test/` | Step 2 design, step 4 encode |
+| Merge conflicts | `.cursor/skills/unipass-resolve-conflict/` | When a pull or merge leaves conflict markers |
+| Same skills | `.claude/skills/` and `.cursor/skills/` | Step skills plus `unipass-gen-docs`, `unipass-overview-docs`, `unipass-review`, `unipass-unit-test`, `unipass-resolve-conflict` |
 | Claude entry | `CLAUDE.md` | Short pointer |
 | Subagent | `.claude/agents/unipass-orchestrator.md` | Same five gates |
