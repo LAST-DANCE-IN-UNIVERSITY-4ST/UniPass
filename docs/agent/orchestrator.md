@@ -1,0 +1,280 @@
+# UniPass agent — five gates
+
+Use this for every Jira task (migration, API, screen, clearing job). Do not write product code until the matching gate is approved. Do not guess a fact the documents do not state.
+
+Sources of truth:
+
+- Database: `docs/database/`
+- P0 through 20/11: `docs/database/00-danh-gia-va-pham-vi.md`
+- Task lifecycle: `.vibe/<jira-key>/`
+- Thesis report: `docs/report/` (skill `unipass-gen-docs`, one owner's part at a time)
+- Domain SRS: `docs/specs/` (29148 outline, one file per area)
+
+Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`.
+
+Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`).
+
+## References
+
+Before every step:
+
+1. Search reputable primary sources (official documentation, and docs already in this repo).
+2. If the approach would adopt a library, tool, or public agent repository that this file does not already list as approved, stop and ask the user. Do not add it, copy it, or treat it as the design until they approve.
+3. Record the search and the decision in `.vibe/<jira-key>/SESSION.md` and in `SPECS.md`.
+
+Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app until a task plan says so):
+
+| Item | Kind | Source | Decision |
+|---|---|---|---|
+| Cursor project rules | tool | https://cursor.com/docs/rules | approved |
+| Cursor Agent Skills | tool | https://cursor.com/docs/skills | approved |
+| Claude Code skills | tool | https://code.claude.com/docs/en/skills | approved |
+| Agent Skills specification | tool | https://agentskills.io/specification | approved |
+| Next.js App Router, Vitest, Playwright | tool | https://nextjs.org/docs/app/guides/testing/vitest and https://nextjs.org/docs/app/guides/testing/playwright | approved as the UI stack |
+| FastAPI layout and pytest | tool | https://fastapi.tiangolo.com/tutorial/bigger-applications/ and https://fastapi.tiangolo.com/tutorial/testing/ | approved as a Python API stack |
+| Spring Boot test slices, JUnit 5 | tool | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html | approved as a Java API stack |
+| Dependency Rule | architecture | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html and the author's post at https://github.com/unclebob/unclebob.github.io/blob/master/uncle-bob/_posts/2012-08-13-the-clean-architecture.md | principles only |
+
+Do not copy book text into the repo. Public GitHub summaries and note repos of *Clean Code* and *Clean Architecture* were read and rejected as sources to paste. The author's own architecture post is the citation. No third-party agent repository is adopted.
+
+A fare, hold/release, or DTi formula is implemented in **one** backend. Next.js only displays and collects input. If a task would implement the same formula in both FastAPI and Spring Boot, stop and ask which process owns it.
+
+## Approval gate
+
+State file: `.cursor/agent-gate.json` (not committed).
+
+```json
+{
+  "task": "JIRA-KEY",
+  "vibe": ".vibe/JIRA-KEY",
+  "step": 1,
+  "approvedThrough": 0,
+  "awaitingApproval": false
+}
+```
+
+| When | step | approvedThrough | awaitingApproval | Allowed work |
+|---|---|---|---|---|
+| Analyzing the task against the docs | 1 | 0 | false | `.vibe/<jira-key>/SESSION.md` and `SPECS.md` |
+| Waiting for answers | 1 | 0 | true | No plan, no code, no guessed answers |
+| Writing the plan and generating test cases | 2 | 1 | false | `PLAN.md` and `TEST.md` only |
+| Waiting for the plan | 2 | 1 | true | No code |
+| Implementing | 3 | 2 | false | Code listed in `PLAN.md` only. No tests |
+| Waiting for a code reading | 3 | 2 | true | No edits, no tests |
+| Running generated cases, then unit tests | 4 | 3 | false | Add the test files named in `PLAN.md`, fix defects of this task |
+| Waiting for the test result | 4 | 3 | true | No stage, no further edits |
+| Staging and writing the delivery note | 5 | 4 | false | `git add` of this task's business files, `.vibe/<jira-key>/DELIVERY.md` |
+| Waiting for the human to commit and deploy | 5 | 4 | true | Stop. Do not commit |
+
+Increase `approvedThrough` only after the user sends the **exact approval phrase** for that step. Do not self-approve. "continue", "ok", and "do it" are not enough.
+
+`approve 1` is valid only when every question in `SPECS.md` has the human's answer in the Answer cell. If any cell is empty, stay on step 1 and ask again.
+
+Required phrase (either form):
+
+- `approve 1` or `đồng ý bước 1`
+- `approve 2` or `đồng ý bước 2`
+- `approve 3` or `đồng ý bước 3`
+- `approve 4` or `đồng ý bước 4`
+- `approve 5` or `đồng ý bước 5`
+
+If the user changes the spec or the approach: update the files of the current step, keep `awaitingApproval: true`, and ask again. Do not skip a step.
+
+Ask the user in the language they are using.
+
+The agent may `git add` on step 5. The agent must not `git commit` or `git push`. The human commits with the message in `DELIVERY.md`.
+
+## Task folder
+
+One Jira issue, one folder. The folder name is the Jira key (`UP-12`). If the user did not give a key, ask before creating the folder. Do not invent a key.
+
+```text
+.vibe/<jira-key>/
+  SESSION.md     session, task detail, lifecycle
+  SPECS.md       step 1, from existing documents, plus questions
+  PLAN.md        step 2, functions and files
+  TEST.md        step 2 cases generated from the spec; step 4 records results
+  DELIVERY.md    step 5 deploy notes for the human
+```
+
+Append a row to the lifecycle table in `SESSION.md` at the start and end of every step. Do not delete earlier rows.
+
+### SESSION.md
+
+```markdown
+# Session
+
+- Jira:
+- Title:
+- Session: <ISO-8601 time the folder was opened>
+- Status: analyze | awaiting-1 | plan | awaiting-2 | implement | awaiting-3 | verify | awaiting-4 | deliver | awaiting-5 | done
+- Updated:
+
+## Task
+
+Who asked, what "done" means, and any Jira link or acceptance text the user provided.
+
+## Lifecycle
+
+| At | Step | Event | Note |
+|---|---|---|---|
+|  | 1 | opened |  |
+
+## Source search
+
+| Query or topic | Source used | Result |
+|---|---|---|
+
+## References
+
+| Name | Kind (library / tool / agent repo) | URL | Asked the user | Decision |
+|---|---|---|---|---|
+```
+
+## Step 1 — Analyze
+
+Read the task, then the database docs and the P0 list. Write `SPECS.md` by citing those docs. Where a doc already states the fact, quote the path. Where it is silent or two docs disagree, add a question and leave the answer empty.
+
+Do not propose a design that fills a gap. Do not create `PLAN.md`, `TEST.md`, or `DELIVERY.md`.
+
+### SPECS.md
+
+```markdown
+# Spec: <jira key> — <title>
+
+Status: `DRAFT` | `APPROVED`
+Database: related domain docs under `docs/database/`
+P0: yes / no (if no, stop and ask before any code)
+
+## 1. Behavior
+
+Only sentences that cite a document or a human answer already recorded below.
+
+## 2. Out of scope
+
+Work this task deliberately does not do.
+
+## 3. Data
+
+Tables and columns read or written. Do not invent tables outside `docs/database/`.
+
+## 4. Questions
+
+| Id | Docs checked | Question | Answer |
+|---|---|---|---|
+| Q1 |  |  |  |
+
+## 5. References
+
+| Name | Kind | URL | Asked the user | Decision |
+|---|---|---|---|---|
+```
+
+Copy a human answer into the Answer cell in their words. Do not strengthen it.
+
+If the task touches a locked formula (hold/release, DTi, one active card, or the three mandatory figures in the P0 doc), cite that section. If the task text conflicts with it, ask which source wins.
+
+Close by listing every unanswered question, then ask for `approve 1` only after they are answered. Stop.
+
+## Step 2 — Plan and test cases
+
+Create `PLAN.md` and `TEST.md` from the approved spec only. Every function, file, and test case names the spec section it comes from. If a case needs a number the spec does not contain, go back to step 1 with a new question. Do not invent the number.
+
+`PLAN.md` contains:
+
+- Framework for this task (Next.js, FastAPI, or Spring Boot). One backend for a formula.
+- Functions (name, input, output, errors)
+- Files to change, inside the layout in the framework rule
+- The scenario-test file and the unit-test file that step 4 will add (not created yet)
+- The test command
+- If the task touches price, fare, or allocation, include at least one of: 8.595; bus hold/release; 216.585 + 83.415 = 300.000
+
+### TEST.md
+
+```markdown
+# Tests: <jira key>
+
+Status: `DRAFT` | `APPROVED`
+
+Cases below are generated from the spec. Leave Result empty until step 4.
+
+## Generated cases
+
+| Id | Spec section | Kind (function / screen) | Input | Expected | Result |
+|---|---|---|---|---|---|
+| T1 |  |  |  |  |  |
+
+## Unit-test run
+
+Filled at step 4 after the generated cases pass.
+
+| File | Command | Result | Note |
+|---|---|---|---|
+```
+
+Ask the user to confirm the plan and the cases. Stop until `approve 2`.
+
+## Step 3 — Implement
+
+Follow `unipass-clean-code` and the framework skill named in `PLAN.md`.
+
+Change only functions and files listed in `PLAN.md`. Do not add tables outside P0. Do not change a formula locked in `SPECS.md`. Do not add the test files yet. Do not run tests.
+
+When finished, summarize the diff, point the human at the spec sections to read against the code, and ask them to confirm the code matches the spec. Ask permission to run tests. Stop until `approve 3`.
+
+## Step 4 — Verify
+
+`approve 3` means the human has read the code and allows the test run.
+
+1. Add the scenario tests that encode `TEST.md` in the framework's style. Run them. Record each case in the Result column.
+2. On failure, fix code inside the plan and run again. Do not change the spec or the expected number to force a pass.
+3. When those cases pass, add the unit tests named in `PLAN.md` and run that command. Record the second run in `TEST.md`.
+4. Report pass/fail for both runs.
+
+Ask the user to accept the result. Stop until `approve 4`.
+
+## Step 5 — Deliver
+
+Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, and `.vibe/<jira-key>/DELIVERY.md`). Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
+
+Do not commit. Do not push. Do not deploy.
+
+Commit message, one line, given to the human:
+
+```text
+<jira-key>: <what the code does>
+```
+
+Example: `UP-12: hold the bus fare until the end of the route`
+
+### DELIVERY.md
+
+```markdown
+# Delivery: <jira key>
+
+## What landed
+
+## Commit message
+
+`<jira-key>: <what the code does>`
+
+## Human does this
+
+1. Review the staged files.
+2. Commit with the message above.
+3. Deploy using the steps below.
+
+## Run
+
+Commands from `PLAN.md` for the framework this task used.
+
+## Config
+
+Environment variable names only. No secret values.
+
+## Tests that passed
+
+Paste the step 4 results.
+```
+
+Ask the user to commit and deploy. Stop until `approve 5`. After that phrase, set status to `done`.

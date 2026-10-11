@@ -65,6 +65,8 @@ erDiagram
 
 ### 4.1 `tblDispute` — hồ sơ khiếu nại (AC-FULL)
 
+> **Mục đích:** Bảng này lưu từng hồ sơ khiếu nại mà hành khách, nhà vận hành hoặc cơ quan quản lý mở ra khi họ thấy có sai sót về tiền hoặc chuyến đi — ví dụ bị trừ cước sai, không ghi nhận tap-out, phân bổ doanh thu không đúng, hoặc số liệu trên sao kê không khớp. Mỗi hồ sơ gồm loại khiếu nại, mức độ ưu tiên, số tiền yêu cầu/được chấp nhận, trạng thái xử lý và hạn xử lý (SLA). Nhân viên CSKH hoặc bộ phận clearing là người xử lý; khi hồ sơ được chấp nhận, hệ thống sẽ liên kết sang chứng từ điều chỉnh ở domain Ride/Settlement chứ bảng này không tự sửa tiền.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | DisputeId | uuid | NN | PK | |
@@ -87,6 +89,8 @@ erDiagram
 
 ### 4.2 `tblDisputeItem` — phân rã n–n Dispute ↔ đối tượng tranh chấp (AC-FULL)
 
+> **Mục đích:** Một hồ sơ khiếu nại thường không chỉ nói chung chung mà phải chỉ rõ "sai ở đâu" — bảng này lưu từng đối tượng cụ thể bị tranh chấp trong một hồ sơ, ví dụ một chuyến đi bị tính tiền sai, một dòng sổ cái cụ thể, hoặc một kỳ bù trừ doanh thu. Mỗi dòng ghi số tiền yêu cầu, số tiền được chấp nhận và quyết định (chấp nhận/từ chối/một phần) cho riêng đối tượng đó. Nhân viên xử lý khiếu nại dùng bảng này để tách một khiếu nại lớn (ví dụ sao kê cả tháng) thành nhiều mục nhỏ và ra quyết định riêng cho từng mục, thay vì xử lý gộp cả hồ sơ.
+
 Một hồ sơ có thể gắn nhiều chuyến / nhiều dòng sổ cái / một kỳ bù trừ.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
@@ -108,6 +112,8 @@ Một hồ sơ có thể gắn nhiều chuyến / nhiều dòng sổ cái / mộ
 
 ### 4.3 `tblDisputeStatusHistory` (AC-MIN)
 
+> **Mục đích:** Bảng này ghi lại nhật ký từng lần trạng thái của một khiếu nại thay đổi (ví dụ từ "Đang tiếp nhận" sang "Đang xem xét" rồi "Đã giải quyết – chấp nhận"), kèm người thực hiện thay đổi, thời điểm và ghi chú. Mục đích chính là phục vụ truy vết/kiểm toán: khi hành khách hoặc cơ quan quản lý thắc mắc "khiếu nại của tôi đã được xử lý như thế nào, ai duyệt, lúc nào", nhân viên CSKH hoặc kiểm toán nội bộ có thể tra lại toàn bộ lịch sử xử lý thay vì chỉ thấy trạng thái hiện tại. Dữ liệu được hệ thống tự động tạo mỗi khi `tblDispute.Status` thay đổi.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | DisputeStatusHistoryId | bigint | NN | PK | |
@@ -119,6 +125,8 @@ Một hồ sơ có thể gắn nhiều chuyến / nhiều dòng sổ cái / mộ
 
 ### 4.4 `tblNotificationTemplate` (AC-FULL)
 
+> **Mục đích:** Bảng này lưu các mẫu nội dung thông báo dùng chung cho toàn hệ thống — tiêu đề và nội dung có sẵn placeholder (ví dụ `{{amount}}`, `{{rideDate}}`) để hệ thống tự động điền thông tin cụ thể khi gửi. Mỗi mẫu gắn với một loại sự kiện nghiệp vụ (chuyến đi vừa bị tính tiền, vé vừa kích hoạt, kỳ bù trừ cần duyệt, khiếu nại có cập nhật...) và một kênh gửi (push, email, SMS...). Đội vận hành/sản phẩm là người tạo và duyệt nội dung mẫu này trước, để khi hệ thống gửi thông báo hàng loạt thì nội dung luôn nhất quán, đúng chính tả và đã được kiểm duyệt — không phải soạn tay từng lần.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | NotificationTemplateId | int | NN | PK | |
@@ -129,6 +137,8 @@ Một hồ sơ có thể gắn nhiều chuyến / nhiều dòng sổ cái / mộ
 | IsActive | bool | NN | | |
 
 ### 4.5 `tblNotification` — thông báo đã tạo (AC-MIN, partition)
+
+> **Mục đích:** Bảng này lưu từng thông báo cụ thể đã được hệ thống tạo ra (nội dung đã render xong từ mẫu ở mục 4.4) và gửi tới một hành khách hoặc một nhân viên — ví dụ "Chuyến đi của bạn vừa bị trừ 7.000đ" hay "Có một kỳ bù trừ đang chờ bạn duyệt". Bảng ghi rõ kênh gửi, trạng thái (đang chờ/đã gửi/thất bại/đã đọc) và các mốc thời gian gửi/đọc, phục vụ cho app hiển thị hộp thư thông báo và cho đội vận hành tra lỗi khi khách báo "không nhận được thông báo". Vì khối lượng bản ghi rất lớn và chỉ cần giữ ngắn hạn, bảng được phân vùng theo ngày và dọn dẹp sau 90 ngày.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -150,6 +160,8 @@ Index: `(PassengerId, CreatedAt DESC)`, `(UserAccountId, Status)` WHERE chưa đ
 
 ### 4.6 `tblNotificationPreference` — opt-in theo kênh (AC-FULL)
 
+> **Mục đích:** Bảng này lưu lựa chọn của từng hành khách về việc có muốn nhận thông báo qua một kênh cụ thể hay không (ví dụ bật push nhưng tắt SMS), kèm khung giờ yên tĩnh không muốn bị làm phiền. Đây là nơi hệ thống tra cứu trước khi gửi bất kỳ thông báo nào, để tôn trọng quyền riêng tư và tránh làm phiền khách ngoài ý muốn — hành khách tự thiết lập trong app, còn hệ thống gửi thông báo sẽ đọc bảng này mỗi lần gửi để quyết định có gửi hay không và gửi vào lúc nào.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | PassengerId | uuid | NN | PK, FK | |
@@ -160,6 +172,8 @@ Index: `(PassengerId, CreatedAt DESC)`, `(UserAccountId, Status)` WHERE chưa đ
 Quan hệ **1 – n** từ passenger (thực chất khóa ghép = 1 dòng / kênh). Marketing còn phụ thuộc `tblPassengerConsent` (domain 03).
 
 ### 4.7 `tblReportDefinition` (AC-FULL)
+
+> **Mục đích:** Bảng này là danh mục các loại báo cáo được phép chạy trong hệ thống — ví dụ "Sao kê vận hành hàng ngày", "Báo cáo trợ giá hàng tháng", "Sản lượng chuyến đi". Mỗi định nghĩa quy định quyền cần có để chạy/xem báo cáo, lịch chạy tự động (cron) mặc định và tham chiếu tới câu truy vấn/job đã được duyệt sẵn (không cho phép chạy SQL tùy ý từ giao diện, để tránh rủi ro bảo mật và hiệu năng). Đội kỹ thuật/vận hành khai báo và bảo trì danh mục này; đây là "thực đơn" để các bên liên quan (cơ quan quản lý, nhà vận hành, ban điều hành) chọn loại báo cáo cần khi tạo một lần chạy cụ thể.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -172,6 +186,8 @@ Quan hệ **1 – n** từ passenger (thực chất khóa ghép = 1 dòng / kên
 | IsActive | bool | NN | | |
 
 ### 4.8 `tblReportInstance` (AC-FULL)
+
+> **Mục đích:** Bảng này ghi lại từng lần một báo cáo thực sự được chạy — ví dụ "Sao kê vận hành hàng ngày" chạy cho ngày 03/10/2026 với tham số lọc theo một nhà vận hành cụ thể. Mỗi lần chạy lưu khoảng thời gian dữ liệu, tham số đã dùng, trạng thái chạy (đang chờ/đang chạy/thành công/thất bại), số dòng kết quả và đường dẫn file xuất ra (PDF/Parquet...) trên kho lưu trữ. Dữ liệu được tạo bởi job lập lịch (cron) chạy tự động hoặc do một người dùng có quyền `REPORT:RUN` chủ động bấm chạy; kết quả này sau đó được gửi tới người nhận ở bảng 4.9.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -187,6 +203,8 @@ Quan hệ **1 – n** từ passenger (thực chất khóa ghép = 1 dòng / kên
 | ErrorMessage | varchar(500) | NULL | | |
 
 ### 4.9 `tblReportRecipient` — phân rã n–n Instance ↔ người nhận (AC-MIN)
+
+> **Mục đích:** Bảng này ghi nhận một bản báo cáo đã chạy xong (ở bảng 4.8) được gửi cho ai — có thể là một nhân viên/người dùng cụ thể hoặc cả một tổ chức (ví dụ gửi hòm thư chung của một nhà vận hành hay cơ quan quản lý) — qua kênh nào (email, hệ thống nội bộ...) và trạng thái gửi có thành công hay không. Vì một lần chạy báo cáo có thể cần gửi tới nhiều người/tổ chức qua nhiều kênh khác nhau, bảng này tách riêng từng lượt gửi để dễ theo dõi và xử lý lại nếu gửi thất bại, phục vụ việc phân phối báo cáo định kỳ cho các bên liên quan theo đúng danh sách và quyền hạn.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|

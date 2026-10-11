@@ -31,13 +31,13 @@ erDiagram
   tblAfcDevice ||--o{ tblDeviceCredential : "1-n"
 
   tblRouteOperator {
-    int RouteId PK_FK
-    int OrganizationId PK_FK
+    int RouteId "PK, FK"
+    int OrganizationId "PK, FK"
     date ValidFrom PK
     numeric ShareRatio
   }
   tblRouteVariantStop {
-    int RouteVariantId PK_FK
+    int RouteVariantId "PK, FK"
     smallint SeqNo PK
     int StopId FK
     int CumulativeDistanceM
@@ -59,6 +59,8 @@ erDiagram
 
 ### 4.1 `tblOrganization` (AC-FULL)
 
+> **Mục đích:** Đây là "danh bạ" mọi tổ chức tham gia hệ thống UniPass — không chỉ các nhà vận hành bus/BRT/metro, mà cả Trung tâm QL&ĐH GT Hà Nội (đơn vị bù trừ), Sở Xây dựng (cơ quan quản lý), Sở Tài chính và các đơn vị thanh toán. Bảng này trả lời câu hỏi "tổ chức này là ai, thuộc loại gì, có tham gia bù trừ doanh thu hay không" — là căn cứ để hệ thống biết tiền vé thu được cuối cùng phải chia cho đơn vị nào. Dữ liệu được quản trị viên hệ thống/Trung tâm QL&ĐH khởi tạo khi onboard một đơn vị mới, và được hầu hết các domain khác (tuyến, phương tiện, thiết bị, bù trừ) tham chiếu tới trong suốt vòng đời khai thác.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | OrganizationId | int | NN | PK | |
@@ -71,6 +73,8 @@ erDiagram
 | IsActive | bool | NN | | |
 
 ### 4.2 `tblOrganizationBankAccount` (AC-FULL)
+
+> **Mục đích:** Lưu các tài khoản ngân hàng gắn với một tổ chức, dùng để chi trả (payout) doanh thu bù trừ cho nhà vận hành hoặc thu tiền (collection) từ đối tác thanh toán. Khi module bù trừ doanh thu (domain 07) tính ra một nhà vận hành được nhận bao nhiêu tiền trong kỳ, hệ thống tra bảng này để biết chuyển vào tài khoản nào, tránh nhầm lẫn khi một tổ chức có nhiều tài khoản cho nhiều mục đích khác nhau. Dữ liệu do bộ phận tài chính/kế toán của Trung tâm QL&ĐH hoặc chính nhà vận hành khai báo và cập nhật khi thay đổi tài khoản nhận tiền.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -86,6 +90,8 @@ erDiagram
 
 ### 4.3 `tblTransportMode` (AC-FULL)
 
+> **Mục đích:** Phân loại tuyến theo phương thức vận tải cấp cao nhất — hiện tại là bus và metro (BRT được xem là một "loại tuyến" của bus, không phải mode riêng). Ý nghĩa nghiệp vụ quan trọng nhất là mỗi mode gắn với một bộ công thức tính giá vé khác nhau (ví dụ bus 3.000đ + 450đ/km, metro 8.000đ + 850đ/km), nên khi tính cước, hệ thống phải biết chuyến đi thuộc mode nào trước khi áp đúng công thức. Dữ liệu gần như tĩnh, do đội thiết kế nghiệp vụ/đơn vị quản lý khai báo một lần khi triển khai hệ thống và hiếm khi thay đổi.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | ModeId | smallint | NN | PK | |
@@ -95,6 +101,8 @@ erDiagram
 `ModeCode` quyết định bộ tham số `tblFareRule` (3.000+450/km vs 8.000+850/km).
 
 ### 4.4 `tblRoute` (AC-FULL)
+
+> **Mục đích:** Đại diện cho một tuyến vận tải công cộng theo đúng nghĩa hành khách hiểu (ví dụ "tuyến buýt 01", "tuyến metro 2A") — là đơn vị nghiệp vụ gốc để gắn nhà vận hành, lộ trình, điểm dừng và chính sách trợ giá. Bảng này trả lời "tuyến này thuộc mode nào, có được trợ giá không, đang hoạt động hay đã ngừng" — những thông tin ảnh hưởng trực tiếp đến cách tính giá vé và việc tuyến có được tính bù trừ ngân sách trợ giá hay không. Dữ liệu do đơn vị quản lý mạng lưới (Sở Xây dựng/Trung tâm QL&ĐH) khai báo khi mở tuyến mới hoặc điều chỉnh trạng thái tuyến.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -109,6 +117,8 @@ erDiagram
 
 ### 4.5 `tblRouteOperator` — phân rã n–n Route ↔ Organization theo thời gian (AC-FULL)
 
+> **Mục đích:** Trả lời câu hỏi cốt lõi cho việc bù trừ doanh thu: "tuyến này, vào ngày hôm đó, do (những) nhà vận hành nào khai thác, và mỗi bên được hưởng bao nhiêu phần trăm doanh thu?". Một tuyến có thể đổi nhà thầu theo thời gian (hết hợp đồng, đấu thầu lại) hoặc do nhiều đơn vị liên doanh cùng khai thác và chia theo tỷ lệ (`ShareRatio`), nên bảng này lưu lịch sử gán kèm khoảng hiệu lực thay vì chỉ một nhà vận hành cố định. Hệ thống bù trừ (domain 07) dùng dữ liệu này tại đúng thời điểm chuyến đi diễn ra để xác định tiền vé thu được sẽ phân bổ cho ai; dữ liệu do bộ phận quản lý hợp đồng/vận tải cập nhật mỗi khi có thay đổi nhà thầu hoặc tỷ lệ liên doanh.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | RouteId | int | NN | PK, FK | |
@@ -121,6 +131,8 @@ erDiagram
 Ràng buộc: `CK (ShareRatio > 0 AND ShareRatio <= 1)`; constraint trigger: với một tuyến tại mọi ngày, tổng `ShareRatio` = 1. Truy vấn "ai vận hành tuyến X ngày D" dùng `ValidFrom <= D AND (ValidTo IS NULL OR ValidTo >= D)`.
 
 ### 4.6 `tblRouteVariant` (AC-FULL)
+
+> **Mục đích:** Một tuyến thực tế thường có nhiều "phiên bản lộ trình" — chiều đi và chiều về đi qua các điểm dừng khác nhau (`DirectionCode`), và lộ trình có thể được điều chỉnh theo thời gian (mở rộng, bớt điểm dừng). Bảng này lưu từng biến thể cụ thể đó, kèm cự ly tổng và khoảng hiệu lực, để khi lộ trình thay đổi hệ thống tạo bản ghi mới thay vì sửa đè lên bản ghi cũ — nhờ vậy các chuyến đi đã xảy ra trong quá khứ vẫn tính đúng cự ly/giá vé theo lộ trình tại thời điểm đó. Dữ liệu do đơn vị quản lý mạng lưới cập nhật mỗi khi có quyết định điều chỉnh lộ trình tuyến.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -136,6 +148,8 @@ Ràng buộc: `CK (ShareRatio > 0 AND ShareRatio <= 1)`; constraint trigger: v�
 
 ### 4.7 `tblStop` — điểm dừng bus / nhà ga (AC-FULL)
 
+> **Mục đích:** Danh mục vật lý mọi điểm dừng xe buýt/BRT và nhà ga, sân ga, cổng soát vé của metro (dùng `ParentStopId` để thể hiện quan hệ sân ga thuộc về nhà ga lớn). Đây là nơi lưu tọa độ để xác định hành khách lên/xuống ở đâu — với bus, hệ thống dùng GPS phương tiện so khớp với điểm dừng gần nhất để suy ra điểm xuống khi hành khách không quẹt thẻ ra; với metro, mỗi ga là một điểm chính xác gắn cổng soát vé. Dữ liệu do đơn vị quản lý hạ tầng/nhà vận hành khai báo khi mở điểm dừng/ga mới và được tham chiếu bởi lộ trình tuyến cũng như vị trí lắp đặt thiết bị AFC.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | StopId | int | NN | PK | |
@@ -144,9 +158,12 @@ Ràng buộc: `CK (ShareRatio > 0 AND ShareRatio <= 1)`; constraint trigger: v�
 | StopKind | varchar(15) | NN | | `BUS_STOP`, `BRT_STATION`, `METRO_STATION`, `PLATFORM` |
 | ParentStopId | int | NULL | FK self | Sân ga/cổng → nhà ga |
 | Latitude / Longitude | numeric(9,6) | NN | | Dùng định vị điểm xuống cho bus; có thể thêm `geography(Point)` (PostGIS) + GiST |
+| ZoneCode | varchar(12) | NN | | `RING1` hoặc `OUTSIDE`. Điểm lên `RING1` + xe buýt trợ giá trong 01/07/2026–30/06/2027 → miễn cước (NĐ/NQ thành phố về Vành đai 1) |
 | Status | varchar(10) | NN | | |
 
 ### 4.8 `tblRouteVariantStop` — phân rã n–n RouteVariant ↔ Stop (AC-FULL)
+
+> **Mục đích:** Lưu thứ tự chính xác các điểm dừng/ga trên từng biến thể lộ trình, kèm cự ly tích lũy tính từ điểm đầu tuyến (`CumulativeDistanceM`) — đây chính là dữ liệu nền để tính giá vé theo km (lấy hiệu số cự ly điểm xuống trừ điểm lên). Nhờ đánh số thứ tự (`SeqNo`) thay vì chỉ liệt kê điểm dừng, bảng xử lý được cả trường hợp tuyến vòng đi qua cùng một điểm dừng nhiều lần. Dữ liệu được tạo/cập nhật cùng lúc với `tblRouteVariant` mỗi khi đơn vị quản lý mạng lưới khảo sát và công bố lộ trình chi tiết của tuyến.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -162,6 +179,8 @@ Ràng buộc: `CK (CumulativeDistanceM >= 0)`; cự ly **không giảm** theo `S
 
 ### 4.9 `tblVehicle` (AC-FULL)
 
+> **Mục đích:** Danh mục phương tiện vật lý — xe buýt (theo biển số) hoặc đoàn tàu metro (theo số hiệu) — cùng tổ chức sở hữu/vận hành và mode tương ứng. Bảng này là mắt xích trung gian cần thiết vì thiết bị AFC (đầu đọc trên xe) và việc gán chuyến đi đều gắn với một phương tiện cụ thể, chứ không gắn trực tiếp với tuyến; từ phương tiện mới suy ngược ra được tuyến/nhà vận hành đang phục vụ tại một thời điểm. Dữ liệu do nhà vận hành đăng ký khi đưa phương tiện vào khai thác và cập nhật khi phương tiện ngừng hoạt động/bảo trì.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | VehicleId | int | NN | PK | |
@@ -173,6 +192,8 @@ Ràng buộc: `CK (CumulativeDistanceM >= 0)`; cự ly **không giảm** theo `S
 ### 4.10 `tblVehicleAssignment` — phương tiện chạy tuyến nào, lúc nào (AC-MIN)
 
 Thiết bị quẹt trên xe không tự biết đang chạy tuyến nào; bảng này (nguồn: lịch chạy + tài xế đăng nhập thiết bị) là cơ sở **gán chuyến đi cho tuyến và nhà vận hành**.
+
+> **Mục đích:** Nói cách khác, đây là "nhật ký ca chạy" — ghi lại trong khoảng thời gian `StartAt`–`EndAt`, một phương tiện cụ thể đang phục vụ biến thể lộ trình nào, do tài xế nào cầm lái và thông tin này đến từ đâu (lịch chạy định sẵn, tài xế tự đăng nhập thiết bị, hay nhập tay). Khi một lượt quẹt thẻ phát sinh trên xe, hệ thống tra bảng này theo `VehicleId` và thời điểm quẹt để suy ra chính xác tuyến/nhà vận hành cần ghi nhận doanh thu, vì bản thân đầu đọc trên xe chỉ biết nó thuộc phương tiện nào chứ không biết đang chạy tuyến gì. Dữ liệu được tạo tự động từ hệ thống điều độ/lịch chạy hoặc do tài xế xác nhận mỗi khi bắt đầu/kết thúc ca.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -186,6 +207,8 @@ Thiết bị quẹt trên xe không tự biết đang chạy tuyến nào; bản
 `EX (VehicleId WITH =, tstzrange(StartAt, EndAt) WITH &&)` – một xe không chạy hai tuyến cùng lúc.
 
 ### 4.11 `tblAfcDevice` (AC-FULL)
+
+> **Mục đích:** Danh mục toàn bộ thiết bị thu phí tự động (AFC) trong hệ thống — cổng soát vé ở ga metro, đầu đọc trên xe buýt, máy bán vé tự động, POS cầm tay — cùng nơi lắp đặt (ga hoặc phương tiện) và tổ chức sở hữu/vận hành. Bảng này là gốc để đối chiếu mọi sự kiện quẹt thẻ gửi về: hệ thống dựa vào `DeviceSerial` để biết sự kiện đến từ thiết bị nào, từ đó suy ra vị trí (ga/xe) và nhà vận hành liên quan, đồng thời theo dõi tình trạng hoạt động (`Status`), độ lệch đồng hồ, lần gửi tín hiệu gần nhất để phát hiện thiết bị lỗi/mất kết nối. Dữ liệu do đội kỹ thuật/vận hành AFC đăng ký khi lắp đặt thiết bị mới và cập nhật liên tục qua các bản tin heartbeat từ chính thiết bị.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -203,6 +226,8 @@ Thiết bị quẹt trên xe không tự biết đang chạy tuyến nào; bản
 `CK (num_nonnulls(StopId, VehicleId) <= 1)` – thiết bị gắn ga *hoặc* xe (TVM/POS tại quầy có thể cả hai null).
 
 ### 4.12 `tblDeviceCredential` — xác thực thiết bị bằng chứng chỉ (AC-FULL)
+
+> **Mục đích:** Lưu các chứng chỉ số (mTLS) dùng để xác thực rằng một thiết bị AFC gửi dữ liệu về hệ thống trung tâm đúng là thiết bị hợp lệ đã đăng ký, chống giả mạo/chèn dữ liệu quẹt thẻ giả. Mỗi thiết bị có thể có nhiều chứng chỉ với khoảng hiệu lực chồng nhau để hỗ trợ xoay vòng chứng chỉ định kỳ mà không làm gián đoạn kết nối (cấp chứng chỉ mới trước khi chứng chỉ cũ hết hạn). Dữ liệu do hệ thống quản lý khóa/bảo mật (PKI) của đội kỹ thuật AFC tạo ra khi cấp phát hoặc thu hồi (`REVOKED`) chứng chỉ cho thiết bị.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|

@@ -1,0 +1,57 @@
+---
+description: Object-oriented clean code for UniPass. Dependency Rule inward. One formula, one backend. No book text copied.
+globs: "**/*.{py,java,kt,ts,tsx}"
+alwaysApply: false
+---
+
+# Clean code
+
+Apply this only inside files listed in `.vibe/<jira-key>/PLAN.md`. Do not refactor neighboring code in the same edit.
+
+## Dependency Rule
+
+Source dependencies point inward. The fare, hold/release, entitlement, and DTi rules do not import Next.js, FastAPI, Spring, an ORM, or an HTTP type.
+
+| Circle | May contain | Must not name |
+|---|---|---|
+| Domain | Money as integer VND, distance as metres, the formula | A framework, a table annotation, a request object |
+| Application | One use case from the spec | A UI widget or a SQL string |
+| Adapter | Router, controller, page, repository | A second copy of the formula |
+
+Next.js displays numbers the API returns. It does not recompute a fare.
+
+If the plan would place the same formula in both FastAPI and Spring Boot, stop and ask which process owns it.
+
+## Objects
+
+- `MoneyVnd` and `DistanceMetres` are value types. Constructing from a float is a failure, not a round.
+- A class changes for one actor in the spec (passenger, device, clearing officer).
+- A function does one action at one level of abstraction. The name is the business action (`holdFareUntilEndOfRoute`), not `process` or `handle`.
+- Put a rule on the entity when it uses that entity's own data. Use one domain service when the rule spans entities, as DTi does.
+- Prefer a small type per ticket product the spec names. Do not add a product the spec does not name.
+- Return a domain error the adapter maps to HTTP. Do not return a bare status integer from the domain.
+- Comments cite a document section for a formula. They do not restate the code.
+
+## Deadline shape
+
+- One use case and one adapter per task. No plugin framework, no interface per table.
+- Add a port only when the use case must be tested without the database. The port lists the operations that use case calls, nothing else.
+- Boy-scout edits stay inside the plan's file list.
+
+## Tests
+
+- Domain tests construct objects and call the function. They do not boot a server.
+- Expected integers come from `SPECS.md` or `TEST.md`. Do not edit them so a run turns green.
+
+## References
+
+Principles, not a paste of the books:
+
+| Item | Source |
+|---|---|
+| Dependency Rule | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html |
+| Author's post (same text he published) | https://github.com/unclebob/unclebob.github.io/blob/master/uncle-bob/_posts/2012-08-13-the-clean-architecture.md |
+| Defer the framework decision | https://blog.cleancoder.com/uncle-bob/2016/01/04/ALittleArchitecture.html |
+| One reason to change | https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html |
+
+GitHub book-note repos were not copied.

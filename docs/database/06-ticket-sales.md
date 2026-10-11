@@ -87,6 +87,8 @@ erDiagram
 
 ### 4.1 `tblSalesShift` — ca bán vé / thu tiền (AC-FULL)
 
+> **Mục đích:** Bảng này ghi lại một "ca làm việc" bán vé — có thể là ca trực của nhân viên tại quầy bán vé, hoặc một phiên hoạt động của máy bán vé tự động (TVM). Nó phục vụ việc đối soát tiền mặt cuối ca: hệ thống tự tính số tiền *lẽ ra phải thu được* (`ExpectedCashVnd`) dựa trên các giao dịch đã ghi nhận trong ca, rồi so sánh với số tiền *thực tế đếm được* khi đóng ca (`ClosingCashVnd`) để ra phần chênh lệch (`CashVarianceVnd`). Dữ liệu được tạo ra khi nhân viên/TVM mở ca và cập nhật khi đóng ca, phục vụ cho bộ phận vận hành và kế toán khi kiểm kê quỹ, cũng như làm căn cứ đầu vào cho việc bù trừ doanh thu giữa các đơn vị (domain 08).
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | SalesShiftId | uuid | NN | PK | |
@@ -104,6 +106,8 @@ erDiagram
 `CK (ClosedAt IS NULL OR ClosedAt >= OpenedAt)`. Một nhân viên chỉ có **một** ca `OPEN` tại một thời điểm: `UX (StaffId) WHERE Status='OPEN' AND StaffId IS NOT NULL`.
 
 ### 4.2 `tblTicketOrder` — đơn hàng (AC-FULL)
+
+> **Mục đích:** Bảng này đại diện cho một "đơn hàng" mua vé — tương tự như giỏ hàng/hóa đơn trong thương mại điện tử, nhưng dành cho vé giao thông công cộng. Một đơn hàng có thể chứa nhiều vé khác nhau (ví dụ mua cùng lúc vé tháng cho bản thân và vé lượt cho người đi cùng) và trải qua nhiều trạng thái: vừa tạo (`DRAFT`), chờ thanh toán, đã thanh toán, đang phát hành vé, đã phát hành xong, hoặc bị hủy/hoàn tiền. Đơn hàng được tạo ra khi hành khách bắt đầu mua vé qua app, khi nhân viên bán tại quầy, hoặc khi hành khách thao tác trên máy TVM; dữ liệu này là trung tâm để theo dõi toàn bộ vòng đời một lượt mua vé, phục vụ cả bộ phận chăm sóc khách hàng (tra cứu đơn), kế toán (đối soát doanh thu) và vận hành (theo dõi kênh bán nào đang hoạt động).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -139,6 +143,8 @@ Chỉ `DRAFT`/`AWAITING_PAYMENT` được hủy không hoàn tiền. Sau `PAID` 
 
 ### 4.3 `tblTicketOrderLine` — phân rã n–n Order ↔ TicketProduct (AC-FULL)
 
+> **Mục đích:** Nếu `tblTicketOrder` là "cái hóa đơn" thì bảng này là từng "dòng" chi tiết bên trong hóa đơn đó — mỗi dòng mô tả một loại vé được mua, số lượng, giá đã chốt tại thời điểm mua, và (nếu áp dụng) ga đi/ga đến hay hạng ưu tiên. Mục đích chính là lưu lại giá **tại thời điểm hành khách mua**, để sau này nếu bảng giá thay đổi, các đơn hàng cũ vẫn giữ nguyên số tiền đã thu đúng như lúc bán — phục vụ việc tra soát, khiếu nại và báo cáo doanh thu chính xác theo từng thời kỳ giá. Dữ liệu này do hệ thống bán vé (app/quầy/TVM) sinh ra ngay khi hành khách xác nhận chọn mua từng loại vé trong đơn.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | TicketOrderLineId | bigint | NN | PK | |
@@ -161,6 +167,8 @@ Chỉ `DRAFT`/`AWAITING_PAYMENT` được hủy không hoàn tiền. Sau `PAID` 
 > Đây là bảng trung gian n–n có thuộc tính (giá, số lượng, ga, hạng đối tượng). **Không** dùng PK ghép `(OrderId, ProductId)` vì một đơn có thể mua 2 vé cùng sản phẩm với ga đi–đến khác nhau.
 
 ### 4.4 `tblPassengerTicket` — vé đã phát hành (AC-FULL)
+
+> **Mục đích:** Đây là bảng lưu các "tấm vé thật" đã được phát hành cho hành khách — mỗi dòng tương ứng với một vé cụ thể (vé tháng, vé lượt QR, vé bổ sung...) mà hành khách sẽ dùng để quẹt qua cổng soát vé (AFC) khi đi xe buýt, BRT hay metro. Vé được sinh ra ngay sau khi đơn hàng được thanh toán thành công (trạng thái đơn chuyển `PAID` → `ISSUED`), và vòng đời của nó (từ `ISSUED` đến `ACTIVE`, `EXPIRED`...) phản ánh đúng việc hành khách đã kích hoạt/sử dụng vé lần đầu hay chưa. Dữ liệu này là đầu vào trực tiếp cho domain 07 (xác thực vé tại cổng khi quẹt) và domain 08 (phân bổ doanh thu vé thời gian giữa các đơn vị vận hành dựa trên số ngày sử dụng thực tế).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -197,6 +205,8 @@ Ràng buộc:
 2. `Status`: `ISSUED` → `ACTIVE`; hết `ValidTo` → job đổi `EXPIRED` và đẩy phân bổ nếu `AllocationMethod = PRORATA_DTI`.
 
 ### 4.5 `tblPayment` — thanh toán / hoàn tiền (AC-FULL)
+
+> **Mục đích:** Bảng này ghi lại từng giao dịch tiền thực tế liên quan đến một đơn hàng — có thể là thu tiền khi mua vé, nạp tiền vào ví, thu thêm cho vé bổ sung, hoặc hoàn tiền khi hành khách hủy/khiếu nại. Một đơn hàng có thể có nhiều bản ghi thanh toán (ví dụ: thử thanh toán thất bại rồi thử lại, hoặc thanh toán một phần rồi hoàn một phần), và mỗi bản ghi nêu rõ thu qua kênh nào (ví điện tử, cổng thanh toán VNPAY/MOMO, tiền mặt tại quầy, hay thẻ ngân hàng). Dữ liệu này được hệ thống thanh toán/cổng thanh toán hoặc nhân viên quầy tạo ra ngay khi có giao dịch tiền phát sinh, và là căn cứ quan trọng để đối soát với cổng thanh toán, đối soát quỹ tiền mặt theo ca (`tblSalesShift`), và tính toán số tiền cần bù trừ giữa các đơn vị vận hành (domain 08).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -252,3 +262,29 @@ Ràng buộc:
 5. **Idempotency:** mọi API tạo đơn/thanh toán bắt buộc header idempotency → `tblIdempotencyKey` (domain 11) + cột `tblTicketOrder.IdempotencyKey`.
 6. **Quyền RBAC liên quan:** `TICKET:PURCHASE` (app), `TICKET:SELL_COUNTER` (quầy), `WALLET:TOPUP`, `TICKET:REFUND` (sensitive — cần MFA + maker≠checker nếu số tiền vượt ngưỡng).
 7. **Tiền mặt thu hộ** trên `tblPayment.CollectedByOrganizationId` sẽ bị **trừ** khỏi số phải trả ròng cho tổ chức đó khi lập sao kê bù trừ (domain 08).
+
+### 4.6 `tblPhysicalCardRequest` — đăng ký thẻ vật lý (cổng vedientuonline / quầy Kim Mã) (AC-FULL)
+
+Đúng luồng TRAMOC: người không dùng app vẫn đăng ký thẻ chip bằng CCCD + SĐT + ảnh, chọn đối tượng, địa chỉ nhận, mua vé và thanh toán. Thẻ giao sau 3–5 ngày làm việc (web) hoặc cấp ngay tại quầy 1 Kim Mã. Thông báo Sở Xây dựng ngày 28/08/2026 nói cùng mốc 3–5 ngày làm việc, không tính thứ bảy, chủ nhật và ngày lễ, và duyệt hồ sơ ưu tiên/miễn phí trong 3 ngày làm việc. Chi tiết đăng ký nằm ở [can-cu-qd-3316.md](can-cu-qd-3316.md).
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| PhysicalCardRequestId | uuid | NN | PK | |
+| RequestNo | varchar(30) | NN | UX | |
+| Channel | varchar(10) | NN | | `WEB`, `COUNTER` |
+| PassengerId | uuid | NULL | FK | Điền sau khi đối soát CCCD |
+| PhoneNumber | varchar(20) | NN | | |
+| IdNumberHash | bytea | NN | IX | HMAC CCCD |
+| PhotoFrontKey / PhotoBackKey / PortraitKey | varchar(300) | NN | | Ảnh 2 mặt CCCD + chân dung trên object storage |
+| RequestedClass | varchar(10) | NN | | `STANDARD`, `PRIORITY`, `FREE` |
+| PassengerEntitlementId | uuid | NULL | FK | Nếu ưu tiên/miễn phí đã duyệt |
+| DeliveryMethod | varchar(12) | NN | | `COURIER`, `PICKUP_KIM_MA` |
+| DeliveryAddress | varchar(300) | NULL | | Bắt buộc nếu COURIER |
+| TicketOrderId | uuid | NULL | FK | Đơn mua vé kèm đăng ký (bước 6 trên web) |
+| Status | varchar(15) | NN | | `SUBMITTED`, `APPROVED`, `REJECTED`, `PRODUCING`, `SHIPPED`, `READY_PICKUP`, `ACTIVATED` |
+| FareMediumId | uuid | NULL | FK | Thẻ chip sau khi kích hoạt |
+| SubmittedAt / ActivatedAt | timestamptz | NN / NULL | | |
+
+Quan hệ: `tblPassenger 1–n tblPhysicalCardRequest`, `tblTicketOrder 1–0..1` (đơn kèm đăng ký), `tblPhysicalCardRequest 1–0..1 tblFareMedium`. `ON DELETE RESTRICT`.
+
+Đổi vé giấy tại quầy: cùng bảng, `Channel = COUNTER`, nhân viên đối chiếu giấy cũ rồi `ACTIVATED` ngay — không cần trạng thái giao hàng.

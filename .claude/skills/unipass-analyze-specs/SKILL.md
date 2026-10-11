@@ -1,0 +1,27 @@
+---
+name: unipass-analyze-specs
+description: Step 1 of a UniPass Jira task. Compare the task with docs/database and the P0 scope, write SPECS.md, and ask the human every gap. Use when a new task arrives or the spec is not approved. Never invent an answer.
+---
+
+# Analyze specs
+
+Follow step 1 in `docs/agent/orchestrator.md`.
+
+1. If the user did not give a Jira key, ask and stop.
+2. Open `.vibe/<jira-key>/`. Update `SESSION.md`.
+3. Read the task text and the related files under `docs/database/`, including `00-danh-gia-va-pham-vi.md`.
+4. Write `SPECS.md`. Every behavior sentence cites a file path or an Answer cell the human already filled.
+5. For each gap or conflict, add a row under Questions. Leave Answer empty.
+6. Do not write `PLAN.md`, `TEST.md`, code, or a recommended design that depends on an empty answer.
+7. Show the question list in the user's language. Stop until each answer is in the cell and the user sends `approve 1` or `đồng ý bước 1`.
+
+If they approve while an Answer cell is empty, do not advance. Point at the empty rows.
+
+Copy answers in the human's words. Searching the repo is not a guess. Filling a silent document with a plausible rule is a guess.
+
+## References
+
+| Item | Source |
+|---|---|
+| Process | `docs/agent/orchestrator.md` |
+| P0 scope | `docs/database/00-danh-gia-va-pham-vi.md` |

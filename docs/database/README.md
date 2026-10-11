@@ -2,18 +2,21 @@
 
 Hệ thống AFC liên thông + bù trừ doanh thu GTCC Hà Nội. Tài liệu này là **mục lục + quy ước chung**; chi tiết từng domain nằm ở các file đánh số bên dưới.
 
-> **Căn cứ nghiệp vụ:** Phương án vé liên thông đa phương thức (QĐ-UBND, bản đọc là **dự thảo** – số hiệu/ngày ký còn trống, Notion ghi "QĐ 3316"), QĐ 3680/QĐ-UBND (tiêu chuẩn AFC), tài liệu mua vé Metro, tài liệu hệ thống AFC 5 cấp. Mọi mục đánh dấu **[Q#]** là giả định chờ xác nhận ở mục 8.
+> **Căn cứ nghiệp vụ:** [QĐ 3316/QĐ-UBND ngày 27/06/2025](can-cu-qd-3316.md), đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025, và thông báo triển khai vé điện tử liên thông từ 01/09/2026 trên trang Sở Xây dựng. Quy trình thẻ vé TRAMOC trên [vedientuonline.com.vn](https://vedientuonline.com.vn/) và thông cáo Trung tâm QL&ĐH GT (một tài khoản, thẻ ảo hoặc vật lý, tạm giữ cước bus đến cuối tuyến). Đánh giá độ khớp và phạm vi làm kịp 20/11: [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md). Spec từng task code: [../specs/README.md](../specs/README.md). Agent 5 bước: [../agent/orchestrator.md](../agent/orchestrator.md).
+
+> Mọi mục đánh dấu **[Q#]** là giả định chờ xác nhận ở mục 8.
 
 ## 1. Danh sách file theo domain
 
 | File | Domain | Số bảng |
 |---|---|---|
+| [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md) | Đối chiếu văn bản/TRAMOC và phạm vi code đến 20/11 | — |
 | [01-iam-rbac.md](01-iam-rbac.md) | Định danh đăng nhập, phân quyền RBAC | 10 |
 | [02-organization-network.md](02-organization-network.md) | Tổ chức, tuyến, điểm dừng/ga, thiết bị AFC, phương tiện | 12 |
 | [03-passenger-identity-entitlement.md](03-passenger-identity-entitlement.md) | Hành khách, giấy tờ, đối tượng ưu tiên/miễn phí | 7 |
 | [04-fare-product-catalog.md](04-fare-product-catalog.md) | Quy tắc giá, sản phẩm vé, bảng giá, điều chỉnh giá ΔG | 7 |
 | [05-account-wallet.md](05-account-wallet.md) | Tài khoản giao thông, phương tiện thanh toán, số dư, sổ cái | 5 |
-| [06-ticket-sales.md](06-ticket-sales.md) | Ca bán vé, đơn hàng, thanh toán, vé đã phát hành | 5 |
+| [06-ticket-sales.md](06-ticket-sales.md) | Ca bán vé, đơn hàng, thanh toán, vé đã phát hành, đăng ký thẻ vật lý | 6 |
 | [07-afc-events-rides.md](07-afc-events-rides.md) | Sự kiện thô, quẹt, chuyến đi, điều chỉnh sau khóa, blacklist, chốt ngày | 6 |
 | [08-revenue-clearing.md](08-revenue-clearing.md) | Phân bổ DTi, vé miễn phí, bù trừ, duyệt 2 cấp, chi trả | 13 |
 | [09-dispute-notification-report.md](09-dispute-notification-report.md) | Khiếu nại, thông báo, báo cáo | 9 |
@@ -146,12 +149,12 @@ Nguyên tắc: mũi tên là phụ thuộc FK. **Domain 10 (AI) chỉ đọc**, 
 
 | # | Nội dung | Ảnh hưởng thiết kế |
 |---|---|---|
-| Q1 | Số hiệu/bản ký chính thức của QĐ phương án vé liên thông | `tblLegalDocument.Status` DRAFT→OFFICIAL, giá có thể đổi |
+| Q1 | Đã có số: 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi 3553/QĐ-UBND ngày 30/06/2025. Giá metro theo thời gian lấy bản 3553. Xem [can-cu-qd-3316.md](can-cu-qd-3316.md) | `tblLegalDocument` trạng thái `OFFICIAL` |
 | Q2 | Vé dài hạn 2–12 tháng: phân bổ khi hết hạn hay theo từng tháng | `tblPassAllocation.WindowStart/End`, `IsProvisional` |
 | Q3 | Doanh thu vé miễn phí chia về tuyến theo cách nào (QĐ chỉ nêu tổng) | `tblFreeTicketAllocationLine` – đang đề xuất pool theo DTi của nhóm dùng thẻ miễn phí |
 | Q4 | Bảo hiểm và phí trung gian thanh toán có khấu trừ trước khi chia | `tblDeductionRule` |
 | Q5 | Vé thời gian không đi lần nào: tiền thuộc về ai | `AllocationBucket = 'UNALLOCATED_POOL'` |
-| Q6 | Làm tròn giá điện tử; giá tiền mặt metro tính theo ga–ga hay đến cuối tuyến | `tblFareRule.RoundingUnitVnd`, `DistanceBasis` |
+| Q6 | Điện tử không làm tròn nghìn. Tiền mặt buýt: lên → cuối tuyến, làm tròn lên nghìn. Tiền mặt metro: cặp ga, làm tròn lên nghìn (Phụ lục III QĐ 3316) | `RoundingUnitVnd = 1` cho điện tử; `DistanceBasis` metro tiền mặt là cặp ga |
 | Q7 | Công thức vé bổ sung khi đi quá chặng | `tblRide.SupplementTicketId`; hiện giả định chênh lệch cước |
 | Q8 | Vé thời gian quên quẹt ra: tính `b` thế nào | `tblRide.DistanceSource` |
 | Q9 | Mốc khóa dữ liệu trễ (thiết bị offline) | `tblSystemParameter: LATE_DATA_GRACE_DAYS`, `tblBusinessDateLock` |

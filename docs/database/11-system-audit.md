@@ -57,6 +57,8 @@ erDiagram
 
 ### 4.1 `tblAuditLog` — nhật ký kiểm toán (AC-MIN, partition)
 
+> **Mục đích:** Bảng này ghi lại "ai đã làm gì, với cái gì, vào lúc nào" cho mọi thao tác quan trọng trong hệ thống (đăng nhập, tạo/sửa/xóa dữ liệu, duyệt bù trừ, xem thông tin nhạy cảm…), kèm giá trị trước/sau khi thay đổi. Đây là bằng chứng chống chối bỏ: khi có tranh chấp hoặc cơ quan giám sát (ví dụ Sở GTVT) yêu cầu kiểm tra, hệ thống phải chứng minh được một thao tác thực sự xảy ra và không bị sửa lại sau đó — vì vậy mỗi dòng còn được nối hash với dòng trước để phát hiện nếu có ai đó cố tình chỉnh sửa log. Dữ liệu được chính các service nghiệp vụ tự động ghi vào ngay khi xử lý xong một hành động (không ai được sửa/xóa thủ công), và được đội kiểm toán (AUDITOR) hoặc bộ phận vận hành tra cứu khi cần truy vết sự cố hay thanh tra.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | AuditLogId | bigint | NN | PK | |
@@ -82,6 +84,8 @@ Chuỗi hash giúp phát hiện sửa log (tấn công nội bộ). Với yêu c
 
 ### 4.2 `tblOutboxMessage` — transactional outbox (AC-MIN, partition theo ngày tạo)
 
+> **Mục đích:** Bảng này là "hàng đợi" tạm chứa các sự kiện cần báo cho hệ thống khác biết (vé đã phát hành, danh sách đen cập nhật, thanh toán thành công, bù trừ chờ duyệt…), trước khi được một worker nền gửi đi (qua Kafka/queue) tới các bên liên quan như hệ thống thông báo, cổng thanh toán hay đối tác vận hành. Mục đích chính là đảm bảo không bao giờ mất sự kiện: vì bản ghi outbox được ghi cùng một transaction với nghiệp vụ gốc (ví dụ cùng lúc tạo vé), nên nếu nghiệp vụ đã thành công thì sự kiện chắc chắn sẽ được gửi đi sau đó, kể cả khi hệ thống gặp sự cố giữa chừng. Service nghiệp vụ là nơi tạo ra bản ghi, còn worker gửi sự kiện (outbox publisher) là nơi đọc và xử lý, cập nhật trạng thái từ `NEW` sang `PUBLISHED` hoặc `FAILED`.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | OutboxMessageId | bigint | NN | PK | |
@@ -101,6 +105,8 @@ Pattern: **cùng transaction** với ghi nghiệp vụ (`INSERT ticket` + `INSER
 
 ### 4.3 `tblIdempotencyKey` (AC-NONE / TTL)
 
+> **Mục đích:** Bảng này lưu "dấu vân tay" của mỗi yêu cầu ghi tiền hoặc phát hành vé (mua vé, nạp ví, tính cước, hoàn tiền, bù trừ…) cùng kết quả xử lý của nó. Mục tiêu là chống xử lý trùng: khi ứng dụng khách gửi lại cùng một yêu cầu do mất mạng, timeout hay người dùng bấm nút hai lần, hệ thống nhận ra yêu cầu đã xử lý (qua khóa idempotency) và trả lại đúng kết quả cũ thay vì trừ tiền/phát vé lần thứ hai. Khóa này do chính service xử lý giao dịch tạo ra ngay khi bắt đầu xử lý một yêu cầu, và được client (app di động, thiết bị soát vé, cổng thanh toán…) gửi kèm mỗi lần gọi lại cùng một thao tác; dữ liệu chỉ tồn tại tạm thời rồi bị job dọn dẹp xóa theo `ExpiresAt`.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | IdempotencyKey | varchar(120) | NN | PK | vd `TICKET_ORDER:user:client-key`, `FARE:ride:123`, `LEDGER:TOPUP:pay-uuid` |
@@ -117,6 +123,8 @@ Luồng: `INSERT … ON CONFLICT` lấy khóa → nếu `COMPLETED` trả respon
 **Vì sao không UNIQUE trên bảng partition:** UNIQUE của PG chỉ bảo đảm trong từng partition; khóa tiền phải toàn cục → bảng riêng không partition (purge theo `ExpiresAt`).
 
 ### 4.4 `tblSystemParameter` (AC-FULL)
+
+> **Mục đích:** Bảng này lưu các tham số vận hành toàn hệ thống dưới dạng mã–giá trị, ví dụ số dư tối thiểu để được tap-in, số ngày ân hạn trước khi khóa dữ liệu một ngày kinh doanh, hay thời gian lưu idempotency key. Mục đích là cho phép đội vận hành điều chỉnh các ngưỡng/hành vi nghiệp vụ mà không cần sửa code hay deploy lại hệ thống, đồng thời giữ giá trị nhất quán giữa các môi trường (dev/staging/production) vì tra cứu theo mã cố định. Quản trị viên hệ thống (`SYS_ADMIN`) là người cập nhật tham số (có audit log kèm theo với tham số ảnh hưởng tới tiền), còn hầu như mọi service nghiệp vụ khác đều đọc tham số này khi cần áp dụng một ngưỡng hoặc cấu hình trong lúc xử lý.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -143,6 +151,8 @@ Tham số ảnh hưởng tiền phải có audit + quyền `SYS:PARAM_UPDATE` (s
 
 ### 4.5 `tblNumberSequence` — cấp số chứng từ (AC-NONE)
 
+> **Mục đích:** Bảng này giữ bộ đếm hiện tại để sinh ra các số chứng từ mà con người đọc được, ví dụ số đơn hàng (`OrderNo`) hay số phiên bù trừ (`RunNo`), theo từng nhóm/tháng (qua `SequenceKey`). Mục đích chính là cấp số tuần tự, không trùng, không nhảy cóc một cách an toàn ngay cả khi nhiều giao dịch xảy ra đồng thời — tránh tình trạng hai đơn hàng bị cấp cùng một mã. Service tạo chứng từ (đặt vé, chạy phiên bù trừ…) là nơi gọi cập nhật bảng này trong cùng transaction với việc ghi chứng từ, đảm bảo số chỉ được cấp khi chứng từ thực sự được tạo thành công.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | SequenceKey | varchar(40) | NN | PK | `TO:202610`, `CLR:202610`, `DS:202610` |
@@ -167,6 +177,8 @@ Chạy trong cùng TX với insert chứng từ. Không dùng sequence PostgreSQ
 
 **`tblJobDefinition`**
 
+> **Mục đích:** Bảng này là danh mục các công việc chạy nền định kỳ của hệ thống — ví dụ ghép lượt đi (tap-in/tap-out) thành một chuyến, suy luận điểm xuống xe, khóa ngày kinh doanh, phân bổ vé tháng, hay chạy bù trừ doanh thu hằng ngày — cùng lịch chạy (cron) và trạng thái bật/tắt của từng job. Mục đích là cho đội vận hành biết hệ thống có những tiến trình tự động nào, cấu hình được lịch chạy và bật/tắt khi cần (ví dụ tạm dừng một job lỗi) mà không phải sửa code. Dữ liệu này do đội kỹ thuật/vận hành cấu hình khi triển khai job mới, và được bộ lập lịch (scheduler) đọc để biết job nào cần khởi chạy và khi nào.
+
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | JobDefinitionId | int | NN | PK | |
@@ -177,6 +189,8 @@ Chạy trong cùng TX với insert chứng từ. Không dùng sequence PostgreSQ
 | TimeoutSeconds | int | NN | | |
 
 **`tblJobRun`**
+
+> **Mục đích:** Bảng này ghi lại lịch sử từng lần chạy thực tế của một job (job ở bảng `tblJobDefinition` chạy khi nào, kéo dài bao lâu, thành công hay thất bại, xử lý được bao nhiêu bản ghi, lỗi gì nếu có). Mục đích là giúp vận hành giám sát sức khỏe các tiến trình nền quan trọng (ví dụ job khóa ngày hay job bù trừ chạy thiếu/lỗi sẽ ảnh hưởng tới toàn bộ nghiệp vụ phía sau), hỗ trợ truy vết khi có sự cố, và tránh chạy trùng một job trong cùng một khung giờ. Chính bộ lập lịch/worker thực thi job là nơi tạo và cập nhật các dòng này trong suốt vòng đời một lần chạy, còn đội vận hành/kỹ thuật là người theo dõi và xử lý khi job thất bại.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -193,6 +207,8 @@ Chạy trong cùng TX với insert chứng từ. Không dùng sequence PostgreSQ
 `UX (JobDefinitionId, ScheduledFor)` tránh chạy trùng slot. Job phân tán lấy khóa qua `SKIP LOCKED` hoặc hàng đợi ngoài.
 
 ### 4.7 `tblIntegrationDeadLetter` (AC-MIN) — tùy chọn
+
+> **Mục đích:** Bảng này là "nơi chứa" các sự kiện tích hợp (từ outbox) đã thử gửi đi nhiều lần nhưng vẫn thất bại — ví dụ hệ thống đối tác không phản hồi, payload sai định dạng, lỗi xác thực kéo dài. Mục đích là tránh làm nghẽn hàng đợi outbox chính và tránh mất sự kiện: thay vì retry vô hạn, sự kiện lỗi được chuyển sang đây để con người can thiệp thủ công (kiểm tra, sửa, gửi lại hoặc đóng case). Worker gửi sự kiện (outbox publisher) là nơi ghi dữ liệu vào đây sau khi vượt quá số lần thử lại cho phép, còn đội vận hành/kỹ thuật tích hợp là người xử lý và đánh dấu `ResolvedAt` khi đã khắc phục xong.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
