@@ -7,6 +7,8 @@ description: Write one UniPass thesis-report chapter in plain Vietnamese. Use wh
 
 Human-facing pages go in `docs/report/`. Write them in Vietnamese. The team reads this as one luận, split into three parts.
 
+Per-function paste text goes to `docs/overview/` through `unipass-overview-docs`. Do not write that folder from this skill.
+
 Read `docs/report/00-phan-cong.md` and the database files that part cites. Also read `docs/database/00-danh-gia-va-pham-vi.md`.
 
 ## When to write

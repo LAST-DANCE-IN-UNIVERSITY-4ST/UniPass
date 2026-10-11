@@ -2,7 +2,7 @@
 
 Database: `docs/database/`. Code scope: `docs/database/00-danh-gia-va-pham-vi.md`. Deadline: 20/11/2026.
 
-Each Jira task is logged under `.vibe/<jira-key>/` (`SESSION.md`, `SPECS.md`, `PLAN.md`, `TEST.md`, `DELIVERY.md`). Thesis pages go to `docs/report/` via `unipass-gen-docs`, one owner's part at a time. Domain SRS files live in `docs/specs/`.
+Each Jira task is logged under `.vibe/<jira-key>/` (`SESSION.md`, `SPECS.md`, `PLAN.md`, `TEST.md`, `DELIVERY.md`). Thesis pages go to `docs/report/` via `unipass-gen-docs`, one owner's part at a time. Copy-ready function sections go to `docs/overview/` via `unipass-overview-docs`. Read them before the function, and review the code against the spec with `unipass-review` before asking the human to confirm. Domain SRS files live in `docs/specs/`.
 
 Every task uses `docs/agent/orchestrator.md`. Five steps: analyze against the docs and ask (no guesses), plan and generate test cases, implement, verify (generated cases, then unit tests), deliver. Stop after each step until the user replies `approve N` or `đồng ý bước N`.
 
