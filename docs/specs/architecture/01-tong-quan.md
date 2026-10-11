@@ -19,7 +19,7 @@ Xong khi demo đi hết đường: đăng ký, mua vé hoặc nạp ví, quẹt 
 - Hạn nộp 20/11/2026. Chỉ code khoảng 38 bảng P0 trong [00-danh-gia-va-pham-vi.md](../../database/00-danh-gia-va-pham-vi.md).
 - Tiền là số nguyên VND. Cự ly là mét.
 - Công thức giá và DTi lấy từ QĐ 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025. Bản diễn giải: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md).
-- Ba người: Tuấn Anh, Bảo, Kiên. Phần việc ở [00-phan-cong.md](../../report/00-phan-cong.md).
+- Ba người: Bảo (Thu), Tuấn Anh (Đo), Kiên (Chia & Duyệt). Phần việc ở [00-phan-cong.md](../../report/00-phan-cong.md).
 
 ## 3. Phạm vi
 
@@ -36,19 +36,22 @@ Ngoài hệ thống đợt này: EMV, PostGIS, khiếu nại, thông báo, báo 
 
 ## 5. Khối xây dựng
 
-| Khối | Người | Spec |
-|---|---|---|
-| Đăng nhập, tuyến, hành khách | Tuấn Anh | [srs-01](../tuan-anh/srs-01-dang-nhap.md), [srs-02](../tuan-anh/srs-02-mang-luoi.md), [srs-03](../tuan-anh/srs-03-hanh-khach.md) |
-| Giá, ví, bán vé | Bảo | [srs-04](../bao/srs-04-gia.md), [srs-05](../bao/srs-05-vi.md), [srs-06](../bao/srs-06-ban-ve.md) |
-| Chuyến đi, bù trừ, gợi ý | Kiên | [srs-07](../kien/srs-07-chuyen-di.md), [srs-08](../kien/srs-08-bu-tru.md), [srs-10](../kien/srs-10-ai.md) |
+Ba khối là ba khâu của dòng tiền bù trừ. Phân công đổi ngày 11/10/2026. Giao diện giữa khối: [03-giao-dien-module.md](03-giao-dien-module.md).
+
+| Khối | Người | Đưa gì cho bù trừ | Spec |
+|---|---|---|---|
+| **Thu**: giá, ví, bán vé, khóa chống gửi trùng, gợi ý vé | Bảo | Giá đã trả, tiền mặt đã thu, giá mở cửa và giá một km | [module](../bao/00-module-thu.md), [srs-04](../bao/srs-04-gia.md), [srs-05](../bao/srs-05-vi.md), [srs-06](../bao/srs-06-ban-ve.md), [srs-10a](../bao/srs-10a-goi-y-ve.md) |
+| **Đo**: tuyến, hành khách, quẹt thẻ, chuyến, cảnh báo gian lận | Tuấn Anh | Số lần lên `a`, cự ly `b`, nhà vận hành chụp lúc đi, cước vé lượt | [module](../tuan-anh/00-module-do.md), [srs-02](../tuan-anh/srs-02-mang-luoi.md), [srs-03](../tuan-anh/srs-03-hanh-khach.md), [srs-07](../tuan-anh/srs-07-chuyen-di.md), [srs-10b](../tuan-anh/srs-10b-canh-bao-gian-lan.md) |
+| **Chia & Duyệt**: đăng nhập và phân quyền, DTi, kỳ, sao kê, duyệt hai cấp | Kiên | Dòng chia theo tuyến, sao kê theo tổ chức, hai chữ ký | [module](../kien/00-module-chia.md), [srs-01](../kien/srs-01-dang-nhap.md), [srs-08](../kien/srs-08-bu-tru.md) |
 
 ## 6. Luồng chạy
 
 1. Tuấn Anh có tuyến, điểm dừng, và hồ sơ khách.
 2. Bảo tính giá từ bảng giá, bán vé hoặc nạp ví.
-3. Kiên nhận lần quẹt, giữ hoặc hoàn cước, rồi chia tiền vé theo DTi.
-4. Hai người khác nhau duyệt kỳ bù trừ. Người lập không tự duyệt.
-5. Màn hình chỉ hiện số mà API trả về.
+3. Tuấn Anh nhận lần quẹt, gọi ví của Bảo để giữ hoặc hoàn cước, rồi lưu chuyến.
+4. Kiên đọc chuyến và giá đã trả, chia tiền vé theo DTi, gom sao kê.
+5. Hai người khác nhau duyệt kỳ bù trừ. Người lập không tự duyệt. Quyền duyệt kiểm bằng phần đăng nhập của Kiên.
+6. Màn hình chỉ hiện số mà API trả về.
 
 ## 7. Triển khai
 
@@ -82,7 +85,8 @@ Ba bài dưới đây phải ra đúng số đã ghi. Không làm tròn lại th
 
 - [Q1] và [Q6] đã có câu trả lời trong [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md). Giá seed gắn văn bản chính thức.
 - Công thức nằm ở Spring Boot. FastAPI không được dựng để tính lại.
-- Câu hỏi Q2–Q5 và Q7–Q10 trong [README database](../../database/README.md) còn trống. Spec ghi lại, không tự trả lời.
+- Câu hỏi Q2–Q5 và Q7–Q13 trong [README database](../../database/README.md) còn trống. Spec ghi lại, không tự trả lời.
+- Ba khối phụ thuộc nhau qua giao diện. Bên dùng viết bản giả trả đúng số đã chốt để làm song song, không chờ nhau.
 
 ## 12. Thuật ngữ
 

@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-04` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo |
+| Người phụ trách | Bảo, [module Thu](00-module-thu.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [04-fare-product-catalog.md](../../database/04-fare-product-catalog.md) |
 | Phạm vi code | P0 đến 20/11/2026 |

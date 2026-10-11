@@ -14,13 +14,15 @@ The design set is about 91 tables in `docs/database/`. The code set through **20
 
 Demo path that must work: register, buy a period ticket or top up a wallet, tap in and tap out, hold and release a bus fare, split DTi, two people approve the split, suggest a ticket, raise one fraud alert.
 
-Three people own the work. One report, one codebase.
+Three people own the work. One report, one codebase. On 2026-10-11 the user reassigned the work along the revenue-clearing chain: Collect → Measure → Split and approve. Each person owns one link, one hard core, and one mandatory test.
 
-| Person | Owns | Database docs | Main weeks |
-|---|---|---|---|
-| Tuấn Anh | Login, routes and stops, passenger and concession. Also the pen for `docs/report/01-mo-dau.md` and `docs/report/06-ket-luan.md` | `01`, `02`, `03` | 09–15/10, shared pages close 14–20/11 |
-| Bảo | Fare, wallet, ticket sale, physical-card request, `tblIdempotencyKey` | `04`, `05`, `06`, idempotency in `11` | 16–22/10 |
-| Kiên | Tap and ride, clearing and approval, ticket suggestion, one fraud rule. Owns the three mandatory tests | `07`, `08`, `10` | 23/10–13/11, retest 14–20/11 |
+| Person | Module | Owns | Database docs | SRS folder |
+|---|---|---|---|---|
+| Bảo | Collect (Thu) | Fare, wallet, ticket sale, physical-card request, `tblIdempotencyKey`, ticket suggestion (`tblTicketRecommendation`), Docker Compose | `04`, `05`, `06`, idempotency in `11`, suggestion in `10` | `docs/specs/bao/` |
+| Tuấn Anh | Measure (Đo) | Routes and stops, passenger and concession, tap and ride, one fraud rule (`tblFraudAlert`). Also the pen for `docs/report/01-mo-dau.md` and `docs/report/06-ket-luan.md` | `02`, `03`, `07`, fraud in `10` | `docs/specs/tuan-anh/` |
+| Kiên | Split and approve (Chia & Duyệt) | Login and RBAC, DTi allocation, settlement run, operator statement, two-level approval. Joins the end-to-end demo scenario | `01`, `08` | `docs/specs/kien/` |
+
+Each folder has a `00-module-*.md` overview. Cross-module calls are listed in `docs/specs/architecture/03-giao-dien-module.md`. All three people work in parallel from 09/10; a consumer stubs a provider with the locked figures only.
 
 Full assignment, in Vietnamese: `docs/report/00-phan-cong.md`.
 
@@ -83,6 +85,8 @@ Mandatory figures, do not recompute them into new "expected" values:
 | Ticket of 300,000 VND, weights metro 651,200 and bus 250,800 | 216,585 + 83,415 = 300,000 |
 
 If a task touches price, fare, or allocation, the plan includes at least one of: 8,595; bus hold/release; 216,585 + 83,415 = 300,000.
+
+Test owners: Bảo keeps 8,595 / 18,625 / 4,000. Tuấn Anh keeps the bus hold/release case. Kiên keeps 216,585 + 83,415 and wires all three into the end-to-end scenario.
 
 ## Five gates
 

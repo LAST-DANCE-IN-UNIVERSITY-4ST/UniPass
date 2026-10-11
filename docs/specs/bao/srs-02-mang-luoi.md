@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-02` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Tuấn Anh |
+| Người phụ trách | Tuấn Anh, [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [02-organization-network.md](../../database/02-organization-network.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -25,7 +25,8 @@ Có tổ chức, tuyến, biến thể lộ trình, điểm dừng, thứ tự �
 | Người dùng | Việc họ làm |
 |---|---|
 | Quản trị mạng lưới | Khai báo tuyến, điểm, thiết bị |
-| Phần chuyến đi của Kiên | Đọc điểm dừng và cự ly tích lũy khi tính cước |
+| Phần chuyến đi ([srs-07](srs-07-chuyen-di.md), cùng module) | Đọc điểm dừng và cự ly tích lũy khi tính cước |
+| Phần bù trừ của Kiên | Đọc nhà vận hành đã chụp trên chuyến để gom sao kê theo tổ chức |
 
 ### 1.4 Giới hạn
 
@@ -77,7 +78,11 @@ Danh mục điểm dừng nhỏ, được phép cache trong bộ nhớ và xóa 
 
 ### 5.1 Giả định chưa chốt
 
-Không có. GPS «điểm gần nhất» là quy tắc đã ghi ở 02 §6.3.
+GPS «điểm gần nhất» là quy tắc đã ghi ở 02 §6.3.
+
+| Mã | Câu hỏi | Ảnh hưởng | Trả lời |
+|---|---|---|---|
+| Q12 | Seed có mấy tổ chức. Đề xuất cần hỏi: ít nhất một `BUS_OPERATOR`, một `METRO_OPERATOR`, một `CLEARING_CENTER`, một `REGULATOR`. Tài liệu chưa ghi số | Ít hơn hai nhà vận hành thì sao kê bù trừ chỉ có một dòng. Thiếu hai tổ chức duyệt thì không demo được hai cấp | |
 
 ### 5.2 Ngoài phạm vi
 

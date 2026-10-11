@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-06` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo |
+| Người phụ trách | Bảo, [module Thu](00-module-thu.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [06-ticket-sales.md](../../database/06-ticket-sales.md), `tblIdempotencyKey` trong [11-system-audit.md](../../database/11-system-audit.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -85,6 +85,7 @@ Một dòng đơn số lượng N phát hành N vé. Hoàn tiền là thanh toá
 |---|---|---|---|
 | Q2 | Vé dài hạn phân bổ khi hết hạn hay theo từng tháng | Cửa sổ trên vé | |
 | Q7 | Tiền vé bổ sung khi đi quá chặng | Mặc định trong database là chênh cước. Chưa được người duyệt xác nhận lại | |
+| Q11 | Demo có bán vé lượt tại quầy và trả theo lượt bằng ví không. `00 §3` ghi không bán vé lượt. UP-SALE-04 và UP-SALE-08 lại cần | Không bán thì UP-SALE-04 và tiền mặt thu hộ (UP-SALE-08) không có dữ liệu demo. Sao kê không có dòng `CASH_OFFSET` | |
 
 Mua hộ trẻ em cần bảng người giám hộ. Bảng đó để trên giấy, nên mua hộ trẻ chưa code.
 

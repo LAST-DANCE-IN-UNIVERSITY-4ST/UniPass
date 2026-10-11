@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-08` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Kiên |
+| Người phụ trách | Kiên, [module Chia](00-module-chia.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [08-revenue-clearing.md](../../database/08-revenue-clearing.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -89,6 +89,9 @@ Chạy lại cùng chuyến và cùng giá thì ra cùng các dòng. Công thứ
 | Q5 | Vé thời gian không đi lần nào, tiền thuộc về ai | Quỹ chưa phân bổ, để giấy | |
 | Q8 | Quên quẹt ra thì `b` của vé thời gian | Tử số DTi | |
 | Q10 | Nhóm nào tính là người dùng vé tháng trong công thức miễn | Để giấy | |
+| Q11 | Demo có trả theo lượt bằng ví hoặc tiền mặt không | Có thì kỳ có dòng `SINGLE_RIDE` (UP-CLR-02) và `CASH_OFFSET`. Không thì sao kê chỉ có `PASS_PRORATA` | |
+| Q12 | Seed có mấy nhà vận hành và có tổ chức `CLEARING_CENTER`, `REGULATOR` không | Sao kê theo tổ chức và hai cấp duyệt cần ít nhất hai nhà vận hành và hai tổ chức duyệt | |
+| Q13 | `tblApprovalPolicy` không có trong P0. Hai bước duyệt viết cứng trong service, hay thêm bảng | UP-CLR-06. Thêm bảng thì phải đổi danh sách P0 | |
 
 ### 5.2 Ngoài phạm vi
 
