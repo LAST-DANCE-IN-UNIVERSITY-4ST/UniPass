@@ -11,7 +11,7 @@ Follow step 4 in `docs/agent/orchestrator.md` and the test section of the framew
 2. Add the scenario tests that encode every `TEST.md` row. Use Vitest or Playwright for Next.js, `TestClient` or domain pytest for FastAPI, and plain JUnit or `@WebMvcTest` for Spring Boot, as that rule says.
 3. Run the command in `PLAN.md`. Write pass or fail in the Result column.
 4. On failure, fix production code inside the plan and run again. Do not edit the expected value or the spec.
-5. When the generated cases pass, add the unit-test file from `PLAN.md`. Domain unit tests boot no server. Run them and fill the Unit-test run table.
+5. When the generated cases pass, add the unit-test file from `PLAN.md`, one test per `TEST.md` Unit behaviors row, following `unipass-unit-test`. Domain unit tests boot no server. Run them and fill the Unit-test run table.
 6. Report both runs. Ask the user to accept the result.
 7. Stop until `approve 4` or `đồng ý bước 4`. Do not `git add`.
 
