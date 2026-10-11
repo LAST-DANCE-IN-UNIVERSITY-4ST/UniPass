@@ -265,7 +265,7 @@ Ràng buộc:
 
 ### 4.6 `tblPhysicalCardRequest` — đăng ký thẻ vật lý (cổng vedientuonline / quầy Kim Mã) (AC-FULL)
 
-Đúng luồng TRAMOC: người không dùng app vẫn đăng ký thẻ chip bằng CCCD + SĐT + ảnh, chọn đối tượng, địa chỉ nhận, mua vé và thanh toán. Thẻ giao sau 3–5 ngày làm việc (web) hoặc cấp ngay tại quầy 1 Kim Mã.
+Đúng luồng TRAMOC: người không dùng app vẫn đăng ký thẻ chip bằng CCCD + SĐT + ảnh, chọn đối tượng, địa chỉ nhận, mua vé và thanh toán. Thẻ giao sau 3–5 ngày làm việc (web) hoặc cấp ngay tại quầy 1 Kim Mã. Thông báo Sở Xây dựng ngày 28/08/2026 nói cùng mốc 3–5 ngày làm việc, không tính thứ bảy, chủ nhật và ngày lễ, và duyệt hồ sơ ưu tiên/miễn phí trong 3 ngày làm việc. Chi tiết đăng ký nằm ở [can-cu-qd-3316.md](can-cu-qd-3316.md).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|

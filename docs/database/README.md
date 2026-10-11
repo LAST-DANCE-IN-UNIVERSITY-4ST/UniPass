@@ -2,7 +2,7 @@
 
 Hệ thống AFC liên thông + bù trừ doanh thu GTCC Hà Nội. Tài liệu này là **mục lục + quy ước chung**; chi tiết từng domain nằm ở các file đánh số bên dưới.
 
-> **Căn cứ nghiệp vụ:** Phương án vé liên thông (bản dự thảo QĐ-UBND, Notion ghi "QĐ 3316"), quy trình thẻ vé TRAMOC trên [vedientuonline.com.vn](https://vedientuonline.com.vn/) và thông cáo Trung tâm QL&ĐH GT (một tài khoản, thẻ ảo hoặc vật lý, tạm giữ cước bus đến cuối tuyến). Đánh giá độ khớp và phạm vi làm kịp 20/11: [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md). Spec từng task code: [../specs/README.md](../specs/README.md). Agent 5 bước: [../agent/orchestrator.md](../agent/orchestrator.md).
+> **Căn cứ nghiệp vụ:** [QĐ 3316/QĐ-UBND ngày 27/06/2025](can-cu-qd-3316.md), đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025, và thông báo triển khai vé điện tử liên thông từ 01/09/2026 trên trang Sở Xây dựng. Quy trình thẻ vé TRAMOC trên [vedientuonline.com.vn](https://vedientuonline.com.vn/) và thông cáo Trung tâm QL&ĐH GT (một tài khoản, thẻ ảo hoặc vật lý, tạm giữ cước bus đến cuối tuyến). Đánh giá độ khớp và phạm vi làm kịp 20/11: [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md). Spec từng task code: [../specs/README.md](../specs/README.md). Agent 5 bước: [../agent/orchestrator.md](../agent/orchestrator.md).
 
 > Mọi mục đánh dấu **[Q#]** là giả định chờ xác nhận ở mục 8.
 
@@ -149,12 +149,12 @@ Nguyên tắc: mũi tên là phụ thuộc FK. **Domain 10 (AI) chỉ đọc**, 
 
 | # | Nội dung | Ảnh hưởng thiết kế |
 |---|---|---|
-| Q1 | Số hiệu/bản ký chính thức của QĐ phương án vé liên thông | `tblLegalDocument.Status` DRAFT→OFFICIAL, giá có thể đổi |
+| Q1 | Đã có số: 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi 3553/QĐ-UBND ngày 30/06/2025. Giá metro theo thời gian lấy bản 3553. Xem [can-cu-qd-3316.md](can-cu-qd-3316.md) | `tblLegalDocument` trạng thái `OFFICIAL` |
 | Q2 | Vé dài hạn 2–12 tháng: phân bổ khi hết hạn hay theo từng tháng | `tblPassAllocation.WindowStart/End`, `IsProvisional` |
 | Q3 | Doanh thu vé miễn phí chia về tuyến theo cách nào (QĐ chỉ nêu tổng) | `tblFreeTicketAllocationLine` – đang đề xuất pool theo DTi của nhóm dùng thẻ miễn phí |
 | Q4 | Bảo hiểm và phí trung gian thanh toán có khấu trừ trước khi chia | `tblDeductionRule` |
 | Q5 | Vé thời gian không đi lần nào: tiền thuộc về ai | `AllocationBucket = 'UNALLOCATED_POOL'` |
-| Q6 | Làm tròn giá điện tử; giá tiền mặt metro tính theo ga–ga hay đến cuối tuyến | `tblFareRule.RoundingUnitVnd`, `DistanceBasis` |
+| Q6 | Điện tử không làm tròn nghìn. Tiền mặt buýt: lên → cuối tuyến, làm tròn lên nghìn. Tiền mặt metro: cặp ga, làm tròn lên nghìn (Phụ lục III QĐ 3316) | `RoundingUnitVnd = 1` cho điện tử; `DistanceBasis` metro tiền mặt là cặp ga |
 | Q7 | Công thức vé bổ sung khi đi quá chặng | `tblRide.SupplementTicketId`; hiện giả định chênh lệch cước |
 | Q8 | Vé thời gian quên quẹt ra: tính `b` thế nào | `tblRide.DistanceSource` |
 | Q9 | Mốc khóa dữ liệu trễ (thiết bị offline) | `tblSystemParameter: LATE_DATA_GRACE_DAYS`, `tblBusinessDateLock` |

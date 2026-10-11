@@ -41,7 +41,7 @@ Giá mở cửa là khoản cố định mỗi lượt. Buýt 3.000đ, metro 8.0
 |---|---|
 | [04-fare-product-catalog.md](../../database/04-fare-product-catalog.md) | Công thức và bảng |
 | [ADR-0002](../architecture/adr/0002-tien-so-nguyen.md) | Số nguyên |
-| [ADR-0003](../architecture/adr/0003-mot-backend.md) | Chưa code công thức khi chưa chọn backend |
+| [ADR-0003](../architecture/adr/0003-mot-backend.md) | Công thức nằm ở Spring Boot |
 
 ## 3. Yêu cầu
 
@@ -53,7 +53,7 @@ Giá mở cửa là khoản cố định mỗi lượt. Buýt 3.000đ, metro 8.0
 | UP-FARE-04 | Ga 1 đến ga 2 tuyến 2A phải ra 8.595đ. Ga 1 đến ga 12 phải ra 18.625đ. Buýt 1 km tiền mặt phải ra 4.000đ. | P0 | 04 §1, 00 §5 | Test |
 | UP-FARE-05 | Hệ thống phải lấy giá vé tháng theo sản phẩm, đối tượng, và khoảng ngày hiệu lực. Không nhân giá một tháng cho vé nhiều tháng. | P0 | 04 §1 | Test |
 | UP-FARE-06 | Đổi giá phải thêm dòng mới và đóng hiệu lực dòng cũ. Chuyến đã lưu mã dòng giá cũ không bị tính lại. | P0 | 04 §3 | Test |
-| UP-FARE-07 | Dòng giá lấy từ QĐ còn là dự thảo phải gắn văn bản trạng thái `DRAFT`. Chỉ chuyển `OFFICIAL` khi có bản ký. | P0 | 04 §1 [Q1] | Xem xét seed |
+| UP-FARE-07 | Dòng giá gắn QĐ 3316/QĐ-UBND ngày 27/06/2025 hoặc QĐ 3553/QĐ-UBND ngày 30/06/2025, trạng thái `OFFICIAL`. Giá tháng và dài hạn metro lấy bản 3553. | P0 | 04 §1, [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) | Xem xét seed |
 
 ### 3.1 Dữ liệu
 
@@ -83,10 +83,10 @@ Cùng đầu vào thì cùng số ra. Không dùng số thực.
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q1 | Số hiệu bản ký của phương án vé liên thông | Seed còn `DRAFT` | |
-| Q6 | Làm tròn giá điện tử; tiền mặt metro tính theo ga hay đến cuối tuyến | `RoundingUnitVnd`, `DistanceBasis` | |
+| Q1 | Số hiệu bản ký của phương án vé liên thông | Seed còn `DRAFT` | 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi 3553/QĐ-UBND ngày 30/06/2025 |
+| Q6 | Làm tròn giá điện tử; tiền mặt metro tính theo ga hay đến cuối tuyến | `RoundingUnitVnd`, `DistanceBasis` | Điện tử không làm tròn nghìn. Tiền mặt metro là cặp ga, làm tròn lên nghìn |
 
-Vé tháng metro 200.000 / 100.000 trong QĐ và 280.000 / 140.000 ở tài liệu mua vé là hai nguồn. Giá phải là dữ liệu có hiệu lực, không phải hằng số. Chưa chọn nguồn nào làm seed chính thức ngoài ba số đã kiểm chứng ở UP-FARE-04.
+Vé 01 tháng đường sắt đô thị sau QĐ 3553 là 280.000 đồng phổ thông và 140.000 đồng ưu tiên. Bản in đầu của QĐ 3316 ghi 200.000 / 100.000 và đã bị đính chính. Ba số ở UP-FARE-04 không đổi.
 
 ### 5.2 Ngoài phạm vi
 

@@ -161,7 +161,7 @@ erDiagram
 | IsProvisional | bool | NN | | `true` = tạm tính giữa chừng dài hạn |
 | PricePaidVnd | bigint | NN | | Snapshot từ vé (phần thuộc cửa sổ) |
 | TotalWeightMilli | bigint | NN | | Σ Weight các tuyến; 0 = không đi |
-| FormulaVersion | varchar(20) | NN | | `DTI_QD3316_DRAFT_v1` |
+| FormulaVersion | varchar(20) | NN | | `DTI_QD3316_2025_v1` |
 | AllocationBucket | varchar(20) | NN | | `ROUTE_PRORATA`, `DIRECT_SCOPE_ROUTE`, `UNALLOCATED_POOL` **[Q5]** |
 | Status | varchar(12) | NN | | `CALCULATING`, `CALCULATED`, `INCLUDED_IN_SETTLEMENT`, `VOID` |
 | CalculatedAt | timestamptz | NULL | | |
