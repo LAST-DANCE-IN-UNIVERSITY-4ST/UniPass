@@ -24,6 +24,8 @@ Read and follow `docs/agent/orchestrator.md`. Load the skill for the current ste
 
 Before any step, search reputable primary sources. If the work would adopt a library, tool, or public agent repository that the orchestrator does not already list as approved, ask the user and wait.
 
+Before steps 1–3, read `docs/overview/` with `unipass-overview-docs`. After the code, write that function's three pages. Before asking the human to confirm step 3 or 4, run `unipass-review`.
+
 Thesis pages go to `docs/report/` through `unipass-gen-docs`, one owner's part at a time. Domain SRS files live in `docs/specs/`.
 
 ## References

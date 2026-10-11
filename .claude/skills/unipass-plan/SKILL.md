@@ -7,9 +7,9 @@ description: Step 2 of a UniPass Jira task. After the spec is approved, write PL
 
 Follow step 2 in `docs/agent/orchestrator.md`.
 
-1. Read the approved `SPECS.md`. If any Answer cell is empty, return to step 1.
+1. Read `docs/overview/` for this function, then the approved `SPECS.md`. If any Answer cell is empty, return to step 1.
 2. Choose the one framework the spec requires. A formula has one backend. Next.js is the UI when the spec has a screen.
-3. Write `PLAN.md`: functions, files, the scenario-test file, the unit-test file, and the exact test command. Name the spec section for each item.
+3. Write `PLAN.md`: functions, files, the scenario-test file, the unit-test file, the three `docs/overview/` paths from `unipass-overview-docs`, and the exact test command. Name the spec section for each item. Do not create the overview files yet.
 4. Write `TEST.md` cases from those sections. Kind is `function` or `screen`. Expected values are copied from the spec, not calculated from a new assumption.
 5. If price, fare, or allocation is in scope, include at least one of the locked cases: 8.595; bus hold/release; 216.585 + 83.415 = 300.000.
 6. If a case needs a missing number, add a question and stop. Do not pick the number.

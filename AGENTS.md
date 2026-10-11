@@ -52,6 +52,7 @@ Out of this delivery: EMV, PostGIS, partitioning, treasury payout, an LLM that w
 | What may be coded | `docs/database/00-danh-gia-va-pham-vi.md` |
 | Gate procedure | `docs/agent/orchestrator.md` |
 | Thesis pages | `docs/report/` via skill `unipass-gen-docs` |
+| Paste-ready function sections | `docs/overview/` via skill `unipass-overview-docs` |
 | One Jira task | `.vibe/<jira-key>/` |
 | Domain SRS and ADRs | `docs/specs/` |
 
@@ -154,7 +155,7 @@ Create `SESSION.md` at open. Append a lifecycle row at the start and end of ever
 
 ### Step 1 — Analyze
 
-Read the task, the related database files, and the P0 list. Write `SPECS.md`.
+Read `docs/overview/` for this function first (`unipass-overview-docs`), then the task, the related database files, and the P0 list. Write `SPECS.md`.
 
 - Status `DRAFT` until `approve 1`.
 - Behavior: only sentences that cite a path or an Answer cell.
@@ -162,6 +163,7 @@ Read the task, the related database files, and the P0 list. Write `SPECS.md`.
 - Data: tables and columns that are read or written. No table outside `docs/database/`.
 - Questions: id, docs checked, question, answer. Leave the answer empty until the human writes it. Copy their words. Do not strengthen them.
 - References: library, tool, or agent repo, with URL and decision.
+- Section 6 Đối chiếu spec starts as `CHƯA CÓ MÃ`. Leave the trace empty.
 
 Do not write `PLAN.md`, `TEST.md`, `DELIVERY.md`, or a design that depends on an empty answer. If the task conflicts with a locked rule, ask which source wins.
 
@@ -177,6 +179,7 @@ Read the approved spec. If any answer is empty, return to step 1.
 - Each function: name, input, output, errors.
 - Files to change, inside that framework's layout.
 - The scenario-test file and the unit-test file. Do not create them yet.
+- The three `docs/overview/` files for this function. Do not create them yet.
 - The exact test command.
 
 `TEST.md` cases are generated from the spec. Columns: id, spec section, kind (`function` or `screen`), input, expected, result. Leave Result empty. If a case needs a number the spec does not contain, add a question and stop. Do not pick the number.
@@ -189,7 +192,7 @@ Follow `unipass-clean-code` and the one framework skill named in the plan.
 
 Edit only the production files the plan lists. Do not add the test files. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`. Do not add a P0-excluded table. Do not change a locked formula.
 
-When the diff is done, name each file and the spec section the human should read it against. Ask whether the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
+When the diff is done, write the three `docs/overview/` pages (`unipass-overview-docs`). Test cells stay `Chưa chạy`. Run `unipass-review`, fill section 6, and show that review. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`. Ask whether the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
 
 ### Step 4 — Verify
 
@@ -199,6 +202,7 @@ When the diff is done, name each file and the spec section the human should read
 2. On failure, fix production code inside the plan and run again. Do not edit the expected value or the spec to force a pass.
 3. When those cases pass, add the unit-test file and run it. Domain unit tests boot no server. Fill the unit-test table.
 4. Report both runs.
+5. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
 
 Stop until `approve 4`. Do not `git add`.
 
@@ -206,7 +210,7 @@ Stop until `approve 4`. Do not `git add`.
 
 Both runs must be pass, and `approve 4` must be recorded.
 
-`git add` only paths in `PLAN.md`, the test files added at step 4, and `.vibe/<jira-key>/DELIVERY.md`. Do not stage `.env`, credentials, `.cursor/agent-gate.json`, or another task's files.
+`git add` only paths in `PLAN.md`, the test files added at step 4, the `docs/overview/` files named in `PLAN.md`, and `.vibe/<jira-key>/DELIVERY.md`. Do not stage `.env`, credentials, `.cursor/agent-gate.json`, or another task's files.
 
 Do not `git commit`, `git push`, or deploy.
 
@@ -296,6 +300,8 @@ Spring tests: JUnit 5. Domain tests do not start Spring. Controllers use `@WebMv
 
 Skill `unipass-gen-docs`. Write Vietnamese. One owner part per turn. Do not write the other two parts in the same turn.
 
+Per-function paste text goes to `docs/overview/` through `unipass-overview-docs`, after that function is coded. Read those pages before starting the function. Before asking the human to confirm the code, run `unipass-review`.
+
 | File | Who |
 |---|---|
 | `docs/report/00-phan-cong.md` | Already written |
@@ -341,6 +347,8 @@ The human commits. The agent proposes the message and stages the task files afte
 | Next.js | `.cursor/rules/unipass-nextjs.mdc` | `ts`, `tsx` |
 | FastAPI | `.cursor/rules/unipass-fastapi.mdc` | `py` |
 | Spring Boot | `.cursor/rules/unipass-spring-boot.mdc` | `java`, `kt` |
-| Same skills | `.claude/skills/` and `.cursor/skills/` | Step skills plus `unipass-gen-docs` |
+| Function thesis pages | `.cursor/skills/unipass-overview-docs/` | Read before a function. Write after its code |
+| Spec review | `.cursor/skills/unipass-review/` | Before the human confirms step 3 or step 4 |
+| Same skills | `.claude/skills/` and `.cursor/skills/` | Step skills plus `unipass-gen-docs`, `unipass-overview-docs`, `unipass-review` |
 | Claude entry | `CLAUDE.md` | Short pointer |
 | Subagent | `.claude/agents/unipass-orchestrator.md` | Same five gates |

@@ -9,6 +9,8 @@ Do not write product code before `approve 2`. Do not run tests before `approve 3
 
 Log the task under `.vibe/<jira-key>/` (`SESSION.md`, `SPECS.md`, `PLAN.md`, `TEST.md`, `DELIVERY.md`).
 
+Read `docs/overview/` before analyzing or coding a function. After the code, write that function's three pages there. Before asking the human to confirm, run `unipass-review` and show whether convention, logic, and test cases match the spec. Do not say the code matches the spec while a test result is empty or failed.
+
 ## References
 
 | Item | Source |

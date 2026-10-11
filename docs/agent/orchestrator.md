@@ -8,9 +8,10 @@ Sources of truth:
 - P0 through 20/11: `docs/database/00-danh-gia-va-pham-vi.md`
 - Task lifecycle: `.vibe/<jira-key>/`
 - Thesis report: `docs/report/` (skill `unipass-gen-docs`, one owner's part at a time)
+- Paste-ready function sections: `docs/overview/` (skill `unipass-overview-docs`)
 - Domain SRS: `docs/specs/` (29148 outline, one file per area)
 
-Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`.
+Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs`. After the code, write those pages. Before asking the human to confirm step 3 or 4, run `unipass-review`.
 
 Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`).
 
@@ -21,6 +22,7 @@ Before every step:
 1. Search reputable primary sources (official documentation, and docs already in this repo).
 2. If the approach would adopt a library, tool, or public agent repository that this file does not already list as approved, stop and ask the user. Do not add it, copy it, or treat it as the design until they approve.
 3. Record the search and the decision in `.vibe/<jira-key>/SESSION.md` and in `SPECS.md`.
+4. Read `docs/overview/` for this function with `unipass-overview-docs` before analyzing, planning, or coding it. If an overview sentence and a database sentence disagree, ask. Do not start the step from memory.
 
 Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app until a task plan says so):
 
@@ -59,11 +61,11 @@ State file: `.cursor/agent-gate.json` (not committed).
 | Waiting for answers | 1 | 0 | true | No plan, no code, no guessed answers |
 | Writing the plan and generating test cases | 2 | 1 | false | `PLAN.md` and `TEST.md` only |
 | Waiting for the plan | 2 | 1 | true | No code |
-| Implementing | 3 | 2 | false | Code listed in `PLAN.md` only. No tests |
+| Implementing | 3 | 2 | false | Code listed in `PLAN.md`, this function's `docs/overview/` files, and section 6 of `SPECS.md`. No tests |
 | Waiting for a code reading | 3 | 2 | true | No edits, no tests |
-| Running generated cases, then unit tests | 4 | 3 | false | Add the test files named in `PLAN.md`, fix defects of this task |
+| Running generated cases, then unit tests | 4 | 3 | false | Add the test files named in `PLAN.md`, fix defects of this task, then fill overview chapter 3 and section 6 of `SPECS.md` |
 | Waiting for the test result | 4 | 3 | true | No stage, no further edits |
-| Staging and writing the delivery note | 5 | 4 | false | `git add` of this task's business files, `.vibe/<jira-key>/DELIVERY.md` |
+| Staging and writing the delivery note | 5 | 4 | false | `git add` of this task's business files, the `docs/overview/` files named in `PLAN.md`, `.vibe/<jira-key>/DELIVERY.md` |
 | Waiting for the human to commit and deploy | 5 | 4 | true | Stop. Do not commit |
 
 Increase `approvedThrough` only after the user sends the **exact approval phrase** for that step. Do not self-approve. "continue", "ok", and "do it" are not enough.
@@ -168,6 +170,24 @@ Tables and columns read or written. Do not invent tables outside `docs/database/
 
 | Name | Kind | URL | Asked the user | Decision |
 |---|---|---|---|---|
+
+## 6. Đối chiếu spec
+
+Skill: `unipass-review`. Step 1 sets the verdict to `CHƯA CÓ MÃ` and leaves the trace empty. Do not write Đạt before tests have run.
+
+Kết luận: `CHƯA CÓ MÃ`
+
+| Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
+|---|---|---|---|---|
+
+| Hạng mục | Bước 3 | Bước 4 |
+|---|---|---|
+| Quy ước | | |
+| Logic | | |
+| Ca trong TEST.md | Chưa chạy | |
+| Unit test | Chưa chạy | |
+
+Ghi chú:
 ```
 
 Copy a human answer into the Answer cell in their words. Do not strengthen it.
@@ -186,6 +206,7 @@ Create `PLAN.md` and `TEST.md` from the approved spec only. Every function, file
 - Functions (name, input, output, errors)
 - Files to change, inside the layout in the framework rule
 - The scenario-test file and the unit-test file that step 4 will add (not created yet)
+- The three `docs/overview/` files for this function (not created until step 3)
 - The test command
 - If the task touches price, fare, or allocation, include at least one of: 8.595; bus hold/release; 216.585 + 83.415 = 300.000
 
@@ -220,7 +241,7 @@ Follow `unipass-clean-code` and the framework skill named in `PLAN.md`.
 
 Change only functions and files listed in `PLAN.md`. Do not add tables outside P0. Do not change a formula locked in `SPECS.md`. Do not add the test files yet. Do not run tests.
 
-When finished, summarize the diff, point the human at the spec sections to read against the code, and ask them to confirm the code matches the spec. Ask permission to run tests. Stop until `approve 3`.
+When finished, write this function's three pages under `docs/overview/` with `unipass-overview-docs`. Test cells stay `Chưa chạy`. Run `unipass-review`, store the verdict in section 6, and show that review to the human. The step-3 verdict is `CHƯA CHẠY TEST` unless the code already fails the static reading (`KHÔNG KHỚP`). Ask them to confirm the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
 
 ## Step 4 — Verify
 
@@ -230,12 +251,13 @@ When finished, summarize the diff, point the human at the spec sections to read 
 2. On failure, fix code inside the plan and run again. Do not change the spec or the expected number to force a pass.
 3. When those cases pass, add the unit tests named in `PLAN.md` and run that command. Record the second run in `TEST.md`.
 4. Report pass/fail for both runs.
+5. Fill chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed. Otherwise use `KHÔNG KHỚP`. Show that review, then ask the user to accept the result.
 
-Ask the user to accept the result. Stop until `approve 4`.
+Stop until `approve 4`.
 
 ## Step 5 — Deliver
 
-Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, and `.vibe/<jira-key>/DELIVERY.md`). Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
+Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and `.vibe/<jira-key>/DELIVERY.md`). Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
 
 Do not commit. Do not push. Do not deploy.
 
