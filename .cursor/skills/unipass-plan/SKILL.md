@@ -12,9 +12,10 @@ Follow step 2 in `docs/agent/orchestrator.md`.
 3. Write `PLAN.md`: functions, files, the scenario-test file, the unit-test file, and the exact test command. Name the spec section for each item.
 4. Write `TEST.md` cases from those sections. Kind is `function` or `screen`. Expected values are copied from the spec, not calculated from a new assumption.
 5. If price, fare, or allocation is in scope, include at least one of the locked cases: 8.595; bus hold/release; 216.585 + 83.415 = 300.000.
-6. If a case needs a missing number, add a question and stop. Do not pick the number.
-7. Do not create source files or test files.
-8. Ask the user to confirm the plan and the cases. Stop until `approve 2` or `đồng ý bước 2`.
+6. Fill `TEST.md` → Unit behaviors with `unipass-unit-test`: one row per business behavior, each with its oracle and the bug it catches. Design from the spec, never from code.
+7. If a case needs a missing number, add a question and stop. Do not pick the number.
+8. Do not create source files or test files.
+9. Ask the user to confirm the plan and the cases. Stop until `approve 2` or `đồng ý bước 2`.
 
 Load the matching convention skill so the file paths match it: `unipass-nextjs`, `unipass-fastapi`, or `unipass-spring-boot`.
 

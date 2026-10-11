@@ -14,6 +14,8 @@ Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implemen
 
 Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`).
 
+Tests: `unipass-unit-test` (`docs/agent/unit-test.md`) at step 2 to design unit behaviors and at step 4 to encode them. Tests come from the spec's behavior, not from the code's output.
+
 ## References
 
 Before every step:
@@ -189,6 +191,8 @@ Create `PLAN.md` and `TEST.md` from the approved spec only. Every function, file
 - The test command
 - If the task touches price, fare, or allocation, include at least one of: 8.595; bus hold/release; 216.585 + 83.415 = 300.000
 
+`TEST.md` also lists the unit behaviors the unit-test file will encode, designed with `unipass-unit-test` from the spec only. Each row cites its oracle and names the bug it catches.
+
 ### TEST.md
 
 ```markdown
@@ -203,6 +207,14 @@ Cases below are generated from the spec. Leave Result empty until step 4.
 | Id | Spec section | Kind (function / screen) | Input | Expected | Result |
 |---|---|---|---|---|---|
 | T1 |  |  |  |  |  |
+
+## Unit behaviors
+
+Designed at step 2 from the spec (`docs/agent/unit-test.md` §3). Encoded and run at step 4.
+
+| Id | Spec section | Given | When | Then (observable) | Oracle | Catches |
+|---|---|---|---|---|---|---|
+| U1 |  |  |  |  |  |  |
 
 ## Unit-test run
 
@@ -228,7 +240,7 @@ When finished, summarize the diff, point the human at the spec sections to read 
 
 1. Add the scenario tests that encode `TEST.md` in the framework's style. Run them. Record each case in the Result column.
 2. On failure, fix code inside the plan and run again. Do not change the spec or the expected number to force a pass.
-3. When those cases pass, add the unit tests named in `PLAN.md` and run that command. Record the second run in `TEST.md`.
+3. When those cases pass, add the unit tests named in `PLAN.md`, one per Unit behaviors row, following `unipass-unit-test`. Run that command. Record the second run in `TEST.md`.
 4. Report pass/fail for both runs.
 
 Ask the user to accept the result. Stop until `approve 4`.

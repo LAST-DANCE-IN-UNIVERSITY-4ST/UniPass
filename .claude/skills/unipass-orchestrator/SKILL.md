@@ -10,9 +10,9 @@ Read and follow `docs/agent/orchestrator.md`. Load the skill for the current ste
 | Step | Skill |
 |---|---|
 | 1 Analyze | `unipass-analyze-specs` |
-| 2 Plan and test cases | `unipass-plan` |
+| 2 Plan and test cases | `unipass-plan`, `unipass-unit-test` |
 | 3 Implement | `unipass-implement` |
-| 4 Verify | `unipass-verify` |
+| 4 Verify | `unipass-verify`, `unipass-unit-test` |
 | 5 Deliver | `unipass-deliver` |
 
 1. Create or read `.cursor/agent-gate.json` and `.vibe/<jira-key>/SESSION.md`.
