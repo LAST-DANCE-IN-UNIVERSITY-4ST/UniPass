@@ -199,6 +199,8 @@ Copy a human answer into the Answer cell in their words. Do not strengthen it.
 
 If the task touches a locked formula (hold/release, DTi, one active card, or the three mandatory figures in the P0 doc), cite that section. If the task text conflicts with it, ask which source wins.
 
+A formula that splits, nets, deducts, or distributes money is a Question row even when `docs/database/` already writes it. Paste that formula into the question and leave Answer empty. Do not code it, and do not choose a rounding step, until the reviewer fills the cell. Skill: `unipass-backend`.
+
 Close by listing every unanswered question, then ask for `approve 1` only after they are answered. Stop.
 
 ## Step 2 — Plan and test cases

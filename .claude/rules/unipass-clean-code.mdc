@@ -30,7 +30,7 @@ If the plan would place the same formula in both FastAPI and Spring Boot, stop a
 - Put a rule on the entity when it uses that entity's own data. Use one domain service when the rule spans entities, as DTi does.
 - Prefer a small type per ticket product the spec names. Do not add a product the spec does not name.
 - Return a domain error the adapter maps to HTTP. Do not return a bare status integer from the domain.
-- Comments cite a document section for a formula. They do not restate the code.
+- Every function has one comment: the business action and the spec or database path. It does not restate the body.
 
 ## Deadline shape
 
