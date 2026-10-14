@@ -1,64 +1,86 @@
 ---
-description: Spring Boot package layout, JUnit 5, and test slices for the UniPass Java API.
+description: Spring Boot 3.4 conventions for the UniPass Java API. Hexagonal modules, DTO and mapper placement, JPA, transactions, idempotency, and test slices.
 globs: "**/*.{java,kt}"
 alwaysApply: false
 ---
 
 # Spring Boot
 
-The Java API, when a task creates it, lives in `server/`. The first Java task's spec must name the base package and the Spring Boot version. Do not pick either in code before that answer is in `SPECS.md`.
+The Java API lives in `server/`. Base package `vn.unipass`, Spring Boot 3.4, Java 21, Maven Wrapper, from `docs/specs/architecture/02-cong-nghe-va-demo.md`. Do not switch to Boot 4 or Gradle.
 
 Domain types do not import `org.springframework`, Jakarta Persistence, or `org.junit`.
 
 ## Layout
 
+Three modules. `collect` is Thu, `measure` is Đo, `clearing` is Chia & Duyệt. Another module may import only `<module>.api`.
+
 ```text
-server/
-  src/main/java/<base>/
-    domain/
-    application/
-    adapter/web/
-    adapter/persistence/
-  src/test/java/<base>/
-    domain/
-    adapter/web/
-    adapter/persistence/
+server/src/main/java/vn/unipass/
+  config/                          # app-wide beans, ProblemDetail advice
+  shared/domain/                   # MoneyVnd, DistanceMetres
+  shared/error/
+  <module>/
+    api/                           # ports other modules may call
+    domain/model|service|error/
+    application/usecase/           # one use case, one class
+    application/port/              # outbound ports that use case calls
+    adapter/web/controller/
+    adapter/web/dto/request|response/
+    adapter/web/mapper/
+    adapter/persistence/entity|repository|mapper/
+    config/                        # beans for this module only
 ```
 
-- Build with the wrapper the plan names (`mvnw` or `gradlew`). Do not introduce the other one in the same task.
-- A `@RestController` maps the request to a use-case input and maps a domain error to a status. It does not calculate a fare.
-- A use case is one class in `application`, constructed with the ports it calls.
-- JPA entities and Spring Data repositories stay in `adapter/persistence`.
-- Money is `long` VND. Do not use `double` or `float` for a fare. Distance is `int` metres.
+- Constructor injection. No field `@Autowired`. No Lombok.
+- A use case is a class, not an interface pair. A port exists only for calls the use case must make without the database, or for a module API in `api/`.
+- `@Transactional` sits on the use case. Domain services do not carry it. Reads use `readOnly = true`. A `@Transactional` call from the same class does not open a new transaction.
+- Money is `long` VND. Distance is `int` metres. A float body is rejected.
 
-## Names
+## Web
 
-- Type `HoldFareUntilEndOfRoute`.
-- Method `hold`.
-- HTTP type `HoldFareRequest`.
-- Test class `HoldFareUntilEndOfRouteTest`.
-- Test method `hold_keepsFareUntilEndOfRoute`.
+- The controller validates the request, calls the mapper, calls one use case, and returns the response record. It does not calculate a fare.
+- Request and response types are records under `adapter/web/dto`. The success body is that record. Do not wrap it in a `success/data/error` envelope.
+- The web mapper only converts HTTP types and use-case types. The persistence mapper only converts entities and domain models.
+- Map a domain error to HTTP in `vn.unipass.config` with Spring `ProblemDetail` (RFC 9457). The domain error type has no HTTP status. Enable `spring.mvc.problemdetails.enabled` when the first controller exists. Do not put a stack trace or a database message in the body.
+- Status when the spec does not name one: 200 read, 201 create, 204 delete with no body, 400 validation, 401 unauthenticated, 403 forbidden, 404 missing, 409 conflict, 422 business rule.
+- Paths use plural kebab-case. Do not add `/api/v1` unless that task's spec says so.
 
-## JUnit 5
+## Persistence
 
-Official: https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html
+- `@Entity` classes live in `adapter/persistence/entity`. The domain model is a separate type.
+- Enums use `@Enumerated(EnumType.STRING)`.
+- The identifier type comes from `docs/database/`. Do not replace it with a UUID.
+- Give the JPA class a protected no-arg constructor. Keep behavior on the domain model.
+- A repository method that loads a collection names the fetch (`JOIN FETCH` or `@EntityGraph`) so one use case does not issue one query per row.
+- A replayed payment uses `tblIdempotencyKey` in the same transaction as the wallet write. Uniqueness is a database constraint. Replay returns the stored result. Do not guard with an in-memory map.
 
-- JUnit 5 only. Do not add `@RunWith(SpringRunner.class)`.
-- Domain tests are plain JUnit. No `@SpringBootTest`. Assert the `long` with AssertJ `assertThat` when AssertJ is already on the test classpath; otherwise `org.junit.jupiter.api.Assertions`.
-- Web slice: `@WebMvcTest(ThatController.class)` and `MockMvc`. Mock the use case with the mock annotation that belongs to the Boot version in the spec (`@MockitoBean` on current Boot 3.4/Framework 6.2 lines, `@MockBean` only if the spec locks an older line).
-- Persistence slice: `@DataJpaTest`, and only if `PLAN.md` includes a repository.
-- `@SpringBootTest` only for a case the spec says must boot the context. It is not the default for a fare rule.
-- Guide for the web slice: https://spring.io/guides/gs/testing-web
+## Config
 
-Command from `server/`: `mvnw test` or `gradlew test`, as the plan states. Filter to the test class of this task.
+- Grouped settings are one `@ConfigurationProperties` record, registered with `@EnableConfigurationProperties` or `@ConfigurationPropertiesScan`.
+- Durations carry units (`2s`). Do not put a password or token default in source. Do not log a bound secret.
+
+## Tests
+
+- JUnit 5. Domain tests are plain JUnit and do not start Spring.
+- `@WebMvcTest(ThatController.class)` and `MockMvc`. Mock the use case with `@MockitoBean`.
+- `@DataJpaTest` only when `PLAN.md` includes a repository.
+- `@SpringBootTest` only when the spec says the context must boot.
+- Assert `long` with AssertJ `assertThat` when AssertJ is already on the test classpath.
+
+Command from `server/`: `mvnw test`, filtered to this task's test class.
 
 ## Do not add
 
-A second DI style, a second assertion library, or a new starter, unless that task's References row is approved.
+MapStruct, Lombok, Testcontainers, JWT, OAuth, WebFlux, Redis, Kafka, Spring Batch, Spring Modulith, Liquibase, or a second copy of the fare formula, unless that task's plan lists it and step 2 is approved. Flyway is already the migrator: SQL stays in `server/src/main/resources/db/migration`, and the API applies it on startup. Do not also mount those files into Postgres init. The starters already on `server/pom.xml` are web, data-jpa, validation, actuator, Flyway, and the PostgreSQL driver. Do not add another starter unless the plan lists it. Logging is Logback from `spring-boot-starter`, written to stdout.
 
 ## References
 
 | Item | Source |
 |---|---|
-| Spring Boot testing | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html |
-| Web layer guide | https://spring.io/guides/gs/testing-web |
+| Package tree | `docs/specs/architecture/02-cong-nghe-va-demo.md` |
+| Module ports | `docs/specs/architecture/03-giao-dien-module.md` |
+| Boot 3.4 code layout | https://docs.spring.io/spring-boot/3.4/reference/using/structuring-your-code.html |
+| Testing | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html |
+| Transactions | https://docs.spring.io/spring-framework/reference/data-access/transaction.html |
+| Problem Details | https://www.rfc-editor.org/rfc/rfc9457.html |
+| Distilled from | https://github.com/rrezartprebreza/spring-boot-skills `skills/spring-boot-3` — hexagonal, JPA, REST, transactions, idempotency, testing, configuration, problem-details |

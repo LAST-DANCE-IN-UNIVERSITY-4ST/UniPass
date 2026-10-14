@@ -291,10 +291,10 @@ Layouts, used only when the plan creates them:
 ```text
 frontend/     Next.js App Router under src/app. Ant Design + Tailwind + Zustand. No pages/ router.
 api/          FastAPI. app/routers, app/schemas, app/dependencies.py, domain/, application/, tests/
-server/       Spring Boot. src/main/java/<base>/{domain,application,adapter/web,adapter/persistence}
+server/       Spring Boot 3.4. src/main/java/vn/unipass/{config,shared,collect,measure,clearing}
 ```
 
-The first Java task's spec must name `<base>` and the Spring Boot version. Do not choose either in a source file before that answer exists. Use the build wrapper the plan names, not both Maven and Gradle.
+Each Java module has `api`, `domain`, `application/usecase`, `application/port`, `adapter/web` (`controller`, `dto/request`, `dto/response`, `mapper`), `adapter/persistence` (`entity`, `repository`, `mapper`), and `config`. The rule `.cursor/rules/unipass-spring-boot.mdc` is the contract. Base package `vn.unipass` and Boot 3.4 are named in `docs/specs/architecture/02-cong-nghe-va-demo.md`. Use the Maven wrapper the plan names.
 
 Next.js tests: Vitest and Testing Library for synchronous components, colocated `Component.test.tsx`, queries by role. `async` Server Components and screen journeys use Playwright under `frontend/e2e/`. Package script `test` is `vitest run`. `"use client"` only for a browser event. FE coding conventions: skill `unipass-frontend`.
 
