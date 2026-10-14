@@ -1,3 +1,18 @@
 .cursor/agent-gate.json
 docs/agent-runs/
+
+# Local secrets. .env.example stays in git.
 .env
+
+**/target/
+!.mvn/wrapper/maven-wrapper.jar
+
+.idea
+*.iws
+*.iml
+*.ipr
+.vscode/
+.classpath
+.project
+.settings
+.factorypath
