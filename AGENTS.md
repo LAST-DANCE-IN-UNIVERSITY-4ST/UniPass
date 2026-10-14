@@ -353,6 +353,7 @@ The human commits. The agent proposes the message and stages the task files afte
 | Next.js tests | `.cursor/rules/unipass-nextjs.mdc` | `ts`, `tsx` |
 | Frontend stack | `.cursor/rules/unipass-frontend.mdc` + skill `unipass-frontend` | `frontend/**` |
 | Frontend i18n | `.cursor/rules/unipass-frontend-i18n.mdc` (`en` / `id` / `vi`) | Always |
+| Frontend layout and color | skill `unipass-design-system` + `check-design-tokens.mjs` | Every screen under `frontend/**` |
 | FastAPI | `.cursor/rules/unipass-fastapi.mdc` | `py` |
 | Spring Boot | `.cursor/rules/unipass-spring-boot.mdc` | `java`, `kt` |
 | Function thesis pages | `.cursor/skills/unipass-overview-docs/` | Read before a function. Write after its code |

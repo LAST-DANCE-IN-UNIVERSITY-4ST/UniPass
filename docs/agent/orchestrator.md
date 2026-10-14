@@ -13,7 +13,7 @@ Sources of truth:
 
 Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs`. After the code, write those pages. Before asking the human to confirm step 3 or 4, run `unipass-review`.
 
-Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-frontend` or `unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`).
+Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-frontend` or `unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`). Every web screen also follows `unipass-design-system` for layout and color.
 
 Tests: `unipass-unit-test` (`docs/agent/unit-test.md`) at step 2 to design unit behaviors and at step 4 to encode them. Tests come from the spec's behavior, not from the code's output.
 
