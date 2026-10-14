@@ -7,7 +7,7 @@ description: Next.js App Router conventions and Vitest or Playwright tests for U
 
 Read `.cursor/rules/unipass-nextjs.mdc` and follow it.
 
-Screens from `TEST.md` become App Router routes under `web/app`. Synchronous UI tests use Vitest and Testing Library. `async` Server Components and screen journeys use Playwright. Both official guides are the setup source.
+Screens from `TEST.md` become App Router routes under `frontend/src/app`. For Ant Design, Tailwind, Zustand, and strict TypeScript, also follow skill `unipass-frontend`. Synchronous UI tests use Vitest and Testing Library. `async` Server Components and screen journeys use Playwright. Both official guides are the setup source.
 
 Do not add the npm dependencies until `PLAN.md` lists them and step 2 is approved.
 
