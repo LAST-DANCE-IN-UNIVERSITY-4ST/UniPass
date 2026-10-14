@@ -1,0 +1,68 @@
+---
+description: Every user-visible string goes through i18n with 3 locales (en, id, vi).
+globs: frontend/src/app/**/*.tsx,frontend/src/lib/i18n/**/*
+alwaysApply: true
+---
+
+# i18n rules
+
+Every user-visible string in the UniPass web UI goes through i18n with **3 locales: `en`, `id`, `vi`**.
+
+Paths (under `frontend/`):
+
+```text
+frontend/src/lib/i18n/i18nContext.tsx
+frontend/src/lib/i18n/dictionaries/en.json
+frontend/src/lib/i18n/dictionaries/vi.json
+frontend/src/lib/i18n/dictionaries/id.json
+```
+
+## Usage
+
+- Get `t` from `useTranslation()` (`frontend/src/lib/i18n/i18nContext.tsx`).
+- Always call `t('namespace.key', { fallback: 'English text' })`. The fallback is what shows if a key is missing. Without it the user sees the raw last segment of the key (`saveChanges`).
+- Interpolation: `t('x.count', { count: n, fallback: '{{count}} items' })`. Placeholders are `{{name}}`.
+
+```tsx
+// ❌ BAD — hard-coded user-visible English
+<Button>Save changes</Button>
+
+// ❌ BAD — no fallback
+t('common.saveChanges')
+
+// ✅ GOOD
+const { t } = useTranslation()
+<Button>{t('common.saveChanges', { fallback: 'Save changes' })}</Button>
+```
+
+## Dictionaries
+
+Add every new key to **all three** dictionaries, with the **same nesting**:
+
+| File | Role |
+|---|---|
+| `frontend/src/lib/i18n/dictionaries/en.json` | English, source of truth |
+| `frontend/src/lib/i18n/dictionaries/vi.json` | Vietnamese |
+
+- If you can't produce a good translation, put the English text in `id`/`vi` and say so in your summary. **Never leave a key out of a file.**
+- Keep JSON valid: no trailing commas, and keep the 2-space indentation.
+- After editing dictionaries, run:
+
+```bash
+node .cursor/skills/unipass-frontend/scripts/check-i18n.mjs
+```
+
+## Namespaces
+
+- Use an existing top-level namespace that matches the view (`common`, `nav`, `auth`, `wallet`, `ticket`, `ride`, `gate`, `clearing`, …). Only create a new namespace for a new view.
+- Reuse generic labels from `common.*` (`save`, `cancel`, `delete`, …) instead of duplicating them.
+- Nav labels: when a screen maps English labels to keys (e.g. `TAB_LABEL_KEYS` / `CATEGORY_LABEL_KEYS`), update **both** the map and the `nav.*` entries in all three dictionaries.
+
+## Do not translate
+
+- Strings that aren't user-visible (logs, analytics ids, backend enums) are not translated.
+- Hard-coded English already exists in places. **Translate only what you touch.**
+
+## Ant Design
+
+Align `ConfigProvider` `locale` with the active i18n locale (`en` / `vi` / `id`). Do not put Ant Design built-in chrome strings into the JSON dictionaries when the Ant locale pack already covers them.

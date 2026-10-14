@@ -1,0 +1,64 @@
+---
+description: Spring Boot package layout, JUnit 5, and test slices for the UniPass Java API.
+globs: "**/*.{java,kt}"
+alwaysApply: false
+---
+
+# Spring Boot
+
+The Java API, when a task creates it, lives in `server/`. The first Java task's spec must name the base package and the Spring Boot version. Do not pick either in code before that answer is in `SPECS.md`.
+
+Domain types do not import `org.springframework`, Jakarta Persistence, or `org.junit`.
+
+## Layout
+
+```text
+server/
+  src/main/java/<base>/
+    domain/
+    application/
+    adapter/web/
+    adapter/persistence/
+  src/test/java/<base>/
+    domain/
+    adapter/web/
+    adapter/persistence/
+```
+
+- Build with the wrapper the plan names (`mvnw` or `gradlew`). Do not introduce the other one in the same task.
+- A `@RestController` maps the request to a use-case input and maps a domain error to a status. It does not calculate a fare.
+- A use case is one class in `application`, constructed with the ports it calls.
+- JPA entities and Spring Data repositories stay in `adapter/persistence`.
+- Money is `long` VND. Do not use `double` or `float` for a fare. Distance is `int` metres.
+
+## Names
+
+- Type `HoldFareUntilEndOfRoute`.
+- Method `hold`.
+- HTTP type `HoldFareRequest`.
+- Test class `HoldFareUntilEndOfRouteTest`.
+- Test method `hold_keepsFareUntilEndOfRoute`.
+
+## JUnit 5
+
+Official: https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html
+
+- JUnit 5 only. Do not add `@RunWith(SpringRunner.class)`.
+- Domain tests are plain JUnit. No `@SpringBootTest`. Assert the `long` with AssertJ `assertThat` when AssertJ is already on the test classpath; otherwise `org.junit.jupiter.api.Assertions`.
+- Web slice: `@WebMvcTest(ThatController.class)` and `MockMvc`. Mock the use case with the mock annotation that belongs to the Boot version in the spec (`@MockitoBean` on current Boot 3.4/Framework 6.2 lines, `@MockBean` only if the spec locks an older line).
+- Persistence slice: `@DataJpaTest`, and only if `PLAN.md` includes a repository.
+- `@SpringBootTest` only for a case the spec says must boot the context. It is not the default for a fare rule.
+- Guide for the web slice: https://spring.io/guides/gs/testing-web
+
+Command from `server/`: `mvnw test` or `gradlew test`, as the plan states. Filter to the test class of this task.
+
+## Do not add
+
+A second DI style, a second assertion library, or a new starter, unless that task's References row is approved.
+
+## References
+
+| Item | Source |
+|---|---|
+| Spring Boot testing | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html |
+| Web layer guide | https://spring.io/guides/gs/testing-web |
