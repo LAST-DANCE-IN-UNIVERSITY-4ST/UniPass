@@ -12,7 +12,14 @@ alwaysApply: false
 - Do not change a number locked in the spec so a test passes. Change the code, or ask again at step 2.
 - Do not add a function or file that is not in `.vibe/<jira-key>/PLAN.md`.
 - Do not add a library, tool, or public agent repository unless that item is listed under References in `SPECS.md` and the user has approved it.
-- Follow `unipass-clean-code` and the one framework rule the plan names: `unipass-nextjs`, `unipass-fastapi`, or `unipass-spring-boot`.
+- Follow `unipass-clean-code` and the one framework rule the plan names: `unipass-frontend` (or `unipass-nextjs`), `unipass-fastapi`, or `unipass-spring-boot`.
+
+Frontend
+Components: PascalCase.tsx (e.g. TransactionForm.tsx).
+Hooks: useCamelCase.ts (e.g. useTransactions.ts).
+Utilities/services: camelCase.ts.
+Types/interfaces: PascalCase.
+Group domain code by feature: transactions/, accounts/, categories/, dashboard/.
 
 ## References
 

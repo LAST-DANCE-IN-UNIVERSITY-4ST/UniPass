@@ -6,23 +6,24 @@ alwaysApply: false
 
 # Next.js
 
-The web app, when a task creates it, lives in `web/`. App Router only. Do not add a `pages/` router.
+The product web UI lives in `frontend/` (App Router under `frontend/src/app`). App Router only. Do not add a `pages/` router. Stack details (Ant Design, Tailwind, Zustand, strict TypeScript) are in `.cursor/rules/unipass-frontend.mdc` and skill `unipass-frontend`.
 
 The UI collects input and shows integers from the API. Fare, hold, release, and DTi are not computed here.
 
 ## Layout
 
 ```text
-web/
-  app/
+frontend/
+  src/app/
     <route>/page.tsx
     <route>/loading.tsx
     <route>/error.tsx
-  components/
+  src/components/
   e2e/
   vitest.config.ts
   playwright.config.ts
 ```
+
 
 - A route segment maps to a screen named in `TEST.md`.
 - Server Components are the default. Add `"use client"` only on a component that handles a browser event.
@@ -45,7 +46,8 @@ Official setup: https://nextjs.org/docs/app/guides/testing/vitest
 - Colocate `Component.test.tsx` next to the component. Playwright stays in `e2e/`.
 - Vitest covers synchronous Server Components, Client Components, and hooks. It does not cover `async` Server Components. Those screens go to Playwright.
 - Query with `getByRole`. Assert the integer the spec names, not a screenshot and not a class name.
-- `web` package script `test` runs Vitest once (`vitest run`), not the watch loop, so the agent gate can finish.
+- `frontend` package script `test` runs Vitest once (`vitest run`), not the watch loop, so the agent gate can finish.
+
 
 ## Playwright
 
@@ -59,7 +61,7 @@ Official setup: https://nextjs.org/docs/app/guides/testing/playwright
 
 ## Do not add
 
-A UI component library, a state library, or a second test runner, unless that task's References row is approved.
+A second UI kit, a second state library, or a second test runner beyond what `unipass-frontend` already locks (`antd`, `zustand`, Tailwind), unless that task's References row re-approves.
 
 ## References
 

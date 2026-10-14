@@ -13,7 +13,7 @@ Sources of truth:
 
 Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs`. After the code, write those pages. Before asking the human to confirm step 3 or 4, run `unipass-review`.
 
-Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`).
+Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-frontend` or `unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`).
 
 Tests: `unipass-unit-test` (`docs/agent/unit-test.md`) at step 2 to design unit behaviors and at step 4 to encode them. Tests come from the spec's behavior, not from the code's output.
 
@@ -35,6 +35,9 @@ Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app u
 | Claude Code skills | tool | https://code.claude.com/docs/en/skills | approved |
 | Agent Skills specification | tool | https://agentskills.io/specification | approved |
 | Next.js App Router, Vitest, Playwright | tool | https://nextjs.org/docs/app/guides/testing/vitest and https://nextjs.org/docs/app/guides/testing/playwright | approved as the UI stack |
+| Ant Design + Next.js registry | tool | https://ant.design/docs/react/use-with-next | approved 2026-10-14 for `frontend/` (`antd`, `@ant-design/nextjs-registry`, `@ant-design/cssinjs`) |
+| Tailwind CSS (with Ant Design `@layer`) | tool | https://tailwindcss.com/docs and https://ant.design/docs/react/compatible-style | approved 2026-10-14 for `frontend/` |
+| Zustand | tool | https://zustand.docs.pmnd.rs/guides/typescript | approved 2026-10-14 for client state in `frontend/` |
 | FastAPI layout and pytest | tool | https://fastapi.tiangolo.com/tutorial/bigger-applications/ and https://fastapi.tiangolo.com/tutorial/testing/ | approved as a Python API stack |
 | Spring Boot test slices, JUnit 5 | tool | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html | approved as a Java API stack |
 | Dependency Rule | architecture | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html and the author's post at https://github.com/unclebob/unclebob.github.io/blob/master/uncle-bob/_posts/2012-08-13-the-clean-architecture.md | principles only |

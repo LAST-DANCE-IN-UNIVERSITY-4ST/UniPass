@@ -251,6 +251,12 @@ Approved on 2026-10-07 as conventions. Do not scaffold an empty app until a task
 | Spring web slice | https://spring.io/guides/gs/testing-web |
 | Dependency Rule | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html |
 | Author's GitHub post of that article | https://github.com/unclebob/unclebob.github.io/blob/master/uncle-bob/_posts/2012-08-13-the-clean-architecture.md |
+| Ant Design + Next.js App Router | https://ant.design/docs/react/use-with-next |
+| Ant Design CSS layers (Tailwind coexistence) | https://ant.design/docs/react/compatible-style |
+| Zustand TypeScript | https://zustand.docs.pmnd.rs/guides/typescript |
+| Tailwind CSS | https://tailwindcss.com/docs |
+
+Approved on 2026-10-14 for the `frontend/` app stack: Next.js App Router, Ant Design (`antd`, `@ant-design/nextjs-registry`, `@ant-design/cssinjs`), Tailwind CSS, Zustand. TypeScript strict with no `any`. See `.cursor/rules/unipass-frontend.mdc`.
 
 Do not paste *Clean Code* or *Clean Architecture*, and do not paste GitHub book-note repos. Cite the Dependency Rule. No third-party agent repository is adopted.
 
@@ -283,14 +289,14 @@ Other deadline cuts:
 Layouts, used only when the plan creates them:
 
 ```text
-web/          Next.js App Router. No pages/ router.
+frontend/     Next.js App Router under src/app. Ant Design + Tailwind + Zustand. No pages/ router.
 api/          FastAPI. app/routers, app/schemas, app/dependencies.py, domain/, application/, tests/
 server/       Spring Boot. src/main/java/<base>/{domain,application,adapter/web,adapter/persistence}
 ```
 
 The first Java task's spec must name `<base>` and the Spring Boot version. Do not choose either in a source file before that answer exists. Use the build wrapper the plan names, not both Maven and Gradle.
 
-Next.js tests: Vitest and Testing Library for synchronous components, colocated `Component.test.tsx`, queries by role. `async` Server Components and screen journeys use Playwright under `web/e2e/`. Package script `test` is `vitest run`. `"use client"` only for a browser event.
+Next.js tests: Vitest and Testing Library for synchronous components, colocated `Component.test.tsx`, queries by role. `async` Server Components and screen journeys use Playwright under `frontend/e2e/`. Package script `test` is `vitest run`. `"use client"` only for a browser event. FE coding conventions: skill `unipass-frontend`.
 
 FastAPI tests: pytest from `api/`. HTTP cases use `TestClient`. Domain tests import `domain` only. Async `httpx.AsyncClient` plus `ASGITransport` only when the production function is async. Set `app.dependency_overrides` and reset it to `{}` at the end of the test. Money fields are `int`. A float body is 422, not a coercion.
 
@@ -344,7 +350,9 @@ The human commits. The agent proposes the message and stages the task files afte
 | Gate | `.cursor/rules/unipass-orchestrator.mdc` | Always |
 | Domain code | `.cursor/rules/unipass-coding.mdc` | `sql`, `java`, `kt`, `ts`, `tsx`, `py` |
 | Clean code | `.cursor/rules/unipass-clean-code.mdc` | Those languages except SQL |
-| Next.js | `.cursor/rules/unipass-nextjs.mdc` | `ts`, `tsx` |
+| Next.js tests | `.cursor/rules/unipass-nextjs.mdc` | `ts`, `tsx` |
+| Frontend stack | `.cursor/rules/unipass-frontend.mdc` + skill `unipass-frontend` | `frontend/**` |
+| Frontend i18n | `.cursor/rules/unipass-frontend-i18n.mdc` (`en` / `id` / `vi`) | Always |
 | FastAPI | `.cursor/rules/unipass-fastapi.mdc` | `py` |
 | Spring Boot | `.cursor/rules/unipass-spring-boot.mdc` | `java`, `kt` |
 | Function thesis pages | `.cursor/skills/unipass-overview-docs/` | Read before a function. Write after its code |
