@@ -1,5 +1,5 @@
 ---
-description: UniPass frontend stack — Next.js App Router, Ant Design, Tailwind CSS, Zustand, strict TypeScript.
+description: UniPass frontend stack — Next.js App Router, Ant Design, Tailwind CSS, Zustand, strict TypeScript, and the unipass-design-system layout and color tokens.
 globs: frontend/**/*.{ts,tsx,css}
 alwaysApply: false
 ---
@@ -67,6 +67,16 @@ const onFinish = (values: TopUpFormValues) => { ... }
 
 - Prefer `min-h-dvh` over `min-h-screen`. Follow `unipass-responsive-ui` for safe-area and touch targets.
 
+## Design system (layout and color)
+
+Every screen follows skill `unipass-design-system`: green public-sector theme, one app shell, and the same tokens everywhere.
+
+- Colors, radii, and shadows come only from `src/styles/tokens.css` (Tailwind `@theme`) and `src/lib/theme/antd-theme.ts` (root `ConfigProvider` theme). Change both in the same diff.
+- No `#hex`, `rgb()`, `hsl()`, arbitrary colors such as `bg-[#…]`, or default palette classes such as `bg-green-600` outside those two files.
+- Bus = `bus` (amber), Metro = `metro` (green), everywhere.
+- Header and sidebar are built once in `src/components/layout/` and reused through route-group `layout.tsx`. Pages do not rebuild them.
+- `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` passes.
+
 ## Zustand
 
 - Client state only under `src/stores/`. Server Component data stays props/fetch — do not hydrate a store just to pass one value.
@@ -105,3 +115,4 @@ export const useSessionStore = create<SessionState>()((set) => ({
 | Tailwind CSS | https://tailwindcss.com/docs |
 | Next.js tests | `.cursor/rules/unipass-nextjs.mdc` |
 | i18n (en / id / vi) | `.cursor/rules/unipass-frontend-i18n.mdc` |
+| Layout and color | skill `unipass-design-system` |

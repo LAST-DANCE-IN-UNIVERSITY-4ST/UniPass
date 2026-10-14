@@ -5,7 +5,7 @@ description: Next.js App Router, Ant Design, Tailwind CSS, Zustand, and i18n (en
 
 # UniPass frontend
 
-Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-frontend-i18n.mdc`. For viewport/safe-area patterns also read `unipass-responsive-ui`. For Vitest/Playwright setup read `unipass-nextjs`.
+Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-frontend-i18n.mdc`. For layout, colors, and components read `unipass-design-system` before the first line of UI code. For viewport/safe-area patterns also read `unipass-responsive-ui`. For Vitest/Playwright setup read `unipass-nextjs`.
 
 ## When implementing
 
@@ -25,6 +25,7 @@ Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-
 - [ ] Touched user-visible strings use `t(..., { fallback })` and exist in all three dictionaries
 - [ ] `node .cursor/skills/unipass-frontend/scripts/check-i18n.mjs` passes after dictionary edits
 - [ ] Money shown as integer VND from the API
+- [ ] Screen uses the shared shell and design tokens; `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` passes
 
 ## References
 
@@ -33,5 +34,7 @@ Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-
 | Rule | `.cursor/rules/unipass-frontend.mdc` |
 | i18n rule | `.cursor/rules/unipass-frontend-i18n.mdc` |
 | i18n check | `.cursor/skills/unipass-frontend/scripts/check-i18n.mjs` |
+| Layout and color | skill `unipass-design-system` |
+| Token check | `.cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` |
 | Ant Design + Next.js | https://ant.design/docs/react/use-with-next |
 | Zustand TypeScript | https://zustand.docs.pmnd.rs/guides/typescript |

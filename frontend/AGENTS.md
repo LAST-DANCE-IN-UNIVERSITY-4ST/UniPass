@@ -7,3 +7,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## UniPass UI standard
+
+Every screen follows `../.cursor/skills/unipass-design-system/SKILL.md` (green theme, one app shell, shared tokens) and `../.cursor/rules/unipass-frontend.mdc`. Before handing back UI work, run this from the repository root:
+
+```bash
+node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs
+```
