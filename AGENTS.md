@@ -355,6 +355,7 @@ The human commits. The agent proposes the message and stages the task files afte
 | Frontend i18n | `.cursor/rules/unipass-frontend-i18n.mdc` (`en` / `id` / `vi`) | Always |
 | FastAPI | `.cursor/rules/unipass-fastapi.mdc` | `py` |
 | Spring Boot | `.cursor/rules/unipass-spring-boot.mdc` | `java`, `kt` |
+| Backend convention | `.cursor/rules/unipass-backend.mdc` and skill `unipass-backend` | `server/**` Java and SQL |
 | Function thesis pages | `.cursor/skills/unipass-overview-docs/` | Read before a function. Write after its code |
 | Spec review | `.cursor/skills/unipass-review/` | Before the human confirms step 3 or step 4 |
 | Unit tests from behavior | `.cursor/skills/unipass-unit-test/` | Step 2 design, step 4 encode |

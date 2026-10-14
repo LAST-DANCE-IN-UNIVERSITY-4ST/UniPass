@@ -15,6 +15,8 @@ Read `.cursor/rules/unipass-spring-boot.mdc` and follow it. The rule is the cont
 
 The application already depends on the starters in `server/pom.xml`: web, data-jpa, validation, actuator, Flyway, and the PostgreSQL driver. Do not add another starter until `PLAN.md` lists it and step 2 is approved.
 
+Money, null, secrets, and errors follow skill `unipass-backend`.
+
 ## Taken from `spring-boot-skills` (Boot 3 only)
 
 | Skill | What UniPass keeps |

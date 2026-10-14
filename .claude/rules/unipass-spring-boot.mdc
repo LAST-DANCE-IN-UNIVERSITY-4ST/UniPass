@@ -58,6 +58,7 @@ server/src/main/java/vn/unipass/
 
 - Grouped settings are one `@ConfigurationProperties` record, registered with `@EnableConfigurationProperties` or `@ConfigurationPropertiesScan`.
 - Durations carry units (`2s`). Do not put a password or token default in source. Do not log a bound secret.
+- Money, null, secrets, and errors follow `.cursor/rules/unipass-backend.mdc`.
 
 ## Tests
 
