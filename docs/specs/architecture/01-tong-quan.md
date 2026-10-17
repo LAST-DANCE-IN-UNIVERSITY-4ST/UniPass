@@ -16,7 +16,7 @@ Xong khi demo đi hết đường: đăng ký, mua vé hoặc nạp ví, quẹt 
 
 ## 2. Ràng buộc
 
-- Hạn nộp 20/11/2026. Chỉ code khoảng 38 bảng P0 trong [00-danh-gia-va-pham-vi.md](../../database/00-danh-gia-va-pham-vi.md).
+- Hạn nộp 20/11/2026. Chỉ code khoảng 39 bảng P0 trong [00-danh-gia-va-pham-vi.md](../../database/00-danh-gia-va-pham-vi.md).
 - Tiền là số nguyên VND. Cự ly là mét.
 - Công thức giá và DTi lấy từ QĐ 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025. Bản diễn giải: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md).
 - Ba người: Bảo (Thu), Tuấn Anh (Đo), Kiên (Chia & Duyệt). Phần việc ở [00-phan-cong.md](../../report/00-phan-cong.md).

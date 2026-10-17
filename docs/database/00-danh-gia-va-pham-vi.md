@@ -20,7 +20,7 @@ Ba điểm nữa cần có trong dữ liệu, không phải sai công thức:
 - Thêm đối tượng **hộ nghèo** (`FREE_POOR`). Người ≥ 60 tuổi dùng CCCD hoặc thẻ ảo — ngưỡng là **từ 60**, không phải “trên 60”.
 - QR thẻ ảo **đổi mỗi 30 giây**.
 
-Bộ ~91 bảng **đúng để bảo vệ đồ án trên giấy**. Hạn nộp là **20/11/2026**. Phần 3 vẫn là phạm vi code (~38 bảng P0). Hai ngày 07–08/10 khóa bộ não agent (5 bước, không code sản phẩm). Tuần 14–20/11 dành cho test bù trừ, số liệu demo và slide — lịch cũ đến 12/11 không còn chỗ cho việc này. Mỗi công thức giá, tạm giữ và DTi chỉ code ở **một** backend. Next.js chỉ là màn hình. Nếu câu trả lời QA trễ, cắt buffer tuần cuối, không thêm bảng.
+Bộ ~91 bảng **đúng để bảo vệ đồ án trên giấy**. Hạn nộp là **20/11/2026**. Phần 3 vẫn là phạm vi code (~39 bảng P0). Hai ngày 07–08/10 khóa bộ não agent (5 bước, không code sản phẩm). Tuần 14–20/11 dành cho test bù trừ, số liệu demo và slide — lịch cũ đến 12/11 không còn chỗ cho việc này. Mỗi công thức giá, tạm giữ và DTi chỉ code ở **một** backend. Next.js chỉ là màn hình. Nếu câu trả lời QA trễ, cắt buffer tuần cuối, không thêm bảng.
 
 ## 2. Những gì đã khớp, giữ nguyên
 
@@ -37,7 +37,7 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 
 | Nhóm | Bảng P0 (code) | Để trên giấy |
 |---|---|---|
-| Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole` | MFA, refresh token, service client, role conflict (kiểm bằng if trong service) |
+| Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole`, `tblMfaFactor` (chỉ OTP quên mật khẩu, thêm 17/10/2026 theo Q23) | Ép MFA, refresh token, service client, role conflict (kiểm bằng if trong service) |
 | Mạng | `tblOrganization`, `tblRoute`, `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` | Ngân hàng, xe, ca chạy, chứng chỉ thiết bị |
 | Hành khách | `tblPassenger`, `tblPassengerIdentity`, `tblEntitlementType`, `tblPassengerEntitlement` | Người giám hộ, consent, evidence file (upload path là cột trên entitlement) |
 | Giá | `tblFareRule`, `tblTicketProduct`, `tblTicketPrice` | Ma trận ga, snapshot chiều dài mạng, mô phỏng ΔG |
@@ -48,7 +48,7 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 | AI | `tblTicketRecommendation`, `tblFraudAlert` | Model registry, forecast, what-if, RAG |
 | Nền | `tblIdempotencyKey` | Audit hash-chain, outbox, job (dùng log ứng dụng) |
 
-Khoảng **38 bảng**. Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
+Khoảng **39 bảng** (thêm `tblMfaFactor` ngày 17/10/2026). Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
 
 ## 4. Lịch (07/10 → 20/11)
 

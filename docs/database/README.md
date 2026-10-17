@@ -160,5 +160,14 @@ Nguyên tắc: mũi tên là phụ thuộc FK. **Domain 10 (AI) chỉ đọc**, 
 | Q9 | Mốc khóa dữ liệu trễ (thiết bị offline) | `tblSystemParameter: LATE_DATA_GRACE_DAYS`, `tblBusinessDateLock` |
 | Q10 | "Người dùng vé tháng" trong công thức vé miễn phí gồm nhóm nào | `tblFreeTicketMonthlyCalc.CohortDefinition` |
 | Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không. [00 §3](00-danh-gia-va-pham-vi.md) ghi không bán vé lượt, nhưng bài kiểm tra buýt 6 km và UP-SALE-04 cần | `tblLedgerEntry` `FARE_HOLD`/`FARE_RELEASE` qua API, `tblSettlementLine` `SINGLE_RIDE`, `CASH_OFFSET` |
-| Q12 | Seed demo có mấy tổ chức: số nhà vận hành, có `CLEARING_CENTER` và `REGULATOR` không | `tblOrganization`, `tblOperatorStatement` (một dòng mỗi tổ chức), duyệt hai cấp |
+| Q12 | Đã trả lời 17/10/2026: năm tổ chức seed: Trung tâm QL&ĐH (`CLEARING_CENTER`), Sở Xây dựng (`REGULATOR`), Sở Tài chính (`FINANCE_AUTHORITY`), Transerco (`BUS_OPERATOR`), Metro (`METRO_OPERATOR`). Tài khoản nhân viên chỉ có qua seed (Q27). Danh sách ở [srs-01](../specs/kien/srs-01-dang-nhap.md) §3.3 | `tblOrganization`, `tblOperatorStatement` (một dòng mỗi tổ chức), duyệt hai cấp |
 | Q13 | `tblApprovalPolicy` không có trong P0. Hai bước duyệt viết cứng trong service hay thêm bảng | `tblSettlementApproval.StepNo`, danh sách P0 |
+| Q14 | Đã trả lời 17/10/2026: vé thời gian nằm trong hai tháng thì chia giá theo số ngày hiệu lực trong mỗi tháng, rồi DTi trên chuyến của tháng đó | `tblPassAllocation.WindowStart/End`, `PricePaidVnd` |
+| Q15 | Đã trả lời 17/10/2026: P0 giữ hai cấp duyệt, không thêm bước Sở Tài chính | `tblSettlementApproval.StepNo` |
+| Q16 | Đã trả lời 17/10/2026: nhà vận hành xác nhận sao kê, chặn trình duyệt, từ chối kèm lý do thì run về `DRAFT`. Mỗi `RunVersion` một bộ sao kê và dòng kỳ, version cũ giữ nguyên số và lý do | `tblOperatorStatement.RunVersion`, `Confirmed*`, `tblSettlementLine.RunVersion`, `STATEMENT:CONFIRM` |
+| Q18 | Đã trả lời 17/10/2026: sao kê hiện số lượt (aᵢ) và km (bᵢ) theo tuyến | Đọc từ `tblPassAllocationLine` |
+| Q20–Q22 | Đã trả lời 17/10/2026: khóa 5 lần / 15 phút, mở bằng OTP. Không refresh token, thời hạn ở `.env`. Seed đủ 10 vai trò | `tblUserAccount`, seed `tblRole` |
+| Q23 | Đã trả lời 17/10/2026: OTP quên mật khẩu 6 số, lưu băm trên `tblMfaFactor` (đưa vào P0), hạn 3 phút, sai 5 lần thì hủy, gửi qua mail dev bằng cổng `OtpSender` | `tblMfaFactor.Destination`, `OtpHash`, `OtpExpiresAt`, `OtpFailedCount` |
+| Q25 | Đã trả lời 17/10/2026: đăng xuất không thu hồi token ở máy chủ | Không có bảng phiên |
+| Q19 | Đã trả lời 17/10/2026: đọc bản gốc QĐ 3680/QĐ-UBND ngày 16/07/2024, xem [can-cu-qd-3680.md](can-cu-qd-3680.md) | Vai trò `CLEARING_CENTER`, phân chia theo tuyến |
+| Q24 | Đã trả lời 17/10/2026: access token 15 phút, ghi trong `.env` | Không có cột |

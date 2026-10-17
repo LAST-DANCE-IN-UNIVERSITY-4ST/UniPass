@@ -28,7 +28,7 @@ Nguồn: [08-revenue-clearing.md](../../database/08-revenue-clearing.md) §1 và
 | `Wallet` | Bảo | Tuấn Anh | Tạm giữ khi lên buýt, hoàn phần thừa khi xuống, trừ một lần khi đi metro | [srs-05](../bao/srs-05-vi.md) UP-WAL-05..07 |
 | `FareMedium` | Bảo | Tuấn Anh | Từ mã QR đang hiện tìm ra tài khoản và thẻ đang dùng | [srs-05](../bao/srs-05-vi.md) UP-WAL-02, QR 30 giây |
 | `TicketLifecycle` | Bảo | Tuấn Anh | Kiểm tra vé thời gian còn hạn. Chuyển `ISSUED` sang `ACTIVE` ở lần quẹt đầu | [srs-06](../bao/srs-06-ban-ve.md) UP-SALE-09 |
-| `SalesQuery` | Bảo | Kiên | Vé thời gian cần phân bổ và giá đã trả. Tiền mặt mỗi tổ chức đã thu trong kỳ | [srs-06](../bao/srs-06-ban-ve.md) UP-SALE-08, 08 §6 bước 3 và 5 |
+| `SalesQuery` | Bảo | Kiên | Vé thời gian cần phân bổ, giá đã trả, `ActivatedAt`, `ValidTo` và số ngày hiệu lực của sản phẩm để chia theo tháng (Q14). Tiền mặt mỗi tổ chức đã thu trong kỳ | [srs-06](../bao/srs-06-ban-ve.md) UP-SALE-08, 08 §6 bước 3 và 5 |
 | `NetworkQuery` | Tuấn Anh | Tuấn Anh, Kiên | Cự ly tích lũy giữa hai điểm, mã vùng, nhà vận hành của tuyến tại một thời điểm | [srs-02](../tuan-anh/srs-02-mang-luoi.md) UP-NET-03..06 |
 | `Entitlement` | Tuấn Anh | Bảo | Đối tượng còn hiệu lực của khách tại một ngày, để chọn giá ưu tiên | [srs-03](../tuan-anh/srs-03-hanh-khach.md), [srs-06](../bao/srs-06-ban-ve.md) UP-SALE-03 |
 | `RideQuery` | Tuấn Anh | Kiên, gợi ý vé của Bảo | Chuyến của một vé trong cửa sổ. Cước vé lượt gom theo tổ chức và tuyến trong kỳ | [srs-07](../tuan-anh/srs-07-chuyen-di.md), 08 §6 bước 2 và 3 |
@@ -46,5 +46,5 @@ Nguồn: [08-revenue-clearing.md](../../database/08-revenue-clearing.md) §1 và
 | Mã | Câu hỏi | Giao diện bị ảnh hưởng | Trả lời |
 |---|---|---|---|
 | Q11 | Demo có trả theo lượt bằng ví hoặc tiền mặt không | `Wallet`, `RideQuery` (cước vé lượt), `SalesQuery` (tiền mặt) | |
-| Q12 | Seed có mấy tổ chức | `NetworkQuery` (nhà vận hành), `AuthZ` (tổ chức duyệt) | |
+| Q12 | Seed có mấy tổ chức | `NetworkQuery` (nhà vận hành), `AuthZ` (tổ chức duyệt) | 17/10/2026: năm tổ chức, xem [srs-01](../kien/srs-01-dang-nhap.md) §3.3 |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | `AuthZ` | |

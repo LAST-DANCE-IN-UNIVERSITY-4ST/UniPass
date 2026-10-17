@@ -61,7 +61,7 @@ Sản phẩm bán trong demo chỉ có ba vé, dùng chung buýt và metro, khô
 
 ## 4. Luồng demo
 
-Chuẩn bị trước: một tuyến buýt, một tuyến metro, vài điểm dừng, một tài khoản cổng trên máy tính.
+Chuẩn bị trước: một tuyến buýt, một tuyến metro, vài điểm dừng, một thiết bị cổng đã đăng ký trên máy tính. Trang cổng xác thực bằng token thiết bị, không đăng nhập bằng tài khoản ([srs-01](../kien/srs-01-dang-nhap.md) UP-IAM-07).
 
 1. Điện thoại mở trang đăng ký. Tạo hồ sơ và một thẻ ảo.
 2. Chọn vé tháng đa phương thức và thanh toán. Vé chưa chạy hạn. Hạn bắt đầu từ lần quẹt đầu.
