@@ -40,6 +40,8 @@ Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app u
 | Zustand | tool | https://zustand.docs.pmnd.rs/guides/typescript | approved 2026-10-14 for client state in `frontend/` |
 | FastAPI layout and pytest | tool | https://fastapi.tiangolo.com/tutorial/bigger-applications/ and https://fastapi.tiangolo.com/tutorial/testing/ | approved as a Python API stack |
 | Spring Boot test slices, JUnit 5 | tool | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html | approved as a Java API stack |
+| `spring-boot-starter-security`, `spring-boot-starter-oauth2-resource-server` (Nimbus JOSE: `NimbusJwtEncoder`, `NimbusJwtDecoder`; `BCryptPasswordEncoder`) | library | https://docs.spring.io/spring-security/reference/servlet/oauth2/ | approved 2026-10-17 for login tokens and password hashing in `server/` (srs-01 UP-IAM-02, UP-IAM-14). Signing key comes from `.env`. BouncyCastle and Argon2 are not approved |
+| `spring-boot-starter-mail` (`JavaMailSender`) | library | https://docs.spring.io/spring-boot/reference/io/email.html | approved 2026-10-17 for the OTP mail adapter in `server/` (srs-01 UP-IAM-16). SMTP settings come from `.env`. Mailpit is not approved |
 | Dependency Rule | architecture | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html and the author's post at https://github.com/unclebob/unclebob.github.io/blob/master/uncle-bob/_posts/2012-08-13-the-clean-architecture.md | principles only |
 
 Do not copy book text into the repo. Public GitHub summaries and note repos of *Clean Code* and *Clean Architecture* were read and rejected as sources to paste. The author's own architecture post is the citation. No third-party agent repository is adopted.

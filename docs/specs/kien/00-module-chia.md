@@ -13,9 +13,11 @@
 Module này nhận tiền từ module Thu và số liệu đi lại từ module Đo. Rồi nó chia tiền cho từng tuyến, gom thành sao kê từng tổ chức, và cho hai cấp duyệt ([08 §6](../../database/08-revenue-clearing.md)).
 
 - Vé thời gian chia theo DTi. Trọng số là số nguyên milli-VND. Làm tròn xuống từng dòng, phần dư cho dòng có phần lẻ lớn nhất. Tổng dòng bằng giá vé ([08 §4.4](../../database/08-revenue-clearing.md)).
+- Vé nằm trong hai tháng: chia giá theo số ngày hiệu lực trong mỗi tháng, rồi DTi trên chuyến của tháng đó (Q14, [08 §4.3](../../database/08-revenue-clearing.md)).
 - Vé lượt ghi thẳng cho tuyến đã đi (UP-CLR-02).
 - Sao kê: phải trả ròng = doanh thu + trợ giá − tiền mặt đã thu − khấu trừ ([08 §4.10](../../database/08-revenue-clearing.md)).
-- Duyệt: Trung tâm QL&ĐH rồi Sở Xây dựng. Người lập kỳ không được duyệt kỳ đó ([08 §4.12](../../database/08-revenue-clearing.md)).
+- Nhà vận hành xác nhận sao kê của mình trước khi trình duyệt. Từ chối kèm lý do thì kỳ về `DRAFT` (Q16).
+- Duyệt: Trung tâm QL&ĐH rồi Sở Xây dựng, hai người khác nhau. Người lập kỳ không được duyệt kỳ đó ([08 §4.12](../../database/08-revenue-clearing.md)).
 
 Đăng nhập và phân quyền nằm ở module này. Quyền duyệt, quyền chạy kỳ, và phạm vi «chỉ thấy sao kê của tổ chức mình» là quy tắc của bù trừ ([08 §8](../../database/08-revenue-clearing.md)).
 
@@ -26,13 +28,13 @@ Module này nhận tiền từ module Thu và số liệu đi lại từ module 
 | [srs-01-dang-nhap.md](srs-01-dang-nhap.md) | Tài khoản, nhân viên, vai trò, quyền, phạm vi tổ chức | [01-iam-rbac.md](../../database/01-iam-rbac.md) |
 | [srs-08-bu-tru.md](srs-08-bu-tru.md) | Phân bổ DTi, kỳ, dòng kỳ, sao kê, duyệt | [08-revenue-clearing.md](../../database/08-revenue-clearing.md) |
 
-Căn cứ công thức: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) §2.7.
+Căn cứ công thức: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) §2.7. Căn cứ vai trò FMC và phân quyền: [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md).
 
-## 3. Bảng P0 (12)
+## 3. Bảng P0 (13)
 
 | Nhóm | Bảng |
 |---|---|
-| Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole` |
+| Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole`, `tblMfaFactor` (OTP quên mật khẩu, Q23) |
 | Bù trừ | `tblPassAllocation`, `tblPassAllocationLine`, `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval` |
 
 ## 4. Giao diện
@@ -51,10 +53,11 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 ## 5. Phần khó của module
 
 - Chia DTi với làm tròn phần dư lớn nhất, ổn định khi bằng nhau (UP-CLR-03..05).
-- Máy trạng thái của kỳ: `DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED`, bị từ chối thì về `DRAFT` ([08 §4.8](../../database/08-revenue-clearing.md)).
+- Chia giá vé theo ngày giữa các tháng, cùng luật phần dư (UP-CLR-09..11).
+- Máy trạng thái của kỳ: `DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED`. Sao kê bị nhà vận hành từ chối, hoặc kỳ bị người duyệt từ chối, thì về `DRAFT` ([srs-08 §3.3](srs-08-bu-tru.md)).
 - Sau khi duyệt không sửa số. Điều chỉnh là một kỳ mới (UP-CLR-08).
-- Người lập không tự duyệt. Bước 2 chỉ duyệt khi bước 1 đã duyệt (UP-CLR-06, 07).
-- Kiểm tra quyền và phạm vi tổ chức cho mọi API (UP-IAM-04, 05).
+- Người lập không tự duyệt. Bước 2 chỉ duyệt khi bước 1 đã duyệt cùng `RunVersion`, và do người khác (UP-CLR-06, 07, 15, 16).
+- Kiểm tra quyền và phạm vi tổ chức cho mọi API. Bước duyệt gắn với đúng vai trò (UP-IAM-04, 05, 10).
 
 ## 6. Màn hình
 
@@ -62,7 +65,9 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 |---|---|
 | Đăng nhập nhân viên | Mọi nhân viên |
 | Chốt kỳ | Người lập kỳ |
-| Sao kê theo tổ chức, tổng dòng bằng giá vé | Người lập, người duyệt, kế toán nhà vận hành |
+| Sao kê theo tổ chức, tổng dòng bằng giá vé, số lượt và km theo tuyến | Người lập, người duyệt, kế toán nhà vận hành |
+| Xác nhận hoặc từ chối sao kê, xem version cũ và lý do từ chối | Kế toán nhà vận hành |
+| Quên mật khẩu bằng OTP | Mọi người dùng |
 | Duyệt hoặc từ chối | Trung tâm QL&ĐH, Sở Xây dựng |
 
 ## 7. Bài kiểm tra bắt buộc
@@ -70,6 +75,9 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 | Bài | Kết quả đúng | Nguồn |
 |---|---|---|
 | Vé 300.000đ, trọng số metro 651.200 và buýt 250.800 | 216.585 + 83.415 = 300.000 | [00 §5](../../database/00-danh-gia-va-pham-vi.md) |
+| Vé 500.000đ, buýt 20 lượt 50 km, metro 10 lượt 40 km | 209.924 + 290.076 = 500.000 | [srs-08](srs-08-bu-tru.md) Q17 |
+| Vé tháng 500.000đ kích hoạt 15/10 | Tháng 10: 283.333, tháng 11: 216.667 | [srs-08](srs-08-bu-tru.md) UP-CLR-09 |
+| Trình duyệt khi còn sao kê chưa xác nhận | Bị từ chối | [srs-08](srs-08-bu-tru.md) UP-CLR-14 |
 | Người lập bấm duyệt | Bị từ chối | [srs-08](srs-08-bu-tru.md) UP-CLR-07 |
 | Nhân viên không có quyền duyệt gọi API duyệt | Bị từ chối | [srs-01](srs-01-dang-nhap.md) UP-IAM-04 |
 
@@ -94,8 +102,23 @@ Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé →
 | Q5 | Vé thời gian không đi lần nào, tiền thuộc về ai | |
 | Q8 | Quên quẹt ra thì `b` của vé thời gian | |
 | Q11 | Demo có dòng vé lượt và tiền mặt không | |
-| Q12 | Seed có mấy tổ chức | |
+| Q12 | Seed có mấy tổ chức | 17/10/2026: năm tổ chức, xem [srs-01](srs-01-dang-nhap.md) §3.3 |
+| Q27 | Tài khoản nhân viên tạo thế nào | 17/10/2026: seed lúc triển khai, không tự đăng ký |
+| Q28–Q34 | Mật khẩu seed, hành khách đăng ký, seed đủ vai trò, thư viện token, BCrypt, token thiết bị, phạm vi theo `tblStaff` | 17/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |
+| Q35 | Chỗ lưu token thiết bị (cần chủ module Đo) | |
+| Q36 | Tổ chức của `SUPPORT_AGENT`, `AUDITOR` | |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | |
+| Q14 | Vé nằm trong hai tháng | 17/10/2026: chia theo ngày, DTi từng tháng |
+| Q15 | Thêm bước Sở Tài chính | 17/10/2026: không, giữ hai cấp |
+| Q16 | Nhà vận hành xác nhận sao kê | 17/10/2026: có, chặn trình duyệt |
+| Q17 | Bài 500.000đ | 17/10/2026: có |
+| Q18 | Sao kê hiện sản lượng theo tuyến | 17/10/2026: có, aᵢ và bᵢ |
+| Q19 | Bản gốc QĐ 3680/QĐ-UBND | 17/10/2026: đã đọc, xem [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md) |
+| Q20–Q22 | Khóa đăng nhập, thời hạn phiên, seed vai trò | 17/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |
+| Q23 | OTP quên mật khẩu | 17/10/2026: lưu trên `tblMfaFactor`, hạn 3 phút, sai 5 lần thì hủy, gửi qua mail dev bằng cổng `OtpSender` |
+| Q26 | Công cụ mail dev | 17/10/2026: `spring-boot-starter-mail`, không dùng Mailpit. Giai đoạn dev gửi tạm OTP về hộp mail dev để xác nhận |
+| Q24 | Thời hạn token | 17/10/2026: 15 phút, ghi trong `.env.example` / `.env`, không viết cứng |
+| Q25 | Thu hồi token khi đăng xuất | 17/10/2026: không thu hồi |
 
 ## 10. Ngoài phạm vi
 

@@ -1,6 +1,6 @@
 # Phân công báo cáo UniPass
 
-Ba người, ba phần. Cả nhóm nộp **một** báo cáo. Hạn **20/11/2026**. Chỉ code khoảng 38 bảng ở [phạm vi P0](../database/00-danh-gia-va-pham-vi.md).
+Ba người, ba phần. Cả nhóm nộp **một** báo cáo. Hạn **20/11/2026**. Chỉ code khoảng 39 bảng ở [phạm vi P0](../database/00-danh-gia-va-pham-vi.md).
 
 Mỗi người viết và code phần của mình. Tuấn Anh giữ hai trang chung: mở đầu và kết luận. Bảo và Kiên đọc hai trang đó và sửa câu thuộc phần mình.
 

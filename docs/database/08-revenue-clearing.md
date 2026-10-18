@@ -157,9 +157,9 @@ erDiagram
 |---|---|---|---|---|
 | PassAllocationId | uuid | NN | PK | |
 | PassengerTicketId | uuid | NN | FK, IX | |
-| WindowStart / WindowEnd | date | NN | | **[Q2]** cả đời vé hoặc từng tháng |
-| IsProvisional | bool | NN | | `true` = tạm tính giữa chừng dài hạn |
-| PricePaidVnd | bigint | NN | | Snapshot từ vé (phần thuộc cửa sổ) |
+| WindowStart / WindowEnd | date | NN | | Phần thời hạn vé nằm trong một tháng dương lịch **[Q14]** |
+| IsProvisional | bool | NN | | Luật Q14 không tạm tính: luôn `false` |
+| PricePaidVnd | bigint | NN | | Phần giá của cửa sổ, chia theo số ngày hiệu lực **[Q14]** |
 | TotalWeightMilli | bigint | NN | | Σ Weight các tuyến; 0 = không đi |
 | FormulaVersion | varchar(20) | NN | | `DTI_QD3316_2025_v1` |
 | AllocationBucket | varchar(20) | NN | | `ROUTE_PRORATA`, `DIRECT_SCOPE_ROUTE`, `UNALLOCATED_POOL` **[Q5]** |
@@ -168,6 +168,13 @@ erDiagram
 | SettlementRunId | uuid | NULL | FK | Kỳ đã nhận |
 
 `UX (PassengerTicketId, WindowStart, WindowEnd) WHERE Status <> 'VOID'`.
+
+**Cửa sổ theo tháng [Q14, trả lời 17/10/2026]:** vé thời gian có một cửa sổ cho mỗi tháng dương lịch mà thời hạn vé chạm tới. Ngày hiệu lực thứ k là ngày kích hoạt + (k − 1), k = 1..`ValidityDays`.
+
+1. Phần giá tháng m = `PricePaid × số ngày hiệu lực trong tháng m / ValidityDays`, làm tròn như §4.4, bằng nhau thì theo `WindowStart`. Tổng các phần = `PricePaid`.
+2. DTi của cửa sổ chỉ dùng ride có `BusinessDate` trong cửa sổ. Cửa sổ cuối kéo đến ngày của `ValidTo` (domain 06 §4.4).
+3. Ví dụ: vé tháng 500.000đ kích hoạt 15/10. Tháng 10 có 17 ngày → 283.333,33. Tháng 11 có 13 ngày → 216.666,67. Phần dư 1đ cho tháng 11 → **283.333 + 216.667 = 500.000**.
+4. Kỳ tháng m nhận cửa sổ có `WindowEnd` trong tháng m. Cửa sổ không có ride → `UNALLOCATED_POOL` **[Q5]**.
 
 ### 4.4 `tblPassAllocationLine` — phân rã 1–n theo tuyến (AC-MIN)
 
@@ -280,9 +287,14 @@ Máy trạng thái:
 
 ```
 DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED → PAYOUT_IN_PROGRESS → CLOSED
-                         ↓                ↓
-                      DRAFT (recalc)   REJECTED → DRAFT
+          │   ↑            ↓
+          │   └ DRAFT ← REJECTED
+          └─ có sao kê DISPUTED → DRAFT (recalc, RunVersion + 1)
 ```
+
+`CALCULATED → PENDING_APPROVAL` chỉ khi mọi `tblOperatorStatement` của run có `RunVersion` = run và `Status = CONFIRMED` **[Q16]**.
+
+`UX (PeriodType, PeriodStart) WHERE RunType = 'REGULAR' AND Status <> 'VOID'`: mỗi kỳ chỉ có một run thường. Sửa sai sau duyệt dùng run `ADJUSTMENT`.
 
 ### 4.9 `tblSettlementLine` — chi tiết doanh thu theo org/tuyến/loại (AC-MIN)
 
@@ -292,6 +304,7 @@ DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED → PAYOUT_IN_PROGRESS �
 |---|---|---|---|---|
 | SettlementLineId | bigint | NN | PK | |
 | SettlementRunId | uuid | NN | FK, IX | |
+| RunVersion | smallint | NN | | Version của run sinh ra dòng này **[Q16]** |
 | OperatorStatementId | uuid | NULL | FK, IX | Gán sau khi gom statement |
 | OrganizationId | int | NN | FK | |
 | RouteId | int | NULL | FK | NULL = dòng cấp org (khấu trừ chung) |
@@ -305,7 +318,7 @@ DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED → PAYOUT_IN_PROGRESS �
 | DeductionRuleId | int | NULL | FK | |
 | Description | varchar(300) | NULL | | |
 
-Index: `(SettlementRunId, OrganizationId, RevenueClass)`.
+Index: `(SettlementRunId, RunVersion, OrganizationId, RevenueClass)`. Dòng chỉ thêm, không sửa, không xóa. Version cũ được giữ để đối chiếu.
 
 ### 4.10 `tblOperatorStatement` — sao kê nhà vận hành (AC-FULL)
 
@@ -315,16 +328,26 @@ Index: `(SettlementRunId, OrganizationId, RevenueClass)`.
 |---|---|---|---|---|
 | OperatorStatementId | uuid | NN | PK | |
 | SettlementRunId | uuid | NN | FK | |
+| RunVersion | smallint | NN | | Version của run sinh ra sao kê này **[Q16]** |
 | OrganizationId | int | NN | FK | |
-| StatementNo | varchar(30) | NN | UX | |
+| StatementNo | varchar(30) | NN | UX | Mỗi version một số |
 | GrossRevenueVnd | bigint | NN | | Σ line CR loại doanh thu |
 | SubsidyRevenueVnd | bigint | NN | | Phần `STATE_SUBSIDY` |
 | CashCollectedVnd | bigint | NN | | Tiền mặt org đã thu hộ (từ domain 06) |
 | DeductionVnd | bigint | NN | | |
 | NetPayableVnd | bigint | NN | | `Gross + Subsidy − CashCollected − Deduction` (có thể âm = org phải nộp lại) |
-| Status | varchar(15) | NN | | `DRAFT`, `FINAL`, `PAYOUT_SCHEDULED`, `PAID`, `PARTIALLY_PAID` |
+| Status | varchar(20) | NN | | `DRAFT`, `CONFIRMED`, `DISPUTED`, `SUPERSEDED`, `FINAL`, `PAYOUT_SCHEDULED`, `PAID`, `PARTIALLY_PAID` |
+| ConfirmedBy | uuid | NULL | FK→tblUserAccount | Kế toán nhà vận hành xác nhận hoặc từ chối **[Q16]** |
+| ConfirmedAt | timestamptz | NULL | | |
+| ConfirmComment | varchar(500) | NULL | | Bắt buộc khi `DISPUTED` |
 
-`UX (SettlementRunId, OrganizationId)`.  
+`UX (SettlementRunId, OrganizationId, RunVersion)`.  
+`CK (Status NOT IN ('CONFIRMED','DISPUTED') OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL))`.  
+`CK (Status <> 'DISPUTED' OR ConfirmComment IS NOT NULL)`.
+
+**Xác nhận của nhà vận hành [Q16, trả lời 17/10/2026]:** sau khi run `CALCULATED`, kế toán của từng tổ chức (`STATEMENT:CONFIRM`, `OWN_ORGANIZATION`) xác nhận (`CONFIRMED`) hoặc từ chối kèm lý do (`DISPUTED`) sao kê của version hiện tại. Một sao kê `DISPUTED` đưa run về `DRAFT`. Tính lại thì `RunVersion` tăng, hệ thống tạo bộ sao kê và dòng kỳ mới ở `DRAFT`. Mọi sao kê của version cũ chuyển `SUPERSEDED` và giữ nguyên số tiền, người, thời điểm, lý do. Trigger cấm sửa số và cấm xóa sao kê hay dòng kỳ có `RunVersion` nhỏ hơn của run. Run `APPROVED` thì sao kê của version hiện tại sang `FINAL`.
+
+**Sản lượng trên sao kê [Q18, trả lời 17/10/2026]:** màn hình sao kê hiện theo tuyến và phương thức Σ `BoardingsCount` (aᵢ) và Σ `TotalDistanceM` (bᵢ, hiện km) của các `tblPassAllocationLine` mà run nhận. Đọc lúc xem, không thêm cột.  
 `CK (NetPayableVnd = GrossRevenueVnd + SubsidyRevenueVnd - CashCollectedVnd - DeductionVnd)`.
 
 ### 4.11 `tblApprovalPolicy` — cấu hình bước duyệt (AC-FULL)
@@ -351,6 +374,7 @@ Seed 2 bước bắt buộc theo Agenda: Trung tâm QL&ĐH GT và Sở Xây dự
 | SettlementApprovalId | bigint | NN | PK | |
 | SettlementRunId | uuid | NN | FK, IX | |
 | StepNo | smallint | NN | | |
+| RunVersion | smallint | NN | | `RunVersion` của run lúc quyết định |
 | Decision | varchar(10) | NN | | `APPROVED`, `REJECTED` |
 | DecidedBy | uuid | NN | FK→tblUserAccount | |
 | DecidedAt | timestamptz | NN | | |
@@ -361,7 +385,9 @@ Ràng buộc ứng dụng / trigger:
 1. `DecidedBy ≠ SettlementRun.CalculatedBy` (maker ≠ checker).
 2. Người duyệt bước N phải có role đúng `ApprovalPolicy`.
 3. Không APPROVED bước 2 nếu bước 1 chưa APPROVED trên cùng `RunVersion`.
-4. Quyền `SETTLEMENT:APPROVE` là **IsSensitive** → MFA.
+4. Quyền `SETTLEMENT:APPROVE` là **IsSensitive** → MFA (P0 chưa ép MFA).
+5. `DecidedBy` bước 2 ≠ `DecidedBy` bước 1 trên cùng `RunVersion`: hai người khác nhau.
+6. Chỉ bước có `RunVersion` = `SettlementRun.RunVersion` mới được tính.
 
 ### 4.13 `tblPayout` — chi trả (AC-FULL)
 
@@ -404,13 +430,14 @@ Trường hợp `NetPayableVnd < 0`: không tạo payout; tạo chứng từ **t
 
 1. **Chốt dữ liệu:** `SOFT_LOCK` ngày D sau grace **[Q9]**; chỉ nhận `tblRideAdjustment`.
 2. **Vé lượt ngày D:** gom `Σ FareAmountVnd` theo `(OrganizationId, RouteId)` → line `SINGLE_RIDE` / `PASSENGER_FARE`.
-3. **Vé hết hạn / hết cửa sổ:** với mỗi `PassengerTicket` đủ điều kiện → tính `tblPassAllocation` (+ lines).  
+3. **Hết cửa sổ tháng:** với mỗi `PassengerTicket` có cửa sổ kết thúc trong kỳ → tính `tblPassAllocation` (+ lines) theo §4.3 **[Q14]**.  
    - Chỉ lấy ride `CoverageType = TIME_PASS` và `PassengerTicketId` khớp.  
    - Vé metro **không** đưa ride bus vào mẫu số (lọc theo `CoverageScope`).  
    - `TotalWeightMilli = 0` → `UNALLOCATED_POOL` **[Q5]**.
 4. **Cuối tháng:** chạy `tblFreeTicketMonthlyCalc` + allocation lines (`STATE_SUBSIDY`).
 5. **Khấu trừ** theo `tblDeductionRule` **[Q4]**; **tiền mặt thu hộ** từ `tblPayment` trong kỳ.
-6. Gom `tblOperatorStatement`; hash đầu vào → `PENDING_APPROVAL`.
+6. Gom `tblOperatorStatement`; hash đầu vào → `CALCULATED`.
+6b. Kế toán từng nhà vận hành xác nhận sao kê. Đủ `CONFIRMED` → người lập trình duyệt → `PENDING_APPROVAL`. Có `DISPUTED` → `DRAFT` **[Q16]**.
 7. Duyệt bước 1 (Trung tâm) → bước 2 (Sở Xây dựng) → `APPROVED` → tạo `tblPayout`.
 8. AI (domain 10) chỉ đọc run ở trạng thái `CALCULATED` để cảnh báo lệch; **không ghi** số tiền.
 
@@ -428,12 +455,23 @@ Giả định: 22 ngày × (2 metro 8 km + 2 BRT 6 km); đơn giá QĐ.
 - BRT: phần còn lại → **83.415**.
 - Tổng dòng **đúng 300.000**. Unit test bắt buộc cho hàm phân bổ.
 
+Ví dụ thứ hai (Q17, vé tháng 500.000đ, một cửa sổ):
+
+| Tuyến | \(a\) | \(b\) | WeightMilli |
+|---|---|---|---|
+| Buýt | 20 | 50.000 m | 20×3.000×1000 + 50.000×450 = **82.500.000** |
+| Metro | 10 | 40.000 m | 10×8.000×1000 + 40.000×850 = **114.000.000** |
+
+- Buýt: 500.000 × 82,5 / 196,5 = 209.923,66 → floor 209.923. Metro: 290.076,34 → floor 290.076. Dư 1đ cho buýt (phần lẻ ,66 > ,34).
+- **209.924 + 290.076 = 500.000.** Không dùng 209.900 / 290.100, vì hai số đó ra từ tỷ lệ phần trăm đã làm tròn.
+
 ## 8. RBAC liên quan
 
 | Permission | Role |
 |---|---|
 | `SETTLEMENT:RUN` | `CLEARING_OPERATOR` |
 | `SETTLEMENT:READ` | Operator accountant (org), Clearing, Regulator, Finance, Auditor |
+| `STATEMENT:CONFIRM` | `OPERATOR_ACCOUNTANT` (org) **[Q16]** |
 | `SETTLEMENT:APPROVE` (sensitive) | `CLEARING_APPROVER` (step 1), `REGULATOR_APPROVER` (step 2) |
 | `PAYOUT:EXECUTE` (sensitive) | role tài chính Trung tâm (tách khỏi approver nếu có thể) |
 

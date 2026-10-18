@@ -4,7 +4,8 @@
 
 - Xác thực (authentication) cho 3 loại chủ thể: **nhân viên** (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính), **hành khách** (app), **dịch vụ/đối tác** (cổng thanh toán, hệ thống nhà vận hành).
 - Phân quyền (authorization) bằng **RBAC** có phạm vi dữ liệu (data scope) và **tách nhiệm vụ** (separation of duties).
-- Thiết bị AFC **không** đăng nhập bằng tài khoản người dùng; xác thực bằng chứng chỉ (xem `tblDeviceCredential`, domain 02).
+- Thiết bị AFC **không** đăng nhập bằng tài khoản người dùng; xác thực bằng chứng chỉ (xem `tblDeviceCredential`, domain 02). P0 dùng token thiết bị: secret riêng mỗi thiết bị, chỉ lưu bản băm **[Q33]**. Chỗ lưu chưa chốt **[Q35]**.
+- Nhân viên chỉ có qua seed lúc triển khai **[Q27]**. Hành khách tự đăng ký bằng số điện thoại và OTP **[Q29]**.
 
 ## 2. Sơ đồ quan hệ
 
@@ -78,7 +79,7 @@ erDiagram
 | UserAccountId | uuid | NN | PK | UUIDv7 |
 | UserType | varchar(10) | NN | | `STAFF`, `PASSENGER`, `SERVICE` |
 | LoginIdentifier | citext | NN | UX | Email/SĐT chuẩn hóa E.164 – là *định danh đăng nhập*, không phải khóa; có thể đổi |
-| PasswordHash | varchar(255) | NULL | | Argon2id; NULL với hành khách chỉ dùng OTP |
+| PasswordHash | varchar(255) | NULL | | BCrypt (đổi từ Argon2id ngày 17/10/2026, **[Q32]**); NULL với hành khách chỉ dùng OTP |
 | Status | varchar(15) | NN | | `PENDING`, `ACTIVE`, `LOCKED`, `DISABLED` |
 | FailedLoginCount | smallint | NN | | Khóa tạm khi vượt ngưỡng |
 | LockedUntil | timestamptz | NULL | | |
@@ -141,8 +142,16 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 | MfaFactorId | uuid | NN | PK | |
 | UserAccountId | uuid | NN | FK, IX | |
 | FactorType | varchar(15) | NN | | `TOTP`, `SMS_OTP`, `EMAIL_OTP` |
-| SecretEnc | bytea | NULL | | Mã hóa phong bì (KMS) |
+| SecretEnc | bytea | NULL | | Mã hóa phong bì (KMS). Dùng cho `TOTP`, NULL với `EMAIL_OTP` / `SMS_OTP` |
+| Destination | varchar(150) | NULL | | Email hoặc số E.164 nhận mã **[Q23]** |
+| OtpHash | varchar(255) | NULL | | Bản băm mã 6 số đang chờ. Không lưu mã thô. NULL khi không có mã chờ **[Q23]** |
+| OtpExpiresAt | timestamptz | NULL | | Lúc sinh mã + 3 phút **[Q23]** |
+| OtpFailedCount | smallint | NN | | Số lần nhập sai mã đang chờ. Đủ 5 thì hủy mã **[Q23]** |
 | IsVerified | bool | NN | | |
+
+**P0 [Q23, trả lời 17/10/2026]:** bảng này có code, chỉ dùng cho OTP quên mật khẩu. Yêu cầu quên mật khẩu → sinh mã ngẫu nhiên 6 chữ số, lưu `OtpHash` và `OtpExpiresAt`, `OtpFailedCount` về 0, gửi qua cổng `OtpSender` theo `FactorType`. Nhập đúng trước hạn → đặt mật khẩu mới, xóa `OtpHash` và `OtpExpiresAt` (dùng một lần), mở khóa tài khoản. Sai 5 lần → xóa mã, phải yêu cầu mã mới. P0 có một adapter gửi mail vào hộp thư dev. Email thật hoặc SMS là adapter khác, chọn bằng cấu hình `.env`.
+
+`CK (OtpHash IS NULL OR OtpExpiresAt IS NOT NULL)`.
 
 **Bắt buộc MFA** cho các quyền `IsSensitive = true` (duyệt bù trừ, khóa kỳ, thay đổi giá).
 
@@ -231,7 +240,7 @@ Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE Vali
 
 1. Đăng nhập → tải `tblUserRole` hợp lệ → gộp quyền từ `tblRolePermission` → cache theo `(UserAccountId, max(PermissionsUpdatedAt))`; JWT chỉ chứa `sub`, danh sách `RoleCode`, `OrganizationId` (không nhét toàn bộ permission).
 2. **Kiểm quyền hành động:** `PermissionCode` của endpoint ∈ tập quyền.
-3. **Kiểm phạm vi dữ liệu:** `DataScope` quyết định điều kiện lọc bắt buộc (`OrganizationId = :org` / `TransitAccountId = :own`). Tầng truy vấn tự gắn điều kiện; có thể bật PostgreSQL Row Level Security cho bảng báo cáo.
+3. **Kiểm phạm vi dữ liệu:** `DataScope` quyết định điều kiện lọc bắt buộc (`OrganizationId = :org` / `TransitAccountId = :own`). `:org` lấy từ `tblStaff.OrganizationId` **[Q34]**. Vai trò `ORGANIZATION` chỉ được gán với `OrganizationId` bằng tổ chức của nhân viên. Tầng truy vấn tự gắn điều kiện; có thể bật PostgreSQL Row Level Security cho bảng báo cáo.
 4. **Tách nhiệm vụ theo chứng từ:** `tblSettlementApproval.DecidedBy ≠ tblSettlementRun.CalculatedBy` (domain 08), ngoài `tblRoleConflict`.
 5. Quyền `IsSensitive` yêu cầu MFA còn hiệu lực trong phiên.
 
@@ -260,9 +269,14 @@ Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE Vali
 | `ENTITLEMENT:REVIEW` | | | | | | | ✔ | |
 | `SETTLEMENT:RUN` | | | | ✔ | | | | |
 | `SETTLEMENT:READ` | | | org | ✔ | ✔ | ✔ | | ✔ |
+| `STATEMENT:CONFIRM` **[Q16]** | | | org | | | | | |
 | `SETTLEMENT:APPROVE` *(sensitive)* | | | | | ✔ (bước 1) | ✔ (bước 2) | | |
 | `FAREPOLICY:MANAGE` *(sensitive)* | | | | | | ✔ | | |
 | `DISPUTE:RESOLVE` | | | | | | | ✔ | |
 | `AUDIT:READ` | | | | | | | | ✔ |
 
 `org` = chỉ dữ liệu của tổ chức mình (`DataScope = OWN_ORGANIZATION`).
+
+`USER_ROLE:ASSIGN` thuộc `SYS_ADMIN` **[Q22]**: người gán vai trò, ghi vào `tblUserRole.GrantedBy`. P0 seed đủ 10 vai trò ở bảng trên.
+
+**Khóa và phiên [Q20, Q21, trả lời 17/10/2026]:** sai mật khẩu 5 lần liên tiếp → `LockedUntil` = now + 15 phút, hết giờ tự mở. Đặt lại mật khẩu bằng OTP cũng mở khóa. P0 chỉ có access token, sống 15 phút **[Q24]**, giá trị đọc từ `.env`. Khóa tài khoản theo QĐ 3680 Điều 12.8.đ ([can-cu-qd-3680.md](can-cu-qd-3680.md)). Đăng xuất hoặc hết hạn thì đăng nhập lại. Đăng xuất không thu hồi token ở máy chủ **[Q25]**. `tblRefreshToken` vẫn để trên giấy. Quên mật khẩu: sinh 6 chữ số, gửi về phương thức xác thực đã đăng ký, lưu bản băm trên `tblMfaFactor` (§4.5), hạn 3 phút, sai 5 lần thì hủy **[Q23]**.
