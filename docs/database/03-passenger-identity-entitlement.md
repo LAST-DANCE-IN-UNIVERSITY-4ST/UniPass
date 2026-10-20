@@ -84,6 +84,8 @@ erDiagram
 | Status | varchar(10) | NN | | `ACTIVE`, `SUSPENDED`, `CLOSED` |
 | PreferredLanguage | varchar(5) | NN | | |
 
+**Bổ sung 20/10/2026 (UNI-13 Q-A35, Q-A37, Q-A41):** hồ sơ của tài khoản app tạo ở bước 4 đăng ký (lần lưu đầu). `PhoneNumberEnc` = AES-256-GCM (IV 12 byte ngẫu nhiên đặt trước bản mã, tag 128 bit), `PhoneHash` = HMAC-SHA256 của số E.164; khóa `PII_ENCRYPTION_KEY`, `PII_HASH_KEY` trong `.env` (code dùng chung ở `vn.unipass.shared.crypto`). `Gender` ∈ `MALE`, `FEMALE`, `OTHER`. `PreferredLanguage` ∈ `vi`, `en`, (mặc định `vi`). `VerificationLevel` lúc tạo: `PHONE_OTP` nếu đã xác minh số bằng SMS OTP, ngược lại `NONE`; liên kết và xác minh số sau đó nâng lên `PHONE_OTP`. `Email`, số trong hồ sơ lấy từ phương thức đăng ký và phương thức đã liên kết (không nhập tay).
+
 **Quy tắc xác thực theo hành động** (kiểm ở tầng dịch vụ; tài liệu Metro: mua qua app cần định danh CCCD):
 
 | Hành động | VerificationLevel tối thiểu |

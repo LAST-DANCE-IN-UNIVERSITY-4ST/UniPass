@@ -17,6 +17,17 @@ services:
       timeout: 5s
       retries: 12
 
+  # Dev mailbox: catches every OTP mail. Read them at http://localhost:8025.
+  # Source: .vibe/UNI-13/SPECS.md §4.6 (Q-A28), https://mailpit.axllent.org/docs/configuration/runtime-options/
+  mailpit:
+    image: axllent/mailpit:v1.31.4
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   server:
     build:
       context: ./server
@@ -31,11 +42,27 @@ services:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-unipass_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
       SERVER_PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_TOKEN_TTL_MINUTES: ${JWT_ACCESS_TOKEN_TTL_MINUTES}
+      OTP_HASH_SECRET: ${OTP_HASH_SECRET}
+      OTP_DEV_MAILBOX: ${OTP_DEV_MAILBOX}
+      # Inside Docker the API always mails the mailpit service; MAIL_HOST/MAIL_PORT in .env are for running the API outside Docker.
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM}
+      SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY}
+      PII_HASH_KEY: ${PII_HASH_KEY}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     read_only: true
     tmpfs:
       - /tmp
