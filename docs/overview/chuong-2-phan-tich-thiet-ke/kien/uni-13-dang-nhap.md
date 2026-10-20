@@ -75,7 +75,7 @@ Hành khách đăng ký (6 bước) và đăng nhập:
 
 Quên mật khẩu:
 
-1. Người dùng gửi định danh đến `POST /auth/password-resets`; câu trả lời luôn giống nhau dù tài khoản có hay không.
+1. Người dùng gửi định danh đến `POST /auth/password-resets`; câu trả lời luôn là 202 dù tài khoản có hay không, kể cả khi xin lại trong 60 giây (lúc đó không gửi mã mới). Ứng dụng tự đếm 60 giây trước khi cho gửi lại.
 2. Người dùng gửi định danh và mã đến `POST /auth/password-resets/verify`; mã đúng thì nhận token đặt lại (hạn 10 phút), mật khẩu chưa đổi. Mã sai thì ở lại bước này.
 3. Người dùng gửi token và mật khẩu mới đến `POST /auth/password-resets/confirm`; mật khẩu đổi, tài khoản mở khóa. Token chỉ dùng một lần vì nó mang `PasswordChangedAt` lúc cấp.
 
@@ -95,13 +95,16 @@ Mỗi lần gọi API có token:
 | Tài khoản `DISABLED` (như `SYSTEM`) | 403 |
 | OTP sai | 400, kèm số lần còn lại; lần thứ 5 thì hủy mã |
 | OTP quá 3 phút, đã dùng, hoặc đã hủy | 400 |
-| Xin mã mới trong 60 giây | 429 |
+| Xin mã mới trong 60 giây (đăng nhập nhân viên, đăng ký, liên kết) | 429 |
+| Xin lại mã quên mật khẩu trong 60 giây | 202, không gửi mã mới |
 | Mật khẩu yếu, số điện thoại sai dạng | 400 |
 | Số điện thoại đã có tài khoản `ACTIVE` | 409 |
 | Token thiếu, sai, hết hạn | 401 |
 | Token đặt lại hết hạn, đã dùng, hoặc là access token | 401 `RESET_TOKEN_INVALID` |
 | Token của phiên cũ | 401 `SESSION_REPLACED` «Tài khoản đã đăng nhập ở thiết bị khác» |
 | Không có quyền | 403 |
+| Hai yêu cầu cùng giành một địa chỉ (chặn bởi unique index) | 409 `IDENTIFIER_TAKEN` (đăng ký) hoặc `CONTACT_TAKEN` (liên kết) |
+| Hai yêu cầu cùng sửa một dòng (vd hai lần xác nhận cùng token) | 409 `CONCURRENT_UPDATE` |
 
 ## Thiết kế hàm
 

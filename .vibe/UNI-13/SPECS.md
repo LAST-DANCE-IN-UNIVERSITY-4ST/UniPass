@@ -88,6 +88,9 @@ Mỗi câu có nguồn là tài liệu, câu trả lời ở §4, hoặc đề x
 - Màn hình Next.js. Nguồn: Q-A1.
 - Tạo `tblPassenger`, `tblPassengerIdentity` khi đăng ký. Nguồn: N14.
 - Thêm bảng hoặc cột ngoài `tblMfaFactor` đã có trong tài liệu. Nguồn: Q-A8.
+- Thời gian trả lời `POST /auth/password-resets` khác nhau khi tài khoản có thật (gửi mail đồng bộ). Nguồn: Q-A55.
+- Giới hạn số lần gọi theo IP và định danh; các đường dò tài khoản do spec đã duyệt (`remainingAttempts` P18, 423 Q-A19, 409 `IDENTIFIER_TAKEN`). Nguồn: Q-A59.
+- Unique cho `tblPassenger.Email` / `PhoneHash` (bảng của Tuấn Anh). Nguồn: Q-A57.
 
 ## 3. Data
 
@@ -314,6 +317,33 @@ Hành vi (có hiệu lực từ «approve 1» ngày 20/10/2026, cùng Q-A51..Q-A
 | Q-A52 | B43; Q-A12 | `resetToken` bị từ chối (hết hạn, đã dùng, sai mục đích) thì trả gì, frontend làm gì? | 401 `RESET_TOKEN_INVALID` «Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn, hãy yêu cầu mã mới»; frontend quay về bước 1. Mật khẩu yếu ở bước 3 → 400 `WEAK_PASSWORD`, token vẫn dùng được để nhập lại | đồng ý đề xuất (20/10/2026) |
 | Q-A53 | P10 (chờ 60 giây giữa hai lần xin mã) | Ở bước 2 người dùng bấm «gửi lại mã» thì sao? | Gọi lại `POST /auth/password-resets`; vẫn giữ luật chờ 60 giây (429 nếu sớm hơn); mã mới thay mã cũ | đồng ý đề xuất (20/10/2026) |
 
+### 4.12 Mở lại ngày 20/10/2026: sửa 3 lỗi review
+
+Lời giao: anh review thấy 3 lỗi (lộ tài khoản qua 429 ở quên mật khẩu; DB thiếu unique cho địa chỉ đã xác minh; confirm đồng thời văng 500), «QA53: frontend tự đếm 60 giây», «Mở lại UNI-13 để fix lỗi này».
+
+Đã kiểm mã: cả 3 lỗi có thật.
+
+- L1. `RequestPasswordReset.request` gọi `OtpChallenges.issue`; trong 60 giây thì `MfaFactor.issueChallenge` ném `OtpResendTooSoon` → 429. Định danh không tồn tại luôn 202. Trái P10 («câu trả lời giống nhau»), và trái OWASP Forgot Password Cheat Sheet (cùng thông báo cho tài khoản có và không có).
+- L2. `tblMfaFactor` (V14) chỉ có `UX_tblMfaFactor_UserFactor (UserAccountId, FactorType)`. Quy tắc «một email, một số» (Q-A45) chỉ kiểm ở `ContactUsage`; hai giao dịch song song cùng qua kiểm rồi cùng ghi. DB dev (20/10/2026): 19 dòng, 0 cặp `(FactorType, Destination)` đã xác minh bị trùng.
+- L3. Hai lời gọi `/auth/password-resets/confirm` cùng token cùng lúc: cả hai đọc `PasswordChangedAt` cũ, cả hai đổi; lời gọi thứ hai hỏng ở `@Version` lúc commit → `ObjectOptimisticLockingFailureException` → 500. Kết quả bảo mật vẫn đúng (chỉ một lần đổi), chỉ sai mã trả về. `ProblemDetailAdvice` chỉ bắt `AuthError`.
+
+Hành vi (có hiệu lực từ «Đồng ý các đề xuất và approve 1», 20/10/2026):
+
+- B45 (thay Q-A53 cũ). `POST /auth/password-resets` luôn 202, kể cả khi xin lại trong 60 giây. Trong 60 giây thì không gửi mã mới, mã cũ vẫn dùng được. Frontend tự đếm 60 giây trước khi cho bấm «gửi lại mã». Swagger bỏ dòng 429 của endpoint này. Các 429 khác (đăng nhập nhân viên sau mật khẩu đúng, đăng ký, liên kết) giữ nguyên.
+- B46. Migration mới `V15` (không sửa `V14` đã commit): `create unique index UX_tblMfaFactor_VerifiedDestination on tblMfaFactor (FactorType, Destination) where IsVerified`. Có dòng trùng thì migration hỏng, không tự xóa dữ liệu.
+- B47. Vi phạm unique do cạnh tranh trả 409 thay vì 500: theo luồng đăng ký → `IDENTIFIER_TAKEN`; theo luồng liên kết → `CONTACT_TAKEN`. Gồm `UX_tblMfaFactor_VerifiedDestination` mới và `UX_tblUserAccount_LoginIdentifier` (V02) khi hai người đăng ký cùng định danh cùng lúc.
+- B48. `OptimisticLockingFailureException` trả 409 `CONCURRENT_UPDATE`, không có stack trace, áp dụng cho mọi endpoint.
+
+| Id | Docs checked | Question | Đề xuất | Answer |
+|---|---|---|---|---|
+| Q-A53 (sửa) | P10; OWASP Forgot Password Cheat Sheet | Xin lại mã trong 60 giây trả gì? | Luôn 202; frontend tự đếm 60 giây | «QA53: frontend tự đếm 60 giây» (20/10/2026) |
+| Q-A54 | B45; Q-A53 | Xin lại trong 60 giây: bỏ qua (mã cũ còn dùng được) hay thay mã mới? | Bỏ qua, không gửi gì; mã cũ còn hiệu lực đến hết 3 phút. Thay mã mới thì mất tác dụng chống spam 60 giây | đồng ý đề xuất (20/10/2026) |
+| Q-A55 | OWASP cheat sheet (thời gian trả lời cũng phải giống nhau); `MailOtpSender` gửi SMTP đồng bộ | Tài khoản có thật thì trả lời chậm hơn vì phải gửi mail. Có xử lý lần này không? | Không làm lần này, ghi vào phạm vi ngoài. Gửi mail bất đồng bộ cần thêm hàng đợi hoặc `@Async` và kiểm lại test Mailpit; nên làm cùng việc giới hạn số lần gọi (Q-A59) | đồng ý đề xuất (20/10/2026) |
+| Q-A56 | B46; `docs/database/01-iam-rbac.md` §3 | Unique trên `tblMfaFactor` thêm như B46? | Có: partial unique index `where IsVerified`, migration `V15`, cập nhật `01-iam-rbac.md` | đồng ý đề xuất (20/10/2026) |
+| Q-A57 | V05 (`tblPassenger.Email`, `PhoneHash` chỉ có index thường; bảng của Tuấn Anh); Q-A49 (hồ sơ không nhập liên hệ, chỉ lấy từ yếu tố đã xác minh) | Có thêm unique cho `tblPassenger.Email` / `PhoneHash` không? | Không làm ở UNI-13: địa chỉ trong hồ sơ chỉ đến từ yếu tố đã xác minh nên B46 đã chặn. Báo Tuấn Anh để cân nhắc ở module Đo | đồng ý đề xuất (20/10/2026) |
+| Q-A58 | B48; P18 | Lời gọi thua khi cập nhật đồng thời trả gì? | 409 `CONCURRENT_UPDATE` «Yêu cầu bị xử lý trùng, hãy thử lại», dùng chung mọi endpoint. Với `/confirm`, thử lại bằng cùng token sẽ nhận 401 `RESET_TOKEN_INVALID` vì mật khẩu đã đổi | đồng ý đề xuất (20/10/2026) |
+| Q-A59 | P18 (sai mật khẩu trả `remainingAttempts` chỉ khi tài khoản có thật), Q-A19 (423 nói rõ giờ mở khóa), 409 `IDENTIFIER_TAKEN` khi đăng ký; OWASP (giới hạn số lần gọi) | Sửa L1 vẫn còn các đường dò tài khoản ở đăng nhập và đăng ký do spec đã duyệt. Làm gì? | Giữ như spec đã duyệt; ghi vào phạm vi ngoài là «chưa giới hạn số lần gọi theo IP và định danh». Làm việc đó cần thư viện hoặc gateway mới, phải hỏi anh trước | đồng ý đề xuất (20/10/2026) |
+
 ## 5. References
 
 | Name | Kind | URL | Asked the user | Decision |
@@ -485,3 +515,29 @@ Ghi chú:
 4. srs-01 UP-IAM-13 và overview chương 2, 3 đã cập nhật; chương 3 ghi «Chưa dán» đến khi bước 4 xong.
 5. Bước 4: `AuthProperties` kiểm `PASSWORD_RESET_TOKEN_TTL_MINUTES` sau cùng (trước đó kiểm đầu tiên làm test «khóa 31 byte» hỏng vì lý do khác). Đổi thứ tự kiểm, không đổi hành vi.
 6. Chạy thật xong đã đặt lại mật khẩu `auditor.fmc@unipass.test` về `Password@123`.
+
+### 6.5 Đối chiếu sửa 3 lỗi review (bước 3)
+
+Kết luận: `KHỚP SPEC` (bước 4, 20/10/2026: T29, T94–T100, U29 đạt; 202/202; Docker: Flyway 15, xin lại 3 lần đều 202 và chỉ 1 thư)
+
+| Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
+|---|---|---|---|---|
+| B45, Q-A53, Q-A54 luôn 202, xin lại trong 60 giây không gửi | `RequestPasswordReset.request` bắt `OtpResendTooSoon` (ném trước khi lưu và gửi; `OtpChallenges` không có `@Transactional` riêng nên không đánh dấu rollback); `AuthController` bỏ 429, sửa mô tả | T29, T94, T95, T96 | Đọc khớp | Đạt |
+| B46, Q-A56 unique địa chỉ đã xác minh | `V15__mfa_verified_destination_unique.sql`; `01-iam-rbac.md` | T97 | Đọc khớp | Đạt |
+| B47 vi phạm unique lúc commit → 409 theo luồng | `UniqueViolations.isAddressTaken` (tên ràng buộc, không phân biệt hoa thường); `AuthController.identifierTakenOnRace` cho `/registrations`, `/registrations/verify`; `PassengerContactController.verify` → `ContactTaken`; ràng buộc khác ném lại | T98, U29 | Đọc khớp | Đạt |
+| B48, Q-A58 cập nhật đồng thời → 409 `CONCURRENT_UPDATE` | `ProblemDetailAdvice.handleConcurrentUpdate`; OpenAPI 409 ở `/confirm` | T99, T100 | Đọc khớp | Đạt |
+| Q-A55, Q-A57, Q-A59 phạm vi ngoài | SPECS §2 | — | Đọc khớp | Đạt |
+
+| Hạng mục | Bước 3 | Bước 4 |
+|---|---|---|
+| Quy ước | Đạt: domain không đổi; mỗi hàm một chú thích nguồn; không sửa `V14`; không thêm thư viện; OpenAPI tiếng Anh; `mvnw compile` thành công | Đạt |
+| Logic | Đọc khớp | Đạt |
+| Ca trong TEST.md | Chưa chạy | T29 (kết quả mới), T94–T100 đạt; T98 (d) kiểm như ghi chú 1 |
+| Unit test | Chưa chạy | U29 đạt; toàn bộ lệnh 202/202 |
+
+Ghi chú:
+
+1. T98 (d) «ràng buộc khác → 500»: `MockMvc` không chạy trang lỗi của Spring Boot, nên trong test lỗi sẽ ném ra khỏi `perform` thay vì thành 500. Bước 4 kiểm «lỗi không bị đổi thành 409 và giữ nguyên lớp `DataIntegrityViolationException`». Thân 500 không có stack trace là mặc định của Spring Boot (`server.error.include-stacktrace=never`, `include-message=never`); không có cấu hình nào trong dự án đổi giá trị này.
+2. Lời gọi thua cuộc đua đăng ký vẫn đã gửi mã OTP trước khi commit hỏng; tài khoản và yếu tố của nó không được lưu nên mã đó vô dụng.
+3. `SchemaMigrationTest` đang mong phiên bản 14; bước 4 đổi thành 15.
+4. Bước 4: `OptimisticLockTest` nằm ở gói `vn.unipass` (dùng `TestDatabase`) nên lệnh test thêm `vn.unipass.OptimisticLockTest`; DELIVERY và overview cập nhật lệnh.

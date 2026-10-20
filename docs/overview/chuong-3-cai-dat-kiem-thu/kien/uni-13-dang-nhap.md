@@ -9,12 +9,14 @@ Dán thành một mục của Chương 3.
 
 ## Mục này nói gì
 
-Migration `V14` và backend đăng nhập trong module `clearing` đã cài xong, gồm quên mật khẩu ba bước (xin mã, kiểm mã lấy token, đặt mật khẩu mới); toàn bộ 187 test đã chạy và đều đạt.
+Migration `V14` và backend đăng nhập trong module `clearing` đã cài xong, gồm quên mật khẩu ba bước (xin mã, kiểm mã lấy token, đặt mật khẩu mới); toàn bộ 202 test đã chạy và đều đạt, gồm phần sửa 3 lỗi review (xin lại mã luôn 202, unique index cho địa chỉ đã xác minh, 409 khi cạnh tranh).
 
 ## File đã viết
 
 | File | Vai trò |
 |---|---|
+| `db/migration/V15__mfa_verified_destination_unique.sql` | Unique index `(FactorType, Destination)` cho yếu tố đã xác minh: một địa chỉ chỉ thuộc một tài khoản kể cả khi hai yêu cầu chạy cùng lúc |
+| `clearing.adapter.persistence.UniqueViolations`, `ProblemDetailAdvice` (409 `CONCURRENT_UPDATE`) | Đổi lỗi unique lúc commit thành 409 `IDENTIFIER_TAKEN` / `CONTACT_TAKEN`; cập nhật đồng thời thành 409 thay vì 500 |
 | `db/migration/V14__iam_mfa_and_seed.sql` | Bảng `tblMfaFactor`, ràng buộc `PENDING` chỉ cho hành khách, seed `SYSTEM`, 5 tổ chức, 10 vai trò, 15 quyền, 28 dòng vai trò–quyền |
 | `vn.unipass.shared.domain.UuidV7` | Sinh UUIDv7 theo RFC 9562 |
 | `vn.unipass.clearing.domain.model` (`UserAccount`, `MfaFactor`, `PhoneNumber`, `RoleGrant`, …) | Quy tắc khóa, OTP, chuẩn hóa số di động, hiệu lực vai trò |
@@ -50,7 +52,7 @@ Mở `http://localhost:8080/swagger-ui/index.html`. Gọi `POST /auth/sign-in` v
 Từ thư mục `server`, khi PostgreSQL của `docker compose up -d postgres` đang chạy và biến `POSTGRES_*` lấy từ `.env`:
 
 ```text
-.\mvnw.cmd test -Dtest="vn.unipass.clearing.**.*Test,vn.unipass.shared.**.*Test,vn.unipass.SchemaMigrationTest"
+.\mvnw.cmd test -Dtest="vn.unipass.clearing.**.*Test,vn.unipass.shared.**.*Test,vn.unipass.SchemaMigrationTest,vn.unipass.Swagger*Test,vn.unipass.DemoEnvExampleTest,vn.unipass.OptimisticLockTest"
 ```
 
 ## Ca kiểm thử
@@ -73,7 +75,7 @@ Từ thư mục `server`, khi PostgreSQL của `docker compose up -d postgres` �
 | T22–T23 | UP-IAM-18 | Đăng ký có và không nhập OTP | `ACTIVE` + `PASSENGER`; hoặc bị từ chối vì `PENDING` | Đạt |
 | T24–T26 | UP-IAM-09, 04, 05 | Vai trò hết hạn, thiếu quyền, phạm vi tổ chức | Không có quyền; từ chối; tổ chức Transerco | Đạt |
 | T27 | UP-IAM-21 | Đăng nhập ở thiết bị khác | Token cũ bị từ chối | Đạt |
-| T28–T30 | UP-IAM-19, P10 | Mật khẩu yếu; xin mã trong 59 giây; định danh không có | Từ chối; từ chối; im lặng | Đạt |
+| T28–T30 | UP-IAM-19, P10, Q-A53 | Mật khẩu yếu; xin lại mã quên mật khẩu trong 59 giây; định danh không có | Từ chối; im lặng, không gửi mã mới; im lặng | Đạt (T29 đổi kết quả theo Q-A53) |
 | T31–T41 | P18, UP-IAM-14 | Gọi HTTP | Mã lỗi và trường đúng như TEST.md | Đạt |
 | T42 | UP-IAM-16 | Gửi mã qua adapter mail | Thư đến hộp mail dev, không đến địa chỉ thật | Đạt |
 | T43 | UP-IAM-17 | Tìm mật khẩu và bản băm trong mã nguồn | Không có | Đạt |
@@ -84,6 +86,7 @@ Từ thư mục `server`, khi PostgreSQL của `docker compose up -d postgres` �
 | T61–T76 | SPECS §4.9 | Đăng ký 6 bước, hồ sơ, quên mật khẩu theo kênh, HTTP | Như TEST.md | Đạt |
 | T77–T85 | SPECS §4.10 | Liên kết phương thức, một email một số | Như TEST.md | Đạt |
 | T86–T93 | SPECS §4.11 | Quên mật khẩu 3 bước: mã đúng cho token, token dùng một lần, hết hạn, mật khẩu yếu giữ token, access token không dùng thay | Như TEST.md; chạy thật trên Docker | Đạt |
+| T94–T100 | SPECS §4.12 | Xin lại mã luôn 202; unique index địa chỉ đã xác minh; lỗi unique và cập nhật đồng thời trả 409 | Như TEST.md; Docker: Flyway 15, xin lại 3 lần đều 202 và 1 thư | Đạt |
 
 Kết quả đúng đầy đủ của từng ca nằm trong `.vibe/UNI-13/TEST.md`. Lần chạy đầu T28 lỗi do cách test kiểm «mật khẩu không đổi»; test được sửa, kết quả mong đợi giữ nguyên.
 
@@ -97,7 +100,8 @@ Kết quả đúng đầy đủ của từng ca nằm trong `.vibe/UNI-13/TEST.m
 | `SwaggerDocsTest`, `SwaggerDisabledTest`, `DemoEnvExampleTest` (T44–T48, T50) | Lệnh ở trên, thêm `vn.unipass.Swagger*Test,vn.unipass.DemoEnvExampleTest` | 31/31 đạt |
 | `PhoneCryptoTest`, `EmailAddressTest`, `PassengerProfileTest`, `VerificationLevelsTest` (U23–U27) | Lệnh ở trên | 10/10 đạt |
 | `NimbusResetTokenServiceTest` (U28) | Lệnh ở trên | 1/1 đạt |
-| Toàn bộ lệnh (20/10/2026, sau quên mật khẩu 3 bước) | Lệnh ở trên | 187/187 đạt |
+| `UniqueViolationsTest` (U29), `OptimisticLockTest` (T100) | Lệnh ở trên | 4/4 và 1/1 đạt |
+| Toàn bộ lệnh (20/10/2026, sau sửa 3 lỗi review) | Lệnh ở trên | 202/202 đạt |
 
 ## Đối chiếu đặc tả
 
@@ -113,6 +117,6 @@ Kết quả đúng đầy đủ của từng ca nằm trong `.vibe/UNI-13/TEST.m
 
 ## Kết đoạn
 
-Các ca trong bảng đều đạt: toàn bộ 187 test (ca kịch bản, HTTP, unit, tài liệu API và cấu hình demo), khớp đặc tả srs-01 bản 0.3, phần bổ sung Swagger, Mailpit, đăng ký 6 bước và quên mật khẩu ba bước.
+Các ca trong bảng đều đạt: toàn bộ 202 test (ca kịch bản, HTTP, unit, tài liệu API và cấu hình demo), khớp đặc tả srs-01 bản 0.3, phần bổ sung Swagger, Mailpit, đăng ký 6 bước và quên mật khẩu ba bước.
 
 

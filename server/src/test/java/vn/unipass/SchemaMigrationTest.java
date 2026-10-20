@@ -50,7 +50,7 @@ class SchemaMigrationTest {
                 .cleanDisabled(true)
                 .load();
         flyway.migrate();
-        assertEquals("14", flyway.info().current().getVersion().getVersion());
+        assertEquals("15", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }

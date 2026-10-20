@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.function.Supplier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.unipass.clearing.adapter.persistence.UniqueViolations;
 import vn.unipass.clearing.adapter.web.dto.request.ConfirmPasswordResetRequest;
 import vn.unipass.clearing.adapter.web.dto.request.PasswordResetRequest;
 import vn.unipass.clearing.adapter.web.dto.request.RegistrationRequest;
@@ -36,6 +39,7 @@ import vn.unipass.clearing.application.usecase.ResetPassword;
 import vn.unipass.clearing.application.usecase.StartSignIn;
 import vn.unipass.clearing.application.usecase.VerifyPassengerRegistration;
 import vn.unipass.clearing.application.usecase.VerifyPasswordReset;
+import vn.unipass.clearing.domain.error.IdentifierTaken;
 import vn.unipass.config.OpenApiConfig;
 
 /**
@@ -107,10 +111,11 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Request a password reset code",
             description = "Sends a 6-digit code valid for 3 minutes through the channel of the address typed (email or "
-                    + "SMS; staff always by email). The answer is the same whether or not the account exists.")
+                    + "SMS; staff always by email). The answer is always 202, whether or not the account exists. A repeat "
+                    + "within 60 seconds sends nothing and the earlier code stays valid; the app counts down 60 seconds "
+                    + "before offering a resend.")
     @ApiResponse(responseCode = "202", description = "Accepted")
     @ApiResponse(responseCode = "400", description = "Malformed request", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "429", description = "OTP_RESEND_TOO_SOON", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
         requestPasswordReset.request(request.identifier());
     }
@@ -138,6 +143,7 @@ public class AuthController {
     @ApiResponse(responseCode = "204", description = "Password changed")
     @ApiResponse(responseCode = "400", description = "WEAK_PASSWORD or malformed request", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "RESET_TOKEN_INVALID: expired, already used or not a reset token; start again", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "CONCURRENT_UPDATE: the same token was confirmed at the same moment by another request", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public void confirmPasswordReset(@Valid @RequestBody ConfirmPasswordResetRequest request) {
         resetPassword.reset(request.resetToken(), request.newPassword());
     }
@@ -154,8 +160,8 @@ public class AuthController {
     @ApiResponse(responseCode = "409", description = "IDENTIFIER_TAKEN: the email or phone is already used", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "429", description = "OTP_RESEND_TOO_SOON", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public OtpSentResponse register(@Valid @RequestBody RegistrationRequest request) {
-        return new OtpSentResponse(registerPassenger.register(AuthWebMapper.toDomain(request.method()),
-                request.identifier(), request.password()));
+        return new OtpSentResponse(identifierTakenOnRace(() -> registerPassenger.register(
+                AuthWebMapper.toDomain(request.method()), request.identifier(), request.password())));
     }
 
     /** Sign-up step 3: the code activates the account and signs the passenger in. Source: UP-IAM-18, Q-A44. */
@@ -168,8 +174,23 @@ public class AuthController {
     @ApiResponse(responseCode = "400", description = "OTP_WRONG, OTP_EXPIRED, OTP_NOT_PENDING, INVALID_EMAIL or INVALID_PHONE_NUMBER", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "IDENTIFIER_TAKEN: another account took the address meanwhile", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public SignInResponse verifyRegistration(@Valid @RequestBody VerifyRegistrationRequest request) {
-        return AuthWebMapper.toResponse(verifyPassengerRegistration.verify(AuthWebMapper.toDomain(request.method()),
-                request.identifier(), request.code()));
+        return AuthWebMapper.toResponse(identifierTakenOnRace(() -> verifyPassengerRegistration.verify(
+                AuthWebMapper.toDomain(request.method()), request.identifier(), request.code())));
+    }
+
+    /**
+     * Runs a sign-up call; when its commit hits the login-identifier or verified-address unique index because another
+     * account took the address meanwhile, answers IDENTIFIER_TAKEN (409) instead of 500. Source: SPECS §4.12 (B47).
+     */
+    private static <T> T identifierTakenOnRace(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (DataIntegrityViolationException failure) {
+            if (UniqueViolations.isAddressTaken(failure)) {
+                throw new IdentifierTaken();
+            }
+            throw failure;
+        }
     }
 
     /** The signed-in user with effective roles and organization. Source: SPECS B36. */

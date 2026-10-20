@@ -40,7 +40,7 @@ Mật khẩu dùng trong ca: `Password@123` (N7, hợp lệ theo N2), `NewPass@2
 | T26 | B34, UP-IAM-05, Q34 | function | `accountant.transerco@unipass.test`; `AuthZ.organizationScope()` | Id tổ chức `TRANSERCO` |Đạt (19/10/2026) |
 | T27 | B24, Q-A20, P19 | function | Hành khách đăng nhập lúc `t0` (token A), rồi lúc `t0 + 1 phút` (token B); `AuthenticateSession` với claim của A, rồi của B | A: `SessionReplaced`. B: trả `AuthenticatedUser` của tài khoản |Đạt (19/10/2026) |
 | T28 | B30, Q-A12, N2 | function | `RegisterPassenger` với `Password123` (thiếu ký tự đặc biệt); `ResetPassword` với `Pass@1a` (7 ký tự) | Cả hai `WeakPassword`; không tạo tài khoản, mật khẩu cũ không đổi |Đạt (19/10/2026) |
-| T29 | P10 | function | `RequestPasswordReset` lúc `t0`, rồi lần nữa lúc `t0 + 59 giây` | Lần 2 `OtpResendTooSoon`; `OtpSender` giả chỉ nhận 1 mã |Đạt (19/10/2026) |
+| T29 | P10, B45 (Q-A53 sửa 20/10/2026) | function | `RequestPasswordReset` lúc `t0`, rồi lần nữa lúc `t0 + 59 giây` | Lần 2 không ném lỗi; `OtpSender` giả chỉ nhận 1 mã. (Trước 20/10/2026: lần 2 `OtpResendTooSoon`, Đạt 19/10/2026) | Đạt (20/10/2026) |
 | T30 | P10 | function | `RequestPasswordReset` với `khongco@unipass.test` (không có tài khoản) | Không lỗi; `OtpSender` giả không nhận mã nào |Đạt (19/10/2026) |
 | T31 | B19, Q-A19, P18 | function | `POST /auth/sign-in`, use case ném `AccountLocked(t0 + 15 phút)`; rồi ném `WrongPassword(4)` | Lần 1: 423, body có `lockedUntil` và lý do «khóa do nhập sai mật khẩu 5 lần liên tiếp». Lần 2: 401, body `remainingAttempts = 4` |Đạt (19/10/2026) |
 | T32 | B20, P5 | function | `StartSignIn` (`system`, `Password@123`) | `AccountDisabled` |Đạt (19/10/2026) |
@@ -151,6 +151,23 @@ Duyệt cùng «approve 2» (20/10/2026).
 | T93 | B42, B43, Q-A52 | function | HTTP: (a) `POST /auth/password-resets/verify` (use case giả trả token); (b) `POST /auth/password-resets/confirm` với `resetToken` mà use case báo `ResetTokenInvalid`; (c) `/confirm` với thân kiểu cũ `{identifier, code, newPassword}`; (d) `GET /auth/me` với `resetToken` thật làm Bearer | (a) 200 có `resetToken`, `expiresAt`; (b) 401 `RESET_TOKEN_INVALID`; (c) 400; (d) 401 | Đạt (a–d, `AuthControllerTest`); chạy thật trên Docker: 202 → 400 `OTP_WRONG` còn 4 → 200 token → `/auth/me` với token 401 → yếu 400 → 204 → dùng lại 401 `RESET_TOKEN_INVALID` |
 
 
+
+## Generated cases — sửa 3 lỗi review (SPECS §4.12, PLAN §15)
+
+Đổi kết quả mong đợi theo Q-A53 (sửa, «frontend tự đếm 60 giây»): T29 cũ «Lần 2 `OtpResendTooSoon`; 1 mã» thành «Lần 2 không lỗi; `OtpSender` giả vẫn chỉ nhận 1 mã».
+
+Duyệt cùng «approve 2» (20/10/2026).
+
+| Id | Spec section | Kind (function / screen) | Input | Expected | Result |
+|---|---|---|---|---|---|
+| T94 | B45, Q-A54 | function | `request(APPROVER)` lúc `t0` (mã A); `request(APPROVER)` lúc `t0 + 30 giây`; `request("khongco@unipass.test")`; rồi `verify(APPROVER, mã A)` lúc `t0 + 40 giây` | Cả ba lời gọi đều không ném lỗi; `OtpSender` giả chỉ nhận 1 mã (mã A); `verify` với mã A trả `resetToken` | Đạt (20/10/2026) |
+| T95 | B45 | function | HTTP `POST /auth/password-resets` hai lần liền với cùng định danh có thật (use case thật không chạy; use case giả trả về bình thường) và một lần với định danh không có | Cả ba 202, thân rỗng | Đạt; chạy thật trên Docker: 3 lời gọi (lặp lại + không tồn tại) đều 202, Mailpit nhận đúng 1 thư |
+| T96 | B45 | function | `GET /v3/api-docs` | `/auth/password-resets` post không có response `429`; `/auth/password-resets/confirm` post có response `409` | Đạt (20/10/2026) |
+| T97 | B46 | function | DB sau `V15`: hai tài khoản; (a) hai `EMAIL_OTP` `IsVerified = true` cùng `Destination`; (b) một đã xác minh, một chưa, cùng `Destination`; (c) hai chưa xác minh cùng `Destination`; (d) `EMAIL_OTP` và `SMS_OTP` đã xác minh cùng chuỗi `Destination` | (a) lỗi unique `ux_tblmfafactor_verifieddestination`, SQLSTATE `23505`; (b), (c), (d) ghi được | Đạt (20/10/2026) |
+| T98 | B47 | function | HTTP, use case giả ném `DataIntegrityViolationException` có cause Hibernate `ConstraintViolationException`: (a) `/auth/registrations/verify` với ràng buộc `ux_tblmfafactor_verifieddestination`; (b) `/auth/registrations` với ràng buộc `ux_tbluseraccount_loginidentifier`; (c) `/auth/me/contacts/verify` (có token) với `ux_tblmfafactor_verifieddestination`; (d) `/auth/registrations/verify` với ràng buộc khác (`fk_x`) | (a) 409 `IDENTIFIER_TAKEN`; (b) 409 `IDENTIFIER_TAKEN`; (c) 409 `CONTACT_TAKEN`; (d) 500, thân không chứa tên lớp exception hay SQL | Đạt; (d) kiểm bằng «lỗi đi tiếp, vẫn là `DataIntegrityViolationException`, không thành 409» vì `MockMvc` không chạy trang lỗi 500 của Spring Boot (SPECS §6.5 ghi chú 1) |
+| T99 | B48, Q-A58 | function | HTTP `/auth/password-resets/confirm`, use case giả ném `ObjectOptimisticLockingFailureException` | 409, `code = CONCURRENT_UPDATE`, `detail = «Yêu cầu bị xử lý trùng, hãy thử lại»`, thân không chứa `Exception` | Đạt (20/10/2026) |
+| T100 | B48 (tiền đề L3) | function | DB thật: giao dịch ngoài đọc tài khoản seed qua `JpaUserAccountStore`; giao dịch `REQUIRES_NEW` đọc cùng tài khoản, `changePassword`, lưu, commit; giao dịch ngoài `changePassword` rồi lưu và commit | Giao dịch ngoài hỏng với `OptimisticLockingFailureException`; mật khẩu trong DB là của giao dịch trong | Đạt (20/10/2026) |
+
 ## Unit behaviors
 
 Designed at step 2 from the spec (`docs/agent/unit-test.md` §3). Encoded and run at step 4.
@@ -203,6 +220,12 @@ Designed at step 2 from the spec (`docs/agent/unit-test.md` §3). Encoded and ru
 |---|---|---|---|---|---|---|
 | U28 | B44, Q-A51 | TTL 10 phút, `Clock` `t0`, `PasswordChangedAt = t1` | `issue(id, t1)` rồi `read` | `exp − iat = 10 phút`; đọc ra đúng `id` và `t1`; token có `purpose = PASSWORD_RESET` | Q-A51, B44 | TTL viết cứng; thiếu claim mục đích nên token đăng nhập lẫn với token đặt lại |
 
+## Unit behaviors bổ sung
+
+| Id | Spec section | Given | When | Then (observable) | Oracle | Catches |
+|---|---|---|---|---|---|---|
+| U29 | B47 | Tham số: `DataIntegrityViolationException` bọc Hibernate `ConstraintViolationException` tên `ux_tblmfafactor_verifieddestination`; tên `UX_tblUserAccount_LoginIdentifier`; tên `fk_x`; không có cause Hibernate | `UniqueViolations.isAddressTaken` | `true`; `true`; `false`; `false` | PLAN §15.3; PostgreSQL lưu tên chữ thường | So tên phân biệt hoa thường nên không bao giờ khớp; coi mọi vi phạm là trùng địa chỉ |
+
 ## Unit-test run
 
 Filled at step 4 after the generated cases pass.
@@ -228,3 +251,5 @@ Filled at step 4 after the generated cases pass.
 | Toàn bộ lệnh sau «T50 chọn b» (20/10/2026) | như trên | 172/172 đạt, `BUILD SUCCESS` | Bỏ 2 test của ý T50 «khác `.env`» |
 | `NimbusResetTokenServiceTest` (U28), `AuthPropertiesTest` (U22 thêm ý `PASSWORD_RESET_TOKEN_TTL_MINUTES`) | như trên | 1/1 và 3/3 đạt | |
 | Toàn bộ lệnh sau quên mật khẩu 3 bước (20/10/2026) | như trên | 187/187 đạt, `BUILD SUCCESS` ở lần chạy đầu | T7–T10, T17, T28, T33, T72, T83 viết lại theo `verify` + `confirm`, kết quả mong đợi giữ nguyên; thêm T86–T93, U28, 2 dòng Swagger cho `/auth/password-resets/verify` |
+| `UniqueViolationsTest` (U29) | như trên | 4/4 đạt | |
+| Toàn bộ lệnh sau sửa 3 lỗi review (20/10/2026), thêm `vn.unipass.OptimisticLockTest` vào `-Dtest` | `.\mvnw.cmd test -Dtest="vn.unipass.clearing.**.*Test,vn.unipass.shared.**.*Test,vn.unipass.SchemaMigrationTest,vn.unipass.Swagger*Test,vn.unipass.DemoEnvExampleTest,vn.unipass.OptimisticLockTest"` | 202/202 đạt, `BUILD SUCCESS` ở lần chạy đầu | T29 đổi kết quả theo Q-A53; `SchemaMigrationTest` mong 15. Docker: Flyway lên 15, có `ux_tblmfafactor_verifieddestination` |

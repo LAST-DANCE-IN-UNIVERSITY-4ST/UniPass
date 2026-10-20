@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.unipass.clearing.adapter.persistence.UniqueViolations;
 import vn.unipass.clearing.adapter.web.dto.request.ContactLinkRequest;
 import vn.unipass.clearing.adapter.web.dto.request.ContactVerifyRequest;
 import vn.unipass.clearing.adapter.web.dto.response.OtpSentResponse;
@@ -23,6 +26,8 @@ import vn.unipass.clearing.adapter.web.mapper.AuthWebMapper;
 import vn.unipass.clearing.api.AuthZ;
 import vn.unipass.clearing.application.usecase.StartContactLink;
 import vn.unipass.clearing.application.usecase.VerifyContactLink;
+import vn.unipass.clearing.domain.error.ContactTaken;
+import vn.unipass.clearing.domain.model.PassengerProfile;
 import vn.unipass.config.OpenApiConfig;
 
 /** Link the other sign-in method (email or phone) after signing in. Source: SPECS Q-A45..Q-A48. */
@@ -75,8 +80,18 @@ public class PassengerContactController {
     @ApiResponse(responseCode = "403", description = "NOT_A_PASSENGER", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "CONTACT_TAKEN: another account took the address meanwhile", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<PassengerProfileResponse> verify(@Valid @RequestBody ContactVerifyRequest request) {
-        return verifyLink.verify(authZ.currentUser().accountId(), AuthWebMapper.toDomain(request.method()),
-                        request.code())
+        Optional<PassengerProfile> profile;
+        try {
+            profile = verifyLink.verify(authZ.currentUser().accountId(), AuthWebMapper.toDomain(request.method()),
+                    request.code());
+        } catch (DataIntegrityViolationException failure) {
+            // Another account verified the same address between the check and the commit. Source: SPECS §4.12 (B47).
+            if (UniqueViolations.isAddressTaken(failure)) {
+                throw new ContactTaken();
+            }
+            throw failure;
+        }
+        return profile
                 .map(p -> ResponseEntity.ok(AuthWebMapper.toResponse(p)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }

@@ -19,7 +19,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Cases T44–T46, T48 of .vibe/UNI-13/TEST.md: the whole application on an empty database with SWAGGER_ENABLED=true. */
+/** Cases T44–T46, T48, T96 of .vibe/UNI-13/TEST.md: the whole application on an empty database with SWAGGER_ENABLED=true. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class SwaggerDocsTest {
@@ -55,6 +55,15 @@ class SwaggerDocsTest {
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"))
                 .andExpect(jsonPath("$.paths['/auth/me'].get.security[0].bearerAuth").exists()) // B38
                 .andExpect(jsonPath("$.paths['/auth/sign-in'].post.security").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("T96 /auth/password-resets documents no 429; /auth/password-resets/confirm documents 409")
+    void t96_resetResponsesMatchB45AndB48() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/auth/password-resets'].post.responses['202']").exists())
+                .andExpect(jsonPath("$.paths['/auth/password-resets'].post.responses['429']").doesNotExist()) // B45
+                .andExpect(jsonPath("$.paths['/auth/password-resets/confirm'].post.responses['409']").exists()); // B48
     }
 
     @Test

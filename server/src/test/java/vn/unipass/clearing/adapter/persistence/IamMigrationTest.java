@@ -17,7 +17,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Cases T11–T14, T18 of .vibe/UNI-13/TEST.md: V14 on an empty PostgreSQL database, as SchemaMigrationTest does. */
+/** Cases T11–T14, T18, T97 of .vibe/UNI-13/TEST.md: V14 and V15 on an empty PostgreSQL database, as SchemaMigrationTest does. */
 class IamMigrationTest {
 
     private static final String TEST_DATABASE = "unipass_iam_test";
@@ -169,6 +169,41 @@ class IamMigrationTest {
     }
 
     @Test
+    @DisplayName("T97a two verified EMAIL_OTP factors with one address on two accounts are refused (23505)")
+    void t97a_verifiedAddressIsUnique() throws SQLException {
+        try (Connection c = connection()) {
+            c.setAutoCommit(false);
+            insertAddress(c, insertAccount(c, "PASSENGER", "ACTIVE"), "EMAIL_OTP", "trung@unipass.test", true);
+            UUID other = insertAccount(c, "PASSENGER", "ACTIVE");
+
+            SQLException failure = assertThrows(SQLException.class,
+                    () -> insertAddress(c, other, "EMAIL_OTP", "trung@unipass.test", true));
+
+            assertThat(failure.getSQLState()).isEqualTo("23505"); // B46
+            assertThat(failure.getMessage()).contains("ux_tblmfafactor_verifieddestination");
+            c.rollback();
+        }
+    }
+
+    @Test
+    @DisplayName("T97b-d verified + unverified, two unverified, and EMAIL_OTP + SMS_OTP with one address are accepted")
+    void t97b_onlyVerifiedSameTypeIsUnique() throws SQLException {
+        try (Connection c = connection()) {
+            c.setAutoCommit(false);
+            insertAddress(c, insertAccount(c, "PASSENGER", "ACTIVE"), "EMAIL_OTP", "b@unipass.test", true);
+            insertAddress(c, insertAccount(c, "PASSENGER", "PENDING"), "EMAIL_OTP", "b@unipass.test", false);
+            insertAddress(c, insertAccount(c, "PASSENGER", "PENDING"), "EMAIL_OTP", "c@unipass.test", false);
+            insertAddress(c, insertAccount(c, "PASSENGER", "PENDING"), "EMAIL_OTP", "c@unipass.test", false);
+            insertAddress(c, insertAccount(c, "PASSENGER", "ACTIVE"), "EMAIL_OTP", "+84912345678", true);
+            insertAddress(c, insertAccount(c, "PASSENGER", "ACTIVE"), "SMS_OTP", "+84912345678", true);
+
+            assertThat(count(c, "SELECT count(*) FROM tblMfaFactor WHERE Destination IN "
+                    + "('b@unipass.test', 'c@unipass.test', '+84912345678')")).isEqualTo(6); // B46
+            c.rollback();
+        }
+    }
+
+    @Test
     @DisplayName("T18 unipass_app may read and write tblMfaFactor")
     void t18_appRoleCanWriteFactors() throws SQLException {
         List<String> privileges = column("SELECT p FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p "
@@ -199,6 +234,15 @@ class IamMigrationTest {
             s.execute("INSERT INTO tblMfaFactor (MfaFactorId, UserAccountId, FactorType, OtpHash, OtpExpiresAt, CreatedBy, UpdatedBy) "
                     + "VALUES ('" + UUID.randomUUID() + "', '" + account + "', '" + type + "', " + otpHash + ", "
                     + otpExpiresAt + ", '" + SYSTEM + "', '" + SYSTEM + "')");
+        }
+    }
+
+    private static void insertAddress(Connection c, UUID account, String type, String destination, boolean verified)
+            throws SQLException {
+        try (Statement s = c.createStatement()) {
+            s.execute("INSERT INTO tblMfaFactor (MfaFactorId, UserAccountId, FactorType, Destination, IsVerified, CreatedBy, UpdatedBy) "
+                    + "VALUES ('" + UUID.randomUUID() + "', '" + account + "', '" + type + "', '" + destination + "', "
+                    + verified + ", '" + SYSTEM + "', '" + SYSTEM + "')");
         }
     }
 

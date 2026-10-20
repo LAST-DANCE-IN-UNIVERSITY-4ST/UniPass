@@ -400,6 +400,62 @@ Không thêm thư viện, bảng hay cột.
 
 Test (bước 4): `SignInScenarioTest` sửa các ca dùng đặt lại mật khẩu (T7–T10, T17, T28, T33, T72, T83: cùng kết quả mong đợi, gọi qua verify + confirm) và thêm T86–T92; `AuthControllerTest` thêm T93; `NimbusResetTokenServiceTest` (U28); `SwaggerDocsTest` thêm `/auth/password-resets/verify`. Ca ở scratchpad `UNI-13-cases-reset.md`, chép vào bảng ca kiểm thử sau `approve 2`.
 
+## 15. Mở lại: sửa 3 lỗi review (SPECS §4.12, B45–B48, Q-A53..Q-A59)
+
+### 15.1 B45 — quên mật khẩu luôn 202 (L1)
+
+- `RequestPasswordReset.request`: bắt `OtpResendTooSoon` từ `OtpChallenges.issue` và trả về im lặng. Lỗi này ném trước khi lưu hoặc gửi, nên mã cũ còn nguyên (Q-A54). Không đổi `MfaFactor`, `OtpChallenges`, và các luồng khác vẫn nhận 429.
+- `AuthController.requestPasswordReset`: bỏ `@ApiResponse` 429; mô tả thêm «a repeat within 60 seconds sends nothing; the app counts down 60 seconds».
+
+### 15.2 B46 — unique cho địa chỉ đã xác minh (L2)
+
+- Migration mới `V15__mfa_verified_destination_unique.sql`: `create unique index UX_tblMfaFactor_VerifiedDestination on tblMfaFactor (FactorType, Destination) where IsVerified;` kèm chú thích nguồn. Không sửa `V14`.
+- `Destination` đã chuẩn hóa ở ứng dụng (email chữ thường, số E.164) nên không cần `lower()`.
+- `docs/database/01-iam-rbac.md`: thêm index vào phần `tblMfaFactor`.
+
+### 15.3 B47 — vi phạm unique do cạnh tranh trả 409 (L2)
+
+- Ràng buộc bị vi phạm lúc commit (Hibernate flush), sau khi use case đã trả về, nên use case không bắt được. Spring đổi lỗi sang `DataIntegrityViolationException` ở proxy giao dịch, và controller nhận lỗi đó.
+- Mới: `clearing.adapter.persistence.UniqueViolations.isAddressTaken(Throwable)`. Hàm đi theo chuỗi cause tìm `org.hibernate.exception.ConstraintViolationException`, rồi so `getConstraintName()` không phân biệt hoa thường với `UX_tblMfaFactor_VerifiedDestination` hoặc `UX_tblUserAccount_LoginIdentifier` (PostgreSQL lưu tên chữ thường).
+- Controller biết mình thuộc luồng nào nên đổi lỗi ở đó:
+  - `AuthController.register` và `verifyRegistration`: bắt `DataIntegrityViolationException`; nếu `isAddressTaken` thì ném `IdentifierTaken`, nếu không thì ném lại.
+  - `PassengerContactController.verify`: tương tự, ném `ContactTaken`.
+- Giao dịch đã rollback xong khi controller bắt lỗi, nên không còn ghi dở.
+- Chú ý: mã OTP của lời gọi thua đã được gửi trước khi commit hỏng. Không gây hại, vì tài khoản hoặc yếu tố của lời gọi đó không được lưu.
+
+### 15.4 B48 — cập nhật đồng thời trả 409 (L3)
+
+- `ProblemDetailAdvice`: thêm `@ExceptionHandler(OptimisticLockingFailureException.class)` trả 409 `type about:blank`, `code CONCURRENT_UPDATE`, detail «Yêu cầu bị xử lý trùng, hãy thử lại». Không có stack trace. Áp dụng cho mọi endpoint (Q-A58).
+- `AuthController.confirmPasswordReset`: thêm `@ApiResponse` 409 `CONCURRENT_UPDATE`.
+
+### 15.5 Tài liệu
+
+- srs-01 UP-IAM-13: «xin lại trong 60 giây vẫn nhận cùng câu trả lời, không gửi mã mới; ứng dụng tự đếm 60 giây». Thêm một dòng vào bảng kiểm thử.
+- SPECS §2 phạm vi ngoài: thời gian trả lời khác nhau khi gửi mail (Q-A55); chưa giới hạn số lần gọi, và các đường dò tài khoản theo P18/Q-A19/`IDENTIFIER_TAKEN` (Q-A59).
+- Overview chương 2 (luồng lỗi: 409 `CONCURRENT_UPDATE`, 202 khi xin lại) và chương 3 (file, ca).
+- DELIVERY: nhắc báo Tuấn Anh về Q-A57.
+
+### 15.6 Test (bước 4)
+
+- Ca đổi kết quả mong đợi do Q-A53 đổi: **T29** từ «`OtpResendTooSoon`, một mã» thành «không lỗi, vẫn một mã». Đây là thay đổi theo câu trả lời của anh, không phải sửa cho test qua.
+- Thêm T94–T100 và U29 (danh sách ở `TEST.md` sau `approve 2`).
+- `SchemaMigrationTest`: phiên bản hiện tại 14 → 15.
+- Test DB dùng `TestDatabase` (DB tạm, Postgres của compose). T100 dùng `TransactionTemplate` với `REQUIRES_NEW` trong cùng luồng để tạo xung đột phiên bản xác định, không dùng luồng song song nên không chập chờn.
+
+### 15.7 File
+
+| File | Việc |
+|---|---|
+| `db/migration/V15__mfa_verified_destination_unique.sql` | mới |
+| `clearing/application/usecase/RequestPasswordReset.java` | bắt `OtpResendTooSoon` |
+| `clearing/adapter/persistence/UniqueViolations.java` | mới |
+| `clearing/adapter/web/controller/AuthController.java` | đổi lỗi unique; OpenAPI 429/409 |
+| `clearing/adapter/web/controller/PassengerContactController.java` | đổi lỗi unique |
+| `vn/unipass/config/ProblemDetailAdvice.java` | handler 409 `CONCURRENT_UPDATE` |
+| `docs/database/01-iam-rbac.md`, srs-01, overview chương 2 và 3 | tài liệu |
+| Test: `SignInScenarioTest` (T29, T94), `IamMigrationTest` (T97), `AuthControllerTest` (T95, T98, T99), `PassengerProfileControllerTest` hoặc test controller liên kết (T98c), `SwaggerDocsTest` (T96), test mới `OptimisticLockTest` (T100), `UniqueViolationsTest` (U29), `SchemaMigrationTest` | |
+
+Không thêm thư viện.
 ## 9. Câu hỏi mở ở bước 2
 
 | Id | Câu hỏi | Ảnh hưởng | Đề xuất |

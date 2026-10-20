@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.clearing.application.port.MfaFactorStore;
+import vn.unipass.clearing.domain.error.OtpResendTooSoon;
 import vn.unipass.clearing.domain.model.AccountStatus;
 import vn.unipass.clearing.domain.model.AuditStamp;
 import vn.unipass.clearing.domain.model.MfaFactor;
@@ -30,7 +31,8 @@ public class RequestPasswordReset {
 
     /**
      * Sends a PASSWORD_RESET code: staff by mail, a passenger by the channel of the address typed (email → mail,
-     * phone → SMS). An unknown or disabled account gets the same silent answer. Source: UP-IAM-13, P10, Q-A43, Q-A50.
+     * phone → SMS). An unknown or disabled account, and a repeat within 60 seconds, get the same silent answer; a repeat
+     * sends nothing and the earlier code stays valid. Source: UP-IAM-13, P10, Q-A43, Q-A50, Q-A53, Q-A54.
      */
     @Transactional
     public void request(String identifier) {
@@ -44,6 +46,10 @@ public class RequestPasswordReset {
         if (factor.isEmpty()) {
             return;
         }
-        otp.issue(factor.get(), OtpPurpose.PASSWORD_RESET, new AuditStamp(located.get().account().id(), now));
+        try {
+            otp.issue(factor.get(), OtpPurpose.PASSWORD_RESET, new AuditStamp(located.get().account().id(), now));
+        } catch (OtpResendTooSoon tooSoon) {
+            // Thrown before anything is stored or sent, so the earlier code is untouched (Q-A54).
+        }
     }
 }

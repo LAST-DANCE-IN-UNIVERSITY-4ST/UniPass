@@ -42,7 +42,6 @@ import vn.unipass.clearing.domain.error.AuthError;
 import vn.unipass.clearing.domain.error.IdentifierTaken;
 import vn.unipass.clearing.domain.error.OtpExpired;
 import vn.unipass.clearing.domain.error.OtpNotPending;
-import vn.unipass.clearing.domain.error.OtpResendTooSoon;
 import vn.unipass.clearing.domain.error.OtpWrong;
 import vn.unipass.clearing.domain.error.PermissionDenied;
 import vn.unipass.clearing.domain.error.RoleAssignmentRejected;
@@ -378,15 +377,30 @@ class SignInScenarioTest {
     }
 
     @Test
-    @DisplayName("T29 a second reset request 59 seconds later is refused; one code sent")
-    void t29_resendWithinSixtySecondsIsRefused() {
+    @DisplayName("T29 a second reset request 59 seconds later is answered silently; one code sent")
+    void t29_resendWithinSixtySecondsIsSilent() {
         f.requestPasswordReset.request(APPROVER);
         f.clock.advance(Duration.ofSeconds(59));
 
-        Throwable failure = catchAuth(() -> f.requestPasswordReset.request(APPROVER));
+        assertThatCode(() -> f.requestPasswordReset.request(APPROVER)).doesNotThrowAnyException(); // B45, Q-A53
 
-        assertThat(failure).isInstanceOf(OtpResendTooSoon.class); // P10
-        assertThat(f.sent.messages).hasSize(1);
+        assertThat(f.sent.messages).hasSize(1); // P10
+    }
+
+    @Test
+    @DisplayName("T94 a repeat within 60 s and an unknown identifier answer alike; the first code still works")
+    void t94_repeatKeepsTheFirstCode() {
+        f.requestPasswordReset.request(APPROVER);
+        String first = f.sent.last().code();
+        f.clock.advance(Duration.ofSeconds(30));
+
+        assertThatCode(() -> f.requestPasswordReset.request(APPROVER)).doesNotThrowAnyException();
+        assertThatCode(() -> f.requestPasswordReset.request("khongco@unipass.test")).doesNotThrowAnyException();
+        f.clock.advance(Duration.ofSeconds(10));
+        ResetToken token = f.verifyPasswordReset.verify(APPROVER, first);
+
+        assertThat(f.sent.messages).extracting(OtpMessage::code).containsExactly(first); // Q-A54
+        assertThat(token.value()).isNotBlank();
     }
 
     @Test

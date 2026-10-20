@@ -56,7 +56,7 @@ import vn.unipass.clearing.domain.model.VerificationLevel;
 import vn.unipass.config.ClockConfig;
 import vn.unipass.config.ProblemDetailAdvice;
 
-/** HTTP cases T75, T84, T85 of .vibe/UNI-13/TEST.md: real security chain and error mapping, use cases mocked. */
+/** HTTP cases T75, T84, T85, T98c of .vibe/UNI-13/TEST.md: real security chain and error mapping, use cases mocked. */
 @WebMvcTest({PassengerProfileController.class, PassengerContactController.class})
 @Import({SecurityConfig.class, IamConfig.class, ClockConfig.class, SessionJwtConverter.class,
         ProblemAuthenticationEntryPoint.class, ProblemDetailAdvice.class, AuthZService.class,
@@ -155,6 +155,20 @@ class PassengerProfileControllerTest {
                         .content("{\"method\":\"PHONE\",\"identifier\":\"0987654321\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("NOT_A_PASSENGER")); // Q-A47
+    }
+
+    @Test
+    @DisplayName("T98c contact verify hitting the verified-address index: 409 CONTACT_TAKEN")
+    void t98_contactVerifyRaceIs409() throws Exception {
+        signedInAs(UserType.PASSENGER);
+        given(verifyLink.verify(eq(ACCOUNT), any(), anyString()))
+                .willThrow(AuthControllerTest.uniqueViolation("ux_tblmfafactor_verifieddestination"));
+
+        mvc.perform(post("/auth/me/contacts/verify").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"PHONE\",\"code\":\"123456\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTACT_TAKEN")); // B47
     }
 
     /** The session use case answers with a user of this kind. */

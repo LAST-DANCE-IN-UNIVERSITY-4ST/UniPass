@@ -79,6 +79,16 @@ Ghi chú về cổng: hook `gate-step.ps1` coi mọi lần ghi có chuỗi đư�
 | 2026-10-20 | 4 | approved | «approve 4» |
 | 2026-10-20 | 5 | delivered | Cập nhật DELIVERY.md (quên mật khẩu 3 bước, biến `PASSWORD_RESET_TOKEN_TTL_MINUTES`, 187/187). `git add` 29 file (mã, test, `.env.example`, compose, srs-01, overview chương 2 và 3, DELIVERY.md). Không stage `.env`, `.cursor/agent-gate.json`, SESSION/SPECS/PLAN/TEST. Không commit. Chờ `approve 5` |
 | 2026-10-20 | 5 | done | «approve 5». Lần mở lại (quên mật khẩu 3 bước) đóng |
+| 2026-10-20 | 1 | reopened | Anh review thấy 3 lỗi: lộ tài khoản qua 429 ở quên mật khẩu, thiếu unique cho địa chỉ đã xác minh, confirm đồng thời văng 500. «QA53: frontend tự đếm 60 giây», «Mở lại UNI-13 để fix lỗi này». Đã kiểm mã: cả 3 có thật. DB dev: 0 dòng trùng. Nguồn: OWASP Forgot Password Cheat Sheet, PostgreSQL CREATE INDEX (partial unique). Thêm SPECS §4.12 (B45–B48, Q-A54..Q-A59). Cổng: step 1 |
+| 2026-10-20 | 1 | approved | Một «approve 1» không kèm câu trả lời bị từ chối; sau đó «Đồng ý các đề xuất và approve 1» (Q-A54..Q-A59) |
+| 2026-10-20 | 2 | plan written | PLAN §15. Ca T94–T100, U29 và T29 đổi kết quả (theo Q-A53 sửa) ở scratchpad `UNI-13-cases-review.md`. Chờ `approve 2` |
+| 2026-10-20 | 2 | approved | «approve 2». Chép T94–T100, U29 vào TEST.md; sửa kết quả mong đợi T29 theo Q-A53 |
+| 2026-10-20 | 3 | implemented | `V15` unique index; `RequestPasswordReset` im lặng khi xin lại trong 60 giây; `UniqueViolations` + đổi lỗi ở `AuthController`, `PassengerContactController`; `ProblemDetailAdvice` 409 `CONCURRENT_UPDATE`; OpenAPI. `01-iam-rbac.md`, srs-01, SPECS §2, overview chương 2 và 3. `mvnw compile` thành công. Review §6.5 `CHƯA CHẠY TEST`. Chờ `approve 3` |
+| 2026-10-20 | 3 | approved | «approve 3» |
+| 2026-10-20 | 4 | verified | T29 viết lại theo Q-A53; thêm T94–T100, U29 (`UniqueViolationsTest`, `OptimisticLockTest`); `SchemaMigrationTest` mong 15. Lệnh đầy đủ (thêm `vn.unipass.OptimisticLockTest`) 202/202 đạt ở lần chạy đầu. Docker: Flyway 15, index có, xin lại 3 lần đều 202 và 1 thư. Review §6.5 `KHỚP SPEC`. Overview «Sẵn sàng dán». Chờ `approve 4` |
+| 2026-10-20 | 4 | approved | «approve 4» |
+| 2026-10-20 | 5 | delivered | Lần trước đã commit ở `4b3ef36`. Cập nhật DELIVERY.md (3 lỗi review, lệnh test thêm `OptimisticLockTest`, 202/202, báo Tuấn Anh Q-A57). `git add` 19 file (mã, `V15`, test, `01-iam-rbac.md`, srs-01, overview chương 2 và 3, DELIVERY.md). Không stage `.env`, `.cursor/agent-gate.json`, SESSION/SPECS/PLAN/TEST. Không commit. Chờ `approve 5` |
+| 2026-10-20 | 5 | done | «approve 5». Lần mở lại sửa 3 lỗi review đóng |
 
 ## Source search
 

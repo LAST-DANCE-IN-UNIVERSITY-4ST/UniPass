@@ -1,26 +1,34 @@
 package vn.unipass.clearing.adapter.web;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -59,7 +67,7 @@ import vn.unipass.clearing.domain.model.UserType;
 import vn.unipass.config.ClockConfig;
 import vn.unipass.config.ProblemDetailAdvice;
 
-/** HTTP cases T31, T38–T41, T76, T93 of .vibe/UNI-13/TEST.md: real security chain and error mapping, use cases mocked. */
+/** HTTP cases T31, T38–T41, T76, T93, T95, T98, T99 of .vibe/UNI-13/TEST.md: real security chain and error mapping, use cases mocked. */
 @WebMvcTest(AuthController.class)
 @Import({SecurityConfig.class, IamConfig.class, ClockConfig.class, SessionJwtConverter.class,
         ProblemAuthenticationEntryPoint.class, ProblemDetailAdvice.class, AuthZService.class,
@@ -241,10 +249,77 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("T95 password reset request: 202 for a repeat and for an unknown identifier alike")
+    void t95_resetRequestIsAlways202() throws Exception {
+        for (String identifier : List.of("clearing.approver.fmc@unipass.test", "clearing.approver.fmc@unipass.test",
+                "khongco@unipass.test")) {
+            mvc.perform(post("/auth/password-resets").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"identifier\":\"" + identifier + "\"}"))
+                    .andExpect(status().isAccepted())
+                    .andExpect(content().string("")); // B45
+        }
+    }
+
+    @Test
+    @DisplayName("T98a registration verify hitting the verified-address index: 409 IDENTIFIER_TAKEN")
+    void t98_registrationVerifyRaceIs409() throws Exception {
+        given(verifyPassengerRegistration.verify(any(), anyString(), anyString()))
+                .willThrow(uniqueViolation("ux_tblmfafactor_verifieddestination"));
+
+        mvc.perform(post("/auth/registrations/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"PHONE\",\"identifier\":\"0912345678\",\"code\":\"123456\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDENTIFIER_TAKEN")); // B47
+    }
+
+    @Test
+    @DisplayName("T98b registration hitting the login-identifier index: 409 IDENTIFIER_TAKEN")
+    void t98_registrationRaceIs409() throws Exception {
+        given(registerPassenger.register(any(), anyString(), anyString()))
+                .willThrow(uniqueViolation("ux_tbluseraccount_loginidentifier"));
+
+        mvc.perform(post("/auth/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"PHONE\",\"identifier\":\"0912345678\",\"password\":\"Password@123\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDENTIFIER_TAKEN")); // B47
+    }
+
+    @Test
+    @DisplayName("T98d another constraint is not turned into 409; the original failure goes on")
+    void t98_otherConstraintIsNotTranslated() {
+        given(verifyPassengerRegistration.verify(any(), anyString(), anyString())).willThrow(uniqueViolation("fk_x"));
+
+        assertThatThrownBy(() -> mvc.perform(post("/auth/registrations/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"PHONE\",\"identifier\":\"0912345678\",\"code\":\"123456\"}")))
+                .hasCauseInstanceOf(DataIntegrityViolationException.class); // B47: only the two address indexes
+    }
+
+    @Test
+    @DisplayName("T99 concurrent confirm of one reset token: 409 CONCURRENT_UPDATE without a stack trace")
+    void t99_concurrentUpdateIs409() throws Exception {
+        willThrow(new ObjectOptimisticLockingFailureException("UserAccount", ACCOUNT))
+                .given(resetPassword).reset(anyString(), anyString());
+
+        mvc.perform(post("/auth/password-resets/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resetToken\":\"reset.jwt.value\",\"newPassword\":\"NewPass@2026\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENT_UPDATE")) // B48, Q-A58
+                .andExpect(jsonPath("$.detail").value("Yêu cầu bị xử lý trùng, hãy thử lại"))
+                .andExpect(content().string(not(containsString("Exception"))));
+    }
+
+    @Test
     @DisplayName("T41 no Authorization header: 401")
     void t41_missingTokenIs401() throws Exception {
         mvc.perform(get("/auth/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** What Spring raises at commit when PostgreSQL reports a unique violation on this constraint. */
+    static DataIntegrityViolationException uniqueViolation(String constraint) {
+        return new DataIntegrityViolationException("could not execute statement",
+                new ConstraintViolationException("duplicate key value violates unique constraint",
+                        new SQLException("duplicate key", "23505"), constraint));
     }
 
     /** Signs a token with the application key and the given times. */
