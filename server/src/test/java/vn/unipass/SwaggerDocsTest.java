@@ -34,8 +34,8 @@ class SwaggerDocsTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "/auth/sign-in", "/auth/sign-in/verify", "/auth/password-resets", "/auth/password-resets/confirm",
-        "/auth/registrations", "/auth/registrations/verify", "/auth/me",
+        "/auth/sign-in", "/auth/sign-in/verify", "/auth/password-resets", "/auth/password-resets/verify",
+        "/auth/password-resets/confirm", "/auth/registrations", "/auth/registrations/verify", "/auth/me",
         "/auth/me/profile", "/auth/me/contacts", "/auth/me/contacts/verify"
     })
     @DisplayName("T44 /v3/api-docs without a token lists every auth path")
@@ -68,7 +68,7 @@ class SwaggerDocsTest {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({
         "/auth/sign-in, post", "/auth/sign-in/verify, post", "/auth/password-resets, post",
-        "/auth/password-resets/confirm, post", "/auth/registrations, post", "/auth/registrations/verify, post",
+        "/auth/password-resets/verify, post", "/auth/password-resets/confirm, post", "/auth/registrations, post", "/auth/registrations/verify, post",
         "/auth/me, get"
     })
     @DisplayName("T48 every operation has a summary")

@@ -64,6 +64,7 @@ import vn.unipass.config.ProblemDetailAdvice;
 @TestPropertySource(properties = {
         "unipass.auth.jwt-secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         "unipass.auth.access-token-ttl=15m",
+        "unipass.auth.password-reset-ttl=10m",
         "unipass.otp.hash-secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         "unipass.otp.dev-mailbox=dev-box@unipass.test",
         "unipass.otp.from=noreply@unipass.test",

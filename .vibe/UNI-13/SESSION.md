@@ -3,7 +3,7 @@
 - Jira: UNI-13
 - Title: Backend module đăng nhập (srs-01) và migration cập nhật database theo spec đã sửa
 - Session: 2026-10-19T18:42:44+07:00
-- Status: awaiting-5
+- Status: awaiting-1 (mở lại 20/10/2026: quên mật khẩu 3 bước)
 - Updated: 2026-10-19T18:42:44+07:00
 
 ## Task
@@ -68,6 +68,17 @@ Ghi chú về cổng: hook `gate-step.ps1` coi mọi lần ghi có chuỗi đư�
 | 2026-10-20 | 4 | verified | Sửa fixture và lời gọi test theo chữ ký mới; thêm T61–T85, T59, T51, T52, U23–U27. Lệnh đầy đủ: 172/174; hỏng 2 ý T50 vì `.env` máy dùng khóa demo. T53 chạy thật trên Docker: đạt cả luồng. Review §6.3 `KHỚP SPEC`; §6.1 ghi T50. Chờ anh quyết T50 và `approve 4` |
 | 2026-10-20 | 4 | approved | «T50 chọn b, approve 4». Bỏ ý T50 «khác `.env`» khỏi B40 và test; chạy lại 172/172 đạt. Overview «Sẵn sàng dán» |
 | 2026-10-20 | 5 | delivered | Viết DELIVERY.md. `git add` 187 file của task (mã, test, migration, compose, `.env.example`, tài liệu, overview, DELIVERY.md). Không stage `.env`, `.cursor/agent-gate.json`, SESSION/SPECS/PLAN/TEST. Không commit. Chờ `approve 5` |
+| 2026-10-20 | 5 | done | «approve 5». Task đóng |
+| 2026-10-20 | 1 | reopened | «Mở lại UNI-13 và cập nhật theo mô tả trên của tôi»: quên mật khẩu 3 bước (gửi OTP → kiểm OTP riêng → đổi mật khẩu). Thay P10 phần «một lần gọi». Thêm SPECS §4.11 (Q-A51..Q-A53). Cổng: step 1 |
+| 2026-10-20 | 1 | approved | «đồng ý đề xuất Q-A51..Q-A53», «approve 1» |
+| 2026-10-20 | 2 | plan written | PLAN §14. Ca T86–T93, U28 ở scratchpad `UNI-13-cases-reset.md`. Chờ `approve 2` |
+| 2026-10-20 | 2 | approved | «approve 2». Chép T86–T93, U28 vào TEST.md |
+| 2026-10-20 | 3 | implemented | `ResetTokenService` + `NimbusResetTokenService`, `VerifyPasswordReset`, `ResetPassword.reset(resetToken, newPassword)`, `ResetTokenInvalid` (401 `RESET_TOKEN_INVALID`), `SessionJwtConverter` từ chối claim `purpose`, `POST /auth/password-resets/verify`, DTO mới, `PASSWORD_RESET_TOKEN_TTL_MINUTES` (`.env`, `.env.example`, compose). srs-01 UP-IAM-13, overview chương 2, 3. `mvnw compile` thành công. Review §6.4 `CHƯA CHẠY TEST`. Chờ `approve 3` |
+| 2026-10-20 | 3 | approved | «approve 3» |
+| 2026-10-20 | 4 | verified | Fixture có `NimbusResetTokenService` (decoder kiểm hạn theo đồng hồ test); viết lại T7–T10, T17, T28, T33, T72, T83; thêm T86–T93, U28; thuộc tính mới trong `TestDatabase` và test controller. Lệnh đầy đủ 187/187 đạt ở lần chạy đầu. Chạy thật trên Docker + Mailpit đạt, mật khẩu `auditor.fmc` đã đặt lại về seed. Review §6.4 `KHỚP SPEC`. Overview «Sẵn sàng dán». Chờ `approve 4` |
+| 2026-10-20 | 4 | approved | «approve 4» |
+| 2026-10-20 | 5 | delivered | Cập nhật DELIVERY.md (quên mật khẩu 3 bước, biến `PASSWORD_RESET_TOKEN_TTL_MINUTES`, 187/187). `git add` 29 file (mã, test, `.env.example`, compose, srs-01, overview chương 2 và 3, DELIVERY.md). Không stage `.env`, `.cursor/agent-gate.json`, SESSION/SPECS/PLAN/TEST. Không commit. Chờ `approve 5` |
+| 2026-10-20 | 5 | done | «approve 5». Lần mở lại (quên mật khẩu 3 bước) đóng |
 
 ## Source search
 

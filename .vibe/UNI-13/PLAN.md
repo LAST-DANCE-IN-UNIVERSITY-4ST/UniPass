@@ -380,6 +380,26 @@ Sửa so với 13.1–13.3: `PUT /auth/me/profile` bỏ `email`, `phoneNumber` (
 
 Test thêm: T77–T85 (scratchpad `UNI-13-cases-register.md`), trong `SignInScenarioTest` và `PassengerProfileControllerTest`. `SwaggerDocsTest` thêm `/auth/me/contacts`, `/auth/me/contacts/verify`.
 
+## 14. Mở lại: quên mật khẩu 3 bước (SPECS §4.11, Q-A51..Q-A53)
+
+Không thêm thư viện, bảng hay cột.
+
+| Kiểu / file | Việc | Spec |
+|---|---|---|
+| Cổng `clearing.application.port.ResetTokenService` | `issue(accountId, passwordChangedAt)` → `ResetToken(value, expiresAt)`; `read(value)` → `ResetClaims(accountId, passwordChangedAt)`, sai thì `ResetTokenInvalid` | B44 |
+| `clearing.adapter.crypto.NimbusResetTokenService` | JWT HS256 cùng khóa, claim `purpose = PASSWORD_RESET`, `pca` = `PasswordChangedAt` (mili giây, 0 khi trống), `exp = iat + PASSWORD_RESET_TOKEN_TTL_MINUTES`; đọc bằng `JwtDecoder` (không lệch giờ) rồi kiểm `purpose` | B44, Q-A51 |
+| `clearing.application.usecase.VerifyPasswordReset.verify(identifier, code)` (mới) | Tìm tài khoản như `AccountLookup`; kiểm mã `PASSWORD_RESET` trên kênh của địa chỉ gõ vào (một lần, 3 phút, sai 5 lần hủy); đúng → `ResetToken`. Không đổi mật khẩu | B42 |
+| `clearing.application.usecase.ResetPassword.reset(resetToken, newPassword)` (sửa) | Kiểm quy tắc mật khẩu trước (yếu → `WeakPassword`, token còn dùng được); đọc token; `PasswordChangedAt` hiện tại phải bằng `pca` (khác → `ResetTokenInvalid`, nghĩa là đã dùng); đổi mật khẩu, mở khóa | B43, B44, Q-A52 |
+| Lỗi `ResetTokenInvalid` | `clearing.domain.error`; 401 `RESET_TOKEN_INVALID` ở `AuthProblems` | Q-A52 |
+| `clearing.config.SessionJwtConverter` | Token có claim `purpose` không được dùng làm token đăng nhập (401) | B44 |
+| `clearing.config.SecurityConfig` | Thêm `/auth/password-resets/verify` vào danh sách mở | B42 |
+| `AuthProperties` + `application.properties` | `unipass.auth.password-reset-ttl=${PASSWORD_RESET_TOKEN_TTL_MINUTES}m`, thiếu thì không khởi động | Q-A51 |
+| `.env.example`, `.env`, `docker-compose.yml` | Biến `PASSWORD_RESET_TOKEN_TTL_MINUTES=10` | Q-A51 |
+| Gói `clearing.adapter.web`: `AuthController` (`/password-resets/verify` mới, `/confirm` nhận `{resetToken, newPassword}`, mô tả OpenAPI), DTO `VerifyPasswordResetRequest`, `ConfirmPasswordResetRequest` (sửa), `ResetTokenResponse` | | B41–B43 |
+| srs-01 UP-IAM-13, overview chương 2, 3 | Ghi luồng 3 bước | N6 |
+
+Test (bước 4): `SignInScenarioTest` sửa các ca dùng đặt lại mật khẩu (T7–T10, T17, T28, T33, T72, T83: cùng kết quả mong đợi, gọi qua verify + confirm) và thêm T86–T92; `AuthControllerTest` thêm T93; `NimbusResetTokenServiceTest` (U28); `SwaggerDocsTest` thêm `/auth/password-resets/verify`. Ca ở scratchpad `UNI-13-cases-reset.md`, chép vào bảng ca kiểm thử sau `approve 2`.
+
 ## 9. Câu hỏi mở ở bước 2
 
 | Id | Câu hỏi | Ảnh hưởng | Đề xuất |

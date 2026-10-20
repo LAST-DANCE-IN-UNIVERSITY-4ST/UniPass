@@ -27,8 +27,20 @@ class AuthPropertiesTest {
     @Test
     @DisplayName("U22 a 31-byte signing key stops the context")
     void u22_shortKeyFails() {
-        runner.withPropertyValues("unipass.auth.jwt-secret=" + KEY_31_BYTES, "unipass.auth.access-token-ttl=15m")
+        runner.withPropertyValues("unipass.auth.jwt-secret=" + KEY_31_BYTES, "unipass.auth.access-token-ttl=15m",
+                        "unipass.auth.password-reset-ttl=10m")
                 .run(context -> assertThat(context).hasFailed()); // HS256 ≥ 256 bit
+    }
+
+    @Test
+    @DisplayName("U22 a missing reset-token lifetime stops the context; with it the context starts")
+    void u22_resetTtlIsRequired() {
+        runner.withPropertyValues("unipass.auth.jwt-secret=" + KEY_32_BYTES, "unipass.auth.access-token-ttl=15m")
+                .run(context -> assertThat(context).hasFailed()); // Q-A51
+        runner.withPropertyValues("unipass.auth.jwt-secret=" + KEY_32_BYTES, "unipass.auth.access-token-ttl=15m",
+                        "unipass.auth.password-reset-ttl=10m")
+                .run(context -> assertThat(context.getBean(AuthProperties.class).passwordResetTtl())
+                        .hasMinutes(10));
     }
 
     @Configuration

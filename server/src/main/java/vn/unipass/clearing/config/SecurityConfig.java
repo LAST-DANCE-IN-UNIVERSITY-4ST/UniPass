@@ -19,6 +19,7 @@ public class SecurityConfig {
         "/auth/sign-in",
         "/auth/sign-in/verify",
         "/auth/password-resets",
+        "/auth/password-resets/verify",
         "/auth/password-resets/confirm",
         "/auth/registrations",
         "/auth/registrations/verify"

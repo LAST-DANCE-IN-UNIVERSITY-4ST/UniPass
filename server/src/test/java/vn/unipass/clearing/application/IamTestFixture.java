@@ -21,11 +21,13 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import vn.unipass.clearing.adapter.crypto.BcryptPasswordHasher;
 import vn.unipass.clearing.adapter.crypto.HmacOtpHasher;
 import vn.unipass.clearing.adapter.crypto.NimbusAccessTokenIssuer;
+import vn.unipass.clearing.adapter.crypto.NimbusResetTokenService;
 import vn.unipass.clearing.adapter.crypto.SharedPhoneProtector;
 import vn.unipass.clearing.adapter.crypto.UuidV7IdGenerator;
 import vn.unipass.clearing.application.port.CurrentSession;
@@ -57,6 +59,7 @@ import vn.unipass.clearing.application.usecase.StartContactLink;
 import vn.unipass.clearing.application.usecase.StartSignIn;
 import vn.unipass.clearing.application.usecase.VerifyContactLink;
 import vn.unipass.clearing.application.usecase.VerifyPassengerRegistration;
+import vn.unipass.clearing.application.usecase.VerifyPasswordReset;
 import vn.unipass.clearing.config.AuthProperties;
 import vn.unipass.clearing.config.OtpProperties;
 import vn.unipass.clearing.domain.model.AuditStamp;
@@ -110,14 +113,16 @@ final class IamTestFixture {
     final Roles roles = new Roles();
     final SentOtps sent = new SentOtps();
     final FixedSession session = new FixedSession();
-    final AuthProperties authProperties = new AuthProperties(TEST_KEY, Duration.ofMinutes(15));
+    final AuthProperties authProperties = new AuthProperties(TEST_KEY, Duration.ofMinutes(15), Duration.ofMinutes(10));
     final PhoneCrypto phoneCrypto = new PhoneCrypto(new PiiProperties(TEST_KEY, TEST_KEY_2));
     final Profiles profiles = new Profiles(new SharedPhoneProtector(phoneCrypto));
     final NimbusJwtDecoder decoder;
 
     final StartSignIn startSignIn;
     final CompleteStaffSignIn completeStaffSignIn;
+    final NimbusResetTokenService resetTokens;
     final RequestPasswordReset requestPasswordReset;
+    final VerifyPasswordReset verifyPasswordReset;
     final ResetPassword resetPassword;
     final RegisterPassenger registerPassenger;
     final VerifyPassengerRegistration verifyPassengerRegistration;
@@ -133,7 +138,13 @@ final class IamTestFixture {
         var key = new SecretKeySpec(authProperties.jwtKeyBytes(), "HmacSHA256");
         decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(jwt -> OAuth2TokenValidatorResult.success());
-        var tokens = new NimbusAccessTokenIssuer(new NimbusJwtEncoder(new ImmutableSecret<>(key)), authProperties, clock);
+        var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
+        var tokens = new NimbusAccessTokenIssuer(encoder, authProperties, clock);
+        var timedDecoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        var timestamps = new JwtTimestampValidator(Duration.ZERO);
+        timestamps.setClock(clock);
+        timedDecoder.setJwtValidator(timestamps);
+        resetTokens = new NimbusResetTokenService(encoder, timedDecoder, authProperties, clock);
         var passwords = new BcryptPasswordHasher(new BCryptPasswordEncoder(4));
         var otpHasher = new HmacOtpHasher(new OtpProperties(TEST_KEY, DEV_MAILBOX, "noreply@unipass.test"));
         var ids = new UuidV7IdGenerator(clock);
@@ -145,7 +156,8 @@ final class IamTestFixture {
         startSignIn = new StartSignIn(lookup, accounts, factors, passwords, otp, sessions, clock);
         completeStaffSignIn = new CompleteStaffSignIn(accounts, factors, otp, sessions, clock);
         requestPasswordReset = new RequestPasswordReset(lookup, factors, otp, clock);
-        resetPassword = new ResetPassword(lookup, accounts, factors, passwords, otp, clock);
+        verifyPasswordReset = new VerifyPasswordReset(lookup, factors, otp, resetTokens, clock);
+        resetPassword = new ResetPassword(accounts, passwords, resetTokens, clock);
         registerPassenger = new RegisterPassenger(accounts, factors, passwords, otp, contacts, ids, clock);
         verifyPassengerRegistration = new VerifyPassengerRegistration(accounts, factors, roles, otp, contacts, sessions,
                 clock);
@@ -168,6 +180,12 @@ final class IamTestFixture {
         registerPassenger.register(method, identifier, password);
         verifyPassengerRegistration.verify(method, identifier, sent.last().code());
         return accounts.byIdentifier(method.normalize(identifier)).orElseThrow();
+    }
+
+    /** Forgot password steps 1–2 through the real flow: request a code, verify it, return the reset token value. */
+    String resetToken(String identifier) {
+        requestPasswordReset.request(identifier);
+        return verifyPasswordReset.verify(identifier, sent.last().code()).value();
     }
 
     /** Decodes a token issued by the fixture without checking its time. */

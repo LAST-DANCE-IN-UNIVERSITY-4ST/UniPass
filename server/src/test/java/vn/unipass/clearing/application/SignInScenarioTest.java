@@ -18,6 +18,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import vn.unipass.clearing.application.IamTestFixture.StoredGrant;
 import vn.unipass.clearing.application.port.AccessTokenIssuer.AccessToken;
 import vn.unipass.clearing.application.port.OtpSender.OtpMessage;
+import vn.unipass.clearing.application.port.ResetTokenService.ResetToken;
+import vn.unipass.clearing.domain.error.ResetTokenInvalid;
 import vn.unipass.clearing.application.usecase.SavePassengerProfile.ProfileForm;
 import vn.unipass.clearing.domain.error.ContactTaken;
 import vn.unipass.clearing.domain.error.InvalidEmail;
@@ -163,7 +165,8 @@ class SignInScenarioTest {
         f.requestPasswordReset.request(APPROVER);
         f.clock.set(IamTestFixture.T0.plus(Duration.ofMinutes(1)));
 
-        f.resetPassword.reset(APPROVER, f.sent.last().code(), NEW_PASSWORD);
+        String token = f.verifyPasswordReset.verify(APPROVER, f.sent.last().code()).value();
+        f.resetPassword.reset(token, NEW_PASSWORD);
         SignInResult result = f.startSignIn.signIn(APPROVER, NEW_PASSWORD);
 
         assertThat(account(APPROVER).lockedUntil()).isEmpty();
@@ -178,7 +181,7 @@ class SignInScenarioTest {
         String code = f.sent.last().code();
         f.clock.advance(Duration.ofMinutes(3).plusSeconds(1));
 
-        Throwable failure = catchAuth(() -> f.resetPassword.reset(APPROVER, code, NEW_PASSWORD));
+        Throwable failure = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, code));
 
         assertThat(failure).isInstanceOf(OtpExpired.class); // UP-IAM-13
         assertThat(f.startSignIn.signIn(APPROVER, PASSWORD)).isInstanceOf(SignInResult.OtpRequired.class);
@@ -193,7 +196,7 @@ class SignInScenarioTest {
         List<Integer> remaining = List.of(
                 remainingAfterWrongReset(), remainingAfterWrongReset(), remainingAfterWrongReset(),
                 remainingAfterWrongReset(), remainingAfterWrongReset());
-        Throwable correct = catchAuth(() -> f.resetPassword.reset(APPROVER, code, NEW_PASSWORD));
+        Throwable correct = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, code));
 
         assertThat(remaining).containsExactly(4, 3, 2, 1, 0); // TEST.md T9
         assertThat(correct).isInstanceOf(OtpNotPending.class);
@@ -204,9 +207,9 @@ class SignInScenarioTest {
     void t10_resetCodeIsSingleUse() {
         f.requestPasswordReset.request(APPROVER);
         String code = f.sent.last().code();
-        f.resetPassword.reset(APPROVER, code, NEW_PASSWORD);
+        f.resetPassword.reset(f.verifyPasswordReset.verify(APPROVER, code).value(), NEW_PASSWORD);
 
-        Throwable again = catchAuth(() -> f.resetPassword.reset(APPROVER, code, "Another@2026"));
+        Throwable again = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, code));
 
         assertThat(again).isInstanceOf(OtpNotPending.class); // UP-IAM-13
     }
@@ -250,8 +253,7 @@ class SignInScenarioTest {
     @Test
     @DisplayName("T17 running the seed again keeps 11 accounts and does not overwrite a changed password")
     void t17_seedAgainKeepsChangedPassword() {
-        f.requestPasswordReset.request(APPROVER);
-        f.resetPassword.reset(APPROVER, f.sent.last().code(), NEW_PASSWORD);
+        f.resetPassword.reset(f.resetToken(APPROVER), NEW_PASSWORD);
 
         f.seedPlanStaff();
 
@@ -364,11 +366,10 @@ class SignInScenarioTest {
     @DisplayName("T28 weak passwords are refused at registration and at reset")
     void t28_weakPasswordsAreRefused() {
         String hashBefore = account(APPROVER).passwordHash().orElseThrow();
-        f.requestPasswordReset.request(APPROVER);
-        String code = f.sent.last().code();
+        String token = f.resetToken(APPROVER);
 
         Throwable atRegister = catchAuth(() -> f.registerPassenger.register(RegistrationMethod.PHONE, "0912345678", "Password123"));
-        Throwable atReset = catchAuth(() -> f.resetPassword.reset(APPROVER, code, "Pass@1a"));
+        Throwable atReset = catchAuth(() -> f.resetPassword.reset(token, "Pass@1a"));
 
         assertThat(atRegister).isInstanceOf(WeakPassword.class); // N2
         assertThat(atReset).isInstanceOf(WeakPassword.class);
@@ -413,7 +414,7 @@ class SignInScenarioTest {
         f.startSignIn.signIn(APPROVER, PASSWORD);
         OtpMessage login = f.sent.last();
 
-        Throwable failure = catchAuth(() -> f.resetPassword.reset(APPROVER, login.code(), NEW_PASSWORD));
+        Throwable failure = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, login.code()));
 
         assertThat(login.purpose()).isEqualTo(OtpPurpose.LOGIN);
         assertThat(failure).isInstanceOfAny(OtpWrong.class, OtpNotPending.class); // P9
@@ -608,7 +609,7 @@ class SignInScenarioTest {
 
         f.requestPasswordReset.request(PHONE_E164);
         OtpMessage sms = f.sent.last();
-        f.resetPassword.reset(PHONE_E164, sms.code(), NEW_PASSWORD);
+        f.resetPassword.reset(f.verifyPasswordReset.verify(PHONE_E164, sms.code()).value(), NEW_PASSWORD);
 
         assertThat(sms.factorType()).isEqualTo(FactorType.SMS_OTP); // Q-A43
         assertThat(sms.purpose()).isEqualTo(OtpPurpose.PASSWORD_RESET);
@@ -749,12 +750,110 @@ class SignInScenarioTest {
 
         f.requestPasswordReset.request("0987654321");
         OtpMessage sms = f.sent.last();
-        f.resetPassword.reset("0987654321", sms.code(), NEW_PASSWORD);
+        f.resetPassword.reset(f.verifyPasswordReset.verify("0987654321", sms.code()).value(), NEW_PASSWORD);
 
         assertThat(sms.factorType()).isEqualTo(FactorType.SMS_OTP); // Q-A50
         assertThat(sms.destination()).isEqualTo("+84987654321");
         assertThat(sms.purpose()).isEqualTo(OtpPurpose.PASSWORD_RESET);
         assertThat(f.startSignIn.signIn(EMAIL, NEW_PASSWORD)).isInstanceOf(SignInResult.SignedIn.class);
+    }
+
+    @Test
+    @DisplayName("T86 correct reset code returns a PASSWORD_RESET token for the account; password unchanged; the code works once")
+    void t86_verifyReturnsResetTokenOnly() {
+        f.requestPasswordReset.request(APPROVER);
+        String code = f.sent.last().code();
+
+        ResetToken token = f.verifyPasswordReset.verify(APPROVER, code);
+        Throwable again = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, code));
+        f.clock.advance(Duration.ofSeconds(61));
+
+        Jwt jwt = f.decode(token.value());
+        assertThat(jwt.getSubject()).isEqualTo(account(APPROVER).id().toString()); // B44
+        assertThat(jwt.getClaimAsString("purpose")).isEqualTo("PASSWORD_RESET");
+        assertThat(again).isInstanceOf(OtpNotPending.class); // B42
+        assertThat(f.startSignIn.signIn(APPROVER, PASSWORD)).isInstanceOf(SignInResult.OtpRequired.class);
+    }
+
+    @Test
+    @DisplayName("T87 five wrong codes at the verify step: 4, 3, 2, 1, 0 left; the correct code afterwards is refused")
+    void t87_fiveWrongCodesAtVerify() {
+        f.requestPasswordReset.request(APPROVER);
+        String code = f.sent.last().code();
+
+        List<Integer> remaining = List.of(
+                remainingAfterWrongReset(), remainingAfterWrongReset(), remainingAfterWrongReset(),
+                remainingAfterWrongReset(), remainingAfterWrongReset());
+        Throwable correct = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, code));
+
+        assertThat(remaining).containsExactly(4, 3, 2, 1, 0); // B42, UP-IAM-13
+        assertThat(correct).isInstanceOf(OtpNotPending.class);
+    }
+
+    @Test
+    @DisplayName("T88 locked account: request, verify, confirm; unlocked, count 0, signs in with the new password")
+    void t88_confirmUnlocksAccount() {
+        lockApproverAtT0();
+        f.clock.set(IamTestFixture.T0.plus(Duration.ofMinutes(1)));
+
+        f.resetPassword.reset(f.resetToken(APPROVER), NEW_PASSWORD);
+        f.clock.advance(Duration.ofSeconds(61));
+
+        assertThat(account(APPROVER).lockedUntil()).isEmpty(); // B43
+        assertThat(account(APPROVER).failedLoginCount()).isZero();
+        assertThat(f.startSignIn.signIn(APPROVER, NEW_PASSWORD)).isInstanceOf(SignInResult.OtpRequired.class);
+    }
+
+    @Test
+    @DisplayName("T89 the same reset token a second time is refused; the password stays the first new one")
+    void t89_resetTokenIsSingleUse() {
+        f.clock.advance(Duration.ofMinutes(1));
+        String token = f.resetToken(APPROVER);
+        f.resetPassword.reset(token, NEW_PASSWORD);
+        f.clock.advance(Duration.ofMinutes(1));
+
+        Throwable again = catchAuth(() -> f.resetPassword.reset(token, "Another@2026"));
+
+        assertThat(again).isInstanceOf(ResetTokenInvalid.class); // B44
+        assertThat(f.startSignIn.signIn(APPROVER, NEW_PASSWORD)).isInstanceOf(SignInResult.OtpRequired.class);
+    }
+
+    @Test
+    @DisplayName("T90 reset token used 10 minutes 1 second after it was issued is refused")
+    void t90_expiredResetTokenIsRefused() {
+        String token = f.resetToken(APPROVER);
+        f.clock.advance(Duration.ofMinutes(10).plusSeconds(1));
+
+        Throwable failure = catchAuth(() -> f.resetPassword.reset(token, NEW_PASSWORD));
+
+        assertThat(failure).isInstanceOf(ResetTokenInvalid.class); // B44, Q-A51
+        assertThat(catchAuth(() -> f.startSignIn.signIn(APPROVER, NEW_PASSWORD))).isInstanceOf(WrongPassword.class);
+    }
+
+    @Test
+    @DisplayName("T91 a weak new password keeps the reset token usable for a strong one")
+    void t91_weakPasswordKeepsToken() {
+        String token = f.resetToken(APPROVER);
+        f.clock.advance(Duration.ofMinutes(1));
+
+        Throwable weak = catchAuth(() -> f.resetPassword.reset(token, "Pass@1a"));
+        f.resetPassword.reset(token, NEW_PASSWORD);
+        f.clock.advance(Duration.ofSeconds(61));
+
+        assertThat(weak).isInstanceOf(WeakPassword.class); // Q-A52
+        assertThat(f.startSignIn.signIn(APPROVER, NEW_PASSWORD)).isInstanceOf(SignInResult.OtpRequired.class);
+    }
+
+    @Test
+    @DisplayName("T92 a passenger access token cannot be used as a reset token")
+    void t92_accessTokenIsNotAResetToken() {
+        f.activePassenger(RegistrationMethod.PHONE, PHONE, PASSWORD);
+        AccessToken access = signedIn(f.startSignIn.signIn(PHONE_E164, PASSWORD));
+
+        Throwable failure = catchAuth(() -> f.resetPassword.reset(access.value(), NEW_PASSWORD));
+
+        assertThat(failure).isInstanceOf(ResetTokenInvalid.class); // B44
+        assertThat(f.startSignIn.signIn(PHONE_E164, PASSWORD)).isInstanceOf(SignInResult.SignedIn.class);
     }
 
     // ----- helpers -----
@@ -775,7 +874,7 @@ class SignInScenarioTest {
     }
 
     private int remainingAfterWrongReset() {
-        Throwable failure = catchAuth(() -> f.resetPassword.reset(APPROVER, WRONG_CODE, NEW_PASSWORD));
+        Throwable failure = catchAuth(() -> f.verifyPasswordReset.verify(APPROVER, WRONG_CODE));
         return ((OtpWrong) failure).remainingAttempts();
     }
 

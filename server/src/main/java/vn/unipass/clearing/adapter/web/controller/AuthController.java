@@ -19,19 +19,23 @@ import vn.unipass.clearing.adapter.web.dto.request.ConfirmPasswordResetRequest;
 import vn.unipass.clearing.adapter.web.dto.request.PasswordResetRequest;
 import vn.unipass.clearing.adapter.web.dto.request.RegistrationRequest;
 import vn.unipass.clearing.adapter.web.dto.request.SignInRequest;
+import vn.unipass.clearing.adapter.web.dto.request.VerifyPasswordResetRequest;
 import vn.unipass.clearing.adapter.web.dto.request.VerifyRegistrationRequest;
 import vn.unipass.clearing.adapter.web.dto.request.VerifySignInRequest;
 import vn.unipass.clearing.adapter.web.dto.response.CurrentUserResponse;
 import vn.unipass.clearing.adapter.web.dto.response.OtpSentResponse;
+import vn.unipass.clearing.adapter.web.dto.response.ResetTokenResponse;
 import vn.unipass.clearing.adapter.web.dto.response.SignInResponse;
 import vn.unipass.clearing.adapter.web.mapper.AuthWebMapper;
 import vn.unipass.clearing.api.AuthZ;
+import vn.unipass.clearing.application.port.ResetTokenService.ResetToken;
 import vn.unipass.clearing.application.usecase.CompleteStaffSignIn;
 import vn.unipass.clearing.application.usecase.RegisterPassenger;
 import vn.unipass.clearing.application.usecase.RequestPasswordReset;
 import vn.unipass.clearing.application.usecase.ResetPassword;
 import vn.unipass.clearing.application.usecase.StartSignIn;
 import vn.unipass.clearing.application.usecase.VerifyPassengerRegistration;
+import vn.unipass.clearing.application.usecase.VerifyPasswordReset;
 import vn.unipass.config.OpenApiConfig;
 
 /**
@@ -48,6 +52,7 @@ public class AuthController {
     private final StartSignIn startSignIn;
     private final CompleteStaffSignIn completeStaffSignIn;
     private final RequestPasswordReset requestPasswordReset;
+    private final VerifyPasswordReset verifyPasswordReset;
     private final ResetPassword resetPassword;
     private final RegisterPassenger registerPassenger;
     private final VerifyPassengerRegistration verifyPassengerRegistration;
@@ -55,11 +60,13 @@ public class AuthController {
 
     /** Wires one use case per endpoint. Source: rule unipass-spring-boot (Web). */
     public AuthController(StartSignIn startSignIn, CompleteStaffSignIn completeStaffSignIn,
-            RequestPasswordReset requestPasswordReset, ResetPassword resetPassword, RegisterPassenger registerPassenger,
+            RequestPasswordReset requestPasswordReset, VerifyPasswordReset verifyPasswordReset,
+            ResetPassword resetPassword, RegisterPassenger registerPassenger,
             VerifyPassengerRegistration verifyPassengerRegistration, AuthZ authZ) {
         this.startSignIn = startSignIn;
         this.completeStaffSignIn = completeStaffSignIn;
         this.requestPasswordReset = requestPasswordReset;
+        this.verifyPasswordReset = verifyPasswordReset;
         this.resetPassword = resetPassword;
         this.registerPassenger = registerPassenger;
         this.verifyPassengerRegistration = verifyPassengerRegistration;
@@ -108,16 +115,31 @@ public class AuthController {
         requestPasswordReset.request(request.identifier());
     }
 
-    /** Sets the new password with the reset code. Source: UP-IAM-13, N2. */
+    /** Forgot password step 2: a correct code returns a reset token; the password is not changed yet. Source: UP-IAM-13, B42. */
+    @PostMapping("/password-resets/verify")
+    @Operation(summary = "Verify the password reset code",
+            description = "Send the identifier typed at the request step and the 6-digit code. The code is valid for "
+                    + "3 minutes and once only; five wrong codes cancel it. A correct code returns a reset token, valid "
+                    + "for PASSWORD_RESET_TOKEN_TTL_MINUTES (default 10), for the new password step.")
+    @ApiResponse(responseCode = "200", description = "Code correct; returns the reset token and its expiry")
+    @ApiResponse(responseCode = "400", description = "OTP_WRONG (with remainingAttempts), OTP_EXPIRED or OTP_NOT_PENDING", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    public ResetTokenResponse verifyPasswordReset(@Valid @RequestBody VerifyPasswordResetRequest request) {
+        ResetToken token = verifyPasswordReset.verify(request.identifier(), request.code());
+        return new ResetTokenResponse(token.value(), token.expiresAt());
+    }
+
+    /** Forgot password step 3: the reset token and the new password. Source: UP-IAM-13, N2, B43, Q-A52. */
     @PostMapping("/password-resets/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Set a new password with the reset code",
+    @Operation(summary = "Set a new password with the reset token",
             description = "The new password needs at least 8 characters with a lowercase letter, an uppercase letter, "
-                    + "a digit and a special character. Success also unlocks the account.")
+                    + "a digit and a special character; a weak password keeps the token usable. The token works once. "
+                    + "Success also unlocks the account.")
     @ApiResponse(responseCode = "204", description = "Password changed")
-    @ApiResponse(responseCode = "400", description = "WEAK_PASSWORD, OTP_WRONG, OTP_EXPIRED or OTP_NOT_PENDING", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "400", description = "WEAK_PASSWORD or malformed request", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "RESET_TOKEN_INVALID: expired, already used or not a reset token; start again", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public void confirmPasswordReset(@Valid @RequestBody ConfirmPasswordResetRequest request) {
-        resetPassword.reset(request.identifier(), request.code(), request.newPassword());
+        resetPassword.reset(request.resetToken(), request.newPassword());
     }
 
     /** Sign-up steps 1–2: method, email or phone, and password; the code goes through that channel. Source: UP-IAM-18, Q-A39, Q-A45. */

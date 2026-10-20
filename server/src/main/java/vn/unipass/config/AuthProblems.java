@@ -23,6 +23,7 @@ import vn.unipass.clearing.domain.error.OtpNotPending;
 import vn.unipass.clearing.domain.error.OtpResendTooSoon;
 import vn.unipass.clearing.domain.error.OtpWrong;
 import vn.unipass.clearing.domain.error.PermissionDenied;
+import vn.unipass.clearing.domain.error.ResetTokenInvalid;
 import vn.unipass.clearing.domain.error.RoleAssignmentRejected;
 import vn.unipass.clearing.domain.error.SessionReplaced;
 import vn.unipass.clearing.domain.error.WeakPassword;
@@ -79,6 +80,7 @@ public final class AuthProblems {
             case NotAPassenger e -> problem(HttpStatus.FORBIDDEN, "NOT_A_PASSENGER", e);
             case ContactTaken e -> problem(HttpStatus.CONFLICT, "CONTACT_TAKEN", e);
             case MethodAlreadyLinked e -> problem(HttpStatus.CONFLICT, "METHOD_ALREADY_LINKED", e);
+            case ResetTokenInvalid e -> problem(HttpStatus.UNAUTHORIZED, "RESET_TOKEN_INVALID", e);
             default -> problem(HttpStatus.BAD_REQUEST, "AUTH_ERROR", error);
         };
     }

@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.stereotype.Component;
 import vn.unipass.clearing.adapter.crypto.NimbusAccessTokenIssuer;
+import vn.unipass.clearing.adapter.crypto.NimbusResetTokenService;
 import vn.unipass.clearing.application.usecase.AuthenticateSession;
 import vn.unipass.clearing.application.usecase.SessionUser;
 import vn.unipass.clearing.domain.error.AuthError;
@@ -23,9 +24,15 @@ public class SessionJwtConverter implements Converter<Jwt, AbstractAuthenticatio
         this.authenticateSession = authenticateSession;
     }
 
-    /** Reads sub and login_at, then lets the use case reject a replaced session or a disabled account. Source: P19, P20. */
+    /**
+     * Refuses purpose tokens (a password-reset token is not a session), reads sub and login_at, then lets the use case
+     * reject a replaced session or a disabled account. Source: P19, P20, SPECS §4.11 (B44).
+     */
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
+        if (jwt.hasClaim(NimbusResetTokenService.CLAIM_PURPOSE)) {
+            throw new InvalidBearerTokenException("Token không hợp lệ");
+        }
         UUID accountId;
         Instant loginAt;
         try {

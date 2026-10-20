@@ -297,6 +297,23 @@ Lời giao (trong lúc viết PLAN §13):
 | Q-A49 | PLAN §13 bước 4; Q-A41 | Bước 4 (hồ sơ) còn trường `email`, `phoneNumber` không? | Bỏ: `PUT /auth/me/profile` chỉ nhận `fullName`, `dateOfBirth`, `gender`, `preferredLanguage`. Email/số trong hồ sơ lấy từ phương thức đăng ký và phương thức đã liên kết. Liên kết trước khi có hồ sơ thì lưu ở yếu tố, ghi vào hồ sơ lúc hồ sơ được tạo | đồng ý đề xuất (20/10/2026) |
 | Q-A50 | Q-A43 | Có cả hai phương thức thì quên mật khẩu gửi mã đi đâu? | Gửi qua kênh của định danh người dùng gõ vào (gõ email → email, gõ số → SMS) | đồng ý đề xuất (20/10/2026) |
 
+### 4.11 Mở lại ngày 20/10/2026: quên mật khẩu 3 bước
+
+Lời giao: «1. user bấm quên password 2. nhập otp được gửi về (hệ thống xác nhận otp đúng mới qua bước 3) 3. nhập new pass rồi đổi» và «Mở lại UNI-13 và cập nhật theo mô tả trên của tôi». Thay P10 phần «nhập mã và mật khẩu mới trong một lần gọi».
+
+Hành vi (có hiệu lực từ «approve 1» ngày 20/10/2026, cùng Q-A51..Q-A53):
+
+- B41. `POST /auth/password-resets` `{identifier}`: giữ như hiện tại (gửi mã `PASSWORD_RESET` qua kênh của định danh; câu trả lời giống nhau dù tài khoản có hay không).
+- B42. `POST /auth/password-resets/verify` `{identifier, code}` (mới): mã đúng trong 3 phút → xóa mã (dùng một lần), trả `resetToken`. Mã sai → 400 `OTP_WRONG` kèm số lần còn lại; sai 5 lần hủy mã; quá hạn → 400 `OTP_EXPIRED` (luật UP-IAM-13 không đổi). Mật khẩu chưa đổi ở bước này.
+- B43. `POST /auth/password-resets/confirm` `{resetToken, newPassword}` (sửa body): token hợp lệ → kiểm quy tắc mật khẩu (Q-A12), đổi mật khẩu, mở khóa, `FailedLoginCount = 0`. Không còn nhận `identifier` + `code`.
+- B44. `resetToken`: JWT HS256 cùng khóa `JWT_SECRET`, claim `purpose = PASSWORD_RESET`, `sub` = tài khoản, và giá trị `PasswordChangedAt` lúc phát. Token đăng nhập không dùng được ở `/confirm`, và `resetToken` không dùng được như token đăng nhập. Đổi mật khẩu xong thì `PasswordChangedAt` đổi nên token cũ hết hiệu lực (dùng một lần, không thêm cột).
+
+| Id | Docs checked | Question | Đề xuất | Answer |
+|---|---|---|---|---|
+| Q-A51 | B44; UP-IAM-14 (token đăng nhập 15 phút từ `.env`) | `resetToken` sống bao lâu, đặt ở đâu? | 10 phút, biến mới `PASSWORD_RESET_TOKEN_TTL_MINUTES=10` trong `.env` / `.env.example`, không có giá trị mặc định trong mã | đồng ý đề xuất (20/10/2026) |
+| Q-A52 | B43; Q-A12 | `resetToken` bị từ chối (hết hạn, đã dùng, sai mục đích) thì trả gì, frontend làm gì? | 401 `RESET_TOKEN_INVALID` «Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn, hãy yêu cầu mã mới»; frontend quay về bước 1. Mật khẩu yếu ở bước 3 → 400 `WEAK_PASSWORD`, token vẫn dùng được để nhập lại | đồng ý đề xuất (20/10/2026) |
+| Q-A53 | P10 (chờ 60 giây giữa hai lần xin mã) | Ở bước 2 người dùng bấm «gửi lại mã» thì sao? | Gọi lại `POST /auth/password-resets`; vẫn giữ luật chờ 60 giây (429 nếu sớm hơn); mã mới thay mã cũ | đồng ý đề xuất (20/10/2026) |
+
 ## 5. References
 
 | Name | Kind | URL | Asked the user | Decision |
@@ -359,6 +376,8 @@ Hệ quả của Q-A44 (cách hiểu ghi lại để anh xác nhận ở bước
 «Approve 1» cho §4.8, §4.9 ngày 20/10/2026.
 
 «approve 1» cho §4.10 ngày 20/10/2026.
+
+«approve 1» cho §4.11 ngày 20/10/2026.
 
 ### 6.1 Đối chiếu phần bổ sung Swagger và `.env.example` (bước 3)
 
@@ -436,3 +455,33 @@ Ghi chú:
 3. Nếu OTP đăng ký đúng nhưng địa chỉ vừa bị tài khoản khác liên kết, lời gọi trả 409 và yếu tố của tài khoản `PENDING` đã ghi là xác minh; tài khoản vẫn `PENDING` nên không đăng nhập được.
 4. Chưa kiểm được mapping Hibernate của `PassengerEntity` (`bytea`, `date`) cho đến khi chạy test có DB.
 5. Bước 4: mapping Hibernate của `PassengerEntity` qua (`SwaggerDocsTest` khởi động cả ứng dụng trên DB tạm; T53 lưu và đọc hồ sơ thật).
+### 6.4 Đối chiếu quên mật khẩu 3 bước (bước 3)
+
+Kết luận: `KHỚP SPEC` (bước 4, 20/10/2026: T86–T93, U28 và các ca cũ viết lại đều đạt; 187/187; chạy thật trên Docker đạt)
+
+| Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
+|---|---|---|---|---|
+| B41, Q-A53 xin mã, gửi lại giữ luật 60 giây | `RequestPasswordReset` (không đổi) | T88 | Đọc khớp | Đạt |
+| B42 kiểm mã riêng, trả token, chưa đổi mật khẩu | `VerifyPasswordReset`, `OtpChallenges.check` (xóa mã khi đúng; giữ số lần sai nhờ `noRollbackFor`), `POST /auth/password-resets/verify`, `ResetTokenResponse` | T86, T87, T89, T93 | Đọc khớp | Đạt |
+| B43 token + mật khẩu mới; Q-A52 mật khẩu yếu giữ token | `ResetPassword.reset(resetToken, newPassword)`: `PasswordPolicy` chạy trước khi đọc token; `changePassword` mở khóa, đếm về 0 | T7, T28, T90 | Đọc khớp | Đạt |
+| B44 token HS256 `purpose=PASSWORD_RESET`, `pca`, dùng một lần | `NimbusResetTokenService` (cùng `JwtEncoder`/`JwtDecoder`, không lệch giờ), so `pca` với `PasswordChangedAt` | T10, T91, T92, U28 | Đọc khớp | Đạt |
+| B44 hai loại token không dùng thay nhau | `SessionJwtConverter` từ chối JWT có claim `purpose`; `NimbusResetTokenService.read` từ chối JWT thiếu `purpose` | T92, T93 | Đọc khớp | Đạt |
+| Q-A51 hạn 10 phút từ `.env` | `AuthProperties.passwordResetTtl` (bắt buộc, không mặc định), `unipass.auth.password-reset-ttl`, `PASSWORD_RESET_TOKEN_TTL_MINUTES` trong `.env.example`, `.env`, compose | T91, U28 | Đọc khớp | Đạt |
+| Q-A52 lỗi token | `ResetTokenInvalid` → 401 `RESET_TOKEN_INVALID` trong `AuthProblems` | T90–T93 | Đọc khớp | Đạt |
+| Mở đường dẫn | `SecurityConfig.OPEN_POSTS` thêm `/auth/password-resets/verify` | T93 | Đọc khớp | Đạt |
+
+| Hạng mục | Bước 3 | Bước 4 |
+|---|---|---|
+| Quy ước | Đạt: domain không import Spring; mỗi hàm một chú thích nguồn; không có khóa trong mã; OpenAPI tiếng Anh; `mvnw compile` thành công | Đạt |
+| Logic | Đọc khớp | Đạt |
+| Ca trong TEST.md | Chưa chạy | T86–T93 đạt; T7–T10, T17, T28, T33, T72, T83 viết lại vẫn đạt; luồng 3 bước chạy thật trên Docker + Mailpit |
+| Unit test | Chưa chạy | U28 đạt; U22 thêm ý biến mới; toàn bộ lệnh 187/187 |
+
+Ghi chú:
+
+1. `PasswordChangedAt` so ở mức mili giây (PostgreSQL lưu micro giây, `Instant.toEpochMilli` cắt cùng cách ở lúc cấp và lúc dùng). Tài khoản chưa đổi mật khẩu lần nào thì `pca = 0`.
+2. Token đặt lại thiếu `login_at` nên trước đây cũng đã bị `SessionJwtConverter` từ chối; kiểm `purpose` làm việc này rõ ràng.
+3. Test cũ (`IamTestFixture`, `SignInScenarioTest` T7–T10, T17, T28, T33, T72, T83, `AuthControllerTest`, `AuthPropertiesTest`, `TestDatabase`, `PassengerProfileControllerTest`, `SwaggerDocsTest`) gọi chữ ký cũ hoặc thiếu thuộc tính mới nên chưa biên dịch / khởi động được; bước 4 sửa như PLAN §14.
+4. srs-01 UP-IAM-13 và overview chương 2, 3 đã cập nhật; chương 3 ghi «Chưa dán» đến khi bước 4 xong.
+5. Bước 4: `AuthProperties` kiểm `PASSWORD_RESET_TOKEN_TTL_MINUTES` sau cùng (trước đó kiểm đầu tiên làm test «khóa 31 byte» hỏng vì lý do khác). Đổi thứ tự kiểm, không đổi hành vi.
+6. Chạy thật xong đã đặt lại mật khẩu `auditor.fmc@unipass.test` về `Password@123`.

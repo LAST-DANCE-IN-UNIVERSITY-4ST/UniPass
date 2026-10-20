@@ -3,6 +3,7 @@ package vn.unipass.clearing.adapter.web;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,6 +40,9 @@ import vn.unipass.clearing.application.usecase.ResetPassword;
 import vn.unipass.clearing.application.usecase.SessionUser;
 import vn.unipass.clearing.application.usecase.StartSignIn;
 import vn.unipass.clearing.application.usecase.VerifyPassengerRegistration;
+import vn.unipass.clearing.application.usecase.VerifyPasswordReset;
+import vn.unipass.clearing.application.port.ResetTokenService.ResetToken;
+import vn.unipass.clearing.domain.error.ResetTokenInvalid;
 import vn.unipass.clearing.config.IamConfig;
 import vn.unipass.clearing.config.ProblemAuthenticationEntryPoint;
 import vn.unipass.clearing.config.SecurityConfig;
@@ -55,7 +59,7 @@ import vn.unipass.clearing.domain.model.UserType;
 import vn.unipass.config.ClockConfig;
 import vn.unipass.config.ProblemDetailAdvice;
 
-/** HTTP cases T31, T38–T41 of .vibe/UNI-13/TEST.md: real security chain and error mapping, use cases mocked. */
+/** HTTP cases T31, T38–T41, T76, T93 of .vibe/UNI-13/TEST.md: real security chain and error mapping, use cases mocked. */
 @WebMvcTest(AuthController.class)
 @Import({SecurityConfig.class, IamConfig.class, ClockConfig.class, SessionJwtConverter.class,
         ProblemAuthenticationEntryPoint.class, ProblemDetailAdvice.class, AuthZService.class,
@@ -63,6 +67,7 @@ import vn.unipass.config.ProblemDetailAdvice;
 @TestPropertySource(properties = {
         "unipass.auth.jwt-secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         "unipass.auth.access-token-ttl=15m",
+        "unipass.auth.password-reset-ttl=10m",
         "unipass.otp.hash-secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         "unipass.otp.dev-mailbox=dev-box@unipass.test",
         "unipass.otp.from=noreply@unipass.test",
@@ -85,6 +90,8 @@ class AuthControllerTest {
     private CompleteStaffSignIn completeStaffSignIn;
     @MockitoBean
     private RequestPasswordReset requestPasswordReset;
+    @MockitoBean
+    private VerifyPasswordReset verifyPasswordReset;
     @MockitoBean
     private ResetPassword resetPassword;
     @MockitoBean
@@ -178,6 +185,59 @@ class AuthControllerTest {
                         .content("{\"method\":\"PHONE\",\"identifier\":\"0912345678\",\"code\":\"123456\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("signed.jwt.value")); // Q-A44
+    }
+
+    @Test
+    @DisplayName("T93a reset verify with a correct code: 200 with resetToken and expiresAt")
+    void t93_verifyReturnsResetToken() throws Exception {
+        given(verifyPasswordReset.verify(anyString(), anyString()))
+                .willReturn(new ResetToken("reset.jwt.value", Instant.parse("2026-10-20T01:10:00Z")));
+
+        mvc.perform(post("/auth/password-resets/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identifier\":\"clearing.approver.fmc@unipass.test\",\"code\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resetToken").value("reset.jwt.value")) // B42
+                .andExpect(jsonPath("$.expiresAt").value("2026-10-20T01:10:00Z"));
+    }
+
+    @Test
+    @DisplayName("T93b reset confirm with a rejected token: 401 RESET_TOKEN_INVALID")
+    void t93_invalidResetTokenIs401() throws Exception {
+        willThrow(new ResetTokenInvalid()).given(resetPassword).reset(anyString(), anyString());
+
+        mvc.perform(post("/auth/password-resets/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resetToken\":\"reset.jwt.value\",\"newPassword\":\"NewPass@2026\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("RESET_TOKEN_INVALID")); // Q-A52
+    }
+
+    @Test
+    @DisplayName("T93c reset confirm with the old body (identifier, code, newPassword): 400")
+    void t93_oldConfirmBodyIs400() throws Exception {
+        mvc.perform(post("/auth/password-resets/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identifier\":\"clearing.approver.fmc@unipass.test\",\"code\":\"123456\",\"newPassword\":\"NewPass@2026\"}"))
+                .andExpect(status().isBadRequest()); // B43
+    }
+
+    @Test
+    @DisplayName("T93d a reset token used as Bearer on GET /auth/me: 401")
+    void t93_resetTokenIsNotASession() throws Exception {
+        given(authenticateSession.authenticate(any(), any())).willReturn(
+                new SessionUser(ACCOUNT, UserType.PASSENGER, List.of(), OptionalInt.empty()));
+        Instant now = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(ACCOUNT.toString())
+                .issuedAt(now)
+                .expiresAt(now.plus(Duration.ofMinutes(10)))
+                .claim("purpose", "PASSWORD_RESET")
+                .claim("pca", 0L)
+                .claim("login_at", now.toEpochMilli())
+                .build();
+        String resetToken = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
+
+        mvc.perform(get("/auth/me").header("Authorization", "Bearer " + resetToken))
+                .andExpect(status().isUnauthorized()); // B44
     }
 
     @Test

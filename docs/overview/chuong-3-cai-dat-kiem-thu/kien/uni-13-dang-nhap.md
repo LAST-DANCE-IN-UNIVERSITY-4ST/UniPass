@@ -9,7 +9,7 @@ Dán thành một mục của Chương 3.
 
 ## Mục này nói gì
 
-Migration `V14` và backend đăng nhập trong module `clearing` đã cài xong; 43 ca kiểm thử kịch bản và 22 hành vi unit đã chạy và đều đạt.
+Migration `V14` và backend đăng nhập trong module `clearing` đã cài xong, gồm quên mật khẩu ba bước (xin mã, kiểm mã lấy token, đặt mật khẩu mới); toàn bộ 187 test đã chạy và đều đạt.
 
 ## File đã viết
 
@@ -34,6 +34,7 @@ Migration `V14` và backend đăng nhập trong module `clearing` đã cài xong
 | `clearing.adapter.mail` (`RoutingOtpSender`, `MailOtpSender`, `MailSmsOtpSender`) | Chọn kênh theo loại yếu tố: thư `[EMAIL]`, hoặc nội dung tin SMS trong thư `[SMS]` |
 | `clearing.application.usecase` (`SavePassengerProfile`, `GetPassengerProfile`, `StartContactLink`, `VerifyContactLink`, `ContactUsage`, `AccountLookup`) | Hồ sơ hành khách, liên kết phương thức thứ hai, một email một số, đăng nhập bằng phương thức đã liên kết |
 | `vn.unipass.shared.crypto` (`PhoneCrypto`) | Mã hóa AES-256-GCM và băm HMAC-SHA256 số điện thoại trong `tblPassenger` |
+| `clearing.application.usecase.VerifyPasswordReset`, `clearing.adapter.crypto.NimbusResetTokenService` | Quên mật khẩu bước 2: kiểm mã, cấp token đặt lại HS256 (`purpose=PASSWORD_RESET`, hạn `PASSWORD_RESET_TOKEN_TTL_MINUTES`) mang `PasswordChangedAt` để chỉ dùng một lần |
 
 ## Chạy demo và xem tài liệu API
 
@@ -62,7 +63,7 @@ Từ thư mục `server`, khi PostgreSQL của `docker compose up -d postgres` �
 | T4 | UP-IAM-12, Q-A9 | Sai 1 lần sau khi hết khóa | Còn 4 lần, không khóa | Đạt |
 | T5 | UP-IAM-20 | Nhân viên nhập đúng mật khẩu rồi OTP | OTP về mail, rồi có token đúng vai trò và tổ chức | Đạt |
 | T6 | UP-IAM-20 | Hành khách nhập đúng mật khẩu | Có token ngay, không gửi OTP | Đạt |
-| T7 | UP-IAM-13 | Tài khoản khóa đặt lại mật khẩu bằng OTP đúng | Mở khóa, đăng nhập bằng mật khẩu mới | Đạt |
+| T7 | UP-IAM-13 | Tài khoản khóa: xin mã, nhập mã đúng lấy token, đặt mật khẩu mới | Mở khóa, đăng nhập bằng mật khẩu mới | Đạt |
 | T8 | UP-IAM-13 | Mã đúng sau 3 phút 1 giây | Bị từ chối | Đạt |
 | T9 | UP-IAM-13 | Sai 5 lần rồi nhập đúng | Bị từ chối, phải xin mã mới | Đạt |
 | T10 | UP-IAM-13 | Dùng lại mã đã đặt lại thành công | Bị từ chối | Đạt |
@@ -82,6 +83,7 @@ Từ thư mục `server`, khi PostgreSQL của `docker compose up -d postgres` �
 | T59 | Q-A33 | Định dạng thư `[SMS]`, `[EMAIL]` | Nội dung SMS đúng, ≤ 160 ký tự | Đạt |
 | T61–T76 | SPECS §4.9 | Đăng ký 6 bước, hồ sơ, quên mật khẩu theo kênh, HTTP | Như TEST.md | Đạt |
 | T77–T85 | SPECS §4.10 | Liên kết phương thức, một email một số | Như TEST.md | Đạt |
+| T86–T93 | SPECS §4.11 | Quên mật khẩu 3 bước: mã đúng cho token, token dùng một lần, hết hạn, mật khẩu yếu giữ token, access token không dùng thay | Như TEST.md; chạy thật trên Docker | Đạt |
 
 Kết quả đúng đầy đủ của từng ca nằm trong `.vibe/UNI-13/TEST.md`. Lần chạy đầu T28 lỗi do cách test kiểm «mật khẩu không đổi»; test được sửa, kết quả mong đợi giữ nguyên.
 
@@ -94,7 +96,8 @@ Kết quả đúng đầy đủ của từng ca nằm trong `.vibe/UNI-13/TEST.m
 | `HmacOtpHasherTest`, `SecureRandomOtpCodeGeneratorTest`, `NimbusAccessTokenIssuerTest`, `AuthPropertiesTest` (U19–U22) | Lệnh ở trên | 8/8 đạt |
 | `SwaggerDocsTest`, `SwaggerDisabledTest`, `DemoEnvExampleTest` (T44–T48, T50) | Lệnh ở trên, thêm `vn.unipass.Swagger*Test,vn.unipass.DemoEnvExampleTest` | 31/31 đạt |
 | `PhoneCryptoTest`, `EmailAddressTest`, `PassengerProfileTest`, `VerificationLevelsTest` (U23–U27) | Lệnh ở trên | 10/10 đạt |
-| Toàn bộ lệnh (20/10/2026) | Lệnh ở trên | 172/172 đạt |
+| `NimbusResetTokenServiceTest` (U28) | Lệnh ở trên | 1/1 đạt |
+| Toàn bộ lệnh (20/10/2026, sau quên mật khẩu 3 bước) | Lệnh ở trên | 187/187 đạt |
 
 ## Đối chiếu đặc tả
 
@@ -104,12 +107,12 @@ Kết quả đúng đầy đủ của từng ca nằm trong `.vibe/UNI-13/TEST.m
 | B11–B16 (seed nhân viên) | `SeedStaffAccounts`, `StaffSeedRunner`, `RoleAssignmentGuard` | T15–T17, T19–T21 | Đạt |
 | B17–B25 (đăng nhập) | `StartSignIn`, `CompleteStaffSignIn`, `UserAccount`, `SessionStarter`, `NimbusAccessTokenIssuer`, `IamConfig` | T1–T6, T27, T31–T34, T38–T41 | Đạt |
 | B26–B28 (OTP) | `MfaFactor`, `OtpChallenges`, `HmacOtpHasher`, `MailOtpSender` | T8–T10, T29, T33, T42 | Đạt |
-| B29–B30 (quên mật khẩu) | `RequestPasswordReset`, `ResetPassword`, `PasswordPolicy` | T7–T10, T28–T30 | Đạt |
+| B29–B30, B42–B44 (quên mật khẩu 3 bước) | `RequestPasswordReset`, `VerifyPasswordReset`, `ResetPassword`, `NimbusResetTokenService`, `PasswordPolicy` | T7–T10, T28–T30, T86–T93 | Đạt |
 | B31–B33b (đăng ký) | `RegisterPassenger`, `VerifyPassengerRegistration`, `PhoneNumber` | T22, T23, T35–T37 | Đạt |
 | B33–B36 (`AuthZ`) | `AuthZService`, `SessionUser`, `AuthenticateSession`, `SessionJwtConverter` | T24–T26, T40 | Đạt |
 
 ## Kết đoạn
 
-Các ca trong bảng đều đạt: 43 ca kịch bản đăng nhập, 22 hành vi unit, và 6 ca tài liệu API và cấu hình demo, tổng 128 test, khớp đặc tả srs-01 bản 0.3 và phần bổ sung Swagger.
+Các ca trong bảng đều đạt: toàn bộ 187 test (ca kịch bản, HTTP, unit, tài liệu API và cấu hình demo), khớp đặc tả srs-01 bản 0.3, phần bổ sung Swagger, Mailpit, đăng ký 6 bước và quên mật khẩu ba bước.
 
 

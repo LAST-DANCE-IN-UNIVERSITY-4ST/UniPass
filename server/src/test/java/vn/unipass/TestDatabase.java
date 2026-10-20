@@ -28,6 +28,7 @@ final class TestDatabase {
         registry.add("spring.flyway.url", () -> url);
         registry.add("unipass.auth.jwt-secret", () -> KEY);
         registry.add("unipass.auth.access-token-ttl", () -> "15m");
+        registry.add("unipass.auth.password-reset-ttl", () -> "10m");
         registry.add("unipass.otp.hash-secret", () -> KEY);
         registry.add("unipass.otp.dev-mailbox", () -> "dev-box@unipass.test");
         registry.add("unipass.otp.from", () -> "noreply@unipass.test");

@@ -76,7 +76,8 @@ Hành khách đăng ký (6 bước) và đăng nhập:
 Quên mật khẩu:
 
 1. Người dùng gửi định danh đến `POST /auth/password-resets`; câu trả lời luôn giống nhau dù tài khoản có hay không.
-2. Người dùng gửi định danh, mã và mật khẩu mới đến `POST /auth/password-resets/confirm`; mã đúng thì mật khẩu đổi, tài khoản mở khóa.
+2. Người dùng gửi định danh và mã đến `POST /auth/password-resets/verify`; mã đúng thì nhận token đặt lại (hạn 10 phút), mật khẩu chưa đổi. Mã sai thì ở lại bước này.
+3. Người dùng gửi token và mật khẩu mới đến `POST /auth/password-resets/confirm`; mật khẩu đổi, tài khoản mở khóa. Token chỉ dùng một lần vì nó mang `PasswordChangedAt` lúc cấp.
 
 Mỗi lần gọi API có token:
 
@@ -98,6 +99,7 @@ Mỗi lần gọi API có token:
 | Mật khẩu yếu, số điện thoại sai dạng | 400 |
 | Số điện thoại đã có tài khoản `ACTIVE` | 409 |
 | Token thiếu, sai, hết hạn | 401 |
+| Token đặt lại hết hạn, đã dùng, hoặc là access token | 401 `RESET_TOKEN_INVALID` |
 | Token của phiên cũ | 401 `SESSION_REPLACED` «Tài khoản đã đăng nhập ở thiết bị khác» |
 | Không có quyền | 403 |
 
@@ -108,7 +110,8 @@ Mỗi lần gọi API có token:
 | `StartSignIn.signIn` | định danh, mật khẩu | `OtpRequired` (nhân viên) hoặc `SignedIn` (hành khách) | `WrongPassword`, `AccountLocked`, `AccountPending`, `AccountDisabled`, `OtpResendTooSoon` | `clearing.application.usecase.StartSignIn` |
 | `CompleteStaffSignIn.verify` | định danh, mã | `AccessToken` | `OtpWrong`, `OtpExpired`, `OtpNotPending` | `clearing.application.usecase.CompleteStaffSignIn` |
 | `RequestPasswordReset.request` | định danh | không | `OtpResendTooSoon` | `clearing.application.usecase.RequestPasswordReset` |
-| `ResetPassword.reset` | định danh, mã, mật khẩu mới | không | `WeakPassword`, lỗi OTP | `clearing.application.usecase.ResetPassword` |
+| `VerifyPasswordReset.verify` | định danh, mã | `ResetToken` | lỗi OTP | `clearing.application.usecase.VerifyPasswordReset` |
+| `ResetPassword.reset` | token đặt lại, mật khẩu mới | không | `WeakPassword`, `ResetTokenInvalid` | `clearing.application.usecase.ResetPassword` |
 | `RegisterPassenger.register` | phương thức, email hoặc số, mật khẩu | hạn của mã | `InvalidEmail`, `InvalidPhoneNumber`, `WeakPassword`, `IdentifierTaken`, `OtpResendTooSoon` | `clearing.application.usecase.RegisterPassenger` |
 | `VerifyPassengerRegistration.verify` | phương thức, địa chỉ, mã | `AccessToken` | lỗi OTP, `IdentifierTaken` | `clearing.application.usecase.VerifyPassengerRegistration` |
 | `SavePassengerProfile.save`, `GetPassengerProfile.get` | tài khoản, họ tên, ngày sinh, giới tính, ngôn ngữ | hồ sơ | `InvalidProfile`, `NotAPassenger`, `ProfileNotFound` | `clearing.application.usecase` |
@@ -125,7 +128,7 @@ Mỗi lần gọi API có token:
 | Domain | `MfaFactor` | Hạn 3 phút, một lần dùng, hủy sau 5 lần sai, chờ 60 giây |
 | Domain | `PasswordPolicy`, `PhoneNumber`, `RoleAssignmentGuard`, `RoleGrant` | Quy tắc mật khẩu, chuẩn hóa số, phạm vi tổ chức, tách nhiệm vụ, khoảng hiệu lực vai trò |
 | Application | Các use case ở bảng trên | Ghép quy tắc với lưu trữ, gửi mã, cấp token |
-| Adapter | `BcryptPasswordHasher`, `HmacOtpHasher`, `NimbusAccessTokenIssuer`, `MailOtpSender`, `Jpa…Store`, `AuthController` | Băm, ký, gửi mail, đọc ghi PostgreSQL, HTTP |
+| Adapter | `BcryptPasswordHasher`, `HmacOtpHasher`, `NimbusAccessTokenIssuer`, `NimbusResetTokenService`, `MailOtpSender`, `Jpa…Store`, `AuthController` | Băm, ký, gửi mail, đọc ghi PostgreSQL, HTTP |
 
 Domain giữ quy tắc. Adapter không tính lại.
 
@@ -135,4 +138,4 @@ Tài liệu OpenAPI 3 sinh từ chú thích trên `AuthController` (springdoc), 
 
 ## Kết đoạn
 
-Thiết kế này được cài ở chương sau bằng các use case `StartSignIn`, `CompleteStaffSignIn`, `RequestPasswordReset`, `ResetPassword`, `RegisterPassenger`, `VerifyPassengerRegistration`, `AuthenticateSession`, `AuthZService` và `SeedStaffAccounts`.
+Thiết kế này được cài ở chương sau bằng các use case `StartSignIn`, `CompleteStaffSignIn`, `RequestPasswordReset`, `VerifyPasswordReset`, `ResetPassword`, `RegisterPassenger`, `VerifyPassengerRegistration`, `AuthenticateSession`, `AuthZService` và `SeedStaffAccounts`.

@@ -133,6 +133,24 @@ Duyệt cùng «approve 2» (20/10/2026).
 Ca giữ từ §12, đổi đầu vào: T59 (thư `[SMS]`/`[EMAIL]`), T51–T53 (Mailpit; T53 chạy tay cả 6 bước với hai phương thức).
 
 
+## Generated cases — quên mật khẩu 3 bước (SPECS §4.11, PLAN §14)
+
+Các ca cũ T7–T10, T17, T28, T33, T72, T83 giữ kết quả mong đợi; chỉ đổi cách gọi sang `verify` (bước 2) rồi `confirm` (bước 3).
+
+Duyệt cùng «approve 2» (20/10/2026).
+
+| Id | Spec section | Kind (function / screen) | Input | Expected | Result |
+|---|---|---|---|---|---|
+| T86 | B42, B44 | function | `request(APPROVER)`; `VerifyPasswordReset.verify(APPROVER, mã đúng)`; rồi `verify` lại cùng mã | Lần 1 trả `resetToken` có `sub` = tài khoản, `purpose = PASSWORD_RESET`; mật khẩu chưa đổi (`signIn` bằng `Password@123` vẫn được). Lần 2: `OtpNotPending` | Đạt |
+| T87 | B42, UP-IAM-13 | function | `request(APPROVER)`; `verify` với `000000` năm lần, rồi mã đúng | `remainingAttempts` 4, 3, 2, 1, 0; mã đúng sau đó `OtpNotPending`; không có token | Đạt |
+| T88 | B43 | function | Tài khoản bị khóa (5 lần sai mật khẩu); `request`, `verify` lấy token; `confirm(token, NewPass@2026)`; `signIn(APPROVER, NewPass@2026)` | Đổi thành công, hết khóa, `FailedLoginCount = 0`, đăng nhập nhận `OtpSent` | Đạt |
+| T89 | B44 | function | Sau T88, `confirm(cùng token, Another@2026)` | `ResetTokenInvalid`; mật khẩu vẫn là `NewPass@2026` | Đạt |
+| T90 | B44, Q-A51 | function | Lấy token lúc `t0`; `confirm` lúc `t0 + 10 phút 1 giây` | `ResetTokenInvalid` | Đạt |
+| T91 | Q-A52 | function | Lấy token; `confirm(token, "Pass@1a")`; rồi `confirm(token, NewPass@2026)` | Lần 1 `WeakPassword`; lần 2 thành công | Đạt |
+| T92 | B44 | function | `confirm(access token đăng nhập của hành khách, NewPass@2026)` | `ResetTokenInvalid` | Đạt |
+| T93 | B42, B43, Q-A52 | function | HTTP: (a) `POST /auth/password-resets/verify` (use case giả trả token); (b) `POST /auth/password-resets/confirm` với `resetToken` mà use case báo `ResetTokenInvalid`; (c) `/confirm` với thân kiểu cũ `{identifier, code, newPassword}`; (d) `GET /auth/me` với `resetToken` thật làm Bearer | (a) 200 có `resetToken`, `expiresAt`; (b) 401 `RESET_TOKEN_INVALID`; (c) 400; (d) 401 | Đạt (a–d, `AuthControllerTest`); chạy thật trên Docker: 202 → 400 `OTP_WRONG` còn 4 → 200 token → `/auth/me` với token 401 → yếu 400 → 204 → dùng lại 401 `RESET_TOKEN_INVALID` |
+
+
 ## Unit behaviors
 
 Designed at step 2 from the spec (`docs/agent/unit-test.md` §3). Encoded and run at step 4.
@@ -179,6 +197,12 @@ Designed at step 2 from the spec (`docs/agent/unit-test.md` §3). Encoded and ru
 | 1 | `.\mvnw.cmd test -Dtest="vn.unipass.clearing.**.*Test,vn.unipass.shared.**.*Test,vn.unipass.SchemaMigrationTest,vn.unipass.Swagger*Test,vn.unipass.DemoEnvExampleTest"` (Postgres + Mailpit của `docker compose`) | 172/174 đạt | Hỏng: `DemoEnvExampleTest.t50_demoKeysDifferFromLocalEnv` (JWT_SECRET, OTP_HASH_SECRET). Nguyên nhân: `.env` trên máy được chép từ `.env.example`, không phải lỗi mã. Chưa sửa kết quả mong đợi; chờ anh quyết |
 | T53 | `docker compose up -d --build server`, script gọi HTTP thật và đọc Mailpit | Đạt | Đăng ký bằng số → thư `[SMS]` → verify 200 có token → hồ sơ 404 rồi lưu 200 (`PHONE_OTP`, số giải mã đúng) → đăng nhập bằng số → liên kết email (thư `[EMAIL]`) → đăng nhập bằng email → đăng ký lại số cũ 409 → nhân viên đăng nhập bằng OTP Mailpit, `/auth/me` = `CLEARING_APPROVER`, org 1 |
 
+## Unit behaviors bổ sung
+
+| Id | Spec section | Given | When | Then (observable) | Oracle | Catches |
+|---|---|---|---|---|---|---|
+| U28 | B44, Q-A51 | TTL 10 phút, `Clock` `t0`, `PasswordChangedAt = t1` | `issue(id, t1)` rồi `read` | `exp − iat = 10 phút`; đọc ra đúng `id` và `t1`; token có `purpose = PASSWORD_RESET` | Q-A51, B44 | TTL viết cứng; thiếu claim mục đích nên token đăng nhập lẫn với token đặt lại |
+
 ## Unit-test run
 
 Filled at step 4 after the generated cases pass.
@@ -202,3 +226,5 @@ Filled at step 4 after the generated cases pass.
 | `PhoneCryptoTest` (U23–U24), `EmailAddressTest` (U25), `PassengerProfileTest` (U26), `VerificationLevelsTest` (U27) | lệnh ở bảng trên | 10/10 đạt | |
 | Toàn bộ lệnh 20/10/2026 | như trên | 172/174 (2 ý T50 phụ thuộc `.env` máy) | |
 | Toàn bộ lệnh sau «T50 chọn b» (20/10/2026) | như trên | 172/172 đạt, `BUILD SUCCESS` | Bỏ 2 test của ý T50 «khác `.env`» |
+| `NimbusResetTokenServiceTest` (U28), `AuthPropertiesTest` (U22 thêm ý `PASSWORD_RESET_TOKEN_TTL_MINUTES`) | như trên | 1/1 và 3/3 đạt | |
+| Toàn bộ lệnh sau quên mật khẩu 3 bước (20/10/2026) | như trên | 187/187 đạt, `BUILD SUCCESS` ở lần chạy đầu | T7–T10, T17, T28, T33, T72, T83 viết lại theo `verify` + `confirm`, kết quả mong đợi giữ nguyên; thêm T86–T93, U28, 2 dòng Swagger cho `/auth/password-resets/verify` |

@@ -32,7 +32,7 @@ class NimbusAccessTokenIssuerTest {
     @Test
     @DisplayName("U21 a 7-minute TTL gives exp − iat = 7 minutes, with sub, roles, org and login_at")
     void u21_ttlComesFromConfiguration() {
-        AuthProperties properties = new AuthProperties(KEY, Duration.ofMinutes(7));
+        AuthProperties properties = new AuthProperties(KEY, Duration.ofMinutes(7), Duration.ofMinutes(10));
         SecretKeySpec key = new SecretKeySpec(properties.jwtKeyBytes(), "HmacSHA256");
         NimbusAccessTokenIssuer issuer = new NimbusAccessTokenIssuer(new NimbusJwtEncoder(new ImmutableSecret<>(key)),
                 properties, Clock.fixed(T0, ZoneOffset.UTC));
