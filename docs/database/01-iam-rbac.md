@@ -87,7 +87,9 @@ erDiagram
 | PasswordChangedAt | timestamptz | NULL | | |
 | MustChangePassword | bool | NN | | |
 
-Ràng buộc: `CK_UserType_Status`. Index: `UX (LoginIdentifier)`.
+Ràng buộc: `CK_tblUserAccount_UserType_Status (Status <> 'PENDING' OR UserType = 'PASSENGER')` — chỉ hành khách tự đăng ký mới ở `PENDING`; nhân viên do seed nên `ACTIVE`, `SYSTEM` là `DISABLED` (UNI-13 P17, migration `V14`). Index: `UX (LoginIdentifier)`.
+
+Khóa tạm 15 phút dùng `LockedUntil`, `Status` vẫn `ACTIVE`; P0 không dùng `LOCKED` (UNI-13 P7).
 
 ### 4.2 `tblStaff` — hồ sơ nhân viên (AC-FULL)
 
@@ -151,7 +153,11 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 
 **P0 [Q23, trả lời 17/10/2026]:** bảng này có code, chỉ dùng cho OTP quên mật khẩu. Yêu cầu quên mật khẩu → sinh mã ngẫu nhiên 6 chữ số, lưu `OtpHash` và `OtpExpiresAt`, `OtpFailedCount` về 0, gửi qua cổng `OtpSender` theo `FactorType`. Nhập đúng trước hạn → đặt mật khẩu mới, xóa `OtpHash` và `OtpExpiresAt` (dùng một lần), mở khóa tài khoản. Sai 5 lần → xóa mã, phải yêu cầu mã mới. P0 có một adapter gửi mail vào hộp thư dev. Email thật hoặc SMS là adapter khác, chọn bằng cấu hình `.env`.
 
-`CK (OtpHash IS NULL OR OtpExpiresAt IS NOT NULL)`.
+`CK (OtpHash IS NULL OR OtpExpiresAt IS NOT NULL)`. `UX (UserAccountId, FactorType)`: một dòng cho mỗi tài khoản và loại yếu tố (UNI-13 P16). `UX_tblMfaFactor_VerifiedDestination (FactorType, Destination) WHERE IsVerified` (migration `V15`, UNI-13 B46): một địa chỉ đã xác minh chỉ thuộc một tài khoản, kể cả khi hai yêu cầu đăng ký hoặc liên kết chạy cùng lúc; dòng chưa xác minh được trùng.
+
+**Bổ sung 19/10/2026 (UNI-13):** ngoài quên mật khẩu, bảng còn dùng cho OTP khi **nhân viên đăng nhập** (mật khẩu đúng → gửi mã về `EMAIL_OTP` → nhập đúng mới cấp token; hành khách đăng nhập không cần OTP) và OTP **đăng ký hành khách**. Hành khách đăng ký có hai dòng: `SMS_OTP` (số điện thoại, chưa dùng vì chưa có adapter SMS) và `EMAIL_OTP` (email, nhận mã). Mã băm bằng HMAC-SHA256 có khóa trong `.env`, đầu vào gồm mục đích (`LOGIN`, `PASSWORD_RESET`, `REGISTER`), `MfaFactorId` và mã, nên mã của mục đích này không dùng được cho mục đích khác. Xin mã mới phải cách mã đang chờ ít nhất 60 giây (tính từ `OtpExpiresAt − 3 phút`, không thêm cột).
+
+**Bổ sung 20/10/2026 (UNI-13 §4.9, §4.10):** hành khách đăng ký bằng **một** phương thức (email hoặc số); `LoginIdentifier` là địa chỉ đó và có một yếu tố cùng loại. Sau khi đăng nhập, hành khách liên kết phương thức còn lại: tạo yếu tố thứ hai, gửi mã mục đích `LINK_CONTACT` tới địa chỉ mới; xác minh xong (`IsVerified = true`) thì đăng nhập được bằng địa chỉ đó (tra `Destination` của yếu tố đã xác minh khi không khớp `LoginIdentifier`). Một email hoặc một số chỉ thuộc một tài khoản: kiểm ở tầng ứng dụng trên `LoginIdentifier`, `Destination` đã xác minh và `tblPassenger` (`Email`, `PhoneHash`); ở DB có `UX_tblUserAccount_LoginIdentifier` và `UX_tblMfaFactor_VerifiedDestination` chặn khi hai yêu cầu chạy cùng lúc. Mỗi tài khoản tối đa một `EMAIL_OTP` và một `SMS_OTP` (đã có `UX (UserAccountId, FactorType)`).
 
 **Bắt buộc MFA** cho các quyền `IsSensitive = true` (duyệt bù trừ, khóa kỳ, thay đổi giá).
 
@@ -278,5 +284,9 @@ Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE Vali
 `org` = chỉ dữ liệu của tổ chức mình (`DataScope = OWN_ORGANIZATION`).
 
 `USER_ROLE:ASSIGN` thuộc `SYS_ADMIN` **[Q22]**: người gán vai trò, ghi vào `tblUserRole.GrantedBy`. P0 seed đủ 10 vai trò ở bảng trên.
+
+Bổ sung 19/10/2026 (UNI-13 P6), seed trong migration `V14`: `SYS_ADMIN` chỉ có `USER_ROLE:ASSIGN`. `FINANCE_VIEWER` có `SUBSIDY:READ` (quyền mới, xem trợ giá) và `SETTLEMENT:READ`. `IsSensitive = true` cho `SETTLEMENT:APPROVE`, `FAREPOLICY:MANAGE`, `USER_ROLE:ASSIGN`. `ResourceCode`, `ActionCode` tách từ `PermissionCode` theo dấu `:`. Tổng 15 quyền, 28 dòng `tblRolePermission`.
+
+**Một phiên mỗi tài khoản (UNI-13 Q-A20, P19):** lúc cấp token ghi `LastLoginAt` và đưa cùng giá trị vào claim `login_at`. Mỗi request so hai giá trị; khác nhau (đã đăng nhập ở thiết bị khác) thì từ chối `SESSION_REPLACED`. Không thêm cột. Quyền đọc từ DB mỗi request, không cache (UNI-13 P20).
 
 **Khóa và phiên [Q20, Q21, trả lời 17/10/2026]:** sai mật khẩu 5 lần liên tiếp → `LockedUntil` = now + 15 phút, hết giờ tự mở. Đặt lại mật khẩu bằng OTP cũng mở khóa. P0 chỉ có access token, sống 15 phút **[Q24]**, giá trị đọc từ `.env`. Khóa tài khoản theo QĐ 3680 Điều 12.8.đ ([can-cu-qd-3680.md](can-cu-qd-3680.md)). Đăng xuất hoặc hết hạn thì đăng nhập lại. Đăng xuất không thu hồi token ở máy chủ **[Q25]**. `tblRefreshToken` vẫn để trên giấy. Quên mật khẩu: sinh 6 chữ số, gửi về phương thức xác thực đã đăng ký, lưu bản băm trên `tblMfaFactor` (§4.5), hạn 3 phút, sai 5 lần thì hủy **[Q23]**.
