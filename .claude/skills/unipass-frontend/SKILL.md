@@ -1,6 +1,6 @@
 ---
 name: unipass-frontend
-description: Next.js App Router, Ant Design, Tailwind CSS, Zustand, and i18n (en/id/vi) conventions for the UniPass frontend/ app with strict TypeScript (no any). Use when coding or reviewing screens under frontend/, adding Ant Design, Zustand, or translations, or when a plan names the web UI stack.
+description: Next.js App Router, Ant Design, Tailwind CSS, Zustand, and i18n (vi/en, default vi) conventions for the UniPass frontend/ app with strict TypeScript (no any). Use when coding or reviewing screens under frontend/, adding Ant Design, Zustand, or translations, or when a plan names the web UI stack.
 ---
 
 # UniPass frontend
@@ -12,7 +12,7 @@ Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-
 1. Put routes under `frontend/src/app` (App Router only).
 2. Ant Design for interactive controls; Tailwind for layout; Zustand only for client state in `src/stores/`.
 3. Keep TypeScript strict: no `any`, typed props, typed store state, typed API DTOs.
-4. User-visible strings: `useTranslation()` + `t('namespace.key', { fallback: 'English text' })`; add the key to `en.json`, `vi.json`, and `id.json`.
+4. User-visible strings: `useTranslation()` + `t('namespace.key', { fallback: 'Văn bản tiếng Việt' })`; add the key to `vi.json` (default) and `en.json`.
 5. Display API integers only — never compute fare, hold, release, or DTi in the browser.
 6. Do not add npm packages until `PLAN.md` lists them and step 2 is approved. Stack names already approved for this app: `antd`, `@ant-design/nextjs-registry`, `@ant-design/cssinjs`, `zustand`, `tailwindcss`.
 
@@ -22,7 +22,7 @@ Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-
 - [ ] One root `AntdRegistry` + `StyleProvider layer` + `ConfigProvider`
 - [ ] `@layer theme, base, antd, components, utilities` before Tailwind import
 - [ ] Zustand uses `create<State>()((set) => ...)` and selector hooks
-- [ ] Touched user-visible strings use `t(..., { fallback })` and exist in all three dictionaries
+- [ ] Touched user-visible strings use `t(..., { fallback })` and exist in both dictionaries (`vi.json`, `en.json`)
 - [ ] `node .cursor/skills/unipass-frontend/scripts/check-i18n.mjs` passes after dictionary edits
 - [ ] Money shown as integer VND from the API
 - [ ] Screen uses the shared shell and design tokens; `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` passes

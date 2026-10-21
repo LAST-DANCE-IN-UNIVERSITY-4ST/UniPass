@@ -1,0 +1,20 @@
+{
+  "common": {
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "delete": "Xóa",
+    "edit": "Chỉnh sửa",
+    "search": "Tìm kiếm",
+    "loading": "Đang tải...",
+    "success": "Thành công",
+    "error": "Có lỗi xảy ra"
+  },
+  "nav": {
+    "home": "Trang chủ",
+    "wallet": "Ví điện tử",
+    "ticket": "Vé tháng",
+    "history": "Lịch sử chuyến đi",
+    "routes": "Tuyến xe",
+    "clearing": "Đối soát doanh thu"
+  }
+}

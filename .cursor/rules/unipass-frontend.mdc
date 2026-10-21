@@ -23,7 +23,7 @@ frontend/
     lib/                 # fetch clients, formatters, i18n (no fare math)
       i18n/
         i18nContext.tsx
-        dictionaries/{en,vi,id}.json
+        dictionaries/{vi,en}.json
   e2e/
 ```
 

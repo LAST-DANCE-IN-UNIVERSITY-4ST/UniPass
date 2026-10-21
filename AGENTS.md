@@ -188,11 +188,11 @@ Show the plan and the cases. Stop until `approve 2`.
 
 ### Step 3 — Implement
 
-Follow `unipass-clean-code` and the one framework skill named in the plan.
+Follow `unipass-clean-code` and the one framework skill named in the plan. All work is executed inline in the main session without dividing into sub-agents.
 
-Edit only the production files the plan lists. Do not add the test files. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`. Do not add a P0-excluded table. Do not change a locked formula.
+Edit only the production files the plan lists. Do not add the test files. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`. Do not add a P0-excluded table. Do not change a locked formula. **Do not generate docs at Step 3**.
 
-When the diff is done, write the three `docs/overview/` pages (`unipass-overview-docs`). Test cells stay `Chưa chạy`. Run `unipass-review`, fill section 6, and show that review. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`. Ask whether the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
+When the diff is done, run `unipass-review`, fill section 6, and show that review. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`. Ask whether the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
 
 ### Step 4 — Verify
 
@@ -202,7 +202,8 @@ When the diff is done, write the three `docs/overview/` pages (`unipass-overview
 2. On failure, fix production code inside the plan and run again. Do not edit the expected value or the spec to force a pass.
 3. When those cases pass, add the unit-test file, one test per `TEST.md` Unit behaviors row, following `unipass-unit-test`. Domain unit tests boot no server. Run it and fill the unit-test table.
 4. Report both runs.
-5. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
+5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate function docs under `docs/overview/` and update thesis reports under `docs/report/`.
+6. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
 
 Stop until `approve 4`. Do not `git add`.
 
@@ -210,9 +211,7 @@ Stop until `approve 4`. Do not `git add`.
 
 Both runs must be pass, and `approve 4` must be recorded.
 
-`git add` only paths in `PLAN.md`, the test files added at step 4, the `docs/overview/` files named in `PLAN.md`, and `.vibe/<jira-key>/DELIVERY.md`. Do not stage `.env`, credentials, `.cursor/agent-gate.json`, or another task's files.
-
-Do not `git commit`, `git push`, or deploy.
+Do not `git commit`, `git push`, or deploy. The user performs staging (`git add`), commit, and push themselves.
 
 Give the human one line:
 
@@ -222,9 +221,15 @@ Give the human one line:
 
 Example: `UP-12: hold the bus fare until the end of the route`
 
-`DELIVERY.md` contains: what landed, that commit message, the human steps (review the staged files, commit with that message, deploy), the run commands from the plan, environment variable names with no secret values, and the step 4 results.
+`DELIVERY.md` contains:
+1. Task summary (what landed in detail).
+2. Exact list of files to stage (`git add`).
+3. Commit message (`<jira-key>: <what the code does>`).
+4. Deployment and run instructions.
+5. Environment variable names with no secret values.
+6. The step 4 test results.
 
-Stop until `approve 5`. Then set the session status to `done`.
+Stop until `approve 5`. After `approve 5`, set the session status to `done`, and clear `.cursor/agent-gate.json` (reset to empty).
 
 ## Sources and new tools
 
@@ -352,7 +357,7 @@ The human commits. The agent proposes the message and stages the task files afte
 | Clean code | `.cursor/rules/unipass-clean-code.mdc` | Those languages except SQL |
 | Next.js tests | `.cursor/rules/unipass-nextjs.mdc` | `ts`, `tsx` |
 | Frontend stack | `.cursor/rules/unipass-frontend.mdc` + skill `unipass-frontend` | `frontend/**` |
-| Frontend i18n | `.cursor/rules/unipass-frontend-i18n.mdc` (`en` / `id` / `vi`) | Always |
+| Frontend i18n | `.cursor/rules/unipass-frontend-i18n.mdc` (`vi` / `en`, default `vi`) | Always |
 | Frontend layout and color | skill `unipass-design-system` + `check-design-tokens.mjs` | Every screen under `frontend/**` |
 | FastAPI | `.cursor/rules/unipass-fastapi.mdc` | `py` |
 | Spring Boot | `.cursor/rules/unipass-spring-boot.mdc` | `java`, `kt` |

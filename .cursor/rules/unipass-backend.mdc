@@ -1,72 +1,53 @@
 ---
-description: Backend convention for UniPass Java. One purpose comment per function, no secrets in source, integer money, no null amounts, classified errors. Ask the reviewer before a clearing formula.
+description: Backend convention for UniPass Java API. Layered architecture, HTTP response codes, centralized ResponseMessage, service logging with Flyway, env-based configs, and inline execution.
 globs: "server/**/*.{java,sql}"
 alwaysApply: false
 ---
 
-# Backend convention
+# Backend Convention
 
-Apply this inside the files `PLAN.md` names. Do not refactor neighboring code in the same edit.
+Apply this inside the files `PLAN.md` names. Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 
-## One comment per function
+## Architecture & Code Structure
 
-Every function has one comment directly above it. The comment states the business action and cites the spec section or the `docs/database/` path. It does not restate the statements in the body.
+Follow the enterprise layered architecture:
+`vn.unipass`: `controller` -> `service` / `service.impl` -> `repository` -> `entity`.
+Data transfer via `dto.request` and `dto.response` with `ApiResponse<T>`, mapped by MapStruct in `mapper/`.
 
-```java
-/** Holds the bus fare through the end of the route. Source: docs/database/05-account-wallet.md §4.5. */
-public MoneyVnd holdFareUntilEndOfRoute(...) { ... }
-```
+## One purpose comment per function
 
-A trigger function uses the same shape in a SQL comment above `create function`.
+Every function has one comment directly above it stating the business action and citing the spec section or the `docs/database/` path.
 
-## Secrets
+## Secrets & Config (No Hardcoding)
 
-Do not write a password, token, API key, or connection string into `server/`, a migration, a test, or a log line. Read it from the environment. An empty secret fails startup. A migration must not contain a role password.
+Do not write a password, token, API key, secret string, or expiration default into `server/`, a migration, a test, or a log line. Read all configuration from environment variables (`.env`).
+In `application.properties` and Java `@Value`, inject variables directly as `${VAR_NAME}` without hardcoded fallbacks.
 
-## Money
+## Standard HTTP Responses & ResponseMessage Enum
 
-- Store and return VND as `long` or `MoneyVnd`. Distance is `int` metres. A float input fails. It is not rounded.
-- Do not round an intermediate amount. The only rounding a task may implement is a step the reviewer has confirmed in an Answer cell, or a step already locked in `docs/database/`.
-- Electronic fare does not round to the next 1,000 VND. Cash rounding exists only where `docs/database/README.md` §8 Q6 locks it.
-- A split uses integer arithmetic. When the confirmed rule is largest remainder, follow the four steps under `tblPassAllocationLine` in `docs/database/08-revenue-clearing.md`: floor each share, then give one đồng to each of the largest fractional parts, tie-break by `RouteId`. The line totals equal the ticket price.
-- Do not recompute a locked total into a new expected value. Cite 8,595; 18,625; 4,000; or 216,585 + 83,415 = 300,000.
+- All API responses are wrapped in `ApiResponse<T>`.
+- The `code` field is strictly a standard HTTP status code integer (`200`, `400`, `401`, `403`, `404`, `409`, `422`, `500`).
+- The `message` field is managed through `vn.unipass.constant.ResponseMessage` enum entries.
+- Exception handling via `GlobalExceptionHandler` converts `AppException(ErrorCode)` into uniform `ApiResponse<Object>` with matching HTTP status code.
 
-## Null
+## Service Method Logging & Flyway Management
 
-- Do not return `null` for an amount, a required entity, or a failed calculation.
-- A missing optional link is `Optional` or the domain error the spec names.
-- A required JSON money field is a number. It is never JSON `null`.
-- No row for a required lookup is not-found. An empty collection is an empty list, not `null`.
+- Every service method must log its entry parameters and exit results using `@Slf4j`.
+- Audit and system operation logs are persisted to `tblSystemLog` managed via Spring Boot Flyway migrations (`V14__system_log.sql`).
+- Call `SystemLogService.log(serviceName, methodName, logLevel, message)` to record system audit entries.
 
-## Database
+## Money & Formulas
 
-- Load a collection in the query that needs it (`JOIN FETCH` or `@EntityGraph`). Do not query inside a loop over the parent rows.
-- A foreign key added in a migration has an index. PostgreSQL does not create that index.
-- Money columns are `bigint`. A use case writes the ledger row and the idempotency key in one transaction.
+- Store and return VND as `long`. Distance is `int` metres. A float input fails. It is not rounded.
+- Do not round an intermediate amount. The only rounding a task may implement is locked in `docs/database/`.
+- Single ride fare: Bus 3,000 + 450 VND/km; Metro 8,000 + 850 VND/km.
 
-## Errors
+## Database & Persistence
 
-The domain throws a typed domain error. It does not throw `Exception` or `RuntimeException`, and it does not return `null` or a bare status code. The adapter in `vn.unipass.config` maps the type to `ProblemDetail`. The body has no stack trace, SQL text, or secret.
+- JPA entities in `entity/` use Lombok annotations and map directly to PostgreSQL tables.
+- Flyway manages all migrations under `server/src/main/resources/db/migration/`.
+- Money columns are `bigint`.
 
-| Failure | HTTP |
-|---|---|
-| Input shape or a float amount | 400 |
-| Missing credentials | 401 |
-| Authenticated but not allowed | 403 |
-| Required row missing | 404 |
-| Duplicate, idempotency clash, or unique violation | 409 |
-| Fare, entitlement, hold, or maker-cannot-approve rule | 422 |
-| Anything else | 500 |
+## Documentation Timing
 
-## Clearing formulas
-
-Before coding a formula that splits, nets, deducts, or distributes money, ask the reviewer. Leave the Answer cell in `SPECS.md` empty until they write it. Do not choose a rounding step yourself.
-
-## References
-
-| Item | Source |
-|---|---|
-| Skill | `.cursor/skills/unipass-backend/SKILL.md` |
-| Money types | `docs/database/README.md` §3 |
-| DTi remainder | `docs/database/08-revenue-clearing.md` |
-| Problem Details | https://www.rfc-editor.org/rfc/rfc9457.html |
+- Documentation (`docs/overview/`, `docs/report/`) is strictly generated **ONLY AFTER** code implementation and test verification pass (Step 4 Verify). Do not generate docs during Step 3.

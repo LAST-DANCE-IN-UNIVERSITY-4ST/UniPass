@@ -1,25 +1,28 @@
 ---
 name: unipass-implement
-description: Step 3 of a UniPass Jira task. Read docs/overview, implement only the approved plan, then write that function's thesis pages and a spec review. Use after approve 2. Do not run tests. After the diff, ask the human to read the code against the spec.
+description: Step 3 of a UniPass Jira task. Implement only the approved production code from the plan. Inline execution only (no sub-agents). Do not run tests and do not generate docs yet. After the diff, perform static review and ask the human to read the code against the spec.
 ---
 
 # Implement
 
 Follow step 3 in `docs/agent/orchestrator.md`. Also follow `unipass-clean-code` and the framework skill named in `PLAN.md`.
+Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 
-1. Read `docs/overview/` for this function (`unipass-overview-docs`) before editing. Then edit only the functions and files `PLAN.md` lists, excluding the test files reserved for step 4.
-2. Keep the formula in the domain circle. Adapters translate.
-3. Do not add a table outside P0. Do not change a locked number or formula.
-4. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`.
-5. Write this function's three `docs/overview/` pages with `unipass-overview-docs`. Test cells stay `Chưa chạy`.
-6. Run `unipass-review`. Fill section 6 of `SPECS.md`. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`.
-7. Summarize the diff. For each file, name the spec section the human should read it against. Show the review.
-8. Ask whether the code matches the spec, and ask permission to run tests.
-9. Stop until `approve 3` or `đồng ý bước 3`.
+1. Read existing `docs/overview/` for this function (`unipass-overview-docs`) before editing if available. Then edit only the production functions and files `PLAN.md` lists, excluding test files reserved for step 4.
+2. Follow enterprise layered architecture: `controller` -> `service` / `service.impl` -> `repository` -> `entity`. Use `ApiResponse<T>` with HTTP status codes and `ResponseMessage` enum.
+3. Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway. Read all configurations from `.env` without hardcoding.
+4. Do not add a table outside P0. Do not change a locked number or formula.
+5. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`.
+6. **Do not generate docs at Step 3**. Documentation will be generated only after code and tests pass at Step 4.
+7. Run `unipass-review`. Fill section 6 of `SPECS.md`. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`.
+8. Summarize the diff. For each file, name the spec section the human should read it against. Show the review.
+9. Ask whether the code matches the spec, and ask permission to run tests.
+10. Stop until `approve 3` or `đồng ý bước 3`.
 
 ## References
 
 | Item | Source |
 |---|---|
-| Dependency Rule | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html |
+| Layered Architecture & Boot 3.4 | `.cursor/rules/unipass-spring-boot.mdc` |
+| Backend Conventions | `.cursor/rules/unipass-backend.mdc` |
 | Process | `docs/agent/orchestrator.md` |

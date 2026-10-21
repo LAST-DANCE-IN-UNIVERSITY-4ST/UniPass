@@ -1,47 +1,59 @@
 ---
 name: unipass-spring-boot
 description: >
-  Spring Boot 3.4 layout and conventions for the UniPass Java API: hexagonal modules,
-  web DTO and mapper, JPA entities, transactions, idempotency, ProblemDetail, and JUnit slices.
-  Use when a plan names Spring Boot, or when editing controllers, DTOs, mappers, entities,
-  configuration, or transactions under server/. Domain tests do not start Spring.
+  Spring Boot 3.4 conventions for the UniPass Java API: Layered architecture (Controller, Service/Impl, Repository, Entity, DTO, Mapper, Lombok, MapStruct),
+  HTTP response codes, centralized ResponseMessage enum, service logging with Flyway, env-based configs, and inline execution.
 ---
 
-# Spring Boot
+# Spring Boot Conventions
 
-Read `.cursor/rules/unipass-spring-boot.mdc` and follow it. The rule is the contract. This skill only says what was taken from the Boot 3 skill pack, and what was left out.
+Read `.cursor/rules/unipass-spring-boot.mdc` and follow it. The rule is the contract.
+Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 
-`server/` holds the Java API. Base package `vn.unipass` and Boot 3.4 are already named in `docs/specs/architecture/02-cong-nghe-va-demo.md`. Cite that file. Do not open a Boot 4 tree.
+`server/` holds the Java API. Base package `vn.unipass`, Spring Boot 3.4, Java 21, Maven Wrapper.
 
-The application already depends on the starters in `server/pom.xml`: web, data-jpa, validation, actuator, Flyway, and the PostgreSQL driver. Do not add another starter until `PLAN.md` lists it and step 2 is approved.
+## Architecture & Code Structure
 
-Money, null, secrets, and errors follow skill `unipass-backend`.
+Follow enterprise layered architecture:
+```text
+server/src/main/java/vn/unipass/
+  config/                          # SecurityConfig, OpenApiConfig, ApplicationInitConfig
+  constant/                        # FareConstants, PredefinedRole, ResponseMessage (enum)
+  controller/                      # REST Controllers returning ApiResponse<T>
+  database/                        # Database setup & Flyway migrations
+  dto/                             # Request and Response DTOs
+  entity/                          # JPA Entities with Lombok
+  enums/                           # Domain enums
+  exception/                       # AppException, ErrorCode (HTTP status codes), GlobalExceptionHandler
+  mapper/                          # MapStruct mappers
+  repository/                      # Spring Data JPA repositories
+  security/                        # JwtService, CustomJwtDecoder, SecurityFilter
+  service/                         # Service interfaces
+    impl/                          # Service implementations with @Slf4j and tblSystemLog tracking
+  util/                            # Utilities (MoneyUtils, SecurityContextService)
+```
 
-## Taken from `spring-boot-skills` (Boot 3 only)
+## Adopted Architectural Conventions
 
-| Skill | What UniPass keeps |
+| Component | Standard |
 |---|---|
-| hexagonal-architecture | Domain has no Spring or JPA. Use cases live in `application/usecase`. Outbound ports live in `application/port`. Module ports live in `api/`. Adapters are `adapter/web` and `adapter/persistence`. |
-| rest-api-conventions | Controller, request record, response record, status codes, kebab-case paths. |
-| problem-details-rfc9457 | One `ProblemDetail` mapping in `vn.unipass.config`. Domain errors carry no HTTP status. |
-| spring-data-jpa | Entity, repository, and mapper stay in the persistence adapter. Enum `STRING`. Fetch a collection in the query that needs it. |
-| transactional-patterns | `@Transactional` on the use case. `readOnly = true` for reads. |
-| idempotency-patterns | Same-database claim and business write, uniqueness in PostgreSQL, replay the stored result. The table is `tblIdempotencyKey`. |
-| configuration-properties | Typed records for a group of settings. No secret defaults. |
-| testing-pyramid | Plain JUnit for domain, `@WebMvcTest` plus `@MockitoBean` for controllers, `@DataJpaTest` only with a repository in the plan. |
-
-## Left out
-
-Boot 4 skills. Layered Controller–Service–Repository as the primary cut. A success `ApiResponse` envelope. A use-case interface for every action. Lombok. MapStruct. UUID as the only identifier. `/api/v1` unless the spec says so. Liquibase, Testcontainers, JWT, OAuth, refresh tokens, WebFlux, Redis, Kafka, batch jobs, Modulith, multi-tenancy, OpenAPI code generation, HATEOAS, and Spring AI. Flyway is already chosen: the API applies `server/src/main/resources/db/migration` on startup. Login stays identifier plus password hash until `docs/specs/kien/srs-01-dang-nhap.md` says otherwise.
-
-The source pack is not in this repo. Do not copy a template from it into `server/` over this rule.
+| Architecture | Layered Controller -> Service / ServiceImpl -> Repository -> Entity |
+| Response Envelope | `ApiResponse<T>` with HTTP status code (`code`: 200, 400, 401, 403, 404, 409, 422, 500) |
+| Response Message | Centralized `ResponseMessage` enum (e.g. `LOGIN_SUCCESS`, `FARE_QUOTE_SUCCESS`) |
+| Exceptions | `AppException(ErrorCode)` mapped by `GlobalExceptionHandler` to uniform `ApiResponse<Object>` |
+| Service Logging | Every service method logs via `@Slf4j` and records audit events to `tblSystemLog` managed via Flyway |
+| Configuration | Strictly from environment variables (`.env`). No hardcoded secrets or fallbacks |
+| Object Mapping | MapStruct (`@Mapper(componentModel = "spring")`) |
+| Boilerplate | Lombok (`@Getter`, `@Setter`, `@Builder`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@FieldDefaults`) |
+| Security | Spring Security 6, Nimbus JOSE JWT (`MACSigner`, `MACVerifier`, `NimbusJwtDecoder`) |
+| Database | PostgreSQL, Spring Data JPA, Flyway migrations under `server/src/main/resources/db/migration/` |
+| Execution | Inline execution within main session (no subagents) |
+| Documentation | Generated strictly AFTER code and tests pass in Step 4 Verify |
 
 ## References
 
 | Item | Source |
 |---|---|
 | Rule | `.cursor/rules/unipass-spring-boot.mdc` |
-| Pack | https://github.com/rrezartprebreza/spring-boot-skills |
+| Backend Rule | `.cursor/rules/unipass-backend.mdc` |
 | Testing | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html |
-| Dockerfile | https://docs.spring.io/spring-boot/3.4/reference/packaging/container-images/dockerfiles.html |
-| Web slice | https://spring.io/guides/gs/testing-web |

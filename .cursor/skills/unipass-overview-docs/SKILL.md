@@ -52,13 +52,13 @@ Set trạng thái dán to `Sẵn sàng dán` only when `unipass-review` conclude
 
 ## Paste map
 
-| Đồ án | File |
-|---|---|
-| Mở đầu | `docs/report/01-mo-dau.md` (skill `unipass-gen-docs`, not this one) |
-| Chương 1. Cơ sở của chức năng | `docs/overview/chuong-1-co-so/` |
-| Chương 2. Phân tích và thiết kế | `docs/overview/chuong-2-phan-tich-thiet-ke/` |
-| Chương 3. Cài đặt và kiểm thử | `docs/overview/chuong-3-cai-dat-kiem-thu/` |
-| Kết luận | `docs/report/06-ket-luan.md` |
+| Đồ án | File | Mục lục tương ứng theo template.md |
+|---|---|---|
+| Mở đầu | `docs/report/01-mo-dau.md` | Bối cảnh, mục tiêu ABT, phạm vi 3 module |
+| Chương 1. Bài toán và công nghệ | `docs/overview/chuong-1-co-so/` | 1.1 Khảo sát, 1.2 Mô tả bài toán, 1.3 Tính cấp thiết, 1.4 Công nghệ Server/Web/DB |
+| Chương 2. Phân tích và thiết kế | `docs/overview/chuong-2-phan-tich-thiet-ke/` | 2.1 Yêu cầu chức năng, 2.2 Nghiệp vụ/Hệ thống, 2.3 Phân tích tĩnh/động, 2.4 Lớp thiết kế & CSDL |
+| Chương 3. Cài đặt và thử nghiệm | `docs/overview/chuong-3-cai-dat-kiem-thu/` | 3.1 Kiến trúc, 3.2 Cài đặt Server API, 3.3 Cài đặt Client UI, 3.4 Test cases, 3.5 Giao diện kết quả |
+| Kết luận | `docs/report/06-ket-luan.md` | Kết quả, hạn chế, hướng phát triển |
 
 The three-chapter split is the paste target for a system that was built. Each file opens with what the reader will see and closes with one `Kết đoạn` sentence.
 
