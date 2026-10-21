@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Verifies en / vi / id dictionaries share the same key tree.
+ * Verifies vi / en dictionaries share the same key tree (default: vi).
  * Usage (from repo root):
  *   node .cursor/skills/unipass-frontend/scripts/check-i18n.mjs
  */
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url"
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const root = resolve(__dirname, "../../../../")
 const dictDir = join(root, "frontend/src/lib/i18n/dictionaries")
-const locales = ["en", "vi", "id"]
+const locales = ["vi", "en"]
 
 function flatten(obj, prefix = "", out = new Map()) {
   if (obj === null || typeof obj !== "object" || Array.isArray(obj)) {

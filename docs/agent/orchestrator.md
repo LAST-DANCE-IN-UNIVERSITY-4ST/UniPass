@@ -276,9 +276,7 @@ Stop until `approve 4`.
 
 ## Step 5 — Deliver
 
-Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and `.vibe/<jira-key>/DELIVERY.md`). Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
-
-Do not commit. Do not push. Do not deploy.
+Do not `git commit`, `git push`, or deploy. The user performs staging (`git add`), commit, and push themselves.
 
 Commit message, one line, given to the human:
 
@@ -295,15 +293,17 @@ Example: `UP-12: hold the bus fare until the end of the route`
 
 ## What landed
 
+## Files to add
+
 ## Commit message
 
 `<jira-key>: <what the code does>`
 
 ## Human does this
 
-1. Review the staged files.
+1. Review and stage the files with `git add`.
 2. Commit with the message above.
-3. Deploy using the steps below.
+3. Push and deploy using the steps below.
 
 ## Run
 
@@ -318,4 +318,4 @@ Environment variable names only. No secret values.
 Paste the step 4 results.
 ```
 
-Ask the user to commit and deploy. Stop until `approve 5`. After that phrase, set status to `done`.
+Ask the user to review, commit, and deploy. Stop until `approve 5`. After that phrase, set status to `done`, and clear `.cursor/agent-gate.json` (reset to empty).

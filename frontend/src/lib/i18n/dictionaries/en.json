@@ -1,0 +1,20 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search",
+    "loading": "Loading...",
+    "success": "Success",
+    "error": "An error occurred"
+  },
+  "nav": {
+    "home": "Home",
+    "wallet": "Wallet",
+    "ticket": "Period Ticket",
+    "history": "Ride History",
+    "routes": "Routes",
+    "clearing": "Clearing"
+  }
+}
