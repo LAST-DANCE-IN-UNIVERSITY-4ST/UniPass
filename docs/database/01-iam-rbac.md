@@ -30,8 +30,8 @@ erDiagram
 
   tblUserAccount {
     uuid UserAccountId PK
-    varchar UserType "UK (UserType, LoginIdentifier)"
-    varchar LoginIdentifier
+    varchar UserType
+    varchar LoginIdentifier UK
   }
   tblUserSession {
     char PRIMARY_ID PK
@@ -103,7 +103,7 @@ erDiagram
 |---|---|---|---|---|
 | UserAccountId | uuid | NN | PK | UUIDv7 |
 | UserType | varchar(10) | NN | | `STAFF`, `PASSENGER`, `SERVICE` |
-| LoginIdentifier | citext | NN | UX (với UserType) | Email đã bỏ khoảng trắng hai đầu, so sánh không phân biệt hoa thường, với cả `STAFF` và `PASSENGER` **[Q38, Q29]**. Là *định danh đăng nhập*, không phải khóa; có thể đổi |
+| LoginIdentifier | citext | NN | UX | Email đã bỏ khoảng trắng hai đầu, so sánh không phân biệt hoa thường, với cả `STAFF` và `PASSENGER` **[Q38, Q29]**. Duy nhất trên toàn hệ thống: một email chỉ thuộc một tài khoản **[Q80]**. Là *định danh đăng nhập*, không phải khóa; có thể đổi |
 | PasswordHash | varchar(255) | NULL | | BCrypt (đổi từ Argon2id ngày 17/10/2026, **[Q32]**). NULL với tài khoản không đăng nhập bằng mật khẩu (`SYSTEM`) |
 | Status | varchar(15) | NN | | `PENDING`, `ACTIVE`, `LOCKED`, `DISABLED` |
 | FailedLoginCount | smallint | NN | | Khóa tạm khi vượt ngưỡng |
@@ -112,7 +112,9 @@ erDiagram
 | PasswordChangedAt | timestamptz | NULL | | |
 | MustChangePassword | bool | NN | | True khi admin vừa tạo nhân viên với mật khẩu tạm **[Q38]** |
 
-Ràng buộc: `CK_UserType_Status`. Index: `UX (UserType, LoginIdentifier)` **[Q42]**: một email có thể vừa là tài khoản nhân viên vừa là tài khoản hành khách, và hai loại đăng nhập ở hai endpoint riêng.
+Ràng buộc: `CK_UserType_Status`. Index: `UX (LoginIdentifier)` trên toàn bảng **[Q80, 23/10/2026]**, giữ như migration V02. Bản 22/10 (Q42) cho một email vừa là nhân viên vừa là hành khách; Q80 bỏ điều đó vì nhân viên và hành khách đăng nhập chung một endpoint, hệ thống nhận loại tài khoản từ email. Hệ quả:
+- Không đăng ký tài khoản hành khách bằng email đã có tài khoản nhân viên.
+- Không tạo nhân viên bằng email đã có tài khoản hành khách.
 
 Vòng đời tài khoản `PASSENGER` **[Q41, Q42]**:
 - Đăng ký tạo tài khoản `PENDING`.
@@ -167,7 +169,7 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 | LAST_ACCESS_TIME | bigint | NN | | |
 | MAX_INACTIVE_INTERVAL | int | NN | | Giây. Nhân viên: 1800 (30 phút) **[Q40]** |
 | EXPIRY_TIME | bigint | NN | IX | Thư viện dọn phiên hết hạn theo cột này |
-| PRINCIPAL_NAME | varchar(100) | NULL | IX | `UserAccountId` dạng chuỗi. Không dùng email vì email chỉ duy nhất trong từng `UserType` (§4.1) |
+| PRINCIPAL_NAME | varchar(100) | NULL | IX | `UserAccountId` dạng chuỗi. Không dùng email vì email đổi được, còn `UserAccountId` thì không (§4.1) |
 
 `tblUserSession_ATTRIBUTES` (cột do thư viện cố định):
 

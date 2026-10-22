@@ -39,6 +39,7 @@ Người dùng yêu cầu ngày 22/10/2026: "Jira task là UNI-11: hãy cập nh
 | 2026-10-23T00:45:00+07:00 | 5 | done | Người dùng: "Đồng ý tôi đã commit". Bỏ qua bước 2–4 vì task chỉ có docs. Commit `4c9c780` do người dùng tạo. Viết DELIVERY.md, xóa trạng thái gate |
 | 2026-10-23T09:00:00+07:00 | 1 | reopened (docs) | Người dùng hỏi về Spring Session rồi chọn "Dùng thư viện" (Q60). Sửa srs-01 v0.4, 01 §4.4, P0 42 bảng, orchestrator duyệt `spring-session-jdbc`. Nguồn: Spring Session 3.4 reference (jdbc, api, spring-security) |
 | 2026-10-23T09:00:00+07:00 | 5 | done | Chỉ docs. Chờ người dùng commit lần hai |
+| 2026-10-23 | 1 | reopened (docs) | Q80: một endpoint đăng nhập chung, email duy nhất toàn hệ thống (`UX (LoginIdentifier)`). Sửa srs-01 v0.5 (UP-IAM-13, 14, 18, 21, 26, ca kiểm tra), 01 §4.1, §4.4, README. Không sửa code và hồ sơ UNI-13 |
 | 2026-10-22T23:40:00+07:00 | 1 | awaiting approval | Còn trống Q44, Q46–Q53 trong SPECS.md §4. Skill `unipass-spring-boot` (`.claude` và `.cursor`) và rule `.cursor/rules/unipass-spring-boot.mdc` vẫn ghi JWT, chưa sửa vì nằm ngoài docs/specs/database |
 
 ## Source search
