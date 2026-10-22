@@ -29,11 +29,11 @@ Bản Quy định kèm theo có 4 chương, 20 điều.
 | 10.2–10.3 | Dữ liệu quan trọng lưu tối thiểu hai địa điểm cách biệt, sao lưu tối thiểu một tuần một lần | Ngoài phạm vi code, nêu trong báo cáo |
 | 12.1.c | Hệ thống AFC tối thiểu đáp ứng an toàn hệ thống thông tin **cấp độ 3** theo TCVN 11930:2017 | Báo cáo phần an toàn |
 | 12.4 | Kiểm soát truy cập: các lớp người dùng có quyền khác nhau trên tài nguyên. Phân quyền theo TCVN ISO/IEC 27002:2020 | RBAC (srs-01 UP-IAM-04, 05) |
-| 12.8.a | Có phương án quản lý tài khoản đặc quyền | `SYS_ADMIN` (srs-01 UP-IAM-15) |
+| 12.8.a | Có phương án quản lý tài khoản đặc quyền | `SYS_ADMIN` toàn hệ thống và `ORG_ADMIN` theo tổ chức, không kiêm vai trò duyệt tiền (srs-01 UP-IAM-15, 19, 20) |
 | 12.8.c | Phân quyền truy cập, quản trị, sử dụng tài nguyên khác nhau theo người hoặc nhóm người dùng | RBAC |
-| 12.8.d | Xác thực đa nhân tố khi truy cập, quản trị máy chủ quan trọng | MFA vẫn để trên giấy (srs-01 §1.4) |
+| 12.8.d | Xác thực đa nhân tố khi truy cập, quản trị máy chủ quan trọng | Nhân viên nhập mật khẩu và OTP qua email ở mỗi lần đăng nhập (srs-01 UP-IAM-21). Bắt OTP lại riêng cho từng thao tác nhạy cảm vẫn để trên giấy |
 | 12.8.đ | **Vô hiệu hóa tài khoản nếu đăng nhập sai nhiều lần** vượt quy định. Văn bản không ghi số lần | srs-01 UP-IAM-12: 5 lần, 15 phút (Q20) |
-| 12.8.e | Giới hạn số kết nối đồng thời | Ngoài phạm vi code |
+| 12.8.e | Giới hạn số kết nối đồng thời | Mỗi nhân viên một phiên còn hiệu lực (srs-01 UP-IAM-23, `tblUserSession`) |
 | 13.1.c | FMC quản lý thanh toán bù trừ: thu thập, tổng hợp, (bị cắt) thanh toán bù trừ giữa các đơn vị cung cấp dịch vụ và cơ quan quản lý Nhà nước | Module Chia |
 | 13.1.đ | FMC quản lý các quy định, chính sách của hệ thống AFC, thay đổi chính sách khi cơ quan có thẩm quyền yêu cầu | `FormulaVersion` |
 | 13.3.b | Phần mềm FMC đáp ứng TCVN 12849:2020 (ISO/IEC/IEEE 29119:2013) về kiểm thử phần mềm | Chương kiểm thử của báo cáo |

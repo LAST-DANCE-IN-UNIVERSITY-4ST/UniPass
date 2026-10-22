@@ -70,11 +70,11 @@ Module: [00-module-chia.md](../specs/kien/00-module-chia.md).
 
 | Việc | Tài liệu | Xong khi |
 |---|---|---|
-| Đăng nhập và phân quyền | [01-iam-rbac.md](../database/01-iam-rbac.md), [srs-01](../specs/kien/srs-01-dang-nhap.md) | Nhân viên đăng nhập, đúng vai trò mới vào được chức năng của vai trò đó. Kế toán nhà vận hành chỉ thấy tổ chức mình |
+| Đăng nhập và phân quyền | [01-iam-rbac.md](../database/01-iam-rbac.md), [srs-01](../specs/kien/srs-01-dang-nhap.md) | Nhân viên đăng nhập bằng mật khẩu và OTP, đúng vai trò mới vào được chức năng của vai trò đó. Admin tổ chức tạo nhân viên và gán vai trò. Hành khách đăng ký bằng email. Kế toán nhà vận hành chỉ thấy tổ chức mình |
 | Chia doanh thu | [08-revenue-clearing.md](../database/08-revenue-clearing.md), [srs-08](../specs/kien/srs-08-bu-tru.md) | Vé 300.000đ chia thành 216.585 + 83.415. Tổng dòng bằng giá vé |
 | Kỳ, sao kê và duyệt | [08-revenue-clearing.md](../database/08-revenue-clearing.md), [srs-08](../specs/kien/srs-08-bu-tru.md) | Hai cấp duyệt. Người lập không tự duyệt. Duyệt rồi không sửa số |
 
-Không code trong phần này: MFA, refresh token, vé miễn phí tháng, quỹ vé không đi, khấu trừ, chuyển khoản kho bạc.
+Không code trong phần này: MFA riêng cho từng thao tác nhạy cảm, refresh token, vé miễn phí tháng, quỹ vé không đi, khấu trừ, chuyển khoản kho bạc.
 
 ## Khối lượng
 
@@ -82,7 +82,7 @@ Không code trong phần này: MFA, refresh token, vé miễn phí tháng, quỹ
 
 | | Bảo | Tuấn Anh | Kiên |
 |---|---:|---:|---:|
-| Bảng P0 | 14 | 13 | 12 |
+| Bảng P0 | 14 | 13 | 15 |
 | Điểm, bản cũ | ~17 | ~14 | ~30 |
 | Điểm, bản mới | ~26 | ~25 | ~26 |
 
