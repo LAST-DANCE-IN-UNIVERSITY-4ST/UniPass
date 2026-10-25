@@ -1,0 +1,28 @@
+-- User sessions of Spring Session JDBC. Source: docs/database/01-iam-rbac.md §4.4, UNI-11 Q60.
+-- Copied from schema-postgresql.sql of spring-session-jdbc 3.4.7 (the version Spring Boot 3.4.13 manages).
+-- Only the table name changed: SPRING_SESSION -> tblUserSession (spring.session.jdbc.table-name).
+
+CREATE TABLE tblUserSession (
+	PRIMARY_ID CHAR(36) NOT NULL,
+	SESSION_ID CHAR(36) NOT NULL,
+	CREATION_TIME BIGINT NOT NULL,
+	LAST_ACCESS_TIME BIGINT NOT NULL,
+	MAX_INACTIVE_INTERVAL INT NOT NULL,
+	EXPIRY_TIME BIGINT NOT NULL,
+	PRINCIPAL_NAME VARCHAR(100),
+	CONSTRAINT tblUserSession_PK PRIMARY KEY (PRIMARY_ID)
+);
+
+CREATE UNIQUE INDEX tblUserSession_IX1 ON tblUserSession (SESSION_ID);
+CREATE INDEX tblUserSession_IX2 ON tblUserSession (EXPIRY_TIME);
+CREATE INDEX tblUserSession_IX3 ON tblUserSession (PRINCIPAL_NAME);
+
+CREATE TABLE tblUserSession_ATTRIBUTES (
+	SESSION_PRIMARY_ID CHAR(36) NOT NULL,
+	ATTRIBUTE_NAME VARCHAR(200) NOT NULL,
+	ATTRIBUTE_BYTES BYTEA NOT NULL,
+	CONSTRAINT tblUserSession_ATTRIBUTES_PK PRIMARY KEY (SESSION_PRIMARY_ID, ATTRIBUTE_NAME),
+	CONSTRAINT tblUserSession_ATTRIBUTES_FK FOREIGN KEY (SESSION_PRIMARY_ID) REFERENCES tblUserSession(PRIMARY_ID) ON DELETE CASCADE
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON tblUserSession, tblUserSession_ATTRIBUTES TO unipass_app;

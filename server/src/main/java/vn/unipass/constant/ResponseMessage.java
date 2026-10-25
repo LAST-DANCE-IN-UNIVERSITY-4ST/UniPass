@@ -16,10 +16,17 @@ public enum ResponseMessage {
     // --- AUTH & NGƯỜI DÙNG ---
     LOGIN_SUCCESS("Đăng nhập thành công"),
     REGISTER_SUCCESS("Đăng ký tài khoản thành công"),
-    INTROSPECT_SUCCESS("Xác thực token thành công"),
     LOGOUT_SUCCESS("Đăng xuất thành công"),
-    REFRESH_TOKEN_SUCCESS("Làm mới token thành công"),
     GET_PROFILE_SUCCESS("Lấy thông tin tài khoản thành công"),
+    LOGIN_OTP_SENT("Đã gửi mã OTP đăng nhập tới email"),
+    OTP_RESENT_IF_PENDING("Nếu có yêu cầu đăng nhập đang chờ, mã OTP mới đã được gửi"),
+    CSRF_TOKEN_ISSUED("Đã cấp token CSRF"),
+    PASSWORD_CHANGED("Đổi mật khẩu thành công"),
+    REGISTER_OTP_SENT("Đã gửi mã OTP xác minh tới email"),
+    REGISTER_VERIFIED("Xác minh email thành công"),
+    RESET_OTP_SENT_IF_EXISTS("Nếu email đã đăng ký, mã OTP đặt lại mật khẩu đã được gửi"),
+    RESET_OTP_VALID("Mã OTP hợp lệ"),
+    PASSWORD_RESET_SUCCESS("Đặt lại mật khẩu thành công"),
     UPDATE_PROFILE_SUCCESS("Cập nhật thông tin tài khoản thành công"),
 
     // --- TÍNH CƯỚC & CHUYẾN ĐI (FARE & TRANSIT) ---

@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class SchemaMigrationTest {
@@ -50,7 +51,8 @@ class SchemaMigrationTest {
                 .cleanDisabled(true)
                 .load();
         flyway.migrate();
-        assertEquals("14", flyway.info().current().getVersion().getVersion());
+        // UNI-13 TEST T1: V15–V17 applied.
+        assertEquals("17", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }
@@ -129,6 +131,103 @@ class SchemaMigrationTest {
                     () -> statement.execute("TRUNCATE TABLE tblLedgerEntry"));
             assertEquals("42501", failure.getSQLState());
         }
+    }
+
+    @Test
+    @DisplayName("T1 V15–V17 create tblMfaFactor and the two session tables")
+    void t1_loginTablesExist() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            assertTrue(tableExists(statement, "tblmfafactor"));
+            assertTrue(tableExists(statement, "tblusersession"));
+            assertTrue(tableExists(statement, "tblusersession_attributes"));
+        }
+    }
+
+    @Test
+    @DisplayName("T2 one email, one account across user types, case-insensitive (UP-IAM-26 v0.5, Q80)")
+    void t2_emailIsUniqueAcrossTheSystem() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            statement.execute(accountInsert(UUID.randomUUID(), "PASSENGER", "t2-ab@x.com"));
+
+            SQLException samePassenger = assertThrows(SQLException.class,
+                    () -> statement.execute(accountInsert(UUID.randomUUID(), "PASSENGER", "T2-Ab@X.com")));
+            SQLException sameStaff = assertThrows(SQLException.class,
+                    () -> statement.execute(accountInsert(UUID.randomUUID(), "STAFF", "t2-ab@x.com")));
+
+            assertEquals("23505", samePassenger.getSQLState());
+            assertEquals("23505", sameStaff.getSQLState());
+        }
+    }
+
+    @Test
+    @DisplayName("T3 tblMfaFactor checks: hash needs purpose and expiry, purpose from the list (01 §4.5)")
+    void t3_mfaFactorChecksRejectInconsistentOtp() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            UUID owner = UUID.randomUUID();
+            statement.execute(accountInsert(owner, "PASSENGER", "t3-" + owner + "@x.com"));
+
+            SQLException noPurpose = assertThrows(SQLException.class, () -> statement.execute(
+                    factorInsert(owner, "'h'", "now() + interval '3 minutes'", "null")));
+            SQLException unknownPurpose = assertThrows(SQLException.class, () -> statement.execute(
+                    factorInsert(owner, "'h'", "now() + interval '3 minutes'", "'FOO'")));
+            SQLException noExpiry = assertThrows(SQLException.class, () -> statement.execute(
+                    factorInsert(owner, "'h'", "null", "'LOGIN'")));
+
+            assertEquals("23514", noPurpose.getSQLState());
+            assertEquals("23514", unknownPurpose.getSQLState());
+            assertEquals("23514", noExpiry.getSQLState());
+        }
+    }
+
+    @Test
+    @DisplayName("T4 one EMAIL_OTP factor per account (01 §4.5)")
+    void t4_secondEmailFactorIsRejected() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            UUID owner = UUID.randomUUID();
+            statement.execute(accountInsert(owner, "PASSENGER", "t4-" + owner + "@x.com"));
+            statement.execute(factorInsert(owner, "null", "null", "null"));
+
+            SQLException second = assertThrows(SQLException.class,
+                    () -> statement.execute(factorInsert(owner, "null", "null", "null")));
+
+            assertEquals("23505", second.getSQLState());
+        }
+    }
+
+    @Test
+    @DisplayName("T5 tblPassenger accepts VerificationLevel EMAIL_OTP (03 §4.1, Q41)")
+    void t5_passengerAcceptsEmailOtpLevel() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            int rows = statement.executeUpdate("INSERT INTO tblPassenger (PassengerId, FullName, VerificationLevel, Status, "
+                    + "PreferredLanguage, CreatedBy, UpdatedBy) VALUES ('" + UUID.randomUUID() + "', 'T5', 'EMAIL_OTP', "
+                    + "'ACTIVE', 'vi', '" + actorId + "', '" + actorId + "')");
+
+            assertEquals(1, rows);
+        }
+    }
+
+    private static boolean tableExists(Statement statement, String table) throws SQLException {
+        try (var results = statement.executeQuery(
+                "SELECT count(*) FROM information_schema.tables WHERE table_name = '" + table + "'")) {
+            results.next();
+            return results.getInt(1) == 1;
+        }
+    }
+
+    private static String accountInsert(UUID id, String userType, String email) {
+        return "INSERT INTO tblUserAccount (UserAccountId, UserType, LoginIdentifier, Status, CreatedBy, UpdatedBy) VALUES ('"
+                + id + "', '" + userType + "', '" + email + "', 'ACTIVE', '" + actorId + "', '" + actorId + "')";
+    }
+
+    private static String factorInsert(UUID owner, String hash, String expiresAt, String purpose) {
+        return "INSERT INTO tblMfaFactor (MfaFactorId, UserAccountId, FactorType, OtpHash, OtpExpiresAt, OtpPurpose, "
+                + "CreatedBy, UpdatedBy) VALUES ('" + UUID.randomUUID() + "', '" + owner + "', 'EMAIL_OTP', " + hash + ", "
+                + expiresAt + ", " + purpose + ", '" + actorId + "', '" + actorId + "')";
     }
 
     private static boolean privilege(Statement statement, String privilege) throws SQLException {
