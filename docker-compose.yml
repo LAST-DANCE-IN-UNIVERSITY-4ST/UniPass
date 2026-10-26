@@ -31,6 +31,10 @@ services:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-unipass_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
       SERVER_PORT: "8080"
+      API_BASE_PATH: ${API_BASE_PATH}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ACCESS_TOKEN_EXPIRATION: ${JWT_ACCESS_TOKEN_EXPIRATION}
+      JWT_REFRESH_TOKEN_EXPIRATION: ${JWT_REFRESH_TOKEN_EXPIRATION}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
@@ -40,7 +44,9 @@ services:
     tmpfs:
       - /tmp
     security_opt:
-      - no-new-privileges:true
+      # Hardening. Set SERVER_NO_NEW_PRIVILEGES=false in .env only on a host where Docker
+      # cannot exec any process with it (snap Docker with AppArmor: "exec ...: operation not permitted").
+      - no-new-privileges:${SERVER_NO_NEW_PRIVILEGES:-true}
     cap_drop:
       - ALL
     stop_grace_period: 30s
