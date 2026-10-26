@@ -5,7 +5,10 @@
 - Xác thực (authentication) cho 3 loại chủ thể: **nhân viên** (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính), **hành khách** (app), **dịch vụ/đối tác** (cổng thanh toán, hệ thống nhà vận hành).
 - Phân quyền (authorization) bằng **RBAC** có phạm vi dữ liệu (data scope) và **tách nhiệm vụ** (separation of duties).
 - Thiết bị AFC **không** đăng nhập bằng tài khoản người dùng; xác thực bằng chứng chỉ (xem `tblDeviceCredential`, domain 02). P0 dùng token thiết bị: secret riêng mỗi thiết bị, chỉ lưu bản băm **[Q33]**. Chỗ lưu chưa chốt **[Q35]**.
-- Nhân viên chỉ có qua seed lúc triển khai **[Q27]**. Hành khách tự đăng ký bằng số điện thoại và OTP **[Q29]**.
+- Nhân viên có qua seed lúc triển khai, hoặc do `SYS_ADMIN` hay `ORG_ADMIN` (admin của từng tổ chức) tạo. Không có đăng ký công khai cho nhân viên **[Q27, Q37]**.
+- Nhân viên đăng nhập bằng email, mật khẩu và OTP qua email, mỗi lần đăng nhập **[Q39]**.
+- Hành khách tự đăng ký bằng email, mật khẩu và OTP qua email. Sau đó đăng nhập bằng email và mật khẩu, không cần OTP **[Q29, Q41]**.
+- Phiên đăng nhập lưu ở máy chủ bằng thư viện Spring Session JDBC (`tblUserSession`, `tblUserSession_ATTRIBUTES`), không dùng JWT cho người dùng **[Q40, Q55, Q60]**. Thay đổi ngày 22–23/10/2026 theo UNI-11.
 
 ## 2. Sơ đồ quan hệ
 
@@ -13,13 +16,15 @@
 erDiagram
   tblUserAccount ||--o| tblStaff : "1-1 shared PK"
   tblUserAccount ||--o| tblServiceClient : "1-1 shared PK"
-  tblUserAccount ||--o{ tblRefreshToken : "1-n"
+  tblUserAccount ||--o{ tblUserSession : "1-n logic (PRINCIPAL_NAME)"
+  tblUserSession ||--o{ tblUserSession_ATTRIBUTES : "1-n"
   tblUserAccount ||--o{ tblMfaFactor : "1-n"
   tblUserAccount ||--o{ tblUserRole : "1-n"
   tblRole ||--o{ tblUserRole : "1-n"
   tblRole ||--o{ tblRolePermission : "1-n"
   tblPermission ||--o{ tblRolePermission : "1-n"
   tblRole ||--o{ tblRoleConflict : "n-n self"
+  tblRole ||--o{ tblRoleOrganizationType : "1-n"
   tblOrganization ||--o{ tblStaff : "1-n"
   tblOrganization ||--o{ tblUserRole : "scope"
 
@@ -27,6 +32,21 @@ erDiagram
     uuid UserAccountId PK
     varchar UserType
     varchar LoginIdentifier UK
+  }
+  tblUserSession {
+    char PRIMARY_ID PK
+    char SESSION_ID UK
+    varchar PRINCIPAL_NAME
+  }
+  tblUserSession_ATTRIBUTES {
+    char SESSION_PRIMARY_ID "PK, FK"
+    varchar ATTRIBUTE_NAME PK
+  }
+  tblMfaFactor {
+    uuid MfaFactorId PK
+    uuid UserAccountId FK
+    varchar FactorType
+    varchar OtpPurpose
   }
   tblStaff {
     uuid StaffId "PK, FK"
@@ -51,6 +71,10 @@ erDiagram
     smallint RoleId FK
     int OrganizationId FK
   }
+  tblRoleOrganizationType {
+    smallint RoleId "PK, FK"
+    varchar OrganizationType PK
+  }
 ```
 
 `tblPassenger` (domain 03) liên kết 1–0..1 tới `tblUserAccount` qua `UserAccountId` (hành khách có thể chưa có tài khoản: trẻ em, khách quẹt thẻ ngân hàng).
@@ -59,12 +83,13 @@ erDiagram
 
 | Bảng | Lớp ID | Quyết định |
 |---|---|---|
-| `tblUserAccount` | E – UUIDv7 | Điểm gốc của định danh; ID nằm trong JWT `sub` và mọi cột `CreatedBy` toàn hệ thống → không đoán được, sinh ở app |
+| `tblUserAccount` | E – UUIDv7 | Điểm gốc của định danh; ID gắn với phiên đăng nhập và mọi cột `CreatedBy` toàn hệ thống → không đoán được, sinh ở app |
 | `tblStaff`, `tblServiceClient` | S – chung PK | Là *vai trò chuyên biệt* của một tài khoản: `StaffId = UserAccountId`. Không có ID thứ hai → không thể lệch pha, JOIN 1 bước |
 | `tblRole`, `tblPermission` | R – `smallint` + Code | Vài chục dòng; mã (`SETTLEMENT_APPROVER`, `SETTLEMENT:APPROVE`) là thứ code/seed tham chiếu, `Id` chỉ để JOIN gọn |
 | `tblUserRole` | bigint identity | Có thể có nhiều bản ghi (gán lại theo thời gian); PK riêng vì khóa tự nhiên chứa cột nullable (`OrganizationId`) |
-| `tblRefreshToken` | E – UUIDv7 + lưu **hash** | Token thô chỉ trả cho client một lần; DB chỉ giữ `TokenHash` |
-| `tblRolePermission`, `tblRoleConflict` | J – khóa ghép | Không cần ID riêng |
+| `tblUserSession`, `tblUserSession_ATTRIBUTES` | Do thư viện | Schema của Spring Session JDBC: `PRIMARY_ID` và `SESSION_ID` là chuỗi UUID 36 ký tự do thư viện sinh. Không theo quy ước tên cột PascalCase vì thư viện cố định tên cột **[Q60]** |
+| `tblMfaFactor` | E – UUIDv7 | Mã OTP chỉ lưu bản băm |
+| `tblRolePermission`, `tblRoleConflict`, `tblRoleOrganizationType` | J – khóa ghép | Không cần ID riêng |
 
 `UserAccountId = 00000000-0000-7000-8000-000000000001` được **seed cố định** cho tài khoản `SYSTEM` (job, migration, ingest thiết bị) để `CreatedBy NOT NULL` luôn hợp lệ.
 
@@ -72,26 +97,36 @@ erDiagram
 
 ### 4.1 `tblUserAccount` — tài khoản đăng nhập (AC-FULL)
 
-> **Mục đích:** Đây là bảng gốc lưu thông tin đăng nhập (định danh, mật khẩu đã băm, trạng thái khóa/mở) dùng chung cho cả ba loại chủ thể của hệ thống: nhân viên, hành khách và tài khoản dịch vụ máy-máy. Mọi lượt đăng nhập, đổi mật khẩu, khóa tài khoản do nhập sai nhiều lần đều thao tác trên bảng này, và `UserAccountId` của nó chính là định danh (`sub`) được nhúng vào JWT cũng như cột `CreatedBy` của hầu hết các bảng khác trong toàn hệ thống. Tài khoản được tạo khi nhân viên được cấp quyền truy cập, khi hành khách đăng ký trên app, hoặc khi thiết lập một tài khoản dịch vụ đối tác; sau đó bảng này được dùng ở mọi bước xác thực và truy vết nguồn gốc dữ liệu.
+> **Mục đích:** Đây là bảng gốc lưu thông tin đăng nhập (định danh, mật khẩu đã băm, trạng thái khóa/mở) dùng chung cho cả ba loại chủ thể của hệ thống: nhân viên, hành khách và tài khoản dịch vụ máy-máy. Mọi lượt đăng nhập, đổi mật khẩu, khóa tài khoản do nhập sai nhiều lần đều thao tác trên bảng này. `UserAccountId` của nó là chủ của mỗi phiên đăng nhập (`tblUserSession`), và là giá trị của cột `CreatedBy` trong hầu hết các bảng khác. Tài khoản được tạo khi admin tạo nhân viên, khi hành khách đăng ký trên app, hoặc khi thiết lập một tài khoản dịch vụ đối tác; sau đó bảng này được dùng ở mọi bước xác thực và truy vết nguồn gốc dữ liệu.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | UserAccountId | uuid | NN | PK | UUIDv7 |
 | UserType | varchar(10) | NN | | `STAFF`, `PASSENGER`, `SERVICE` |
-| LoginIdentifier | citext | NN | UX | Email/SĐT chuẩn hóa E.164 – là *định danh đăng nhập*, không phải khóa; có thể đổi |
-| PasswordHash | varchar(255) | NULL | | BCrypt (đổi từ Argon2id ngày 17/10/2026, **[Q32]**); NULL với hành khách chỉ dùng OTP |
+| LoginIdentifier | citext | NN | UX | Email đã bỏ khoảng trắng hai đầu, so sánh không phân biệt hoa thường, với cả `STAFF` và `PASSENGER` **[Q38, Q29]**. Duy nhất trên toàn hệ thống: một email chỉ thuộc một tài khoản **[Q80]**. Là *định danh đăng nhập*, không phải khóa; có thể đổi |
+| PasswordHash | varchar(255) | NULL | | BCrypt (đổi từ Argon2id ngày 17/10/2026, **[Q32]**). NULL với tài khoản không đăng nhập bằng mật khẩu (`SYSTEM`) |
 | Status | varchar(15) | NN | | `PENDING`, `ACTIVE`, `LOCKED`, `DISABLED` |
 | FailedLoginCount | smallint | NN | | Khóa tạm khi vượt ngưỡng |
 | LockedUntil | timestamptz | NULL | | |
 | LastLoginAt | timestamptz | NULL | | |
 | PasswordChangedAt | timestamptz | NULL | | |
-| MustChangePassword | bool | NN | | |
+| MustChangePassword | bool | NN | | True khi admin vừa tạo nhân viên với mật khẩu tạm **[Q38]** |
 
-Ràng buộc: `CK_UserType_Status`. Index: `UX (LoginIdentifier)`.
+Ràng buộc: `CK_UserType_Status`. Index: `UX (LoginIdentifier)` trên toàn bảng **[Q80, 23/10/2026]**, giữ như migration V02. Bản 22/10 (Q42) cho một email vừa là nhân viên vừa là hành khách; Q80 bỏ điều đó vì nhân viên và hành khách đăng nhập chung một endpoint, hệ thống nhận loại tài khoản từ email. Hệ quả:
+- Không đăng ký tài khoản hành khách bằng email đã có tài khoản nhân viên.
+- Không tạo nhân viên bằng email đã có tài khoản hành khách.
+
+Vòng đời tài khoản `PASSENGER` **[Q41, Q42]**:
+- Đăng ký tạo tài khoản `PENDING`.
+- Nhập đúng OTP `REGISTER` thì sang `ACTIVE`.
+- Tài khoản `PENDING` quá 24 giờ (tính từ `CreatedAt`) được dùng lại khi đăng ký lại cùng email: ghi mật khẩu mới, gửi OTP mới.
+- Tài khoản `DISABLED` giữ email.
+
+Mật khẩu mới: tối thiểu 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt **[Q45]** (srs-01 UP-IAM-28).
 
 ### 4.2 `tblStaff` — hồ sơ nhân viên (AC-FULL)
 
-> **Mục đích:** Bảng lưu hồ sơ nghiệp vụ của nhân viên (mã nhân viên, họ tên, chức danh, tổ chức công tác) — là phần mở rộng 1-1 của `tblUserAccount`, tách riêng vì không phải mọi tài khoản đều là nhân viên (hành khách, tài khoản dịch vụ không cần các thông tin này). Dữ liệu này phục vụ việc xác định nhân viên thuộc đơn vị nào (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính...) để từ đó giới hạn phạm vi dữ liệu họ được thấy và được thao tác. Phòng Nhân sự/Quản trị hệ thống tạo và cập nhật bản ghi khi tuyển dụng, điều chuyển hoặc chấm dứt công tác nhân viên.
+> **Mục đích:** Bảng lưu hồ sơ nghiệp vụ của nhân viên (mã nhân viên, họ tên, chức danh, tổ chức công tác) — là phần mở rộng 1-1 của `tblUserAccount`, tách riêng vì không phải mọi tài khoản đều là nhân viên (hành khách, tài khoản dịch vụ không cần các thông tin này). Dữ liệu này phục vụ việc xác định nhân viên thuộc đơn vị nào (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính...) để từ đó giới hạn phạm vi dữ liệu họ được thấy và được thao tác. `SYS_ADMIN` hoặc `ORG_ADMIN` của tổ chức tạo và cập nhật bản ghi khi tuyển dụng, điều chuyển hoặc chấm dứt công tác nhân viên **[Q37]**.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -118,24 +153,55 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 | AllowedIpCidr | cidr[] | NULL | | Whitelist IP |
 | SecretExpiresAt | timestamptz | NULL | | Bắt buộc xoay vòng |
 
-### 4.4 `tblRefreshToken` — phiên đăng nhập (AC-MIN)
+### 4.4 `tblUserSession`, `tblUserSession_ATTRIBUTES` — phiên đăng nhập (Spring Session JDBC)
 
-> **Mục đích:** Bảng theo dõi các phiên đăng nhập còn hiệu lực của một tài khoản, cho phép ứng dụng (web/app) xin cấp lại access token mới mà không bắt người dùng đăng nhập lại liên tục. Nó phục vụ tình huống thực tế như: người dùng mở app sau vài ngày vẫn còn đăng nhập, hoặc hệ thống phát hiện một token cũ bị dùng lại (dấu hiệu rò rỉ/đánh cắp) thì thu hồi toàn bộ "gia đình" token liên quan (`FamilyId`) để chặn truy cập trái phép. Bản ghi được hệ thống backend tạo ra mỗi lần đăng nhập thành công hoặc mỗi lần làm mới token, và chỉ lưu bản băm của token (không lưu token gốc) vì lý do an toàn.
+> **Thay đổi 22–23/10/2026 [Q40, Q55, Q60]:** phiên thay `tblRefreshToken` của bản trước, vì thiết kế không còn dùng JWT kèm refresh token cho người dùng. Ngày 23/10/2026 chọn thư viện Spring Session JDBC thay cho bảng tự viết. Schema là script PostgreSQL của thư viện (`org/springframework/session/jdbc/schema-postgresql.sql`), đổi tên bảng thành `tblUserSession` bằng cấu hình tên bảng của thư viện, và chạy bằng Flyway. Thư viện tự đặt tên bảng thuộc tính bằng tên bảng chính cộng `_ATTRIBUTES`.
+
+> **Mục đích:** Hai bảng này giữ mỗi phiên làm việc của một người dùng trên web. Khi đăng nhập thành công (với nhân viên là sau khi nhập đúng OTP), thư viện tạo một phiên và đưa cho trình duyệt mã phiên trong cookie. Mỗi request, thư viện tra phiên theo mã đó để biết ai đang gọi và phiên còn hiệu lực không. Nhờ đó đăng xuất có hiệu lực ngay ở máy chủ, admin khóa nhân viên thì phiên của người đó bị xóa luôn, và mỗi nhân viên chỉ giữ một phiên tại một thời điểm (QĐ 3680 Điều 12.8.e).
+
+`tblUserSession` (cột do thư viện cố định):
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
-| RefreshTokenId | uuid | NN | PK | |
-| UserAccountId | uuid | NN | FK, IX | |
-| TokenHash | bytea | NN | UX | SHA-256 |
-| FamilyId | uuid | NN | IX | Nhóm xoay vòng; phát hiện dùng lại token cũ → thu hồi cả family |
-| DeviceInfo | varchar(200) | NULL | | |
-| IpAddress | inet | NULL | | |
-| ExpiresAt | timestamptz | NN | | |
-| RevokedAt | timestamptz | NULL | | |
+| PRIMARY_ID | char(36) | NN | PK | Khóa nội bộ của thư viện |
+| SESSION_ID | char(36) | NN | UX | Mã phiên, lưu nguyên văn, chính là giá trị trong cookie **[Q60]** |
+| CREATION_TIME | bigint | NN | | Mili giây epoch. Dùng để kiểm thời gian tối đa |
+| LAST_ACCESS_TIME | bigint | NN | | |
+| MAX_INACTIVE_INTERVAL | int | NN | | Giây. Nhân viên: 1800 (30 phút) **[Q40]** |
+| EXPIRY_TIME | bigint | NN | IX | Thư viện dọn phiên hết hạn theo cột này |
+| PRINCIPAL_NAME | varchar(100) | NULL | IX | `UserAccountId` dạng chuỗi. Không dùng email vì email đổi được, còn `UserAccountId` thì không (§4.1) |
 
-### 4.5 `tblMfaFactor` (AC-FULL)
+`tblUserSession_ATTRIBUTES` (cột do thư viện cố định):
 
-> **Mục đích:** Bảng lưu các phương thức xác thực đa lớp (MFA) mà một tài khoản đã đăng ký, ví dụ ứng dụng TOTP (Google Authenticator), OTP qua SMS hoặc email. Mục tiêu nghiệp vụ là tăng an toàn cho các thao tác nhạy cảm — ví dụ nhân viên Trung tâm QL&ĐH duyệt một đợt bù trừ doanh thu, hoặc thay đổi chính sách giá vé — bằng cách bắt buộc xác minh thêm ngoài mật khẩu. Người dùng (chủ yếu là nhân viên có quyền nhạy cảm) đăng ký yếu tố MFA khi được cấu hình bắt buộc, và hệ thống kiểm tra lại yếu tố này mỗi khi họ thực hiện hành động được đánh dấu `IsSensitive = true`.
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| SESSION_PRIMARY_ID | char(36) | NN | PK, FK→tblUserSession.PRIMARY_ID ON DELETE CASCADE | |
+| ATTRIBUTE_NAME | varchar(200) | NN | PK | Vd `SPRING_SECURITY_CONTEXT` |
+| ATTRIBUTE_BYTES | bytea | NN | | Giá trị thuộc tính, mặc định dùng JDK serialization |
+
+Luật phiên **[Q40, Q47, Q49, Q60]**:
+- **Nhân viên:**
+  - Cookie không có `Max-Age`, nên đóng trình duyệt là mất.
+  - Không thao tác 30 phút thì hết phiên (`MAX_INACTIVE_INTERVAL`, thư viện tự gia hạn).
+  - Tối đa 8 giờ kể từ `CREATION_TIME`. Thư viện không có sẵn giới hạn này, ứng dụng tự kiểm.
+  - Một phiên cùng lúc, qua kiểm soát phiên đồng thời của Spring Security với `SpringSessionBackedSessionRegistry`.
+- **Hành khách:**
+  - Đóng trình duyệt không mất phiên.
+  - Tối đa 30 ngày kể từ `CREATION_TIME`, cùng cách kiểm tự viết.
+  - Không giới hạn số phiên.
+- **Xóa phiên:**
+  - Đăng xuất xóa phiên đó.
+  - Khóa tài khoản và đặt lại mật khẩu xóa mọi phiên của người đó.
+  - Đổi mật khẩu xóa mọi phiên khác.
+  - Tìm phiên theo `PRINCIPAL_NAME` (`FindByIndexNameSessionRepository`).
+- **Lý do xóa** (`LOGOUT`, `NEW_LOGIN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGED`) ghi vào `tblSystemLog`, vì thư viện xóa hẳn dòng phiên.
+- Mọi thời hạn đọc từ `.env` (srs-01 UP-IAM-14, UP-IAM-23, UP-IAM-24).
+
+Rủi ro chấp nhận **[Q60]:** `SESSION_ID` lưu nguyên văn. Ai đọc được bảng này thì dùng được các phiên đang mở.
+
+### 4.5 `tblMfaFactor` — phương thức nhận mã và mã OTP đang chờ (AC-FULL)
+
+> **Mục đích:** Bảng lưu các phương thức xác thực thêm mà một tài khoản đã đăng ký, ví dụ ứng dụng TOTP (Google Authenticator), OTP qua SMS hoặc email. Mỗi phương thức cũng giữ *mã OTP đang chờ* của nó (nếu có): mã dùng cho việc gì, hết hạn lúc nào, đã nhập sai mấy lần, và đã gửi bao nhiêu lần. Trong P0, mỗi nhân viên và hành khách có một phương thức là email. Bảng này dùng khi hành khách xác minh email lúc đăng ký, khi nhân viên đăng nhập (mỗi lần), và khi ai đó quên mật khẩu. Bảng chỉ lưu bản băm của mã.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -143,17 +209,38 @@ Quan hệ: `tblUserAccount 1 — 0..1 tblStaff`. Nhân viên chuyển công tác
 | UserAccountId | uuid | NN | FK, IX | |
 | FactorType | varchar(15) | NN | | `TOTP`, `SMS_OTP`, `EMAIL_OTP` |
 | SecretEnc | bytea | NULL | | Mã hóa phong bì (KMS). Dùng cho `TOTP`, NULL với `EMAIL_OTP` / `SMS_OTP` |
-| Destination | varchar(150) | NULL | | Email hoặc số E.164 nhận mã **[Q23]** |
-| OtpHash | varchar(255) | NULL | | Bản băm mã 6 số đang chờ. Không lưu mã thô. NULL khi không có mã chờ **[Q23]** |
-| OtpExpiresAt | timestamptz | NULL | | Lúc sinh mã + 3 phút **[Q23]** |
+| Destination | varchar(150) | NULL | | Email hoặc số E.164 nhận mã **[Q23]**. P0: email của tài khoản |
+| IsVerified | bool | NN | | True sau lần đầu nhập đúng OTP gửi tới `Destination` |
+| OtpPurpose | varchar(20) | NULL | | Mục đích của mã đang chờ: `REGISTER`, `LOGIN`, `RESET_PASSWORD` **[Q54]**. NULL khi không có mã chờ |
+| OtpHash | varchar(255) | NULL | | BCrypt của mã 6 chữ số ngẫu nhiên đang chờ. Không lưu mã thô **[Q23]** |
+| OtpExpiresAt | timestamptz | NULL | | `OtpSentAt` + 3 phút **[Q23]** |
 | OtpFailedCount | smallint | NN | | Số lần nhập sai mã đang chờ. Đủ 5 thì hủy mã **[Q23]** |
-| IsVerified | bool | NN | | |
+| OtpSentAt | timestamptz | NULL | | Lần gửi gần nhất. Chặn gửi lại trong 60 giây **[Q39]** |
+| OtpSendCount | smallint | NN | | Số lần đã gửi trong cửa sổ hiện tại **[Q39]** |
+| OtpSendWindowStartAt | timestamptz | NULL | | Đầu cửa sổ 15 phút để đếm `OtpSendCount` **[Q39]** |
 
-**P0 [Q23, trả lời 17/10/2026]:** bảng này có code, chỉ dùng cho OTP quên mật khẩu. Yêu cầu quên mật khẩu → sinh mã ngẫu nhiên 6 chữ số, lưu `OtpHash` và `OtpExpiresAt`, `OtpFailedCount` về 0, gửi qua cổng `OtpSender` theo `FactorType`. Nhập đúng trước hạn → đặt mật khẩu mới, xóa `OtpHash` và `OtpExpiresAt` (dùng một lần), mở khóa tài khoản. Sai 5 lần → xóa mã, phải yêu cầu mã mới. P0 có một adapter gửi mail vào hộp thư dev. Email thật hoặc SMS là adapter khác, chọn bằng cấu hình `.env`.
+Ràng buộc:
+- `CK ((OtpHash IS NULL) = (OtpExpiresAt IS NULL))`.
+- `CK ((OtpHash IS NULL) = (OtpPurpose IS NULL))`.
+- `CK (OtpPurpose IN ('REGISTER', 'LOGIN', 'RESET_PASSWORD'))`.
+- `UX (UserAccountId, FactorType)`.
 
-`CK (OtpHash IS NULL OR OtpExpiresAt IS NOT NULL)`.
+**P0 [Q23 ngày 17/10/2026, sửa theo Q39 và Q54 ngày 22/10/2026]:**
+- Mỗi tài khoản `STAFF` và `PASSENGER` có một dòng `FactorType = EMAIL_OTP`, `Destination` = email.
+- **Một mã đang chờ cho mỗi tài khoản.** Sinh mã mới, với bất kỳ mục đích nào, thì ghi đè mã cũ và `OtpFailedCount` về 0.
+  - Ví dụ: nhân viên đang chờ OTP đăng nhập, rồi sang màn quên mật khẩu và nhập email. Mã đăng nhập bị thay bằng mã `RESET_PASSWORD`.
+  - Điều này chấp nhận được, vì quên mật khẩu bắt đầu bằng bước nhập email, tức người dùng đã rời luồng đăng nhập **[Q54]**.
+- **Đúng mục đích:** luồng nào chỉ nhận mã có `OtpPurpose` của luồng đó. Mã `LOGIN` không dùng được để đặt lại mật khẩu.
+- **Nhập đúng trước hạn:** xóa `OtpHash`, `OtpExpiresAt`, `OtpPurpose`, vì mã chỉ dùng một lần.
+- **Nhập sai:** tăng `OtpFailedCount`. Với `LOGIN`, tăng thêm `tblUserAccount.FailedLoginCount` (srs-01 UP-IAM-12). Sai đủ 5 thì xóa mã, phải yêu cầu mã mới.
+- **Gửi mã:**
+  - Nếu `OtpSendWindowStartAt` trống hoặc đã quá 15 phút: đặt `OtpSendWindowStartAt` = now và `OtpSendCount` = 0.
+  - Từ chối nếu `OtpSendCount` ≥ 5, hoặc nếu `OtpSentAt` cách now chưa đủ 60 giây.
+  - Gửi được thì `OtpSendCount` + 1 và `OtpSentAt` = now.
+  - Giới hạn áp cho cả ba mục đích **[Q50]**.
+- Mã gửi qua cổng `OtpSender`. Bản dev gửi bằng `JavaMailSender` vào Mailpit **[Q26]**.
 
-**Bắt buộc MFA** cho các quyền `IsSensitive = true` (duyệt bù trừ, khóa kỳ, thay đổi giá).
+**MFA trong P0:** nhân viên nhập OTP ở *mỗi lần đăng nhập* (srs-01 UP-IAM-21). Bắt buộc MFA lại *riêng cho từng thao tác* có quyền `IsSensitive = true` (duyệt bù trừ, khóa kỳ, thay đổi giá) vẫn để trên giấy.
 
 ### 4.6 `tblRole` (AC-FULL)
 
@@ -196,7 +283,7 @@ Index phụ: `IX (PermissionId, RoleId)` để trả lời "role nào có quyề
 
 ### 4.9 `tblUserRole` — phân rã n–n UserAccount ↔ Role (AC-FULL)
 
-> **Mục đích:** Bảng này ghi nhận việc gán vai trò cho từng tài khoản cụ thể — ví dụ "tài khoản A giữ vai trò Kế toán nhà vận hành tại tổ chức Transerco từ ngày X". Nó phục vụ các tình huống thực tế như: một nhân viên có thể được cấp nhiều vai trò, một vai trò có thể được ủy quyền tạm thời (có `ValidFrom`/`ValidTo`, ví dụ nghỉ phép bàn giao quyền duyệt), và việc gán vai trò luôn gắn với phạm vi tổ chức (`OrganizationId`) để một nhân viên không thể vô tình có quyền trên dữ liệu của tổ chức khác. Quản trị hệ thống hoặc quản lý trực tiếp (`GrantedBy`) tạo/thu hồi các dòng này khi tuyển dụng, điều chuyển, hoặc ủy quyền tạm thời; hệ thống đọc bảng này ở mỗi lượt đăng nhập để xác định tập vai trò hiệu lực của người dùng.
+> **Mục đích:** Bảng này ghi nhận việc gán vai trò cho từng tài khoản cụ thể — ví dụ "tài khoản A giữ vai trò Kế toán nhà vận hành tại tổ chức Transerco từ ngày X". Nó phục vụ các tình huống thực tế như: một nhân viên có thể được cấp nhiều vai trò, một vai trò có thể được ủy quyền tạm thời (có `ValidFrom`/`ValidTo`, ví dụ nghỉ phép bàn giao quyền duyệt), và việc gán vai trò luôn gắn với phạm vi tổ chức (`OrganizationId`) để một nhân viên không thể vô tình có quyền trên dữ liệu của tổ chức khác. `SYS_ADMIN` hoặc `ORG_ADMIN` (`GrantedBy`) tạo/thu hồi các dòng này khi tuyển dụng, điều chuyển, hoặc ủy quyền tạm thời; hệ thống đọc bảng này ở mỗi request để xác định tập vai trò hiệu lực của người dùng.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -222,14 +309,29 @@ Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE Vali
 
 `CK (RoleId < ConflictRoleId)` để mỗi cặp chỉ lưu một lần. Trigger khi insert `tblUserRole`: từ chối nếu người dùng đã giữ role xung đột (vd `CLEARING_OPERATOR` ↔ `CLEARING_APPROVER`).
 
+### 4.11 `tblRoleOrganizationType` — vai trò được phép theo loại tổ chức (AC-NONE)
+
+> **P0 [Q56, 22/10/2026]:** không tạo bảng. Ánh xạ (srs-01 §3.3) viết cứng thành hằng số trong service, giống cách P0 xử lý `tblRoleConflict`. Bảng này giữ trên giấy.
+
+> **Mục đích:** Bảng nói vai trò nào được gán cho nhân viên thuộc loại tổ chức nào. Ví dụ: `CLEARING_APPROVER` chỉ dành cho nhân viên Trung tâm QL&ĐH, `OPERATOR_ACCOUNTANT` chỉ dành cho nhà vận hành. Khi `SYS_ADMIN` hay `ORG_ADMIN` gán vai trò, hệ thống tra bảng này để chặn việc admin Transerco cấp quyền duyệt bù trừ cho nhân viên của mình. Dữ liệu được seed, ít thay đổi.
+
+| Cột | Kiểu | Null | Khóa |
+|---|---|---|---|
+| RoleId | smallint | NN | PK, FK→tblRole |
+| OrganizationType | varchar(25) | NN | PK. `CHECK` cùng danh sách `tblOrganization.OrganizationType` |
+
+Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
+
 ## 5. Bảng quan hệ
 
 | Cha | Con | Loại | FK | ON DELETE | Ghi chú |
 |---|---|---|---|---|---|
 | tblUserAccount | tblStaff | 1 – 0..1 | StaffId | RESTRICT | Shared PK |
 | tblUserAccount | tblServiceClient | 1 – 0..1 | ServiceClientId | RESTRICT | Shared PK |
-| tblUserAccount | tblRefreshToken | 1 – n | UserAccountId | CASCADE | Token là dữ liệu phiên |
+| tblUserAccount | tblUserSession | 1 – n | `PRINCIPAL_NAME` = `UserAccountId` (logic, không có FK vật lý) | — | Schema của thư viện. Xóa phiên do ứng dụng làm (§4.4) |
+| tblUserSession | tblUserSession_ATTRIBUTES | 1 – n | SESSION_PRIMARY_ID | CASCADE | Schema của thư viện |
 | tblUserAccount | tblMfaFactor | 1 – n | UserAccountId | CASCADE | |
+| tblRole | tblRoleOrganizationType | 1 – n | RoleId | CASCADE | Trên giấy (Q56) |
 | tblOrganization | tblStaff | 1 – n | OrganizationId | RESTRICT | |
 | tblRole ↔ tblPermission | tblRolePermission | n – n | RoleId, PermissionId | CASCADE | Phân rã |
 | tblUserAccount ↔ tblRole | tblUserRole | n – n | UserAccountId, RoleId | RESTRICT | Giữ lịch sử |
@@ -238,17 +340,25 @@ Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE Vali
 
 ## 6. Cơ chế phân quyền khi chạy
 
-1. Đăng nhập → tải `tblUserRole` hợp lệ → gộp quyền từ `tblRolePermission` → cache theo `(UserAccountId, max(PermissionsUpdatedAt))`; JWT chỉ chứa `sub`, danh sách `RoleCode`, `OrganizationId` (không nhét toàn bộ permission).
+1. Mỗi request đi qua bốn bước:
+   - Đọc cookie phiên.
+   - Spring Session tìm phiên theo mã phiên và kiểm hết hạn khi không thao tác. Ứng dụng kiểm thêm thời gian tối đa (§4.4).
+   - Tải các `tblUserRole` hợp lệ.
+   - Gộp quyền từ `tblRolePermission`, cache theo `(UserAccountId, max(PermissionsUpdatedAt))`.
+
+   Không có JWT cho người dùng **[Q40]**.
 2. **Kiểm quyền hành động:** `PermissionCode` của endpoint ∈ tập quyền.
 3. **Kiểm phạm vi dữ liệu:** `DataScope` quyết định điều kiện lọc bắt buộc (`OrganizationId = :org` / `TransitAccountId = :own`). `:org` lấy từ `tblStaff.OrganizationId` **[Q34]**. Vai trò `ORGANIZATION` chỉ được gán với `OrganizationId` bằng tổ chức của nhân viên. Tầng truy vấn tự gắn điều kiện; có thể bật PostgreSQL Row Level Security cho bảng báo cáo.
 4. **Tách nhiệm vụ theo chứng từ:** `tblSettlementApproval.DecidedBy ≠ tblSettlementRun.CalculatedBy` (domain 08), ngoài `tblRoleConflict`.
-5. Quyền `IsSensitive` yêu cầu MFA còn hiệu lực trong phiên.
+5. Quyền `IsSensitive` yêu cầu MFA còn hiệu lực trong phiên. P0: phiên nhân viên chỉ được tạo sau OTP (srs-01 UP-IAM-21). Bắt OTP lại riêng cho từng thao tác vẫn để trên giấy.
+6. **Gán vai trò** (srs-01 UP-IAM-20): vai trò phải hợp với loại tổ chức của nhân viên (§4.11; P0 kiểm bằng hằng số trong service, Q56). `ORG_ADMIN` chỉ gán trong tổ chức mình và không tự gán. `SYS_ADMIN` và `ORG_ADMIN` không kiêm vai trò duyệt tiền **[Q37]**.
 
 ## 7. Role mẫu và ma trận quyền chính
 
 | RoleCode | Chủ thể | DataScope | Ghi chú |
 |---|---|---|---|
-| `SYS_ADMIN` | Quản trị hệ thống | ALL | Không có quyền duyệt tiền |
+| `SYS_ADMIN` | Quản trị hệ thống | ALL | Toàn quyền quản trị tài khoản ở mọi tổ chức, cấp `ORG_ADMIN`. Không có quyền duyệt tiền **[Q37]** |
+| `ORG_ADMIN` | Quản trị tài khoản của một tổ chức | OWN_ORGANIZATION | Tạo nhân viên và gán vai trò trong tổ chức mình. Không có quyền duyệt tiền **[Q37]** |
 | `PASSENGER` | Hành khách | OWN_RECORDS | |
 | `OPERATOR_STAFF` | Nhân viên quầy/ga | OWN_ORGANIZATION | Bán vé, nạp ví tại quầy |
 | `OPERATOR_ACCOUNTANT` | Kế toán nhà vận hành | OWN_ORGANIZATION | Xem đối soát của mình |
@@ -277,6 +387,21 @@ Ràng buộc: `UX (UserAccountId, RoleId, COALESCE(OrganizationId,0)) WHERE Vali
 
 `org` = chỉ dữ liệu của tổ chức mình (`DataScope = OWN_ORGANIZATION`).
 
-`USER_ROLE:ASSIGN` thuộc `SYS_ADMIN` **[Q22]**: người gán vai trò, ghi vào `tblUserRole.GrantedBy`. P0 seed đủ 10 vai trò ở bảng trên.
+Quyền quản trị tài khoản **[Q22, Q37]**:
 
-**Khóa và phiên [Q20, Q21, trả lời 17/10/2026]:** sai mật khẩu 5 lần liên tiếp → `LockedUntil` = now + 15 phút, hết giờ tự mở. Đặt lại mật khẩu bằng OTP cũng mở khóa. P0 chỉ có access token, sống 15 phút **[Q24]**, giá trị đọc từ `.env`. Khóa tài khoản theo QĐ 3680 Điều 12.8.đ ([can-cu-qd-3680.md](can-cu-qd-3680.md)). Đăng xuất hoặc hết hạn thì đăng nhập lại. Đăng xuất không thu hồi token ở máy chủ **[Q25]**. `tblRefreshToken` vẫn để trên giấy. Quên mật khẩu: sinh 6 chữ số, gửi về phương thức xác thực đã đăng ký, lưu bản băm trên `tblMfaFactor` (§4.5), hạn 3 phút, sai 5 lần thì hủy **[Q23]**.
+| Permission | SYS_ADMIN | ORG_ADMIN |
+|---|---|---|
+| `STAFF:READ` | ✔ | org |
+| `STAFF:CREATE` | ✔ | org |
+| `STAFF:UPDATE` (sửa, khóa, mở, đặt mật khẩu tạm) | ✔ | org |
+| `USER_ROLE:ASSIGN` (gán và thu hồi) | ✔ | org |
+
+Người gán ghi vào `tblUserRole.GrantedBy`. P0 seed 11 vai trò ở bảng trên.
+
+**Khóa và phiên [Q20 ngày 17/10/2026; Q39, Q40, Q54, Q55 ngày 22/10/2026; Q60 ngày 23/10/2026]:**
+- Sai 5 lần liên tiếp thì `LockedUntil` = now + 15 phút, hết giờ tự mở. Một lần sai là sai mật khẩu, hoặc sai OTP đăng nhập của nhân viên. Đặt lại mật khẩu bằng OTP cũng mở khóa. Khóa tài khoản theo QĐ 3680 Điều 12.8.đ ([can-cu-qd-3680.md](can-cu-qd-3680.md)).
+- Phiên do Spring Session JDBC lưu ở `tblUserSession` và `tblUserSession_ATTRIBUTES` (§4.4, Q60).
+  - Nhân viên: không thao tác 30 phút thì hết phiên, tối đa 8 giờ, một phiên cùng lúc; đóng trình duyệt là mất phiên.
+  - Hành khách: phiên sống 30 ngày.
+- Đăng xuất thu hồi phiên ở máy chủ ngay. Câu này thay Q21, Q24, Q25 của ngày 17/10.
+- Mọi OTP (đăng ký, đăng nhập nhân viên, quên mật khẩu) đều 6 chữ số, lưu bản băm trên `tblMfaFactor` cùng mục đích (§4.5), hạn 3 phút, sai 5 lần thì hủy **[Q23, Q54]**.

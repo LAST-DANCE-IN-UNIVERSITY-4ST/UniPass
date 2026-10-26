@@ -80,7 +80,7 @@ erDiagram
 | PhoneNumberEnc | bytea | NULL | | Mã hóa cột; tra cứu qua `PhoneHash` |
 | PhoneHash | bytea | NULL | IX | HMAC chuẩn hóa E.164 |
 | Email | varchar(150) | NULL | | |
-| VerificationLevel | varchar(15) | NN | | `NONE`, `PHONE_OTP`, `EKYC_ID` (xác thực CCCD qua app), `COUNTER_VERIFIED` (nhân viên đối chiếu giấy tờ) |
+| VerificationLevel | varchar(20) | NN | | `NONE`, `EMAIL_OTP` (đã xác minh email lúc đăng ký app, 01 §4.1, **[Q41]**), `PHONE_OTP`, `EKYC_ID` (xác thực CCCD qua app), `COUNTER_VERIFIED` (nhân viên đối chiếu giấy tờ). Kiểu `varchar(20)` vì `COUNTER_VERIFIED` dài 16 ký tự |
 | Status | varchar(10) | NN | | `ACTIVE`, `SUSPENDED`, `CLOSED` |
 | PreferredLanguage | varchar(5) | NN | | |
 
@@ -89,9 +89,11 @@ erDiagram
 | Hành động | VerificationLevel tối thiểu |
 |---|---|
 | Mua vé lượt ẩn danh tại quầy/TVM | Không cần (không có bản ghi `tblPassenger`) |
-| Nạp ví, mua vé lượt trên app | `PHONE_OTP` |
+| Nạp ví, mua vé lượt trên app | `PHONE_OTP` hoặc `EMAIL_OTP` **[Q52]** |
 | Mua vé ngày/tuần/tháng (vé định danh) | `EKYC_ID` hoặc `COUNTER_VERIFIED` |
 | Đăng ký ưu tiên/miễn phí | `EKYC_ID`/`COUNTER_VERIFIED` + giấy tờ chứng minh |
+
+Từ 22/10/2026 (UNI-11), hành khách đăng ký app bằng email. Hồ sơ mới vì vậy có `VerificationLevel = EMAIL_OTP`, và số điện thoại được nhập ở bước cập nhật minh chứng (srs-01 Q29). Ngày 22/10/2026 `EMAIL_OTP` được coi ngang `PHONE_OTP` cho nạp ví và mua vé lượt trên app **[Q52]**. Chủ module ví (Tuấn Anh) cần biết thay đổi này.
 
 ### 4.2 `tblPassengerIdentity` — giấy tờ định danh (AC-FULL)
 

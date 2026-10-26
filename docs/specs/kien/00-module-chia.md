@@ -30,11 +30,11 @@ Module này nhận tiền từ module Thu và số liệu đi lại từ module 
 
 Căn cứ công thức: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) §2.7. Căn cứ vai trò FMC và phân quyền: [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md).
 
-## 3. Bảng P0 (13)
+## 3. Bảng P0 (15)
 
 | Nhóm | Bảng |
 |---|---|
-| Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole`, `tblMfaFactor` (OTP quên mật khẩu, Q23) |
+| Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole`, `tblMfaFactor` (Q23, Q54), `tblUserSession` và `tblUserSession_ATTRIBUTES` của Spring Session JDBC (Q40, Q55, Q60). Vai trò theo loại tổ chức là hằng số trong service (Q56) |
 | Bù trừ | `tblPassAllocation`, `tblPassAllocationLine`, `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval` |
 
 ## 4. Giao diện
@@ -63,7 +63,10 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 
 | Màn hình | Người dùng |
 |---|---|
-| Đăng nhập nhân viên | Mọi nhân viên |
+| Đăng nhập nhân viên: email và mật khẩu, rồi OTP | Mọi nhân viên |
+| Đổi mật khẩu lần đầu | Nhân viên mới do admin tạo |
+| Quản lý nhân viên: tạo, khóa, mở, gán vai trò | `SYS_ADMIN`, `ORG_ADMIN` |
+| Đăng ký hành khách bằng email và OTP, đăng nhập hành khách | Hành khách |
 | Chốt kỳ | Người lập kỳ |
 | Sao kê theo tổ chức, tổng dòng bằng giá vé, số lượt và km theo tuyến | Người lập, người duyệt, kế toán nhà vận hành |
 | Xác nhận hoặc từ chối sao kê, xem version cũ và lý do từ chối | Kế toán nhà vận hành |
@@ -103,10 +106,10 @@ Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé →
 | Q8 | Quên quẹt ra thì `b` của vé thời gian | |
 | Q11 | Demo có dòng vé lượt và tiền mặt không | |
 | Q12 | Seed có mấy tổ chức | 17/10/2026: năm tổ chức, xem [srs-01](srs-01-dang-nhap.md) §3.3 |
-| Q27 | Tài khoản nhân viên tạo thế nào | 17/10/2026: seed lúc triển khai, không tự đăng ký |
+| Q27 | Tài khoản nhân viên tạo thế nào | 17/10/2026: seed lúc triển khai, không tự đăng ký. Sửa 22/10/2026 (Q37): thêm `SYS_ADMIN` và `ORG_ADMIN` tạo |
 | Q28–Q34 | Mật khẩu seed, hành khách đăng ký, seed đủ vai trò, thư viện token, BCrypt, token thiết bị, phạm vi theo `tblStaff` | 17/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |
 | Q35 | Chỗ lưu token thiết bị (cần chủ module Đo) | |
-| Q36 | Tổ chức của `SUPPORT_AGENT`, `AUDITOR` | |
+| Q36 | Tổ chức của `SUPPORT_AGENT`, `AUDITOR` | 22/10/2026: Trung tâm QL&ĐH |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | |
 | Q14 | Vé nằm trong hai tháng | 17/10/2026: chia theo ngày, DTi từng tháng |
 | Q15 | Thêm bước Sở Tài chính | 17/10/2026: không, giữ hai cấp |
@@ -115,11 +118,15 @@ Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé →
 | Q18 | Sao kê hiện sản lượng theo tuyến | 17/10/2026: có, aᵢ và bᵢ |
 | Q19 | Bản gốc QĐ 3680/QĐ-UBND | 17/10/2026: đã đọc, xem [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md) |
 | Q20–Q22 | Khóa đăng nhập, thời hạn phiên, seed vai trò | 17/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |
-| Q23 | OTP quên mật khẩu | 17/10/2026: lưu trên `tblMfaFactor`, hạn 3 phút, sai 5 lần thì hủy, gửi qua mail dev bằng cổng `OtpSender` |
-| Q26 | Công cụ mail dev | 17/10/2026: `spring-boot-starter-mail`, không dùng Mailpit. Giai đoạn dev gửi tạm OTP về hộp mail dev để xác nhận |
-| Q24 | Thời hạn token | 17/10/2026: 15 phút, ghi trong `.env.example` / `.env`, không viết cứng |
-| Q25 | Thu hồi token khi đăng xuất | 17/10/2026: không thu hồi |
+| Q23 | OTP quên mật khẩu | 17/10/2026: hạn 3 phút, sai 5 lần thì hủy, gửi bằng cổng `OtpSender`. Sửa 22/10/2026 (Q39, Q54): mã vẫn trên `tblMfaFactor`, thêm mục đích và bộ đếm gửi lại |
+| Q26 | Công cụ mail dev | 17/10/2026: `spring-boot-starter-mail`, không dùng Mailpit. Sửa 22/10/2026: Mailpit được duyệt làm SMTP dev, `JavaMailSender` giữ nguyên |
+| Q24 | Thời hạn token | 17/10/2026: 15 phút. Thay 22/10/2026 (Q40): phiên máy chủ, nhân viên 30 phút không thao tác và tối đa 8 giờ, hành khách 30 ngày, đọc từ `.env` |
+| Q25 | Thu hồi token khi đăng xuất | 17/10/2026: không thu hồi. Thay 22/10/2026 (Q40): đăng xuất thu hồi phiên ngay |
+| Q37–Q45 | Admin tổ chức, OTP mỗi lần đăng nhập nhân viên, phiên, đăng ký hành khách bằng email, mật khẩu | 22/10/2026 (UNI-11), xem [srs-01](srs-01-dang-nhap.md) §5.1 |
+| Q54–Q56, Q60 | OTP trên `tblMfaFactor`, phiên bằng Spring Session JDBC, vai trò theo loại tổ chức là hằng số | 22–23/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |
+| Q58, Q59 | Mã tổ chức seed, `StaffCode` và họ tên nhân viên seed | |
+| Q44, Q46–Q53 (22/10/2026, đã trả lời, xem srs-01 §5.1) | Họ tên lúc đăng ký, ai cấp `ORG_ADMIN`, số phiên hành khách, tự đăng nhập sau đăng ký, thu hồi phiên khi đổi mật khẩu, giới hạn gửi lại OTP, email tài khoản seed, `EMAIL_OTP` cho nạp ví, độ dài tối đa mật khẩu | |
 
 ## 10. Ngoài phạm vi
 
-MFA, refresh token, tài khoản máy-máy. Vé miễn phí theo tháng, quỹ vé không đi, lịch chốt kỳ, khấu trừ, chi trả ngân hàng.
+MFA riêng cho từng thao tác nhạy cảm (nhân viên đã nhập OTP mỗi lần đăng nhập), refresh token, tài khoản máy-máy. Vé miễn phí theo tháng, quỹ vé không đi, lịch chốt kỳ, khấu trừ, chi trả ngân hàng.

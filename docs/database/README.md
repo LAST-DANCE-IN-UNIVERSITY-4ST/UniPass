@@ -11,7 +11,7 @@ Hệ thống AFC liên thông + bù trừ doanh thu GTCC Hà Nội. Tài liệu 
 | File | Domain | Số bảng |
 |---|---|---|
 | [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md) | Đối chiếu văn bản/TRAMOC và phạm vi code đến 20/11 | — |
-| [01-iam-rbac.md](01-iam-rbac.md) | Định danh đăng nhập, phân quyền RBAC | 10 |
+| [01-iam-rbac.md](01-iam-rbac.md) | Định danh đăng nhập, phân quyền RBAC, OTP, phiên | 12 |
 | [02-organization-network.md](02-organization-network.md) | Tổ chức, tuyến, điểm dừng/ga, thiết bị AFC, phương tiện | 12 |
 | [03-passenger-identity-entitlement.md](03-passenger-identity-entitlement.md) | Hành khách, giấy tờ, đối tượng ưu tiên/miễn phí | 7 |
 | [04-fare-product-catalog.md](04-fare-product-catalog.md) | Quy tắc giá, sản phẩm vé, bảng giá, điều chỉnh giá ΔG | 7 |
@@ -23,7 +23,7 @@ Hệ thống AFC liên thông + bù trừ doanh thu GTCC Hà Nội. Tài liệu 
 | [10-ai.md](10-ai.md) | Registry model, gợi ý vé, gian lận, insight bù trừ, dự báo, what-if | 9 |
 | [11-system-audit.md](11-system-audit.md) | Audit, outbox, idempotency, tham số, sequence, job, dead-letter | 8 |
 
-Tổng: **~91 bảng**. (Bản Notion cũ 27 bảng; tăng do tách thực thể bị gộp sai, sổ cái bất biến, staging AFC, dual-control bù trừ – chi tiết trong từng file.)
+Tổng: **~93 bảng** trong thiết kế đầy đủ (trên giấy). Phạm vi code P0 đến 20/11 chỉ 42 bảng, xem [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md) §3. (Bản Notion cũ 27 bảng; tăng do tách thực thể bị gộp sai, sổ cái bất biến, staging AFC, dual-control bù trừ – chi tiết trong từng file.)
 
 Mỗi file domain gồm đủ: phạm vi nghiệp vụ → ER Mermaid → chiến lược ID → cột từng `tbl…` → bảng quan hệ 1–1 / 1–n / n–n (đã phân rã) → quy tắc vận hành / RBAC liên quan.
 
@@ -166,8 +166,9 @@ Nguyên tắc: mũi tên là phụ thuộc FK. **Domain 10 (AI) chỉ đọc**, 
 | Q15 | Đã trả lời 17/10/2026: P0 giữ hai cấp duyệt, không thêm bước Sở Tài chính | `tblSettlementApproval.StepNo` |
 | Q16 | Đã trả lời 17/10/2026: nhà vận hành xác nhận sao kê, chặn trình duyệt, từ chối kèm lý do thì run về `DRAFT`. Mỗi `RunVersion` một bộ sao kê và dòng kỳ, version cũ giữ nguyên số và lý do | `tblOperatorStatement.RunVersion`, `Confirmed*`, `tblSettlementLine.RunVersion`, `STATEMENT:CONFIRM` |
 | Q18 | Đã trả lời 17/10/2026: sao kê hiện số lượt (aᵢ) và km (bᵢ) theo tuyến | Đọc từ `tblPassAllocationLine` |
-| Q20–Q22 | Đã trả lời 17/10/2026: khóa 5 lần / 15 phút, mở bằng OTP. Không refresh token, thời hạn ở `.env`. Seed đủ 10 vai trò | `tblUserAccount`, seed `tblRole` |
-| Q23 | Đã trả lời 17/10/2026: OTP quên mật khẩu 6 số, lưu băm trên `tblMfaFactor` (đưa vào P0), hạn 3 phút, sai 5 lần thì hủy, gửi qua mail dev bằng cổng `OtpSender` | `tblMfaFactor.Destination`, `OtpHash`, `OtpExpiresAt`, `OtpFailedCount` |
-| Q25 | Đã trả lời 17/10/2026: đăng xuất không thu hồi token ở máy chủ | Không có bảng phiên |
+| Q20–Q22 | Đã trả lời 17/10/2026: khóa 5 lần / 15 phút, mở bằng OTP. Không refresh token, thời hạn ở `.env`. Seed đủ 10 vai trò. Sửa 22/10/2026 (UNI-11): sai OTP đăng nhập nhân viên cũng tính vào lần khóa (Q39), thêm vai trò thứ 11 `ORG_ADMIN` (Q37) | `tblUserAccount`, seed `tblRole` |
+| Q23 | Đã trả lời 17/10/2026: OTP quên mật khẩu 6 số, hạn 3 phút, sai 5 lần thì hủy, gửi bằng cổng `OtpSender`. Sửa 22/10/2026 (UNI-11, Q54): mã vẫn trên `tblMfaFactor`, thêm mục đích và bộ đếm gửi lại, mail dev qua Mailpit | `tblMfaFactor.Destination`, `OtpPurpose`, `OtpHash`, `OtpSendCount` |
+| Q25 | Đã trả lời 17/10/2026: đăng xuất không thu hồi token. **Thay 22/10/2026 (UNI-11, Q40):** phiên máy chủ, đăng xuất thu hồi ngay | `tblUserSession` |
+| Q37–Q60 | 22–23/10/2026 (UNI-11): admin tổ chức `ORG_ADMIN`, OTP mỗi lần đăng nhập nhân viên, phiên máy chủ bằng Spring Session JDBC (`tblUserSession`, `tblUserSession_ATTRIBUTES` thay `tblRefreshToken`), hành khách đăng ký bằng email, chính sách mật khẩu. Chi tiết và các câu còn chờ ở [srs-01](../specs/kien/srs-01-dang-nhap.md) §5.1 | `tblRole`, `tblMfaFactor`, `tblUserSession`, `UX (LoginIdentifier)` toàn bảng (Q80: một endpoint đăng nhập chung, một email một tài khoản) |
 | Q19 | Đã trả lời 17/10/2026: đọc bản gốc QĐ 3680/QĐ-UBND ngày 16/07/2024, xem [can-cu-qd-3680.md](can-cu-qd-3680.md) | Vai trò `CLEARING_CENTER`, phân chia theo tuyến |
-| Q24 | Đã trả lời 17/10/2026: access token 15 phút, ghi trong `.env` | Không có cột |
+| Q24 | Đã trả lời 17/10/2026: access token 15 phút, ghi trong `.env`. **Thay 22/10/2026 (UNI-11, Q40):** phiên nhân viên 30 phút không thao tác, tối đa 8 giờ; hành khách 30 ngày; vẫn đọc từ `.env`. Phiên dùng Spring Session JDBC (Q60, 23/10/2026) | `tblUserSession.MAX_INACTIVE_INTERVAL`, `CREATION_TIME` |
