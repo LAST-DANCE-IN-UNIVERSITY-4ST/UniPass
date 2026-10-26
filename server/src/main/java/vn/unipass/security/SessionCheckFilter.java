@@ -43,15 +43,15 @@ import vn.unipass.service.UserSessionService;
 @RequiredArgsConstructor
 public class SessionCheckFilter extends OncePerRequestFilter {
 
-    // srs-01 UP-IAM-23: the only calls allowed before the first password change.
-    private static final Set<String> MUST_CHANGE_PASSWORD_ALLOWED =
-            Set.of("/api/v1/auth/change-password", "/api/v1/auth/logout");
+    // srs-01 UP-IAM-23: the only calls allowed before the first password change, under API_BASE_PATH.
+    private static final Set<String> MUST_CHANGE_PASSWORD_ALLOWED = Set.of("/auth/change-password", "/auth/logout");
 
     private final SessionLifetime sessionLifetime;
     private final Clock clock;
     private final CurrentUserService currentUserService;
     private final UserSessionService userSessionService;
     private final RestSecurityErrorHandler errorHandler;
+    private final String apiBasePath;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -79,11 +79,17 @@ public class SessionCheckFilter extends OncePerRequestFilter {
         applyEffectiveAuthorities(user, access.get());
 
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        if (access.get().mustChangePassword() && !MUST_CHANGE_PASSWORD_ALLOWED.contains(path)) {
+        if (access.get().mustChangePassword() && !isAllowedBeforePasswordChange(path)) {
             errorHandler.write(response, ErrorCode.PASSWORD_CHANGE_REQUIRED);
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    // True for change-password and logout under API_BASE_PATH, the only calls open while MustChangePassword is set (UP-IAM-23).
+    private boolean isAllowedBeforePasswordChange(String path) {
+        return path.startsWith(apiBasePath)
+                && MUST_CHANGE_PASSWORD_ALLOWED.contains(path.substring(apiBasePath.length()));
     }
 
     // Deletes the session when its CREATION_TIME is past the limit, even if it is in use (UP-IAM-23 (3), UP-IAM-24).

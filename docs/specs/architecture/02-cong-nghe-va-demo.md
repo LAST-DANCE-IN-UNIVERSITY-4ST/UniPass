@@ -32,20 +32,28 @@ Tiền trong Java là `long`. Số thực bị từ chối, không làm tròn h�
 
 Một chương trình API, một cơ sở dữ liệu. Ba người viết ba module trong cùng chương trình đó. Module gọi nhau bằng hàm trong process, không gọi HTTP cho nhau.
 
+Kiến trúc phân tầng (layered). Tầng nằm trên gọi tầng nằm dưới, không gọi ngược:
+
 ```text
 web/                          Next.js
-server/                       Spring Boot
-  domain/                     vé, tiền VND, mét, thước DTi
-  application/                mua vé, quẹt, chốt kỳ
-  adapter/web/                nhận HTTP, đổi lỗi nghiệp vụ thành mã trả về
-  adapter/persistence/        đọc ghi PostgreSQL
+server/                       Spring Boot (gói gốc vn.unipass)
+  controller/                 nhận HTTP, kiểm tra dữ liệu vào, trả ApiResponse. Không chứa quy tắc
+  service/ + service/impl/    mỗi hàm là một nghiệp vụ: mua vé, quẹt, chốt kỳ. Giữ giao dịch, kiểm tra quyền sở hữu
+  service/calculator/         công thức bằng số nguyên: giá, giữ và hoàn, điều kiện ưu tiên, thước DTi
+  repository/                 truy vấn PostgreSQL
+  entity/                     ánh xạ một bảng
+  dto/, mapper/               kiểu vào ra và chuyển đổi
+  constant/, enums/, util/    hằng số, kiểu liệt kê, hàm tiện ích tiền
+  exception/                  AppException, ErrorCode, đổi lỗi nghiệp vụ thành mã trả về
 ```
+
+Ba module là ba nhóm tính năng nằm trong các tầng trên (gói con `fare`, `wallet`, `ride`, `clearing`, ...), không phải ba cây thư mục riêng. Quy tắc đầy đủ: `.cursor/rules/unipass-spring-boot.mdc`.
 
 | Module | Người | Việc trong demo |
 |---|---|---|
-| Thu: giá, ví, bán vé, thẻ, gợi ý vé | Bảo | Ba vé đa phương thức, QR 30 giây, gợi ý vé, Docker Compose |
-| Đo: tuyến, hành khách, quẹt thẻ, cảnh báo gian lận | Tuấn Anh | Hồ sơ, điểm dừng, trang cổng soát vé, quẹt lên, quẹt xuống, một cảnh báo |
-| Chia & Duyệt: đăng nhập, chia tiền, duyệt | Kiên | Đăng nhập nhân viên, chốt kỳ, chia DTi, hai người duyệt |
+| Thu và phân bổ: giá, ví, bán vé, thẻ, gợi ý vé, chia DTi | Tuấn Anh | Ba vé đa phương thức, QR 30 giây, gợi ý vé, chia DTi theo tuyến và tháng, Docker Compose |
+| Đo: tuyến, hành khách, quẹt thẻ, cảnh báo gian lận | Bảo | Hồ sơ, điểm dừng, trang cổng soát vé, quẹt lên, quẹt xuống, một cảnh báo |
+| Chia & Duyệt: đăng nhập, kỳ, sao kê, duyệt | Kiên | Đăng nhập nhân viên, chốt kỳ, sao kê, hai người duyệt |
 
 Giao diện giữa ba module: [03-giao-dien-module.md](03-giao-dien-module.md).
 

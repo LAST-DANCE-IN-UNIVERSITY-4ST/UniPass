@@ -208,6 +208,8 @@ Filled at step 4 after the generated cases pass.
 | `domain.auth.SessionLifetimeTest` | như trên | 2/2 đạt (U22–U23) | |
 | `domain.auth.RoleGrantValidityTest` | như trên | 3/3 đạt (U24–U26) | |
 | Toàn bộ (kịch bản + unit) | `.\mvnw.cmd -B clean test` (sau khi nạp `.env`, PostgreSQL và Mailpit chạy bằng `docker compose`) | 120/120 đạt, `BUILD SUCCESS` | 91 test kịch bản (T1–T82 + 3 test schema có từ trước) + 29 unit test |
+| Toàn bộ, sau merge develop `b23a19b` (26/10/2026, PLAN §9) | `.\mvnw.cmd -B clean test`, nạp `.env` vào tiến trình, `API_BASE_PATH=/api/v1` đặt cho tiến trình vì `.env` chưa có khóa này | 120/120 đạt, `BUILD SUCCESS` | Không đổi test, không đổi giá trị mong đợi |
+| API docs | `API_BASE_PATH=/api/v1 docker compose up -d --build server`; `node scripts/export-openapi.mjs`; `node scripts/export-openapi.mjs --check` | Ghi 4 file `docs/api`; `--check`: up to date | 12 endpoint `/api/v1/auth/*` có trong `chia-duyet.md`. `me`, `logout`, `change-password` ghi cookie `SESSION`; 9 endpoint còn lại public. Sửa `export-openapi.mjs`: dòng Authentication đọc scheme từ tài liệu thay vì viết cứng `bearerAuth` |
 
 ## Ghi chú chạy bước 4
 

@@ -10,10 +10,9 @@
 
 ## 1. Module này làm gì trong bài toán bù trừ
 
-Module này nhận tiền từ module Thu và số liệu đi lại từ module Đo. Rồi nó chia tiền cho từng tuyến, gom thành sao kê từng tổ chức, và cho hai cấp duyệt ([08 §6](../../database/08-revenue-clearing.md)).
+Từ 26/10/2026 phần bù trừ chia đôi. Tuấn Anh giữ khâu phân bổ: chia vé thời gian theo DTi và theo tháng thành các dòng theo tuyến (`UP-CLR-03..05`, `09..11`). Module này giữ khâu sau: nhận các dòng đó qua `PassAllocation`, thêm vé lượt và tiền mặt từ Thu và Đo, gom thành sao kê từng tổ chức, và cho hai cấp duyệt ([08 §6](../../database/08-revenue-clearing.md)).
 
-- Vé thời gian chia theo DTi. Trọng số là số nguyên milli-VND. Làm tròn xuống từng dòng, phần dư cho dòng có phần lẻ lớn nhất. Tổng dòng bằng giá vé ([08 §4.4](../../database/08-revenue-clearing.md)).
-- Vé nằm trong hai tháng: chia giá theo số ngày hiệu lực trong mỗi tháng, rồi DTi trên chuyến của tháng đó (Q14, [08 §4.3](../../database/08-revenue-clearing.md)).
+- Vé thời gian: đọc dòng phân bổ của Tuấn Anh, gom vào kỳ theo luật `WindowEnd` (UP-CLR-11, 12). Không tự chia lại.
 - Vé lượt ghi thẳng cho tuyến đã đi (UP-CLR-02).
 - Sao kê: phải trả ròng = doanh thu + trợ giá − tiền mặt đã thu − khấu trừ ([08 §4.10](../../database/08-revenue-clearing.md)).
 - Nhà vận hành xác nhận sao kê của mình trước khi trình duyệt. Từ chối kèm lý do thì kỳ về `DRAFT` (Q16).
@@ -30,12 +29,14 @@ Module này nhận tiền từ module Thu và số liệu đi lại từ module 
 
 Căn cứ công thức: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) §2.7. Căn cứ vai trò FMC và phân quyền: [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md).
 
-## 3. Bảng P0 (15)
+## 3. Bảng P0 (13)
 
 | Nhóm | Bảng |
 |---|---|
 | Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole`, `tblMfaFactor` (Q23, Q54), `tblUserSession` và `tblUserSession_ATTRIBUTES` của Spring Session JDBC (Q40, Q55, Q60). Vai trò theo loại tổ chức là hằng số trong service (Q56) |
-| Bù trừ | `tblPassAllocation`, `tblPassAllocationLine`, `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval` |
+| Bù trừ | `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval` |
+
+`tblPassAllocation` và `tblPassAllocationLine` thuộc Tuấn Anh ([module Thu](../tuan-anh/00-module-thu.md)).
 
 ## 4. Giao diện
 
@@ -45,15 +46,13 @@ Căn cứ công thức: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) §
 
 | Dùng | Của ai |
 |---|---|
-| `SalesQuery` (giá đã trả, tiền mặt), `FareWeightRate` | Bảo |
-| `RideQuery`, `NetworkQuery` | Tuấn Anh |
+| `PassAllocation` (dòng phân bổ theo tuyến), `SalesQuery` (tiền mặt) | Tuấn Anh |
+| `RideQuery`, `NetworkQuery` | Bảo |
 
-Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền không có khóa ngoại sang AI ([srs-10a](../bao/srs-10a-goi-y-ve.md)).
+Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền không có khóa ngoại sang AI ([srs-10a](../tuan-anh/srs-10a-goi-y-ve.md)).
 
 ## 5. Phần khó của module
 
-- Chia DTi với làm tròn phần dư lớn nhất, ổn định khi bằng nhau (UP-CLR-03..05).
-- Chia giá vé theo ngày giữa các tháng, cùng luật phần dư (UP-CLR-09..11).
 - Máy trạng thái của kỳ: `DRAFT → CALCULATED → PENDING_APPROVAL → APPROVED`. Sao kê bị nhà vận hành từ chối, hoặc kỳ bị người duyệt từ chối, thì về `DRAFT` ([srs-08 §3.3](srs-08-bu-tru.md)).
 - Sau khi duyệt không sửa số. Điều chỉnh là một kỳ mới (UP-CLR-08).
 - Người lập không tự duyệt. Bước 2 chỉ duyệt khi bước 1 đã duyệt cùng `RunVersion`, và do người khác (UP-CLR-06, 07, 15, 16).
@@ -77,22 +76,21 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 
 | Bài | Kết quả đúng | Nguồn |
 |---|---|---|
-| Vé 300.000đ, trọng số metro 651.200 và buýt 250.800 | 216.585 + 83.415 = 300.000 | [00 §5](../../database/00-danh-gia-va-pham-vi.md) |
-| Vé 500.000đ, buýt 20 lượt 50 km, metro 10 lượt 40 km | 209.924 + 290.076 = 500.000 | [srs-08](srs-08-bu-tru.md) Q17 |
-| Vé tháng 500.000đ kích hoạt 15/10 | Tháng 10: 283.333, tháng 11: 216.667 | [srs-08](srs-08-bu-tru.md) UP-CLR-09 |
+| Dòng phân bổ của vé 300.000đ (216.585 + 83.415) đi vào sao kê | Tổng dòng `PASS_PRORATA` của các tổ chức bằng tổng `AllocatedAmountVnd` | [srs-08](srs-08-bu-tru.md) UP-CLR-12 |
+| Mở sao kê của bài 500.000đ | Buýt 20 lượt, 50 km. Metro 10 lượt, 40 km | [srs-08](srs-08-bu-tru.md) UP-CLR-19 |
 | Trình duyệt khi còn sao kê chưa xác nhận | Bị từ chối | [srs-08](srs-08-bu-tru.md) UP-CLR-14 |
 | Người lập bấm duyệt | Bị từ chối | [srs-08](srs-08-bu-tru.md) UP-CLR-07 |
 | Nhân viên không có quyền duyệt gọi API duyệt | Bị từ chối | [srs-01](srs-01-dang-nhap.md) UP-IAM-04 |
 
-Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé → quẹt → chốt kỳ → hai người duyệt → tổng dòng bằng giá vé. Mỗi người viết đoạn của module mình.
+Số chia (216.585 + 83.415, 209.924 + 290.076, 283.333 + 216.667) do Tuấn Anh giữ. Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé → quẹt → phân bổ → chốt kỳ → hai người duyệt → tổng dòng bằng giá vé. Mỗi người viết đoạn của module mình.
 
 ## 8. Lịch
 
 | Tuần | Việc |
 |---|---|
-| 09–15/10 | Migration bảng của mình. Seed vai trò, quyền, tài khoản `SYSTEM`. Đăng nhập. Hàm chia DTi và bài 216.585 |
-| 16–22/10 | `AuthZ` cho cả nhóm. Máy trạng thái của kỳ. API duyệt hai cấp |
-| 23–29/10 | Kỳ đọc chuyến và tiền mặt qua giao diện. Gom sao kê |
+| 09–15/10 | Migration bảng của mình. Seed vai trò, quyền, tài khoản `SYSTEM`. Đăng nhập nhân viên và OTP |
+| 16–22/10 | `AuthZ` cho cả nhóm. Phiên, đăng ký hành khách. Máy trạng thái của kỳ. API duyệt hai cấp |
+| 23–29/10 | Kỳ đọc vé lượt (`RideQuery`), tiền mặt (`SalesQuery`) và dòng phân bổ (`PassAllocation`, bản giả đúng số đã chốt). Gom sao kê |
 | 30/10–06/11 | Màn hình đăng nhập, chốt kỳ, sao kê, duyệt |
 | 07–13/11 | Nối kịch bản demo cùng nhóm. Viết `04-kien.md` |
 | 14–20/11 | Chạy lại bài kiểm tra bù trừ. Cố định số liệu demo |
@@ -111,10 +109,8 @@ Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé →
 | Q35 | Chỗ lưu token thiết bị (cần chủ module Đo) | |
 | Q36 | Tổ chức của `SUPPORT_AGENT`, `AUDITOR` | 22/10/2026: Trung tâm QL&ĐH |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | |
-| Q14 | Vé nằm trong hai tháng | 17/10/2026: chia theo ngày, DTi từng tháng |
 | Q15 | Thêm bước Sở Tài chính | 17/10/2026: không, giữ hai cấp |
 | Q16 | Nhà vận hành xác nhận sao kê | 17/10/2026: có, chặn trình duyệt |
-| Q17 | Bài 500.000đ | 17/10/2026: có |
 | Q18 | Sao kê hiện sản lượng theo tuyến | 17/10/2026: có, aᵢ và bᵢ |
 | Q19 | Bản gốc QĐ 3680/QĐ-UBND | 17/10/2026: đã đọc, xem [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md) |
 | Q20–Q22 | Khóa đăng nhập, thời hạn phiên, seed vai trò | 17/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |

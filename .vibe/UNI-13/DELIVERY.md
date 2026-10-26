@@ -1,5 +1,29 @@
 # Delivery: UNI-13
 
+## Merge develop `b23a19b` (26/10/2026)
+
+Lần giao này là merge commit. Phần commit `d5eb2a0` ở dưới đã được giao trước đó.
+
+- **Conflict:** giữ việc xóa `RegisterRequest`, `UserResponse`. `CsrfTokenResponse` giữ `headerName`, `token`, thêm `@Schema`. `UserAccount` giữ bản UNI-13.
+- **Sửa bản git tự merge:**
+  - `SecurityConfig`: lấy lại bản UNI-13 (CSRF bật, có `SessionCheckFilter`, không còn JWT), ghép tiền tố `API_BASE_PATH` cho endpoint public.
+  - `AuthController`: đổi sang `/auth`, thêm lại import.
+  - `pom.xml`: bỏ `jjwt.version`, `nimbus-jose-jwt.version` do merge thêm lại.
+- **Theo develop:**
+  - `SessionCheckFilter` ghép `API_BASE_PATH`.
+  - 12 endpoint auth có `@Operation` và `@ApiResponses`; 9 DTO auth có `@Schema`.
+  - `OpenApiConfig` dùng scheme cookie `SESSION`; Swagger UI gửi header CSRF (`springdoc.swagger-ui.csrf.enabled`).
+  - `API_BASE_PATH` vào `.env.example`, `docker-compose.yml`. `scripts/init-env.mjs` thay `JWT_*` bằng khóa của UNI-13.
+  - `scripts/export-openapi.mjs` đọc scheme xác thực từ tài liệu OpenAPI, không viết cứng "bearer".
+  - Sinh lại `docs/api/` (`openapi.json`, `chia-duyet.md`, `thu.md`, `README.md`).
+- **Test:** `.\mvnw.cmd -B clean test` **120/120 đạt**; `node scripts/export-openapi.mjs --check`: up to date.
+- **Đã stage:** mọi file của merge (cả phần develop git đã stage sẵn), các file ở trên, `.vibe/UNI-13/`. Không stage `.env`, `.cursor/agent-gate.json`.
+- **Commit message:** `UNI-13: merge develop, add API_BASE_PATH to session login and document the auth API in OpenAPI`
+- **Người dùng làm:**
+  1. Thêm `API_BASE_PATH=/api/v1` vào `.env`.
+  2. Kiểm tra `git diff --cached --stat`, rồi `git commit` (merge đang dở nên git dùng merge commit).
+  3. Push.
+
 ## What landed
 
 Backend đăng nhập theo srs-01 v0.5 (UNI-11, gồm Q80), phạm vi lát 0–10. API admin (lát 11–13) chưa làm.

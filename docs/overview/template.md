@@ -8,8 +8,8 @@
 ## DÒNG ĐẦU MỖI TỆP TÀI LIỆU
 ```markdown
 Trạng thái dán: <Chưa chạy test | Sẵn sàng dán | Chưa khớp spec>
-Phân hệ / Module: <Thu (Collect) - Bảo | Đo (Measure) - Tuấn Anh | Chia & Duyệt (Clearing) - Kiên>
-Người phụ trách: <Bảo | Tuấn Anh | Kiên>
+Phân hệ / Module: <Thu (Collect) - Tuấn Anh | Đo (Measure) - Bảo | Chia & Duyệt (Clearing) - Kiên>
+Người phụ trách: <Tuấn Anh | Bảo | Kiên>
 Mã Jira: <JIRA-KEY>
 Nguồn tham chiếu: <SPECS.md>, <docs/database/...>, <docs/specs/...>
 ```

@@ -213,6 +213,19 @@ Package gốc `vn.unipass`.
 
 Không đổi: các bảng ngoài SPECS §3, fare, wallet, công thức tiền.
 
+## 5a. Merge develop `b23a19b` (26/10/2026, xem §9)
+
+| Package hoặc vị trí | File |
+|---|---|
+| `config` | `SecurityConfig` (bản UNI-13 + `API_BASE_PATH`), `OpenApiConfig` (scheme cookie `SESSION`) |
+| `security` | `SessionCheckFilter` (nhận `apiBasePath`) |
+| `controller` | `AuthController` (`/auth`, annotation OpenAPI) |
+| `dto.request.auth`, `dto.response.auth` | 9 DTO auth: `@Schema`; `CsrfTokenResponse`; `RegisterRequest`, `UserResponse` giữ xóa |
+| `entity` | `UserAccount` (giữ bản UNI-13) |
+| `resources` | `application.properties` (`springdoc.swagger-ui.csrf.enabled`) |
+| gốc repo | `.env.example`, `docker-compose.yml` (`API_BASE_PATH`), `scripts/init-env.mjs` (khóa của UNI-13 thay `JWT_*`) |
+| `docs/api` | `openapi.json`, `chia-duyet.md`, `README.md`: sinh lại bằng `node scripts/export-openapi.mjs` ở bước 4 |
+
 ## 6. Test (tạo ở bước 4 của từng lát, chưa tạo bây giờ)
 
 Vị trí: thư mục test Java của project, package `vn.unipass`.
@@ -279,3 +292,14 @@ Rule `unipass-backend` nói tài liệu chỉ viết sau bước 4, còn orchest
 ## 8. Giá vé
 
 Task không chạm giá, cước, phân bổ. Không cần ca 8.595, hold/release, 216.585 + 83.415.
+
+## 9. Merge develop `b23a19b` (approve 2 ngày 26/10/2026)
+
+Develop (PR #22) thêm `API_BASE_PATH` + `WebConfig` (tiền tố cho mọi controller), skill `unipass-api-docs`, `docs/api/` sinh từ Swagger. Develop vẫn là bản JWT, nên các DTO nó gắn `@Schema` (`AuthResponse`, `UserResponse`, `RegisterRequest`) đã bị UNI-13 xóa.
+
+1. Conflict: giữ xóa `RegisterRequest`, `UserResponse`. `CsrfTokenResponse` giữ `headerName`, `token`, thêm `@Schema`. `UserAccount` giữ bản UNI-13.
+2. `SecurityConfig`: bản UNI-13 (CSRF cookie, `SessionCheckFilter`, không JWT). Danh sách public của UNI-13 viết tương đối, ghép `API_BASE_PATH` như develop.
+3. `SessionCheckFilter`: `/auth/change-password`, `/auth/logout` ghép `API_BASE_PATH`.
+4. API docs theo `unipass-api-docs`: `@Tag`, `@Operation`, `@ApiResponses` (mã lỗi lấy từ `AuthServiceImpl`), `@SecurityRequirements` rỗng cho endpoint public; `@Schema` cho DTO auth; `OpenApiConfig` dùng scheme cookie `SESSION`; Swagger UI gửi header CSRF.
+5. Env: `API_BASE_PATH` vào `.env.example`, `docker-compose.yml`. `init-env.mjs` thay `JWT_*` bằng khóa của UNI-13; `SEED_STAFF_PASSWORD` không sinh ngẫu nhiên vì phải qua UP-IAM-28.
+6. Test: không đổi giá trị mong đợi. `AuthScenarioSupport.API = "/api/v1/auth"` khớp `API_BASE_PATH=/api/v1` trong `.env`. Bước 4 chạy lại `.\mvnw.cmd -B clean test` (120 test), rồi `node scripts/export-openapi.mjs`.

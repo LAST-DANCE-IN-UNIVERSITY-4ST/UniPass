@@ -20,9 +20,9 @@ A test states what the business rule promises. It does not record what the code 
 ## Step 4 — encode (after `approve 3`, after the generated cases pass)
 
 1. Write one test per U-row in the unit-test file `PLAN.md` names. The test name carries the U-id and the behavior.
-2. Given / When / Then. Call only public surface. Assert the returned value, the domain error, the state left in a fake port, the HTTP status and field, or the accessible text.
+2. Given / When / Then. Call only public surface. Assert the returned value, the domain error, the state left in a fake repository, the HTTP status and field, or the accessible text.
 3. Expected values are literals with a citation comment (`# P0 §5.1`). Do not recompute the formula in the test. Do not paste run output. No snapshot or golden file.
-4. Real domain objects first, in-memory fakes for ports, mocks only at the framework seam the framework rule already uses. Time comes from a fixed clock.
+4. Real domain objects first, in-memory fakes for repositories and the clock, mocks only at the framework seam the framework rule already uses. Time comes from a fixed clock.
 5. No `if`, loop, or try in a test body. Use the framework's parameterization with an id per row.
 6. Run the self-review list in `docs/agent/unit-test.md` §5 before running.
 7. On failure: re-read the oracle, then fix the code inside `PLAN.md`. If the oracle is unclear, ask. Never edit the expected value to match the output, never skip a failing test.

@@ -28,8 +28,9 @@ server/src/main/java/vn/unipass/
   mapper/                          # MapStruct mappers
   repository/                      # Spring Data JPA repositories
   security/                        # JwtService, CustomJwtDecoder, SecurityFilter
-  service/                         # Service interfaces
-    impl/                          # Service implementations with @Slf4j and tblSystemLog tracking
+  service/                         # Service interfaces: one method = one business action
+    impl/                          # Rules, transaction, ownership check, @Slf4j and tblSystemLog tracking
+    calculator/                    # Pure integer rules (fare, hold/release, eligibility, DTi). No Spring state, no I/O
   util/                            # Utilities (MoneyUtils, SecurityContextService)
 ```
 
@@ -37,7 +38,7 @@ server/src/main/java/vn/unipass/
 
 | Component | Standard |
 |---|---|
-| Architecture | Layered Controller -> Service / ServiceImpl -> Repository -> Entity |
+| Architecture | Layered Controller -> Service / ServiceImpl (+ Calculator) -> Repository -> Entity. Down only. Modules are feature sub-packages. See the rule for the layer table |
 | Response Envelope | `ApiResponse<T>` with HTTP status code (`code`: 200, 400, 401, 403, 404, 409, 422, 500) |
 | Response Message | Centralized `ResponseMessage` enum (e.g. `LOGIN_SUCCESS`, `FARE_QUOTE_SUCCESS`) |
 | Exceptions | `AppException(ErrorCode)` mapped by `GlobalExceptionHandler` to uniform `ApiResponse<Object>` |

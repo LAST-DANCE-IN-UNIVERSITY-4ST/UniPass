@@ -3,29 +3,124 @@ package vn.unipass.config;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
+import io.swagger.v3.oas.models.tags.Tag;
+import java.util.List;
+import org.springdoc.core.customizers.OperationCustomizer;
+import org.springdoc.core.models.GroupedOpenApi;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiConfig {
 
-    // Users authenticate with the SESSION cookie, not a bearer token (srs-01 UP-IAM-14, UNI-13 Q72).
+    private static final String SECURITY_SCHEME = "sessionCookie";
+    private static final String ERROR_SCHEMA = "ErrorResponse";
+
+    /** Describes the API once: title, session-cookie scheme (UNI-13 Q72), module tags, and the shared error body. */
     @Bean
     public OpenAPI customOpenAPI() {
-        final String securitySchemeName = "sessionCookie";
+        Schema<?> errorBody = new ObjectSchema()
+                .description("Body of every failed call. `code` repeats the HTTP status. `message` comes from ErrorCode.")
+                .addProperty("code", new IntegerSchema().example(400).description("HTTP status code"))
+                .addProperty("message", new StringSchema().example("Invalid request"));
+
         return new OpenAPI()
                 .info(new Info()
                         .title("UniPass Public Transport Fare API")
                         .version("1.0.0")
-                        .description("Hanoi Account-Based Ticketing & Revenue Settlement API"))
-                .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
+                        .description("""
+                                Hanoi account-based ticketing and revenue settlement API.
+
+                                Money is an integer number of VND. Distance is an integer number of metres.
+                                Every response uses the envelope `{ code, message, data }`; `code` equals the HTTP status.
+                                Modules: **Thu** (Collect: fare, wallet, ticket), **Đo** (Measure: route, passenger, ride), **Chia & Duyệt** (Clearing: auth, settlement).
+
+                                Login keeps a server-side session in the `SESSION` cookie (HttpOnly). Every POST, PUT, PATCH and DELETE,
+                                login included, sends the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header; call `GET /auth/csrf` first.
+                                """))
+                .servers(List.of(new Server().url("/").description("Same origin as this page")))
+                .tags(List.of(
+                        new Tag().name("Auth").description("Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user"),
+                        new Tag().name("Fare").description("Thu (Collect): fare quote from mode and distance"),
+                        new Tag().name("Wallet").description("Thu (Collect): balance and top-up")))
+                .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
-                        .addSecuritySchemes(securitySchemeName,
+                        .addSchemas(ERROR_SCHEMA, errorBody)
+                        .addSecuritySchemes(SECURITY_SCHEME,
                                 new SecurityScheme()
                                         .name("SESSION")
                                         .type(SecurityScheme.Type.APIKEY)
-                                        .in(SecurityScheme.In.COOKIE)));
+                                        .in(SecurityScheme.In.COOKIE)
+                                        .description("Server-side session cookie set by a successful login (srs-01 UP-IAM-14).")));
+    }
+
+    /**
+     * Adds the failures every call can have, so a controller only documents its own business errors
+     * (404, 409, 422). A public endpoint marks itself with an empty @SecurityRequirements and gets no 401/403.
+     */
+    @Bean
+    public OperationCustomizer commonErrorResponses() {
+        return (operation, handlerMethod) -> {
+            boolean publicEndpoint = operation.getSecurity() != null && operation.getSecurity().isEmpty();
+            boolean hasInput = operation.getRequestBody() != null
+                    || (operation.getParameters() != null && !operation.getParameters().isEmpty());
+            if (hasInput) {
+                addIfAbsent(operation.getResponses(), "400", "Invalid request: validation failed");
+            }
+            if (!publicEndpoint) {
+                addIfAbsent(operation.getResponses(), "401", "Not logged in, or the session is missing or expired (UNAUTHENTICATED)");
+                addIfAbsent(operation.getResponses(), "403", "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token");
+            }
+            addIfAbsent(operation.getResponses(), "500", "Unexpected server error");
+            return operation;
+        };
+    }
+
+    private static void addIfAbsent(io.swagger.v3.oas.models.responses.ApiResponses responses, String status, String description) {
+        if (responses.containsKey(status)) {
+            return;
+        }
+        Schema<?> ref = new Schema<>().$ref("#/components/schemas/" + ERROR_SCHEMA);
+        responses.addApiResponse(status, new ApiResponse()
+                .description(description)
+                .content(new Content().addMediaType("application/json", new MediaType().schema(ref))));
+    }
+
+    /** Whole API in one list. */
+    @Bean
+    public GroupedOpenApi allGroup(@Value("${api.base-path}") String base) {
+        return GroupedOpenApi.builder().group("0-all").displayName("All").pathsToMatch(base + "/**").build();
+    }
+
+    /** Collect (Thu): fare and wallet. Add the new path prefix here when a Thu API ships. */
+    @Bean
+    public GroupedOpenApi collectGroup(@Value("${api.base-path}") String base) {
+        return GroupedOpenApi.builder().group("1-thu").displayName("Collect (Thu)")
+                .pathsToMatch(base + "/fares/**", base + "/wallets/**").build();
+    }
+
+    /** Measure (Đo): network and rides. Add the new path prefix here when a Đo API ships. */
+    @Bean
+    public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
+        return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
+                .pathsToMatch(base + "/transit/**").build();
+    }
+
+    /** Clearing (Chia & Duyệt): auth and clearing. Add the new path prefix here when a Chia & Duyệt API ships. */
+    @Bean
+    public GroupedOpenApi clearingGroup(@Value("${api.base-path}") String base) {
+        return GroupedOpenApi.builder().group("3-chia-duyet").displayName("Clearing (Chia & Duyệt)")
+                .pathsToMatch(base + "/auth/**").build();
     }
 }

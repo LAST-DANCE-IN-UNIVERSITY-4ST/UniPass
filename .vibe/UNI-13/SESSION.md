@@ -54,6 +54,16 @@ Nguồn yêu cầu: `docs/specs/kien/srs-01-dang-nhap.md` v0.4, `.vibe/UNI-11/SP
 | 2026-10-25 | 5 | opened | Stage file của task, viết DELIVERY.md |
 | 2026-10-25 | 5 | delivered | Viết DELIVERY.md, stage file của task. Không stage `.env`, `.cursor/agent-gate.json`, `.claude/settings.json` |
 | 2026-10-25 | 5 | awaiting approval | Chờ `approve 5` |
+| 2026-10-26 | 5 | committed | Người dùng commit `d5eb2a0` |
+| 2026-10-26 | 2 | reopened | Người dùng pull develop `b23a19b` (PR #22: `API_BASE_PATH` + `WebConfig`, skill `unipass-api-docs`, `docs/api/`). Conflict ở `RegisterRequest`, `UserResponse`, `CsrfTokenResponse` (git nhầm là `AuthResponse` đổi tên), `UserAccount`. Git tự merge hỏng `SecurityConfig` (CSRF tắt, mất `SessionCheckFilter`, sót `oauth2ResourceServer` JWT) và `AuthController` (thiếu import). Đề xuất kế hoạch sửa (PLAN §9) |
+| 2026-10-26 | 2 | approved | Người dùng gửi "approve 2" |
+| 2026-10-26 | 3 | code changed | Giải conflict theo PLAN §9: giữ xóa `RegisterRequest`, `UserResponse`; giữ trường của UNI-13 trong `CsrfTokenResponse`, `UserAccount`. `SecurityConfig` về bản UNI-13 + ghép `API_BASE_PATH`. `SessionCheckFilter` nhận `apiBasePath`. `AuthController`: `/auth`, `@Tag`, `@Operation`, `@ApiResponses` cho 12 endpoint. `@Schema` cho 9 DTO auth. `OpenApiConfig`: scheme cookie `SESSION` thay bearer JWT. `springdoc.swagger-ui.csrf.enabled=true`. `API_BASE_PATH` vào `.env.example`, `docker-compose.yml`; `init-env.mjs` bỏ `JWT_*`, thêm khóa `AUTH_*`, `MAIL_*`, `CORS_ALLOWED_ORIGINS`, `SEED_STAFF_EMAIL_DOMAIN`. `.\mvnw.cmd -B -q -DskipTests package`: đạt. Chờ `approve 3` |
+| 2026-10-26 | 3 | approved | Người dùng gửi "approve 3" |
+| 2026-10-26 | 4 | passed | `.\mvnw.cmd -B clean test`: 120/120 đạt. `.env` của người dùng chưa có `API_BASE_PATH`, nên đặt `/api/v1` cho tiến trình test; không sửa `.env` |
+| 2026-10-26 | 4 | docs | Build lại container `server`, `node scripts/export-openapi.mjs`: sinh lại `docs/api/` (`openapi.json`, `chia-duyet.md`, `thu.md`, `README.md`), `--check` đạt. Sửa `scripts/export-openapi.mjs` vì script viết cứng "bearer token". Bỏ hai property `jjwt.version`, `nimbus-jose-jwt.version` mà merge thêm lại vào `pom.xml` (không còn dependency nào dùng); biên dịch lại đạt. Overview UNI-13 không cần sửa: đường dẫn vẫn `/api/v1/auth` |
+| 2026-10-26 | 4 | awaiting approval | Chờ `approve 4` |
+| 2026-10-26 | 4 | approved | Người dùng gửi "approve 4". Người dùng đổi mô tả `@Tag` của `AuthController` thành "Login: ..."; xuất lại `docs/api` cho khớp, `--check` đạt |
+| 2026-10-26 | 5 | delivered | Stage toàn bộ merge (122 file), hết path unmerged. Cập nhật DELIVERY.md. Không stage `.env`, `.cursor/agent-gate.json`. Chờ người dùng commit |
 
 ## Source search
 
@@ -71,6 +81,9 @@ Nguồn yêu cầu: `docs/specs/kien/srs-01-dang-nhap.md` v0.4, `.vibe/UNI-11/SP
 | Thư viện UUIDv7 | https://repo1.maven.org/maven2/com/fasterxml/uuid/java-uuid-generator/ , https://github.com/cowtowncoder/java-uuid-generator | JUG 5.2.0 ngày 05/12/2025, Apache 2.0, `Generators.timeBasedEpochGenerator()` cho v7, JDK 8+ |
 | Mã và họ tên nhân viên seed | grep `docs/` ("StaffCode", "mã nhân viên", tên tổ chức); https://baodauthau.vn/transerco-trung-610-goi-thau-van-tai-xe-buyt-tri-gia-hon-646-ty-dong-post10050.html ; https://moc.gov.vn/vn/tin-tuc/1336/84606/hanoi-metro-phuc-vu-4-78-trieu-luot-hanh-khach-trong-quy-i2025.aspx | Không có nguồn cho mã hay tên thật của nhân viên. Transerco là Tổng công ty Vận tải Hà Nội |
 | BCrypt 72 byte | https://spring.io/security/cve-2025-22228 | Spring Security trước 6.4.4 coi hai mật khẩu dài hơn 72 byte là một nếu 72 byte đầu trùng. Bản sửa (6.4.4 trở đi) chặn mật khẩu quá 72 byte |
+
+| Merge develop `b23a19b` (26/10/2026) | `git diff 7346123 b23a19b -- server/`, skill `unipass-api-docs`, `unipass-resolve-conflict`, `.cursor/hooks/gate-step.mjs` | Develop chỉ thêm `@Schema` vào DTO cũ của JWT. Các DTO đó UNI-13 đã xóa. Hook không có ngoại lệ cho merge nên cần `approve 2` |
+| Swagger UI và CSRF | https://springdoc.org/properties.html (`springdoc.swagger-ui.csrf.enabled`) | Swagger UI đọc cookie `XSRF-TOKEN` và gửi header `X-XSRF-TOKEN`. Có sẵn trong springdoc, không thêm thư viện |
 
 ## References
 

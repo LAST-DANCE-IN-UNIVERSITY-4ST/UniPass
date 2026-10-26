@@ -1,5 +1,6 @@
 package vn.unipass.dto.response.auth;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -12,6 +13,8 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class CsrfTokenResponse {
 
+    @Schema(description = "Header that carries the token on POST, PUT, PATCH and DELETE calls.", example = "X-XSRF-TOKEN")
     String headerName;
+    @Schema(description = "Raw CSRF token. The XSRF-TOKEN cookie carries the same value.")
     String token;
 }

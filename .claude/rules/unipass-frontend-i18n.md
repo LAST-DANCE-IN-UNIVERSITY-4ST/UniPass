@@ -1,8 +1,9 @@
 ---
-description: Every user-visible string goes through i18n with 2 locales (vi, en), default locale is vi.
-globs: frontend/src/app/**/*.tsx,frontend/src/lib/i18n/**/*
-alwaysApply: true
+paths:
+  - "frontend/src/app/**/*.tsx"
+  - "frontend/src/lib/i18n/**/*"
 ---
+<!-- Generated from .cursor/rules by scripts/sync-claude-rules.mjs. Edit the .mdc file, not this one. -->
 
 # i18n rules
 

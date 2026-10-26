@@ -14,7 +14,7 @@ Mở đầu và kết luận chung của toàn đồ án nằm ở `docs/report/
 | **Chương 3. Cài đặt và thử nghiệm** | `chuong-3-cai-dat-kiem-thu/<người>/` | **3.1** Kiến trúc hệ thống<br>**3.2** Cài đặt Server (API, DB connection)<br>**3.3** Cài đặt Client (UI, kết nối API)<br>**3.4** Chạy thử nghiệm (Kịch bản, Test cases, Unit tests)<br>**3.5** Các giao diện kết quả (Admin, Vận hành, Hành khách, Đối soát) |
 | Kết luận | [docs/report/06-ket-luan.md](../report/06-ket-luan.md) | Kết quả đạt được, hạn chế và hướng phát triển tiếp theo |
 
-`<người>` là `bao` (Module Thu), `tuan-anh` (Module Đo), hoặc `kien` (Module Chia & Duyệt).
+`<người>` là `tuan-anh` (Module Thu), `bao` (Module Đo), hoặc `kien` (Module Chia & Duyệt).
 
 Dòng `Trạng thái dán: Sẵn sàng dán` nghĩa là các ca kiểm thử của chức năng đó đã chạy và khớp spec. Dòng `Chưa chạy test` hoặc `Chưa khớp spec` thì chưa đưa vào bản nộp.
 

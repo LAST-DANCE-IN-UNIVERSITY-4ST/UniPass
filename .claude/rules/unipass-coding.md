@@ -1,8 +1,8 @@
 ---
-description: UniPass coding constraints after implement is approved
-globs: "**/*.{sql,java,kt,ts,tsx,py}"
-alwaysApply: false
+paths:
+  - "**/*.{sql,java,kt,ts,tsx,py}"
 ---
+<!-- Generated from .cursor/rules by scripts/sync-claude-rules.mjs. Edit the .mdc file, not this one. -->
 
 # Code
 
@@ -13,6 +13,11 @@ alwaysApply: false
 - Do not add a function or file that is not in `.vibe/<jira-key>/PLAN.md`.
 - Do not add a library, tool, or public agent repository unless that item is listed under References in `SPECS.md` and the user has approved it.
 - Follow `unipass-clean-code` and the one framework rule the plan names: `unipass-frontend` (or `unipass-nextjs`), `unipass-fastapi`, or `unipass-spring-boot`.
+- Execution: **Inline execution only** when running a module or task. Never divide or spawn sub-agents.
+- Responses: Standard HTTP status codes in `ApiResponse<T>` (`code`), centralized messages in `ResponseMessage` enum.
+- Service Logging: Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway.
+- Configurations: Strictly read from environment variables (`.env`). No hardcoded secrets or property defaults.
+- Documentation: Generate `docs/overview/` and thesis reports ONLY AFTER code implementation and all tests pass (Step 4 Verify). Do not generate docs at Step 3.
 
 Frontend
 Components: PascalCase.tsx (e.g. TransactionForm.tsx).

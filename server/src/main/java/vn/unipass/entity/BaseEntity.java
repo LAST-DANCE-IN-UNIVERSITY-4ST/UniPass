@@ -34,6 +34,6 @@ public abstract class BaseEntity {
 
     @Version
     @Column(name = "RowVersion", nullable = false)
-    @Builder.Default
-    Integer rowVersion = 1;
+    // Null for a new entity, so Spring Data persists it. A default of 1 made save() merge and fail.
+    Integer rowVersion;
 }

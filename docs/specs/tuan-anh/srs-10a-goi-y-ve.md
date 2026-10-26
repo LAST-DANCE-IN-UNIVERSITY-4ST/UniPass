@@ -5,12 +5,12 @@
 | Mã tài liệu | `UP-SRS-10A` |
 | Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Thu](00-module-thu.md) |
+| Người phụ trách | Tuấn Anh. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Thu](00-module-thu.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [10-ai.md](../../database/10-ai.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
 
-Phần cảnh báo gian lận của bản cũ nằm ở [srs-10b-canh-bao-gian-lan.md](../tuan-anh/srs-10b-canh-bao-gian-lan.md). Mã yêu cầu giữ nguyên.
+Phần cảnh báo gian lận của bản cũ nằm ở [srs-10b-canh-bao-gian-lan.md](../bao/srs-10b-canh-bao-gian-lan.md). Mã yêu cầu giữ nguyên.
 
 ## 1. Giới thiệu
 
@@ -20,7 +20,7 @@ Tài liệu này nói máy được phép gợi ý gói vé rẻ hơn cho khách
 
 ### 1.2 Phạm vi
 
-Một bảng gợi ý. Gợi ý so sánh giá các gói trên các chuyến khách đã đi. Giá các gói lấy từ hàm giá của Bảo, không tính lại ở chỗ khác.
+Một bảng gợi ý. Gợi ý so sánh giá các gói trên các chuyến khách đã đi. Giá các gói lấy từ hàm giá của Tuấn Anh, không tính lại ở chỗ khác.
 
 ### 1.3 Người dùng
 
@@ -51,12 +51,12 @@ Gợi ý là một bản ghi đọc được. Nó không phải một dòng sổ
 
 | Mã | Phát biểu | Ưu tiên | Nguồn | Cách kiểm tra |
 |---|---|---|---|---|
-| UP-AI-01 | Hệ thống phải lưu gợi ý vé (`tblTicketRecommendation`). Bảng cảnh báo thuộc [srs-10b](../tuan-anh/srs-10b-canh-bao-gian-lan.md). | P0 | 10, P0 | Xem xét migration |
+| UP-AI-01 | Hệ thống phải lưu gợi ý vé (`tblTicketRecommendation`). Bảng cảnh báo thuộc [srs-10b](../bao/srs-10b-canh-bao-gian-lan.md). | P0 | 10, P0 | Xem xét migration |
 | UP-AI-02 | Gợi ý phải so sánh giá các gói trên lịch sử chuyến của khách và chỉ ra gói rẻ hơn nếu có. | P0 | 00 §4 | Test |
 | UP-AI-04 | Phần này không được thêm, sửa, hoặc xóa số dư, dòng sổ, giá, vé, hoặc kỳ bù trừ. | P0 | 10 §1 | Xem xét mã và khóa ngoại |
 | UP-AI-05 | Bảng tiền không được có khóa ngoại trỏ sang bảng của phần này. | P0 | README §7 | Xem xét migration. Kiên, chủ bảng bù trừ, đọc cùng |
 
-UP-AI-04 và UP-AI-05 áp cho cả [srs-10b](../tuan-anh/srs-10b-canh-bao-gian-lan.md).
+UP-AI-04 và UP-AI-05 áp cho cả [srs-10b](../bao/srs-10b-canh-bao-gian-lan.md).
 
 ### 3.1 Dữ liệu
 
@@ -64,7 +64,7 @@ UP-AI-04 và UP-AI-05 áp cho cả [srs-10b](../tuan-anh/srs-10b-canh-bao-gian-l
 |---|---|---|
 | `tblTicketRecommendation` | Ghi | Có |
 | Kho mô hình, dự báo, what-if, hỏi đáp | — | Giấy |
-| Chuyến | Chỉ đọc qua `RideQuery` | Có, thuộc Tuấn Anh |
+| Chuyến | Chỉ đọc qua `RideQuery` | Có, thuộc Bảo |
 | Giá, sản phẩm vé | Chỉ đọc | Có, thuộc phần này |
 
 ### 3.2 Thuộc tính chất lượng

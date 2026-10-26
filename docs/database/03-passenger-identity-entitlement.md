@@ -95,7 +95,7 @@ Code P0 sinh lớp E bằng UUID v4 của Hibernate thay v7 (UNI-13 Q71c, xem RE
 | Mua vé ngày/tuần/tháng (vé định danh) | `EKYC_ID` hoặc `COUNTER_VERIFIED` |
 | Đăng ký ưu tiên/miễn phí | `EKYC_ID`/`COUNTER_VERIFIED` + giấy tờ chứng minh |
 
-Từ 22/10/2026 (UNI-11), hành khách đăng ký app bằng email. Hồ sơ mới vì vậy có `VerificationLevel = EMAIL_OTP`, và số điện thoại được nhập ở bước cập nhật minh chứng (srs-01 Q29). Ngày 22/10/2026 `EMAIL_OTP` được coi ngang `PHONE_OTP` cho nạp ví và mua vé lượt trên app **[Q52]**. Chủ module ví (Tuấn Anh) cần biết thay đổi này.
+Từ 22/10/2026 (UNI-11), hành khách đăng ký app bằng email. Hồ sơ mới vì vậy có `VerificationLevel = EMAIL_OTP`, và số điện thoại được nhập ở bước cập nhật minh chứng (srs-01 Q29). Ngày 22/10/2026 `EMAIL_OTP` được coi ngang `PHONE_OTP` cho nạp ví và mua vé lượt trên app **[Q52]**. Chủ module ví (Bảo) cần biết thay đổi này.
 
 ### 4.2 `tblPassengerIdentity` — giấy tờ định danh (AC-FULL)
 

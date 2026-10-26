@@ -1,10 +1,13 @@
 package vn.unipass.config;
 
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -43,26 +46,38 @@ public class SecurityConfig {
     AuthProperties authProperties;
     Clock clock;
 
-    // Login, sign-up, OTP and password-reset calls happen before a session exists (srs-01 UP-IAM-13, 18, 21).
-    static String[] PUBLIC_ENDPOINTS = {
-            "/api/v1/auth/login",
-            "/api/v1/auth/login/**",
-            "/api/v1/auth/register",
-            "/api/v1/auth/register/**",
-            "/api/v1/auth/forgot-password",
-            "/api/v1/auth/forgot-password/**",
-            "/api/v1/auth/reset-password",
-            "/api/v1/auth/csrf",
-            "/api/v1/fares/**",
-            "/api/v1/transit/**",
+    // Resource paths under the API base path (API_BASE_PATH in .env). Login, sign-up, OTP and password-reset
+    // calls happen before a session exists (srs-01 UP-IAM-13, 18, 21).
+    static String[] PUBLIC_API_RESOURCES = {
+            "/auth/login",
+            "/auth/login/**",
+            "/auth/register",
+            "/auth/register/**",
+            "/auth/forgot-password",
+            "/auth/forgot-password/**",
+            "/auth/reset-password",
+            "/auth/csrf",
+            "/fares/**",
+            "/transit/**"
+    };
+
+    static String[] PUBLIC_TOOLING = {
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
             "/actuator/**"
     };
 
+    /** Builds the public path list: API resources get the configured base path, tooling paths stay as they are. */
+    private static String[] publicEndpoints(String apiBasePath) {
+        return Stream.concat(
+                        Arrays.stream(PUBLIC_API_RESOURCES).map(resource -> apiBasePath + resource),
+                        Arrays.stream(PUBLIC_TOOLING))
+                .toArray(String[]::new);
+    }
+
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, @Value("${api.base-path}") String apiBasePath) throws Exception {
         http.csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
@@ -77,11 +92,11 @@ public class SecurityConfig {
                         .authenticationEntryPoint(restSecurityErrorHandler)
                         .accessDeniedHandler(restSecurityErrorHandler))
                 .authorizeHttpRequests(request -> request
-                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(publicEndpoints(apiBasePath)).permitAll()
                         .anyRequest().authenticated())
                 // Runs after the session's security context is loaded and after CORS headers are set.
                 .addFilterAfter(new SessionCheckFilter(authProperties.sessionLifetime(), clock,
-                        currentUserService, userSessionService, restSecurityErrorHandler), CorsFilter.class);
+                        currentUserService, userSessionService, restSecurityErrorHandler, apiBasePath), CorsFilter.class);
 
         return http.build();
     }

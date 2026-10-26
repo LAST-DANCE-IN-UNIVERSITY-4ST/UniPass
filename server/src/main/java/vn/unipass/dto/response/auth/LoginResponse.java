@@ -1,6 +1,7 @@
 package vn.unipass.dto.response.auth;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -17,6 +18,8 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class LoginResponse {
 
+    @Schema(description = "True for staff: a LOGIN code was emailed and must be sent to /auth/login/verify-otp. False for a passenger.")
     Boolean otpRequired;
+    @Schema(description = "The logged-in passenger. Absent when otpRequired is true.")
     CurrentUserResponse user;
 }

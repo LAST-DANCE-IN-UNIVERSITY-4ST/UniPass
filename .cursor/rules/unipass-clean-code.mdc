@@ -10,13 +10,13 @@ Apply this only inside files listed in `.vibe/<jira-key>/PLAN.md`. Do not refact
 
 ## Dependency Rule
 
-Source dependencies point inward. The fare, hold/release, entitlement, and DTi rules do not import Next.js, FastAPI, Spring, an ORM, or an HTTP type.
+Dependencies point down the layers: controller → service → repository → entity (`.cursor/rules/unipass-spring-boot.mdc`). The fare, hold/release, entitlement, and DTi rules live in `service.calculator` as pure `long` maths. They do not import Next.js, FastAPI, an ORM, a repository, or an HTTP type.
 
-| Circle | May contain | Must not name |
+| Layer | May contain | Must not name |
 |---|---|---|
-| Domain | Money as integer VND, distance as metres, the formula | A framework, a table annotation, a request object |
-| Application | One use case from the spec | A UI widget or a SQL string |
-| Adapter | Router, controller, page, repository | A second copy of the formula |
+| `service.calculator` | Money as integer VND, distance as metres, the formula | A repository, a request object, the system clock, a float |
+| `service.impl` | One business action from the spec, the transaction, the ownership check | A servlet type, a UI widget, or a SQL string |
+| `controller`, `repository` | HTTP binding, queries | A rule or a second copy of the formula |
 
 Next.js displays numbers the API returns. It does not recompute a fare.
 
@@ -29,13 +29,13 @@ If the plan would place the same formula in both FastAPI and Spring Boot, stop a
 - A function does one action at one level of abstraction. The name is the business action (`holdFareUntilEndOfRoute`), not `process` or `handle`.
 - Put a rule on the entity when it uses that entity's own data. Use one domain service when the rule spans entities, as DTi does.
 - Prefer a small type per ticket product the spec names. Do not add a product the spec does not name.
-- Return a domain error the adapter maps to HTTP. Do not return a bare status integer from the domain.
+- Throw `AppException(ErrorCode)`; `GlobalExceptionHandler` maps it to HTTP. Do not return a bare status integer from a service.
 - Every function has one comment: the business action and the spec or database path. It does not restate the body.
 
 ## Deadline shape
 
-- One use case and one adapter per task. No plugin framework, no interface per table.
-- Add a port only when the use case must be tested without the database. The port lists the operations that use case calls, nothing else.
+- One service method per business action. No plugin framework, no generic rule engine, no interface per table.
+- Put a rule in `service.calculator` when it must be tested without Spring or the database. A calculator takes values in and returns a value; it calls nothing else.
 - Boy-scout edits stay inside the plan's file list.
 
 ## Tests
