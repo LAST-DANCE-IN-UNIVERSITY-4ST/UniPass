@@ -11,13 +11,14 @@ Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 1. Read existing `docs/overview/` for this function (`unipass-overview-docs`) before editing if available. Then edit only the production functions and files `PLAN.md` lists, excluding test files reserved for step 4.
 2. Follow enterprise layered architecture: `controller` -> `service` / `service.impl` -> `repository` -> `entity`. Use `ApiResponse<T>` with HTTP status codes and `ResponseMessage` enum.
 3. Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway. Read all configurations from `.env` without hardcoding.
-4. Do not add a table outside P0. Do not change a locked number or formula.
-5. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`.
-6. **Do not generate docs at Step 3**. Documentation will be generated only after code and tests pass at Step 4.
-7. Run `unipass-review`. Fill section 6 of `SPECS.md`. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`.
-8. Summarize the diff. For each file, name the spec section the human should read it against. Show the review.
-9. Ask whether the code matches the spec, and ask permission to run tests.
-10. Stop until `approve 3` or `đồng ý bước 3`.
+4. For every endpoint in the plan, add the OpenAPI annotations and the `OpenApiConfig` group entry as `unipass-api-docs` says. Do not run the export yet.
+5. Do not add a table outside P0. Do not change a locked number or formula.
+6. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`.
+7. **Do not generate docs at Step 3**. Documentation will be generated only after code and tests pass at Step 4.
+8. Run `unipass-review`. Fill section 6 of `SPECS.md`. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`.
+9. Summarize the diff. For each file, name the spec section the human should read it against. Show the review.
+10. Ask whether the code matches the spec, and ask permission to run tests.
+11. Stop until `approve 3` or `đồng ý bước 3`.
 
 ## References
 

@@ -1,8 +1,8 @@
 ---
-description: Next.js App Router conventions and tests for the UniPass web UI.
-globs: "**/*.{ts,tsx}"
-alwaysApply: false
+paths:
+  - "**/*.{ts,tsx}"
 ---
+<!-- Generated from .cursor/rules by scripts/sync-claude-rules.mjs. Edit the .mdc file, not this one. -->
 
 # Next.js
 

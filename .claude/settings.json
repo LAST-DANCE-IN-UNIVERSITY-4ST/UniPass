@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/gate-step.ps1"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.cursor/hooks/gate-step.mjs\"",
+            "timeout": 15
           }
         ]
       }
