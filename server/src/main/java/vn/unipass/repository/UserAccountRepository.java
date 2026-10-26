@@ -9,7 +9,6 @@ import vn.unipass.entity.UserAccount;
 @Repository
 public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> {
 
+    // One email belongs to one account across the system; citext compares case-insensitively (srs-01 UP-IAM-26, Q80).
     Optional<UserAccount> findByLoginIdentifier(String loginIdentifier);
-
-    boolean existsByLoginIdentifier(String loginIdentifier);
 }

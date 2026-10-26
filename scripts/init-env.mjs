@@ -26,10 +26,25 @@ const KEYS = [
   ["POSTGRES_PORT", "5432", "Host port of Postgres"],
   ["SERVER_PORT", "8080", "Host port of the API"],
   ["API_BASE_PATH", "/api/v1", "Prefix of every controller path. Starts with /, no trailing /"],
-  ["JWT_SECRET_KEY", 64, "Token signing key, at least 64 characters"],
-  ["JWT_ACCESS_TOKEN_EXPIRATION", "3600000", "Milliseconds (1 hour)"],
-  ["JWT_REFRESH_TOKEN_EXPIRATION", "604800000", "Milliseconds (7 days)"],
+  // Login and sessions (srs-01 UP-IAM-12, 13, 14, 22, 23, 24, 26). Durations use Spring Boot format.
+  ["AUTH_STAFF_SESSION_IDLE_TIMEOUT", "30m", "Staff session idle timeout"],
+  ["AUTH_STAFF_SESSION_MAX_LIFETIME", "8h", "Staff session maximum age"],
+  ["AUTH_PASSENGER_SESSION_MAX_LIFETIME", "30d", "Passenger session maximum age"],
+  ["AUTH_OTP_TTL", "3m", "OTP lifetime"],
+  ["AUTH_OTP_MAX_FAILED_ATTEMPTS", "5", "Wrong codes before an OTP is void"],
+  ["AUTH_OTP_RESEND_INTERVAL", "60s", "Minimum time between two OTP mails"],
+  ["AUTH_OTP_SEND_WINDOW", "15m", "Window of the OTP send limit"],
+  ["AUTH_OTP_MAX_SENDS_PER_WINDOW", "5", "OTP mails allowed per window"],
+  ["AUTH_LOGIN_MAX_FAILED_ATTEMPTS", "5", "Wrong passwords before the account locks"],
+  ["AUTH_LOGIN_LOCK_DURATION", "15m", "Lock duration"],
+  ["AUTH_PASSENGER_PENDING_REUSE_AFTER", "24h", "Age after which a PENDING sign-up email can sign up again"],
+  ["MAIL_HOST", "localhost", "OTP mail. Dev: Mailpit from docker compose"],
+  ["MAIL_PORT", "1025", "Mailpit SMTP port"],
+  ["MAIL_FROM", "no-reply@unipass.local", "Sender of OTP mails"],
+  ["CORS_ALLOWED_ORIGINS", "http://localhost:3000", "Comma-separated web origins allowed to send the session cookie"],
+  ["SEED_STAFF_EMAIL_DOMAIN", "unipass.local", "Email domain of the seed staff accounts"],
 ];
+// SEED_STAFF_PASSWORD is not generated: it must pass UP-IAM-28, which a random hex string does not. Set it by hand.
 
 // True when this Docker host cannot exec any process under no-new-privileges. False when it can, or when Docker is unavailable.
 function dockerBlocksNoNewPrivileges() {

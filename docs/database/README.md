@@ -69,6 +69,8 @@ Mỗi bảng thuộc đúng **một lớp ID** dựa trên: số dòng, tốc đ
 | **S – Subtype dùng chung PK** | PK = FK tới bảng cha | `tblStaff.StaffId = tblUserAccount.UserAccountId` | Quan hệ 1–1 thật sự, không có ID thứ hai |
 | **H – Số chứng từ (human)** | cột riêng `...No`, **không phải PK** | `OrderNo`, `RunNo`, `DisputeNo`, `TicketNo` | Đọc/đối soát được, sinh từ `tblNumberSequence` theo tiền tố-năm-tháng; có thể đổi định dạng mà không đụng khóa |
 
+**Code P0 (23/10/2026, UNI-13 Q71c):** lớp E sinh bằng UUID **v4** của Hibernate (`@GeneratedValue(strategy = GenerationType.UUID)`), không phải v7. Cột vẫn kiểu `uuid`, vẫn khó đoán, nhưng không sắp theo thời gian. Người dùng chọn cách này để không thêm thư viện hay lớp sinh ID riêng. Các chỗ ghi "UUIDv7" trong từng domain là thiết kế đầy đủ; bản code P0 theo câu này.
+
 **Quyết định kèm theo**
 
 1. **Phân quyền chứ không giấu ID.** Bảng lớp F dùng ID tuần tự (đoán được) nên **mọi truy vấn API phải ràng buộc theo chủ sở hữu** (`TransitAccountId` của token). Không dùng ID để bảo mật.

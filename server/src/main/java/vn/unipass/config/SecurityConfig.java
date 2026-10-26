@@ -1,5 +1,6 @@
 package vn.unipass.config;
 
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -13,16 +14,24 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import vn.unipass.security.CustomJwtDecoder;
-import vn.unipass.security.JwtAuthenticationEntryPoint;
+import org.springframework.web.filter.CorsFilter;
+import vn.unipass.security.RestSecurityErrorHandler;
+import vn.unipass.security.SessionCheckFilter;
+import vn.unipass.security.SpaCsrfTokenRequestHandler;
+import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.UserSessionService;
 
+/**
+ * HTTP security with server-side sessions instead of JWT: CSRF on, CORS limited to .env origins,
+ * session age and effective-role checks on every request.
+ * Source: srs-01 UP-IAM-04, UP-IAM-09, UP-IAM-14, UP-IAM-23, UP-IAM-24; UNI-13 Q72, Q73.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -30,12 +39,24 @@ import vn.unipass.security.JwtAuthenticationEntryPoint;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SecurityConfig {
 
-    CustomJwtDecoder customJwtDecoder;
-    JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    SecurityContextRepository securityContextRepository;
+    RestSecurityErrorHandler restSecurityErrorHandler;
+    CurrentUserService currentUserService;
+    UserSessionService userSessionService;
+    AuthProperties authProperties;
+    Clock clock;
 
-    // Resource paths under the API base path (API_BASE_PATH in .env).
+    // Resource paths under the API base path (API_BASE_PATH in .env). Login, sign-up, OTP and password-reset
+    // calls happen before a session exists (srs-01 UP-IAM-13, 18, 21).
     static String[] PUBLIC_API_RESOURCES = {
-            "/auth/**",
+            "/auth/login",
+            "/auth/login/**",
+            "/auth/register",
+            "/auth/register/**",
+            "/auth/forgot-password",
+            "/auth/forgot-password/**",
+            "/auth/reset-password",
+            "/auth/csrf",
             "/fares/**",
             "/transit/**"
     };
@@ -57,28 +78,34 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, @Value("${api.base-path}") String apiBasePath) throws Exception {
-        http.csrf(AbstractHttpConfigurer::disable)
+        http.csrf(csrf -> csrf
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(context -> context.securityContextRepository(securityContextRepository))
+                // An anonymous request must not create a session row (tblUserSession holds logged-in users only).
+                .requestCache(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint(restSecurityErrorHandler)
+                        .accessDeniedHandler(restSecurityErrorHandler))
                 .authorizeHttpRequests(request -> request
                         .requestMatchers(publicEndpoints(apiBasePath)).permitAll()
-                        .anyRequest().authenticated()
-                );
-
-        http.oauth2ResourceServer(oauth2 -> oauth2
-                .jwt(jwtConfigurer -> jwtConfigurer
-                        .decoder(customJwtDecoder)
-                        .jwtAuthenticationConverter(jwtAuthenticationConverter()))
-                .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-        );
+                        .anyRequest().authenticated())
+                // Runs after the session's security context is loaded and after CORS headers are set.
+                .addFilterAfter(new SessionCheckFilter(authProperties.sessionLifetime(), clock,
+                        currentUserService, userSessionService, restSecurityErrorHandler, apiBasePath), CorsFilter.class);
 
         return http.build();
     }
 
+    // Only the web origins in CORS_ALLOWED_ORIGINS may send the session cookie (UNI-13 Q73).
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration corsConfiguration = new CorsConfiguration();
-        corsConfiguration.setAllowedOriginPatterns(List.of("*"));
+        corsConfiguration.setAllowedOrigins(authProperties.corsAllowedOrigins());
         corsConfiguration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         corsConfiguration.setAllowedHeaders(List.of("*"));
         corsConfiguration.setAllowCredentials(true);
@@ -86,16 +113,5 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", corsConfiguration);
         return source;
-    }
-
-    @Bean
-    public JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter grantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        grantedAuthoritiesConverter.setAuthorityPrefix("");
-        grantedAuthoritiesConverter.setAuthoritiesClaimName("scope");
-
-        JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(grantedAuthoritiesConverter);
-        return jwtAuthenticationConverter;
     }
 }

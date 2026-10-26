@@ -91,6 +91,8 @@ erDiagram
 | `tblMfaFactor` | E – UUIDv7 | Mã OTP chỉ lưu bản băm |
 | `tblRolePermission`, `tblRoleConflict`, `tblRoleOrganizationType` | J – khóa ghép | Không cần ID riêng |
 
+Code P0 sinh lớp E bằng UUID v4 của Hibernate thay v7 (UNI-13 Q71c, xem README §4).
+
 `UserAccountId = 00000000-0000-7000-8000-000000000001` được **seed cố định** cho tài khoản `SYSTEM` (job, migration, ingest thiết bị) để `CreatedBy NOT NULL` luôn hợp lệ.
 
 ## 4. Chi tiết bảng

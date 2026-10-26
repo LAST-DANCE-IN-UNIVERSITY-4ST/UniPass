@@ -4,6 +4,8 @@ import jakarta.validation.ConstraintViolation;
 import java.util.Map;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,7 +14,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import vn.unipass.dto.response.ApiResponse;
 
+// Runs before Spring Boot's ProblemDetailsExceptionHandler (spring.mvc.problemdetails.enabled), so validation
+// errors also come back as ApiResponse with an ErrorCode message (unipass-spring-boot rule; UNI-13 TEST T47, T54, T82).
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class GlobalExceptionHandler {
 

@@ -24,10 +24,10 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String SECURITY_SCHEME = "bearerAuth";
+    private static final String SECURITY_SCHEME = "sessionCookie";
     private static final String ERROR_SCHEMA = "ErrorResponse";
 
-    /** Describes the API once: title, bearer scheme, module tags, and the shared error body. */
+    /** Describes the API once: title, session-cookie scheme (UNI-13 Q72), module tags, and the shared error body. */
     @Bean
     public OpenAPI customOpenAPI() {
         Schema<?> errorBody = new ObjectSchema()
@@ -45,10 +45,13 @@ public class OpenApiConfig {
                                 Money is an integer number of VND. Distance is an integer number of metres.
                                 Every response uses the envelope `{ code, message, data }`; `code` equals the HTTP status.
                                 Modules: **Thu** (Collect: fare, wallet, ticket), **Đo** (Measure: route, passenger, ride), **Chia & Duyệt** (Clearing: auth, settlement).
+
+                                Login keeps a server-side session in the `SESSION` cookie (HttpOnly). Every POST, PUT, PATCH and DELETE,
+                                login included, sends the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header; call `GET /auth/csrf` first.
                                 """))
                 .servers(List.of(new Server().url("/").description("Same origin as this page")))
                 .tags(List.of(
-                        new Tag().name("Auth").description("Chia & Duyệt (Clearing): register, log in, current profile"),
+                        new Tag().name("Auth").description("Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user"),
                         new Tag().name("Fare").description("Thu (Collect): fare quote from mode and distance"),
                         new Tag().name("Wallet").description("Thu (Collect): balance and top-up")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
@@ -56,10 +59,10 @@ public class OpenApiConfig {
                         .addSchemas(ERROR_SCHEMA, errorBody)
                         .addSecuritySchemes(SECURITY_SCHEME,
                                 new SecurityScheme()
-                                        .name(SECURITY_SCHEME)
-                                        .type(SecurityScheme.Type.HTTP)
-                                        .scheme("bearer")
-                                        .bearerFormat("JWT")));
+                                        .name("SESSION")
+                                        .type(SecurityScheme.Type.APIKEY)
+                                        .in(SecurityScheme.In.COOKIE)
+                                        .description("Server-side session cookie set by a successful login (srs-01 UP-IAM-14).")));
     }
 
     /**
@@ -76,8 +79,8 @@ public class OpenApiConfig {
                 addIfAbsent(operation.getResponses(), "400", "Invalid request: validation failed");
             }
             if (!publicEndpoint) {
-                addIfAbsent(operation.getResponses(), "401", "Not logged in, or the token is invalid or expired");
-                addIfAbsent(operation.getResponses(), "403", "The caller is not allowed to do this");
+                addIfAbsent(operation.getResponses(), "401", "Not logged in, or the session is missing or expired (UNAUTHENTICATED)");
+                addIfAbsent(operation.getResponses(), "403", "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token");
             }
             addIfAbsent(operation.getResponses(), "500", "Unexpected server error");
             return operation;

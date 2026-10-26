@@ -62,6 +62,8 @@ erDiagram
 | `tblEntitlementEvidence`, `tblPassengerConsent` | bigint identity | Chi tiết phụ |
 | `tblGuardianLink` | J – khóa ghép `(ChildPassengerId, GuardianPassengerId, ValidFrom)` | |
 
+Code P0 sinh lớp E bằng UUID v4 của Hibernate thay v7 (UNI-13 Q71c, xem README §4).
+
 **Không bao giờ dùng CCCD/SĐT làm khóa.** SĐT bị thu hồi/cấp lại; CCCD đổi số (12 số) và là PII. Chúng chỉ là *thuộc tính tra cứu* có UNIQUE.
 
 ## 4. Chi tiết bảng

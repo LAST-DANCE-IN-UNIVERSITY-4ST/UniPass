@@ -72,12 +72,22 @@ function jsonSchemaOf(content) {
   return content?.["application/json"]?.schema ?? Object.values(content ?? {})[0]?.schema;
 }
 
+// Describes the security scheme named in the document: an HTTP scheme (bearer) or an API key in a header or cookie.
+function authLine(doc, op) {
+  if (Array.isArray(op.security) && op.security.length === 0) return "none (public)";
+  const name = Object.keys((op.security ?? doc.security ?? [])[0] ?? {})[0];
+  const scheme = doc.components?.securitySchemes?.[name];
+  if (!scheme) return "required";
+  if (scheme.type === "http") return `${scheme.scheme} token (\`${name}\`)`;
+  if (scheme.type === "apiKey") return `${scheme.in} \`${scheme.name}\` (\`${name}\`)`;
+  return `\`${name}\``;
+}
+
 function renderOperation(doc, path, method, op) {
   const lines = [`### ${method.toUpperCase()} \`${path}\``, ""];
   lines.push(`**${op.summary ?? op.operationId}**`, "");
   if (op.description) lines.push(op.description, "");
-  const open = Array.isArray(op.security) && op.security.length === 0;
-  lines.push(`Authentication: ${open ? "none (public)" : "bearer token (`bearerAuth`)"}`, "");
+  lines.push(`Authentication: ${authLine(doc, op)}`, "");
 
   const params = (op.parameters ?? []).map((p) => ({
     name: `${p.name} (${p.in})`,

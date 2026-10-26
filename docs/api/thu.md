@@ -26,8 +26,8 @@ Authentication: none (public)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `distanceMetres` | integer int32 | yes | Trip distance in metres, an integer greater than or equal to 0.. >= 0. example `1000` |
-| `transportMode` | enum (BUS, METRO, BRT) | yes | Transport mode. Selects the flag fall and the price per kilometre.. example `"BUS"` |
+| `distanceMetres` | integer int32 | yes | Trip distance in metres, an integer greater than or equal to 0. >= 0. example `1000` |
+| `transportMode` | enum (BUS, METRO, BRT) | yes | Transport mode. Selects the flag fall and the price per kilometre. example `"BUS"` |
 
 **Responses**
 
@@ -41,10 +41,10 @@ Authentication: none (public)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | FareQuoteResponse |  |  |
-| `data.distanceMetres` | integer int32 |  | Distance used for the quote, in metres.. example `1000` |
-| `data.fareVnd` | integer int64 |  | Fare in VND, an integer. Flag fall plus price per kilometre times distance, no rounding.. example `3450` |
-| `data.formulaDescription` | string |  | Human-readable formula that produced the fare.. example `"3,000 + 450đ/km"` |
-| `data.transportMode` | enum (BUS, METRO, BRT) |  | Transport mode that was quoted.. example `"BUS"` |
+| `data.distanceMetres` | integer int32 |  | Distance used for the quote, in metres. example `1000` |
+| `data.fareVnd` | integer int64 |  | Fare in VND, an integer. Flag fall plus price per kilometre times distance, no rounding. example `3450` |
+| `data.formulaDescription` | string |  | Human-readable formula that produced the fare. example `"3,000 + 450đ/km"` |
+| `data.transportMode` | enum (BUS, METRO, BRT) |  | Transport mode that was quoted. example `"BUS"` |
 | `message` | string |  |  |
 
 ## Wallet
@@ -62,13 +62,13 @@ Thu (Collect): wallet balance and top-up.
 
 Returns the balance and overdraft limit of one transit account.
 
-Authentication: bearer token (`bearerAuth`)
+Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Parameters**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet. |
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
 
 **Responses**
 
@@ -82,20 +82,20 @@ Authentication: bearer token (`bearerAuth`)
 
 Adds a positive VND amount to the balance. The wallet row is created on the first top-up.
 
-Authentication: bearer token (`bearerAuth`)
+Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Parameters**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet. |
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `amountVnd` | integer int64 | yes | Top-up amount in VND, a positive integer.. >= 1. example `100000` |
-| `idempotencyKey` | string |  | Client-generated key for safe retries. Accepted but not enforced yet: sending the same key twice still adds the amount twice. |
+| `amountVnd` | integer int64 | yes | Top-up amount in VND, a positive integer. >= 1. example `100000` |
+| `idempotencyKey` | string |  | Client-generated key for safe retries. Accepted but not enforced yet: sending the same key twice still adds the amount twice |
 
 **Responses**
 

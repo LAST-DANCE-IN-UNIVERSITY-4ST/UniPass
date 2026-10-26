@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "description": "Hanoi account-based ticketing and revenue settlement API.\n\nMoney is an integer number of VND. Distance is an integer number of metres.\nEvery response uses the envelope `{ code, message, data }`; `code` equals the HTTP status.\nModules: **Thu** (Collect: fare, wallet, ticket), **Đo** (Measure: route, passenger, ride), **Chia & Duyệt** (Clearing: auth, settlement).\n",
+    "description": "Hanoi account-based ticketing and revenue settlement API.\n\nMoney is an integer number of VND. Distance is an integer number of metres.\nEvery response uses the envelope `{ code, message, data }`; `code` equals the HTTP status.\nModules: **Thu** (Collect: fare, wallet, ticket), **Đo** (Measure: route, passenger, ride), **Chia & Duyệt** (Clearing: auth, settlement).\n\nLogin keeps a server-side session in the `SESSION` cookie (HttpOnly). Every POST, PUT, PATCH and DELETE,\nlogin included, sends the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header; call `GET /auth/csrf` first.\n",
     "title": "UniPass Public Transport Fare API",
     "version": "1.0.0"
   },
@@ -13,7 +13,7 @@
   ],
   "security": [
     {
-      "bearerAuth": []
+      "sessionCookie": []
     }
   ],
   "tags": [
@@ -22,8 +22,16 @@
       "name": "Fare"
     },
     {
+      "description": "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.",
+      "name": "Auth"
+    },
+    {
       "description": "Thu (Collect): fare quote from mode and distance",
       "name": "Fare"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user",
+      "name": "Auth"
     },
     {
       "description": "Thu (Collect): wallet balance and top-up.",
@@ -32,14 +40,6 @@
     {
       "description": "Thu (Collect): balance and top-up",
       "name": "Wallet"
-    },
-    {
-      "description": "Chia & Duyệt (Clearing): register, log in, current profile",
-      "name": "Auth"
-    },
-    {
-      "description": "Chia & Duyệt (Clearing): register, log in, read the current profile.",
-      "name": "Auth"
     },
     {
       "description": "Monitor and interact",
@@ -101,7 +101,7 @@
                 }
               }
             },
-            "description": "Not logged in, or the token is invalid or expired"
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
           },
           "403": {
             "content": {
@@ -111,7 +111,7 @@
                 }
               }
             },
-            "description": "The caller is not allowed to do this"
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "500": {
             "content": {
@@ -162,7 +162,7 @@
                 }
               }
             },
-            "description": "Not logged in, or the token is invalid or expired"
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
           },
           "403": {
             "content": {
@@ -172,7 +172,7 @@
                 }
               }
             },
-            "description": "The caller is not allowed to do this"
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "500": {
             "content": {
@@ -223,7 +223,7 @@
                 }
               }
             },
-            "description": "Not logged in, or the token is invalid or expired"
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
           },
           "403": {
             "content": {
@@ -233,7 +233,7 @@
                 }
               }
             },
-            "description": "The caller is not allowed to do this"
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "500": {
             "content": {
@@ -252,9 +252,210 @@
         ]
       }
     },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "description": "Changes the password with the current one, clears MustChangePassword and deletes every other session of the account (srs-01 UP-IAM-25, UP-IAM-27).",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "Wrong current password, new password equal to the current one, or a weak password (CURRENT_PASSWORD_INCORRECT, NEW_PASSWORD_SAME_AS_CURRENT, PASSWORD_POLICY_VIOLATION)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The account of the session no longer exists (USER_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Change the password",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "description": "Issues the CSRF token before the first POST. The XSRF-TOKEN cookie carries the same raw value that the web app sends back in the X-XSRF-TOKEN header (srs-01 UP-IAM-14, UNI-13 Q73).",
+        "operationId": "csrf",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCsrfTokenResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Get a CSRF token",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "description": "Emails a RESET_PASSWORD code to an active staff or passenger account. The answer is the same whether the email exists, the account is inactive, or the send was refused (srs-01 UP-IAM-13, UNI-13 Q66).",
+        "operationId": "forgotPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Request a password reset code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password/verify-otp": {
+      "post": {
+        "description": "Checks the RESET_PASSWORD code without using it, so the next screen can ask for the new password (UNI-13 Q79). A wrong code counts on the code only.",
+        "operationId": "verifyResetOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "Wrong, expired, or no pending code (OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Check a password reset code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
-        "description": "Checks the login identifier and password and returns an access token and a refresh token. A wrong password increases the failed-login counter.",
+        "description": "One endpoint for staff and passengers (srs-01 UP-IAM-26). Staff: the answer has otpRequired = true, a LOGIN code is emailed and no session starts yet (UP-IAM-21). Passenger: the session cookie is set and the user is returned (UP-IAM-24). A wrong password increases the failed-login counter and locks the account after the limit in .env (UP-IAM-12).",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -271,21 +472,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAuthResponse"
+                  "$ref": "#/components/schemas/ApiResponseLoginResponse"
                 }
               }
             },
-            "description": "Validation failed, or the identifier or password is wrong (LOGIN_FAILED)."
+            "description": "A code was sent too recently, or too many codes were sent in the window (OTP_RESEND_TOO_SOON, OTP_SEND_LIMIT_EXCEEDED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLoginResponse"
+                }
+              }
+            },
+            "description": "Unknown email or wrong password; the same answer for both (LOGIN_FAILED)."
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAuthResponse"
+                  "$ref": "#/components/schemas/ApiResponseLoginResponse"
                 }
               }
             },
-            "description": "The account is locked or disabled (ACCOUNT_LOCKED)."
+            "description": "The account is locked, disabled, or a passenger sign-up not yet verified (ACCOUNT_LOCKED, ACCOUNT_DISABLED, ACCOUNT_PENDING_VERIFICATION). Also a missing or wrong CSRF token."
           },
           "500": {
             "content": {
@@ -299,18 +510,38 @@
           }
         },
         "security": [],
-        "summary": "Log in",
+        "summary": "Log in with email and password",
         "tags": [
           "Auth"
         ]
       }
     },
-    "/api/v1/auth/me": {
-      "get": {
-        "description": "Returns the account of the bearer token. This path is open at the security filter, so the service itself rejects a missing token with 401.",
-        "operationId": "getMyProfile",
+    "/api/v1/auth/login/resend-otp": {
+      "post": {
+        "description": "Sends a new LOGIN code only when one is pending and the resend limits allow it. The answer is the same whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b).",
+        "operationId": "resendLoginOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "401": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -318,27 +549,7 @@
                 }
               }
             },
-            "description": "Not logged in, or the token is invalid or expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseUserResponse"
-                }
-              }
-            },
-            "description": "The account of the token no longer exists (USER_NOT_FOUND)."
+            "description": "Invalid request: validation failed"
           },
           "500": {
             "content": {
@@ -351,21 +562,22 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Get the current profile",
+        "security": [],
+        "summary": "Resend the staff login code",
         "tags": [
           "Auth"
         ]
       }
     },
-    "/api/v1/auth/register": {
+    "/api/v1/auth/login/verify-otp": {
       "post": {
-        "description": "Creates an ACTIVE passenger account. The login identifier must be new.",
-        "operationId": "register",
+        "description": "Staff login step 2: a right LOGIN code before expiry starts the staff session and returns the user (srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12).",
+        "operationId": "verifyLoginOtp",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
+                "$ref": "#/components/schemas/OtpVerifyRequest"
               }
             }
           },
@@ -376,21 +588,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseUserResponse"
+                  "$ref": "#/components/schemas/ApiResponseCurrentUserResponse"
                 }
               }
             },
-            "description": "Validation failed: identifier length or password length."
+            "description": "Wrong, expired, or no pending code (OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE)."
           },
-          "409": {
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseUserResponse"
+                  "$ref": "#/components/schemas/ApiResponseCurrentUserResponse"
                 }
               }
             },
-            "description": "The login identifier is already used (USER_ALREADY_EXISTS)."
+            "description": "The staff account is no longer active (LOGIN_FAILED)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCurrentUserResponse"
+                }
+              }
+            },
+            "description": "The account is locked or disabled (ACCOUNT_LOCKED, ACCOUNT_DISABLED). Also a missing or wrong CSRF token."
           },
           "500": {
             "content": {
@@ -404,7 +626,293 @@
           }
         },
         "security": [],
-        "summary": "Register a passenger account",
+        "summary": "Verify the staff login code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Deletes the current session at once and clears the cookie; the old session ID is refused afterwards (srs-01 UP-IAM-25).",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Log out",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Returns the logged-in user with the roles and permissions valid now (srs-01 UP-IAM-04, UP-IAM-09). Refused with 403 while the account must change its password (UP-IAM-23).",
+        "operationId": "getCurrentUser",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCurrentUserResponse"
+                }
+              }
+            },
+            "description": "The account of the session no longer exists (USER_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get the current user",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "description": "Creates a PENDING passenger account and emails a REGISTER code (srs-01 UP-IAM-18). The full name is not stored until the code is verified. A PENDING sign-up older than the reuse window in .env may sign up again.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassengerRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "Weak password, or a code was sent too recently or too often (PASSWORD_POLICY_VIOLATION, OTP_RESEND_TOO_SOON, OTP_SEND_LIMIT_EXCEEDED)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The email belongs to an existing account (EMAIL_ALREADY_REGISTERED)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Sign up a passenger",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register/resend-otp": {
+      "post": {
+        "description": "Sends a new REGISTER code to a PENDING passenger within the resend limits (srs-01 UP-IAM-22).",
+        "operationId": "resendRegistrationOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "No pending sign-up, or a code was sent too recently or too often (NO_PENDING_REGISTRATION, OTP_RESEND_TOO_SOON, OTP_SEND_LIMIT_EXCEEDED)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Resend the passenger sign-up code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register/verify-otp": {
+      "post": {
+        "description": "A right REGISTER code activates the account, grants the PASSENGER role, stores the full name sent again, and starts the passenger session (srs-01 UP-IAM-18, UP-IAM-24).",
+        "operationId": "verifyRegistration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassengerVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCurrentUserResponse"
+                }
+              }
+            },
+            "description": "No pending sign-up, or a wrong, expired or missing code (NO_PENDING_REGISTRATION, OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Verify the passenger sign-up code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "description": "Uses the code once, sets the new password, opens the lock, resets the failure count and MustChangePassword, and deletes every session of the account (srs-01 UP-IAM-13, UP-IAM-25).",
+        "operationId": "resetPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "Weak password, or a wrong, expired or missing code (PASSWORD_POLICY_VIOLATION, OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Reset the password with the code",
         "tags": [
           "Auth"
         ]
@@ -498,7 +1006,7 @@
                 }
               }
             },
-            "description": "Not logged in, or the token is invalid or expired"
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
           },
           "403": {
             "content": {
@@ -508,7 +1016,7 @@
                 }
               }
             },
-            "description": "The caller is not allowed to do this"
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "404": {
             "content": {
@@ -582,7 +1090,7 @@
                 }
               }
             },
-            "description": "Not logged in, or the token is invalid or expired"
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
           },
           "403": {
             "content": {
@@ -592,7 +1100,7 @@
                 }
               }
             },
-            "description": "The caller is not allowed to do this"
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "500": {
             "content": {
@@ -614,7 +1122,7 @@
   },
   "components": {
     "schemas": {
-      "ApiResponseAuthResponse": {
+      "ApiResponseCsrfTokenResponse": {
         "type": "object",
         "properties": {
           "code": {
@@ -622,7 +1130,22 @@
             "format": "int32"
           },
           "data": {
-            "$ref": "#/components/schemas/AuthResponse"
+            "$ref": "#/components/schemas/CsrfTokenResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseCurrentUserResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CurrentUserResponse"
           },
           "message": {
             "type": "string"
@@ -644,7 +1167,7 @@
           }
         }
       },
-      "ApiResponseUserResponse": {
+      "ApiResponseLoginResponse": {
         "type": "object",
         "properties": {
           "code": {
@@ -652,8 +1175,21 @@
             "format": "int32"
           },
           "data": {
-            "$ref": "#/components/schemas/UserResponse"
+            "$ref": "#/components/schemas/LoginResponse"
           },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {},
           "message": {
             "type": "string"
           }
@@ -674,22 +1210,113 @@
           }
         }
       },
-      "AuthResponse": {
+      "ChangePasswordRequest": {
         "type": "object",
         "properties": {
-          "accessToken": {
+          "currentPassword": {
             "type": "string",
-            "description": "Bearer token for protected endpoints. Send it as `Authorization: Bearer <token>`."
+            "format": "password",
+            "description": "Current password.",
+            "minLength": 1
           },
-          "refreshToken": {
+          "newPassword": {
             "type": "string",
-            "description": "Token used to obtain a new access token."
+            "format": "password",
+            "description": "New password: 8 to 64 characters with an upper-case letter, a lower-case letter, a digit and a special character, different from the current one (srs-01 UP-IAM-27, UP-IAM-28).",
+            "maxLength": 64,
+            "minLength": 8
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "CsrfTokenResponse": {
+        "type": "object",
+        "properties": {
+          "headerName": {
+            "type": "string",
+            "description": "Header that carries the token on POST, PUT, PATCH and DELETE calls.",
+            "example": "X-XSRF-TOKEN"
           },
-          "user": {
-            "$ref": "#/components/schemas/UserResponse",
-            "description": "Profile of the logged-in account."
+          "token": {
+            "type": "string",
+            "description": "Raw CSRF token. The XSRF-TOKEN cookie carries the same value."
           }
         }
+      },
+      "CurrentUserResponse": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Login email of the account.",
+            "example": "passenger@unipass.local"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name from the staff or passenger record. Empty when none is stored."
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "True when the account must change its password before any other call (srs-01 UP-IAM-23)."
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Organization of a staff member. Empty for a passenger."
+          },
+          "permissions": {
+            "type": "array",
+            "description": "Permission codes of those roles (srs-01 UP-IAM-09).",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "roles": {
+            "type": "array",
+            "description": "Role codes granted and valid now (srs-01 UP-IAM-04).",
+            "example": [
+              "PASSENGER"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "userAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account identifier.",
+            "example": "0b6f6c9e-3f7a-4c52-9a43-5d2f8c1e7a10"
+          },
+          "userType": {
+            "type": "string",
+            "description": "Kind of account: STAFF or PASSENGER.",
+            "enum": [
+              "PASSENGER",
+              "STAFF",
+              "SERVICE"
+            ]
+          }
+        }
+      },
+      "EmailRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Account email, at most 150 characters. Trimmed; case does not matter.",
+            "example": "passenger@unipass.local",
+            "maxLength": 150,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email"
+        ]
       },
       "ErrorResponse": {
         "type": "object",
@@ -779,45 +1406,154 @@
       "LoginRequest": {
         "type": "object",
         "properties": {
+          "email": {
+            "type": "string",
+            "description": "Login email of a staff or passenger account, at most 150 characters. Trimmed; case does not matter.",
+            "example": "passenger@unipass.local",
+            "maxLength": 150,
+            "minLength": 0
+          },
           "password": {
             "type": "string",
             "format": "password",
             "description": "Account password.",
             "minLength": 1
-          },
-          "username": {
-            "type": "string",
-            "description": "Login identifier of the account.",
-            "example": "passenger01",
-            "minLength": 1
           }
         },
         "required": [
-          "password",
-          "username"
+          "email",
+          "password"
         ]
       },
-      "RegisterRequest": {
+      "LoginResponse": {
         "type": "object",
         "properties": {
+          "otpRequired": {
+            "type": "boolean",
+            "description": "True for staff: a LOGIN code was emailed and must be sent to /auth/login/verify-otp. False for a passenger."
+          },
+          "user": {
+            "$ref": "#/components/schemas/CurrentUserResponse",
+            "description": "The logged-in passenger. Absent when otpRequired is true."
+          }
+        }
+      },
+      "OtpVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The 6-digit code from the email.",
+            "example": "123456",
+            "minLength": 1,
+            "pattern": "\\d{6}"
+          },
+          "email": {
+            "type": "string",
+            "description": "Account email, at most 150 characters. Trimmed; case does not matter.",
+            "example": "passenger@unipass.local",
+            "maxLength": 150,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "code",
+          "email"
+        ]
+      },
+      "PassengerRegisterRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email of the new account, at most 150 characters. Must not belong to another account.",
+            "example": "passenger@unipass.local",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name, at most 150 characters. Not stored until the code is verified.",
+            "example": "Nguyễn Văn A",
+            "maxLength": 150,
+            "minLength": 0
+          },
           "password": {
             "type": "string",
             "format": "password",
-            "description": "New password, at least 6 characters.",
-            "maxLength": 2147483647,
-            "minLength": 6
-          },
-          "username": {
-            "type": "string",
-            "description": "New login identifier, 4 to 50 characters. Must not be used by another account.",
-            "example": "passenger01",
-            "maxLength": 50,
-            "minLength": 4
+            "description": "New password: 8 to 64 characters with an upper-case letter, a lower-case letter, a digit and a special character (srs-01 UP-IAM-28).",
+            "maxLength": 64,
+            "minLength": 8
           }
         },
         "required": [
-          "password",
-          "username"
+          "email",
+          "fullName",
+          "password"
+        ]
+      },
+      "PassengerVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The 6-digit sign-up code from the email.",
+            "example": "123456",
+            "minLength": 1,
+            "pattern": "\\d{6}"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email used at sign-up, at most 150 characters.",
+            "example": "passenger@unipass.local",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name, sent again by the screen and stored now, at most 150 characters.",
+            "example": "Nguyễn Văn A",
+            "maxLength": 150,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "code",
+          "email",
+          "fullName"
+        ]
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The 6-digit reset code from the email.",
+            "example": "123456",
+            "minLength": 1,
+            "pattern": "\\d{6}"
+          },
+          "email": {
+            "type": "string",
+            "description": "Account email, at most 150 characters. Trimmed; case does not matter.",
+            "example": "passenger@unipass.local",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "description": "New password: 8 to 64 characters with an upper-case letter, a lower-case letter, a digit and a special character (srs-01 UP-IAM-28).",
+            "maxLength": 64,
+            "minLength": 8
+          }
+        },
+        "required": [
+          "code",
+          "email",
+          "newPassword"
         ]
       },
       "TopUpRequest": {
@@ -838,51 +1574,6 @@
         "required": [
           "amountVnd"
         ]
-      },
-      "UserResponse": {
-        "type": "object",
-        "properties": {
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Time the account was created."
-          },
-          "lastLoginAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Time of the last successful login. Empty before the first login."
-          },
-          "loginIdentifier": {
-            "type": "string",
-            "description": "Login identifier of the account.",
-            "example": "passenger01"
-          },
-          "status": {
-            "type": "string",
-            "description": "Account status. A locked or disabled account cannot log in.",
-            "enum": [
-              "PENDING",
-              "ACTIVE",
-              "LOCKED",
-              "DISABLED"
-            ]
-          },
-          "userAccountId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Account identifier.",
-            "example": "0b6f6c9e-3f7a-4c52-9a43-5d2f8c1e7a10"
-          },
-          "userType": {
-            "type": "string",
-            "description": "Kind of account, for example PASSENGER.",
-            "enum": [
-              "PASSENGER",
-              "STAFF",
-              "SERVICE"
-            ]
-          }
-        }
       },
       "WalletBalanceResponse": {
         "type": "object",
@@ -914,11 +1605,11 @@
       }
     },
     "securitySchemes": {
-      "bearerAuth": {
-        "bearerFormat": "JWT",
-        "name": "bearerAuth",
-        "scheme": "bearer",
-        "type": "http"
+      "sessionCookie": {
+        "description": "Server-side session cookie set by a successful login (srs-01 UP-IAM-14).",
+        "in": "cookie",
+        "name": "SESSION",
+        "type": "apiKey"
       }
     }
   }
