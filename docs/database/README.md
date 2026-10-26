@@ -152,7 +152,7 @@ Nguyên tắc: mũi tên là phụ thuộc FK. **Domain 10 (AI) chỉ đọc**, 
 | Q1 | Đã có số: 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi 3553/QĐ-UBND ngày 30/06/2025. Giá metro theo thời gian lấy bản 3553. Xem [can-cu-qd-3316.md](can-cu-qd-3316.md) | `tblLegalDocument` trạng thái `OFFICIAL` |
 | Q2 | Vé dài hạn 2–12 tháng: phân bổ khi hết hạn hay theo từng tháng | `tblPassAllocation.WindowStart/End`, `IsProvisional` |
 | Q3 | Doanh thu vé miễn phí chia về tuyến theo cách nào (QĐ chỉ nêu tổng) | `tblFreeTicketAllocationLine` – đang đề xuất pool theo DTi của nhóm dùng thẻ miễn phí |
-| Q4 | Bảo hiểm và phí trung gian thanh toán có khấu trừ trước khi chia | `tblDeductionRule` |
+| Q4 | Tuấn Anh hiểm và phí trung gian thanh toán có khấu trừ trước khi chia | `tblDeductionRule` |
 | Q5 | Vé thời gian không đi lần nào: tiền thuộc về ai | `AllocationBucket = 'UNALLOCATED_POOL'` |
 | Q6 | Điện tử không làm tròn nghìn. Tiền mặt buýt: lên → cuối tuyến, làm tròn lên nghìn. Tiền mặt metro: cặp ga, làm tròn lên nghìn (Phụ lục III QĐ 3316) | `RoundingUnitVnd = 1` cho điện tử; `DistanceBasis` metro tiền mặt là cặp ga |
 | Q7 | Công thức vé bổ sung khi đi quá chặng | `tblRide.SupplementTicketId`; hiện giả định chênh lệch cước |

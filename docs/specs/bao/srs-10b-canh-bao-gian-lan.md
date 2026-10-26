@@ -5,12 +5,12 @@
 | Mã tài liệu | `UP-SRS-10B` |
 | Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Tuấn Anh. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
+| Người phụ trách | Bảo. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [10-ai.md](../../database/10-ai.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
 
-Phần gợi ý vé của bản cũ nằm ở [srs-10a-goi-y-ve.md](../bao/srs-10a-goi-y-ve.md). Mã yêu cầu giữ nguyên.
+Phần gợi ý vé của bản cũ nằm ở [srs-10a-goi-y-ve.md](../tuan-anh/srs-10a-goi-y-ve.md). Mã yêu cầu giữ nguyên.
 
 ## 1. Giới thiệu
 
@@ -20,7 +20,7 @@ Tài liệu này nói máy được phép báo hai lần quẹt không thể đi
 
 ### 1.2 Phạm vi
 
-Một bảng cảnh báo. Cảnh báo là một quy tắc, chưa cần mô hình học máy. Quy tắc dùng lần quẹt và cự ly giữa hai điểm dừng, cả hai đều thuộc phần của Tuấn Anh.
+Một bảng cảnh báo. Cảnh báo là một quy tắc, chưa cần mô hình học máy. Quy tắc dùng lần quẹt và cự ly giữa hai điểm dừng, cả hai đều thuộc phần của Bảo.
 
 Cảnh báo liên quan đến bù trừ: lần quẹt giả làm sai số lần lên `a` và cự ly `b` mà DTi dùng ([08 §1](../../database/08-revenue-clearing.md)). Phần này chỉ báo, không sửa chuyến.
 
@@ -53,10 +53,10 @@ Cảnh báo không tự khóa thẻ trong đợt này, vì danh sách chặn ch�
 
 | Mã | Phát biểu | Ưu tiên | Nguồn | Cách kiểm tra |
 |---|---|---|---|---|
-| UP-AI-01 | Hệ thống phải lưu cảnh báo gian lận (`tblFraudAlert`). Bảng gợi ý thuộc [srs-10a](../bao/srs-10a-goi-y-ve.md). | P0 | 10, P0 | Xem xét migration |
+| UP-AI-01 | Hệ thống phải lưu cảnh báo gian lận (`tblFraudAlert`). Bảng gợi ý thuộc [srs-10a](../tuan-anh/srs-10a-goi-y-ve.md). | P0 | 10, P0 | Xem xét migration |
 | UP-AI-03 | Hai lần quẹt mà thời gian không đủ để đi giữa hai điểm thì phải có một cảnh báo. | P0 | 00 §4 | Test |
 
-UP-AI-04 (không ghi tiền) và UP-AI-05 (bảng tiền không có khóa ngoại sang AI) ở [srs-10a](../bao/srs-10a-goi-y-ve.md) áp cho cả phần này.
+UP-AI-04 (không ghi tiền) và UP-AI-05 (bảng tiền không có khóa ngoại sang AI) ở [srs-10a](../tuan-anh/srs-10a-goi-y-ve.md) áp cho cả phần này.
 
 ### 3.1 Dữ liệu
 

@@ -21,12 +21,12 @@ Việc từng task Jira vẫn nằm ở `.vibe/<mã>/`, không ghi đè lên đ�
 |---|---|---|
 | [template](template/srs.md) | Cả nhóm | Mẫu SRS và [mẫu ADR](template/adr.md) |
 | [architecture](architecture/01-tong-quan.md) | Cả nhóm | Một trang kiến trúc, [công nghệ và demo](architecture/02-cong-nghe-va-demo.md), [giao diện giữa module](architecture/03-giao-dien-module.md), [ba ADR](architecture/adr/0001-pham-vi-p0.md) |
-| [bao](bao/00-module-thu.md) | Bảo — module **Thu** | [Giá](bao/srs-04-gia.md), [ví](bao/srs-05-vi.md), [bán vé](bao/srs-06-ban-ve.md), [gợi ý vé](bao/srs-10a-goi-y-ve.md) |
-| [tuan-anh](tuan-anh/00-module-do.md) | Tuấn Anh — module **Đo** | [Tuyến](tuan-anh/srs-02-mang-luoi.md), [hành khách](tuan-anh/srs-03-hanh-khach.md), [chuyến đi](tuan-anh/srs-07-chuyen-di.md), [cảnh báo gian lận](tuan-anh/srs-10b-canh-bao-gian-lan.md) |
-| [kien](kien/00-module-chia.md) | Kiên — module **Chia & Duyệt** | [Đăng nhập](kien/srs-01-dang-nhap.md), [bù trừ](kien/srs-08-bu-tru.md) |
-| [shared](shared/srs-09-khieu-nai.md) | Cả nhóm | Khiếu nại để giấy, [nền tảng](shared/srs-11-nen-tang.md) (khóa chống gửi trùng thuộc Bảo) |
+| [tuan-anh](tuan-anh/00-module-thu.md) | Tuấn Anh — module **Thu** và phân bổ DTi | [Giá](tuan-anh/srs-04-gia.md), [ví](tuan-anh/srs-05-vi.md), [bán vé](tuan-anh/srs-06-ban-ve.md), [gợi ý vé](tuan-anh/srs-10a-goi-y-ve.md), [phân bổ DTi](kien/srs-08-bu-tru.md) (UP-CLR-03..05, 09..11) |
+| [bao](bao/00-module-do.md) | Bảo — module **Đo** | [Tuyến](bao/srs-02-mang-luoi.md), [hành khách](bao/srs-03-hanh-khach.md), [chuyến đi](bao/srs-07-chuyen-di.md), [cảnh báo gian lận](bao/srs-10b-canh-bao-gian-lan.md) |
+| [kien](kien/00-module-chia.md) | Kiên — module **Chia & Duyệt** | [Đăng nhập](kien/srs-01-dang-nhap.md), [kỳ, sao kê, duyệt](kien/srs-08-bu-tru.md) (phần còn lại của UP-CLR) |
+| [shared](shared/srs-09-khieu-nai.md) | Cả nhóm | Khiếu nại để giấy, [nền tảng](shared/srs-11-nen-tang.md) (khóa chống gửi trùng thuộc Tuấn Anh) |
 
-Mỗi thư mục người có một file `00-module-*.md`. File đó nói module làm gì trong bài toán bù trừ, liệt kê SRS, bảng P0, giao diện, bài kiểm tra bắt buộc, lịch và câu hỏi còn mở. Phân công đổi ngày 11/10/2026: chia theo chuỗi Thu → Đo → Chia để ba phần có khối lượng và độ khó gần bằng nhau.
+Mỗi thư mục người có một file `00-module-*.md`. File đó nói module làm gì trong bài toán bù trừ, liệt kê SRS, bảng P0, giao diện, bài kiểm tra bắt buộc, lịch và câu hỏi còn mở. Phân công đổi ngày 11/10/2026: chia theo chuỗi Thu → Đo → Chia. Ngày 26/10/2026 phần bù trừ chia đôi giữa Tuấn Anh (phân bổ DTi) và Kiên (kỳ, sao kê, duyệt) để hai phần có khối lượng bằng nhau.
 
 ## Cách đọc một file
 

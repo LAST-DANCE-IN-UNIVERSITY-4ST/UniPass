@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-07` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Tuấn Anh. Chuyển từ Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
+| Người phụ trách | Bảo. Chuyển từ Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [07-afc-events-rides.md](../../database/07-afc-events-rides.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -14,7 +14,7 @@
 
 ### 1.1 Mục đích
 
-Tài liệu này nói một lần quẹt trở thành một chuyến, rồi thành cước. Đây là phần Tuấn Anh nối với ví của Bảo.
+Tài liệu này nói một lần quẹt trở thành một chuyến, rồi thành cước. Đây là phần Bảo nối với ví của Tuấn Anh.
 
 Chuyến là đầu vào của bù trừ. Số lần lên `a` và cự ly `b` của từng tuyến, nhà vận hành chụp lúc đi, và cước vé lượt đều lấy từ bảng chuyến ([08 §1](../../database/08-revenue-clearing.md)). Phần chia của Kiên đọc chuyến qua `RideQuery` ở [03-giao-dien-module.md](../architecture/03-giao-dien-module.md).
 
@@ -43,8 +43,8 @@ Chuyến mở là đã lên chưa xuống. Quên xuống là không có lần qu
 | Tài liệu | Dùng để |
 |---|---|
 | [07-afc-events-rides.md](../../database/07-afc-events-rides.md) | Luồng ghép và mục 4.4 |
-| [srs-05-vi.md](../bao/srs-05-vi.md) | Dòng tạm giữ và hoàn |
-| [srs-04-gia.md](../bao/srs-04-gia.md) | Công thức giá |
+| [srs-05-vi.md](../tuan-anh/srs-05-vi.md) | Dòng tạm giữ và hoàn |
+| [srs-04-gia.md](../tuan-anh/srs-04-gia.md) | Công thức giá |
 
 ## 3. Yêu cầu
 

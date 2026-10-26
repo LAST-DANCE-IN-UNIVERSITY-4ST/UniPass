@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-06` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo, [module Thu](00-module-thu.md) |
+| Người phụ trách | Tuấn Anh, [module Thu](00-module-thu.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [06-ticket-sales.md](../../database/06-ticket-sales.md), `tblIdempotencyKey` trong [11-system-audit.md](../../database/11-system-audit.md) |
 | Phạm vi code | P0 đến 20/11/2026 |

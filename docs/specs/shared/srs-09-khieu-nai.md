@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-09` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Cả nhóm. Tuấn Anh ghi một đoạn ở kết luận |
+| Người phụ trách | Cả nhóm. Bảo ghi một đoạn ở kết luận |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [09-dispute-notification-report.md](../../database/09-dispute-notification-report.md) |
 | Phạm vi code | Chỉ trên giấy đến 20/11/2026 |
