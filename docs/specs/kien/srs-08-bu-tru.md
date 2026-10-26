@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-08` |
 | Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Kiên, [module Chia](00-module-chia.md) |
+| Người phụ trách | Chia đôi từ 26/10/2026. Tuấn Anh: phân bổ DTi, `UP-CLR-03..05` và `UP-CLR-09..11`, bảng `tblPassAllocation`, `tblPassAllocationLine` ([module Thu](../tuan-anh/00-module-thu.md)). Kiên: các yêu cầu còn lại, [module Chia](00-module-chia.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [08-revenue-clearing.md](../../database/08-revenue-clearing.md) |
 | Phạm vi code | P0 đến 20/11/2026 |

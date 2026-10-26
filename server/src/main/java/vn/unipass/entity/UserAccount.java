@@ -19,8 +19,8 @@ import vn.unipass.enums.UserType;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UserAccount extends BaseEntity {
 
+    // Assigned by the service: CreatedBy and UpdatedBy of a new account point at its own id.
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "UserAccountId", nullable = false, updatable = false)
     UUID userAccountId;
 
@@ -28,7 +28,7 @@ public class UserAccount extends BaseEntity {
     @Column(name = "UserType", nullable = false, length = 10)
     UserType userType;
 
-    @Column(name = "LoginIdentifier", nullable = false, unique = true)
+    @Column(name = "LoginIdentifier", nullable = false, unique = true, columnDefinition = "citext")
     String loginIdentifier;
 
     @Column(name = "PasswordHash")

@@ -18,15 +18,15 @@ Three people own the work. One report, one codebase. On 2026-10-11 the user reas
 
 | Person | Module | Owns | Database docs | SRS folder |
 |---|---|---|---|---|
-| Bảo | Collect (Thu) | Fare, wallet, ticket sale, physical-card request, `tblIdempotencyKey`, ticket suggestion (`tblTicketRecommendation`), Docker Compose | `04`, `05`, `06`, idempotency in `11`, suggestion in `10` | `docs/specs/bao/` |
-| Tuấn Anh | Measure (Đo) | Routes and stops, passenger and concession, tap and ride, one fraud rule (`tblFraudAlert`). Also the pen for `docs/report/01-mo-dau.md` and `docs/report/06-ket-luan.md` | `02`, `03`, `07`, fraud in `10` | `docs/specs/tuan-anh/` |
-| Kiên | Split and approve (Chia & Duyệt) | Login and RBAC, DTi allocation, settlement run, operator statement, two-level approval. Joins the end-to-end demo scenario | `01`, `08` | `docs/specs/kien/` |
+| Tuấn Anh | Collect (Thu) | Fare, wallet, ticket sale, physical-card request, `tblIdempotencyKey`, ticket suggestion (`tblTicketRecommendation`), DTi allocation (`tblPassAllocation`, `tblPassAllocationLine`: split of period tickets by route and by month), Docker Compose | `04`, `05`, `06`, idempotency in `11`, suggestion in `10`, allocation in `08` (`tblPassAllocation*`) | `docs/specs/tuan-anh/` |
+| Bảo | Measure (Đo) | Routes and stops, passenger and concession, tap and ride, one fraud rule (`tblFraudAlert`). Also the pen for `docs/report/01-mo-dau.md` and `docs/report/06-ket-luan.md` | `02`, `03`, `07`, fraud in `10` | `docs/specs/bao/` |
+| Kiên | Split and approve (Chia & Duyệt) | Login and RBAC, settlement run, single-ride and cash lines, operator statement, two-level approval. Joins the end-to-end demo scenario | `01`, `08` (period, statement, approval) | `docs/specs/kien/` |
 
 Each folder has a `00-module-*.md` overview. Cross-module calls are listed in `docs/specs/architecture/03-giao-dien-module.md`. All three people work in parallel from 09/10; a consumer stubs a provider with the locked figures only.
 
 Full assignment, in Vietnamese: `docs/report/00-phan-cong.md`.
 
-Do not give one person's tables to another person unless the user says so. Bảo and Kiên still read the shared opening and closing pages and correct only the sentences that belong to them.
+Do not give one person's tables to another person unless the user says so. Tuấn Anh and Kiên still read the shared opening and closing pages and correct only the sentences that belong to them.
 
 ## Calendar
 
@@ -87,11 +87,17 @@ Mandatory figures, do not recompute them into new "expected" values:
 
 If a task touches price, fare, or allocation, the plan includes at least one of: 8,595; bus hold/release; 216,585 + 83,415 = 300,000.
 
-Test owners: Bảo keeps 8,595 / 18,625 / 4,000. Tuấn Anh keeps the bus hold/release case. Kiên keeps 216,585 + 83,415 and wires all three into the end-to-end scenario.
+Test owners: Tuấn Anh keeps 8,595 / 18,625 / 4,000 and the allocation cases 216,585 + 83,415, 209,924 + 290,076, and 283,333 / 216,667. Bảo keeps the bus hold/release case. Kiên keeps the settlement cases (maker cannot approve, no submit with an unconfirmed statement) and wires all of them into the end-to-end scenario.
+
+Since 2026-10-26 the clearing work is split in two: Tuấn Anh owns allocation (`UP-CLR-03..05`, `UP-CLR-09..11`), Kiên owns period, statement, and approval (the other `UP-CLR`). They meet at the `PassAllocation` interface.
 
 ## Five gates
 
-Use this for every Jira task: migration, API, screen, clearing job, or a request to start coding. Do one step per turn. Then stop.
+Use this for every Jira task: migration, API, screen, clearing job, or a request to start coding. In manual mode do one step per turn, then stop. In UniBot auto mode (below) steps 2 to 4 run in one go.
+
+## UniBot (auto mode)
+
+UniBot is the orchestrator agent (`.claude/agents/unibot.md`, skill `unibot`). Call it with `UniBot <jira-key> <task or feature>`. It runs the five steps by itself in the main session and stops only at: step 1 (open questions, then `approve 1`), a critical business question or a confirmed Blocker, a test that still fails after three fix rounds, a library not yet approved, and the end of step 4 (`approve 4`). After `approve 1` it advances `approvedThrough` itself and writes an `auto-advance` row in `SESSION.md`; the gate file then carries `"mode": "auto"`. In `"mode": "manual"` (or no mode) every step still waits for its own phrase. UniBot never commits, pushes, or deploys.
 
 Skills: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. They live in `.cursor/skills/` and `.claude/skills/`.
 
@@ -103,7 +109,8 @@ State file `.cursor/agent-gate.json` is not committed:
   "vibe": ".vibe/JIRA-KEY",
   "step": 1,
   "approvedThrough": 0,
-  "awaitingApproval": false
+  "awaitingApproval": false,
+  "mode": "auto"
 }
 ```
 
@@ -134,7 +141,7 @@ Accepted phrases:
 
 If the user changes the spec or the approach, update the current step's files, keep `awaitingApproval: true`, and ask again. Do not skip a step.
 
-A hook in `.cursor/hooks/gate-step.ps1` denies code writes before step 2 is approved, test commands before step 3 is approved, `git add` before step 4 is approved, and any `git commit` or `git push`. A missing gate file means no task is open, and the hook allows the call. Do not delete the hook to get past it.
+A hook in `.cursor/hooks/gate-step.mjs` denies code writes before step 2 is approved, test commands before step 3 is approved, `git add` before step 4 is approved, and any `git commit` or `git push`. A missing gate file means no task is open, and the hook allows the call. Do not delete the hook to get past it.
 
 ### Open a task
 
@@ -211,7 +218,7 @@ Stop until `approve 4`. Do not `git add`.
 
 Both runs must be pass, and `approve 4` must be recorded.
 
-Do not `git commit`, `git push`, or deploy. The user performs staging (`git add`), commit, and push themselves.
+Stage only this task's business files with `git add` (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and `DELIVERY.md`). Never stage `.env`, credentials, `.cursor/agent-gate.json`, or another task's files. Do not `git commit`, `git push`, or deploy. The human commits, pushes, and deploys.
 
 Give the human one line:
 
@@ -223,7 +230,7 @@ Example: `UP-12: hold the bus fare until the end of the route`
 
 `DELIVERY.md` contains:
 1. Task summary (what landed in detail).
-2. Exact list of files to stage (`git add`).
+2. Exact list of files staged.
 3. Commit message (`<jira-key>: <what the code does>`).
 4. Deployment and run instructions.
 5. Environment variable names with no secret values.
@@ -269,11 +276,11 @@ Do not paste *Clean Code* or *Clean Architecture*, and do not paste GitHub book-
 
 Source dependencies point inward.
 
-| Circle | May contain | Must not name |
+| Layer | May contain | Must not name |
 |---|---|---|
-| Domain | Integer VND, metres, the formula | Next.js, FastAPI, Spring, an ORM, an HTTP type |
-| Application | One use case from the spec | A widget or a SQL string |
-| Adapter | Router, controller, page, repository | A second copy of the formula |
+| `service.calculator` | Integer VND, metres, the formula | Next.js, FastAPI, a repository, an HTTP type, a float |
+| `service.impl` | One business action from the spec, the transaction, the ownership check | A widget, a servlet type, a SQL string |
+| `controller`, `repository` | HTTP binding, queries | A rule or a second copy of the formula |
 
 Next.js shows numbers the API returns. It does not recompute a fare.
 
@@ -281,13 +288,13 @@ One formula has one backend. On 2026-10-08 the team chose Spring Boot for fare, 
 
 Other deadline cuts:
 
-- One use case and one adapter per task. No plugin framework. No interface per table.
-- A port exists only so the use case can be tested without the database, and it lists only the calls that use case makes.
+- One service method per business action. No plugin framework. No interface per table.
+- A rule that must be tested without Spring or the database goes in a `service.calculator` class: values in, value out, no I/O.
 - A class changes for one actor in the spec (passenger, device, clearing officer).
 - A function name is the business action (`holdFareUntilEndOfRoute`), not `process` or `handle`.
-- A rule that uses one entity's data lives on that entity. DTi, which spans entities, is one domain service.
+- A rule that uses one entity's data lives on that entity. DTi, which spans entities, is one calculator called by one service.
 - Do not add a ticket product the spec does not name.
-- The domain returns a domain error. The adapter maps it to HTTP.
+- A service throws `AppException(ErrorCode)`. `GlobalExceptionHandler` maps it to HTTP.
 - A comment cites the document section for a formula. It does not restate the code.
 - Refactors stay inside the plan's file list.
 
@@ -296,10 +303,10 @@ Layouts, used only when the plan creates them:
 ```text
 frontend/     Next.js App Router under src/app. Ant Design + Tailwind + Zustand. No pages/ router.
 api/          FastAPI. app/routers, app/schemas, app/dependencies.py, domain/, application/, tests/
-server/       Spring Boot 3.4. src/main/java/vn/unipass/{config,shared,collect,measure,clearing}
+server/       Spring Boot 3.4, layered. src/main/java/vn/unipass/{controller,service{,/impl,/calculator},repository,entity,dto,mapper,constant,enums,util,exception,security,config}
 ```
 
-Each Java module has `api`, `domain`, `application/usecase`, `application/port`, `adapter/web` (`controller`, `dto/request`, `dto/response`, `mapper`), `adapter/persistence` (`entity`, `repository`, `mapper`), and `config`. The rule `.cursor/rules/unipass-spring-boot.mdc` is the contract. Base package `vn.unipass` and Boot 3.4 are named in `docs/specs/architecture/02-cong-nghe-va-demo.md`. Use the Maven wrapper the plan names.
+The Java API is one layered tree: `controller` → `service` / `service.impl` / `service.calculator` → `repository` → `entity`, with `dto`, `mapper`, `constant`, `enums`, `util`, `exception`, `security`, `config` beside them. The three modules are features inside those layers (sub-packages such as `fare`, `wallet`, `ride`, `clearing`), not separate trees. The rule `.cursor/rules/unipass-spring-boot.mdc` is the contract. Base package `vn.unipass` and Boot 3.4 are named in `docs/specs/architecture/02-cong-nghe-va-demo.md`. Use the Maven wrapper the plan names.
 
 Next.js tests: Vitest and Testing Library for synchronous components, colocated `Component.test.tsx`, queries by role. `async` Server Components and screen journeys use Playwright under `frontend/e2e/`. Package script `test` is `vitest run`. `"use client"` only for a browser event. FE coding conventions: skill `unipass-frontend`.
 
@@ -316,12 +323,12 @@ Per-function paste text goes to `docs/overview/` through `unipass-overview-docs`
 | File | Who |
 |---|---|
 | `docs/report/00-phan-cong.md` | Already written |
-| `docs/report/01-mo-dau.md` | Tuấn Anh |
-| `docs/report/02-tuan-anh.md` | Tuấn Anh |
-| `docs/report/03-bao.md` | Bảo |
+| `docs/report/01-mo-dau.md` | Bảo |
+| `docs/report/02-bao.md` | Bảo |
+| `docs/report/03-tuan-anh.md` | Tuấn Anh |
 | `docs/report/04-kien.md` | Kiên |
 | `docs/report/05-kiem-thu.md` | Each person adds their rows |
-| `docs/report/06-ket-luan.md` | Tuấn Anh |
+| `docs/report/06-ket-luan.md` | Bảo |
 
 The page explains what the part does. It links to the database file. It does not copy every column. One sentence, one idea. The first use of a specialist term includes the Vietnamese meaning in that sentence. Numbers come from the docs. Missing numbers go in the question table.
 
@@ -368,4 +375,4 @@ The human commits. The agent proposes the message and stages the task files afte
 | Merge conflicts | `.cursor/skills/unipass-resolve-conflict/` | When a pull or merge leaves conflict markers |
 | Same skills | `.claude/skills/` and `.cursor/skills/` | Step skills plus `unipass-gen-docs`, `unipass-overview-docs`, `unipass-review`, `unipass-unit-test`, `unipass-resolve-conflict` |
 | Claude entry | `CLAUDE.md` | Short pointer |
-| Subagent | `.claude/agents/unipass-orchestrator.md` | Same five gates |
+| UniBot | `.claude/agents/unibot.md` + skill `unibot` | Same five gates, auto mode |

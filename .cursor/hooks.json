@@ -3,13 +3,13 @@
   "hooks": {
     "preToolUse": [
       {
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/gate-step.ps1",
+        "command": "node .cursor/hooks/gate-step.mjs",
         "timeout": 15
       }
     ],
     "beforeShellExecution": [
       {
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/gate-step.ps1",
+        "command": "node .cursor/hooks/gate-step.mjs",
         "timeout": 15
       }
     ]

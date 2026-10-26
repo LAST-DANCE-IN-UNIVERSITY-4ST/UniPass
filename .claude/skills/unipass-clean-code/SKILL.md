@@ -7,12 +7,12 @@ description: Apply object-oriented clean code to UniPass fare, wallet, and settl
 
 Read `.cursor/rules/unipass-clean-code.mdc` and follow it.
 
-For this system the inner circle is the fare (flag fall plus distance), bus `FARE_HOLD` / `FARE_RELEASE`, the single active card, and the DTi split. Those types do not mention a framework.
+For this system the inner circle is the fare (flag fall plus distance), bus `FARE_HOLD` / `FARE_RELEASE`, the single active card, and the DTi split. Those rules sit in `service.calculator` and do not mention a framework or a repository.
 
 Deadline cuts that still match the Dependency Rule:
 
-- One use case class per approved action. No generic rule engine.
-- A port lists only the calls that use case makes.
+- One service method per approved action. No generic rule engine.
+- A rule that needs a test without Spring goes in a `service.calculator` class: values in, value out, no I/O.
 - Do not rewrite a module the plan does not name.
 - Do not place the formula in Next.js.
 - Do not place it in a second backend. Ask which process owns it.

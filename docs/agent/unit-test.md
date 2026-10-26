@@ -11,8 +11,8 @@ A test states what the business rule promises. It does not record what the code 
 | Behavior test (do) | Result test (do not) |
 |---|---|
 | Expected value is copied from `SPECS.md`, `TEST.md`, or a `docs/database/` section, and the test cites it | Expected value is whatever the code printed on the first run |
-| Calls the public function, use case, route, or screen | Calls a private helper or reads a private field |
-| Asserts an observable outcome: returned value, domain error, state in a fake port, HTTP status and body, accessible text | Asserts which internal methods ran, in what order, how many times |
+| Calls the public function, service method, route, or screen | Calls a private helper or reads a private field |
+| Asserts an observable outcome: returned value, domain error, state in a fake repository, HTTP status and body, accessible text | Asserts which internal methods ran, in what order, how many times |
 | Still passes after a refactor that keeps the behavior | Breaks when a helper is renamed or split |
 | Fails when the business rule breaks | Recomputes the formula inside the test, so it agrees with any bug |
 | One behavior per test, named after the behavior | One test per method, named after the method |
@@ -99,8 +99,8 @@ Only after `approve 3`, and only in the test files named in `PLAN.md`.
 
 | Layer | Call | Assert |
 |---|---|---|
-| Domain | the value type or domain service constructor and its business method | returned value or domain error |
-| Application | the use case with fake ports | returned output and the state left in the fakes |
+| Calculator (Java) / domain (Python) | the value type or `XxxCalculator` and its business method. No Spring | returned value or `AppException` |
+| Service | the `XxxServiceImpl` method with in-memory fakes of its repositories and a fixed clock | returned DTO, `AppException`, and the state left in the fakes |
 | HTTP | `TestClient` / `MockMvc` against the route | status and the integer field in the body |
 | Screen | rendered component via Testing Library, or the page via Playwright | accessible text, role, and URL |
 
@@ -109,9 +109,9 @@ Do not test a private function (`_round_up_thousand`) directly. Test the public 
 ### Test doubles
 
 - Real domain objects are the default. They are fast and deterministic.
-- A port the use case calls (repository, clock, payment gateway) gets an in-memory **fake** that implements the port. Assert the state of the fake after the call, not the calls made on it.
-- A **mock** is acceptable at the adapter seam where the framework rule already uses one: `@WebMvcTest` mocks the use case, FastAPI `dependency_overrides` replaces a dependency. There, assert the HTTP mapping (status, body). Verify an interaction only when the spec's behavior is that interaction and no state can show it.
-- Time is a port. A rule that depends on time (QR rotates every 30 seconds, ticket validity, free-fare window) receives a clock, and the test passes a fixed one. No `sleep`, no real "now".
+- A dependency the service calls (repository, clock, payment gateway) gets an in-memory **fake** that implements its interface. Assert the state of the fake after the call, not the calls made on it.
+- A **mock** is acceptable at the adapter seam where the framework rule already uses one: `@WebMvcTest` mocks the service, FastAPI `dependency_overrides` replaces a dependency. There, assert the HTTP mapping (status, body). Verify an interaction only when the spec's behavior is that interaction and no state can show it.
+- Time is injected. A rule that depends on time (QR rotates every 30 seconds, ticket validity, free-fare window) receives a clock, and the test passes a fixed one. No `sleep`, no real "now".
 - No randomness. If an id is generated, do not assert it unless the spec fixes it.
 
 ### When a test fails
@@ -187,7 +187,7 @@ def test_u3_second_active_card_is_refused_and_first_stays_active():
 
 HTTP tests use `TestClient` from `app.main:app`, assert status and the integer field, and reset `app.dependency_overrides` in a fixture teardown so a failure still cleans up.
 
-### JUnit 5 (domain, `server/src/test/java/<base>/domain/`)
+### JUnit 5 (calculator and service, `server/src/test/java/<base>/service/`)
 
 ```java
 class HoldFareUntilEndOfRouteTest {
@@ -197,11 +197,11 @@ class HoldFareUntilEndOfRouteTest {
     void noTapOut_releasesNothing() {
         // Given
         var ledger = new InMemoryLedger();
-        var useCase = new HoldFareUntilEndOfRoute(ledger, fixedClock());
-        useCase.hold(sixKmRideOnElectronicBus());
+        var service = new RideServiceImpl(ledger, new FareCalculator(), fixedClock());
+        service.hold(sixKmRideOnElectronicBus());
 
         // When
-        useCase.closeWithoutTapOut(rideId());
+        service.closeWithoutTapOut(rideId());
 
         // Then
         assertThat(ledger.releasedFor(rideId())).isEqualTo(0L); // P0 §5.2

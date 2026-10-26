@@ -1,8 +1,8 @@
 ---
-description: UniPass frontend stack — Next.js App Router, Ant Design, Tailwind CSS, Zustand, strict TypeScript, and the unipass-design-system layout and color tokens.
-globs: frontend/**/*.{ts,tsx,css}
-alwaysApply: false
+paths:
+  - "frontend/**/*.{ts,tsx,css}"
 ---
+<!-- Generated from .cursor/rules by scripts/sync-claude-rules.mjs. Edit the .mdc file, not this one. -->
 
 # Frontend (`frontend/`)
 

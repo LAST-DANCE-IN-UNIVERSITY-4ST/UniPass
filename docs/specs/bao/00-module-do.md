@@ -2,10 +2,10 @@
 
 | Mục | Giá trị |
 |---|---|
-| Người phụ trách | Tuấn Anh |
+| Người phụ trách | Bảo |
 | Ngày chốt phân công | 11/10/2026 |
 | Trạng thái | `DRAFT` |
-| Chương báo cáo | `docs/report/02-tuan-anh.md`. Tuấn Anh cũng chấp bút `01-mo-dau.md` và `06-ket-luan.md` |
+| Chương báo cáo | `docs/report/02-bao.md`. Bảo cũng chấp bút `01-mo-dau.md` và `06-ket-luan.md` |
 | Giao diện với module khác | [03-giao-dien-module.md](../architecture/03-giao-dien-module.md) |
 
 ## 1. Module này làm gì trong bài toán bù trừ
@@ -43,13 +43,13 @@ Cảnh báo gian lận cũng nằm ở đây. Lần quẹt giả làm sai `aᵢ`
 | Cung cấp | Cho ai |
 |---|---|
 | `NetworkQuery` | Kiên, chính module này |
-| `Entitlement` | Bảo |
-| `RideQuery` | Kiên, Bảo |
+| `Entitlement` | Tuấn Anh |
+| `RideQuery` | Kiên, Tuấn Anh |
 
 | Dùng | Của ai |
 |---|---|
-| `FareQuote`, `FareWeightRate` | Bảo |
-| `Wallet`, `FareMedium`, `TicketLifecycle` | Bảo |
+| `FareQuote`, `FareWeightRate` | Tuấn Anh |
+| `Wallet`, `FareMedium`, `TicketLifecycle` | Tuấn Anh |
 | `AuthZ` | Kiên |
 
 ## 5. Phần khó của module
@@ -86,9 +86,9 @@ Màn hình cổng theo [02-cong-nghe-va-demo.md](../architecture/02-cong-nghe-va
 |---|---|
 | 09–15/10 | Migration bảng của mình. Seed tuyến buýt, tuyến metro, 8–12 điểm có `ZoneCode`. Logic ghép chuyến trên dữ liệu giả |
 | 16–22/10 | Hành khách và job mốc 60/6 tuổi. API quẹt dùng ví giả |
-| 23–29/10 | Nối ví thật của Bảo: tạm giữ, hoàn, quên xuống. Vành đai 1. `RideQuery` cho Kiên |
+| 23–29/10 | Nối ví thật của Tuấn Anh: tạm giữ, hoàn, quên xuống. Vành đai 1. `RideQuery` cho Kiên |
 | 30/10–06/11 | Màn hình đăng ký và cổng soát vé. Cảnh báo gian lận |
-| 07–13/11 | Chạy hết đường demo cùng nhóm. Viết `02-tuan-anh.md`, bản nháp `01-mo-dau.md` |
+| 07–13/11 | Chạy hết đường demo cùng nhóm. Viết `02-bao.md`, bản nháp `01-mo-dau.md` |
 | 14–20/11 | Chạy lại bài kiểm tra. Chốt `01-mo-dau.md` và `06-ket-luan.md` |
 
 ## 9. Câu hỏi còn mở

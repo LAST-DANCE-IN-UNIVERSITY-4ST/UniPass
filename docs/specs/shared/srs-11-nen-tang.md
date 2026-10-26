@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-11` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo giữ `tblIdempotencyKey`. Phần còn lại cả nhóm ghi ở kết luận |
+| Người phụ trách | Tuấn Anh giữ `tblIdempotencyKey`. Phần còn lại cả nhóm ghi ở kết luận |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [11-system-audit.md](../../database/11-system-audit.md) |
 | Phạm vi code | Một bảng P0. Còn lại trên giấy |
@@ -14,7 +14,7 @@
 
 ### 1.1 Mục đích
 
-Tách phần nền ra khỏi nghiệp vụ vé. Đợt này chỉ cần chống gửi trùng lệnh thanh toán. Yêu cầu đó nằm chi tiết ở [srs-06](../bao/srs-06-ban-ve.md), mã UP-SALE-05.
+Tách phần nền ra khỏi nghiệp vụ vé. Đợt này chỉ cần chống gửi trùng lệnh thanh toán. Yêu cầu đó nằm chi tiết ở [srs-06](../tuan-anh/srs-06-ban-ve.md), mã UP-SALE-05.
 
 ### 1.2 Phạm vi
 
@@ -24,7 +24,7 @@ Một bảng khóa idempotency. Audit theo chuỗi băm, hộp thư đi, job, v�
 
 | Người dùng | Việc họ làm |
 |---|---|
-| API bán vé của Bảo | Ghi và đọc khóa theo từng lệnh |
+| API bán vé của Tuấn Anh | Ghi và đọc khóa theo từng lệnh |
 
 ### 1.4 Giới hạn
 
@@ -39,7 +39,7 @@ Khóa idempotency là mã client gửi lại. Cùng mã thì hệ thống trả 
 | Tài liệu | Dùng để |
 |---|---|
 | [11-system-audit.md](../../database/11-system-audit.md) | Bảng khóa và phần để giấy |
-| [srs-06-ban-ve.md](../bao/srs-06-ban-ve.md) | UP-SALE-05 |
+| [srs-06-ban-ve.md](../tuan-anh/srs-06-ban-ve.md) | UP-SALE-05 |
 
 ## 3. Yêu cầu
 

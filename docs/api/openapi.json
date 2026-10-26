@@ -1,0 +1,925 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "description": "Hanoi account-based ticketing and revenue settlement API.\n\nMoney is an integer number of VND. Distance is an integer number of metres.\nEvery response uses the envelope `{ code, message, data }`; `code` equals the HTTP status.\nModules: **Thu** (Collect: fare, wallet, ticket), **Đo** (Measure: route, passenger, ride), **Chia & Duyệt** (Clearing: auth, settlement).\n",
+    "title": "UniPass Public Transport Fare API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same origin as this page"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "Thu (Collect): fare quotes from transport mode and distance.",
+      "name": "Fare"
+    },
+    {
+      "description": "Thu (Collect): fare quote from mode and distance",
+      "name": "Fare"
+    },
+    {
+      "description": "Thu (Collect): wallet balance and top-up.",
+      "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): balance and top-up",
+      "name": "Wallet"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): register, log in, current profile",
+      "name": "Auth"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): register, log in, read the current profile.",
+      "name": "Auth"
+    },
+    {
+      "description": "Monitor and interact",
+      "externalDocs": {
+        "description": "Spring Boot Actuator Web API Documentation",
+        "url": "https://docs.spring.io/spring-boot/docs/current/actuator-api/html/"
+      },
+      "name": "Actuator"
+    }
+  ],
+  "paths": {
+    "/actuator": {
+      "get": {
+        "operationId": "links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/Link"
+                    }
+                  }
+                }
+              },
+              "application/vnd.spring-boot.actuator.v2+json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/Link"
+                    }
+                  }
+                }
+              },
+              "application/vnd.spring-boot.actuator.v3+json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/Link"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the token is invalid or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Actuator root web endpoint",
+        "tags": [
+          "Actuator"
+        ]
+      }
+    },
+    "/actuator/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.spring-boot.actuator.v2+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.spring-boot.actuator.v3+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the token is invalid or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Actuator web endpoint 'health'",
+        "tags": [
+          "Actuator"
+        ]
+      }
+    },
+    "/actuator/info": {
+      "get": {
+        "operationId": "info",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.spring-boot.actuator.v2+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.spring-boot.actuator.v3+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the token is invalid or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Actuator web endpoint 'info'",
+        "tags": [
+          "Actuator"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Checks the login identifier and password and returns an access token and a refresh token. A wrong password increases the failed-login counter.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAuthResponse"
+                }
+              }
+            },
+            "description": "Validation failed, or the identifier or password is wrong (LOGIN_FAILED)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAuthResponse"
+                }
+              }
+            },
+            "description": "The account is locked or disabled (ACCOUNT_LOCKED)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Log in",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Returns the account of the bearer token. This path is open at the security filter, so the service itself rejects a missing token with 401.",
+        "operationId": "getMyProfile",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the token is invalid or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            },
+            "description": "The account of the token no longer exists (USER_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get the current profile",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "description": "Creates an ACTIVE passenger account. The login identifier must be new.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            },
+            "description": "Validation failed: identifier length or password length."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            },
+            "description": "The login identifier is already used (USER_ALREADY_EXISTS)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Register a passenger account",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/fares/quote": {
+      "post": {
+        "description": "Fare = flag fall + price per kilometre x distance, in integer VND. Bus: 3,000 + 450 per km. Metro: 8,000 + 850 per km. Nothing is charged.",
+        "operationId": "getFareQuote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FareQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareQuoteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Quote a single-ride fare",
+        "tags": [
+          "Fare"
+        ]
+      }
+    },
+    "/api/v1/wallets/{transitAccountId}/balance": {
+      "get": {
+        "description": "Returns the balance and overdraft limit of one transit account.",
+        "operationId": "getBalance",
+        "parameters": [
+          {
+            "description": "Transit account that owns the wallet.",
+            "in": "path",
+            "name": "transitAccountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the token is invalid or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
+                }
+              }
+            },
+            "description": "No wallet exists for this transit account (WALLET_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get a wallet balance",
+        "tags": [
+          "Wallet"
+        ]
+      }
+    },
+    "/api/v1/wallets/{transitAccountId}/top-up": {
+      "post": {
+        "description": "Adds a positive VND amount to the balance. The wallet row is created on the first top-up.",
+        "operationId": "topUp",
+        "parameters": [
+          {
+            "description": "Transit account that owns the wallet.",
+            "in": "path",
+            "name": "transitAccountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
+                }
+              }
+            },
+            "description": "Validation failed, or the amount is not a valid VND integer (INVALID_MONEY_AMOUNT)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the token is invalid or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Top up a wallet",
+        "tags": [
+          "Wallet"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiResponseAuthResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AuthResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseFareQuoteResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FareQuoteResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseUserResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseWalletBalanceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WalletBalanceResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "Bearer token for protected endpoints. Send it as `Authorization: Bearer <token>`."
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Token used to obtain a new access token."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponse",
+            "description": "Profile of the logged-in account."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "Body of every failed call. `code` repeats the HTTP status. `message` comes from ErrorCode.",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "HTTP status code",
+            "example": 400
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid request"
+          }
+        }
+      },
+      "FareQuoteRequest": {
+        "type": "object",
+        "properties": {
+          "distanceMetres": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trip distance in metres, an integer greater than or equal to 0.",
+            "example": 1000,
+            "minimum": 0
+          },
+          "transportMode": {
+            "type": "string",
+            "description": "Transport mode. Selects the flag fall and the price per kilometre.",
+            "enum": [
+              "BUS",
+              "METRO",
+              "BRT"
+            ],
+            "example": "BUS"
+          }
+        },
+        "required": [
+          "distanceMetres",
+          "transportMode"
+        ]
+      },
+      "FareQuoteResponse": {
+        "type": "object",
+        "properties": {
+          "distanceMetres": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Distance used for the quote, in metres.",
+            "example": 1000
+          },
+          "fareVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fare in VND, an integer. Flag fall plus price per kilometre times distance, no rounding.",
+            "example": 3450
+          },
+          "formulaDescription": {
+            "type": "string",
+            "description": "Human-readable formula that produced the fare.",
+            "example": "3,000 + 450đ/km"
+          },
+          "transportMode": {
+            "type": "string",
+            "description": "Transport mode that was quoted.",
+            "enum": [
+              "BUS",
+              "METRO",
+              "BRT"
+            ],
+            "example": "BUS"
+          }
+        }
+      },
+      "Link": {
+        "type": "object",
+        "properties": {
+          "href": {
+            "type": "string"
+          },
+          "templated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Account password.",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string",
+            "description": "Login identifier of the account.",
+            "example": "passenger01",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "New password, at least 6 characters.",
+            "maxLength": 2147483647,
+            "minLength": 6
+          },
+          "username": {
+            "type": "string",
+            "description": "New login identifier, 4 to 50 characters. Must not be used by another account.",
+            "example": "passenger01",
+            "maxLength": 50,
+            "minLength": 4
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ]
+      },
+      "TopUpRequest": {
+        "type": "object",
+        "properties": {
+          "amountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Top-up amount in VND, a positive integer.",
+            "example": 100000,
+            "minimum": 1
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Client-generated key for safe retries. Accepted but not enforced yet: sending the same key twice still adds the amount twice."
+          }
+        },
+        "required": [
+          "amountVnd"
+        ]
+      },
+      "UserResponse": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the account was created."
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time of the last successful login. Empty before the first login."
+          },
+          "loginIdentifier": {
+            "type": "string",
+            "description": "Login identifier of the account.",
+            "example": "passenger01"
+          },
+          "status": {
+            "type": "string",
+            "description": "Account status. A locked or disabled account cannot log in.",
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "LOCKED",
+              "DISABLED"
+            ]
+          },
+          "userAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account identifier.",
+            "example": "0b6f6c9e-3f7a-4c52-9a43-5d2f8c1e7a10"
+          },
+          "userType": {
+            "type": "string",
+            "description": "Kind of account, for example PASSENGER.",
+            "enum": [
+              "PASSENGER",
+              "STAFF",
+              "SERVICE"
+            ]
+          }
+        }
+      },
+      "WalletBalanceResponse": {
+        "type": "object",
+        "properties": {
+          "balanceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current balance in VND, an integer.",
+            "example": 100000
+          },
+          "overdraftLimitVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Overdraft limit in VND, an integer. 0 means no overdraft.",
+            "example": 0
+          },
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Transit account that owns the wallet.",
+            "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the balance last changed."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "name": "bearerAuth",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  }
+}

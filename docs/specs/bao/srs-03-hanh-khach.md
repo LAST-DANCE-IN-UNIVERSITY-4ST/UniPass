@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-03` |
 | Phiên bản | 0.1 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Tuấn Anh, [module Đo](00-module-do.md) |
+| Người phụ trách | Bảo, [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [03-passenger-identity-entitlement.md](../../database/03-passenger-identity-entitlement.md) |
 | Phạm vi code | P0 đến 20/11/2026 |

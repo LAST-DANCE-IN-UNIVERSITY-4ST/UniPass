@@ -1,8 +1,8 @@
 ---
-description: FastAPI layout, pytest, and HTTP tests for the UniPass Python API.
-globs: "**/*.py"
-alwaysApply: false
+paths:
+  - "**/*.py"
 ---
+<!-- Generated from .cursor/rules by scripts/sync-claude-rules.mjs. Edit the .mdc file, not this one. -->
 
 # FastAPI
 

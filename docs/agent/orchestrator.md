@@ -1,4 +1,4 @@
-# UniPass agent — five gates
+# UniBot — the UniPass orchestrator, five gates
 
 Use this for every Jira task (migration, API, screen, clearing job). Do not write product code until the matching gate is approved. Do not guess a fact the documents do not state.
 
@@ -11,7 +11,9 @@ Sources of truth:
 - Paste-ready function sections: `docs/overview/` (skill `unipass-overview-docs`)
 - Domain SRS: `docs/specs/` (29148 outline, one file per area)
 
-Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs`. After the code, write those pages. Before asking the human to confirm step 3 or 4, run `unipass-review`.
+Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs` if they already exist. Documentation (`docs/overview/`, `docs/report/`) is strictly generated ONLY AFTER code implementation and all tests pass (at Step 4 Verify). Before asking the human to confirm step 3 or 4, run `unipass-review`.
+
+Execution Mode: **Inline execution only**. When running a module or task, execute all operations sequentially inline within the main session. Never delegate, spawn, or split tasks into sub-agents.
 
 Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-frontend` or `unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`). Every web screen also follows `unipass-design-system` for layout and color.
 
@@ -70,14 +72,18 @@ State file: `.cursor/agent-gate.json` (not committed).
 | Waiting for answers | 1 | 0 | true | No plan, no code, no guessed answers |
 | Writing the plan and generating test cases | 2 | 1 | false | `PLAN.md` and `TEST.md` only |
 | Waiting for the plan | 2 | 1 | true | No code |
-| Implementing | 3 | 2 | false | Code listed in `PLAN.md`, this function's `docs/overview/` files, and section 6 of `SPECS.md`. No tests |
+| Implementing | 3 | 2 | false | Production code listed in `PLAN.md`, and section 6 of `SPECS.md`. No test run. Do not generate docs yet |
 | Waiting for a code reading | 3 | 2 | true | No edits, no tests |
-| Running generated cases, then unit tests | 4 | 3 | false | Add the test files named in `PLAN.md`, fix defects of this task, then fill overview chapter 3 and section 6 of `SPECS.md` |
+| Running generated cases, then unit tests & generating docs | 4 | 3 | false | Add test files named in `PLAN.md`, fix defects. After all tests pass, generate function docs (`docs/overview/`), fill overview chapter 3 and section 6 of `SPECS.md` |
 | Waiting for the test result | 4 | 3 | true | No stage, no further edits |
 | Staging and writing the delivery note | 5 | 4 | false | `git add` of this task's business files, the `docs/overview/` files named in `PLAN.md`, `.vibe/<jira-key>/DELIVERY.md` |
 | Waiting for the human to commit and deploy | 5 | 4 | true | Stop. Do not commit |
 
-Increase `approvedThrough` only after the user sends the **exact approval phrase** for that step. Do not self-approve. "continue", "ok", and "do it" are not enough.
+Increase `approvedThrough` only after the user sends the **exact approval phrase** for that step. Do not self-approve. The one exception is UniBot auto mode below: `approve 1` also covers the moves to steps 2 and 3, and UniBot records each move. "continue", "ok", and "do it" are not enough.
+
+### UniBot auto mode
+
+UniBot is the orchestrator agent (`.claude/agents/unibot.md`, skill `unibot`). Call it with `UniBot <jira-key> <task or feature>`. It runs the five steps by itself in the main session and stops only at: step 1 (open questions, then `approve 1`), a critical business question or a confirmed Blocker, a test that still fails after three fix rounds, a library not yet approved, and the end of step 4 (`approve 4`). After `approve 1` it advances `approvedThrough` itself and writes an `auto-advance` row in `SESSION.md`; the gate file then carries `"mode": "auto"`. In `"mode": "manual"` (or no mode) every step still waits for its own phrase. UniBot never commits, pushes, or deploys.
 
 `approve 1` is valid only when every question in `SPECS.md` has the human's answer in the Answer cell. If any cell is empty, stay on step 1 and ask again.
 
@@ -217,7 +223,7 @@ Create `PLAN.md` and `TEST.md` from the approved spec only. Every function, file
 - Functions (name, input, output, errors)
 - Files to change, inside the layout in the framework rule
 - The scenario-test file and the unit-test file that step 4 will add (not created yet)
-- The three `docs/overview/` files for this function (not created until step 3)
+- The three `docs/overview/` files for this function (not created until step 4)
 - The test command
 - If the task touches price, fare, or allocation, include at least one of: 8.595; bus hold/release; 216.585 + 83.415 = 300.000
 
@@ -260,9 +266,9 @@ Ask the user to confirm the plan and the cases. Stop until `approve 2`.
 
 Follow `unipass-clean-code` and the framework skill named in `PLAN.md`.
 
-Change only functions and files listed in `PLAN.md`. Do not add tables outside P0. Do not change a formula locked in `SPECS.md`. Do not add the test files yet. Do not run tests.
+Change only production functions and files listed in `PLAN.md`. Do not add tables outside P0. Do not change a formula locked in `SPECS.md`. Do not add the test files yet. Do not run tests. **Do not generate docs at Step 3**.
 
-When finished, write this function's three pages under `docs/overview/` with `unipass-overview-docs`. Test cells stay `Chưa chạy`. Run `unipass-review`, store the verdict in section 6, and show that review to the human. The step-3 verdict is `CHƯA CHẠY TEST` unless the code already fails the static reading (`KHÔNG KHỚP`). Ask them to confirm the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
+When finished coding, run `unipass-review` for static syntax and logic verification against the spec, store the verdict in section 6 of `SPECS.md`, and show that review to the human. The step-3 verdict is `CHƯA CHẠY TEST` unless the code already fails the static reading (`KHÔNG KHỚP`). Ask them to confirm the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
 
 ## Step 4 — Verify
 
@@ -272,13 +278,16 @@ When finished, write this function's three pages under `docs/overview/` with `un
 2. On failure, fix code inside the plan and run again. Do not change the spec or the expected number to force a pass.
 3. When those cases pass, add the unit tests named in `PLAN.md`, one per Unit behaviors row, following `unipass-unit-test`. Run that command. Record the second run in `TEST.md`.
 4. Report pass/fail for both runs.
-5. Fill chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed. Otherwise use `KHÔNG KHỚP`. Show that review, then ask the user to accept the result.
+5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate this function's documentation pages under `docs/overview/` (following `template.md` layout via `unipass-overview-docs`) and update thesis reports under `docs/report/` if applicable.
+6. Fill chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed. Otherwise use `KHÔNG KHỚP`. Show that review, then ask the user to accept the result.
 
 Stop until `approve 4`.
 
 ## Step 5 — Deliver
 
-Do not `git commit`, `git push`, or deploy. The user performs staging (`git add`), commit, and push themselves.
+Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and `.vibe/<jira-key>/DELIVERY.md`). Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
+
+Do not commit. Do not push. Do not deploy.
 
 Commit message, one line, given to the human:
 
@@ -303,9 +312,9 @@ Example: `UP-12: hold the bus fare until the end of the route`
 
 ## Human does this
 
-1. Review and stage the files with `git add`.
+1. Review the staged files.
 2. Commit with the message above.
-3. Push and deploy using the steps below.
+3. Deploy using the steps below.
 
 ## Run
 
@@ -320,4 +329,4 @@ Environment variable names only. No secret values.
 Paste the step 4 results.
 ```
 
-Ask the user to review, commit, and deploy. Stop until `approve 5`. After that phrase, set status to `done`, and clear `.cursor/agent-gate.json` (reset to empty).
+Ask the user to commit and deploy. Stop until `approve 5`. After that phrase, set status to `done`, and clear `.cursor/agent-gate.json` (reset to empty).

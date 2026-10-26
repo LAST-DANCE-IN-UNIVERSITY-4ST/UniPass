@@ -19,7 +19,7 @@ Xong khi demo đi hết đường: đăng ký, mua vé hoặc nạp ví, quẹt 
 - Hạn nộp 20/11/2026. Chỉ code khoảng 39 bảng P0 trong [00-danh-gia-va-pham-vi.md](../../database/00-danh-gia-va-pham-vi.md).
 - Tiền là số nguyên VND. Cự ly là mét.
 - Công thức giá và DTi lấy từ QĐ 3316/QĐ-UBND ngày 27/06/2025, đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025. Bản diễn giải: [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md).
-- Ba người: Bảo (Thu), Tuấn Anh (Đo), Kiên (Chia & Duyệt). Phần việc ở [00-phan-cong.md](../../report/00-phan-cong.md).
+- Ba người: Tuấn Anh (Thu), Bảo (Đo), Kiên (Chia & Duyệt). Phần việc ở [00-phan-cong.md](../../report/00-phan-cong.md).
 
 ## 3. Phạm vi
 
@@ -40,16 +40,16 @@ Ba khối là ba khâu của dòng tiền bù trừ. Phân công đổi ngày 11
 
 | Khối | Người | Đưa gì cho bù trừ | Spec |
 |---|---|---|---|
-| **Thu**: giá, ví, bán vé, khóa chống gửi trùng, gợi ý vé | Bảo | Giá đã trả, tiền mặt đã thu, giá mở cửa và giá một km | [module](../bao/00-module-thu.md), [srs-04](../bao/srs-04-gia.md), [srs-05](../bao/srs-05-vi.md), [srs-06](../bao/srs-06-ban-ve.md), [srs-10a](../bao/srs-10a-goi-y-ve.md) |
-| **Đo**: tuyến, hành khách, quẹt thẻ, chuyến, cảnh báo gian lận | Tuấn Anh | Số lần lên `a`, cự ly `b`, nhà vận hành chụp lúc đi, cước vé lượt | [module](../tuan-anh/00-module-do.md), [srs-02](../tuan-anh/srs-02-mang-luoi.md), [srs-03](../tuan-anh/srs-03-hanh-khach.md), [srs-07](../tuan-anh/srs-07-chuyen-di.md), [srs-10b](../tuan-anh/srs-10b-canh-bao-gian-lan.md) |
-| **Chia & Duyệt**: đăng nhập và phân quyền, DTi, kỳ, sao kê, duyệt hai cấp | Kiên | Dòng chia theo tuyến, sao kê theo tổ chức, hai chữ ký | [module](../kien/00-module-chia.md), [srs-01](../kien/srs-01-dang-nhap.md), [srs-08](../kien/srs-08-bu-tru.md) |
+| **Thu**: giá, ví, bán vé, khóa chống gửi trùng, gợi ý vé, phân bổ DTi | Tuấn Anh | Giá đã trả, tiền mặt đã thu, dòng phân bổ theo tuyến (`PassAllocation`) | [module](../tuan-anh/00-module-thu.md), [srs-04](../tuan-anh/srs-04-gia.md), [srs-05](../tuan-anh/srs-05-vi.md), [srs-06](../tuan-anh/srs-06-ban-ve.md), [srs-10a](../tuan-anh/srs-10a-goi-y-ve.md), [srs-08](../kien/srs-08-bu-tru.md) (phân bổ) |
+| **Đo**: tuyến, hành khách, quẹt thẻ, chuyến, cảnh báo gian lận | Bảo | Số lần lên `a`, cự ly `b`, nhà vận hành chụp lúc đi, cước vé lượt | [module](../bao/00-module-do.md), [srs-02](../bao/srs-02-mang-luoi.md), [srs-03](../bao/srs-03-hanh-khach.md), [srs-07](../bao/srs-07-chuyen-di.md), [srs-10b](../bao/srs-10b-canh-bao-gian-lan.md) |
+| **Chia & Duyệt**: đăng nhập và phân quyền, kỳ, sao kê, duyệt hai cấp | Kiên | Sao kê theo tổ chức, hai chữ ký | [module](../kien/00-module-chia.md), [srs-01](../kien/srs-01-dang-nhap.md), [srs-08](../kien/srs-08-bu-tru.md) (kỳ, sao kê, duyệt) |
 
 ## 6. Luồng chạy
 
-1. Tuấn Anh có tuyến, điểm dừng, và hồ sơ khách.
-2. Bảo tính giá từ bảng giá, bán vé hoặc nạp ví.
-3. Tuấn Anh nhận lần quẹt, gọi ví của Bảo để giữ hoặc hoàn cước, rồi lưu chuyến.
-4. Kiên đọc chuyến và giá đã trả, chia tiền vé theo DTi, gom sao kê.
+1. Bảo có tuyến, điểm dừng, và hồ sơ khách.
+2. Tuấn Anh tính giá từ bảng giá, bán vé hoặc nạp ví.
+3. Bảo nhận lần quẹt, gọi ví của Tuấn Anh để giữ hoặc hoàn cước, rồi lưu chuyến.
+4. Tuấn Anh đọc chuyến của Bảo và giá đã trả, chia tiền vé theo DTi thành các dòng theo tuyến. Kiên đọc các dòng đó, thêm vé lượt và tiền mặt, rồi gom sao kê.
 5. Hai người khác nhau duyệt kỳ bù trừ. Người lập không tự duyệt. Quyền duyệt kiểm bằng phần đăng nhập của Kiên.
 6. Màn hình chỉ hiện số mà API trả về.
 
@@ -59,7 +59,7 @@ Chưa dựng app rỗng. Khi có task, màn hình ở `web/`, API ở `server/`.
 
 ## 8. Quy tắc xuyên suốt
 
-- Gửi lại cùng một lệnh thanh toán không trừ tiền hai lần (`tblIdempotencyKey`, phần của Bảo).
+- Gửi lại cùng một lệnh thanh toán không trừ tiền hai lần (`tblIdempotencyKey`, phần của Tuấn Anh).
 - Đổi giá là thêm dòng mới, không sửa dòng đã có chuyến đi dùng.
 - Nhà vận hành của một chuyến được chụp lại lúc đi, không lấy lại từ danh mục sau này.
 
