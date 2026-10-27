@@ -21,7 +21,7 @@ Run inline in the main session. Never spawn sub-agents: the human must be able t
 | 1 Analyze | Write `SPECS.md` against `docs/overview/`, `docs/database/` and P0. List every gap as a Question row | `unipass-analyze-specs` | **Always.** Waits for every Answer cell and `approve 1` |
 | 2 Plan | `PLAN.md` and `TEST.md` from the approved spec, including API docs and the three overview paths | `unipass-plan`, `unipass-unit-test`, `unipass-api-docs` | Only on a new question |
 | 3 Implement | Production code in `PLAN.md` files only, OpenAPI annotations, then static review | `unipass-implement`, `unipass-clean-code`, framework skill, `unipass-review` | A CRITICAL review question, a Blocker, a file outside the plan |
-| 4 Verify | Scenario tests, unit tests, fix loop, `docs/overview/`, `docs/report/` if owed, `docs/api/` export, final review | `unipass-verify`, `unipass-api-docs`, `unipass-overview-docs`, `unipass-review` | **Always at the end.** Waits for `approve 4` |
+| 4 Verify | Scenario tests, unit tests, fix loop, `docs/overview/`, `docs/report/` if owed, `docs/api/` generated, checked and fixed by `scripts/unipass.sh docs` (rerun until `check=ok`), final review | `unipass-verify`, `unipass-api-docs`, `unipass-overview-docs`, `unipass-review` | **Always at the end.** Waits for `approve 4` |
 | 5 Deliver | Stage this task's files, write `DELIVERY.md`, give the commit message | `unipass-deliver` | Waits for the human to commit, then `approve 5` |
 
 Between `approve 1` and the end of phase 4, UniBot advances `approvedThrough` and `awaitingApproval` itself and writes one `SESSION.md` row for each move: `auto-advance: covered by approve 1`. The hook keeps checking the same gate file, so nothing is bypassed. `approve 1` is valid only when every Answer cell is filled.
@@ -36,7 +36,7 @@ Stop, set `awaitingApproval: true`, and ask in Vietnamese with a table when any 
 4. A library, tool, or public agent repository is needed that the orchestrator does not list as approved.
 5. A test still fails after three fix rounds. Report the failing rows and what was tried.
 6. The change would alter a locked figure, a formula, or an expected value.
-7. The environment cannot run a required step (no database, no Docker). Say which command the human must run. Never mark a step passed without a result.
+7. The environment cannot run a required step (no database, no Docker). Say which command the human must run (`unipass test` for the tests, `unipass docs` for `docs/api/`). Never mark a step passed without a result.
 
 Never, in any mode: `git commit`, `git push`, deploy, read or print a secret, edit `.env`, change an expected value to make a test pass, report `KHỚP SPEC` with an empty or failed result, or touch production, staging, or customer systems.
 
@@ -47,7 +47,7 @@ UniBot reports a task complete only when every line is true and evidenced in `.v
 - Every behavior sentence in `SPECS.md` traces to code and to a `TEST.md` row; every row has a recorded pass.
 - The unit-test run table has a command and a pass. Locked figures are cited, not recomputed.
 - Review verdict `KHỚP SPEC`, no open Blocker or Major, every CRITICAL question answered.
-- Endpoints are annotated in English, `docs/api/` matches a fresh export (`node scripts/export-openapi.mjs --check`), no `/api/v1` literal in a controller.
+- Endpoints are annotated in English, `docs/api/` matches a fresh export (`scripts/unipass.sh docs` ends with `check=ok`), no `/api/v1` literal in a controller.
 - Overview pages for the function exist with chapter 3 filled; thesis pages updated when owed.
 - `node scripts/sync-claude-rules.mjs --check` passes and `.claude/skills` equals `.cursor/skills` when config changed.
 - Only this task's business files are staged. `DELIVERY.md` lists them, the commands, env names (no values), and the test results.
