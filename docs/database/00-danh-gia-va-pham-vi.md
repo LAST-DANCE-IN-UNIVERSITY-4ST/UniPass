@@ -38,9 +38,9 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 | Nhóm | Bảng P0 (code) | Để trên giấy |
 |---|---|---|
 | Đăng nhập | `tblUserAccount`, `tblStaff`, `tblRole`, `tblPermission`, `tblRolePermission`, `tblUserRole`, `tblMfaFactor` (thêm 17/10/2026 theo Q23; từ 22/10/2026 giữ mã OTP đăng ký, đăng nhập nhân viên, quên mật khẩu, Q54), `tblUserSession` và `tblUserSession_ATTRIBUTES` (phiên máy chủ của Spring Session JDBC, thêm 22–23/10/2026 theo UNI-11, Q55, Q60) | Ép MFA riêng cho từng thao tác nhạy cảm, service client, role conflict và vai trò theo loại tổ chức `tblRoleOrganizationType` (kiểm bằng if trong service, Q56) |
-| Mạng | `tblOrganization`, `tblRoute`, `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` | Ngân hàng, xe, ca chạy, chứng chỉ thiết bị |
+| Mạng | `tblOrganization`, `tblTransportMode` (thêm 27/10/2026 theo UNI-23, Q3: khóa ngoại `ModeId` của `tblFareRule`), `tblRoute`, `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` | Ngân hàng, xe, ca chạy, chứng chỉ thiết bị |
 | Hành khách | `tblPassenger`, `tblPassengerIdentity`, `tblEntitlementType`, `tblPassengerEntitlement` | Người giám hộ, consent, evidence file (upload path là cột trên entitlement) |
-| Giá | `tblFareRule`, `tblTicketProduct`, `tblTicketPrice` | Ma trận ga, snapshot chiều dài mạng, mô phỏng ΔG |
+| Giá | `tblLegalDocument` (thêm 27/10/2026 theo UNI-23, Q1: căn cứ pháp lý của dòng giá), `tblFareRule`, `tblTicketProduct`, `tblTicketPrice` | Ma trận ga, snapshot chiều dài mạng, mô phỏng ΔG |
 | Ví | `tblTransitAccount`, `tblAccountBalance`, `tblFareMedium`, `tblLedgerEntry` | Lịch sử gắn thẻ |
 | Bán vé | `tblTicketOrder`, `tblTicketOrderLine`, `tblPassengerTicket`, `tblPayment`, `tblPhysicalCardRequest` | Ca bán (tiền mặt demo ghi `CollectedByOrganizationId` trên payment) |
 | Đi xe | `tblTapEvent`, `tblRide` | Raw event, adjustment, blacklist, khóa ngày (demo không có dữ liệu muộn) |
@@ -48,7 +48,7 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 | AI | `tblTicketRecommendation`, `tblFraudAlert` | Model registry, forecast, what-if, RAG |
 | Nền | `tblIdempotencyKey` | Audit hash-chain, outbox, job (dùng log ứng dụng) |
 
-**42 bảng** theo bảng trên (thêm `tblMfaFactor` ngày 17/10/2026; thêm hai bảng phiên của Spring Session JDBC ngày 23/10/2026 theo UNI-11). Không tính `tblSystemLog` (log ứng dụng, migration V14). Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
+**44 bảng** theo bảng trên (thêm `tblMfaFactor` ngày 17/10/2026; thêm hai bảng phiên của Spring Session JDBC ngày 23/10/2026 theo UNI-11; thêm `tblLegalDocument` và `tblTransportMode` ngày 27/10/2026 theo UNI-23). Không tính `tblSystemLog` (log ứng dụng, migration V14). Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
 
 ## 4. Lịch (07/10 → 20/11)
 

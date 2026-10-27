@@ -9,6 +9,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +21,8 @@ import org.junit.jupiter.api.Test;
 class SchemaMigrationTest {
 
     private static final String TEST_DATABASE = "unipass_schema_test";
+    // SYSTEM account seeded by V17 (docs/database/01-iam-rbac.md §3).
+    private static final String SYSTEM_ID = "00000000-0000-7000-8000-000000000001";
 
     private static String adminUrl;
     private static String testUrl;
@@ -45,14 +49,10 @@ class SchemaMigrationTest {
             statement.execute("CREATE DATABASE " + TEST_DATABASE);
         }
 
-        Flyway flyway = Flyway.configure()
-                .dataSource(testUrl, user, password)
-                .locations("classpath:db/migration")
-                .cleanDisabled(true)
-                .load();
+        Flyway flyway = newFlyway();
         flyway.migrate();
-        // UNI-13 TEST T1: V15–V17 applied.
-        assertEquals("17", flyway.info().current().getVersion().getVersion());
+        // UNI-23 TEST T1: V18 applied on an empty database (SPECS §1.1, §1.11).
+        assertEquals("18", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }
@@ -209,6 +209,202 @@ class SchemaMigrationTest {
 
             assertEquals(1, rows);
         }
+    }
+
+    @Test
+    @DisplayName("UNI-23 T2 three multimodal products with coverage MULTIMODAL and validity 1, 7, 30 days (SPECS §1.7)")
+    void uni23T2_threeMultimodalProducts() throws SQLException {
+        assertEquals(List.of("MULTI_DAY|MULTIMODAL|1", "MULTI_WEEK|MULTIMODAL|7", "MULTI_MONTH|MULTIMODAL|30"),
+                query("SELECT ProductCode, CoverageScope, ValidityDays FROM tblTicketProduct ORDER BY ValidityDays"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T3 product columns follow 04 §4.4; only the month pass allows the priority price (SPECS §1.7)")
+    void uni23T3_productColumns() throws SQLException {
+        assertEquals(List.of(
+                "MULTI_DAY|TIME_PASS|DAY|1|ON_FIRST_USE|false|true|false|PRORATA_DTI|true",
+                "MULTI_WEEK|TIME_PASS|WEEK|1|ON_FIRST_USE|false|true|false|PRORATA_DTI|true",
+                "MULTI_MONTH|TIME_PASS|MONTH|1|ON_FIRST_USE|false|true|true|PRORATA_DTI|true"),
+                query("SELECT ProductCode, ProductGroup, DurationUnit, DurationValue, ActivationPolicy, RequiresScopeRoute, "
+                        + "RequiresIdentifiedHolder, AllowsPriorityPrice, AllocationMethod, IsActive "
+                        + "FROM tblTicketProduct ORDER BY ValidityDays"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T4 four ticket prices: day 50,000, week 200,000, month 500,000 standard and 250,000 priority (SPECS §1.8)")
+    void uni23T4_fourTicketPrices() throws SQLException {
+        assertEquals(List.of("MULTI_DAY|STANDARD|50000", "MULTI_WEEK|STANDARD|200000", "MULTI_MONTH|PRIORITY|250000",
+                "MULTI_MONTH|STANDARD|500000"),
+                query("SELECT p.ProductCode, t.RiderClass, t.PriceVnd FROM tblTicketPrice t "
+                        + "JOIN tblTicketProduct p ON p.TicketProductId = t.TicketProductId ORDER BY t.PriceVnd"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T5 a priority price exists exactly for the product that allows it (04 §4.5)")
+    void uni23T5_priorityPriceOnlyForTheMonthPass() throws SQLException {
+        assertEquals(List.of("MULTI_DAY|false|0", "MULTI_WEEK|false|0", "MULTI_MONTH|true|1"),
+                query("SELECT p.ProductCode, p.AllowsPriorityPrice, count(t.TicketPriceId) FILTER (WHERE t.RiderClass = 'PRIORITY') "
+                        + "FROM tblTicketProduct p LEFT JOIN tblTicketPrice t ON t.TicketProductId = p.TicketProductId "
+                        + "GROUP BY p.ProductCode, p.AllowsPriorityPrice, p.ValidityDays ORDER BY p.ValidityDays"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T6 four fare rules: bus 3,000 + 450 per km, metro 8,000 + 850 per km (SPECS §1.5)")
+    void uni23T6_fourFareRules() throws SQLException {
+        assertEquals(List.of(
+                "BUS_CASH_2025|BUS|CASH|3000|450",
+                "BUS_ELECTRONIC_2025|BUS|ELECTRONIC|3000|450",
+                "METRO_CASH_2025|METRO|CASH|8000|850",
+                "METRO_ELECTRONIC_2025|METRO|ELECTRONIC|8000|850"),
+                query("SELECT r.FareRuleCode, m.ModeCode, r.PaymentClass, r.BaseFareVnd, r.PerKmVnd FROM tblFareRule r "
+                        + "JOIN tblTransportMode m ON m.ModeId = r.ModeId ORDER BY r.FareRuleCode"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T7 distance basis and rounding per payment class (SPECS §1.6)")
+    void uni23T7_distanceBasisAndRounding() throws SQLException {
+        assertEquals(List.of(
+                "BUS_CASH_2025|BOARD_TO_TERMINAL|CEIL|1000",
+                "BUS_ELECTRONIC_2025|BOARD_TO_ALIGHT|NONE|1",
+                "METRO_CASH_2025|BOARD_TO_ALIGHT|CEIL|1000",
+                "METRO_ELECTRONIC_2025|BOARD_TO_ALIGHT|NONE|1"),
+                query("SELECT FareRuleCode, DistanceBasis, RoundingMode, RoundingUnitVnd FROM tblFareRule ORDER BY FareRuleCode"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T8 fare rules are ACTIVE and every rule and price is open-ended from 2025-06-27 (SPECS §1.5, §1.9)")
+    void uni23T8_statusAndValidity() throws SQLException {
+        assertEquals(List.of("ACTIVE|[2025-06-27,)"), query("SELECT DISTINCT Status, ValidDuring FROM tblFareRule"));
+        assertEquals(List.of("[2025-06-27,)"), query("SELECT DISTINCT ValidDuring FROM tblTicketPrice"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T9 two OFFICIAL legal documents, 3316 and 3553 (SPECS §1.3)")
+    void uni23T9_twoLegalDocuments() throws SQLException {
+        assertEquals(List.of(
+                "3316/QĐ-UBND|2025-06-27|OFFICIAL|UBND Thành phố Hà Nội",
+                "3553/QĐ-UBND|2025-06-30|OFFICIAL|UBND Thành phố Hà Nội"),
+                query("SELECT DocumentNo, SignedDate, DocumentStatus, IssuingBody FROM tblLegalDocument ORDER BY SignedDate"));
+        assertEquals(List.of("QD_VE_LIEN_THONG_2025"),
+                query("SELECT DocumentCode FROM tblLegalDocument WHERE DocumentNo = '3316/QĐ-UBND'"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T10 every fare rule and every price points to QĐ 3316, none to QĐ 3553 (SPECS §1.9, Q6)")
+    void uni23T10_everythingPointsToDecision3316() throws SQLException {
+        assertEquals(List.of("3316/QĐ-UBND"),
+                query("SELECT d.DocumentNo FROM tblFareRule r JOIN tblLegalDocument d ON d.LegalDocumentId = r.LegalDocumentId "
+                        + "UNION SELECT d.DocumentNo FROM tblTicketPrice t JOIN tblLegalDocument d ON d.LegalDocumentId = t.LegalDocumentId"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T11 transport modes BUS = 1 and METRO = 2 (SPECS §1.4, Q3, Q8)")
+    void uni23T11_transportModes() throws SQLException {
+        assertEquals(List.of("1|BUS|Xe buýt", "2|METRO|Đường sắt đô thị"),
+                query("SELECT ModeId, ModeCode, ModeName FROM tblTransportMode ORDER BY ModeId"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T12 unknown mode or unknown legal document is rejected by a foreign key (SPECS §1.3, §1.4)")
+    void uni23T12_foreignKeysRejectUnknownParents() throws SQLException {
+        String unknownMode = fareRuleInsert("T12_MODE", "99", "(SELECT LegalDocumentId FROM tblLegalDocument LIMIT 1)");
+        String unknownDocument = fareRuleInsert("T12_DOC", "1", "999999");
+        String unknownPriceDocument = "INSERT INTO tblTicketPrice (TicketProductId, RiderClass, PriceVnd, ValidDuring, "
+                + "LegalDocumentId, CreatedBy, UpdatedBy) VALUES ((SELECT TicketProductId FROM tblTicketProduct LIMIT 1), "
+                + "'STANDARD', 1, daterange(date '2020-01-01', date '2020-02-01'), 999999, '" + SYSTEM_ID + "', '" + SYSTEM_ID + "')";
+
+        assertEquals("23503", failureState(unknownMode));
+        assertEquals("23503", failureState(unknownDocument));
+        assertEquals("23503", failureState(unknownPriceDocument));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T13 a mode or a legal document that is still used cannot be deleted (04 §5, ON DELETE RESTRICT)")
+    void uni23T13_usedParentsCannotBeDeleted() throws SQLException {
+        assertEquals("23503", failureState("DELETE FROM tblTransportMode WHERE ModeCode = 'BUS'"));
+        assertEquals("23503", failureState("DELETE FROM tblLegalDocument WHERE DocumentNo = '3316/QĐ-UBND'"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T14 all 15 seeded rows are created and updated by SYSTEM (SPECS §1.10)")
+    void uni23T14_seedRowsBelongToSystem() throws SQLException {
+        String allRows = "SELECT CreatedBy, UpdatedBy FROM tblLegalDocument UNION ALL SELECT CreatedBy, UpdatedBy FROM tblTransportMode "
+                + "UNION ALL SELECT CreatedBy, UpdatedBy FROM tblFareRule UNION ALL SELECT CreatedBy, UpdatedBy FROM tblTicketProduct "
+                + "UNION ALL SELECT CreatedBy, UpdatedBy FROM tblTicketPrice";
+
+        assertEquals(List.of("15"), query("SELECT count(*) FROM (" + allRows + ") x"));
+        assertEquals(List.of("15"), query("SELECT count(*) FROM (" + allRows + ") x WHERE CreatedBy = '" + SYSTEM_ID
+                + "' AND UpdatedBy = '" + SYSTEM_ID + "'"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T15 each new foreign key has an index (unipass-backend)")
+    void uni23T15_foreignKeysHaveIndexes() throws SQLException {
+        assertEquals(List.of("ix_tblfarerule_legaldocument", "ix_tblfarerule_mode", "ix_tblticketprice_legaldocument"),
+                query("SELECT indexname FROM pg_indexes WHERE indexname IN ('ix_tblfarerule_mode', "
+                        + "'ix_tblfarerule_legaldocument', 'ix_tblticketprice_legaldocument') ORDER BY indexname"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T16 a second migrate applies nothing and the seed keeps its row counts (task: migration runs clean)")
+    void uni23T16_secondMigrateIsANoOp() throws SQLException {
+        assertEquals(0, newFlyway().migrate().migrationsExecuted);
+        assertEquals(List.of("2|2|4|3|4"),
+                query("SELECT (SELECT count(*) FROM tblLegalDocument), (SELECT count(*) FROM tblTransportMode), "
+                        + "(SELECT count(*) FROM tblFareRule), (SELECT count(*) FROM tblTicketProduct), "
+                        + "(SELECT count(*) FROM tblTicketPrice)"));
+    }
+
+    @Test
+    @DisplayName("UNI-23 T17 seed matches the locked figures in milli-VND: 8,595 and 18,625 metro, 3,450 bus (04 §4.2, UP-FARE-04)")
+    void uni23T17_seedMatchesLockedFigures() throws SQLException {
+        assertEquals(List.of("8595000|18625000"),
+                query("SELECT BaseFareVnd * 1000 + 700 * PerKmVnd, BaseFareVnd * 1000 + 12500 * PerKmVnd "
+                        + "FROM tblFareRule WHERE FareRuleCode = 'METRO_ELECTRONIC_2025'"));
+        assertEquals(List.of("3450000"),
+                query("SELECT BaseFareVnd * 1000 + 1000 * PerKmVnd FROM tblFareRule WHERE FareRuleCode = 'BUS_CASH_2025'"));
+    }
+
+    private static Flyway newFlyway() {
+        return Flyway.configure()
+                .dataSource(testUrl, user, password)
+                .locations("classpath:db/migration")
+                .cleanDisabled(true)
+                .load();
+    }
+
+    private static List<String> query(String sql) throws SQLException {
+        List<String> rows = new ArrayList<>();
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement();
+                var results = statement.executeQuery(sql)) {
+            int columns = results.getMetaData().getColumnCount();
+            while (results.next()) {
+                StringBuilder row = new StringBuilder();
+                for (int column = 1; column <= columns; column++) {
+                    row.append(column > 1 ? "|" : "").append(results.getObject(column));
+                }
+                rows.add(row.toString());
+            }
+        }
+        return rows;
+    }
+
+    private static String failureState(String sql) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            statement.execute(sql);
+            return "NO_ERROR";
+        } catch (SQLException failure) {
+            return failure.getSQLState();
+        }
+    }
+
+    private static String fareRuleInsert(String code, String modeId, String legalDocumentExpression) {
+        return "INSERT INTO tblFareRule (FareRuleCode, ModeId, PaymentClass, BaseFareVnd, PerKmVnd, DistanceBasis, RoundingMode, "
+                + "RoundingUnitVnd, ValidDuring, LegalDocumentId, Status, CreatedBy, UpdatedBy) VALUES ('" + code + "', " + modeId
+                + ", 'CASH', 1, 1, 'BOARD_TO_ALIGHT', 'NONE', 1, daterange(date '2020-01-01', date '2020-02-01'), "
+                + legalDocumentExpression + ", 'DRAFT', '" + SYSTEM_ID + "', '" + SYSTEM_ID + "')";
     }
 
     private static boolean tableExists(Statement statement, String table) throws SQLException {
