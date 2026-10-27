@@ -53,7 +53,8 @@ public class OpenApiConfig {
                 .tags(List.of(
                         new Tag().name("Auth").description("Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user"),
                         new Tag().name("Fare").description("Thu (Collect): fare quote from mode and distance"),
-                        new Tag().name("Wallet").description("Thu (Collect): balance and top-up")))
+                        new Tag().name("Wallet").description("Thu (Collect): balance and top-up"),
+                        new Tag().name("Network").description("Đo (Measure): read-only routes, stops, devices")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -114,7 +115,12 @@ public class OpenApiConfig {
     @Bean
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
-                .pathsToMatch(base + "/transit/**").build();
+                .pathsToMatch(
+                        base + "/transit/**",
+                        base + "/routes/**",
+                        base + "/stops/**",
+                        base + "/afc-devices/**")
+                .build();
     }
 
     /** Clearing (Chia & Duyệt): auth and clearing. Add the new path prefix here when a Chia & Duyệt API ships. */

@@ -3,7 +3,7 @@
 | Mục | Giá trị |
 |---|---|
 | Mã tài liệu | `UP-SRS-07` |
-| Phiên bản | 0.1 |
+| Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
 | Người phụ trách | Bảo. Chuyển từ Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
@@ -32,7 +32,7 @@ Lưu lần quẹt đã chuẩn hóa và chuyến đã ghép. Tính cước theo 
 
 ### 1.4 Giới hạn
 
-Không code: sự kiện thô, điều chỉnh sau khóa, danh sách chặn, khóa ngày vận hành.
+Không code: sự kiện thô, điều chỉnh sau khóa, danh sách chặn, khóa ngày vận hành, GPS, lệch đồng hồ thiết bị, partition. `tblRide` P0 ~12 cột; không lưu `FareWeightMilli` / `ReleasedAmountVnd` (hoàn = Held − Fare; quên xuống `Status = MISSED_OUT`).
 
 ### 1.5 Định nghĩa
 
@@ -54,10 +54,10 @@ Chuyến mở là đã lên chưa xuống. Quên xuống là không có lần qu
 | UP-RIDE-02 | Gửi lại cùng thiết bị, cùng số thứ tự, cùng ngày vận hành không được tạo thêm lần quẹt và không trừ tiền lần nữa. | P0 | 07 §3 | Test |
 | UP-RIDE-03 | Vé thời gian đang dùng, đúng tuyến, khi quẹt lên chỉ kiểm tra hạn. Quẹt xuống không trừ ví. Chuyến vẫn lưu để chia DTi. | P0 | 07 §4.4 | Test |
 | UP-RIDE-04 | Buýt điện tử lúc lên phải tạm giữ cước đến cuối tuyến. Thiếu số dư thì từ chối vào. | P0 | 07 §4.4, 05 §6 | Test |
-| UP-RIDE-05 | Buýt điện tử lúc xuống phải hoàn phần thừa. Cước thực bằng 3.000 + 450 × số km đã đi, theo dòng giá. | P0 | 07 §4.4, 00 §5 | Test |
-| UP-RIDE-06 | Quên quẹt xuống thì không hoàn. Cước cuối là khoản đã giữ. | P0 | 07 §4.4 | Test |
+| UP-RIDE-05 | Buýt điện tử lúc xuống phải hoàn phần thừa (= Held − Fare). Cước thực từ `FareQuote` (3.000 + 450 × km). | P0 | 07 §4.4, 00 §5 | Test |
+| UP-RIDE-06 | Quên quẹt xuống thì `Status = MISSED_OUT`, không hoàn; `FareAmountVnd = HeldAmountVnd`. | P0 | 07 §4.4 | Test |
 | UP-RIDE-07 | Điểm lên `RING1`, buýt trợ giá, trong 01/07/2026–30/06/2027, không phải buýt du lịch, thì cước bằng 0. | P0 | 00 §1 | Test |
-| UP-RIDE-08 | Chuyến phải lưu mã dòng giá và mã nhà vận hành tại lúc đi. | P0 | 07 §1 | Test |
+| UP-RIDE-08 | Chuyến phải lưu `OrganizationId` (snapshot từ tuyến) tại lúc đi. Không bắt buộc lưu `FareRuleId` trên ride (giá lấy qua `FareQuote`). | P0 | 07 §4.3 | Test |
 | UP-RIDE-09 | Từ chối vé thời gian khi chưa gia hạn, sai tuyến, đã khóa, hoặc đã vô hiệu. | P0 | 07 §4.4 | Test |
 
 ### 3.1 Dữ liệu
@@ -78,7 +78,7 @@ Buýt 6 km: giữ bằng cước đến cuối tuyến giả lập. Hoàn bằng
 | Mã | Việc làm | Kết quả đúng |
 |---|---|---|
 | UP-RIDE-05 | Lên rồi xuống sau 6 km, số dư đủ | Có hold, có release đúng hiệu |
-| UP-RIDE-06 | Chỉ quẹt lên | Không có release |
+| UP-RIDE-06 | Chỉ quẹt lên | `MISSED_OUT`; không hoàn (release = 0) |
 | UP-RIDE-03 | Vé tháng còn hạn, quẹt xuống | Số dư không đổi. Có chuyến |
 | UP-RIDE-07 | Lên tại điểm `RING1` trong thời gian miễn | Cước 0 |
 
@@ -94,4 +94,4 @@ Buýt 6 km: giữ bằng cước đến cuối tuyến giả lập. Hoàn bằng
 
 ### 5.2 Ngoài phạm vi
 
-Sửa chuyến sau khi khóa kỳ. Đẩy danh sách chặn xuống thiết bị.
+Sửa chuyến sau khóa kỳ. Blacklist. Raw event. Partition. Cột ride đã cắt (07 §7): TapIn/Out FK, FareWeightMilli, ReleasedAmountVnd, CoverageType/FareStatus trùng, ledger trên ride.

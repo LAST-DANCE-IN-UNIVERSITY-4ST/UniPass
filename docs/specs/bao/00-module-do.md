@@ -4,6 +4,7 @@
 |---|---|
 | Người phụ trách | Bảo |
 | Ngày chốt phân công | 11/10/2026 |
+| Tinh gọn schema | 26/10/2026 |
 | Trạng thái | `DRAFT` |
 | Chương báo cáo | `docs/report/02-bao.md`. Bảo cũng chấp bút `01-mo-dau.md` và `06-ket-luan.md` |
 | Giao diện với module khác | [03-giao-dien-module.md](../architecture/03-giao-dien-module.md) |
@@ -12,28 +13,29 @@
 
 Công thức DTi chia tiền theo số lần lên `aᵢ` và cự ly `bᵢ` trên từng tuyến ([08 §1](../../database/08-revenue-clearing.md)). Module này tạo ra hai số đó.
 
-Module này đưa cho phần chia của Kiên:
+Module này đưa cho phần chia của Kiên / phân bổ của Tuấn Anh:
 
-- Chuyến đã ghép từ lần quẹt lên và quẹt xuống, cự ly tính bằng mét theo cự ly tích lũy trên tuyến (UP-NET-05).
-- Nhà vận hành của tuyến, chụp lại lúc đi. Đổi danh mục sau không đổi chuyến cũ (UP-NET-03, UP-RIDE-08).
-- Cước vé lượt của từng chuyến, để ghi thẳng cho tuyến đã đi (UP-CLR-02).
+- Chuyến đã ghép (`tblRide`): cự ly mét, nhà vận hành snapshot, cước vé lượt (`FareAmountVnd`).
+- `RideQuery` **không** trả `FareWeightMilli` — Tuấn Anh tính trọng số từ `DistanceM` + mode qua `FareWeightRate`.
 
-Cảnh báo gian lận cũng nằm ở đây. Lần quẹt giả làm sai `aᵢ` và `bᵢ`.
+Cảnh báo gian lận (`IMPOSSIBLE_TRAVEL`) nằm ở đây. AI không ghi tiền.
 
 ## 2. SRS và tài liệu
 
 | SRS | Nội dung | Thiết kế bảng |
 |---|---|---|
 | [srs-02-mang-luoi.md](srs-02-mang-luoi.md) | Tổ chức, tuyến, điểm dừng, Vành đai 1, thiết bị | [02-organization-network.md](../../database/02-organization-network.md) |
-| [srs-03-hanh-khach.md](srs-03-hanh-khach.md) | Hồ sơ, giấy tờ, đối tượng ưu đãi, mốc 60 và 6 tuổi | [03-passenger-identity-entitlement.md](../../database/03-passenger-identity-entitlement.md) |
+| [srs-03-hanh-khach.md](srs-03-hanh-khach.md) | Hồ sơ, giấy tờ (hash + last4), đối tượng ưu đãi | [03-passenger-identity-entitlement.md](../../database/03-passenger-identity-entitlement.md) |
 | [srs-07-chuyen-di.md](srs-07-chuyen-di.md) | Lần quẹt, ghép chuyến, tạm giữ và hoàn, miễn Vành đai 1 | [07-afc-events-rides.md](../../database/07-afc-events-rides.md) |
-| [srs-10b-canh-bao-gian-lan.md](srs-10b-canh-bao-gian-lan.md) | Hai lần quẹt không thể đi kịp | [10-ai.md](../../database/10-ai.md) |
+| [srs-10b-canh-bao-gian-lan.md](srs-10b-canh-bao-gian-lan.md) | Hai lần quẹt không thể đi kịp | [10-ai.md](../../database/10-ai.md) §4.3 |
 
-## 3. Bảng P0 (13)
+## 3. Bảng P0 (13) — đã tinh gọn cột
+
+Mỗi bảng catalog ≤ 8 cột nghiệp vụ (+ audit chuẩn ghi chung). `tblRide` ngoại lệ ~12 cột.
 
 | Nhóm | Bảng |
 |---|---|
-| Mạng | `tblOrganization`, `tblRoute`, `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` |
+| Mạng | `tblOrganization`, `tblRoute` (+ `OrganizationId`), `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` |
 | Hành khách | `tblPassenger`, `tblPassengerIdentity`, `tblEntitlementType`, `tblPassengerEntitlement` |
 | Đi xe | `tblTapEvent`, `tblRide` |
 | AI | `tblFraudAlert` |
@@ -42,9 +44,9 @@ Cảnh báo gian lận cũng nằm ở đây. Lần quẹt giả làm sai `aᵢ`
 
 | Cung cấp | Cho ai |
 |---|---|
-| `NetworkQuery` | Kiên, chính module này |
+| `NetworkQuery` | Kiên, chính module này — cự ly, zone, `Route.OrganizationId` |
 | `Entitlement` | Tuấn Anh |
-| `RideQuery` | Kiên, Tuấn Anh |
+| `RideQuery` | Kiên, Tuấn Anh — không `FareWeightMilli` |
 
 | Dùng | Của ai |
 |---|---|
@@ -54,29 +56,27 @@ Cảnh báo gian lận cũng nằm ở đây. Lần quẹt giả làm sai `aᵢ`
 
 ## 5. Phần khó của module
 
-- Ghép lần quẹt thành chuyến. Một chuyến có một lần lên và không hoặc một lần xuống (UP-RIDE-01).
-- Gửi lại cùng thiết bị, cùng số thứ tự, cùng ngày vận hành không tạo thêm lần quẹt (UP-RIDE-02).
-- Buýt điện tử: tạm giữ đến cuối tuyến, hoàn phần thừa, quên quẹt xuống thì không hoàn (UP-RIDE-04..06).
-- Vé thời gian: quẹt lên chỉ kiểm tra hạn, quẹt xuống không trừ ví, chuyến vẫn lưu để chia DTi (UP-RIDE-03).
-- Miễn cước khi điểm lên trong Vành đai 1 (UP-RIDE-07).
-- Biến thể lộ trình mới khi đổi điểm dừng. Không sửa cự ly của biến thể đã có chuyến (UP-NET-04).
-- Số giấy tờ mã hóa, hash để tra, che khi hiển thị (UP-PAX-07).
+- Ghép lần quẹt thành chuyến (UP-RIDE-01).
+- Idempotent device + seq + ngày (UP-RIDE-02).
+- Buýt: hold / release / quên xuống `MISSED_OUT` (UP-RIDE-04..06).
+- Vé thời gian: chỉ check hạn; tap-out không trừ ví (UP-RIDE-03).
+- Miễn RING1 (UP-RIDE-07).
+- Variant mới khi đổi điểm dừng (UP-NET-04).
+- Giấy tờ: hash + 4 số cuối (UP-PAX-07).
 
 ## 6. Màn hình
 
 | Màn hình | Người dùng |
 |---|---|
 | Đăng ký hồ sơ và đối tượng | Hành khách, điện thoại |
-| Cổng soát vé: chọn tuyến, điểm, chiều; quét QR; ô dán chuỗi khi camera lỗi | Người demo, máy tính |
+| Cổng soát vé | Người demo, máy tính |
 | Danh sách cảnh báo | Nhân viên giám sát |
-
-Màn hình cổng theo [02-cong-nghe-va-demo.md](../architecture/02-cong-nghe-va-demo.md) §4.
 
 ## 7. Bài kiểm tra bắt buộc
 
 | Bài | Kết quả đúng | Nguồn |
 |---|---|---|
-| Buýt điện tử 6 km | Giữ = cước đến cuối tuyến giả lập. Hoàn = giữ − (3.000 + 450×6). Quên xuống thì hoàn = 0 | [00 §5](../../database/00-danh-gia-va-pham-vi.md) |
+| Buýt điện tử 6 km | Giữ = cước đến cuối tuyến. Hoàn = giữ − (3.000 + 450×6). Quên xuống → không hoàn | [00 §5](../../database/00-danh-gia-va-pham-vi.md) |
 | Vé tháng còn hạn, quẹt xuống | Số dư không đổi. Có chuyến | [srs-07](srs-07-chuyen-di.md) UP-RIDE-03 |
 | Người đúng mốc 60 tuổi | Có `FREE_ELDERLY` còn hiệu lực | [srs-03](srs-03-hanh-khach.md) UP-PAX-03 |
 
@@ -84,12 +84,12 @@ Màn hình cổng theo [02-cong-nghe-va-demo.md](../architecture/02-cong-nghe-va
 
 | Tuần | Việc |
 |---|---|
-| 09–15/10 | Migration bảng của mình. Seed tuyến buýt, tuyến metro, 8–12 điểm có `ZoneCode`. Logic ghép chuyến trên dữ liệu giả |
-| 16–22/10 | Hành khách và job mốc 60/6 tuổi. API quẹt dùng ví giả |
-| 23–29/10 | Nối ví thật của Tuấn Anh: tạm giữ, hoàn, quên xuống. Vành đai 1. `RideQuery` cho Kiên |
-| 30/10–06/11 | Màn hình đăng ký và cổng soát vé. Cảnh báo gian lận |
-| 07–13/11 | Chạy hết đường demo cùng nhóm. Viết `02-bao.md`, bản nháp `01-mo-dau.md` |
-| 14–20/11 | Chạy lại bài kiểm tra. Chốt `01-mo-dau.md` và `06-ket-luan.md` |
+| 09–15/10 | Migration (đã có; tinh gọn 26/10). Seed tuyến / điểm |
+| 16–22/10 | Hành khách, API quẹt (ví giả nếu cần) |
+| 23–29/10 | Hold/release, RING1, `RideQuery` |
+| 30/10–06/11 | Màn hình cổng + đăng ký; cảnh báo gian lận |
+| 07–13/11 | Demo nhóm; viết `02-bao.md` |
+| 14–20/11 | Chạy lại bài kiểm tra; chốt mở đầu / kết luận |
 
 ## 9. Câu hỏi còn mở
 
@@ -99,9 +99,9 @@ Màn hình cổng theo [02-cong-nghe-va-demo.md](../architecture/02-cong-nghe-va
 | Q9 | Bao nhiêu ngày cho dữ liệu trễ | |
 | Q10 | Nhóm nào là «người dùng vé tháng» | |
 | Q11 | Demo có trả theo lượt bằng ví khi đi buýt không | |
-| Q12 | Seed có mấy tổ chức | |
+| Q12 | Seed có mấy tổ chức | 17/10: năm tổ chức (srs-01) |
 | — | Ngưỡng «không thể đi kịp» của cảnh báo | |
 
-## 10. Ngoài phạm vi
+## 10. Ngoài phạm vi / đã cắt khỏi P0 code (tinh gọn 26/10/2026)
 
-Xe, ca chạy, chứng chỉ thiết bị, tài khoản ngân hàng, người giám hộ, consent, sự kiện thô, danh sách chặn, khóa ngày vận hành, tự khóa thẻ.
+Xe, ca chạy, chứng chỉ thiết bị, GPS, clock/heartbeat, `tblRouteOperator`, raw event, blacklist, khóa ngày, giám hộ, consent, evidence, AES giấy tờ, phone trên passenger, `FareWeightMilli` / `ReleasedAmountVnd` trên ride, RiskScore/ModelId fraud, `tblFraudAlertRide`.

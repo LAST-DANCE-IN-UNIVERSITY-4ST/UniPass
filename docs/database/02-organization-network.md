@@ -5,36 +5,29 @@
 Nguồn "sự thật" về **ai vận hành tuyến nào**, **tuyến đi qua điểm dừng nào cách nhau bao xa**, **thiết bị nào đặt ở đâu**. Đây là đầu vào của 2 phép tính tiền:
 
 - Cự ly = cự ly tích lũy ga/điểm dừng xuống − lên (`tblRouteVariantStop.CumulativeDistanceM`) → giá vé lượt.
-- Tuyến/nhà vận hành tại thời điểm chuyến đi → nhà vận hành nhận doanh thu.
+- Nhà vận hành của tuyến (`tblRoute.OrganizationId`) được **snapshot** vào `tblRide.OrganizationId` lúc quẹt → nhà vận hành nhận doanh thu.
 
 Tương ứng AFC cấp 1–2 (thiết bị đọc ghi, máy tính tại ga).
+
+**P0 đến 20/11:** chỉ code các bảng mục 4.1, 4.4, 4.6, 4.7, 4.8, 4.11 (đã tinh gọn). Các bảng còn lại trong sơ đồ mục 2 để trên giấy.
+
+**Cột audit chuẩn** (mọi bảng P0 catalog): `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`, `RowVersion`. Không liệt kê lại ở từng bảng cột nghiệp vụ dưới đây. Mục tiêu: mỗi bảng P0 ≤ 8 cột nghiệp vụ.
 
 ## 2. Sơ đồ quan hệ
 
 ```mermaid
 erDiagram
-  tblOrganization ||--o{ tblOrganization : "parent"
-  tblOrganization ||--o{ tblOrganizationBankAccount : "1-n"
-  tblTransportMode ||--o{ tblRoute : "1-n"
+  tblOrganization ||--o{ tblRoute : "operates"
   tblRoute ||--o{ tblRouteVariant : "1-n"
-  tblRoute ||--o{ tblRouteOperator : "n-n decomposed"
-  tblOrganization ||--o{ tblRouteOperator : "n-n decomposed"
   tblRouteVariant ||--o{ tblRouteVariantStop : "n-n decomposed"
   tblStop ||--o{ tblRouteVariantStop : "n-n decomposed"
-  tblStop ||--o{ tblStop : "parent"
-  tblOrganization ||--o{ tblVehicle : "owns"
-  tblVehicle ||--o{ tblVehicleAssignment : "1-n"
-  tblRouteVariant ||--o{ tblVehicleAssignment : "1-n"
   tblOrganization ||--o{ tblAfcDevice : "owns"
   tblStop ||--o{ tblAfcDevice : "hosts"
-  tblVehicle ||--o| tblAfcDevice : "1-0..1 per device slot"
-  tblAfcDevice ||--o{ tblDeviceCredential : "1-n"
 
-  tblRouteOperator {
-    int RouteId "PK, FK"
-    int OrganizationId "PK, FK"
-    date ValidFrom PK
-    numeric ShareRatio
+  tblRoute {
+    int RouteId PK
+    int OrganizationId FK
+    smallint ModeId
   }
   tblRouteVariantStop {
     int RouteVariantId "PK, FK"
@@ -44,221 +37,151 @@ erDiagram
   }
 ```
 
+Giấy (không migration P0): `tblOrganizationBankAccount`, `tblTransportMode` (mode lưu `ModeId` trên tuyến), `tblRouteOperator`, `tblVehicle`, `tblVehicleAssignment`, `tblDeviceCredential`, cây `ParentStopId` / tọa độ GPS.
+
 ## 3. Xử lý ID trong domain này
 
 | Bảng | Lớp ID | Quyết định |
 |---|---|---|
-| `tblOrganization`, `tblTransportMode`, `tblRoute`, `tblRouteVariant`, `tblStop`, `tblVehicle`, `tblAfcDevice` | R – `int` identity + Code | Vài nghìn dòng nhưng **được JOIN bởi mọi bảng fact** (`RouteId`, `StopId`, `OrganizationId` nằm trong từng chuyến đi, từng dòng bù trừ) → `int` (4 byte) giúp index fact nhỏ. Dữ liệu seed/đồng bộ từ nhà vận hành khớp theo `...Code` |
-| `tblRouteVariant` | R + `Version` | Tuyến điều chỉnh lộ trình **không sửa variant cũ**: tạo variant mới (`Version+1`) và đóng variant cũ. Chuyến đi cũ vẫn trỏ đúng lộ trình khi nó xảy ra, cự ly không đổi hồi tố |
-| `tblRouteOperator`, `tblRouteVariantStop` | J – khóa ghép | `tblRouteVariantStop` PK = `(RouteVariantId, SeqNo)`, **không** phải `(RouteVariantId, StopId)` vì tuyến vòng/ngã tư có thể qua 1 điểm dừng 2 lần |
-| `tblVehicleAssignment` | bigint identity | Phát sinh liên tục (mỗi ca chạy) |
-| `tblAfcDevice` | R + `DeviceSerial` UNIQUE | Thiết bị gửi sự kiện kèm `DeviceSerial`; ingest map sang `DeviceId` (int) khi ghi `tblTapEvent` để fact nhỏ gọn. Thay thiết bị hỏng ⇒ bản ghi mới, serial mới |
-| `tblDeviceCredential` | R | |
+| `tblOrganization`, `tblRoute`, `tblRouteVariant`, `tblStop`, `tblAfcDevice` | R – `int` identity + Code | JOIN bởi fact (`RouteId`, `StopId`, `OrganizationId`) → `int` nhỏ |
+| `tblRouteVariant` | R + `Version` | Đổi lộ trình → variant mới (`Version+1`), không sửa cự ly bản đã có chuyến |
+| `tblRouteVariantStop` | J – `(RouteVariantId, SeqNo)` | Không dùng `(RouteVariantId, StopId)` vì tuyến vòng có thể qua một điểm hai lần |
+| `tblAfcDevice` | R + `DeviceSerial` UNIQUE | Ingest map serial → `DeviceId` khi ghi `tblTapEvent` |
 
 ## 4. Chi tiết bảng
 
-### 4.1 `tblOrganization` (AC-FULL)
+### 4.1 `tblOrganization` (AC-FULL, P0)
 
-> **Mục đích:** Đây là "danh bạ" mọi tổ chức tham gia hệ thống UniPass — không chỉ các nhà vận hành bus/BRT/metro, mà cả Trung tâm QL&ĐH GT Hà Nội (đơn vị bù trừ), Sở Xây dựng (cơ quan quản lý), Sở Tài chính và các đơn vị thanh toán. Bảng này trả lời câu hỏi "tổ chức này là ai, thuộc loại gì, có tham gia bù trừ doanh thu hay không" — là căn cứ để hệ thống biết tiền vé thu được cuối cùng phải chia cho đơn vị nào. Dữ liệu được quản trị viên hệ thống/Trung tâm QL&ĐH khởi tạo khi onboard một đơn vị mới, và được hầu hết các domain khác (tuyến, phương tiện, thiết bị, bù trừ) tham chiếu tới trong suốt vòng đời khai thác.
+> **Mục đích:** Danh bạ tổ chức tham gia UniPass (nhà vận hành, Trung tâm QL&ĐH, Sở…). Căn cứ biết tiền vé chia cho đơn vị nào và phân quyền theo tổ chức (domain 01, 08).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | OrganizationId | int | NN | PK | |
 | OrganizationCode | varchar(30) | NN | UX | |
 | OrganizationName | varchar(200) | NN | | |
-| OrganizationType | varchar(25) | NN | | `BUS_OPERATOR`, `METRO_OPERATOR`, `CLEARING_CENTER` (Trung tâm QL&ĐH GT Hà Nội), `REGULATOR` (Sở Xây dựng), `FINANCE_AUTHORITY` (Sở Tài chính), `PAYMENT_PROVIDER` |
-| ParentOrganizationId | int | NULL | FK self | Cây tổ chức (tổng công ty → xí nghiệp) |
-| TaxCode | varchar(20) | NULL | | |
-| IsSettlementParty | bool | NN | | `true` = tham gia bù trừ (chỉ các nhà vận hành) |
+| OrganizationType | varchar(25) | NN | | `BUS_OPERATOR`, `METRO_OPERATOR`, `CLEARING_CENTER`, `REGULATOR`, `FINANCE_AUTHORITY`, `PAYMENT_PROVIDER` |
+| IsSettlementParty | bool | NN | | `true` = tham gia bù trừ (nhà vận hành) |
 | IsActive | bool | NN | | |
 
-### 4.2 `tblOrganizationBankAccount` (AC-FULL)
+Giấy: `ParentOrganizationId`, `TaxCode`, tài khoản ngân hàng.
 
-> **Mục đích:** Lưu các tài khoản ngân hàng gắn với một tổ chức, dùng để chi trả (payout) doanh thu bù trừ cho nhà vận hành hoặc thu tiền (collection) từ đối tác thanh toán. Khi module bù trừ doanh thu (domain 07) tính ra một nhà vận hành được nhận bao nhiêu tiền trong kỳ, hệ thống tra bảng này để biết chuyển vào tài khoản nào, tránh nhầm lẫn khi một tổ chức có nhiều tài khoản cho nhiều mục đích khác nhau. Dữ liệu do bộ phận tài chính/kế toán của Trung tâm QL&ĐH hoặc chính nhà vận hành khai báo và cập nhật khi thay đổi tài khoản nhận tiền.
+### 4.2 `tblOrganizationBankAccount` (giấy)
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| BankAccountId | int | NN | PK | |
-| OrganizationId | int | NN | FK, IX | |
-| BankCode | varchar(15) | NN | | |
-| AccountNo | varchar(30) | NN | | Nhạy cảm, mã hóa cột |
-| AccountName | varchar(150) | NN | | |
-| Purpose | varchar(10) | NN | | `PAYOUT`, `COLLECTION` |
-| ValidFrom / ValidTo | date | NN / NULL | | |
+Payout / collection theo tổ chức. Ngoài phạm vi code đến 20/11.
 
-`UX (OrganizationId, Purpose) WHERE ValidTo IS NULL` – mỗi mục đích chỉ một tài khoản hiệu lực.
+### 4.3 `tblTransportMode` (giấy)
 
-### 4.3 `tblTransportMode` (AC-FULL)
+Danh mục `BUS` / `METRO`. P0 lưu `ModeId` (`1` = BUS, `2` = METRO) trên `tblRoute`, không bắt buộc bảng riêng.
 
-> **Mục đích:** Phân loại tuyến theo phương thức vận tải cấp cao nhất — hiện tại là bus và metro (BRT được xem là một "loại tuyến" của bus, không phải mode riêng). Ý nghĩa nghiệp vụ quan trọng nhất là mỗi mode gắn với một bộ công thức tính giá vé khác nhau (ví dụ bus 3.000đ + 450đ/km, metro 8.000đ + 850đ/km), nên khi tính cước, hệ thống phải biết chuyến đi thuộc mode nào trước khi áp đúng công thức. Dữ liệu gần như tĩnh, do đội thiết kế nghiệp vụ/đơn vị quản lý khai báo một lần khi triển khai hệ thống và hiếm khi thay đổi.
+### 4.4 `tblRoute` (AC-FULL, P0)
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| ModeId | smallint | NN | PK | |
-| ModeCode | varchar(10) | NN | UX | `BUS`, `METRO` (BRT là xe buýt theo QĐ → `RouteKind`) |
-| ModeName | varchar(50) | NN | | |
-
-`ModeCode` quyết định bộ tham số `tblFareRule` (3.000+450/km vs 8.000+850/km).
-
-### 4.4 `tblRoute` (AC-FULL)
-
-> **Mục đích:** Đại diện cho một tuyến vận tải công cộng theo đúng nghĩa hành khách hiểu (ví dụ "tuyến buýt 01", "tuyến metro 2A") — là đơn vị nghiệp vụ gốc để gắn nhà vận hành, lộ trình, điểm dừng và chính sách trợ giá. Bảng này trả lời "tuyến này thuộc mode nào, có được trợ giá không, đang hoạt động hay đã ngừng" — những thông tin ảnh hưởng trực tiếp đến cách tính giá vé và việc tuyến có được tính bù trừ ngân sách trợ giá hay không. Dữ liệu do đơn vị quản lý mạng lưới (Sở Xây dựng/Trung tâm QL&ĐH) khai báo khi mở tuyến mới hoặc điều chỉnh trạng thái tuyến.
+> **Mục đích:** Tuyến theo nghĩa hành khách (`BUS_01`, `METRO_2A`). Gắn **một** nhà vận hành demo qua `OrganizationId` (không dùng `tblRouteOperator` trong P0).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | RouteId | int | NN | PK | |
-| RouteCode | varchar(20) | NN | UX | `BUS_01`, `BRT_01`, `METRO_2A`, `METRO_3_1` |
+| RouteCode | varchar(20) | NN | UX | `BUS_01`, `METRO_2A`, … |
 | RouteName | varchar(200) | NN | | |
-| ModeId | smallint | NN | FK | |
-| RouteKind | varchar(15) | NN | | `BUS_CITY`, `BUS_BRT`, `METRO_LINE` |
-| IsSubsidized | bool | NN | | QĐ chỉ áp dụng cho tuyến có trợ giá |
-| OpenedDate / ClosedDate | date | NN / NULL | | |
+| ModeId | smallint | NN | | `1` BUS, `2` METRO — khớp `tblFareRule` |
+| OrganizationId | int | NN | FK→tblOrganization | Nhà vận hành demo của tuyến |
+| IsSubsidized | bool | NN | | Tuyến trợ giá (miễn Vành đai 1 chỉ áp buýt trợ giá) |
 | Status | varchar(10) | NN | | `ACTIVE`, `SUSPENDED`, `CLOSED` |
 
-### 4.5 `tblRouteOperator` — phân rã n–n Route ↔ Organization theo thời gian (AC-FULL)
+Giấy: `RouteKind`, `OpenedDate` / `ClosedDate`, lịch sử nhiều nhà vận hành / `ShareRatio`.
 
-> **Mục đích:** Trả lời câu hỏi cốt lõi cho việc bù trừ doanh thu: "tuyến này, vào ngày hôm đó, do (những) nhà vận hành nào khai thác, và mỗi bên được hưởng bao nhiêu phần trăm doanh thu?". Một tuyến có thể đổi nhà thầu theo thời gian (hết hợp đồng, đấu thầu lại) hoặc do nhiều đơn vị liên doanh cùng khai thác và chia theo tỷ lệ (`ShareRatio`), nên bảng này lưu lịch sử gán kèm khoảng hiệu lực thay vì chỉ một nhà vận hành cố định. Hệ thống bù trừ (domain 07) dùng dữ liệu này tại đúng thời điểm chuyến đi diễn ra để xác định tiền vé thu được sẽ phân bổ cho ai; dữ liệu do bộ phận quản lý hợp đồng/vận tải cập nhật mỗi khi có thay đổi nhà thầu hoặc tỷ lệ liên doanh.
+### 4.5 `tblRouteOperator` (giấy)
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| RouteId | int | NN | PK, FK | |
-| OrganizationId | int | NN | PK, FK | Nhà vận hành |
-| ValidFrom | date | NN | PK | |
-| ValidTo | date | NULL | | |
-| ShareRatio | numeric(5,4) | NN | | Mặc định 1.0000; liên doanh thì chia (tổng = 1) |
-| OperatorRole | varchar(15) | NN | | `PRIMARY`, `CO_OPERATOR` |
+Phân rã n–n Route ↔ Organization theo thời gian. P0 thay bằng `tblRoute.OrganizationId`.
 
-Ràng buộc: `CK (ShareRatio > 0 AND ShareRatio <= 1)`; constraint trigger: với một tuyến tại mọi ngày, tổng `ShareRatio` = 1. Truy vấn "ai vận hành tuyến X ngày D" dùng `ValidFrom <= D AND (ValidTo IS NULL OR ValidTo >= D)`.
+### 4.6 `tblRouteVariant` (AC-FULL, P0)
 
-### 4.6 `tblRouteVariant` (AC-FULL)
-
-> **Mục đích:** Một tuyến thực tế thường có nhiều "phiên bản lộ trình" — chiều đi và chiều về đi qua các điểm dừng khác nhau (`DirectionCode`), và lộ trình có thể được điều chỉnh theo thời gian (mở rộng, bớt điểm dừng). Bảng này lưu từng biến thể cụ thể đó, kèm cự ly tổng và khoảng hiệu lực, để khi lộ trình thay đổi hệ thống tạo bản ghi mới thay vì sửa đè lên bản ghi cũ — nhờ vậy các chuyến đi đã xảy ra trong quá khứ vẫn tính đúng cự ly/giá vé theo lộ trình tại thời điểm đó. Dữ liệu do đơn vị quản lý mạng lưới cập nhật mỗi khi có quyết định điều chỉnh lộ trình tuyến.
+> **Mục đích:** Một phiên bản lộ trình (chiều + version) kèm cự ly tổng đến cuối tuyến (hold tiền mặt / quên xuống).
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | RouteVariantId | int | NN | PK | |
 | RouteId | int | NN | FK, IX | |
 | DirectionCode | varchar(4) | NN | | `OUT`, `IN`, `LOOP` |
-| VariantName | varchar(150) | NULL | | |
 | Version | smallint | NN | | |
-| TotalDistanceM | int | NN | | Cự ly đến cuối tuyến (dùng cho tiền mặt/quên quẹt ra) |
-| ValidFrom / ValidTo | date | NN / NULL | | |
+| TotalDistanceM | int | NN | | Mét đến cuối tuyến |
+| ValidFrom | date | NN | | |
 
-`UX (RouteId, DirectionCode, Version)`; `EX` không chồng hiệu lực cùng `(RouteId, DirectionCode)`.
+`UX (RouteId, DirectionCode, Version)`. Đổi điểm dừng → tạo version mới; không `UPDATE` cự ly version đã có chuyến.
 
-### 4.7 `tblStop` — điểm dừng bus / nhà ga (AC-FULL)
+Giấy: `VariantName`, `ValidTo` (đóng bản cũ bằng cách chỉ seed / dùng version mới nhất).
 
-> **Mục đích:** Danh mục vật lý mọi điểm dừng xe buýt/BRT và nhà ga, sân ga, cổng soát vé của metro (dùng `ParentStopId` để thể hiện quan hệ sân ga thuộc về nhà ga lớn). Đây là nơi lưu tọa độ để xác định hành khách lên/xuống ở đâu — với bus, hệ thống dùng GPS phương tiện so khớp với điểm dừng gần nhất để suy ra điểm xuống khi hành khách không quẹt thẻ ra; với metro, mỗi ga là một điểm chính xác gắn cổng soát vé. Dữ liệu do đơn vị quản lý hạ tầng/nhà vận hành khai báo khi mở điểm dừng/ga mới và được tham chiếu bởi lộ trình tuyến cũng như vị trí lắp đặt thiết bị AFC.
+### 4.7 `tblStop` (AC-FULL, P0)
+
+> **Mục đích:** Điểm dừng / nhà ga. `ZoneCode` quyết định miễn cước Vành đai 1.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | StopId | int | NN | PK | |
 | StopCode | varchar(30) | NN | UX | |
 | StopName | varchar(200) | NN | | |
-| StopKind | varchar(15) | NN | | `BUS_STOP`, `BRT_STATION`, `METRO_STATION`, `PLATFORM` |
-| ParentStopId | int | NULL | FK self | Sân ga/cổng → nhà ga |
-| Latitude / Longitude | numeric(9,6) | NN | | Dùng định vị điểm xuống cho bus; có thể thêm `geography(Point)` (PostGIS) + GiST |
-| ZoneCode | varchar(12) | NN | | `RING1` hoặc `OUTSIDE`. Điểm lên `RING1` + xe buýt trợ giá trong 01/07/2026–30/06/2027 → miễn cước (NĐ/NQ thành phố về Vành đai 1) |
-| Status | varchar(10) | NN | | |
+| ZoneCode | varchar(12) | NN | | `RING1` hoặc `OUTSIDE` |
+| Status | varchar(10) | NN | | `ACTIVE`, `CLOSED` |
 
-### 4.8 `tblRouteVariantStop` — phân rã n–n RouteVariant ↔ Stop (AC-FULL)
+Giấy: `StopKind`, `ParentStopId`, Latitude / Longitude (GPS suy điểm xuống).
 
-> **Mục đích:** Lưu thứ tự chính xác các điểm dừng/ga trên từng biến thể lộ trình, kèm cự ly tích lũy tính từ điểm đầu tuyến (`CumulativeDistanceM`) — đây chính là dữ liệu nền để tính giá vé theo km (lấy hiệu số cự ly điểm xuống trừ điểm lên). Nhờ đánh số thứ tự (`SeqNo`) thay vì chỉ liệt kê điểm dừng, bảng xử lý được cả trường hợp tuyến vòng đi qua cùng một điểm dừng nhiều lần. Dữ liệu được tạo/cập nhật cùng lúc với `tblRouteVariant` mỗi khi đơn vị quản lý mạng lưới khảo sát và công bố lộ trình chi tiết của tuyến.
+### 4.8 `tblRouteVariantStop` (AC-FULL, P0)
+
+> **Mục đích:** Thứ tự điểm trên variant + cự ly tích lũy — nền tính giá theo km.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | RouteVariantId | int | NN | PK, FK | |
 | SeqNo | smallint | NN | PK | Thứ tự dừng |
 | StopId | int | NN | FK, IX | |
-| CumulativeDistanceM | int | NN | | Cự ly từ điểm đầu |
-| IsTerminal | bool | NN | | Điểm cuối (cước tiền mặt/quên quẹt ra) |
+| CumulativeDistanceM | int | NN | | Mét từ điểm đầu |
 
-Ràng buộc: `CK (CumulativeDistanceM >= 0)`; cự ly **không giảm** theo `SeqNo` (trigger). `IX (StopId, RouteVariantId)` cho tra "điểm này thuộc tuyến nào".
+`CK (CumulativeDistanceM >= 0)`; trigger: cự ly **không giảm** theo `SeqNo`. Điểm cuối = `SeqNo` lớn nhất (hoặc `CumulativeDistanceM = TotalDistanceM` của variant).
 
-**Cự ly lên→xuống** (cùng variant) = `ABS(Cum_xuống − Cum_lên)`. Với metro, hàng nghìn cặp ga được cache ở `tblMetroFareMatrix` (domain 04).
+Cự ly lên→xuống (cùng variant) = `ABS(Cum_xuống − Cum_lên)`.
 
-### 4.9 `tblVehicle` (AC-FULL)
+Giấy: `IsTerminal`, ma trận metro riêng (`tblMetroFareMatrix`, domain 04).
 
-> **Mục đích:** Danh mục phương tiện vật lý — xe buýt (theo biển số) hoặc đoàn tàu metro (theo số hiệu) — cùng tổ chức sở hữu/vận hành và mode tương ứng. Bảng này là mắt xích trung gian cần thiết vì thiết bị AFC (đầu đọc trên xe) và việc gán chuyến đi đều gắn với một phương tiện cụ thể, chứ không gắn trực tiếp với tuyến; từ phương tiện mới suy ngược ra được tuyến/nhà vận hành đang phục vụ tại một thời điểm. Dữ liệu do nhà vận hành đăng ký khi đưa phương tiện vào khai thác và cập nhật khi phương tiện ngừng hoạt động/bảo trì.
+### 4.9–4.10 `tblVehicle`, `tblVehicleAssignment` (giấy)
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| VehicleId | int | NN | PK | |
-| PlateNo | varchar(15) | NN | UX | Biển số (bus) / số hiệu đoàn tàu (metro) |
-| OrganizationId | int | NN | FK, IX | Chủ phương tiện |
-| ModeId | smallint | NN | FK | |
-| Status | varchar(10) | NN | | |
+Xe và ca chạy. Demo: điểm dừng lấy từ thiết bị / request cổng, không gán xe.
 
-### 4.10 `tblVehicleAssignment` — phương tiện chạy tuyến nào, lúc nào (AC-MIN)
+### 4.11 `tblAfcDevice` (AC-FULL, P0)
 
-Thiết bị quẹt trên xe không tự biết đang chạy tuyến nào; bảng này (nguồn: lịch chạy + tài xế đăng nhập thiết bị) là cơ sở **gán chuyến đi cho tuyến và nhà vận hành**.
-
-> **Mục đích:** Nói cách khác, đây là "nhật ký ca chạy" — ghi lại trong khoảng thời gian `StartAt`–`EndAt`, một phương tiện cụ thể đang phục vụ biến thể lộ trình nào, do tài xế nào cầm lái và thông tin này đến từ đâu (lịch chạy định sẵn, tài xế tự đăng nhập thiết bị, hay nhập tay). Khi một lượt quẹt thẻ phát sinh trên xe, hệ thống tra bảng này theo `VehicleId` và thời điểm quẹt để suy ra chính xác tuyến/nhà vận hành cần ghi nhận doanh thu, vì bản thân đầu đọc trên xe chỉ biết nó thuộc phương tiện nào chứ không biết đang chạy tuyến gì. Dữ liệu được tạo tự động từ hệ thống điều độ/lịch chạy hoặc do tài xế xác nhận mỗi khi bắt đầu/kết thúc ca.
-
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| VehicleAssignmentId | bigint | NN | PK | |
-| VehicleId | int | NN | FK | |
-| RouteVariantId | int | NN | FK | |
-| DriverStaffId | uuid | NULL | FK→tblStaff | |
-| StartAt / EndAt | timestamptz | NN / NULL | | |
-| Source | varchar(15) | NN | | `SCHEDULE`, `DRIVER_LOGIN`, `MANUAL` |
-
-`EX (VehicleId WITH =, tstzrange(StartAt, EndAt) WITH &&)` – một xe không chạy hai tuyến cùng lúc.
-
-### 4.11 `tblAfcDevice` (AC-FULL)
-
-> **Mục đích:** Danh mục toàn bộ thiết bị thu phí tự động (AFC) trong hệ thống — cổng soát vé ở ga metro, đầu đọc trên xe buýt, máy bán vé tự động, POS cầm tay — cùng nơi lắp đặt (ga hoặc phương tiện) và tổ chức sở hữu/vận hành. Bảng này là gốc để đối chiếu mọi sự kiện quẹt thẻ gửi về: hệ thống dựa vào `DeviceSerial` để biết sự kiện đến từ thiết bị nào, từ đó suy ra vị trí (ga/xe) và nhà vận hành liên quan, đồng thời theo dõi tình trạng hoạt động (`Status`), độ lệch đồng hồ, lần gửi tín hiệu gần nhất để phát hiện thiết bị lỗi/mất kết nối. Dữ liệu do đội kỹ thuật/vận hành AFC đăng ký khi lắp đặt thiết bị mới và cập nhật liên tục qua các bản tin heartbeat từ chính thiết bị.
+> **Mục đích:** Thiết bị quẹt (cổng / validator). Map `DeviceSerial` → `DeviceId` cho idempotency tap.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | DeviceId | int | NN | PK | |
-| DeviceSerial | varchar(50) | NN | UX | Khóa tự nhiên từ thiết bị |
-| DeviceType | varchar(15) | NN | | `GATE`, `VALIDATOR`, `TVM`, `HANDHELD_POS`, `BUS_VALIDATOR` |
-| OrganizationId | int | NN | FK | Chủ sở hữu/vận hành |
-| StopId | int | NULL | FK | Cổng soát vé ở ga |
-| VehicleId | int | NULL | FK | Máy quẹt trên xe |
-| FirmwareVersion | varchar(20) | NULL | | |
-| ClockOffsetSeconds | int | NN | | Độ lệch đồng hồ gần nhất → hiệu chỉnh `TappedAt` |
-| LastHeartbeatAt | timestamptz | NULL | | |
+| DeviceSerial | varchar(50) | NN | UX | |
+| DeviceType | varchar(15) | NN | | `GATE`, `VALIDATOR`, `BUS_VALIDATOR` (demo) |
+| OrganizationId | int | NN | FK | Chủ thiết bị |
+| StopId | int | NULL | FK | Cổng / điểm gắn thiết bị |
 | Status | varchar(12) | NN | | `ACTIVE`, `FAULTY`, `RETIRED` |
 
-`CK (num_nonnulls(StopId, VehicleId) <= 1)` – thiết bị gắn ga *hoặc* xe (TVM/POS tại quầy có thể cả hai null).
+Giấy: `VehicleId`, firmware, lệch đồng hồ, heartbeat, chứng chỉ mTLS (`tblDeviceCredential`).
 
-### 4.12 `tblDeviceCredential` — xác thực thiết bị bằng chứng chỉ (AC-FULL)
+### 4.12 `tblDeviceCredential` (giấy)
 
-> **Mục đích:** Lưu các chứng chỉ số (mTLS) dùng để xác thực rằng một thiết bị AFC gửi dữ liệu về hệ thống trung tâm đúng là thiết bị hợp lệ đã đăng ký, chống giả mạo/chèn dữ liệu quẹt thẻ giả. Mỗi thiết bị có thể có nhiều chứng chỉ với khoảng hiệu lực chồng nhau để hỗ trợ xoay vòng chứng chỉ định kỳ mà không làm gián đoạn kết nối (cấp chứng chỉ mới trước khi chứng chỉ cũ hết hạn). Dữ liệu do hệ thống quản lý khóa/bảo mật (PKI) của đội kỹ thuật AFC tạo ra khi cấp phát hoặc thu hồi (`REVOKED`) chứng chỉ cho thiết bị.
+Chứng chỉ thiết bị. Ngoài phạm vi code.
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
+## 5. Bảng quan hệ (P0)
+
+| Cha | Con | Loại | FK | ON DELETE |
 |---|---|---|---|---|
-| DeviceCredentialId | int | NN | PK | |
-| DeviceId | int | NN | FK, IX | |
-| CertThumbprint | varchar(64) | NN | UX | Vân tay chứng chỉ mTLS |
-| ValidFrom / ValidTo | timestamptz | NN | | Xoay vòng không gián đoạn: cho phép 2 chứng chỉ hiệu lực chồng nhau |
-| Status | varchar(10) | NN | | `ACTIVE`, `REVOKED` |
-
-## 5. Bảng quan hệ
-
-| Cha | Con | Loại | FK | ON DELETE | Ghi chú |
-|---|---|---|---|---|---|
-| tblOrganization | tblOrganization | 1 – n (self) | ParentOrganizationId | RESTRICT | |
-| tblOrganization | tblOrganizationBankAccount | 1 – n | OrganizationId | RESTRICT | |
-| tblTransportMode | tblRoute | 1 – n | ModeId | RESTRICT | |
-| tblRoute | tblRouteVariant | 1 – n | RouteId | RESTRICT | |
-| tblRoute ↔ tblOrganization | tblRouteOperator | n – n | RouteId, OrganizationId | RESTRICT | Phân rã, có thời hạn |
-| tblRouteVariant ↔ tblStop | tblRouteVariantStop | n – n | RouteVariantId, StopId | RESTRICT | Phân rã, có thứ tự |
-| tblStop | tblStop | 1 – n (self) | ParentStopId | RESTRICT | |
-| tblOrganization | tblVehicle | 1 – n | OrganizationId | RESTRICT | |
-| tblVehicle ↔ tblRouteVariant | tblVehicleAssignment | n – n | VehicleId, RouteVariantId | RESTRICT | Phân rã theo khoảng thời gian |
-| tblOrganization | tblAfcDevice | 1 – n | OrganizationId | RESTRICT | |
-| tblStop | tblAfcDevice | 1 – n | StopId | RESTRICT | Cổng ở ga |
-| tblVehicle | tblAfcDevice | 1 – n | VehicleId | RESTRICT | |
-| tblAfcDevice | tblDeviceCredential | 1 – n | DeviceId | CASCADE | |
+| tblOrganization | tblRoute | 1 – n | OrganizationId | RESTRICT |
+| tblRoute | tblRouteVariant | 1 – n | RouteId | RESTRICT |
+| tblRouteVariant ↔ tblStop | tblRouteVariantStop | n – n | RouteVariantId, StopId | RESTRICT |
+| tblOrganization | tblAfcDevice | 1 – n | OrganizationId | RESTRICT |
+| tblStop | tblAfcDevice | 1 – n | StopId | RESTRICT |
 
 ## 6. Quy tắc nghiệp vụ
 
-1. **Tuyến thuộc nhà vận hành nào = tại thời điểm chuyến đi**, lấy từ `tblRouteOperator`; kết quả được **snapshot** vào `tblRide.OrganizationId` (domain 07) để bù trừ không phụ thuộc thay đổi sau này.
-2. Đổi lộ trình/điểm dừng ⇒ tạo `tblRouteVariant` mới; không `UPDATE` cự ly của variant đang có chuyến đi.
-3. Bus: điểm xuống suy ra từ GPS gần `tblStop` nhất trong `tblRouteVariantStop` của variant đang chạy; cự ly lấy từ cự ly tích lũy (không dùng khoảng cách đường chim bay).
-4. Metro có nhiều tuyến (2A, 3.1): mỗi tuyến là một `tblRoute` với `tblRouteVariant` riêng. Ga trung chuyển dùng chung `tblStop` (hoặc dùng `ParentStopId`), cự ly *giữa hai tuyến khác nhau* không cộng gộp – mỗi chặng tính cước theo từng tuyến.
-5. Mật độ truy cập: `tblRouteVariantStop` và `tblStop` rất nhỏ → cache toàn bộ trong bộ nhớ ứng dụng (invalidate theo `Version`).
+1. Nhà vận hành lúc đi = `tblRoute.OrganizationId`, **snapshot** vào `tblRide.OrganizationId`. Đổi danh mục sau không sửa chuyến cũ.
+2. Đổi lộ trình/điểm dừng ⇒ tạo `tblRouteVariant` version mới; không `UPDATE` cự ly variant đã có chuyến.
+3. Bus/metro: cự ly lấy từ tích lũy trên tuyến, không khoảng cách đường chim bay. Demo không suy điểm xuống bằng GPS.
+4. Metro nhiều tuyến: mỗi tuyến một `tblRoute` + variant riêng; cự ly hai tuyến khác nhau không cộng một cước.
+5. `tblRouteVariantStop` và `tblStop` nhỏ → được cache trong bộ nhớ ứng dụng.
+
+## 7. Ngoài phạm vi / đã cắt khỏi P0 (tinh gọn 10/2026)
+
+Cây tổ chức, MST, ngân hàng tổ chức, `tblRouteOperator` + `ShareRatio`, loại tuyến chi tiết, ngày mở/đóng tuyến, tên variant / `ValidTo`, loại điểm / sân ga con, GPS, cờ `IsTerminal`, xe, ca chạy, firmware / clock / heartbeat / credential thiết bị.

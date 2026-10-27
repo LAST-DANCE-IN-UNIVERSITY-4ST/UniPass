@@ -64,12 +64,12 @@ Module: [00-module-do.md](../specs/bao/00-module-do.md).
 
 | Việc | Tài liệu | Xong khi |
 |---|---|---|
-| Tuyến, điểm dừng, thiết bị | [02-organization-network.md](../database/02-organization-network.md), [srs-02](../specs/bao/srs-02-mang-luoi.md) | Có 1 tuyến buýt, 1 tuyến metro, 8–12 điểm dừng, điểm nào trong Vành đai 1 thì ghi được |
+| Tuyến, điểm dừng, thiết bị | [02-organization-network.md](../database/02-organization-network.md), [srs-02](../specs/bao/srs-02-mang-luoi.md) | Có 1 tuyến buýt, 1 tuyến metro, 8–12 điểm dừng, điểm nào trong Vành đai 1 thì ghi được. Bảng mạng ≤ 8 cột nghiệp vụ (tinh gọn 26/10/2026) |
 | Hành khách và ưu đãi | [03-passenger-identity-entitlement.md](../database/03-passenger-identity-entitlement.md), [srs-03](../specs/bao/srs-03-hanh-khach.md) | Một khách có một hồ sơ. Người từ 60 tuổi và hộ nghèo được đánh dấu đúng đối tượng |
-| Quẹt và chuyến đi | [07-afc-events-rides.md](../database/07-afc-events-rides.md), [srs-07](../specs/bao/srs-07-chuyen-di.md) | Buýt 6 km: giữ cước đến cuối tuyến, xuống xe thì trả phần thừa. Quên xuống thì không trả |
+| Quẹt và chuyến đi | [07-afc-events-rides.md](../database/07-afc-events-rides.md), [srs-07](../specs/bao/srs-07-chuyen-di.md) | Buýt 6 km: giữ cước đến cuối tuyến, xuống xe thì trả phần thừa. Quên xuống thì không trả. `tblRide` ~12 cột; không lưu `FareWeightMilli` |
 | Một cảnh báo gian lận | [10-ai.md](../database/10-ai.md), [srs-10b](../specs/bao/srs-10b-canh-bao-gian-lan.md) | Hai lần quẹt không thể đi kịp thì có cảnh báo. Máy không ghi số tiền |
 
-Không code trong phần này: xe, ca chạy, người giám hộ, sự kiện thô, danh sách chặn, khóa ngày.
+Không code trong phần này: xe, ca chạy, người giám hộ, sự kiện thô, danh sách chặn, khóa ngày, GPS, `tblRouteOperator`, AES giấy tờ (P0: hash + 4 số cuối).
 
 ## Kiên — Chia & Duyệt: tiền ra
 

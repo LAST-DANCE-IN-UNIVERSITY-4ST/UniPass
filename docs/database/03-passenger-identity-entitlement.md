@@ -2,19 +2,23 @@
 
 ## 1. Phạm vi
 
-Quản lý **ai là hành khách**, **đã xác thực bằng giấy tờ gì**, và **được hưởng ưu tiên/miễn phí theo căn cứ nào**. Đây là domain quyết định:
+Quản lý **ai là hành khách**, **đã xác thực bằng giấy tờ gì**, và **được hưởng ưu tiên/miễn phí theo căn cứ nào**. Domain này quyết định:
 
-- Mức giá vé tháng: học sinh, sinh viên, công nhân khu công nghiệp được hỗ trợ 50% (NQ 07/2019/NQ-HĐND, Điều 2 khoản 3 điểm c).
-- Quyền đi miễn phí: người có công, người khuyết tật, người cao tuổi, trẻ em dưới 6 tuổi, nhân khẩu hộ nghèo (cùng nghị quyết, điểm b, và mục 3 phụ lục QĐ 5290/QĐ-UBND).
-- Số thẻ miễn phí **thực tế sử dụng** trong tháng (đầu vào công thức doanh thu vé miễn phí – domain 08).
+- Mức giá vé tháng ưu tiên 50% (học sinh/sinh viên, … — NQ 07/2019).
+- Quyền đi miễn phí: người cao tuổi (từ đủ 60), hộ nghèo, … .
+- Đầu vào đếm thẻ miễn phí cho bù trừ (domain 08, phần giấy nếu ngoài demo).
 
-### Sai lệch so với bản thiết kế cũ cần sửa
+**P0 đến 20/11:** bốn bảng mục 4.1, 4.2, 4.4, 4.5 đã tinh gọn (≤ 8 cột nghiệp vụ mỗi bảng). Giám hộ, evidence, consent, văn bản pháp lý dạng bảng — giấy.
 
-| Bản cũ | Vấn đề | Thiết kế mới |
+**Cột audit chuẩn** (catalog P0): `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`, `RowVersion`. Không liệt kê lại ở từng bảng dưới đây.
+
+### Sai lệch so với bản thiết kế cũ đã chỉnh
+
+| Bản cũ | Vấn đề | Thiết kế P0 tinh gọn |
 |---|---|---|
-| `passengers.national_id NOT NULL UNIQUE`, `identity_verified_at NOT NULL` | Trẻ < 6 tuổi (nhóm miễn phí) không có CCCD; trẻ chưa đủ tuổi cấp CCCD được nhà ga cấp thẻ NFC; khách nước ngoài/khách quẹt thẻ ngân hàng không có CCCD | Tách `tblPassengerIdentity` (nhiều loại giấy tờ), `tblGuardianLink` cho trẻ em; `VerificationLevel` thay cho cờ bắt buộc |
-| CCCD lưu thô, UNIQUE | Dữ liệu cá nhân (NĐ 13/2023) bị lộ khi rò rỉ DB | Lưu **hash có khóa (HMAC)** để tra/chống trùng + **bản mã hóa** + 4 số cuối |
-| "Chưa mô hình hóa ưu tiên/miễn phí" | Không tính được giá và số thẻ miễn phí | `tblEntitlementType` + `tblPassengerEntitlement` + `tblEntitlementEvidence` |
+| CCCD bắt buộc trên passenger | Trẻ / khách không CCCD | Tách `tblPassengerIdentity` (hash + 4 số cuối; không lưu bản mã hóa AES trong P0) |
+| Nhiều cột duyệt / issuer / phone enc | Khó đọc, ngoài demo | Cắt; email login lấy từ `tblUserAccount` |
+| Đủ mọi mã entitlement | Phình seed | Seed demo: `FREE_ELDERLY`, `FREE_POOR`, `PRIORITY_STUDENT` |
 
 ## 2. Sơ đồ quan hệ
 
@@ -22,13 +26,8 @@ Quản lý **ai là hành khách**, **đã xác thực bằng giấy tờ gì**,
 erDiagram
   tblUserAccount ||--o| tblPassenger : "0..1 login"
   tblPassenger ||--o{ tblPassengerIdentity : "1-n"
-  tblPassenger ||--o{ tblGuardianLink : "as child"
-  tblPassenger ||--o{ tblGuardianLink : "as guardian"
   tblPassenger ||--o{ tblPassengerEntitlement : "n-n decomposed"
   tblEntitlementType ||--o{ tblPassengerEntitlement : "n-n decomposed"
-  tblPassengerEntitlement ||--o{ tblEntitlementEvidence : "1-n"
-  tblPassenger ||--o{ tblPassengerConsent : "1-n"
-  tblLegalDocument ||--o{ tblEntitlementType : "basis"
 
   tblPassenger {
     uuid PassengerId PK
@@ -55,12 +54,10 @@ erDiagram
 
 | Bảng | Lớp ID | Quyết định |
 |---|---|---|
-| `tblPassenger` | E – UUIDv7 | **Tách khỏi `UserAccountId`** (dù cùng là UUID): hành khách có thể tồn tại *không có tài khoản* (trẻ em do người giám hộ khai, hành khách quầy được định danh). Nếu dùng chung PK sẽ buộc phải tạo tài khoản ảo. Quan hệ 0..1 qua `UserAccountId` UNIQUE |
-| `tblPassengerIdentity` | bigint identity | Không lộ ra API (nhạy cảm); khóa tự nhiên là `(IdentityType, IdNumberHash)` được đảm bảo bằng UNIQUE |
-| `tblEntitlementType` | R – `smallint` + `EntitlementCode` | Danh mục nhỏ, gắn căn cứ pháp lý |
-| `tblPassengerEntitlement` | E – UUIDv7 | Là *thực thể liên kết* bị tham chiếu tiếp (chuyến đi miễn phí, giấy tờ) → có PK riêng thay vì PK ghép |
-| `tblEntitlementEvidence`, `tblPassengerConsent` | bigint identity | Chi tiết phụ |
-| `tblGuardianLink` | J – khóa ghép `(ChildPassengerId, GuardianPassengerId, ValidFrom)` | |
+| `tblPassenger` | E – UUIDv7 | Tách khỏi `UserAccountId`; quan hệ 0..1 qua `UserAccountId` UNIQUE |
+| `tblPassengerIdentity` | bigint identity | Khóa tự nhiên `(IdentityType, IdNumberHash)` UNIQUE |
+| `tblEntitlementType` | R – `smallint` + `EntitlementCode` | Danh mục nhỏ |
+| `tblPassengerEntitlement` | E – UUIDv7 | Thực thể liên kết có hiệu lực |
 
 Code P0 sinh lớp E bằng UUID v4 của Hibernate thay v7 (UNI-13 Q71c, xem README §4).
 
@@ -68,102 +65,77 @@ Code P0 sinh lớp E bằng UUID v4 của Hibernate thay v7 (UNI-13 Q71c, xem RE
 
 ## 4. Chi tiết bảng
 
-### 4.1 `tblPassenger` (AC-FULL)
+### 4.1 `tblPassenger` (AC-FULL, P0)
 
-> **Mục đích:** Đây là "hồ sơ hành khách" trung tâm của cả hệ thống vé – ghi nhận một người cụ thể là ai (họ tên, ngày sinh, liên hệ) và mức độ đã được xác thực đến đâu, tách biệt hoàn toàn với tài khoản đăng nhập app. Sở dĩ phải tách là vì không phải ai đi xe buýt/BRT/metro cũng có tài khoản: trẻ em được phụ huynh khai hộ, khách mua vé tại quầy được nhân viên định danh bằng giấy tờ, nhưng cả hai đều không cần (và có thể không có) tài khoản đăng nhập. Bảng này là nơi mọi nghiệp vụ khác – mua vé định danh, đăng ký ưu tiên/miễn phí, gắn thẻ NFC, tính bù trừ doanh thu theo hành khách – tra cứu về để biết "người này là ai và đã xác thực đủ chưa". Dữ liệu được tạo khi hành khách đăng ký trên app, được nhân viên quầy/nhà ga tạo hộ, hoặc được phụ huynh khai khi đăng ký thẻ cho con.
+> **Mục đích:** Hồ sơ hành khách, tách tài khoản đăng nhập. Nạp ví / mua vé / ưu đãi tra cứu từ đây.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | PassengerId | uuid | NN | PK | UUIDv7 |
-| UserAccountId | uuid | NULL | FK→tblUserAccount, UX | 0..1 tài khoản đăng nhập app |
+| UserAccountId | uuid | NULL | FK→tblUserAccount, UX | 0..1 tài khoản app |
 | FullName | varchar(150) | NN | | |
-| DateOfBirth | date | NULL | | **Bắt buộc** khi có đối tượng miễn phí theo tuổi; dùng để tự sinh quyền |
-| Gender | varchar(10) | NULL | | |
-| PhoneNumberEnc | bytea | NULL | | Mã hóa cột; tra cứu qua `PhoneHash` |
-| PhoneHash | bytea | NULL | IX | HMAC chuẩn hóa E.164 |
-| Email | varchar(150) | NULL | | |
-| VerificationLevel | varchar(20) | NN | | `NONE`, `EMAIL_OTP` (đã xác minh email lúc đăng ký app, 01 §4.1, **[Q41]**), `PHONE_OTP`, `EKYC_ID` (xác thực CCCD qua app), `COUNTER_VERIFIED` (nhân viên đối chiếu giấy tờ). Kiểu `varchar(20)` vì `COUNTER_VERIFIED` dài 16 ký tự |
+| DateOfBirth | date | NULL | | Bắt buộc khi tự cấp miễn phí theo tuổi |
+| VerificationLevel | varchar(20) | NN | | `NONE`, `EMAIL_OTP`, `PHONE_OTP`, `EKYC_ID`, `COUNTER_VERIFIED` |
 | Status | varchar(10) | NN | | `ACTIVE`, `SUSPENDED`, `CLOSED` |
-| PreferredLanguage | varchar(5) | NN | | |
 
-**Quy tắc xác thực theo hành động** (kiểm ở tầng dịch vụ; tài liệu Metro: mua qua app cần định danh CCCD):
+Giấy / cắt: Gender, PhoneEnc/Hash, Email (dùng `tblUserAccount.LoginIdentifier`), PreferredLanguage.
+
+**Quy tắc xác thực tối thiểu** (tầng dịch vụ; chi tiết srs-01 / srs-06):
 
 | Hành động | VerificationLevel tối thiểu |
 |---|---|
-| Mua vé lượt ẩn danh tại quầy/TVM | Không cần (không có bản ghi `tblPassenger`) |
-| Nạp ví, mua vé lượt trên app | `PHONE_OTP` hoặc `EMAIL_OTP` **[Q52]** |
-| Mua vé ngày/tuần/tháng (vé định danh) | `EKYC_ID` hoặc `COUNTER_VERIFIED` |
-| Đăng ký ưu tiên/miễn phí | `EKYC_ID`/`COUNTER_VERIFIED` + giấy tờ chứng minh |
+| Nạp ví, mua trên app | `EMAIL_OTP` hoặc `PHONE_OTP` |
+| Mua vé thời gian định danh | `EKYC_ID` hoặc `COUNTER_VERIFIED` |
+| Đăng ký ưu tiên/miễn phí | `EKYC_ID` / `COUNTER_VERIFIED` |
 
-Từ 22/10/2026 (UNI-11), hành khách đăng ký app bằng email. Hồ sơ mới vì vậy có `VerificationLevel = EMAIL_OTP`, và số điện thoại được nhập ở bước cập nhật minh chứng (srs-01 Q29). Ngày 22/10/2026 `EMAIL_OTP` được coi ngang `PHONE_OTP` cho nạp ví và mua vé lượt trên app **[Q52]**. Chủ module ví (Bảo) cần biết thay đổi này.
+### 4.2 `tblPassengerIdentity` (AC-FULL, P0)
 
-### 4.2 `tblPassengerIdentity` — giấy tờ định danh (AC-FULL)
-
-> **Mục đích:** Bảng này lưu các giấy tờ dùng để xác minh danh tính thật của một hành khách – CCCD, CMND, hộ chiếu, giấy khai sinh (cho trẻ nhỏ chưa có CCCD) – và cho phép một người có nhiều giấy tờ (ví dụ vừa có giấy khai sinh vừa có CCCD khi đủ tuổi). Đây là nền tảng để hệ thống quyết định một người có đủ điều kiện mua vé định danh (vé tháng, vé ngày) hay đăng ký đối tượng ưu tiên/miễn phí hay không, vì những quyền lợi này bắt buộc phải gắn với một danh tính đã xác minh, tránh gian lận (một người dùng nhiều thẻ miễn phí). Vì số giấy tờ là dữ liệu cá nhân nhạy cảm, bảng không lưu số thật mà lưu dạng băm (hash) để đối chiếu/chống trùng và dạng mã hóa để khôi phục khi thật sự cần, chỉ nhân viên quầy hoặc hệ thống eKYC mới tạo/xác thực các bản ghi này.
+> **Mục đích:** Giấy tờ định danh (CCCD, …) — hash chống trùng + 4 số cuối hiển thị. Demo không lưu bản mã hóa AES.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | PassengerIdentityId | bigint | NN | PK | |
-| PassengerId | uuid | NN | FK, IX | 1 hành khách – n giấy tờ |
+| PassengerId | uuid | NN | FK, IX | |
 | IdentityType | varchar(12) | NN | | `CCCD`, `CMND`, `PASSPORT`, `BIRTH_CERT`, `OTHER` |
-| IdNumberHash | bytea | NN | UX (với IdentityType) | HMAC-SHA256(số, pepper trong KMS) |
-| IdNumberEnc | bytea | NN | | AES-GCM, khóa phong bì |
-| IdNumberLast4 | char(4) | NN | | Hiển thị |
-| IssuedDate / ExpiryDate | date | NULL | | |
-| VerifiedAt | timestamptz | NULL | | |
-| VerifiedMethod | varchar(15) | NULL | | `EKYC_CHIP_NFC`, `COUNTER_MANUAL` |
-| VerifiedBy | uuid | NULL | FK→tblUserAccount | Nhân viên (nếu quầy) |
+| IdNumberHash | bytea | NN | UX (với IdentityType) | HMAC-SHA256(số, pepper KMS/env) |
+| IdNumberLast4 | char(4) | NN | | Hiển thị che |
 | IsPrimary | bool | NN | | |
 
-Ràng buộc: `UX (IdentityType, IdNumberHash)`; `UX (PassengerId) WHERE IsPrimary`. Mỗi lần đọc bản mã hóa ghi `tblAuditLog`.
+`UX (IdentityType, IdNumberHash)`; `UX (PassengerId) WHERE IsPrimary`.
 
-### 4.3 `tblGuardianLink` — phân rã n–n Passenger ↔ Passenger (AC-FULL)
+Giấy: `IdNumberEnc`, ngày cấp/hết hạn, VerifiedAt/Method/By.
 
-> **Mục đích:** Bảng này ghi nhận ai là người giám hộ (bố mẹ, người giám hộ hợp pháp, người chăm sóc) của một hành khách trẻ em, và trong khoảng thời gian nào quan hệ đó có hiệu lực. Nó trả lời câu hỏi nghiệp vụ "ai được phép quản lý/thao tác thẻ NFC và ví của đứa trẻ này" – ví dụ khi phụ huynh cần nạp tiền, đăng ký đối tượng miễn phí `FREE_CHILD_UNDER6`, hoặc khiếu nại thay cho con vì trẻ chưa có tài khoản đăng nhập riêng. Một trẻ có thể có nhiều người giám hộ theo thời gian (ví dụ đổi người chăm sóc), nên quan hệ được thiết kế dạng n–n có hiệu lực từ ngày nào. Dữ liệu này do phụ huynh/người giám hộ khai khi đăng ký thẻ cho trẻ tại quầy hoặc trên app.
+### 4.3 `tblGuardianLink` (giấy)
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| ChildPassengerId | uuid | NN | PK, FK | |
-| GuardianPassengerId | uuid | NN | PK, FK | |
-| ValidFrom | date | NN | PK | |
-| ValidTo | date | NULL | | |
-| Relationship | varchar(15) | NN | | `PARENT`, `LEGAL_GUARDIAN`, `CARER` |
+Quan hệ giám hộ. Ngoài phạm vi code đến 20/11.
 
-`CK (ChildPassengerId <> GuardianPassengerId)`. Người giám hộ quản lý thẻ NFC của trẻ (thẻ do ga cấp).
+### 4.4 `tblEntitlementType` (AC-FULL, P0)
 
-### 4.4 `tblEntitlementType` — danh mục đối tượng (AC-FULL)
-
-> **Mục đích:** Đây là danh mục (catalog) liệt kê tất cả các nhóm đối tượng được hưởng chính sách ưu tiên hoặc miễn phí khi đi xe buýt/BRT/metro – người cao tuổi, trẻ em dưới 6 tuổi, người khuyết tật, người có công, học sinh/sinh viên, công nhân khu công nghiệp... – cùng với văn bản pháp luật làm căn cứ (ví dụ NQ 07/2019/NQ-HĐND) và quy tắc áp dụng (có tự động cấp theo tuổi không, có cần giấy tờ chứng minh không, hiệu lực bao lâu). Bảng này không gắn với một hành khách cụ thể nào mà là "luật chơi" dùng chung: khi tính giá vé hoặc xét duyệt hồ sơ ưu tiên, hệ thống tra bảng này để biết mức giảm giá và điều kiện áp dụng là gì. Dữ liệu do đội ngũ vận hành/nghiệp vụ cấu hình khi có chính sách mới hoặc thay đổi quy định, không phát sinh tự động theo giao dịch hằng ngày.
+> **Mục đích:** Danh mục đối tượng miễn / ưu tiên.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | EntitlementTypeId | smallint | NN | PK | |
-| EntitlementCode | varchar(30) | NN | UX | Xem bảng seed |
+| EntitlementCode | varchar(30) | NN | UX | |
 | EntitlementName | varchar(150) | NN | | |
-| EntitlementClass | varchar(10) | NN | | `FREE` (miễn vé) / `PRIORITY` (hỗ trợ 50% vé tháng đa phương thức) |
-| AutoDerivedFromDob | bool | NN | | Hệ thống tự cấp theo tuổi |
-| MinAgeYears / MaxAgeYears | smallint | NULL | | Ngưỡng tuổi |
-| RequiresEvidence | bool | NN | | |
-| DefaultValidityMonths | smallint | NULL | | Vd sinh viên theo năm học |
-| LegalDocumentId | int | NN | FK→tblLegalDocument | NQ 07/2019/NQ-HĐND |
+| EntitlementClass | varchar(10) | NN | | `FREE` / `PRIORITY` |
+| AutoDerivedFromDob | bool | NN | | Tự cấp theo tuổi |
+| MinAgeYears | smallint | NULL | | |
+| MaxAgeYears | smallint | NULL | | |
 
-Seed:
+Seed P0 (demo):
 
 | EntitlementCode | Class | Tự sinh theo tuổi | Ghi chú |
 |---|---|---|---|
-| `FREE_ELDERLY` | FREE | ✔ (từ đủ 60) | NQ 07 và QĐ 5290 ghi "người cao tuổi", không ghi "trên 60". Mốc trong seed là từ đủ 60 |
-| `FREE_CHILD_UNDER6` | FREE | ✔ (< 6) | Đúng chữ "trẻ em dưới 6 tuổi". Hết khi tròn 6 tuổi |
-| `FREE_DISABLED` | FREE | ✘ | Người khuyết tật. Giấy xác nhận |
-| `FREE_MERIT` | FREE | ✘ | Người có công |
-| `FREE_POOR` | FREE | ✘ | Nhân khẩu thuộc hộ nghèo. NQ 07 điểm b và QĐ 5290 mục 3 |
-| `PRIORITY_STUDENT` | PRIORITY | ✘ | Học sinh phổ thông; sinh viên đại học, cao đẳng, trung học chuyên nghiệp, dạy nghề, không kể hệ vừa học vừa làm. QĐ 5290 mục a và chú thích [1] QĐ 3316 |
-| `PRIORITY_IZ_WORKER` | PRIORITY | ✘ | Công nhân khu công nghiệp. Cùng hai chỗ trên. Chỉ áp vào vé tháng đa phương thức |
+| `FREE_ELDERLY` | FREE | ✔ từ đủ 60 | NQ 07 / QĐ 5290 |
+| `FREE_POOR` | FREE | ✘ | Hộ nghèo |
+| `PRIORITY_STUDENT` | PRIORITY | ✘ | Giá vé tháng ưu tiên 50% |
 
-Vé tháng tập thể giảm 30% (NQ 07 điểm d, QĐ 5290 mục b) nằm ngoài phạm vi bài toán, không có mã seed.
+Giấy (có thể bổ sung seed sau): `FREE_CHILD_UNDER6`, `FREE_DISABLED`, `FREE_MERIT`, `PRIORITY_IZ_WORKER`, `RequiresEvidence`, `DefaultValidityMonths`, `LegalDocumentId`.
 
-### 4.5 `tblPassengerEntitlement` — phân rã n–n Passenger ↔ EntitlementType (AC-FULL)
+### 4.5 `tblPassengerEntitlement` (AC-FULL, P0)
 
-> **Mục đích:** Đây là bảng ghi nhận cụ thể "hành khách X đã được duyệt hưởng đối tượng ưu tiên/miễn phí Y, có hiệu lực từ ngày nào đến ngày nào" – tức là kết quả xét duyệt chứ không phải danh mục chung chung. Nó phục vụ hai việc nghiệp vụ quan trọng: (1) khi hành khách mua vé hoặc quẹt thẻ, hệ thống tra bảng này để biết có nên tính giá ưu tiên hoặc cho đi miễn phí hay không; (2) đây chính là nguồn dữ liệu để đếm số hành khách thuộc diện miễn phí thực tế đang có hiệu lực, phục vụ công thức bù trừ doanh thu vé miễn phí giữa các đơn vị vận hành (domain 08). Bản ghi được tạo khi hành khách nộp hồ sơ xin ưu tiên và được nhân viên duyệt (`ReviewedBy`), hoặc do hệ thống tự sinh theo ngày sinh (ví dụ tự động cấp miễn phí khi tròn 60 tuổi, tự động đóng khi tròn 6 tuổi).
+> **Mục đích:** Hành khách X được duyệt đối tượng Y trong khoảng ngày — nguồn `Entitlement` cho Tuấn Anh.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -173,61 +145,31 @@ Vé tháng tập thể giảm 30% (NQ 07 điểm d, QĐ 5290 mục b) nằm ngo�
 | ApprovalStatus | varchar(10) | NN | | `PENDING`, `APPROVED`, `REJECTED`, `REVOKED`, `EXPIRED` |
 | ValidFrom | date | NN | | |
 | ValidTo | date | NULL | | NULL = vô thời hạn |
-| SourceChannel | varchar(15) | NN | | `APP`, `COUNTER`, `AUTO_DOB`, `BULK_IMPORT` |
-| IssuerName | varchar(200) | NULL | | Trường học/doanh nghiệp/cơ quan cấp |
-| IssuerReference | varchar(60) | NULL | | Mã SV, số giấy xác nhận |
-| ReviewedBy | uuid | NULL | FK→tblStaff | |
-| ReviewedAt | timestamptz | NULL | | |
-| RejectReason | varchar(300) | NULL | | |
 
-Ràng buộc: `EX (PassengerId =, EntitlementTypeId =, daterange(ValidFrom, ValidTo) &&) WHERE ApprovalStatus = 'APPROVED'`.
+`EX (PassengerId, EntitlementTypeId, daterange) WHERE ApprovalStatus = 'APPROVED'`.
 
-**Quy tắc ưu tiên áp dụng (domain 07):** `FREE` > vé thời gian còn hiệu lực > ví. Người có cả quyền miễn phí lẫn vé tháng được đi theo quyền miễn phí (không trừ vé tháng); đây cũng là điều kiện để đếm đúng "thẻ miễn phí thực tế sử dụng".
+Giấy: SourceChannel, Issuer*, Reviewed*, RejectReason.
 
-### 4.6 `tblEntitlementEvidence` (AC-MIN)
+**Ưu tiên áp dụng khi đi (domain 07):** `FREE` > vé thời gian > ví.
 
-> **Mục đích:** Bảng này lưu thông tin về các minh chứng/giấy tờ mà hành khách nộp kèm khi xin hưởng một đối tượng ưu tiên/miễn phí cụ thể – ví dụ thẻ sinh viên, giấy xác nhận khuyết tật, giấy chứng nhận người có công – phục vụ việc nhân viên xét duyệt hồ sơ (`tblPassengerEntitlement`) có căn cứ để phê duyệt hoặc từ chối, và để tra cứu/giải trình lại sau này nếu có khiếu nại hoặc thanh tra. File thật không lưu trong CSDL mà lưu trên kho lưu trữ đối tượng (S3), bảng chỉ giữ đường dẫn và mã băm để chống chỉnh sửa. Dữ liệu được tạo khi hành khách tải giấy tờ lên app hoặc nhân viên quầy scan/nhập khi hành khách nộp hồ sơ trực tiếp.
+### 4.6–4.7 `tblEntitlementEvidence`, `tblPassengerConsent` (giấy)
 
-| Cột | Kiểu | Null | Khóa | Mô tả |
+Minh chứng upload và đồng ý điều khoản / AI. Ngoài phạm vi code Đo đến 20/11 (gợi ý vé Tuấn Anh có thể giả định consent ở tầng app nếu cần).
+
+## 5. Bảng quan hệ (P0)
+
+| Cha | Con | Loại | FK | ON DELETE |
 |---|---|---|---|---|
-| EvidenceId | bigint | NN | PK | |
-| PassengerEntitlementId | uuid | NN | FK, IX | |
-| DocumentType | varchar(30) | NN | | `STUDENT_CARD`, `DISABILITY_CERT`, `MERIT_CERT`, `WORKER_CONFIRM`… |
-| StorageKey | varchar(300) | NN | | Đường dẫn object storage (S3), không lưu file trong DB |
-| Sha256 | char(64) | NN | | Chống chỉnh sửa |
-| UploadedAt | timestamptz | NN | | |
-| RetentionUntil | date | NULL | | Hết hạn lưu trữ theo chính sách dữ liệu cá nhân |
-
-### 4.7 `tblPassengerConsent` (AC-MIN)
-
-> **Mục đích:** Bảng này ghi lại các lần hành khách đồng ý (hoặc rút lại đồng ý) với từng loại điều khoản – điều khoản sử dụng dịch vụ, chính sách quyền riêng tư, nhận thông tin marketing, cho phép AI dùng dữ liệu để cá nhân hóa gợi ý vé. Mục đích chính là tuân thủ pháp luật về bảo vệ dữ liệu cá nhân (NĐ 13/2023): hệ thống phải chứng minh được tại một thời điểm hành khách đã đồng ý phiên bản điều khoản nào, và phải tôn trọng việc rút lại đồng ý (ví dụ ngừng chạy tính năng gợi ý vé bằng AI nếu hành khách rút consent `AI_PERSONALIZATION`). Bản ghi được tạo tự động mỗi khi hành khách bấm "đồng ý" trên app hoặc khi nhân viên thu thập đồng ý tại quầy, và các dịch vụ khác (ví dụ domain 10 – gợi ý vé AI) phải kiểm tra bảng này trước khi xử lý dữ liệu cá nhân.
-
-| Cột | Kiểu | Null | Khóa | Mô tả |
-|---|---|---|---|---|
-| ConsentId | bigint | NN | PK | |
-| PassengerId | uuid | NN | FK, IX | |
-| ConsentCode | varchar(30) | NN | | `TERMS`, `PRIVACY`, `MARKETING`, `AI_PERSONALIZATION` |
-| ConsentVersion | varchar(10) | NN | | |
-| GrantedAt | timestamptz | NN | | |
-| WithdrawnAt | timestamptz | NULL | | |
-
-Gợi ý vé bằng AI (`tblTicketRecommendation`, domain 10) chỉ chạy khi có `AI_PERSONALIZATION` hợp lệ.
-
-## 5. Bảng quan hệ
-
-| Cha | Con | Loại | FK | ON DELETE | Ghi chú |
-|---|---|---|---|---|---|
-| tblUserAccount | tblPassenger | 1 – 0..1 | UserAccountId (UNIQUE) | RESTRICT | |
-| tblPassenger | tblPassengerIdentity | 1 – n | PassengerId | RESTRICT | |
-| tblPassenger ↔ tblPassenger | tblGuardianLink | n – n (self) | Child…, Guardian… | RESTRICT | Phân rã |
-| tblPassenger ↔ tblEntitlementType | tblPassengerEntitlement | n – n | PassengerId, EntitlementTypeId | RESTRICT | Phân rã, có hiệu lực |
-| tblPassengerEntitlement | tblEntitlementEvidence | 1 – n | PassengerEntitlementId | RESTRICT | |
-| tblPassenger | tblPassengerConsent | 1 – n | PassengerId | RESTRICT | |
-| tblLegalDocument | tblEntitlementType | 1 – n | LegalDocumentId | RESTRICT | |
+| tblUserAccount | tblPassenger | 1 – 0..1 | UserAccountId UNIQUE | RESTRICT |
+| tblPassenger | tblPassengerIdentity | 1 – n | PassengerId | RESTRICT |
+| tblPassenger ↔ tblEntitlementType | tblPassengerEntitlement | n – n | PassengerId, EntitlementTypeId | RESTRICT |
 
 ## 6. Quy tắc nghiệp vụ
 
-1. **Job hằng ngày** sinh/đóng `tblPassengerEntitlement` cho `AutoDerivedFromDob` theo `DateOfBirth` (tròn 60 tuổi → cấp `FREE_ELDERLY`; tròn 6 tuổi → đóng `FREE_CHILD_UNDER6`). Vì vậy truy vấn giá/đếm thẻ miễn phí chỉ cần đọc một bảng.
-2. Ưu tiên sinh viên hết hạn theo năm học → job nhắc gia hạn 30 ngày trước; hết hạn thì vé tháng đang dùng **không bị thu hồi** (giá đã trả theo thời điểm mua); chỉ ảnh hưởng lần mua sau.
-3. Hành khách ẩn danh (vé lượt quầy, thẻ ngân hàng) không có bản ghi ở đây: `PassengerId` trong `tblPassengerTicket`/`tblRide` cho phép NULL. Khớp QĐ: vé lượt là vé không định danh.
-4. Dữ liệu PII chia 3 mức: **mã hóa cột** (số giấy tờ, SĐT), **hash** (tra cứu), **hiển thị che** (4 số cuối). `SUPPORT_AGENT` mặc định chỉ thấy che; xem đầy đủ cần quyền `PASSENGER:READ_PII` và ghi audit.
+1. Job (hoặc lệnh demo) theo `DateOfBirth`: đủ 60 → cấp `FREE_ELDERLY` `APPROVED`. Truy vấn giá / miễn phí chỉ cần đọc `tblPassengerEntitlement`.
+2. Hành khách ẩn danh (vé quầy) có thể không có `tblPassenger`: `PassengerId` trên chuyến cho phép NULL ở thiết kế đầy đủ; P0 `tblRide` không lưu `PassengerId` (lấy qua medium nếu cần).
+3. PII P0: **hash** (tra) + **4 số cuối** (che). Không lưu bản mã hóa cột trong migration P0.
+
+## 7. Ngoài phạm vi / đã cắt (tinh gọn 10/2026)
+
+Giám hộ, consent, evidence file, LegalDocument FK, phone/email trên passenger, AES giấy tờ, issuer/reviewer entitlement, đủ catalog đối tượng ngoài ba mã seed demo.

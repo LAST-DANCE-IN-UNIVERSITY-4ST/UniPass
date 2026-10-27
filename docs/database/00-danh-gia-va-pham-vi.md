@@ -43,9 +43,9 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 | Giá | `tblLegalDocument` (thêm 27/10/2026 theo UNI-23, Q1: căn cứ pháp lý của dòng giá), `tblFareRule`, `tblTicketProduct`, `tblTicketPrice` | Ma trận ga, snapshot chiều dài mạng, mô phỏng ΔG |
 | Ví | `tblTransitAccount`, `tblAccountBalance`, `tblFareMedium`, `tblLedgerEntry` | Lịch sử gắn thẻ |
 | Bán vé | `tblTicketOrder`, `tblTicketOrderLine`, `tblPassengerTicket`, `tblPayment`, `tblPhysicalCardRequest` | Ca bán (tiền mặt demo ghi `CollectedByOrganizationId` trên payment) |
-| Đi xe | `tblTapEvent`, `tblRide` | Raw event, adjustment, blacklist, khóa ngày (demo không có dữ liệu muộn) |
+| Đi xe | `tblTapEvent`, `tblRide` (tinh gọn cột 26/10/2026; xem `07`) | Raw event, adjustment, blacklist, khóa ngày, partition (demo không có dữ liệu muộn) |
 | Bù trừ | `tblPassAllocation`, `tblPassAllocationLine`, `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval` | Vé miễn phí tháng, quỹ không đi, lịch, khấu trừ, payout ngân hàng |
-| AI | `tblTicketRecommendation`, `tblFraudAlert` | Model registry, forecast, what-if, RAG |
+| AI | `tblTicketRecommendation`, `tblFraudAlert` (P0: `IMPOSSIBLE_TRAVEL` + RideId1/2; tinh gọn 26/10/2026) | Model registry, `tblFraudAlertRide`, forecast, what-if, RAG |
 | Nền | `tblIdempotencyKey` | Audit hash-chain, outbox, job (dùng log ứng dụng) |
 
 **44 bảng** theo bảng trên (thêm `tblMfaFactor` ngày 17/10/2026; thêm hai bảng phiên của Spring Session JDBC ngày 23/10/2026 theo UNI-11; thêm `tblLegalDocument` và `tblTransportMode` ngày 27/10/2026 theo UNI-23). Không tính `tblSystemLog` (log ứng dụng, migration V14). Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.

@@ -32,9 +32,9 @@ Nguồn: [08-revenue-clearing.md](../../database/08-revenue-clearing.md) §1 và
 | `TicketLifecycle` | Tuấn Anh | Bảo | Kiểm tra vé thời gian còn hạn. Chuyển `ISSUED` sang `ACTIVE` ở lần quẹt đầu | [srs-06](../tuan-anh/srs-06-ban-ve.md) UP-SALE-09 |
 | `SalesQuery` | Tuấn Anh | Tuấn Anh (phân bổ DTi), Kiên (tiền mặt) | Vé thời gian cần phân bổ, giá đã trả, `ActivatedAt`, `ValidTo` và số ngày hiệu lực của sản phẩm để chia theo tháng (Q14). Tiền mặt mỗi tổ chức đã thu trong kỳ, cho Kiên trừ vào sao kê | [srs-06](../tuan-anh/srs-06-ban-ve.md) UP-SALE-08, 08 §6 bước 3 và 5 |
 | `PassAllocation` | Tuấn Anh | Kiên | Các dòng phân bổ theo tuyến của từng cửa sổ tháng: `AllocatedAmountVnd`, `a`, `b`, tổ chức, cửa sổ chưa thuộc kỳ nào. Tổng dòng bằng phần giá của cửa sổ. Kiên chỉ đọc, không tính lại | [srs-08](../kien/srs-08-bu-tru.md) UP-CLR-03..05, 09..11, 08 §4.3 và §4.4 |
-| `NetworkQuery` | Bảo | Bảo, Kiên | Cự ly tích lũy giữa hai điểm, mã vùng, nhà vận hành của tuyến tại một thời điểm | [srs-02](../bao/srs-02-mang-luoi.md) UP-NET-03..06 |
+| `NetworkQuery` | Bảo | Bảo, Kiên | Cự ly tích lũy giữa hai điểm, mã vùng (`ZoneCode`), nhà vận hành = `tblRoute.OrganizationId` (P0 không có `tblRouteOperator`) | [srs-02](../bao/srs-02-mang-luoi.md) UP-NET-03..06 |
 | `Entitlement` | Bảo | Tuấn Anh | Đối tượng còn hiệu lực của khách tại một ngày, để chọn giá ưu tiên | [srs-03](../bao/srs-03-hanh-khach.md), [srs-06](../tuan-anh/srs-06-ban-ve.md) UP-SALE-03 |
-| `RideQuery` | Bảo | Tuấn Anh (phân bổ DTi, gợi ý vé), Kiên (vé lượt) | Chuyến của một vé trong cửa sổ, cho phân bổ DTi. Cước vé lượt gom theo tổ chức và tuyến trong kỳ, cho Kiên | [srs-07](../bao/srs-07-chuyen-di.md), 08 §6 bước 2 và 3 |
+| `RideQuery` | Bảo | Tuấn Anh (phân bổ DTi, gợi ý vé), Kiên (vé lượt) | Chuyến trong cửa sổ: `RouteId`, `OrganizationId`, `DistanceM`, `PassengerTicketId`, `BoardedAt`, `FareAmountVnd`, `Status`. Không trả `FareWeightMilli` — Tuấn Anh tính trọng số từ `DistanceM` + mode qua `FareWeightRate` | [srs-07](../bao/srs-07-chuyen-di.md), 08 §6 bước 2 và 3 |
 | `AuthZ` | Kiên | Cả nhóm | Người đang đăng nhập, có quyền không, phạm vi tổ chức | [srs-01](../kien/srs-01-dang-nhap.md) UP-IAM-04, 05 |
 
 ## 3. Quy tắc

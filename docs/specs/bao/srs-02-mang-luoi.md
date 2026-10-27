@@ -3,7 +3,7 @@
 | Mục | Giá trị |
 |---|---|
 | Mã tài liệu | `UP-SRS-02` |
-| Phiên bản | 0.1 |
+| Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
 | Người phụ trách | Bảo, [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
@@ -30,7 +30,7 @@ Có tổ chức, tuyến, biến thể lộ trình, điểm dừng, thứ tự �
 
 ### 1.4 Giới hạn
 
-Không code: tài khoản ngân hàng của tổ chức, xe, ca chạy, chứng chỉ thiết bị.
+Không code: tài khoản ngân hàng của tổ chức, xe, ca chạy, chứng chỉ thiết bị, GPS suy điểm xuống, lệch đồng hồ / heartbeat thiết bị, `tblRouteOperator` (P0: nhà vận hành = `tblRoute.OrganizationId`).
 
 ### 1.5 Định nghĩa
 
@@ -49,7 +49,7 @@ Vành đai 1 là vùng miễn cước buýt trợ giá từ 01/07/2026 đến 30
 |---|---|---|---|---|
 | UP-NET-01 | Hệ thống phải lưu tổ chức, tuyến, biến thể lộ trình, điểm dừng, thứ tự điểm, và thiết bị AFC. | P0 | 02 §4, P0 | Xem xét migration |
 | UP-NET-02 | Hệ thống phải ghi `ZoneCode` của điểm dừng là `RING1` hoặc `OUTSIDE`. | P0 | 02 §4.7 | Test |
-| UP-NET-03 | Hệ thống phải lấy nhà vận hành của tuyến theo thời điểm chuyến đi, rồi chụp vào chuyến. Đổi danh mục sau không đổi chuyến cũ. | P0 | 02 §6.1 | Test |
+| UP-NET-03 | Hệ thống phải lấy nhà vận hành từ `tblRoute.OrganizationId` lúc tạo chuyến, rồi chụp vào `tblRide.OrganizationId`. Đổi danh mục sau không đổi chuyến cũ. | P0 | 02 §6.1 | Test |
 | UP-NET-04 | Hệ thống phải tạo biến thể lộ trình mới khi đổi điểm dừng. Không sửa cự ly của biến thể đã có chuyến. | P0 | 02 §6.2 | Test |
 | UP-NET-05 | Hệ thống phải lấy cự ly buýt từ cự ly tích lũy trên tuyến, không từ khoảng cách đường chim bay. | P0 | 02 §6.3 | Test |
 | UP-NET-06 | Hệ thống phải tính mỗi chặng metro theo từng tuyến. Cự ly hai tuyến khác nhau không cộng vào một cước. | P0 | 02 §6.4 | Test |
@@ -78,12 +78,10 @@ Danh mục điểm dừng nhỏ, được phép cache trong bộ nhớ và xóa 
 
 ### 5.1 Giả định chưa chốt
 
-GPS «điểm gần nhất» là quy tắc đã ghi ở 02 §6.3.
-
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q12 | Seed có mấy tổ chức. Đề xuất cần hỏi: ít nhất một `BUS_OPERATOR`, một `METRO_OPERATOR`, một `CLEARING_CENTER`, một `REGULATOR`. Tài liệu chưa ghi số | Ít hơn hai nhà vận hành thì sao kê bù trừ chỉ có một dòng. Thiếu hai tổ chức duyệt thì không demo được hai cấp | |
+| Q12 | Seed có mấy tổ chức | Sao kê và duyệt | 17/10/2026: năm tổ chức — xem srs-01 §3.3 |
 
 ### 5.2 Ngoài phạm vi
 
-Xe, chứng chỉ thiết bị, tài khoản ngân hàng.
+Xe, chứng chỉ thiết bị, tài khoản ngân hàng, GPS, `tblRouteOperator`, firmware/clock/heartbeat thiết bị. Bảng P0 mạng ≤ 8 cột nghiệp vụ mỗi bảng (02 §1, §7).

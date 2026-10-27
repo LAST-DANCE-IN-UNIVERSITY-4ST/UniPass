@@ -1,5 +1,6 @@
--- Source: docs/database/03-passenger-identity-entitlement.md §4.1, §4.2, §4.4, §4.5.
--- LegalDocumentId has no foreign key: tblLegalDocument is not P0.
+-- Passenger P0. Source: docs/database/03-passenger-identity-entitlement.md §4.1, §4.2, §4.4, §4.5.
+-- Columns Gender/Phone/Email/PreferredLanguage kept for UNI-13 Passenger entity (HEAD).
+-- EMAIL_OTP in VerificationLevel from UNI-13 V15 / UNI-11 Q41.
 
 create table tblPassenger (
     PassengerId uuid primary key,
@@ -10,7 +11,7 @@ create table tblPassenger (
     PhoneNumberEnc bytea,
     PhoneHash bytea,
     Email varchar(150),
-    VerificationLevel varchar(20) not null, -- COUNTER_VERIFIED is longer than the varchar(15) in the column Note
+    VerificationLevel varchar(20) not null,
     Status varchar(10) not null,
     PreferredLanguage varchar(5) not null,
     CreatedAt timestamptz not null default now(),
@@ -18,7 +19,9 @@ create table tblPassenger (
     UpdatedAt timestamptz not null default now(),
     UpdatedBy uuid not null references tblUserAccount (UserAccountId),
     RowVersion integer not null default 1,
-    constraint CK_tblPassenger_Verification check (VerificationLevel in ('NONE', 'PHONE_OTP', 'EKYC_ID', 'COUNTER_VERIFIED')),
+    constraint CK_tblPassenger_Verification check (VerificationLevel in (
+        'NONE', 'EMAIL_OTP', 'PHONE_OTP', 'EKYC_ID', 'COUNTER_VERIFIED'
+    )),
     constraint CK_tblPassenger_Status check (Status in ('ACTIVE', 'SUSPENDED', 'CLOSED'))
 );
 
@@ -30,20 +33,16 @@ create table tblPassengerIdentity (
     PassengerId uuid not null references tblPassenger (PassengerId),
     IdentityType varchar(12) not null,
     IdNumberHash bytea not null,
-    IdNumberEnc bytea not null,
     IdNumberLast4 char(4) not null,
-    IssuedDate date,
-    ExpiryDate date,
-    VerifiedAt timestamptz,
-    VerifiedMethod varchar(15),
-    VerifiedBy uuid references tblUserAccount (UserAccountId),
     IsPrimary boolean not null,
     CreatedAt timestamptz not null default now(),
     CreatedBy uuid not null references tblUserAccount (UserAccountId),
     UpdatedAt timestamptz not null default now(),
     UpdatedBy uuid not null references tblUserAccount (UserAccountId),
     RowVersion integer not null default 1,
-    constraint CK_tblPassengerIdentity_Type check (IdentityType in ('CCCD', 'CMND', 'PASSPORT', 'BIRTH_CERT', 'OTHER')),
+    constraint CK_tblPassengerIdentity_Type check (IdentityType in (
+        'CCCD', 'CMND', 'PASSPORT', 'BIRTH_CERT', 'OTHER'
+    )),
     constraint UX_tblPassengerIdentity_Hash unique (IdentityType, IdNumberHash)
 );
 
@@ -58,9 +57,6 @@ create table tblEntitlementType (
     AutoDerivedFromDob boolean not null,
     MinAgeYears smallint,
     MaxAgeYears smallint,
-    RequiresEvidence boolean not null,
-    DefaultValidityMonths smallint,
-    LegalDocumentId integer not null,
     CreatedAt timestamptz not null default now(),
     CreatedBy uuid not null references tblUserAccount (UserAccountId),
     UpdatedAt timestamptz not null default now(),
@@ -77,19 +73,14 @@ create table tblPassengerEntitlement (
     ApprovalStatus varchar(10) not null,
     ValidFrom date not null,
     ValidTo date,
-    SourceChannel varchar(15) not null,
-    IssuerName varchar(200),
-    IssuerReference varchar(60),
-    ReviewedBy uuid references tblStaff (StaffId),
-    ReviewedAt timestamptz,
-    RejectReason varchar(300),
     CreatedAt timestamptz not null default now(),
     CreatedBy uuid not null references tblUserAccount (UserAccountId),
     UpdatedAt timestamptz not null default now(),
     UpdatedBy uuid not null references tblUserAccount (UserAccountId),
     RowVersion integer not null default 1,
-    constraint CK_tblPassengerEntitlement_Status check (ApprovalStatus in ('PENDING', 'APPROVED', 'REJECTED', 'REVOKED', 'EXPIRED')),
-    constraint CK_tblPassengerEntitlement_Channel check (SourceChannel in ('APP', 'COUNTER', 'AUTO_DOB', 'BULK_IMPORT')),
+    constraint CK_tblPassengerEntitlement_Status check (ApprovalStatus in (
+        'PENDING', 'APPROVED', 'REJECTED', 'REVOKED', 'EXPIRED'
+    )),
     constraint EX_tblPassengerEntitlement_Overlap exclude using gist (
         PassengerId with =,
         EntitlementTypeId with =,
