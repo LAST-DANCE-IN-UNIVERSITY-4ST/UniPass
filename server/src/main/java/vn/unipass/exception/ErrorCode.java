@@ -47,6 +47,9 @@ public enum ErrorCode {
     INSUFFICIENT_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Số dư ví không đủ để giữ tiền/thanh toán cước"),
     INVALID_MONEY_AMOUNT(HttpStatus.BAD_REQUEST, "Số tiền không hợp lệ (phải là số nguyên VND)"),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Giao dịch đang được xử lý hoặc bị trùng lặp idempotency key"),
+    FARE_RULE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy dòng giá còn hiệu lực"),
+    FARE_RULE_CONFLICT(HttpStatus.CONFLICT, "Các dòng giá của cùng phương thức không khớp nhau"),
+    FARE_ROUNDING_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Cách làm tròn của dòng giá chưa được hỗ trợ"),
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),

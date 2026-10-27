@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -78,6 +79,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
         log.error("Type Mismatch error: {}", exception.getMessage());
         return buildResponse(ErrorCode.INVALID_KEY, "Kiểu dữ liệu tham số không hợp lệ: " + exception.getName());
+    }
+
+    // A body that is not valid JSON, or a number where an integer is required (1000.5), is a 400, not a 500 (UNI-24 D6).
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnreadableBody(HttpMessageNotReadableException exception) {
+        log.warn("Unreadable request body: {}", exception.getMessage());
+        return buildResponse(ErrorCode.INVALID_KEY, "Nội dung yêu cầu không đúng định dạng hoặc sai kiểu dữ liệu");
     }
 
     private String mapAttribute(String message, Map<String, Object> attributes) {

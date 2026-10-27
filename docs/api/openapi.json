@@ -18,15 +18,15 @@
   ],
   "tags": [
     {
-      "description": "Thu (Collect): fare quotes from transport mode and distance.",
-      "name": "Fare"
-    },
-    {
       "description": "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.",
       "name": "Auth"
     },
     {
       "description": "Thu (Collect): fare quote from mode and distance",
+      "name": "Fare"
+    },
+    {
+      "description": "Thu (Collect): fare quotes from transport mode, payment class, distance and day.",
       "name": "Fare"
     },
     {
@@ -920,7 +920,7 @@
     },
     "/api/v1/fares/quote": {
       "post": {
-        "description": "Fare = flag fall + price per kilometre x distance, in integer VND. Bus: 3,000 + 450 per km. Metro: 8,000 + 850 per km. Nothing is charged.",
+        "description": "Fare = flag fall + price per kilometre x distance, in integer VND, using the ACTIVE fare rule of the mode and payment class on the day (srs-04 UP-FARE-01..04). Electronic fares are not rounded up; cash fares are rounded up to the next 1,000 VND. BRT is priced as BUS. Nothing is charged.",
         "operationId": "getFareQuote",
         "requestBody": {
           "content": {
@@ -941,17 +941,27 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "The fare in VND and the fare rule that priced it."
           },
           "400": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseFareQuoteResponse"
                 }
               }
             },
-            "description": "Invalid request: validation failed"
+            "description": "Validation failed, or the distance is not an integer number of metres."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareQuoteResponse"
+                }
+              }
+            },
+            "description": "No ACTIVE fare rule covers this mode, payment class and day (FARE_RULE_NOT_FOUND)."
           },
           "500": {
             "content": {
@@ -1340,13 +1350,28 @@
           "distanceMetres": {
             "type": "integer",
             "format": "int32",
-            "description": "Trip distance in metres, an integer greater than or equal to 0.",
+            "description": "Trip distance in metres, an integer greater than or equal to 0. For CASH on a bus, the distance to the end of the route.",
             "example": 1000,
             "minimum": 0
           },
+          "onDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Day whose fare rule applies, ISO date. Defaults to today in Vietnam time (Asia/Ho_Chi_Minh).",
+            "example": "2026-10-27"
+          },
+          "paymentClass": {
+            "type": "string",
+            "description": "How the ride is paid. ELECTRONIC is not rounded; CASH is rounded up to the next 1,000 VND.",
+            "enum": [
+              "ELECTRONIC",
+              "CASH"
+            ],
+            "example": "CASH"
+          },
           "transportMode": {
             "type": "string",
-            "description": "Transport mode. Selects the flag fall and the price per kilometre.",
+            "description": "Transport mode. Selects the fare rule. BRT is priced as BUS.",
             "enum": [
               "BUS",
               "METRO",
@@ -1357,28 +1382,67 @@
         },
         "required": [
           "distanceMetres",
+          "paymentClass",
           "transportMode"
         ]
       },
       "FareQuoteResponse": {
         "type": "object",
         "properties": {
+          "baseFareVnd": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Flag fall of the rule, in VND, an integer.",
+            "example": 3000
+          },
           "distanceMetres": {
             "type": "integer",
             "format": "int32",
             "description": "Distance used for the quote, in metres.",
             "example": 1000
           },
+          "fareRuleCode": {
+            "type": "string",
+            "description": "Code of the fare rule that priced the ride.",
+            "example": "BUS_ELECTRONIC_2025"
+          },
+          "fareRuleId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id of the fare rule that priced the ride; a ride stores it as its price snapshot.",
+            "example": 1
+          },
           "fareVnd": {
             "type": "integer",
             "format": "int64",
-            "description": "Fare in VND, an integer. Flag fall plus price per kilometre times distance, no rounding.",
+            "description": "Fare in VND, an integer. Flag fall plus price per kilometre times distance, rounded by the rule.",
             "example": 3450
           },
           "formulaDescription": {
             "type": "string",
-            "description": "Human-readable formula that produced the fare.",
+            "description": "Human-readable formula of the rule.",
             "example": "3,000 + 450đ/km"
+          },
+          "onDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Day the rule was looked up for. Empty when the quote was made from a stored rule id.",
+            "example": "2026-10-27"
+          },
+          "paymentClass": {
+            "type": "string",
+            "description": "How the ride is paid under the rule that was used.",
+            "enum": [
+              "ELECTRONIC",
+              "CASH"
+            ],
+            "example": "ELECTRONIC"
+          },
+          "perKmVnd": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Price per kilometre of the rule, in VND, an integer.",
+            "example": 450
           },
           "transportMode": {
             "type": "string",
