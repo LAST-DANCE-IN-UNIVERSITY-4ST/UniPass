@@ -7,14 +7,164 @@
     "search": "Search",
     "loading": "Loading...",
     "success": "Success",
-    "error": "An error occurred"
+    "error": "Something went wrong",
+    "chooseLanguage": "Choose language",
+    "notFound": "The page you asked for was not found.",
+    "accountPage": "Change password or log out",
+    "backToLogin": "Back to login"
   },
   "nav": {
     "home": "Home",
     "wallet": "Wallet",
-    "ticket": "Period Ticket",
-    "history": "Ride History",
+    "ticket": "Monthly pass",
+    "history": "Trip history",
     "routes": "Routes",
-    "clearing": "Clearing"
+    "clearing": "Revenue clearing"
+  },
+  "auth": {
+    "login": {
+      "systemTitle": "Log in",
+      "systemSubtitle": "Please log in to continue using the interconnected ticket system.",
+      "emailLabel": "Email",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "forgotPassword": "Forgot password?",
+      "submit": "Log in",
+      "submitting": "Logging in...",
+      "noAccount": "Passenger without an account?",
+      "registerNow": "Register a passenger account",
+      "seedAccountsTitle": "Seeded staff accounts for testing (password in .env)",
+      "footer": "© 2026 - Hanoi Department of Construction • Hanoi Traffic Management and Operation Center",
+      "version": "Version 1.0.0"
+    },
+    "email": {
+      "required": "Please enter an email",
+      "tooLong": "Email is at most 150 characters",
+      "invalid": "The email is not valid",
+      "placeholder": "name@example.com"
+    },
+    "password": {
+      "required": "Please enter a password",
+      "confirmRequired": "Please enter the password again",
+      "mismatch": "The passwords do not match",
+      "weak": "The password does not meet the conditions below yet",
+      "tooLong": "The password is too long",
+      "rules": {
+        "minLength": "At least {{count}} characters",
+        "upper": "An upper-case letter",
+        "lower": "A lower-case letter",
+        "digit": "A digit",
+        "special": "A special character"
+      }
+    },
+    "otp": {
+      "label": "Verification code (6 digits)",
+      "required": "Please enter all 6 digits",
+      "validFor": "The code is valid for {{minutes}} minutes and works once.",
+      "resendIn": "Resend code in {{seconds}} s",
+      "resend": "Resend code"
+    },
+    "staffOtp": {
+      "title": "Enter the login code",
+      "sentTo": "A 6-digit code was sent to the mailbox {{email}}.",
+      "submit": "Confirm and log in"
+    },
+    "forgotPassword": {
+      "modalTitle": "Reset password",
+      "stepEmailTitle": "Email",
+      "stepOtpTitle": "Code",
+      "stepResetTitle": "New password",
+      "emailLabel": "Account email",
+      "sendOtp": "Send code",
+      "codeSentNeutral": "If the email is registered, a 6-digit code has been sent to it.",
+      "changeEmail": "Use another email",
+      "verifyOtp": "Check code",
+      "newPasswordLabel": "New password",
+      "confirmPasswordLabel": "Confirm new password",
+      "submitReset": "Change password",
+      "successMessage": "Password reset. You can log in with the new password."
+    },
+    "register": {
+      "title": "Register a passenger account",
+      "subtitle": "Register with your email and confirm it with the code we send.",
+      "stepAccount": "Account",
+      "stepCode": "Code",
+      "fullNameLabel": "Full name",
+      "fullNameRequired": "Please enter your full name",
+      "fullNameTooLong": "At most {{max}} characters",
+      "emailLabel": "Email",
+      "passwordLabel": "Password",
+      "confirmPasswordLabel": "Confirm password",
+      "sendCode": "Send verification code",
+      "codeSent": "A 6-digit code was sent to {{email}}.",
+      "verify": "Verify and create account",
+      "changeEmail": "Go back and edit the email",
+      "keepPassword": "The email is unchanged, so the password you entered and the code already sent are kept. To use another password, use another email.",
+      "continue": "Continue to the code",
+      "haveAccount": "Already have an account?"
+    },
+    "changePassword": {
+      "title": "Change password",
+      "required": "You must change your password before using anything else.",
+      "currentLabel": "Current password",
+      "newLabel": "New password",
+      "confirmLabel": "Confirm new password",
+      "sameAsCurrent": "The new password must differ from the current one",
+      "submit": "Change password",
+      "success": "Password changed."
+    },
+    "logout": "Log out",
+    "session": {
+      "ended": "Your session has expired or the account logged in somewhere else. Please log in again."
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "network": "Cannot reach the server. Please try again later.",
+      "server": {
+        "UNCATEGORIZED_EXCEPTION": "Unexpected system error",
+        "UNAUTHENTICATED": "You are not logged in or your session has expired",
+        "UNAUTHORIZED": "You are not allowed to do this",
+        "INVALID_KEY": "The identifier or a request field is not valid",
+        "USER_NOT_FOUND": "User not found",
+        "LOGIN_FAILED": "Incorrect email or password",
+        "ACCOUNT_LOCKED": "The account is temporarily locked, please try again later",
+        "ACCOUNT_DISABLED": "The account has been disabled",
+        "ACCOUNT_PENDING_VERIFICATION": "The account email has not been verified",
+        "PASSWORD_CHANGE_REQUIRED": "You must change your password before using anything else",
+        "OTP_INVALID": "The code is incorrect",
+        "OTP_EXPIRED": "The code has expired",
+        "OTP_NOT_AVAILABLE": "There is no pending code, please ask for a new one",
+        "OTP_RESEND_TOO_SOON": "Please wait before asking for a new code",
+        "OTP_SEND_LIMIT_EXCEEDED": "Too many codes were sent, please try again later",
+        "PASSWORD_POLICY_VIOLATION": "The password must be 8–64 characters with an upper-case letter, a lower-case letter, a digit and a special character",
+        "PASSWORD_TOO_LONG": "The password is too long",
+        "EMAIL_ALREADY_REGISTERED": "This email is already registered",
+        "CURRENT_PASSWORD_INCORRECT": "The current password is incorrect",
+        "NEW_PASSWORD_SAME_AS_CURRENT": "The new password must differ from the current one",
+        "NO_PENDING_REGISTRATION": "There is no pending sign-up for this email",
+        "EMAIL_REQUIRED": "Email is required",
+        "EMAIL_INVALID": "The email is not valid",
+        "EMAIL_TOO_LONG": "Email is at most 150 characters",
+        "PASSWORD_REQUIRED": "Password is required",
+        "OTP_CODE_REQUIRED": "The code is required",
+        "OTP_CODE_FORMAT": "The code has 6 digits",
+        "FULL_NAME_REQUIRED": "Full name is required",
+        "FULL_NAME_TOO_LONG": "Full name is at most 150 characters"
+      }
+    },
+    "banner": {
+      "logoAlt": "Emblem of the Hanoi Traffic Management and Operation Center",
+      "authority": "Hanoi People's Committee",
+      "center": "Hanoi Traffic Management and Operation Center",
+      "kicker": "Revenue clearing system",
+      "title": "Interconnected ticket revenue",
+      "tagline": "Connecting public transport — Transparent revenue — Better service for residents",
+      "safeTitle": "Safe",
+      "safeText": "Secure",
+      "linkTitle": "Connected",
+      "linkText": "Interlinked",
+      "clearTitle": "Transparent",
+      "clearText": "Efficient"
+    }
   }
 }
