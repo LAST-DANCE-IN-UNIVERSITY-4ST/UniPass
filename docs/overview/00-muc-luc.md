@@ -5,3 +5,4 @@ Mỗi dòng là một chức năng đã được viết vào ba chương. Cột 
 | Chức năng | Người | Mã | Chương 1 | Chương 2 | Chương 3 | Trạng thái dán |
 |---|---|---|---|---|---|---|
 | Đăng nhập và phân quyền (backend) | Kiên | UNI-13 | [chương 1](chuong-1-co-so/kien/uni-13-dang-nhap.md) | [chương 2](chuong-2-phan-tich-thiet-ke/kien/uni-13-dang-nhap.md) | [chương 3](chuong-3-cai-dat-kiem-thu/kien/uni-13-dang-nhap.md) | Sẵn sàng dán |
+| Danh mục giá và ba sản phẩm vé | Tuấn Anh | UNI-23 | [chương 1](chuong-1-co-so/tuan-anh/uni-23-seed-gia-ve.md) | [chương 2](chuong-2-phan-tich-thiet-ke/tuan-anh/uni-23-seed-gia-ve.md) | [chương 3](chuong-3-cai-dat-kiem-thu/tuan-anh/uni-23-seed-gia-ve.md) | Sẵn sàng dán |
