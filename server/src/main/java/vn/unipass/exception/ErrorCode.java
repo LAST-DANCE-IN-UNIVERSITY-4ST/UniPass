@@ -50,6 +50,9 @@ public enum ErrorCode {
     FARE_RULE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy dòng giá còn hiệu lực"),
     FARE_RULE_CONFLICT(HttpStatus.CONFLICT, "Các dòng giá của cùng phương thức không khớp nhau"),
     FARE_ROUNDING_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Cách làm tròn của dòng giá chưa được hỗ trợ"),
+    TICKET_PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm vé đang bán"),
+    TICKET_PRICE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giá vé còn hiệu lực"),
+    PRIORITY_PRICE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Không được hưởng giá ưu tiên: sản phẩm không áp dụng hoặc chưa xác nhận đối tượng"),
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),

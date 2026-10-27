@@ -124,7 +124,7 @@ State file `.cursor/agent-gate.json` is not committed:
 | Waiting for a code reading | 3 | 2 | true | No edits, no tests |
 | Running generated cases, then unit tests | 4 | 3 | false | Add the test files named in the plan. Fix defects of this task |
 | Waiting for the test result | 4 | 3 | true | No stage, no further edits |
-| Staging and writing delivery notes | 5 | 4 | false | `git add` of this task, plus `DELIVERY.md` |
+| Staging and writing delivery notes | 5 | 4 | false | `git add` of this task, plus the whole `.vibe/<jira-key>/` folder with `DELIVERY.md` |
 | Waiting for the human to commit and deploy | 5 | 4 | true | Stop. Do not commit |
 
 Increase `approvedThrough` only after the exact phrase for that step. These do not count: "ok", "continue", "do it", "tiếp tục", "làm đi".
@@ -218,7 +218,7 @@ Stop until `approve 4`. Do not `git add`.
 
 Both runs must be pass, and `approve 4` must be recorded.
 
-Stage only this task's business files with `git add` (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and `DELIVERY.md`). Never stage `.env`, credentials, `.cursor/agent-gate.json`, or another task's files. Do not `git commit`, `git push`, or deploy. The human commits, pushes, and deploys.
+Stage only this task's business files with `git add` (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and the whole task folder `.vibe/<jira-key>/` with `DELIVERY.md`). Never stage `.env`, credentials, `.cursor/agent-gate.json`, or another task's files. Do not `git commit`, `git push`, or deploy. The human commits, pushes, and deploys.
 
 Give the human one line:
 

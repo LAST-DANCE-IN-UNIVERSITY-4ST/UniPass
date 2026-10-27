@@ -77,7 +77,7 @@ State file: `.cursor/agent-gate.json` (not committed).
 | Waiting for a code reading | 3 | 2 | true | No edits, no tests |
 | Running generated cases, then unit tests & generating docs | 4 | 3 | false | Add test files named in `PLAN.md`, fix defects. After all tests pass, generate function docs (`docs/overview/`), fill overview chapter 3 and section 6 of `SPECS.md` |
 | Waiting for the test result | 4 | 3 | true | No stage, no further edits |
-| Staging and writing the delivery note | 5 | 4 | false | `git add` of this task's business files, the `docs/overview/` files named in `PLAN.md`, `.vibe/<jira-key>/DELIVERY.md` |
+| Staging and writing the delivery note | 5 | 4 | false | `git add` of this task's business files, the `docs/overview/` files named in `PLAN.md`, and the whole `.vibe/<jira-key>/` folder with `DELIVERY.md` |
 | Waiting for the human to commit and deploy | 5 | 4 | true | Stop. Do not commit |
 
 Increase `approvedThrough` only after the user sends the **exact approval phrase** for that step. Do not self-approve. The one exception is UniBot auto mode below: `approve 1` also covers the moves to steps 2 and 3, and UniBot records each move. "continue", "ok", and "do it" are not enough.
@@ -286,7 +286,7 @@ Stop until `approve 4`.
 
 ## Step 5 — Deliver
 
-Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`, and `.vibe/<jira-key>/DELIVERY.md`). Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
+Stage only the business files of this task (paths in `PLAN.md`, the tests added at step 4, the `docs/overview/` files named in `PLAN.md`) and the whole task folder `.vibe/<jira-key>/` (`SESSION.md`, `SPECS.md`, `PLAN.md`, `TEST.md`, `DELIVERY.md`), written after `DELIVERY.md`. Do not stage secrets, `.env`, or `.cursor/agent-gate.json`.
 
 Do not commit. Do not push. Do not deploy.
 
