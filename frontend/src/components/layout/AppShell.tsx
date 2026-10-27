@@ -1,0 +1,101 @@
+"use client"
+
+import React, { useState, type ReactNode } from "react"
+import { Drawer, Layout } from "antd"
+import { AppHeader } from "./AppHeader"
+import { SidebarNavigation } from "./SidebarNavigation"
+import { BottomNav } from "./BottomNav"
+import { useAuthStore } from "../../stores/authStore"
+import { useTranslation } from "../../lib/i18n/i18nContext"
+
+const { Sider, Content } = Layout
+
+export interface AppShellProps {
+  children: ReactNode
+}
+
+/**
+ * Main application shell integrating Header, Desktop Layout.Sider, Mobile Drawer,
+ * Bottom Navigation, and the content container (unipass-design-system §4, §9).
+ */
+export function AppShell({ children }: AppShellProps) {
+  const [collapsed, setCollapsed] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const user = useAuthStore((s) => s.user)
+  const { t } = useTranslation()
+
+  const isPassenger = user?.userType === "PASSENGER"
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-page text-text">
+      {/* Top Header */}
+      <AppHeader
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((c) => !c)}
+        onOpenDrawer={() => setDrawerOpen(true)}
+      />
+
+      {/* Main Body with Ant Design Layout.Sider + Content */}
+      <Layout hasSider className="flex-1 w-full bg-page">
+        {/* Desktop Sidebar using Layout.Sider with collapsed prop */}
+        <Sider
+          aria-label="Desktop sidebar"
+          collapsible
+          collapsed={collapsed}
+          trigger={null}
+          width={240}
+          collapsedWidth={80}
+          className="hidden lg:block !bg-primary-dark border-r border-surface/10 flex-shrink-0 select-none"
+          style={{ backgroundColor: "var(--color-primary-dark)" }}
+        >
+          <div className="sticky top-18 overflow-y-auto max-h-[calc(100dvh-4.5rem)] py-2">
+            <SidebarNavigation collapsed={collapsed} />
+          </div>
+        </Sider>
+
+        {/* Mobile/Tablet Drawer Navigation */}
+        <Drawer
+          title={
+            <div className="flex items-center gap-2 text-text-inverse">
+              <span className="font-bold text-base">
+                {t("layout.brandTitle", { fallback: "UniPass" })}
+              </span>
+            </div>
+          }
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          className="lg:hidden"
+          styles={{
+            wrapper: {
+              width: 280,
+              maxWidth: "80vw",
+            },
+            header: {
+              backgroundColor: "var(--color-primary-dark)",
+              borderBottom: "1px solid var(--color-surface-muted)",
+              color: "var(--color-text-inverse)",
+            },
+            body: {
+              backgroundColor: "var(--color-primary-dark)",
+              padding: "0.5rem",
+            },
+          }}
+        >
+          <SidebarNavigation onItemClick={() => setDrawerOpen(false)} />
+        </Drawer>
+
+        {/* Content Container */}
+        <Content
+          className={`flex-1 flex flex-col p-4 sm:p-6 md:p-8 min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-24 md:pb-8" : "pb-8"
+            }`}
+        >
+          {children}
+        </Content>
+      </Layout>
+
+      {/* Mobile Bottom Navigation for Passenger */}
+      <BottomNav />
+    </div>
+  )
+}

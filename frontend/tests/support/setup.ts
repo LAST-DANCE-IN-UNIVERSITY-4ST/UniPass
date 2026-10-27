@@ -17,6 +17,18 @@ Object.defineProperty(window, "matchMedia", {
   }),
 })
 
+// jsdom has no ResizeObserver; Ant Design's Dropdown/Menu helpers call it.
+class FakeResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+Object.defineProperty(window, "ResizeObserver", {
+  writable: true,
+  value: FakeResizeObserver,
+})
+global.ResizeObserver = FakeResizeObserver
+
 // Each test starts with no session, no CSRF cookie, real timers and the env of vitest.config.ts.
 afterEach(() => {
   cleanup()
