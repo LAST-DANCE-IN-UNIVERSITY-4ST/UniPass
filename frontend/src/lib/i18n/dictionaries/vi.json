@@ -7,7 +7,11 @@
     "search": "Tìm kiếm",
     "loading": "Đang tải...",
     "success": "Thành công",
-    "error": "Có lỗi xảy ra"
+    "error": "Có lỗi xảy ra",
+    "chooseLanguage": "Chọn ngôn ngữ",
+    "notFound": "Không tìm thấy trang yêu cầu.",
+    "accountPage": "Đổi mật khẩu hoặc đăng xuất",
+    "backToLogin": "Quay lại đăng nhập"
   },
   "nav": {
     "home": "Trang chủ",
@@ -16,5 +20,151 @@
     "history": "Lịch sử chuyến đi",
     "routes": "Tuyến xe",
     "clearing": "Đối soát doanh thu"
+  },
+  "auth": {
+    "login": {
+      "systemTitle": "Đăng nhập hệ thống",
+      "systemSubtitle": "Vui lòng đăng nhập để tiếp tục sử dụng hệ thống vé liên thông.",
+      "emailLabel": "Email",
+      "passwordLabel": "Mật khẩu",
+      "passwordPlaceholder": "Nhập mật khẩu của bạn",
+      "forgotPassword": "Quên mật khẩu?",
+      "submit": "Đăng nhập",
+      "submitting": "Đang đăng nhập...",
+      "noAccount": "Hành khách chưa có tài khoản?",
+      "registerNow": "Đăng ký tài khoản hành khách",
+      "seedAccountsTitle": "Tài khoản nhân viên thử nghiệm (mật khẩu trong .env)",
+      "footer": "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông Thành phố",
+      "version": "Phiên bản 1.0.0"
+    },
+    "email": {
+      "required": "Vui lòng nhập email",
+      "tooLong": "Email tối đa 150 ký tự",
+      "invalid": "Email không hợp lệ",
+      "placeholder": "ten@vidu.vn"
+    },
+    "password": {
+      "required": "Vui lòng nhập mật khẩu",
+      "confirmRequired": "Vui lòng nhập lại mật khẩu",
+      "mismatch": "Mật khẩu nhập lại không khớp",
+      "weak": "Mật khẩu chưa đạt các điều kiện bên dưới",
+      "tooLong": "Mật khẩu quá dài",
+      "rules": {
+        "minLength": "Ít nhất {{count}} ký tự",
+        "upper": "Có chữ hoa",
+        "lower": "Có chữ thường",
+        "digit": "Có chữ số",
+        "special": "Có ký tự đặc biệt"
+      }
+    },
+    "otp": {
+      "label": "Mã xác thực (6 chữ số)",
+      "required": "Vui lòng nhập đủ 6 chữ số",
+      "validFor": "Mã có hiệu lực {{minutes}} phút và chỉ dùng được một lần.",
+      "resendIn": "Gửi lại mã sau {{seconds}} giây",
+      "resend": "Gửi lại mã"
+    },
+    "staffOtp": {
+      "title": "Nhập mã đăng nhập",
+      "sentTo": "Mã 6 chữ số đã được gửi tới hộp thư {{email}}.",
+      "submit": "Xác nhận và đăng nhập"
+    },
+    "forgotPassword": {
+      "modalTitle": "Khôi phục mật khẩu",
+      "stepEmailTitle": "Email",
+      "stepOtpTitle": "Mã xác thực",
+      "stepResetTitle": "Mật khẩu mới",
+      "emailLabel": "Email tài khoản",
+      "sendOtp": "Gửi mã xác thực",
+      "codeSentNeutral": "Nếu email đã đăng ký, mã 6 chữ số đã được gửi tới hộp thư đó.",
+      "changeEmail": "Dùng email khác",
+      "verifyOtp": "Kiểm tra mã",
+      "newPasswordLabel": "Mật khẩu mới",
+      "confirmPasswordLabel": "Nhập lại mật khẩu mới",
+      "submitReset": "Đổi mật khẩu",
+      "successMessage": "Đã đặt lại mật khẩu. Bạn có thể đăng nhập bằng mật khẩu mới."
+    },
+    "register": {
+      "title": "Đăng ký tài khoản hành khách",
+      "subtitle": "Đăng ký bằng email, xác minh bằng mã gửi về hộp thư.",
+      "stepAccount": "Tài khoản",
+      "stepCode": "Mã xác thực",
+      "fullNameLabel": "Họ và tên",
+      "fullNameRequired": "Vui lòng nhập họ và tên",
+      "fullNameTooLong": "Tối đa {{max}} ký tự",
+      "emailLabel": "Email",
+      "passwordLabel": "Mật khẩu",
+      "confirmPasswordLabel": "Nhập lại mật khẩu",
+      "sendCode": "Gửi mã xác thực",
+      "codeSent": "Mã 6 chữ số đã được gửi tới {{email}}.",
+      "verify": "Xác minh và tạo tài khoản",
+      "changeEmail": "Quay lại sửa email",
+      "keepPassword": "Email không đổi nên giữ mật khẩu đã nhập lần trước và mã đã gửi. Muốn đổi mật khẩu, hãy dùng email khác.",
+      "continue": "Tiếp tục nhập mã",
+      "haveAccount": "Đã có tài khoản?"
+    },
+    "changePassword": {
+      "title": "Đổi mật khẩu",
+      "required": "Bạn cần đổi mật khẩu trước khi dùng chức năng khác.",
+      "currentLabel": "Mật khẩu hiện tại",
+      "newLabel": "Mật khẩu mới",
+      "confirmLabel": "Nhập lại mật khẩu mới",
+      "sameAsCurrent": "Mật khẩu mới phải khác mật khẩu hiện tại",
+      "submit": "Đổi mật khẩu",
+      "success": "Đã đổi mật khẩu."
+    },
+    "logout": "Đăng xuất",
+    "session": {
+      "ended": "Phiên đăng nhập đã hết hạn hoặc tài khoản đã đăng nhập ở nơi khác. Vui lòng đăng nhập lại."
+    },
+    "errors": {
+      "generic": "Có lỗi xảy ra. Vui lòng thử lại.",
+      "network": "Không kết nối được máy chủ. Vui lòng thử lại sau.",
+      "server": {
+        "UNCATEGORIZED_EXCEPTION": "Lỗi hệ thống không xác định",
+        "UNAUTHENTICATED": "Chưa đăng nhập hoặc phiên đã hết hạn",
+        "UNAUTHORIZED": "Không có quyền thực hiện thao tác",
+        "INVALID_KEY": "Khóa định danh hoặc tham số dữ liệu không hợp lệ",
+        "USER_NOT_FOUND": "Không tìm thấy người dùng",
+        "LOGIN_FAILED": "Email hoặc mật khẩu không chính xác",
+        "ACCOUNT_LOCKED": "Tài khoản đang tạm khóa, vui lòng thử lại sau",
+        "ACCOUNT_DISABLED": "Tài khoản đã bị vô hiệu hóa",
+        "ACCOUNT_PENDING_VERIFICATION": "Tài khoản chưa xác minh email",
+        "PASSWORD_CHANGE_REQUIRED": "Bạn cần đổi mật khẩu trước khi dùng chức năng khác",
+        "OTP_INVALID": "Mã OTP không đúng",
+        "OTP_EXPIRED": "Mã OTP đã hết hạn",
+        "OTP_NOT_AVAILABLE": "Không có mã OTP đang chờ, vui lòng yêu cầu mã mới",
+        "OTP_RESEND_TOO_SOON": "Vui lòng chờ trước khi yêu cầu mã OTP mới",
+        "OTP_SEND_LIMIT_EXCEEDED": "Đã vượt số lần gửi mã OTP, vui lòng thử lại sau",
+        "PASSWORD_POLICY_VIOLATION": "Mật khẩu phải có 8–64 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt",
+        "PASSWORD_TOO_LONG": "Mật khẩu quá dài",
+        "EMAIL_ALREADY_REGISTERED": "Email đã được đăng ký",
+        "CURRENT_PASSWORD_INCORRECT": "Mật khẩu hiện tại không đúng",
+        "NEW_PASSWORD_SAME_AS_CURRENT": "Mật khẩu mới phải khác mật khẩu hiện tại",
+        "NO_PENDING_REGISTRATION": "Không có đăng ký nào đang chờ xác minh cho email này",
+        "EMAIL_REQUIRED": "Email là bắt buộc",
+        "EMAIL_INVALID": "Email không hợp lệ",
+        "EMAIL_TOO_LONG": "Email tối đa 150 ký tự",
+        "PASSWORD_REQUIRED": "Mật khẩu là bắt buộc",
+        "OTP_CODE_REQUIRED": "Mã OTP là bắt buộc",
+        "OTP_CODE_FORMAT": "Mã OTP gồm 6 chữ số",
+        "FULL_NAME_REQUIRED": "Họ tên là bắt buộc",
+        "FULL_NAME_TOO_LONG": "Họ tên tối đa 150 ký tự"
+      }
+    },
+    "banner": {
+      "logoAlt": "Biểu trưng Trung tâm Quản lý và Điều hành giao thông Thành phố",
+      "authority": "Ủy ban nhân dân thành phố Hà Nội",
+      "center": "Trung tâm Quản lý và Điều hành giao thông Thành phố",
+      "kicker": "Hệ thống quản lý bù trừ",
+      "title": "Doanh thu vé liên thông",
+      "tagline": "Kết nối giao thông công cộng — Minh bạch doanh thu — Phục vụ người dân tốt hơn",
+      "safeTitle": "An toàn",
+      "safeText": "Bảo mật",
+      "linkTitle": "Kết nối",
+      "linkText": "Liên thông",
+      "clearTitle": "Minh bạch",
+      "clearText": "Hiệu quả"
+    }
   }
 }

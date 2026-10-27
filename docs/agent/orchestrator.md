@@ -38,6 +38,7 @@ Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app u
 | Agent Skills specification | tool | https://agentskills.io/specification | approved |
 | Next.js App Router, Vitest, Playwright | tool | https://nextjs.org/docs/app/guides/testing/vitest and https://nextjs.org/docs/app/guides/testing/playwright | approved as the UI stack |
 | Ant Design + Next.js registry | tool | https://ant.design/docs/react/use-with-next | approved 2026-10-14 for `frontend/` (`antd`, `@ant-design/nextjs-registry`, `@ant-design/cssinjs`) |
+| `@ant-design/icons` | library | https://ant.design/components/icon | approved 2026-10-27 (UNI-14 Q21) for icons in `frontend/` |
 | Tailwind CSS (with Ant Design `@layer`) | tool | https://tailwindcss.com/docs and https://ant.design/docs/react/compatible-style | approved 2026-10-14 for `frontend/` |
 | Zustand | tool | https://zustand.docs.pmnd.rs/guides/typescript | approved 2026-10-14 for client state in `frontend/` |
 | FastAPI layout and pytest | tool | https://fastapi.tiangolo.com/tutorial/bigger-applications/ and https://fastapi.tiangolo.com/tutorial/testing/ | approved as a Python API stack |
