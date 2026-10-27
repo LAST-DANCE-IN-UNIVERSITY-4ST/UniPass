@@ -1,15 +1,8 @@
 "use client"
 
-import { ScanOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { GatePrepareForm } from "../../../features/network/components/GatePrepareForm"
 
+/** STAFF gate prep from UNI-15 seed — no tap yet (UNI-50 Q1 b). */
 export default function GatePage() {
-  const { t } = useTranslation()
-  return (
-    <PagePlaceholder
-      title={t("nav.gate", { fallback: "Cổng soát vé" })}
-      icon={ScanOutlined}
-    />
-  )
+  return <GatePrepareForm />
 }

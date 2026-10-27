@@ -7,18 +7,30 @@ import {
 } from "../../../src/components/layout/navConfig"
 
 describe("navConfig unit tests", () => {
-  it("U1 getNavItemsForUserType returns 7 items for STAFF with correct routes", () => {
+  it("U1 getNavItemsForUserType returns 8 items for STAFF with correct routes", () => {
+    // UNI-50 Q2 a / U7 — /network before /gate
     const items = getNavItemsForUserType("STAFF")
-    expect(items).toHaveLength(7)
+    expect(items).toHaveLength(8)
     expect(items.map((i) => i.href)).toEqual([
       "/dashboard",
       "/settlement",
       "/statements",
       "/approvals",
       "/staff",
+      "/network",
       "/gate",
       "/fraud-alerts",
     ])
+  })
+
+  it("T9 isAllowedRoute denies /network for PASSENGER", () => {
+    // UNI-50 T9 / Q3 a
+    expect(isAllowedRoute("/network", "PASSENGER")).toBe(false)
+  })
+
+  it("T10 isAllowedRoute allows /network for STAFF", () => {
+    // UNI-50 T10 / Q3 a
+    expect(isAllowedRoute("/network", "STAFF")).toBe(true)
   })
 
   it("U2 getNavItemsForUserType returns 5 items for PASSENGER with correct routes", () => {

@@ -6,6 +6,7 @@ import {
   CheckCircleOutlined,
   TeamOutlined,
   ScanOutlined,
+  NodeIndexOutlined,
   AlertOutlined,
   ScheduleOutlined,
   QrcodeOutlined,
@@ -58,6 +59,13 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.staff",
     fallbackLabel: "Quản lý nhân viên",
     icon: TeamOutlined,
+  },
+  {
+    key: "network",
+    href: "/network",
+    labelKey: "nav.network",
+    fallbackLabel: "Mạng lưới",
+    icon: NodeIndexOutlined,
   },
   {
     key: "gate",
