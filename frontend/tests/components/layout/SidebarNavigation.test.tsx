@@ -14,7 +14,8 @@ describe("SidebarNavigation", () => {
     currentPathname = "/dashboard"
   })
 
-  it("T3 renders all 7 staff menu items for STAFF user", () => {
+  it("T3 renders all 8 staff menu items for STAFF user including Mạng lưới", () => {
+    // UNI-50 T1 / Q2 a
     useAuthStore.getState().signedIn(aUser({ userType: "STAFF" }))
 
     render(<SidebarNavigation />)
@@ -24,6 +25,7 @@ describe("SidebarNavigation", () => {
     expect(screen.getByText("Sao kê đơn vị")).toBeDefined()
     expect(screen.getByText("Duyệt bù trừ")).toBeDefined()
     expect(screen.getByText("Quản lý nhân viên")).toBeDefined()
+    expect(screen.getByText("Mạng lưới")).toBeDefined()
     expect(screen.getByText("Cổng soát vé")).toBeDefined()
     expect(screen.getByText("Cảnh báo gian lận")).toBeDefined()
 
