@@ -23,7 +23,7 @@ Hệ thống AFC liên thông + bù trừ doanh thu GTCC Hà Nội. Tài liệu 
 | [10-ai.md](10-ai.md) | Registry model, gợi ý vé, gian lận, insight bù trừ, dự báo, what-if | 9 |
 | [11-system-audit.md](11-system-audit.md) | Audit, outbox, idempotency, tham số, sequence, job, dead-letter | 8 |
 
-Tổng: **~93 bảng** trong thiết kế đầy đủ (trên giấy). Phạm vi code P0 đến 20/11 chỉ 42 bảng, xem [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md) §3. (Bản Notion cũ 27 bảng; tăng do tách thực thể bị gộp sai, sổ cái bất biến, staging AFC, dual-control bù trừ – chi tiết trong từng file.)
+Tổng: **~93 bảng** trong thiết kế đầy đủ (trên giấy). Phạm vi code P0 đến 20/11 chỉ 44 bảng, xem [00-danh-gia-va-pham-vi.md](00-danh-gia-va-pham-vi.md) §3. (Bản Notion cũ 27 bảng; tăng do tách thực thể bị gộp sai, sổ cái bất biến, staging AFC, dual-control bù trừ – chi tiết trong từng file.)
 
 Mỗi file domain gồm đủ: phạm vi nghiệp vụ → ER Mermaid → chiến lược ID → cột từng `tbl…` → bảng quan hệ 1–1 / 1–n / n–n (đã phân rã) → quy tắc vận hành / RBAC liên quan.
 

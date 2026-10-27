@@ -47,15 +47,18 @@ Controllers map only the resource path (`@RequestMapping("/fares")`). The prefix
 
 Annotations hold no logic and no secret. Do not copy the fare formula into a description beyond the sentence the spec already states.
 
-## Step 4 — export (after tests pass)
+## Step 4 — generate, check and fix (after tests pass, automatic)
 
-1. Start the stack: `docker compose up -d --build` from the repo root, and wait for `http://localhost:8080/actuator/health/readiness`.
-2. Check `http://localhost:8080/swagger-ui.html` opens, each new endpoint is under the right group and tag, and the lock matches the real security.
-3. `node scripts/export-openapi.mjs` (Node 18 or newer, runs on Ubuntu and Windows). It writes `docs/api/openapi.json`, `docs/api/<group>.md` (English) and `docs/api/README.md`. `--check` exits 1 when the files are out of date.
-4. Read the diff of `docs/api/`. Every endpoint of this task is present. Auth line, request fields, error codes match the code. A missing description means the annotation is missing: fix the code, not the generated file.
-5. Record the command and result in `TEST.md` → run log, and list `docs/api/*` in `DELIVERY.md`.
+UniBot runs this itself, without waiting for the human. One command starts a temporary server, regenerates `docs/api/`, checks it, and stops the server again:
 
-If the server cannot run in this environment, say so, leave `docs/api/` unchanged, and write the command the human must run. Do not hand-write the generated files.
+1. `scripts/unipass.sh docs` (the human types `unipass docs` in a terminal; Ubuntu, WSL or Git Bash). The script loads `.env` into its own process, prints no value from it, builds the current code, uses a free port (from 8090), and leaves any server the human already runs alone. It writes `server/target/unipass-docs.result` with `export=ok|fail`, `check=ok|fail` and `git diff --stat -- docs/api`.
+2. Read the result and the diff of `docs/api/`. Every endpoint of this task is present, each has its 200 response with the data fields, and the auth line, request fields and error codes match the code. A missing description means a missing annotation. Springdoc drops the default 200 response when `@ApiResponses` lists only errors, so list `responseCode = "200"` there too.
+3. If anything is wrong or missing, fix the annotation or the DTO in the code (never the generated file), then run step 1 again. Repeat until `check=ok` and the diff is right, at most three rounds. After the third round, stop and report what is still wrong.
+4. Record the command and result in `TEST.md` → run log, and list `docs/api/*` in `DELIVERY.md`.
+
+If `scripts/unipass.sh docs` cannot run (no Docker, no `.env`, no free port), say so, leave `docs/api/` unchanged, and ask the human to type `unipass docs`. Do not hand-write the generated files, and do not read or print `.env`.
+
+Manual check for the human: `unipass` starts the server in the foreground, then `http://localhost:<port>/swagger-ui.html` shows the groups, tags and locks.
 
 ## Step 5 — stage
 

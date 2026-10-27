@@ -8,7 +8,7 @@ Every response uses the envelope `{ code, message, data }`. `code` equals the HT
 
 ## Fare
 
-Thu (Collect): fare quotes from transport mode and distance.
+Thu (Collect): fare quote from mode and distance
 
 | Method | Path | Summary |
 |---|---|---|
@@ -18,7 +18,7 @@ Thu (Collect): fare quotes from transport mode and distance.
 
 **Quote a single-ride fare**
 
-Fare = flag fall + price per kilometre x distance, in integer VND. Bus: 3,000 + 450 per km. Metro: 8,000 + 850 per km. Nothing is charged.
+Fare = flag fall + price per kilometre x distance, in integer VND, using the ACTIVE fare rule of the mode and payment class on the day (srs-04 UP-FARE-01..04). Electronic fares are not rounded up; cash fares are rounded up to the next 1,000 VND. BRT is priced as BUS. Nothing is charged.
 
 Authentication: none (public)
 
@@ -26,14 +26,18 @@ Authentication: none (public)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `distanceMetres` | integer int32 | yes | Trip distance in metres, an integer greater than or equal to 0. >= 0. example `1000` |
-| `transportMode` | enum (BUS, METRO, BRT) | yes | Transport mode. Selects the flag fall and the price per kilometre. example `"BUS"` |
+| `distanceMetres` | integer int32 | yes | Trip distance in metres, an integer greater than or equal to 0. For CASH on a bus, the distance to the end of the route. >= 0. example `1000` |
+| `onDate` | string date |  | Day whose fare rule applies, ISO date. Defaults to today in Vietnam time (Asia/Ho_Chi_Minh). example `"2026-10-27"` |
+| `paymentClass` | enum (ELECTRONIC, CASH) | yes | How the ride is paid. ELECTRONIC is not rounded; CASH is rounded up to the next 1,000 VND. example `"CASH"` |
+| `transportMode` | enum (BUS, METRO, BRT) | yes | Transport mode. Selects the fare rule. BRT is priced as BUS. example `"BUS"` |
 
 **Responses**
 
 | Status | Meaning |
 |---|---|
-| 200 | OK |
+| 200 | The fare in VND and the fare rule that priced it. |
+| 400 | Validation failed, or the distance is not an integer number of metres. |
+| 404 | No ACTIVE fare rule covers this mode, payment class and day (FARE_RULE_NOT_FOUND). |
 
 **Response data (200)**
 
@@ -41,9 +45,15 @@ Authentication: none (public)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | FareQuoteResponse |  |  |
+| `data.baseFareVnd` | integer int32 |  | Flag fall of the rule, in VND, an integer. example `3000` |
 | `data.distanceMetres` | integer int32 |  | Distance used for the quote, in metres. example `1000` |
-| `data.fareVnd` | integer int64 |  | Fare in VND, an integer. Flag fall plus price per kilometre times distance, no rounding. example `3450` |
-| `data.formulaDescription` | string |  | Human-readable formula that produced the fare. example `"3,000 + 450đ/km"` |
+| `data.fareRuleCode` | string |  | Code of the fare rule that priced the ride. example `"BUS_ELECTRONIC_2025"` |
+| `data.fareRuleId` | integer int32 |  | Id of the fare rule that priced the ride; a ride stores it as its price snapshot. example `1` |
+| `data.fareVnd` | integer int64 |  | Fare in VND, an integer. Flag fall plus price per kilometre times distance, rounded by the rule. example `3450` |
+| `data.formulaDescription` | string |  | Human-readable formula of the rule. example `"3,000 + 450đ/km"` |
+| `data.onDate` | string date |  | Day the rule was looked up for. Empty when the quote was made from a stored rule id. example `"2026-10-27"` |
+| `data.paymentClass` | enum (ELECTRONIC, CASH) |  | How the ride is paid under the rule that was used. example `"ELECTRONIC"` |
+| `data.perKmVnd` | integer int32 |  | Price per kilometre of the rule, in VND, an integer. example `450` |
 | `data.transportMode` | enum (BUS, METRO, BRT) |  | Transport mode that was quoted. example `"BUS"` |
 | `message` | string |  |  |
 
