@@ -18,11 +18,15 @@ interface ChangePasswordValues {
   confirmPassword: string
 }
 
+export interface ChangePasswordFormProps {
+  inAppShell?: boolean
+}
+
 /**
  * Change password while logged in; required before anything else when `mustChangePassword` is set.
  * Also holds the logout button until an app shell exists (srs-01 UP-IAM-23, 25, 27; UNI-14 SPECS §1.7, Q19).
  */
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ inAppShell = false }: ChangePasswordFormProps = {}) {
   const { t } = useTranslation()
   const router = useRouter()
   const mustChange = useAuthStore((s) => s.status === "passwordChangeRequired")
@@ -38,6 +42,7 @@ export function ChangePasswordForm() {
     setError(null)
     try {
       await changePassword({ currentPassword: values.currentPassword, newPassword: values.newPassword })
+      form.resetFields()
       const user = await getCurrentUser()
       useAuthStore.getState().signedIn(user)
       void messageApi.success(t("auth.changePassword.success", { fallback: "Đã đổi mật khẩu." }))
@@ -66,18 +71,22 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <div className="w-full h-full flex flex-col justify-between">
+    <div className={inAppShell ? "w-full" : "w-full h-full flex flex-col justify-between"}>
       {messageHolder}
-      <div className="flex justify-end mb-2 shrink-0">
-        <LanguageSwitcher />
-      </div>
-
-      <div className="w-full max-w-md mx-auto my-auto py-2">
-        <div className="mb-5">
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight m-0">
-            {t("auth.changePassword.title", { fallback: "Đổi mật khẩu" })}
-          </h1>
+      {!inAppShell && (
+        <div className="flex justify-end mb-2 shrink-0">
+          <LanguageSwitcher />
         </div>
+      )}
+
+      <div className={inAppShell ? "w-full py-1" : "w-full max-w-md mx-auto my-auto py-2"}>
+        {!inAppShell && (
+          <div className="mb-5">
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight m-0">
+              {t("auth.changePassword.title", { fallback: "Đổi mật khẩu" })}
+            </h1>
+          </div>
+        )}
 
         {mustChange && (
           <Alert
@@ -159,16 +168,18 @@ export function ChangePasswordForm() {
           </Button>
         </Form>
 
-        <Button
-          size="large"
-          block
-          icon={<LogoutOutlined aria-hidden />}
-          onClick={() => void signOut()}
-          disabled={loading}
-          className="min-h-12 mt-3"
-        >
-          {t("auth.logout", { fallback: "Đăng xuất" })}
-        </Button>
+        {!inAppShell && (
+          <Button
+            size="large"
+            block
+            icon={<LogoutOutlined aria-hidden />}
+            onClick={() => void signOut()}
+            disabled={loading}
+            className="min-h-12 mt-3"
+          >
+            {t("auth.logout", { fallback: "Đăng xuất" })}
+          </Button>
+        )}
       </div>
     </div>
   )
