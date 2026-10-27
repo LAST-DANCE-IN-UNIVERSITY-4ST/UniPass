@@ -3,6 +3,7 @@ docs/agent-runs/
 
 # Local secrets. .env.example stays in git.
 .env
+docker/pgadmin/pgpass
 
 **/target/
 !.mvn/wrapper/maven-wrapper.jar

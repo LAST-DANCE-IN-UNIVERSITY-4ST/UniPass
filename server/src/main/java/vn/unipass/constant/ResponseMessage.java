@@ -35,6 +35,7 @@ public enum ResponseMessage {
     FARE_RELEASE_SUCCESS("Quyết toán cước và giải phóng số tiền giữ thành công"),
     TAP_IN_SUCCESS("Quẹt thẻ vào ga / lên xe thành công"),
     TAP_OUT_SUCCESS("Quẹt thẻ ra ga / xuống xe thành công"),
+    NETWORK_CATALOG_SUCCESS("Lấy danh mục mạng lưới thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),

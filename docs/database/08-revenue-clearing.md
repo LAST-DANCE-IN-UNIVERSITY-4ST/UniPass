@@ -37,7 +37,8 @@ DT_i = \frac{a_i \times \text{Giá mở cửa} + b_i \times \text{Giá 1km}}{\su
 
 ```
 WeightMilli_i = a_i * BaseFareVnd_mode * 1000 + DistanceM_i * PerKmVnd_mode
-              = Σ FareWeightMilli của các ride hợp lệ trên tuyến i
+              = Σ (Base*1000 + DistanceM*PerKm) của từng ride hợp lệ trên tuyến i
+                (P0: không lưu cột FareWeightMilli trên tblRide — tính lúc phân bổ từ DistanceM + FareWeightRate)
 Allocated_i   = floor(PricePaid * Weight_i / SumWeight)  + phân phần dư lớn nhất
 ```
 

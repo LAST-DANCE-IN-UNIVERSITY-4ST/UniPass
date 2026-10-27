@@ -3,7 +3,7 @@
 | Mục | Giá trị |
 |---|---|
 | Mã tài liệu | `UP-SRS-03` |
-| Phiên bản | 0.1 |
+| Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
 | Người phụ trách | Bảo, [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
@@ -49,11 +49,11 @@ Không code: người giám hộ, bản đồng ý, file minh chứng. Đường
 |---|---|---|---|---|
 | UP-PAX-01 | Hệ thống phải lưu một hồ sơ hành khách, giấy tờ của người đó, danh mục đối tượng, và lần gán đối tượng còn hiệu lực. | P0 | 03 §4, P0 | Xem xét migration |
 | UP-PAX-02 | Hệ thống phải cho một hồ sơ gắn với nhiều nhất một tài khoản đăng nhập. | P0 | 03 §5 | Test |
-| UP-PAX-03 | Job hằng ngày phải cấp `FREE_ELDERLY` khi người đủ 60 tuổi theo ngày sinh, và đóng `FREE_CHILD_UNDER6` khi đủ 6 tuổi. | P0 | 03 §6.1 | Test |
+| UP-PAX-03 | Job (hoặc lệnh demo) phải cấp `FREE_ELDERLY` khi người đủ 60 tuổi theo ngày sinh. Đóng `FREE_CHILD_UNDER6` chỉ khi mã đó có trong seed (giấy / sau demo). | P0 | 03 §6.1 | Test |
 | UP-PAX-04 | Hệ thống phải có đối tượng hộ nghèo `FREE_POOR`. | P0 | 00 §1 | Xem xét seed |
 | UP-PAX-05 | Hệ thống phải cho vé lượt không định danh: `PassengerId` trên vé và trên chuyến được để trống. | P0 | 03 §6.3 | Test |
 | UP-PAX-06 | Hết hạn ưu đãi sinh viên không thu hồi vé tháng đã mua. Lần mua sau dùng giá mới. | P0 | 03 §6.2 | Test |
-| UP-PAX-07 | Số giấy tờ và số điện thoại phải được lưu theo mức đã ghi: mã hóa cột, hash để tra, và che khi hiển thị. Nhân viên hỗ trợ thấy bản đủ chỉ khi có quyền `PASSENGER:READ_PII`. | P0 | 03 §6.4 | Test |
+| UP-PAX-07 | Số giấy tờ lưu **hash** để tra và **4 số cuối** để che khi hiển thị. P0 không lưu bản mã hóa AES; không lưu SĐT trên `tblPassenger` (email login ở `tblUserAccount`). | P0 | 03 §6.3 | Test |
 
 ### 3.1 Dữ liệu
 
@@ -82,4 +82,4 @@ Tra giá và đếm thẻ miễn phí chỉ cần đọc bảng gán đối tư�
 
 ### 5.2 Ngoài phạm vi
 
-Hồ sơ người giám hộ. Màn hình xin consent. Kho file ảnh minh chứng.
+Hồ sơ người giám hộ. Consent. Evidence file. AES giấy tờ, phone/email trên passenger, issuer/reviewer entitlement. Seed demo tối thiểu: `FREE_ELDERLY`, `FREE_POOR`, `PRIORITY_STUDENT`.

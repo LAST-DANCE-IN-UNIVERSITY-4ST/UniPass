@@ -107,10 +107,19 @@ Làm lần lượt từng bước. Các lệnh chạy được trên Ubuntu, mac
 
    Không in gì là đúng. Báo `variable is not set` nghĩa là `.env` còn thiếu biến.
 
-5. Dựng và chạy toàn bộ (Postgres và API). Lần đầu mất vài phút vì phải build.
+5. Dựng Postgres + pgAdmin (xem DB). Lần đầu kéo image vài phút.
 
    ```text
-   docker compose up -d --build
+   docker compose up -d
+   ```
+
+   - pgAdmin: `http://localhost:5050` — đăng nhập bằng `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` trong `.env`. Server **UniPass local** đã sẵn (host trong mạng Docker là `postgres`).
+   - File mật khẩu DB cho pgAdmin: `docker/pgadmin/pgpass` (tạo từ `pgpass.example` nếu thiếu).
+
+   Chạy thêm API Java:
+
+   ```text
+   docker compose --profile api up -d --build
    ```
 
 6. Chờ API sẵn sàng. Trước hết xem cả hai container đang chạy: `docker compose ps` phải hiện `postgres` và `server` đều `Up`. Nếu `server` là `Exited`, chạy `docker compose logs server` để đọc lỗi (xem bảng sự cố bên dưới). Lệnh dưới in `UP` khi xong. Nếu chưa, đợi vài giây rồi chạy lại.

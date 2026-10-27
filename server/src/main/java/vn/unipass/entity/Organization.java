@@ -4,8 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
+import vn.unipass.enums.OrganizationType;
 
-/** An organization of the network. Seeded by Flyway V17. Source: docs/database/02-organization-network.md §4.1. */
 @Getter
 @Setter
 @SuperBuilder
@@ -17,23 +17,19 @@ import lombok.experimental.SuperBuilder;
 public class Organization extends BaseEntity {
 
     @Id
-    @Column(name = "OrganizationId", nullable = false, updatable = false)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "OrganizationId")
     Integer organizationId;
 
-    @Column(name = "OrganizationCode", nullable = false, length = 30)
+    @Column(name = "OrganizationCode", nullable = false, unique = true, length = 30)
     String organizationCode;
 
     @Column(name = "OrganizationName", nullable = false, length = 200)
     String organizationName;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "OrganizationType", nullable = false, length = 25)
-    String organizationType;
-
-    @Column(name = "ParentOrganizationId")
-    Integer parentOrganizationId;
-
-    @Column(name = "TaxCode", length = 20)
-    String taxCode;
+    OrganizationType organizationType;
 
     @Column(name = "IsSettlementParty", nullable = false)
     Boolean isSettlementParty;

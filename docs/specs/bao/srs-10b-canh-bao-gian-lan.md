@@ -3,7 +3,7 @@
 | Mục | Giá trị |
 |---|---|
 | Mã tài liệu | `UP-SRS-10B` |
-| Phiên bản | 0.2 |
+| Phiên bản | 0.3 |
 | Trạng thái | `DRAFT` |
 | Người phụ trách | Bảo. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
@@ -33,7 +33,7 @@ Cảnh báo liên quan đến bù trừ: lần quẹt giả làm sai số lần 
 
 ### 1.4 Giới hạn
 
-Không code: kho mô hình, Isolation Forest, tự khóa thẻ.
+Không code: kho mô hình, Isolation Forest, tự khóa thẻ, RiskScore/Severity/ModelId, bảng `tblFraudAlertRide` (P0: `RideId1` / `RideId2` trên `tblFraudAlert`).
 
 ### 1.5 Định nghĩa
 
@@ -53,8 +53,8 @@ Cảnh báo không tự khóa thẻ trong đợt này, vì danh sách chặn ch�
 
 | Mã | Phát biểu | Ưu tiên | Nguồn | Cách kiểm tra |
 |---|---|---|---|---|
-| UP-AI-01 | Hệ thống phải lưu cảnh báo gian lận (`tblFraudAlert`). Bảng gợi ý thuộc [srs-10a](../tuan-anh/srs-10a-goi-y-ve.md). | P0 | 10, P0 | Xem xét migration |
-| UP-AI-03 | Hai lần quẹt mà thời gian không đủ để đi giữa hai điểm thì phải có một cảnh báo. | P0 | 00 §4 | Test |
+| UP-AI-01 | Hệ thống phải lưu cảnh báo gian lận (`tblFraudAlert`) với các cột tinh gọn (AlertType, FareMediumId, RideId1, RideId2, Status, Note). Bảng gợi ý thuộc [srs-10a](../tuan-anh/srs-10a-goi-y-ve.md). | P0 | 10 §4.3, P0 | Xem xét migration |
+| UP-AI-03 | Hai lần quẹt / hai chuyến mà thời gian không đủ để đi giữa hai điểm thì phải có một cảnh báo `IMPOSSIBLE_TRAVEL`. | P0 | 00 §4 | Test |
 
 UP-AI-04 (không ghi tiền) và UP-AI-05 (bảng tiền không có khóa ngoại sang AI) ở [srs-10a](../tuan-anh/srs-10a-goi-y-ve.md) áp cho cả phần này.
 

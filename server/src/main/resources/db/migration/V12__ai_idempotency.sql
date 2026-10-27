@@ -1,6 +1,7 @@
--- Ticket suggestion, one fraud alert, and the money idempotency key.
+-- Ticket suggestion, one fraud alert (slim), and the money idempotency key.
 -- Source: docs/database/10-ai.md §4.2–§4.3 and docs/database/11-system-audit.md §4.3.
--- ModelId has no foreign key: tblAiModelRegistry is not P0.
+-- ModelId on recommendation has no foreign key: tblAiModelRegistry is not P0.
+-- Reset local DB after changing this file (same as V03 slim note).
 
 create table tblTicketRecommendation (
     RecommendationId uuid primary key,
@@ -28,38 +29,27 @@ create table tblTicketRecommendation (
 
 create index IX_tblTicketRecommendation_Account on tblTicketRecommendation (TransitAccountId);
 
+-- Fraud alert P0 slim 26/10/2026. Source: docs/database/10-ai.md §4.3.
+-- RideId1 / RideId2 are logical refs to tblRide (no FK: fact may stay after alert).
+
 create table tblFraudAlert (
     FraudAlertId uuid primary key,
-    ModelId integer not null,
     AlertType varchar(30) not null,
-    Severity varchar(10) not null,
-    RiskScore numeric(6, 5) not null,
     FareMediumId uuid references tblFareMedium (FareMediumId),
-    TransitAccountId uuid references tblTransitAccount (TransitAccountId),
-    PassengerId uuid,
-    Explanation jsonb not null,
+    RideId1 bigint,
+    RideId2 bigint,
     Status varchar(15) not null,
-    ReviewedBy uuid references tblUserAccount (UserAccountId),
-    ReviewedAt timestamptz,
-    ResolutionAction varchar(30),
+    Note varchar(300),
     CreatedAt timestamptz not null default now(),
     CreatedBy uuid not null references tblUserAccount (UserAccountId),
     UpdatedAt timestamptz not null default now(),
     UpdatedBy uuid not null references tblUserAccount (UserAccountId),
     RowVersion integer not null default 1,
-    constraint CK_tblFraudAlert_Type check (AlertType in (
-        'PASS_SHARING', 'IMPOSSIBLE_TRAVEL', 'DUPLICATE_TAP',
-        'EXCESSIVE_INFERRED_EXIT', 'BALANCE_MISMATCH', 'VELOCITY'
-    )),
-    constraint CK_tblFraudAlert_Severity check (Severity in ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
-    constraint CK_tblFraudAlert_Score check (RiskScore >= 0 and RiskScore <= 1),
-    constraint CK_tblFraudAlert_Status check (Status in (
-        'NEW', 'UNDER_REVIEW', 'CONFIRMED', 'FALSE_POSITIVE', 'DISMISSED'
-    ))
+    constraint CK_tblFraudAlert_Type check (AlertType in ('IMPOSSIBLE_TRAVEL')),
+    constraint CK_tblFraudAlert_Status check (Status in ('NEW', 'CONFIRMED', 'DISMISSED'))
 );
 
 create index IX_tblFraudAlert_Medium on tblFraudAlert (FareMediumId);
-create index IX_tblFraudAlert_Account on tblFraudAlert (TransitAccountId);
 
 create table tblIdempotencyKey (
     IdempotencyKey varchar(120) primary key,

@@ -42,6 +42,14 @@
       "name": "Wallet"
     },
     {
+      "description": "Đo (Measure): read-only organization network catalog (routes, stops, devices).",
+      "name": "Network"
+    },
+    {
+      "description": "Đo (Measure): read-only routes, stops, devices",
+      "name": "Network"
+    },
+    {
       "description": "Monitor and interact",
       "externalDocs": {
         "description": "Spring Boot Actuator Web API Documentation",
@@ -249,6 +257,58 @@
         "summary": "Actuator web endpoint 'info'",
         "tags": [
           "Actuator"
+        ]
+      }
+    },
+    "/api/v1/afc-devices": {
+      "get": {
+        "description": "Seeded gate and bus validator devices. Source: UNI-15 Q-DEV / Q-DEV2.",
+        "operationId": "listDevices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListAfcDeviceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List AFC devices",
+        "tags": [
+          "Network"
         ]
       }
     },
@@ -981,6 +1041,342 @@
         ]
       }
     },
+    "/api/v1/routes": {
+      "get": {
+        "description": "Returns seeded demo routes. Source: docs/database/02-organization-network.md; UNI-15 SPECS §1.",
+        "operationId": "listRoutes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRouteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List routes",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/routes/{routeCode}": {
+      "get": {
+        "description": "Returns one route including organizationId. Business error: ROUTE_NOT_FOUND.",
+        "operationId": "getRoute",
+        "parameters": [
+          {
+            "description": "Route code, for example BUS_01 or METRO_2A",
+            "in": "path",
+            "name": "routeCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRouteResponse"
+                }
+              }
+            },
+            "description": "Route code is unknown (ROUTE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get route by code",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/routes/{routeCode}/variants/{directionCode}/stops": {
+      "get": {
+        "description": "Ordered SeqNo with CumulativeDistanceM for direction Version 1. Source: 02 §4.8.",
+        "operationId": "listVariantStops",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routeCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "OUT, IN, or LOOP",
+            "in": "path",
+            "name": "directionCode",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OUT",
+                "IN",
+                "LOOP"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRouteVariantStopResponse"
+                }
+              }
+            },
+            "description": "Route or variant is unknown (ROUTE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List stops on a route variant",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/stops": {
+      "get": {
+        "description": "All seeded stops with ZoneCode RING1 or OUTSIDE.",
+        "operationId": "listStops",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListStopResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List stops",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/stops/{stopCode}": {
+      "get": {
+        "description": "Returns one stop including ZoneCode. Business error: STOP_NOT_FOUND.",
+        "operationId": "getStop",
+        "parameters": [
+          {
+            "description": "Stop code, for example M2A_01",
+            "in": "path",
+            "name": "stopCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStopResponse"
+                }
+              }
+            },
+            "description": "Stop code is unknown (STOP_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get stop by code",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
     "/api/v1/wallets/{transitAccountId}/balance": {
       "get": {
         "description": "Returns the balance and overdraft limit of one transit account.",
@@ -1132,6 +1528,58 @@
   },
   "components": {
     "schemas": {
+      "AfcDeviceResponse": {
+        "type": "object",
+        "description": "AFC device catalog row",
+        "properties": {
+          "deviceId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Device primary key",
+            "example": 1
+          },
+          "deviceSerial": {
+            "type": "string",
+            "description": "Device serial used at tap ingest",
+            "example": "GATE-M2A-01"
+          },
+          "deviceType": {
+            "type": "string",
+            "description": "GATE | VALIDATOR | BUS_VALIDATOR",
+            "example": "GATE"
+          },
+          "organizationCode": {
+            "type": "string",
+            "description": "Owning organization code",
+            "example": "METRO_HN"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Owning organization id",
+            "example": 5
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE | FAULTY | RETIRED",
+            "example": "ACTIVE"
+          },
+          "stopCode": {
+            "type": "string",
+            "description": "Host stop code",
+            "example": "M2A_01"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Host stop id when fixed at a gate",
+            "example": 1
+          }
+        },
+        "required": [
+          "deviceSerial"
+        ]
+      },
       "ApiResponseCsrfTokenResponse": {
         "type": "object",
         "properties": {
@@ -1177,6 +1625,78 @@
           }
         }
       },
+      "ApiResponseListAfcDeviceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AfcDeviceResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListRouteResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListRouteVariantStopResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteVariantStopResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListStopResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseLoginResponse": {
         "type": "object",
         "properties": {
@@ -1186,6 +1706,36 @@
           },
           "data": {
             "$ref": "#/components/schemas/LoginResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseRouteResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RouteResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStopResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StopResponse"
           },
           "message": {
             "type": "string"
@@ -1618,6 +2168,133 @@
           "code",
           "email",
           "newPassword"
+        ]
+      },
+      "RouteResponse": {
+        "type": "object",
+        "description": "Transit route catalog row",
+        "properties": {
+          "isSubsidized": {
+            "type": "boolean",
+            "description": "Subsidized bus routes qualify for Ring-1 free boarding",
+            "example": true
+          },
+          "modeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 = BUS, 2 = METRO",
+            "example": 2
+          },
+          "organizationCode": {
+            "type": "string",
+            "description": "Organization code",
+            "example": "METRO_HN"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Operating organization id (snapshot source for rides)",
+            "example": 5
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Stable route code",
+            "example": "METRO_2A"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route primary key",
+            "example": 1
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Cat Linh – Ha Dong"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE | SUSPENDED | CLOSED",
+            "example": "ACTIVE"
+          }
+        },
+        "required": [
+          "routeCode"
+        ]
+      },
+      "RouteVariantStopResponse": {
+        "type": "object",
+        "description": "Ordered stop on a route variant with cumulative distance",
+        "properties": {
+          "cumulativeDistanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cumulative distance from the first stop, in metres, an integer",
+            "example": 0
+          },
+          "seqNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Sequence along the variant",
+            "example": 1
+          },
+          "stopCode": {
+            "type": "string",
+            "description": "Stop code",
+            "example": "M2A_01"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stop id",
+            "example": 1
+          },
+          "stopName": {
+            "type": "string",
+            "description": "Stop name",
+            "example": "Cat Linh"
+          },
+          "zoneCode": {
+            "type": "string",
+            "description": "RING1 or OUTSIDE",
+            "example": "RING1"
+          }
+        }
+      },
+      "StopResponse": {
+        "type": "object",
+        "description": "Stop or station catalog row",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "ACTIVE or CLOSED",
+            "example": "ACTIVE"
+          },
+          "stopCode": {
+            "type": "string",
+            "description": "Stable stop code",
+            "example": "M2A_01"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stop primary key",
+            "example": 1
+          },
+          "stopName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Cat Linh"
+          },
+          "zoneCode": {
+            "type": "string",
+            "description": "RING1 or OUTSIDE",
+            "example": "RING1"
+          }
+        },
+        "required": [
+          "stopCode",
+          "zoneCode"
         ]
       },
       "TopUpRequest": {
