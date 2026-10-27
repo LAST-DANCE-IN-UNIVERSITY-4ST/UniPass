@@ -80,7 +80,12 @@ frontend/tests/components/layout/ProtectedRoute.test.tsx
 frontend/tests/components/layout/SidebarNavigation.test.tsx
 frontend/tests/support/setup.ts
 frontend/tests/unit/layout/navConfig.test.ts
+docs/overview/00-muc-luc.md
+docs/overview/chuong-1-co-so/kien/uni-44-khung-giao-dien.md
+docs/overview/chuong-2-phan-tich-thiet-ke/kien/uni-44-khung-giao-dien.md
+docs/overview/chuong-3-cai-dat-kiem-thu/kien/uni-44-khung-giao-dien.md
 ```
+
 
 ---
 
