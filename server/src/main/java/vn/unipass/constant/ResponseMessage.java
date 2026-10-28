@@ -41,6 +41,10 @@ public enum ResponseMessage {
     TOPUP_WALLET_SUCCESS("Nạp tiền vào ví điện tử thành công"),
     DEBIT_WALLET_SUCCESS("Trừ tiền ví điện tử thành công"),
     CARD_ISSUANCE_SUCCESS("Phát hành thẻ thành công"),
+    LIST_FARE_MEDIA_SUCCESS("Lấy danh sách thẻ của tôi thành công"),
+    ACTIVATE_APP_QR_SUCCESS("Kích hoạt thẻ ảo thành công"),
+    BLOCK_FARE_MEDIUM_SUCCESS("Khóa thẻ thành công"),
+    ISSUE_QR_SUCCESS("Cấp mã QR thành công"),
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),

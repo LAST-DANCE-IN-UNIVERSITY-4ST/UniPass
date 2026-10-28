@@ -38,8 +38,16 @@
       "name": "Wallet"
     },
     {
+      "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card",
+      "name": "FareMedium"
+    },
+    {
       "description": "Thu (Collect): balance and top-up",
       "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
+      "name": "FareMedium"
     },
     {
       "description": "Monitor and interact",
@@ -918,6 +926,358 @@
         ]
       }
     },
+    "/api/v1/fare-media/app-qr": {
+      "post": {
+        "description": "Attaches an ACTIVE virtual card (APP_QR) to a transit account the caller owns. An account has at most one ACTIVE APP_QR or NFC_CARD (srs-05 UP-WAL-02); block the old card first to change the type (UP-WAL-03).",
+        "operationId": "activateAppQr",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateAppQrRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The new card."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The caller does not own this transit account (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "No such transit account (WALLET_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The account already has an ACTIVE APP_QR or NFC_CARD (ACTIVE_CARD_ALREADY_EXISTS)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The transit account is not ACTIVE (WALLET_NOT_ACTIVE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Activate my virtual card",
+        "tags": [
+          "FareMedium"
+        ]
+      }
+    },
+    "/api/v1/fare-media/mine": {
+      "get": {
+        "description": "Returns the cards of the logged-in rider, newest first; an empty list when the rider has no transit account yet. Source: docs/specs/tuan-anh/00-module-thu.md section 6; UNI-28 Q2.",
+        "operationId": "listMine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListFareMediumResponse"
+                }
+              }
+            },
+            "description": "The rider's cards."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List my cards",
+        "tags": [
+          "FareMedium"
+        ]
+      }
+    },
+    "/api/v1/fare-media/{fareMediumId}/block": {
+      "post": {
+        "description": "Sets an ACTIVE card of the caller to BLOCKED, or to LOST when lost is true. A blocked card is not activated again. Source: srs-05 UP-WAL-03.",
+        "operationId": "block",
+        "parameters": [
+          {
+            "description": "Card to block.",
+            "in": "path",
+            "name": "fareMediumId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockFareMediumRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The blocked card."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The reason is missing or longer than 200 characters (BLOCK_REASON_REQUIRED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The card is not the caller's (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "No such card (FARE_MEDIUM_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFareMediumResponse"
+                }
+              }
+            },
+            "description": "The card is not ACTIVE (FARE_MEDIUM_NOT_ACTIVE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Block or report lost one of my cards",
+        "tags": [
+          "FareMedium"
+        ]
+      }
+    },
+    "/api/v1/fare-media/{fareMediumId}/qr": {
+      "get": {
+        "description": "Returns a signed QR text that is accepted for 30 seconds after expiresAt minus 30 seconds; call again every 30 seconds. Source: docs/database/05-account-wallet.md section 4.3; UNI-28 Q8.",
+        "operationId": "currentQr",
+        "parameters": [
+          {
+            "description": "Virtual card (APP_QR).",
+            "in": "path",
+            "name": "fareMediumId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseQrCodeResponse"
+                }
+              }
+            },
+            "description": "The QR text and the time it stops being accepted."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseQrCodeResponse"
+                }
+              }
+            },
+            "description": "The card is not the caller's (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseQrCodeResponse"
+                }
+              }
+            },
+            "description": "No such card, or the card has no QR (FARE_MEDIUM_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseQrCodeResponse"
+                }
+              }
+            },
+            "description": "The card is blocked, lost, expired or not attached (FARE_MEDIUM_NOT_ACTIVE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get the current QR of my virtual card",
+        "tags": [
+          "FareMedium"
+        ]
+      }
+    },
     "/api/v1/fares/quote": {
       "post": {
         "description": "Fare = flag fall + price per kilometre x distance, in integer VND, using the ACTIVE fare rule of the mode and payment class on the day (srs-04 UP-FARE-01..04). Electronic fares are not rounded up; cash fares are rounded up to the next 1,000 VND. BRT is priced as BUS. Nothing is charged.",
@@ -1172,6 +1532,20 @@
   },
   "components": {
     "schemas": {
+      "ActivateAppQrRequest": {
+        "type": "object",
+        "properties": {
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Transit account whose virtual card (APP_QR) is activated. The caller must own it.",
+            "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
+          }
+        },
+        "required": [
+          "transitAccountId"
+        ]
+      },
       "ApiResponseCsrfTokenResponse": {
         "type": "object",
         "properties": {
@@ -1202,6 +1576,21 @@
           }
         }
       },
+      "ApiResponseFareMediumResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FareMediumResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseFareQuoteResponse": {
         "type": "object",
         "properties": {
@@ -1217,6 +1606,24 @@
           }
         }
       },
+      "ApiResponseListFareMediumResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FareMediumResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseLoginResponse": {
         "type": "object",
         "properties": {
@@ -1226,6 +1633,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/LoginResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseQrCodeResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/QrCodeResponse"
           },
           "message": {
             "type": "string"
@@ -1259,6 +1681,26 @@
             "type": "string"
           }
         }
+      },
+      "BlockFareMediumRequest": {
+        "type": "object",
+        "properties": {
+          "lost": {
+            "type": "boolean",
+            "description": "True when the card is reported lost (status LOST); false or empty blocks it (status BLOCKED).",
+            "example": false
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the card is blocked, at most 200 characters.",
+            "example": "Mất điện thoại",
+            "maxLength": 200,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "ChangePasswordRequest": {
         "type": "object",
@@ -1381,6 +1823,65 @@
           "message": {
             "type": "string",
             "example": "Invalid request"
+          }
+        }
+      },
+      "FareMediumResponse": {
+        "type": "object",
+        "properties": {
+          "blockedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the card was blocked or reported lost; empty while ACTIVE."
+          },
+          "fareMediumId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the card.",
+            "example": "3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the card was activated."
+          },
+          "mediumType": {
+            "type": "string",
+            "description": "Kind of card: APP_QR is the virtual card, NFC_CARD the physical card, CCCD_CHIP the ID card chip.",
+            "enum": [
+              "APP_QR",
+              "NFC_CARD",
+              "CCCD_CHIP",
+              "BANK_CARD_EMV",
+              "PAPER_QR_TICKET",
+              "STAMP_QR"
+            ],
+            "example": "APP_QR"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE can be used; BLOCKED, LOST and EXPIRED cannot.",
+            "enum": [
+              "ACTIVE",
+              "BLOCKED",
+              "LOST",
+              "EXPIRED"
+            ],
+            "example": "ACTIVE"
+          },
+          "tokenLast4": {
+            "type": "string",
+            "description": "Last four characters of the card id or UID, for display. The full UID is never stored or returned.",
+            "example": "5a6b"
+          },
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Transit account the card is attached to.",
+            "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
           }
         }
       },
@@ -1628,6 +2129,32 @@
           "email",
           "fullName"
         ]
+      },
+      "QrCodeResponse": {
+        "type": "object",
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last moment before this QR stops being accepted: 30 seconds after it was issued."
+          },
+          "fareMediumId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Card the QR belongs to.",
+            "example": "3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this QR was issued."
+          },
+          "qrCode": {
+            "type": "string",
+            "description": "Text to draw as the QR: UP1.<card id>.<issued-at in epoch seconds>.<signature>. Fetch a new one every 30 seconds.",
+            "example": "UP1.3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b.1793000000.Zm9v"
+          }
+        }
       },
       "ResetPasswordRequest": {
         "type": "object",
