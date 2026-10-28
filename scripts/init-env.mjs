@@ -8,7 +8,7 @@
 // - Adds missing keys (secrets left empty) to .env.example so a fresh clone sees the full list.
 // Works the same on Ubuntu, macOS and Windows. Needs Node 18+.
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -43,7 +43,14 @@ const KEYS = [
   ["MAIL_FROM", "no-reply@unipass.local", "Sender of OTP mails"],
   ["CORS_ALLOWED_ORIGINS", "http://localhost:3000", "Comma-separated web origins allowed to send the session cookie"],
   ["SEED_STAFF_EMAIL_DOMAIN", "unipass.local", "Email domain of the seed staff accounts"],
+  // Card module (UNI-28): the Ed25519 pair signs and verifies the 30-second QR; the pepper keys the HMAC of card tokens.
+  ["FARE_MEDIUM_QR_SIGNING_KEY", "ed25519-private", "Ed25519 private key (PKCS#8, Base64) that signs the 30-second QR of a virtual card"],
+  ["FARE_MEDIUM_QR_PUBLIC_KEY", "ed25519-public", "Matching public key (X.509, Base64); gates verify the QR with it"],
+  ["FARE_MEDIUM_TOKEN_PEPPER", 32, "Secret that keys the HMAC of card UIDs and tokens"],
+  ["FARE_MEDIUM_QR_KEY_REF", "v1", "Version label of the QR signing key, stored in tblFareMedium.KeyRef"],
 ];
+// The two Ed25519 keys are generated together, so a half-filled pair is an error, never a silent overwrite.
+const ED25519 = new Set(["ed25519-private", "ed25519-public"]);
 // SEED_STAFF_PASSWORD is not generated: it must pass UP-IAM-28, which a random hex string does not. Set it by hand.
 
 // True when this Docker host cannot exec any process under no-new-privileges. False when it can, or when Docker is unavailable.
@@ -84,10 +91,25 @@ const have = parse(envText);
 const added = [];
 const generated = [];
 
+const pairKeys = KEYS.filter(([, spec]) => ED25519.has(spec)).map(([key]) => key);
+const pairSet = pairKeys.filter((key) => have.get(key));
+if (pairSet.length === 1) {
+  console.error(`${pairKeys.join(" and ")} must be set together; only ${pairSet[0]} is set. Fix the file by hand (nothing was written).`);
+  process.exit(1);
+}
+let pair = null;
+if (pairSet.length === 0) {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  pair = {
+    "ed25519-private": privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"),
+    "ed25519-public": publicKey.export({ type: "spki", format: "der" }).toString("base64"),
+  };
+}
+
 for (const [key, spec, comment] of KEYS) {
   if (have.get(key)) continue;
-  const secret = typeof spec === "number";
-  const value = secret ? randomBytes(spec).toString("hex") : spec;
+  const secret = typeof spec === "number" || spec === "ed25519-private";
+  const value = ED25519.has(spec) ? pair[spec] : secret ? randomBytes(spec).toString("hex") : spec;
   envText = upsert(envText, key, value, comment);
   (secret ? generated : added).push(key);
 }
@@ -103,7 +125,7 @@ const inExample = parse(example);
 const addedToExample = [];
 for (const [key, spec, comment] of KEYS) {
   if (inExample.has(key)) continue;
-  exampleText = upsert(exampleText, key, typeof spec === "number" ? "" : spec, comment);
+  exampleText = upsert(exampleText, key, typeof spec === "number" || ED25519.has(spec) ? "" : spec, comment);
   addedToExample.push(key);
 }
 if (addedToExample.length) writeFileSync(EXAMPLE, exampleText);

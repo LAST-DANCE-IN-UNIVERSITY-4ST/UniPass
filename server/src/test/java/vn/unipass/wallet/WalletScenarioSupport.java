@@ -103,6 +103,11 @@ public abstract class WalletScenarioSupport {
         createDatabaseOnce();
         registry.add("spring.datasource.url", () -> databaseUrl() + "?stringtype=unspecified");
         registry.add("spring.flyway.url", WalletScenarioSupport::databaseUrl);
+        // Card keys of UNI-28: made by the JDK for the test, so the tests know the public key and can forge a QR with another one.
+        registry.add("unipass.fare-medium.qr-signing-key", () -> TestQrKeys.SIGNING_KEY);
+        registry.add("unipass.fare-medium.qr-public-key", () -> TestQrKeys.PUBLIC_KEY);
+        registry.add("unipass.fare-medium.token-pepper", () -> TestQrKeys.PEPPER);
+        registry.add("unipass.fare-medium.qr-key-ref", () -> TestQrKeys.KEY_REF);
     }
 
     @BeforeEach

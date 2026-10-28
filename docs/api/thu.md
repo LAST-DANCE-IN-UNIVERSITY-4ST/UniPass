@@ -57,6 +57,166 @@ Authentication: none (public)
 | `data.transportMode` | enum (BUS, METRO, BRT) |  | Transport mode that was quoted. example `"BUS"` |
 | `message` | string |  |  |
 
+## FareMedium
+
+Thu (Collect): the rider's cards and the 30-second QR of the virtual card
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/fare-media/app-qr` | Activate my virtual card |
+| GET | `/api/v1/fare-media/mine` | List my cards |
+| POST | `/api/v1/fare-media/{fareMediumId}/block` | Block or report lost one of my cards |
+| GET | `/api/v1/fare-media/{fareMediumId}/qr` | Get the current QR of my virtual card |
+
+### POST `/api/v1/fare-media/app-qr`
+
+**Activate my virtual card**
+
+Attaches an ACTIVE virtual card (APP_QR) to a transit account the caller owns. An account has at most one ACTIVE APP_QR or NFC_CARD (srs-05 UP-WAL-02); block the old card first to change the type (UP-WAL-03).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId` | string uuid | yes | Transit account whose virtual card (APP_QR) is activated. The caller must own it. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The new card. |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No such transit account (WALLET_NOT_FOUND). |
+| 409 | The account already has an ACTIVE APP_QR or NFC_CARD (ACTIVE_CARD_ALREADY_EXISTS). |
+| 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | FareMediumResponse |  |  |
+| `data.blockedAt` | string,null date-time |  | When the card was blocked or reported lost; empty while ACTIVE |
+| `data.fareMediumId` | string uuid |  | Id of the card. example `"3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b"` |
+| `data.issuedAt` | string date-time |  | When the card was activated |
+| `data.mediumType` | enum (APP_QR, NFC_CARD, CCCD_CHIP, BANK_CARD_EMV, PAPER_QR_TICKET, STAMP_QR) |  | Kind of card: APP_QR is the virtual card, NFC_CARD the physical card, CCCD_CHIP the ID card chip. example `"APP_QR"` |
+| `data.status` | enum (ACTIVE, BLOCKED, LOST, EXPIRED) |  | ACTIVE can be used; BLOCKED, LOST and EXPIRED cannot. example `"ACTIVE"` |
+| `data.tokenLast4` | string |  | Last four characters of the card id or UID, for display. The full UID is never stored or returned. example `"5a6b"` |
+| `data.transitAccountId` | string uuid |  | Transit account the card is attached to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `message` | string |  |  |
+
+### GET `/api/v1/fare-media/mine`
+
+**List my cards**
+
+Returns the cards of the logged-in rider, newest first; an empty list when the rider has no transit account yet. Source: docs/specs/tuan-anh/00-module-thu.md section 6; UNI-28 Q2.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The rider's cards. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | FareMediumResponse[] |  |  |
+| `data[].blockedAt` | string,null date-time |  | When the card was blocked or reported lost; empty while ACTIVE |
+| `data[].fareMediumId` | string uuid |  | Id of the card. example `"3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b"` |
+| `data[].issuedAt` | string date-time |  | When the card was activated |
+| `data[].mediumType` | enum (APP_QR, NFC_CARD, CCCD_CHIP, BANK_CARD_EMV, PAPER_QR_TICKET, STAMP_QR) |  | Kind of card: APP_QR is the virtual card, NFC_CARD the physical card, CCCD_CHIP the ID card chip. example `"APP_QR"` |
+| `data[].status` | enum (ACTIVE, BLOCKED, LOST, EXPIRED) |  | ACTIVE can be used; BLOCKED, LOST and EXPIRED cannot. example `"ACTIVE"` |
+| `data[].tokenLast4` | string |  | Last four characters of the card id or UID, for display. The full UID is never stored or returned. example `"5a6b"` |
+| `data[].transitAccountId` | string uuid |  | Transit account the card is attached to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `message` | string |  |  |
+
+### POST `/api/v1/fare-media/{fareMediumId}/block`
+
+**Block or report lost one of my cards**
+
+Sets an ACTIVE card of the caller to BLOCKED, or to LOST when lost is true. A blocked card is not activated again. Source: srs-05 UP-WAL-03.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `fareMediumId (path)` | string uuid | yes | Card to block |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `lost` | boolean |  | True when the card is reported lost (status LOST); false or empty blocks it (status BLOCKED). example `false` |
+| `reason` | string | yes | Why the card is blocked, at most 200 characters. length >= 0. length <= 200. example `"Mất điện thoại"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The blocked card. |
+| 400 | The reason is missing or longer than 200 characters (BLOCK_REASON_REQUIRED). |
+| 403 | The card is not the caller's (UNAUTHORIZED). |
+| 404 | No such card (FARE_MEDIUM_NOT_FOUND). |
+| 422 | The card is not ACTIVE (FARE_MEDIUM_NOT_ACTIVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | FareMediumResponse |  |  |
+| `data.blockedAt` | string,null date-time |  | When the card was blocked or reported lost; empty while ACTIVE |
+| `data.fareMediumId` | string uuid |  | Id of the card. example `"3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b"` |
+| `data.issuedAt` | string date-time |  | When the card was activated |
+| `data.mediumType` | enum (APP_QR, NFC_CARD, CCCD_CHIP, BANK_CARD_EMV, PAPER_QR_TICKET, STAMP_QR) |  | Kind of card: APP_QR is the virtual card, NFC_CARD the physical card, CCCD_CHIP the ID card chip. example `"APP_QR"` |
+| `data.status` | enum (ACTIVE, BLOCKED, LOST, EXPIRED) |  | ACTIVE can be used; BLOCKED, LOST and EXPIRED cannot. example `"ACTIVE"` |
+| `data.tokenLast4` | string |  | Last four characters of the card id or UID, for display. The full UID is never stored or returned. example `"5a6b"` |
+| `data.transitAccountId` | string uuid |  | Transit account the card is attached to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `message` | string |  |  |
+
+### GET `/api/v1/fare-media/{fareMediumId}/qr`
+
+**Get the current QR of my virtual card**
+
+Returns a signed QR text that is accepted for 30 seconds after expiresAt minus 30 seconds; call again every 30 seconds. Source: docs/database/05-account-wallet.md section 4.3; UNI-28 Q8.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `fareMediumId (path)` | string uuid | yes | Virtual card (APP_QR) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The QR text and the time it stops being accepted. |
+| 403 | The card is not the caller's (UNAUTHORIZED). |
+| 404 | No such card, or the card has no QR (FARE_MEDIUM_NOT_FOUND). |
+| 422 | The card is blocked, lost, expired or not attached (FARE_MEDIUM_NOT_ACTIVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | QrCodeResponse |  |  |
+| `data.expiresAt` | string date-time |  | Last moment before this QR stops being accepted: 30 seconds after it was issued |
+| `data.fareMediumId` | string uuid |  | Card the QR belongs to. example `"3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b"` |
+| `data.issuedAt` | string date-time |  | When this QR was issued |
+| `data.qrCode` | string |  | Text to draw as the QR: UP1.<card id>.<issued-at in epoch seconds>.<signature>. Fetch a new one every 30 seconds. example `"UP1.3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b.1793000000.Zm9v"` |
+| `message` | string |  |  |
+
 ## Wallet
 
 Thu (Collect): wallet balance and top-up.
