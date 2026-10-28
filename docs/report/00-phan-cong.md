@@ -28,6 +28,7 @@ Chi tiết từng module ở `docs/specs/<người>/00-module-*.md`. Giao diện
 | File | Nội dung | Người viết |
 |---|---|---|
 | `00-phan-cong.md` | File này | Cả nhóm |
+| `nghiep-vu-thu-va-do.md` | Nghiệp vụ Thu và Đo, một tuần đi lại của một khách làm ví dụ, hai module nối nhau ở đâu | Tuấn Anh |
 | `01-mo-dau.md` | Bài toán, mục tiêu, phạm vi đến 20/11 | Bảo chấp bút |
 | `02-bao.md` | Module Đo: tuyến, hành khách, quẹt thẻ, chuyến, cảnh báo gian lận | Bảo |
 | `03-tuan-anh.md` | Module Thu: giá, ví, bán vé, khóa chống gửi trùng, gợi ý vé, phân bổ DTi | Tuấn Anh |
@@ -86,6 +87,95 @@ Module: [00-module-chia.md](../specs/kien/00-module-chia.md).
 
 Không code trong phần này: MFA riêng cho từng thao tác nhạy cảm, refresh token, vé miễn phí tháng, quỹ vé không đi, khấu trừ, chuyển khoản kho bạc.
 
+## Thu và Đo nối với nhau thế nào
+
+Thu lo tiền. Đo lo chuyện đi lại. Một chuyến buýt cần cả hai: Đo biết khách lên ở đâu và đi bao xa, Thu biết chuyến đó giá bao nhiêu và ghi tiền vào ví. Cuối kỳ, số lần lên và số mét của Đo là đầu vào để Thu chia giá vé tháng. Trang kể từng bước bằng ví dụ: [nghiep-vu-thu-va-do.md](nghiep-vu-thu-va-do.md).
+
+### Một chuyến buýt điện tử, từng bước
+
+Ví dụ minh họa: điểm lên cách cuối tuyến 12 km, khách xuống sau 6 km, ví có 100.000 đồng. Công thức khóa: buýt 3.000 + 450đ/km.
+
+| Bước | Việc | Người làm | Giao diện | Ghi vào đâu |
+|---|---|---|---|---|
+| 1 | Khách mở thẻ ảo, app hiện QR đổi mỗi 30 giây | Thu | `FareMedium` (cấp QR) | Không lưu QR |
+| 2 | Thiết bị gửi lần quẹt lên; chặn gửi trùng bằng (thiết bị, số thứ tự, ngày) | Đo | — | `tblTapEvent` |
+| 3 | Từ QR tìm ra tài khoản và thẻ; QR quá 30 giây, sai chữ ký hoặc thẻ đã khóa thì từ chối | Thu (Đo gọi) | `FareMedium` | — |
+| 4 | Điểm lên thuộc `RING1`, buýt trợ giá, trong 01/07/2026–30/06/2027 thì cước 0 và dừng (không giữ cước) | Đo | `NetworkQuery` (vùng) | `tblRide` |
+| 5 | Giữ cước đến cuối tuyến: 3.000 + 450 × 12 = 8.400. Thiếu số dư thì từ chối cho lên | Thu (Đo gọi) | `Wallet`, dùng `FareQuote` và `NetworkQuery` | `tblLedgerEntry` (`FARE_HOLD`) |
+| 6 | Mở chuyến, lưu khoản đã giữ | Đo | — | `tblRide` (`OPEN`) |
+| 7 | Khách xuống: ghép với chuyến mở, cự ly = hiệu cự ly tích lũy hai điểm (6.000 m) | Đo | `NetworkQuery` | `tblTapEvent`, `tblRide` |
+| 8 | Cước thực 3.000 + 450 × 6 = 5.700. Hoàn 8.400 − 5.700 = 2.700 | Thu (Đo gọi) | `Wallet`, dùng `FareQuote` | `tblLedgerEntry` (`FARE_RELEASE`) |
+| 9 | Quên xuống thì Đo đóng chuyến, cước cuối bằng khoản đã giữ. Thu **không ghi** dòng hoàn | Đo | — | `tblRide` |
+| 10 | Metro: giá biết lúc vào, nên Thu ghi **một** dòng trừ (ga 1 → ga 2 = 8.595) | Thu (Đo gọi) | `Wallet` | `tblLedgerEntry` (`FARE_CHARGE`) |
+
+Số dư luôn bằng tổng các dòng sổ: 100.000 − 8.400 + 2.700 = 94.300.
+
+### Một vé tháng, từ lúc mua đến lúc chia
+
+| Bước | Việc | Người làm | Giao diện |
+|---|---|---|---|
+| 1 | Tra giá theo sản phẩm, đối tượng và ngày. Khách có ưu tiên đã duyệt được giá `PRIORITY`, bằng 50% giá thường | Thu hỏi Đo | `Entitlement` |
+| 2 | Chốt giá lên đơn, thanh toán, phát vé `ISSUED`. Gửi lại cùng khóa chống trùng không trừ tiền lần hai | Thu | — |
+| 3 | Quẹt lần đầu: vé `ISSUED` thành `ACTIVE` | Thu (Đo gọi) | `TicketLifecycle` |
+| 4 | Mỗi lần quẹt chỉ kiểm vé còn hạn, đúng tuyến. Quẹt xuống không trừ ví. Chuyến vẫn lưu | Đo | `TicketLifecycle` |
+| 5 | Cuối kỳ Thu đọc chuyến của vé, tính trọng số bằng giá mở cửa và giá một km, chia giá vé theo tuyến | Thu | `RideQuery`, `FareWeightRate` |
+| 6 | Thu đưa các dòng phân bổ cho Kiên; Kiên gom sao kê và cho qua hai cấp duyệt | Thu, Kiên | `PassAllocation` |
+
+Các con số khóa của bước 5: vé 300.000đ ra 216.585 + 83.415; vé 500.000đ ra 209.924 + 290.076; vé tháng 500.000đ kích hoạt 15/10 ra 283.333 (tháng 10) và 216.667 (tháng 11).
+
+### Mỗi người đưa gì, nhận gì
+
+| | Tuấn Anh (Thu) | Bảo (Đo) |
+|---|---|---|
+| **Đưa cho người kia** | `FareQuote` (cước), `FareWeightRate` (giá mở cửa, giá một km), `Wallet` (giữ, hoàn, trừ), `FareMedium` (từ QR ra tài khoản và thẻ), `TicketLifecycle` (kiểm vé, kích hoạt vé) | `NetworkQuery` (cự ly, vùng, nhà vận hành của tuyến), `RideQuery` (chuyến trong cửa sổ), `Entitlement` (đối tượng ưu đãi còn hiệu lực) |
+| **Nhận từ người kia** | `Entitlement` (chọn giá ưu tiên), `NetworkQuery` (cự ly đến cuối tuyến), `RideQuery` (chia DTi, gợi ý vé) | `FareQuote`, `FareWeightRate`, `Wallet`, `FareMedium`, `TicketLifecycle` |
+| **Không được làm** | Không biết tuyến và điểm dừng; không quyết ai được miễn cước | Không tự tính cước; không ghi sổ cái; cảnh báo gian lận không ghi tiền |
+
+Kiên nhận `PassAllocation` và `SalesQuery` từ Thu, dùng `RideQuery` của Bảo cho vé lượt, và cung cấp `AuthZ` cho cả nhóm.
+
+### Dữ liệu dùng chung: một chủ, nhiều người đọc
+
+| Dữ liệu | Chủ | Người đọc | Chỗ nối |
+|---|---|---|---|
+| `tblFareMedium` | Thu | Đo | `tblTapEvent.FareMediumId`, `tblRide.FareMediumId` |
+| `tblLedgerEntry` | Thu | Thu, Kiên | `RideId` và ngày vận hành của chuyến (liên kết logic) |
+| `tblPassengerTicket` | Thu | Đo | `tblRide.PassengerTicketId` |
+| `tblPassenger`, `tblPassengerEntitlement` | Đo | Thu (qua `Entitlement`) | Chọn giá `PRIORITY` hay giá thường |
+| `tblStop.ZoneCode`, `tblRouteVariantStop` | Đo | Thu (qua `NetworkQuery`) | Miễn Vành đai 1; cự ly |
+| `tblFareRule` | Thu | Thu | Đo hỏi giá qua `FareQuote`, không đọc bảng |
+| `tblRide` | Đo | Thu, Kiên (qua `RideQuery`) | `aᵢ` và `bᵢ` của DTi |
+
+### Trạng thái ngày 28/10/2026
+
+| Người | Xong (có mã và test) | Chưa làm |
+|---|---|---|
+| Tuấn Anh | UNI-23 danh mục giá và ba vé; UNI-24 tính cước vé lượt; UNI-25 tra giá vé thời gian theo đối tượng; UNI-26 sổ cái chỉ ghi thêm và nạp ví; UNI-27 giữ cước, hoàn phần thừa, trừ một lần; UNI-28 một thẻ đang dùng và QR 30 giây (đã commit ở nhánh `feat/UNI-28`, chờ merge) | Đơn vé, thanh toán, `TicketLifecycle`, khóa chống gửi trùng, hồ sơ thẻ cứng, gợi ý vé, phân bổ DTi, `SalesQuery`, Docker Compose, màn hình |
+| Bảo | UNI-15 mạng lưới, seed demo và `NetworkQuery` ở PR #34 (chưa merge, cần chỉnh theo mục "Điểm cần chốt") | Hành khách và ưu đãi, quẹt và chuyến, `RideQuery`, cảnh báo gian lận |
+| Kiên | UNI-13 đăng nhập và phân quyền (backend); UNI-14 giao diện đăng nhập; UNI-44 khung giao diện | Kỳ, sao kê, duyệt hai cấp |
+
+### Điểm cần chốt giữa Thu và Đo
+
+Chi tiết và lý do ở [nghiep-vu-thu-va-do.md](nghiep-vu-thu-va-do.md) mục 8. Ô trả lời để trống đến khi hai người thống nhất.
+
+| Mã | Điểm cần chốt | Trả lời |
+|---|---|---|
+| T1 | Một chữ ký `NetworkQuery` cho cả hai bên (Thu đang dùng số thứ tự điểm và hàm đến cuối tuyến; PR #34 dùng mã điểm dừng) | |
+| T2 | Chuyến có lưu mã dòng giá, hay chọn dòng giá theo ngày chuyến (hoàn phần thừa cần cước đúng dòng giá lúc giữ) | |
+| T3 | Chuyến và lần quẹt có lưu biến thể lộ trình không | |
+| T4 | Ai tra thẻ NFC theo UID (khóa băm UID nằm ở Thu) | |
+| T5 | Tạm giữ tính từ điểm lên đến cuối tuyến, không phải cả tuyến | |
+| T6 | Thiết bị buýt demo phải đặt ở điểm ngoài Vành đai 1, nếu không mọi chuyến demo miễn phí | |
+| T7 | Cự ly hai điểm không dùng giá trị tuyệt đối, xuống trước điểm lên phải báo lỗi | |
+| T8 | `RideQuery` trả thêm phương thức của chuyến, và cách tách chuyến vé tháng khỏi vé lượt | |
+
+### Quy tắc giữa hai người
+
+- Đổi chữ ký giao diện thì báo bên kia trước và sửa [03-giao-dien-module.md](../specs/architecture/03-giao-dien-module.md) trong cùng PR.
+- Không sửa migration đã chạy; đổi bảng bằng migration mới.
+- Bỏ, đổi tên hoặc chuyển một bảng hay cột thì hỏi lý do và ghi câu trả lời vào tài liệu của bảng đó, trang overview, `SPECS.md` và `DELIVERY.md` (quy tắc đổi thiết kế trong [CLAUDE.md](../../CLAUDE.md)). Người sở hữu bảng được báo.
+- Bản giả của một giao diện trả đúng các số đã chốt (8.595, 18.625, 4.000, buýt 6 km, 651.200 / 250.800).
+- Công thức cước chỉ ở Thu. Quyết định ai miễn cước, chuyến nào hợp lệ và cảnh báo nào chỉ ở Đo.
+
 ## Khối lượng
 
 Điểm là ước lượng tương đối, tính lại ngày 26/10/2026 sau khi chia đôi phần bù trừ. Không phải ngày công. Cùng một công thức cho mọi người:
@@ -135,8 +225,8 @@ Ghi ở [README database](../database/README.md) §8. Ô trả lời để trố
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không | Khối lượng của Tuấn Anh và Bảo. Dòng `SINGLE_RIDE`, `CASH_OFFSET` ở sao kê của Kiên | |
-| Q12 | Seed có mấy tổ chức | Sao kê theo tổ chức và hai cấp duyệt | |
+| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không | Khối lượng của Tuấn Anh và Bảo. Dòng `SINGLE_RIDE`, `CASH_OFFSET` ở sao kê của Kiên | 28/10/2026 (UNI-27 Q10): có trả theo lượt bằng ví cho buýt điện tử và metro. Vé lượt tại quầy và tiền mặt chưa chốt |
+| Q12 | Seed có mấy tổ chức | Sao kê theo tổ chức và hai cấp duyệt | 17/10/2026: năm tổ chức, xem [srs-01](../specs/kien/srs-01-dang-nhap.md) §3.3 |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | Danh sách P0 | |
 
 ## Cả nhóm không code
