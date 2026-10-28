@@ -8,6 +8,8 @@ Code scope is the P0 list in `docs/database/00-danh-gia-va-pham-vi.md` (about 38
 
 A behavior sentence must cite a `docs/database/` file or an Answer cell the human filled. Silence is a question. Two documents that disagree are a question. An industry habit is not a source. Never guess: ask, then stop.
 
+**Schema change rule.** Never drop, rename or move a table or column on your own, in a spec, a plan, a migration or an entity. Stop, ask why, offer the options that keep the original business function (keep, keep unused, replace, or drop with the loss named), then record the human's answer in `docs/database/<domain>.md` ("Nhật ký thay đổi thiết kế"), the function's overview page, `SPECS.md` and `DELIVERY.md` so the team and the table's owner can follow it. Procedure: `docs/agent/orchestrator.md`.
+
 ## Owners
 
 | Person | Module | Owns | SRS folder |

@@ -983,7 +983,7 @@
     },
     "/api/v1/wallets/{transitAccountId}/balance": {
       "get": {
-        "description": "Returns the balance and overdraft limit of one transit account.",
+        "description": "Returns the balance and overdraft limit of one transit account. Only the owner of the account may read it (UNI-26 spec 1.7). Source: docs/database/05-account-wallet.md §4.2.",
         "operationId": "getBalance",
         "parameters": [
           {
@@ -998,6 +998,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
+                }
+              }
+            },
+            "description": "The balance of the wallet."
+          },
           "400": {
             "content": {
               "application/json": {
@@ -1022,11 +1032,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
                 }
               }
             },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+            "description": "The caller does not own this transit account (UNAUTHORIZED)."
           },
           "404": {
             "content": {
@@ -1057,7 +1067,7 @@
     },
     "/api/v1/wallets/{transitAccountId}/top-up": {
       "post": {
-        "description": "Adds a positive VND amount to the balance. The wallet row is created on the first top-up.",
+        "description": "Needs the WALLET:TOPUP permission. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.",
         "operationId": "topUp",
         "parameters": [
           {
@@ -1082,6 +1092,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
+                }
+              }
+            },
+            "description": "The new balance and the ledger line the top-up wrote."
+          },
           "400": {
             "content": {
               "application/json": {
@@ -1090,7 +1110,7 @@
                 }
               }
             },
-            "description": "Validation failed, or the amount is not a valid VND integer (INVALID_MONEY_AMOUNT)."
+            "description": "Validation failed, the amount is not a positive VND integer, or the new balance would pass the largest integer (INVALID_MONEY_AMOUNT)."
           },
           "401": {
             "content": {
@@ -1106,11 +1126,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
                 }
               }
             },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+            "description": "The caller lacks the WALLET:TOPUP permission or does not own this transit account (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
+                }
+              }
+            },
+            "description": "No wallet exists for this transit account (WALLET_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWalletBalanceResponse"
+                }
+              }
+            },
+            "description": "The transit account is not ACTIVE (WALLET_NOT_ACTIVE)."
           },
           "500": {
             "content": {
@@ -1632,7 +1672,9 @@
           },
           "idempotencyKey": {
             "type": "string",
-            "description": "Client-generated key for safe retries. Accepted but not enforced yet: sending the same key twice still adds the amount twice."
+            "description": "Client-generated key for safe retries, at most 80 characters. It is stored on the payment line but not enforced yet: sending the same key twice still adds the amount twice.",
+            "maxLength": 80,
+            "minLength": 0
           }
         },
         "required": [
@@ -1647,6 +1689,15 @@
             "format": "int64",
             "description": "Current balance in VND, an integer.",
             "example": 100000
+          },
+          "ledgerEntryId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ledger line the top-up wrote. Empty when only the balance is read.",
+            "example": 1042
           },
           "overdraftLimitVnd": {
             "type": "integer",
