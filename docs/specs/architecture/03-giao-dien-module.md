@@ -50,6 +50,6 @@ Nguồn: [08-revenue-clearing.md](../../database/08-revenue-clearing.md) §1 và
 
 | Mã | Câu hỏi | Giao diện bị ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q11 | Demo có trả theo lượt bằng ví hoặc tiền mặt không | `Wallet`, `RideQuery` (cước vé lượt), `SalesQuery` (tiền mặt) | |
+| Q11 | Demo có trả theo lượt bằng ví hoặc tiền mặt không | `Wallet`, `RideQuery` (cước vé lượt), `SalesQuery` (tiền mặt) | 28/10/2026 (UNI-27 Q10): có trả theo lượt bằng ví cho buýt điện tử và metro. Tiền mặt chưa chốt |
 | Q12 | Seed có mấy tổ chức | `NetworkQuery` (nhà vận hành), `AuthZ` (tổ chức duyệt) | 17/10/2026: năm tổ chức, xem [srs-01](../kien/srs-01-dang-nhap.md) §3.3 |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | `AuthZ` | |

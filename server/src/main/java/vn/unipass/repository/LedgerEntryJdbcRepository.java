@@ -53,6 +53,13 @@ public class LedgerEntryJdbcRepository {
                 ledgerEntryId).stream().findFirst();
     }
 
+    // The line of one type that a ride wrote and nobody has reversed; hold, release and charge write at most one (UNI-27 Q5, Q6).
+    public Optional<LedgerEntryRecord> findActiveByRide(long rideId, LocalDate rideBusinessDate, LedgerEntryType type) {
+        return jdbcTemplate.query("select " + COLUMNS + " from tblLedgerEntry e where RideId = ? and RideBusinessDate = ? "
+                + "and EntryType = ? and not exists (select 1 from tblLedgerEntry r where r.ReversalOfLedgerEntryId = e.LedgerEntryId) "
+                + "order by LedgerEntryId limit 1", MAPPER, rideId, rideBusinessDate, type.name()).stream().findFirst();
+    }
+
     // True when a reversal line already points at this line (a line is reversed at most once, Q4 (2)).
     public boolean existsReversalOf(long ledgerEntryId) {
         Boolean exists = jdbcTemplate.queryForObject(
