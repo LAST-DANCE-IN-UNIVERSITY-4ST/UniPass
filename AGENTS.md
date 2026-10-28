@@ -58,7 +58,7 @@ Out of this delivery: EMV, PostGIS, partitioning, treasury payout, an LLM that w
 
 `docs/database/README.md` marks some lines `[Q#]`. Those are open assumptions. Do not treat them as decided.
 
-A behavior sentence in a spec must cite a database file or an Answer cell the human already filled. Silence is a question. Two documents that disagree are a question. A plausible industry practice is not a source.
+A behavior sentence in a spec must cite a database file or an Answer cell the human already filled. Silence is a question. Two documents that disagree are a question. A plausible industry practice is not a source. Never drop, rename or move a table or column on your own: follow the schema change rule in `docs/agent/orchestrator.md` (ask why, offer options that keep the original business function, record the answer in the domain doc, the overview page, `SPECS.md` and `DELIVERY.md`).
 
 ## Locked business rules
 

@@ -19,7 +19,7 @@ Quote every claim as `path:line`. Never review from memory. Never read `.env` or
 
 Mark each function and each branch as **CRITICAL** or normal.
 
-CRITICAL = it moves or computes money (fare, hold, release, top-up, refund, allocation, settlement, DTi, deduction, rounding), changes who may do what (login, session, role, maker-checker approval, ownership of a wallet or ticket), decides eligibility (concession, age, Ring 1 free fare, period ticket validity), repeats safely (idempotency key, retry, double tap), or writes the ledger.
+CRITICAL = it moves or computes money (fare, hold, release, top-up, refund, allocation, settlement, DTi, deduction, rounding), changes who may do what (login, session, role, maker-checker approval, ownership of a wallet or ticket), decides eligibility (concession, age, Ring 1 free fare, period ticket validity), repeats safely (idempotency key, retry, double tap), or writes the ledger. A drop, rename or move of a table or column is CRITICAL too (schema change rule): ask the human why before any verdict.
 
 For every CRITICAL item, before you write any verdict, ask the human. Ask when any of these is true:
 

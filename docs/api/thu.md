@@ -70,7 +70,7 @@ Thu (Collect): wallet balance and top-up.
 
 **Get a wallet balance**
 
-Returns the balance and overdraft limit of one transit account.
+Returns the balance and overdraft limit of one transit account. Only the owner of the account may read it (UNI-26 spec 1.7). Source: docs/database/05-account-wallet.md §4.2.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -84,13 +84,28 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Status | Meaning |
 |---|---|
+| 200 | The balance of the wallet. |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
 | 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | WalletBalanceResponse |  |  |
+| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. example `100000` |
+| `data.ledgerEntryId` | integer,null int64 |  | Ledger line the top-up wrote. Empty when only the balance is read. example `1042` |
+| `data.overdraftLimitVnd` | integer int64 |  | Overdraft limit in VND, an integer. 0 means no overdraft. example `0` |
+| `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.updatedAt` | string date-time |  | Time the balance last changed |
+| `message` | string |  |  |
 
 ### POST `/api/v1/wallets/{transitAccountId}/top-up`
 
 **Top up a wallet**
 
-Adds a positive VND amount to the balance. The wallet row is created on the first top-up.
+Needs the WALLET:TOPUP permission. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -105,10 +120,27 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `amountVnd` | integer int64 | yes | Top-up amount in VND, a positive integer. >= 1. example `100000` |
-| `idempotencyKey` | string |  | Client-generated key for safe retries. Accepted but not enforced yet: sending the same key twice still adds the amount twice |
+| `idempotencyKey` | string |  | Client-generated key for safe retries, at most 80 characters. It is stored on the payment line but not enforced yet: sending the same key twice still adds the amount twice. length >= 0. length <= 80 |
 
 **Responses**
 
 | Status | Meaning |
 |---|---|
-| 400 | Validation failed, or the amount is not a valid VND integer (INVALID_MONEY_AMOUNT). |
+| 200 | The new balance and the ledger line the top-up wrote. |
+| 400 | Validation failed, the amount is not a positive VND integer, or the new balance would pass the largest integer (INVALID_MONEY_AMOUNT). |
+| 403 | The caller lacks the WALLET:TOPUP permission or does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+| 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | WalletBalanceResponse |  |  |
+| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. example `100000` |
+| `data.ledgerEntryId` | integer,null int64 |  | Ledger line the top-up wrote. Empty when only the balance is read. example `1042` |
+| `data.overdraftLimitVnd` | integer int64 |  | Overdraft limit in VND, an integer. 0 means no overdraft. example `0` |
+| `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.updatedAt` | string date-time |  | Time the balance last changed |
+| `message` | string |  |  |

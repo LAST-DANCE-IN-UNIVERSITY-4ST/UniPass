@@ -16,6 +16,7 @@ Follow step 5 in `docs/agent/orchestrator.md`.
    - Run and deployment steps.
    - Environment variables (names only, no secrets).
    - Test results from step 4.
+   - "Thay đổi thiết kế cần báo team": every table or column dropped, renamed or moved, the owner to tell, and where the reason is recorded (schema change rule). "Không có" when none.
 4. Do not `git commit`, `git push`, or deploy. The human commits, pushes, and deploys.
 5. Stop until `approve 5` or `đồng ý bước 5`.
 6. After `approve 5`, add the closing `done` row to `SESSION.md` and set the session status to `done`. While the gate still shows step 5, `git add .vibe/<jira-key>/SESSION.md` again and tell the human that this one-row change goes into the next commit (or `git commit --amend --no-edit`). Then clear `.cursor/agent-gate.json` (reset to empty). Once the gate is empty the hook refuses `git add`.

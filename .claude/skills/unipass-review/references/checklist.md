@@ -86,6 +86,7 @@ Also check:
 - N+1: a loop that calls a repository, or a lazy collection read in a mapper. Needs a fetch join.
 - Pagination on any list that can grow (`PageResponse`).
 - Soft facts such as status are enums, not free strings.
+- Schema change rule (`docs/agent/orchestrator.md`): any `drop table`, `drop column`, `rename column`, a column moved to another table, or a spec column left unused needs a Question row with the human's reason, the option chosen, an entry in the table's `docs/database/<domain>.md` log, the overview page section and `DELIVERY.md`. Missing any of them: Blocker. Check the owner of the table is named so the team can be told.
 
 ## H. Errors and logging
 

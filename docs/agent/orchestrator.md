@@ -103,6 +103,26 @@ Ask the user in the language they are using.
 
 The agent may `git add` on step 5. The agent must not `git commit` or `git push`. The human commits with the message in `DELIVERY.md`.
 
+## Schema change rule (dropping a table or column)
+
+Applies at every step, to every person's tables. A **drop** is any of: removing a table or a column from `docs/database/`, a `V*.sql` migration, an entity or a spec; renaming a column or moving it to another table; leaving a column that the spec or an SRS behavior uses unused or unmapped. Tables that `00-danh-gia-va-pham-vi.md` already leaves out of P0 are decided and do not count.
+
+The agent never drops on its own, and never fills in the reason. When a task, a plan, a diff or a review would drop something, stop, set `awaitingApproval: true`, and ask in the user's language in one table:
+
+| # | Table / column | Owner (`CLAUDE.md`) | Business behavior it serves (doc section, SRS id) | Why drop? (the human answers) | Options | Recommended |
+|---|---|---|---|---|---|---|
+
+Options always include: **(A)** keep it as designed; **(B)** keep the column but leave it unused (nullable or default, no migration); **(C)** replace it with something that still gives the original behavior, saying how; **(D)** drop and accept the loss, naming every behavior that stops working. Recommend the option closest to the original business function: A, then B, then C; D only with a reason the human gave. Do not proceed on silence.
+
+After the answer, record it in the same turn, where the team reads it:
+
+1. `SPECS.md`, Questions row, with the human's words in Answer. At step 3 or later, add the row and ask for approval again.
+2. The domain doc of the table, `docs/database/<domain>.md`, section "Nhật ký thay đổi thiết kế" (create it at the end if missing): date, Jira key, `table.column`, what changed, why (the human's words), option chosen, options rejected, who decided.
+3. The function's overview page, chapter 2, section "Thay đổi so với thiết kế gốc".
+4. `DELIVERY.md`, section "Thay đổi thiết kế cần báo team", naming the table's owner so the human can tell them. The agent does not message anyone.
+
+A migration with `drop table`, `drop column` or `rename column` without these records is a Blocker in `unipass-review`.
+
 ## Task folder
 
 One Jira issue, one folder. The folder name is the Jira key (`UP-12`). If the user did not give a key, ask before creating the folder. Do not invent a key.
@@ -329,6 +349,10 @@ Environment variable names only. No secret values.
 ## Tests that passed
 
 Paste the step 4 results.
+
+## Thay đổi thiết kế cần báo team
+
+Every dropped, renamed or moved table or column of this task, the owner to tell, and the doc where the reason is recorded (schema change rule). Write "Không có" when there is none.
 ```
 
 Ask the user to commit and deploy. Stop until `approve 5`. After that phrase, set status to `done`, and clear `.cursor/agent-gate.json` (reset to empty).

@@ -14,8 +14,9 @@ Follow step 2 in `docs/agent/orchestrator.md`.
 5. If price, fare, or allocation is in scope, include at least one of the locked cases: 8.595; bus hold/release; 216.585 + 83.415 = 300.000.
 6. Fill `TEST.md` → Unit behaviors with `unipass-unit-test`: one row per business behavior, each with its oracle and the bug it catches. Design from the spec, never from code.
 7. If a case needs a missing number, add a question and stop. Do not pick the number.
-8. Do not create source files or test files.
-9. Ask the user to confirm the plan and the cases. Stop until `approve 2` or `đồng ý bước 2`.
+8. A plan that drops, renames or moves a table or column needs a Question row answered by the human (schema change rule in `docs/agent/orchestrator.md`). If there is none, go back to step 1. List the doc entries the rule requires (domain doc log, overview page section, `DELIVERY.md` section) under the files in `PLAN.md`.
+9. Do not create source files or test files.
+10. Ask the user to confirm the plan and the cases. Stop until `approve 2` or `đồng ý bước 2`.
 
 Load the matching convention skill so the file paths match it: `unipass-nextjs`, `unipass-fastapi`, or `unipass-spring-boot`.
 

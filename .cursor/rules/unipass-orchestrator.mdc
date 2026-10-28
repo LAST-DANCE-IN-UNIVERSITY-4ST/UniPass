@@ -19,6 +19,8 @@ Before any step, search reputable primary sources. If the work would adopt a lib
 
 When a merge stops with conflict markers, follow `unipass-resolve-conflict`. Keep both sides when they add different steps.
 
+Never drop, rename or move a table or column on your own. Stop and follow the schema change rule in `docs/agent/orchestrator.md`: ask why, offer the options that keep the original business function, and record the answer in the table's domain doc, the overview page, `SPECS.md` and `DELIVERY.md`.
+
 A fare formula lives in one backend. Next.js does not calculate it.
 
 Database: `docs/database/`. Code only P0 tables in `docs/database/00-danh-gia-va-pham-vi.md` unless the user approved a wider scope at step 1.

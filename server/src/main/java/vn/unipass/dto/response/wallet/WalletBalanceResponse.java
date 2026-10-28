@@ -22,4 +22,6 @@ public class WalletBalanceResponse {
     Long overdraftLimitVnd;
     @Schema(description = "Time the balance last changed.")
     OffsetDateTime updatedAt;
+    @Schema(description = "Ledger line the top-up wrote. Empty when only the balance is read.", example = "1042", nullable = true)
+    Long ledgerEntryId;
 }
