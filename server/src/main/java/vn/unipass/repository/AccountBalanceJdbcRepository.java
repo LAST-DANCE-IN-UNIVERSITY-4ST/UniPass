@@ -29,10 +29,11 @@ public class AccountBalanceJdbcRepository {
                 + "values (?, 0, 0, ?) on conflict (TransitAccountId) do nothing", transitAccountId, now);
     }
 
-    // Locks the balance row until the transaction ends; serializes two reversals of the same line.
-    public void lock(UUID transitAccountId) {
-        jdbcTemplate.queryForList("select BalanceVnd from tblAccountBalance where TransitAccountId = ? for update",
-                Long.class, transitAccountId);
+    // Locks the balance row until the transaction ends and returns the balance; serializes two writers of one account.
+    public long lock(UUID transitAccountId) {
+        Long balance = jdbcTemplate.queryForObject(
+                "select BalanceVnd from tblAccountBalance where TransitAccountId = ? for update", Long.class, transitAccountId);
+        return balance;
     }
 
     public OptionalLong findBalance(UUID transitAccountId) {

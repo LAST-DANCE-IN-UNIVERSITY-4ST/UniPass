@@ -46,6 +46,8 @@ public enum ErrorCode {
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy ví của hành khách"),
     INSUFFICIENT_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Số dư ví không đủ để giữ tiền/thanh toán cước"),
     WALLET_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Ví không ở trạng thái hoạt động"),
+    FARE_HOLD_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy khoản tạm giữ cước của chuyến đi"),
+    FARE_EXCEEDS_HOLD(HttpStatus.UNPROCESSABLE_ENTITY, "Cước thực lớn hơn khoản đã tạm giữ"),
     LEDGER_ENTRY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy dòng sổ cái"),
     LEDGER_ENTRY_ALREADY_REVERSED(HttpStatus.CONFLICT, "Dòng sổ cái này đã được đảo"),
     LEDGER_ENTRY_NOT_REVERSIBLE(HttpStatus.UNPROCESSABLE_ENTITY, "Không thể đảo dòng sổ cái loại đảo"),

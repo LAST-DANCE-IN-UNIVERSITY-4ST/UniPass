@@ -89,6 +89,13 @@ public abstract class WalletScenarioSupport {
         MutableClock testClock() {
             return new MutableClock(now());
         }
+
+        // The NetworkQuery of module Đo does not exist yet; the fake answers with the distances of UNI-27 TEST.md.
+        @Bean
+        @Primary
+        FakeNetworkQuery fakeNetworkQuery() {
+            return new FakeNetworkQuery();
+        }
     }
 
     @DynamicPropertySource
