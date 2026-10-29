@@ -55,6 +55,18 @@ Lỗi nghiệp vụ trả qua `AppException(ErrorCode)` và `GlobalExceptionHand
 - `StaffSeeder` tạo 16 tài khoản nhân viên lúc khởi động, mật khẩu đọc từ `.env` rồi băm BCrypt, và bỏ qua tài khoản đã có.
 - URL JDBC có `stringtype=unspecified` để phép so sánh email trên cột `citext` không phân biệt hoa thường.
 
+### 3.2.4. Mẫu email OTP (UNI-52)
+
+Mã OTP được gửi qua cổng `OtpSender`, và bản cài đặt `MailOtpSender` dùng `JavaMailSender` để gửi. UNI-52 chỉ đổi cách trình bày thư, không đổi cổng hay luồng OTP. Mỗi thư là một thư MIME nhiều phần, gồm một bản HTML và một bản văn bản thuần thay thế cho trình đọc thư không hiển thị HTML, mã hóa UTF-8. Phần HTML lấy từ mẫu `server/src/main/resources/mail/otp.html`. Mẫu được dựng bằng bảng và CSS viết trực tiếp trên thẻ, rộng tối đa 600px, và dùng các màu của hệ thống thiết kế UniPass. Lớp `OtpMailTemplate` thay các chỗ trống trong mẫu bằng tiêu đề, câu mở đầu, mã, số phút hiệu lực và câu cảnh báo. Mọi giá trị đều được thoát ký tự HTML trước khi đưa vào. Số phút đọc từ `AUTH_OTP_TTL` trong `.env`, không viết cứng trong mã. Tiêu đề và hai câu riêng thay đổi theo mục đích của mã:
+
+| Mục đích | Tiêu đề | Câu cuối thư |
+|---|---|---|
+| Đăng ký | [UniPass] Mã xác minh đăng ký tài khoản | Nếu bạn không yêu cầu, hãy bỏ qua email này; tài khoản của bạn không thay đổi. |
+| Đăng nhập nhân viên | [UniPass] Mã xác thực đăng nhập | Nếu không phải bạn đăng nhập, mật khẩu của bạn có thể đã bị lộ — hãy đổi mật khẩu ngay. |
+| Quên mật khẩu | [UniPass] Mã đặt lại mật khẩu | Nếu bạn không yêu cầu, hãy bỏ qua email này; tài khoản của bạn không thay đổi. |
+
+Thư chỉ viết bằng tiếng Việt và chào chung "Xin chào,", vì cổng `OtpSender` không mang họ tên hay ngôn ngữ của người dùng. Thư không chứa ảnh hay thông tin liên hệ hỗ trợ.
+
 ## 3.3. Cài đặt phía client
 Spec không nêu phần này.
 
@@ -87,12 +99,15 @@ Spec không nêu phần này.
 | `SessionLifetime` | U22–U23 | Đạt |
 | `RoleGrantValidity` | U24–U26 | Đạt |
 
+**Bổ sung UNI-52 (mẫu email OTP, ngày 29/10/2026):** thêm 11 test JUnit không khởi động Spring. `OtpMailTemplateTest` (U1–U6) kiểm tra tiêu đề và câu riêng của từng mục đích, mã và số phút có mặt ở cả hai bản thư, số phút lấy theo cấu hình, giá trị được thoát ký tự HTML, mẫu không còn chỗ trống chưa thay và không có ảnh. `MailOtpSenderTest` (U7) kiểm tra thư gửi đi có đúng người nhận, người gửi và tiêu đề, và có cả phần `text/plain` lẫn `text/html`. Chạy lại 83 ca kịch bản đăng nhập, tất cả đạt. Cả bộ test của máy chủ đạt 382/382. Ba thư mẫu gửi vào Mailpit hiển thị đúng tiêu đề tiếng Việt, và công cụ kiểm tra HTML của Mailpit chấm 91,6%.
+
 **Đối chiếu spec** (chép từ SPECS.md §6). Kết luận: `KHỚP SPEC`.
 
 | Spec | Mã | Ca test | Kết quả bước 4 |
 |---|---|---|---|
 | Migration, seed | V15, V16, V17, `StaffSeeder` | T1–T14 | Đạt |
 | Cấu hình từ `.env`, mail | `AuthProperties`, `MailOtpSender` | T13, T83, T84 | Đạt |
+| Mẫu email OTP (UNI-52) | `OtpMailTemplate`, `mail/otp.html`, `MailOtpSender` | UNI-52 U1–U7, T1, T2, T3 (máy kiểm) | Đạt |
 | Luật OTP, khóa, mật khẩu | `OtpState`, `LoginAttempts`, `PasswordValidator` | U1–U21 | Đạt |
 | Phiên, cookie, xóa phiên | `SessionConfig`, `UserSessionServiceImpl`, `SessionCheckFilter` | U22–U23, T24, T33, T36, T38, T39, T56, T63, T67 | Đạt |
 | Kiểm quyền mỗi request | `SessionCheckFilter`, `CurrentUserServiceImpl` | U24–U26, T35, T41, T42 | Đạt |
