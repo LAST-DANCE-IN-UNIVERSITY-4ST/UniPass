@@ -1,133 +1,85 @@
 ---
 name: unipass-gen-docs
-description: Generate and write UniPass thesis report sections directly into Google Docs and local markdown files. When given a section or topic from the report outline (or when asked to write docs for a module/feature), it inspects the actual codebase, database schemas, specs, and business rules, then writes high-quality graduation thesis content into the exact corresponding section in Google Docs (using GOOGLE_DOCS_REPORT_ID from .env) without breaking the outline or overwriting other sections.
+description: Write UniPass graduation-thesis sections into the team's Google Doc and the matching local markdown. Reads docs/overview first, then specs, database docs and code, writes Vietnamese academic prose that reads like a person wrote it, and inserts it under the exact heading with scripts/gdocs.mjs. Dry run first, write only after the human confirms. Use when asked to write or update a report section.
 ---
 
-# Generate Thesis Docs (Google Docs & Local Markdown)
+# Generate thesis sections (Google Doc and local markdown)
 
-Skill này chuyên trách việc viết tài liệu đồ án tốt nghiệp UniPass bằng tiếng Việt học thuật, bám sát 100% mã nguồn thực tế và nghiệp vụ hệ thống. Tài liệu được đồng bộ trực tiếp vào đúng vị trí từng mục trong **Google Docs** đã cấu hình sẵn trong `.env`, đồng thời cập nhật bản lưu trữ cục bộ trong `docs/report/` và `docs/overview/`.
+The reader is the thesis committee: lecturers who know software but not Hanoi fare rules. Write in Vietnamese. This skill file stays in English.
 
----
+## 1. Tool: `scripts/gdocs.mjs`
 
-## 1. Cấu hình Google Docs (`.env`)
+One Node script, same on Ubuntu, macOS and Windows, no package to install. Setup is in `scripts/README.md`, section `gdocs.mjs`. Never write a machine path, a token or a Doc ID into this skill, a plan or a commit. The Doc ID is `GOOGLE_DOCS_REPORT_ID` in `.env`. Do not read or print `.env`.
 
-Mọi thành viên khi gọi skill này sẽ đọc cấu hình tài liệu từ file `.env`:
-
-```env
-# Google Docs Báo cáo đồ án UniPass
-GOOGLE_DOCS_REPORT_ID=1SHd6EC2IXLZTf7xqV0fYDFwQhz7lrtLjuK5-8eADW6w
-GOOGLE_DOCS_REPORT_URL=https://docs.google.com/document/d/1SHd6EC2IXLZTf7xqV0fYDFwQhz7lrtLjuK5-8eADW6w/edit
+```
+node scripts/gdocs.mjs toc
+node scripts/gdocs.mjs get-url --heading "<exact heading>"
+node scripts/gdocs.mjs insert-after-heading --heading "<exact heading>" --file <section.md>          # dry run
+node scripts/gdocs.mjs insert-after-heading --heading "<exact heading>" --file <section.md> --yes   # writes
 ```
 
-*Nếu trong môi trường chưa có biến, lấy giá trị từ `.env` trong thư mục gốc dự án.*
+Rules:
+- Never run `--yes` until the human has read the draft and confirmed that exact write. Approval of one section does not cover the next.
+- Inserted text is formatted to the school format by the script (Times New Roman 13, line spacing 1.5, captions centered 12 pt with the label in italics, table text 12 pt). So write captions exactly as `Bảng x.y. Tên` above a table and `Hình x.y. Tên` below a figure, each on its own paragraph; the script finds them by that pattern. Do not pass `--no-format` unless the human asks. `format-section --heading ... [--yes]` applies the same format to text already in a section; it is a dry run until `--yes`, and the same confirmation rule applies.
+- Never use a command that replaces the whole document. The script only adds text and never deletes.
+- "Not signed in" or a missing key: stop and tell the human the setup step. Do not work around it.
+- Tables are supported: a title line "Bảng x.y. ..." above, then a markdown table. The write has two steps; if the second fails, tell the human which empty table to fill or delete.
+- The script refuses code fences. A diagram is never drawn without asking: before any figure (sequence, activity, ERD, use case), ask the human which figure, where it goes and whether to draw it. Draw to UML notation. Use case diagrams are PlantUML (`.puml`): actors as stick figures outside a system rectangle, use cases as ellipses inside it, `<<include>>`/`<<extend>>` as dotted arrows with the label; Mermaid has no use case type and draws actors as boxes, so do not use it for them. Sequence and activity diagrams may be Mermaid (`sequenceDiagram`, `flowchart`) or PlantUML. Save the source in its own file under `docs/report/diagrams/` and give the same text in the reply in a code block. The human renders it (PlantUML web editor or VS Code extension; draw.io for Mermaid via Arrange > Insert > Advanced > Mermaid), exports the picture and inserts it by hand. Leave a line "Hình x.y. ..." as the caption below the place in the text and name the target heading. No converter script exists or is needed. Say if the diagram source has not been rendered by you.
+- Write the section to `docs/overview/` or `docs/report/` first (the local copy is the source of truth in git), then send that file.
 
----
+## 2. Outline of the Doc
 
-## 2. Bố cục mục lục chuẩn của đồ án (Đã đồng bộ với Google Docs)
-
-Tài liệu đồ án trên Google Docs hiện có outline chuẩn 4 chương như sau:
+Use `toc` to read the real headings. The Doc outline wins over any table here; headings may be worded differently from this list. Match by what the section is about, never rename a heading.
 
 ```text
-LỜI CẢM ƠN
-MỤC LỤC
-DANH MỤC BẢNG BIỂU
-DANH MỤC HÌNH ẢNH
-LỜI MỞ ĐẦU
-GIẢI THÍCH THUẬT NGỮ
-CHƯƠNG I. TỔNG QUAN HỆ THỐNG VÀ GIỚI THIỆU VỀ CÁC CÔNG NGHỆ SỬ DỤNG
-  1.1. Giới thiệu đề tài (1.1.1. Lý do chọn đề tài, 1.1.2. Mục tiêu làm đề tài)
-  1.2. Thành viên tham gia dự án
-  1.3. Các công cụ và công nghệ sử dụng (1.3.1. Các công cụ, 1.3.2. Các công nghệ)
-CHƯƠNG II. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG
-  2.1. Khảo sát hệ thống (2.1.1. Bài toán nghiệp vụ, 2.1.2. Hệ thống tương tự, 2.1.3. Đối tượng sử dụng)
-  2.2. Phân tích hệ thống
-    2.2.1. Phân tích hiện trạng
-    2.2.2. Danh sách tác nhân (Actor)
-    2.2.3. Danh sách các use case
-    2.2.4. Mô hình hệ thống (Use case model)
-    2.2.5. Mô tả Use case
-    2.2.6. Ma trận phân quyền chức năng
-    2.2.7. Sơ đồ hoạt động (Activity diagram)
-  2.3. Thiết kế hệ thống
-    2.3.1. Thiết kế kiến trúc hệ thống
-    2.3.2. Thuật toán (công nghệ tính cước vé, phân bổ doanh thu DTi)
-CHƯƠNG III. XÂY DỰNG CSDL VÀ GIAO DIỆN DEMO
-  3.1. Cơ sở dữ liệu
-  3.2. Chi tiết các bảng (Chỉ các bảng P0)
-  3.3. Demo giao diện Website
-  3.4. Triển khai hệ thống (3.4.1. Yêu cầu phần cứng - phần mềm, 3.4.2. Test case, 3.4.3. Hướng dẫn cài đặt)
-CHƯƠNG IV. KẾT LUẬN VÀ TÀI LIỆU THAM KHẢO
-  4.1. Thời gian triển khai dự án
-  4.2. Mức độ hoàn thành dự án
-  4.3. Những khó khăn gặp phải và cách giải quyết
-  4.4. Những bài học rút ra sau khi làm dự án
-  4.5. Kế hoạch phát triển trong tương lai
-  4.6. Tài liệu tham khảo
+LỜI MỞ ĐẦU, GIẢI THÍCH THUẬT NGỮ
+CHƯƠNG I. Tổng quan hệ thống và công nghệ
+  1.1 Giới thiệu đề tài: lý do, mục tiêu, phạm vi nghiên cứu, ý nghĩa thực tiễn
+  1.2 Thành viên
+  1.3 Công cụ và công nghệ, kèm lý do chọn so với lựa chọn khác
+CHƯƠNG II. Phân tích và thiết kế
+  2.1 Khảo sát   2.2 Phân tích (hiện trạng, actor, use case, phân quyền, hoạt động, yêu cầu phi chức năng)
+  2.3 Thiết kế (kiến trúc, thuật toán, sơ đồ tuần tự cho luồng chính)
+CHƯƠNG III. CSDL và giao diện demo (CSDL, bảng P0, giao diện, triển khai, test case)
+CHƯƠNG IV. Kết luận (thời gian, mức hoàn thành, khó khăn, bài học, hướng phát triển, tài liệu tham khảo)
 ```
 
----
+Sections that must exist and may be missing: phạm vi nghiên cứu and ý nghĩa thực tiễn (under 1.1), lý do chọn công nghệ (under 1.3.2), yêu cầu phi chức năng (under 2.2), sơ đồ tuần tự for tap-in/tap-out, hold/release and DTi (under 2.3). If `toc` shows no heading for one, ask the human where it goes. Do not create headings.
 
-## 3. Quy trình viết tài liệu theo từng mục (Section-by-Section Workflow)
+## 3. Where facts come from
 
-Khi người dùng yêu cầu viết tài liệu cho một mục cụ thể (ví dụ: *"Viết mục 2.2.3 Danh sách use case cho Module Thu của Tuấn Anh"* hoặc *"Viết mục 2.3.2 Thuật toán tính cước"*), Agent **BẮT BUỘC** thực hiện theo 5 bước:
+| Section | Read in this order | Never |
+|---|---|---|
+| Chapter I | Only what the human already put in the Doc and `docs/` decisions. Missing fact: ask the human, who gives the website to read | Search the web for the project's facts, invent a reason or a member role |
+| Chapters II to IV | 1. `docs/overview/` for the function. 2. `docs/specs/` (SRS). 3. `docs/database/`, P0 only (`00-danh-gia-va-pham-vi.md`). 4. Code: controller, `service/impl`, `service/calculator`, entity, `frontend/src/app/`. 5. `TEST.md` and tests | Describe a behavior that no file states |
 
-### Bước 1: Khảo sát mục tiêu trong Google Docs
-1. Lấy `DOC_ID` từ `GOOGLE_DOCS_REPORT_ID` trong `.env`.
-2. Kiểm tra danh sách mục lục hiện tại:
-   ```bash
-   gdocs readonly toc $DOC_ID
-   ```
-3. Xác định chính xác:
-   - **Tên Heading cần viết** (ví dụ: `2.2.3. Danh sách các use case`)
-   - **Tên Heading kế tiếp** để xác định phạm vi kết thúc (ví dụ: `2.2.4. Mô hình hệ thống (Use case model)`).
+When overview and specs disagree, or a file is silent, list it as an open question in your reply and stop on that point. The same applies to a number. Non-functional figures (response time, uptime, concurrent users) are not in `docs/`; ask, never set them.
 
-### Bước 2: Thu thập thông tin từ Codebase & Nghiệp vụ (Trace Code)
-Agent không được bịa số liệu hay tính năng. Phải tra cứu trực tiếp:
-- **Phân công trách nhiệm:** `docs/report/00-phan-cong.md` (Tuấn Anh: Thu - Fare/Wallet/DTi Allocation; Bảo: Đo - Route/Stop/Ride/Fraud; Kiên: Chia & Duyệt - IAM/Settlement/Approval).
-- **Quy tắc nghiệp vụ khóa (Locked Rules):** Tra cứu `AGENTS.md` (Giá vé buýt: 3.000 + 450đ/km, Metro: 8.000 + 850đ/km; Vé lượt tiền mặt làm tròn 1.000đ; Miễn phí Vành đai 1; Hold & Release cước buýt; DTi tỷ lệ 216.585 + 83.415 = 300.000; Maker không được duyệt run của mình).
-- **Cơ sở dữ liệu (P0 Scope):** `docs/database/00-danh-gia-va-pham-vi.md` và các file `docs/database/*.md`. Chỉ mô tả các bảng thuộc phạm vi P0.
-- **Mã nguồn thực tế Backend:**
-  - `server/src/main/java/vn/unipass/controller/`: Danh sách REST API, Request/Response DTO.
-  - `server/src/main/java/vn/unipass/service/impl/`: Logic xử lý nghiệp vụ, giao dịch.
-  - `server/src/main/java/vn/unipass/service/calculator/`: Các công thức tính toán độc lập (`FareCalculator`, `PassAllocationCalculator`,...).
-  - `server/src/main/java/vn/unipass/entity/` & `repository/`: Các bảng và phương thức truy vấn JPA.
-- **Mã nguồn thực tế Frontend:**
-  - `frontend/src/app/`: Giao diện các trang hành khách, nhân viên vận hành, quản trị viên.
-- **Kiểm thử thực tế:** `TEST.md`, các lớp kiểm thử JUnit 5 trong `server/src/test/`.
+Locked figures (8,595; 18,625; 4,000; 216,585 + 83,415 = 300,000) are quoted from `CLAUDE.md`, never recomputed. Owners and split: `docs/report/00-phan-cong.md`. Out of this delivery: say "đã thiết kế, chưa xây dựng".
 
-### Bước 3: Soạn thảo nội dung chuẩn Đồ án tốt nghiệp
-- **Văn phong:** Tiếng Việt học thuật, chuẩn mực, ngắn gọn, súc tích.
-- **Tính chính xác:** Nêu rõ tên class, hàm, bảng CSDL, endpoint API khi mô tả kỹ thuật (ví dụ: `HoldFareService.holdFareUntilEndOfRoute`, bảng `tblFareHold`).
-- **Bảng biểu & Sơ đồ:** Trình bày dạng bảng Markdown rõ ràng. Với biểu đồ luồng hoặc quan hệ (Sequence/Class/Activity), dùng cú pháp text hoặc Mermaid mô tả chi tiết các bước.
-- **Không đoán mò:** Nếu nghiệp vụ chưa có trong code hoặc database doc, ghi rõ vào bảng câu hỏi mở, không tự bịa thông số.
+## 4. Writing rules
 
-### Bước 4: Chèn nội dung vào đúng mục trong Google Docs (KHÔNG phá vỡ mục lục)
-> [!CAUTION]
-> **TUYỆT ĐỐI KHÔNG** sử dụng `gdocs mutate import-md --update <DOC_ID>` vì lệnh này sẽ xóa toàn bộ tài liệu và ghi đè làm mất mục lục cùng bài làm của các thành viên khác!
+School format (from the university's report guide): numbering by chapter (Bảng 2.1, Hình 2.1), table title above the table, figure title below the figure, abbreviations spelled out at first use in the main text, for example "mô hình phân quyền theo vai trò RBAC (Role-Based Access Control)", references sorted A to Z by language, web sources with access date. Common English terms (API, backend, frontend, deploy, database) stay in English.
 
-Thực hiện cập nhật nhắm mục tiêu:
-1. Chuẩn bị file JSON thao tác chèn nội dung `rich-text` hoặc file cập nhật:
-   ```bash
-   gdocs mutate batch $DOC_ID -f /tmp/section_content.json --after "<HEADING_CAN_VIET>" --before "<HEADING_KE_TIEP>"
-   ```
-   *(hoặc sử dụng `gdocs mutate append` / `gdocs mutate sed` tùy theo vị trí cụ thể).*
-2. Đồng thời cập nhật hoặc tạo file bản sao cục bộ tương ứng trong `docs/report/` hoặc `docs/overview/` để lưu trong Git.
+Show the design, not the code. No pasted source. A special algorithm is a flowchart or pseudo-code, a flow between modules is a sequence diagram described in numbered steps. Name a class, table or endpoint only when it clarifies the point.
 
-### Bước 5: Trả về link trực tiếp tới Heading vừa viết
-Sử dụng lệnh:
-```bash
-gdocs readonly get-url $DOC_ID --heading "<TÊN_HEADING>"
-```
-Trả về link markdown có thể click trực tiếp cho người dùng mở ngay trên trình duyệt (ví dụ: `https://docs.google.com/document/d/.../edit#heading=...`).
+Read like a person. Before sending a draft, check it against the signs of AI writing (Wikipedia, "Signs of AI writing") and fix the cause, not only the wording:
+- Claims with no source file. Delete the claim or move it to the question table.
+- Inflated words: "đóng vai trò then chốt", "mang tính đột phá", "bước ngoặt", "không chỉ… mà còn…", "góp phần nâng cao" with nothing measured.
+- A trailing clause that adds importance to a plain fact ("…, phản ánh sự phát triển của…").
+- Vague sources: "các chuyên gia cho rằng", "nhiều nghiên cứu cho thấy". Name the file or document.
+- A fixed "Thách thức và hướng phát triển" paragraph that ends on a hopeful sentence. Write the real limit.
+- "Là" replaced by "đóng vai trò là", "đảm nhiệm", "sở hữu".
+- Heavy bold, lists with a bold label on every line, emoji, a chatbot opener ("Dưới đây là…").
+- Every paragraph the same length and shape. Vary it. Say the plain thing first.
 
----
+State what the system does and where it stops. A limit, an open assumption (`[Q#]`) or a "chưa xây dựng" is a normal sentence in the report, not something to hide.
 
-## 4. Tham khảo bổ sung
+## 5. Steps for one section
 
-| Thành phần | Đường dẫn |
-|---|---|
-| Master Template | `docs/overview/template.md` |
-| Bảng phân công thành viên | `docs/report/00-phan-cong.md` |
-| Bảng CSDL P0 | `docs/database/00-danh-gia-va-pham-vi.md` |
-| Quy tắc nghiệp vụ bắt buộc | `AGENTS.md` |
-| Google Docs CLI Skill | `C:\Users\ADMIN\.gemini\config\plugins\gdocs\skills\gdocs\SKILL.md` |
+1. `toc`. Find the target heading and the next one. Check the section is empty; if it has text, read it and add, never repeat.
+2. Collect facts by section 3. Record what you read.
+3. Write the draft to a local markdown file in `docs/overview/` or `docs/report/`, using only markdown the script supports (headings, paragraphs, lists, bold, inline code). Put open questions in the chat reply, never in this file, so they cannot reach the Doc.
+4. Run the self-check in section 4. Show the draft and the open questions to the human.
+5. After the human confirms: run the dry run and show its output, then run `--yes` only on the human's word.
+6. `get-url` and return the heading link. One owner and one section per turn.
