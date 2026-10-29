@@ -59,6 +59,10 @@ Official setup: https://nextjs.org/docs/app/guides/testing/playwright
 - Run against `next build` and `next start` when the plan says the case is a release check. The config may use `webServer` for a local run.
 - Do not start this browser run at step 3. Step 4 runs it after `approve 3`.
 
+## UI review before checks and tests
+
+After coding the screens, run only `npx tsc --noEmit`, then let the human check them with `npm run dev` and send `approve ui` (`docs/agent/orchestrator.md` §Step 3a). Lint, `check-i18n`, `check-design-tokens`, Vitest, Playwright, and `next build` wait for that phrase. `next build` runs once, at the end of step 4. After a later UI change, rerun only `npx eslint <changed files>` and `npx vitest related --run <changed files>`; the full `npm test` runs once before `approve 4`.
+
 ## Do not add
 
 A second UI kit, a second state library, or a second test runner beyond what `unipass-frontend` already locks (`antd`, `zustand`, Tailwind), unless that task's References row re-approves.

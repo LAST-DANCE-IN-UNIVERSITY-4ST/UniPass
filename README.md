@@ -242,4 +242,4 @@ Chưa có dữ liệu mẫu: các file SQL chỉ tạo bảng P0, chưa có giá
 
 ## Làm một task với UniBot
 
-UniBot là agent điều phối. Gọi `UniBot <mã Jira> <việc hoặc tính năng>`. Nó phân tích và hỏi các câu nghiệp vụ còn thiếu, chờ bạn trả lời và `approve 1`, rồi tự chạy kế hoạch, code, review, test và tài liệu, dừng lại chờ `approve 4`. UniBot không bao giờ commit hay push: bạn commit. Quy trình đầy đủ: `docs/agent/orchestrator.md`, quy tắc: `CLAUDE.md` và `AGENTS.md`.
+UniBot là agent điều phối. Gọi `UniBot <mã Jira> <việc hoặc tính năng>`. Nó phân tích và hỏi các câu nghiệp vụ còn thiếu, chờ bạn trả lời và `approve 1`, rồi tự chạy kế hoạch, code, review, test và tài liệu, dừng lại chờ `approve 4`. Task có màn hình thì UniBot dừng thêm một lần ngay sau khi code xong các màn (chỉ chạy `tsc`): bạn tự `npm run dev` trong `frontend/` để xem, nhắn chỗ cần chỉnh hoặc gửi `approve ui` / `đồng ý giao diện`; chỉ sau đó UniBot mới chạy eslint, kiểm tra và test. UniBot không bao giờ commit hay push: bạn commit. Quy trình đầy đủ: `docs/agent/orchestrator.md`, quy tắc: `CLAUDE.md` và `AGENTS.md`.
