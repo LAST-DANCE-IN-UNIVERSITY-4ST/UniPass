@@ -53,6 +53,7 @@ public enum ErrorCode {
     LEDGER_ENTRY_NOT_REVERSIBLE(HttpStatus.UNPROCESSABLE_ENTITY, "Không thể đảo dòng sổ cái loại đảo"),
     INVALID_MONEY_AMOUNT(HttpStatus.BAD_REQUEST, "Số tiền không hợp lệ (phải là số nguyên VND)"),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Giao dịch đang được xử lý hoặc bị trùng lặp idempotency key"),
+    IDEMPOTENCY_KEY_INVALID(HttpStatus.BAD_REQUEST, "Khóa idempotency là bắt buộc và tối đa 70 ký tự"),
     FARE_RULE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy dòng giá còn hiệu lực"),
     FARE_RULE_CONFLICT(HttpStatus.CONFLICT, "Các dòng giá của cùng phương thức không khớp nhau"),
     FARE_ROUNDING_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Cách làm tròn của dòng giá chưa được hỗ trợ"),
