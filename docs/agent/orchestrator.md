@@ -17,7 +17,7 @@ Execution Mode: **Inline execution only**. When running a module or task, execut
 
 Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-frontend` or `unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`). Every web screen also follows `unipass-design-system` for layout and color.
 
-Tests: `unipass-unit-test` (`docs/agent/unit-test.md`) at step 2 to design unit behaviors and at step 4 to encode them. Tests come from the spec's behavior, not from the code's output.
+Tests: at step 2, `unipass-plan` writes Generated cases (T-ids) and `unipass-unit-test` designs Unit behaviors (U-ids). At step 4, `unipass-verify` **must** call skill **`unipass-automation-test`** (encode/run T, fill `TEST.md` Result via `scripts/test-report.mjs`), then unit tests when `PLAN.md` requires them, then docs. Do not write `KHỚP SPEC` while any T Result is `Chưa test`, `Lỗi chạy`, or `Không đạt`. Re-run / mid-coding feedback: same skill in `rerun` or `dev` mode. Tests come from the spec's behavior, not from the code's output.
 
 ## References
 
@@ -132,7 +132,7 @@ One Jira issue, one folder. The folder name is the Jira key (`UP-12`). If the us
   SESSION.md     session, task detail, lifecycle
   SPECS.md       step 1, from existing documents, plus questions
   PLAN.md        step 2, functions and files
-  TEST.md        step 2 cases generated from the spec; step 4 records results
+  TEST.md        step 2 cases from the spec; step 4 fills Result via scripts/test-report.mjs
   DELIVERY.md    step 5 deploy notes for the human
 ```
 
@@ -258,13 +258,13 @@ Create `PLAN.md` and `TEST.md` from the approved spec only. Every function, file
 
 Status: `DRAFT` | `APPROVED`
 
-Cases below are generated from the spec. Leave Result empty until step 4.
+Cases below are generated from the spec. Leave Result empty until step 4; then fill only via `scripts/test-report.mjs` (labels: `Đạt` / `Không đạt` / `Lỗi chạy` / `Chưa test` / `Chờ người chạy`).
 
 ## Generated cases
 
-| Id | Spec section | Kind (function / screen) | Input | Expected | Result |
-|---|---|---|---|---|---|
-| T1 |  |  |  |  |  |
+| Id | Spec section | Kind (function / screen) | Input | Expected | Result | Bằng chứng | Lần chạy |
+|---|---|---|---|---|---|---|---|
+| T1 |  |  |  |  |  |  |  |
 
 ## Unit behaviors
 
@@ -294,16 +294,17 @@ When finished coding, run `unipass-review` for static syntax and logic verificat
 
 ## Step 4 — Verify
 
-`approve 3` means the human has read the code and allows the test run.
+`approve 3` means the human has read the code and allows verify: **T automation**, then **unit** when the plan has U rows/commands, then docs and review.
 
-1. Add the scenario tests that encode `TEST.md` in the framework's style. Run them. Record each case in the Result column.
-2. On failure, fix code inside the plan and run again. Do not change the spec or the expected number to force a pass.
-3. When those cases pass, add the unit tests named in `PLAN.md`, one per Unit behaviors row, following `unipass-unit-test`. Run that command. Record the second run in `TEST.md`.
-4. Report pass/fail for both runs.
-5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate this function's documentation pages under `docs/overview/` (following `template.md` layout via `unipass-overview-docs`) and update thesis reports under `docs/report/` if applicable.
-6. Fill chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed. Otherwise use `KHÔNG KHỚP`. Show that review, then ask the user to accept the result.
+1. Call skill **`unipass-automation-test`** (gate mode): encode missing T tests from `PLAN.md`, run BE and FE (parallel when both listed), fill **Result / Bằng chứng / Lần chạy** with `node scripts/test-report.mjs <jira-key> --write`. Do not hand-edit automated Result cells.
+2. If `PLAN.md` / Unit behaviors require unit tests: encode and run with **`unipass-unit-test`**; fill **Unit-test run**. If PLAN has no unit work for this task, say so and skip.
+3. On failure: fix-loop in `unipass-automation-test` (≤3 rounds for test bugs). Production ≠ Expected → `Không đạt`; do not change Expected. After three failed rounds, stop and ask.
+4. **Generate documentation** only when no T-row is `Chưa test`, `Lỗi chạy`, or `Không đạt`: `docs/overview/` (`unipass-overview-docs`), `docs/report/` if applicable; sync `docs/overview/00-muc-luc.md` and chapter 3 from `TEST.md`.
+5. Run `unipass-review`, fill section 6. Write **`KHỚP SPEC`** only when review passes and T Results have no gate blockers (required U runs passed). `Chờ người chạy` may remain and must be listed in chapter 3. Show review, then ask the user to accept.
 
 Stop until `approve 4`.
+
+Re-run after delivery or mid-coding feedback: prompt `unipass-automation-test <key>` (`rerun` / `dev`) — same script and labels.
 
 ## Step 5 — Deliver
 

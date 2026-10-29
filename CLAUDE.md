@@ -57,7 +57,7 @@ Out of this delivery (say "designed, not built"): EMV, PostGIS, partitioning, tr
 | 1 Analyze | `unipass-analyze-specs` | Read `docs/overview/` for the function, the database docs and P0. Write `.vibe/<key>/SPECS.md` with a Question table | Plan or code. `approve 1` only when every Answer cell is filled |
 | 2 Plan | `unipass-plan` | `PLAN.md` and `TEST.md` from the approved spec only | Code. Invent an expected number |
 | 3 Implement | `unipass-implement` | Production files named in `PLAN.md`. Then `unipass-review` | Run tests. Write docs |
-| 4 Verify | `unipass-verify` | Generated cases, then unit tests (`unipass-unit-test`). After all pass, write `docs/overview/` and `docs/report/` | Say `KHỚP SPEC` with an empty or failed result. Edit expected values to pass |
+| 4 Verify | `unipass-verify` → `unipass-automation-test` (T + `scripts/test-report.mjs`), then `unipass-unit-test` when PLAN has U work. After T/U pass, write `docs/overview/` and `docs/report/` | Say `KHỚP SPEC` / “Sẵn sàng dán” while any T is `Chưa test`, `Lỗi chạy`, or `Không đạt`, or Result still empty. Edit Expected to pass. Hand-edit automated Result instead of `test-report.mjs` |
 | 5 Deliver | `unipass-deliver` | `git add` this task's files and the whole `.vibe/<key>/` folder, `DELIVERY.md`, message `<jira-key>: <what the code does>` | Commit, push, deploy |
 
 State file `.cursor/agent-gate.json` (not committed). Hook `.cursor/hooks/gate-step.mjs` (Node) denies code edits before approve 2, tests before approve 3, `git add` before approve 4, and any commit or push. Do not bypass it. Task log: `.vibe/<jira-key>/` (`SESSION.md`, `SPECS.md`, `PLAN.md`, `TEST.md`, `DELIVERY.md`).
