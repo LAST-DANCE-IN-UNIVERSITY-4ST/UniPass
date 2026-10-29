@@ -1,0 +1,57 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+
+actor "Hành khách" as HK
+actor "Cán bộ giá" as CBG
+actor "Nhân viên quầy" as NVQ
+actor "Hệ thống chuyến đi (Đo)" as CD
+actor "Hệ thống bù trừ\n(Chia và Duyệt)" as BT
+
+rectangle "Phân hệ Thu" {
+  usecase "UC-THU-01\nTính giá vé lượt" as UC01
+  usecase "UC-THU-02\nTra giá vé thời gian" as UC02
+  usecase "UC-THU-04\nNạp ví" as UC04
+  usecase "UC-THU-05\nXem số dư" as UC05
+  usecase "UC-THU-06\nKích hoạt, đổi loại,\nkhóa thẻ" as UC06
+  usecase "UC-THU-07\nLấy QR thẻ ảo" as UC07
+  usecase "UC-THU-08\nTra tài khoản từ QR" as UC08
+  usecase "UC-THU-09\nGiữ cước khi lên buýt" as UC09
+  usecase "UC-THU-10\nHoàn phần thừa khi xuống" as UC10
+  usecase "UC-THU-11\nTrừ cước metro" as UC11
+
+  usecase "UC-THU-03\nNhập dòng giá" as UC03 #White;line.dashed
+  usecase "UC-THU-12\nMua vé và thanh toán" as UC12 #White;line.dashed
+  usecase "UC-THU-13\nXin cấp thẻ vật lý" as UC13 #White;line.dashed
+  usecase "UC-THU-14\nKích hoạt vé tháng" as UC14 #White;line.dashed
+  usecase "UC-THU-15\nXem gợi ý gói vé" as UC15 #White;line.dashed
+  usecase "UC-THU-16\nPhân bổ giá vé theo\ntuyến và tháng" as UC16 #White;line.dashed
+  usecase "UC-THU-17\nBán vé lượt tại quầy" as UC17 #White;line.dashed
+}
+
+HK -- UC04
+HK -- UC05
+HK -- UC06
+HK -- UC07
+HK -- UC12
+HK -- UC13
+HK -- UC15
+CBG -- UC03
+NVQ -- UC17
+UC01 -- CD
+UC08 -- CD
+UC09 -- CD
+UC10 -- CD
+UC11 -- CD
+UC14 -- CD
+UC16 -- BT
+
+UC09 ..> UC01 : <<include>>
+UC10 ..> UC01 : <<include>>
+UC11 ..> UC01 : <<include>>
+UC12 ..> UC02 : <<include>>
+@enduml
