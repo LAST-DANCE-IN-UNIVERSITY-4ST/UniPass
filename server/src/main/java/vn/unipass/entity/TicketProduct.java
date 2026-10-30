@@ -23,6 +23,25 @@ public class TicketProduct extends BaseEntity {
     @Column(name = "ProductCode", nullable = false, length = 40)
     String productCode;
 
+    // Group, flags and allocation method are read by the sales service (UNI-30): what may be sold, who must be named, how to allocate.
+    @Column(name = "ProductGroup", nullable = false, length = 12)
+    String productGroup;
+
+    @Column(name = "ValidityDays")
+    Short validityDays;
+
+    @Column(name = "ActivationPolicy", nullable = false, length = 12)
+    String activationPolicy;
+
+    @Column(name = "RequiresScopeRoute", nullable = false)
+    Boolean requiresScopeRoute;
+
+    @Column(name = "RequiresIdentifiedHolder", nullable = false)
+    Boolean requiresIdentifiedHolder;
+
+    @Column(name = "AllocationMethod", nullable = false, length = 25)
+    String allocationMethod;
+
     @Column(name = "AllowsPriorityPrice", nullable = false)
     Boolean allowsPriorityPrice;
 

@@ -32,6 +32,10 @@ public class Payment extends BaseEntity {
     @Column(name = "PaymentId", nullable = false, updatable = false)
     UUID paymentId;
 
+    // The order this payment pays; empty for a wallet top-up (06 §4.5).
+    @Column(name = "TicketOrderId")
+    UUID ticketOrderId;
+
     @Column(name = "TransitAccountId")
     UUID transitAccountId;
 
