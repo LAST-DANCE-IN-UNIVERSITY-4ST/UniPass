@@ -3,7 +3,7 @@
 - Jira: UNI-61
 - Title: Skill review tự động: subagent `auto-review`, cập nhật docs theo review, review vòng 2 có chấm điểm nhẹ
 - Session: 2026-10-30
-- Status: step 5 awaiting approve 5
+- Status: done
 - Updated: 2026-10-30
 
 ## Task
@@ -34,6 +34,7 @@ Việc (rút gọn từ lời giao): tạo một subagent tên `auto-review` tro
 | 2026-10-30 | 4 | awaiting approval | Chờ trả lời Q10 và `approve 4` |
 | 2026-10-30 | 4 | approved | `approve 4`. Q10 chưa có Answer; T8 giữ "Chưa khớp", verdict `KHÔNG KHỚP` trong `SPECS.md` §6, người vận hành đã biết khi duyệt |
 | 2026-10-30 | 5 | delivered | `DELIVERY.md` viết, file của task đã được stage. Chờ người vận hành commit và `approve 5` |
+| 2026-10-30 | 5 | approved | `approve 5`. Task done. Q10 vẫn mở, lỗi UNI-30 chưa sửa (ghi ở `DELIVERY.md`) |
 
 ## Source search
 
