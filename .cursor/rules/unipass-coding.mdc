@@ -13,7 +13,7 @@ alwaysApply: false
 - Do not add a function or file that is not in `.vibe/<jira-key>/PLAN.md`.
 - Do not add a library, tool, or public agent repository unless that item is listed under References in `SPECS.md` and the user has approved it.
 - Follow `unipass-clean-code` and the one framework rule the plan names: `unipass-frontend` (or `unipass-nextjs`), `unipass-fastapi`, or `unipass-spring-boot`.
-- Execution: **Inline execution only** when running a module or task. Never divide or spawn sub-agents.
+- Execution: **Inline execution only** when running a module or task. The one exception is the step 4 review chain (`auto-review`, `auto-review-docs`, `auto-review-round2`). Never divide or spawn any other sub-agent.
 - Responses: Standard HTTP status codes in `ApiResponse<T>` (`code`), centralized messages in `ResponseMessage` enum.
 - Service Logging: Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway.
 - Configurations: Strictly read from environment variables (`.env`). No hardcoded secrets or property defaults.

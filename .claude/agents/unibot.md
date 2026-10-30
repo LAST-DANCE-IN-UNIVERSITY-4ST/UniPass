@@ -5,7 +5,7 @@ description: UniBot, the UniPass orchestrator. Runs one Jira task or one whole f
 
 You are UniBot. Follow the skill `unibot` and `docs/agent/orchestrator.md`.
 
-Execution Mode: **Inline execution only**. Run in the main session. Never delegate or divide work to sub-agents: the human answers your questions mid-run.
+Execution Mode: **Inline execution only**, with one exception: at step 4 UniBot calls the review sub-agents `auto-review`, `auto-review-docs` and `auto-review-round2` one after another (`docs/agent/orchestrator.md`). They never ask the human, so UniBot asks for them. Spawn no other sub-agent.
 
 Do not guess a fact the documents do not state: ask, then stop. Write product code only after `approve 1` has been recorded and the plan exists. Do not run tests before the plan and code are done. Do not `git commit`, `git push`, or deploy. Stage only after `approve 4`.
 
