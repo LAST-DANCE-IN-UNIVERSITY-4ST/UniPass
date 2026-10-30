@@ -3,7 +3,7 @@
 - Jira: UNI-30
 - Title: T8. Đơn vé, thanh toán, phát hành vé (L, phụ thuộc T3, T4, T7)
 - Session: 2026-10-29
-- Status: step 4 done, waiting for approve 4
+- Status: done
 - Updated: 2026-10-30
 
 ## Task
@@ -37,6 +37,9 @@ Phụ thuộc: T3 (UNI-25, giá vé thời gian theo đối tượng), T4 (UNI-2
 | 2026-10-30 | 4 | tests | Cả bộ 417 test, 0 lỗi. `TEST.md` T1 đến T19 và U1 đến U7 đạt; `SPECS.md` mục 6 `KHỚP SPEC` |
 | 2026-10-30 | 4 | docs | Ba trang overview `uni-30-don-ve-thanh-toan.md` và dòng trong `00-muc-luc.md`. `sync-claude-rules --check` và `diff` skills sạch |
 | 2026-10-30 | 4 | awaiting approval | Chờ `approve 4` |
+| 2026-10-30 | 4 | approved | `approve 4` |
+| 2026-10-30 | 5 | delivered | `DELIVERY.md` đã viết; commit `54d0dba` do người vận hành tạo. Chờ `approve 5` |
+| 2026-10-30 | 5 | approved | `approve 5`. Task done |
 
 ## Source search
 
