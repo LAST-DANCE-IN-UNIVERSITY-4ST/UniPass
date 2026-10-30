@@ -13,7 +13,7 @@ Sources of truth:
 
 Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs` if they already exist. Documentation (`docs/overview/`, `docs/report/`) is strictly generated ONLY AFTER code implementation and all tests pass (at Step 4 Verify). Before asking the human to confirm step 3 or 4, run `unipass-review`.
 
-Execution Mode: **Inline execution only**. When running a module or task, execute all operations sequentially inline within the main session. Never delegate, spawn, or split tasks into sub-agents.
+Execution Mode: **Inline execution only**, with one exception. UniBot runs every step sequentially in the main session. At step 4, after the tests pass and the docs are generated, UniBot calls three review sub-agents one after another: `auto-review`, `auto-review-docs`, `auto-review-round2` (`.claude/agents/`, `.cursor/agents/`). They only read files and write their own review or docs files, never ask the human, never spawn agents; what they need from the human goes into the review file and UniBot asks. Never delegate or split any other work.
 
 Code shape: `unipass-clean-code`, plus the one framework skill the plan names (`unipass-frontend` or `unipass-nextjs`, `unipass-fastapi`, `unipass-spring-boot`). Every web screen also follows `unipass-design-system` for layout and color.
 
@@ -139,6 +139,8 @@ One Jira issue, one folder. The folder name is the Jira key (`UP-12`). If the us
   PLAN.md        step 2, functions and files
   TEST.md        step 2 cases generated from the spec; step 4 records results
   DELIVERY.md    step 5 deploy notes for the human
+  REVIEW.md      step 4, round 1 review by auto-review
+  REVIEW-2.md    step 4, round 2 review and light score by auto-review-round2
 ```
 
 Append a row to the lifecycle table in `SESSION.md` at the start and end of every step. Do not delete earlier rows.
@@ -331,7 +333,12 @@ A UI change asked after `approve ui`, at step 3 or 4: set `"ui": "pending"`, sto
 3. When those cases pass, add the unit tests named in `PLAN.md`, one per Unit behaviors row, following `unipass-unit-test`. Run that command. Record the second run in `TEST.md`.
 4. Report pass/fail for both runs. For a task with screens, run `npm run build` in `frontend/` once, after both runs pass. A UI change asked at this step goes back to step 3a.
 5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate this function's documentation pages under `docs/overview/` (following `template.md` layout via `unipass-overview-docs`) and update thesis reports under `docs/report/` if applicable.
-6. Fill chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed. Otherwise use `KHÔNG KHỚP`. Show that review, then ask the user to accept the result.
+6. **Review chain** (sub-agents, in this order, before the final review):
+   - `auto-review` reads the task's `SPECS.md`, `PLAN.md`, `TEST.md`, overview and database docs, reviews the code, and writes `.vibe/<jira-key>/REVIEW.md`.
+   - If `REVIEW.md` lists a code defect (Blocker or Major marked `Mã`), UniBot, not a sub-agent, fixes the code inside the `PLAN.md` files, runs the tests again and records the results (at most three fix rounds). UniBot asks the human every question under `Câu hỏi cho người`.
+   - `auto-review-docs` updates `docs/overview/`, section 6 of `SPECS.md` and `docs/api/` to match the code and `REVIEW.md`. It never edits production code or expected values.
+   - `auto-review-round2`, a new sub-agent with a clean context, reviews again and writes `.vibe/<jira-key>/REVIEW-2.md` with a light score: three criteria (round 1 findings handled; code matches spec; docs match code), each `Đạt` or `Chưa đạt`, total `n/3`. The score is for reference and does not block `approve 4`; an open Blocker, Major or CRITICAL question does.
+7. Fill chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed. Otherwise use `KHÔNG KHỚP`. Show that review, then ask the user to accept the result.
 
 Stop until `approve 4`.
 

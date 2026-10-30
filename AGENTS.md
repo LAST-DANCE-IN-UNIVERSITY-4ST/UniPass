@@ -157,6 +157,8 @@ If the user did not give a Jira key, ask and stop. Do not invent a key. The fold
   PLAN.md
   TEST.md
   DELIVERY.md
+  REVIEW.md      (step 4, auto-review)
+  REVIEW-2.md    (step 4, auto-review-round2, light score)
 ```
 
 Create `SESSION.md` at open. Append a lifecycle row at the start and end of every step. Do not delete earlier rows.
@@ -198,7 +200,7 @@ Show the plan and the cases. Stop until `approve 2`.
 
 ### Step 3 — Implement
 
-Follow `unipass-clean-code` and the one framework skill named in the plan. All work is executed inline in the main session without dividing into sub-agents.
+Follow `unipass-clean-code` and the one framework skill named in the plan. All work is executed inline in the main session without dividing into sub-agents (the one exception is the step 4 review chain).
 
 Edit only the production files the plan lists. Do not add the test files. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`. Do not add a P0-excluded table. Do not change a locked formula. **Do not generate docs at Step 3**.
 
@@ -217,7 +219,8 @@ When `PLAN.md` lists a file under `frontend/**`: code every screen, run only `np
 3. When those cases pass, add the unit-test file, one test per `TEST.md` Unit behaviors row, following `unipass-unit-test`. Domain unit tests boot no server. Run it and fill the unit-test table.
 4. Report both runs. For a task with screens, run `npm run build` in `frontend/` once, after both runs pass.
 5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate function docs under `docs/overview/` and update thesis reports under `docs/report/`.
-6. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
+6. **Review chain**: `auto-review` writes `REVIEW.md`; if it lists a code defect, UniBot fixes the code and runs the tests again; `auto-review-docs` updates `docs/overview/`, section 6 and `docs/api/`; `auto-review-round2` writes `REVIEW-2.md` with a light score (three criteria, `Đạt` or `Chưa đạt`, `n/3`, does not block `approve 4`).
+7. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
 
 Stop until `approve 4`. Do not `git add`.
 
