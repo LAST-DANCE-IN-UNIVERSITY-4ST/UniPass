@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "../../../components/LanguageSwitcher"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { register, resendRegistrationOtp, verifyRegistration } from "../../../services/authService"
 import { useAuthStore } from "../../../stores/authStore"
+import { PolicyLink } from "../../policy/components/PolicyLink"
 import { authErrorMessage } from "../lib/authErrorMessage"
 import { destinationFor } from "../lib/destination"
 import { OtpCodeStep } from "./OtpCodeStep"
@@ -263,12 +264,15 @@ export function RegisterForm() {
         )}
 
         {step === "account" && (
-          <p className="text-sm text-text-muted text-center mt-4 mb-0">
-            {t("auth.register.haveAccount", { fallback: "Đã có tài khoản?" })}{" "}
-            <Link href="/login" className="inline-flex items-center min-h-12 font-medium text-primary hover:text-primary-hover">
-              {t("auth.login.submit", { fallback: "Đăng nhập" })}
-            </Link>
-          </p>
+          <>
+            <p className="text-sm text-text-muted text-center mt-4 mb-0">
+              {t("auth.register.haveAccount", { fallback: "Đã có tài khoản?" })}{" "}
+              <Link href="/login" className="inline-flex items-center min-h-12 font-medium text-primary hover:text-primary-hover">
+                {t("auth.login.submit", { fallback: "Đăng nhập" })}
+              </Link>
+            </p>
+            <PolicyLink />
+          </>
         )}
       </div>
     </div>

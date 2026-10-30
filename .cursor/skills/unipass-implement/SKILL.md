@@ -1,6 +1,6 @@
 ---
 name: unipass-implement
-description: Step 3 of a UniPass Jira task. Implement only the approved production code from the plan. Inline execution only (no sub-agents). Do not run tests and do not generate docs yet. After the diff, perform static review and ask the human to read the code against the spec.
+description: Step 3 of a UniPass Jira task. Implement only the approved production code from the plan. Inline execution only (no sub-agents). Do not run tests and do not generate docs yet. For screens, run only tsc and let the human check them (approve ui) before lint and checks. After the diff, perform static review and ask the human to read the code against the spec.
 ---
 
 # Implement
@@ -15,10 +15,11 @@ Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 5. Do not add a table outside P0. Do not change a locked number or formula.
 6. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`.
 7. **Do not generate docs at Step 3**. Documentation will be generated only after code and tests pass at Step 4.
-8. Run `unipass-review`. Fill section 6 of `SPECS.md`. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`.
-9. Summarize the diff. For each file, name the spec section the human should read it against. Show the review.
-10. Ask whether the code matches the spec, and ask permission to run tests.
-11. Stop until `approve 3` or `đồng ý bước 3`.
+8. **Screens first (step 3a)**, when `PLAN.md` lists a file under `frontend/**`: code every screen, run only `npx tsc --noEmit` in `frontend/` until it is clean, set `"ui": "pending"` in `.cursor/agent-gate.json`, and send the human the screen table from `docs/agent/orchestrator.md` §Step 3a (route, role, viewport, states). The human runs `npm run dev` and checks; do not start the dev server. On a change request, fix, rerun only `tsc`, log a `ui change` row, and ask again. Do not run `npm run lint`, `check-i18n.mjs`, `check-design-tokens.mjs`, or `next build` before `approve ui` / `đồng ý giao diện` covers every screen. Then set `"ui": "approved"` and run those three checks once, fixing what they report.
+9. Run `unipass-review`. Fill section 6 of `SPECS.md`. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`.
+10. Summarize the diff. For each file, name the spec section the human should read it against. Show the review.
+11. Ask whether the code matches the spec, and ask permission to run tests.
+12. Stop until `approve 3` or `đồng ý bước 3`.
 
 ## References
 
@@ -27,3 +28,4 @@ Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 | Layered Architecture & Boot 3.4 | `.cursor/rules/unipass-spring-boot.mdc` |
 | Backend Conventions | `.cursor/rules/unipass-backend.mdc` |
 | Process | `docs/agent/orchestrator.md` |
+| UI review for screens | `docs/agent/orchestrator.md` §Step 3a |

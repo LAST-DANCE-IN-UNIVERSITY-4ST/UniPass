@@ -97,7 +97,7 @@ Use this for every Jira task: migration, API, screen, clearing job, or a request
 
 ## UniBot (auto mode)
 
-UniBot is the orchestrator agent (`.claude/agents/unibot.md`, skill `unibot`). Call it with `UniBot <jira-key> <task or feature>`. It runs the five steps by itself in the main session and stops only at: step 1 (open questions, then `approve 1`), a critical business question or a confirmed Blocker, a test that still fails after three fix rounds, a library not yet approved, and the end of step 4 (`approve 4`). After `approve 1` it advances `approvedThrough` itself and writes an `auto-advance` row in `SESSION.md`; the gate file then carries `"mode": "auto"`. In `"mode": "manual"` (or no mode) every step still waits for its own phrase. UniBot never commits, pushes, or deploys.
+UniBot is the orchestrator agent (`.claude/agents/unibot.md`, skill `unibot`). Call it with `UniBot <jira-key> <task or feature>`. It runs the five steps by itself in the main session and stops only at: step 1 (open questions, then `approve 1`), a critical business question or a confirmed Blocker, a test that still fails after three fix rounds, a library not yet approved, the UI review of a task with screens (step 3a, `approve ui`), and the end of step 4 (`approve 4`). After `approve 1` it advances `approvedThrough` itself and writes an `auto-advance` row in `SESSION.md`; the gate file then carries `"mode": "auto"`. In `"mode": "manual"` (or no mode) every step still waits for its own phrase. UniBot never commits, pushes, or deploys.
 
 Skills: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. They live in `.cursor/skills/` and `.claude/skills/`.
 
@@ -121,6 +121,7 @@ State file `.cursor/agent-gate.json` is not committed:
 | Writing the plan and test cases | 2 | 1 | false | `PLAN.md` and `TEST.md` only |
 | Waiting for the plan | 2 | 1 | true | No code |
 | Implementing | 3 | 2 | false | Files in `PLAN.md`, except the test files. No test run |
+| Waiting for the UI review (screens only, step 3a) | 3 | 2 | false, plus `"ui": "pending"` | Fix the screens the human names. `npx tsc --noEmit` only. No lint, checks, build, or tests |
 | Waiting for a code reading | 3 | 2 | true | No edits, no tests |
 | Running generated cases, then unit tests | 4 | 3 | false | Add the test files named in the plan. Fix defects of this task |
 | Waiting for the test result | 4 | 3 | true | No stage, no further edits |
@@ -139,6 +140,8 @@ Accepted phrases:
 - `approve 4` or `đồng ý bước 4`
 - `approve 5` or `đồng ý bước 5`
 
+A task with screens adds `approve ui` or `đồng ý giao diện` at step 3a. It does not raise `approvedThrough`; it sets `"ui": "approved"`.
+
 If the user changes the spec or the approach, update the current step's files, keep `awaitingApproval: true`, and ask again. Do not skip a step.
 
 A hook in `.cursor/hooks/gate-step.mjs` denies code writes before step 2 is approved, test commands before step 3 is approved, `git add` before step 4 is approved, and any `git commit` or `git push`. A missing gate file means no task is open, and the hook allows the call. Do not delete the hook to get past it.
@@ -154,6 +157,8 @@ If the user did not give a Jira key, ask and stop. Do not invent a key. The fold
   PLAN.md
   TEST.md
   DELIVERY.md
+  REVIEW.md      (step 4, auto-review)
+  REVIEW-2.md    (step 4, auto-review-round2, light score)
 ```
 
 Create `SESSION.md` at open. Append a lifecycle row at the start and end of every step. Do not delete earlier rows.
@@ -195,11 +200,15 @@ Show the plan and the cases. Stop until `approve 2`.
 
 ### Step 3 — Implement
 
-Follow `unipass-clean-code` and the one framework skill named in the plan. All work is executed inline in the main session without dividing into sub-agents.
+Follow `unipass-clean-code` and the one framework skill named in the plan. All work is executed inline in the main session without dividing into sub-agents (the one exception is the step 4 review chain).
 
 Edit only the production files the plan lists. Do not add the test files. Do not run pytest, Maven, Gradle, Vitest, Playwright, or `npm test`. Do not add a P0-excluded table. Do not change a locked formula. **Do not generate docs at Step 3**.
 
 When the diff is done, run `unipass-review`, fill section 6, and show that review. The verdict is `CHƯA CHẠY TEST` or `KHÔNG KHỚP`. Ask whether the code matches the spec, and ask permission to run tests. Stop until `approve 3`.
+
+### Step 3a — UI review (screens only)
+
+When `PLAN.md` lists a file under `frontend/**`: code every screen, run only `npx tsc --noEmit`, set `"ui": "pending"`, and send the human one row per screen (route, role, viewport, states to check). The human runs `npm run dev` and checks. Fix what they ask, rerun only `tsc`, and ask again. After `approve ui` / `đồng ý giao diện` for every screen, run `npm run lint`, `check-i18n.mjs`, `check-design-tokens.mjs`, then `unipass-review`. UniBot auto mode always stops here. A UI change after that comes back to this step, then reruns only `npx eslint` and `npx vitest related --run` on the changed files; the full test run and `npm run build` happen once before `approve 4`. Full procedure: `docs/agent/orchestrator.md` §Step 3a.
 
 ### Step 4 — Verify
 
@@ -208,9 +217,10 @@ When the diff is done, run `unipass-review`, fill section 6, and show that revie
 1. Add scenario tests that encode every `TEST.md` row, in that framework's style. Run the plan's command. Fill Result.
 2. On failure, fix production code inside the plan and run again. Do not edit the expected value or the spec to force a pass.
 3. When those cases pass, add the unit-test file, one test per `TEST.md` Unit behaviors row, following `unipass-unit-test`. Domain unit tests boot no server. Run it and fill the unit-test table.
-4. Report both runs.
+4. Report both runs. For a task with screens, run `npm run build` in `frontend/` once, after both runs pass.
 5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate function docs under `docs/overview/` and update thesis reports under `docs/report/`.
-6. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
+6. **Review chain**: `auto-review` writes `REVIEW.md`; if it lists a code defect, UniBot fixes the code and runs the tests again; `auto-review-docs` updates `docs/overview/`, section 6 and `docs/api/`; `auto-review-round2` writes `REVIEW-2.md` with a light score (three criteria, `Đạt` or `Chưa đạt`, `n/3`, does not block `approve 4`).
+7. Fill overview chapter 3 and section 6 from those results. Run `unipass-review`. Use `KHỚP SPEC` only when every generated case and the unit-test run passed.
 
 Stop until `approve 4`. Do not `git add`.
 

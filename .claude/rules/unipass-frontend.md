@@ -75,7 +75,7 @@ Every screen follows skill `unipass-design-system`: green public-sector theme, o
 - No `#hex`, `rgb()`, `hsl()`, arbitrary colors such as `bg-[#…]`, or default palette classes such as `bg-green-600` outside those two files.
 - Bus = `bus` (amber), Metro = `metro` (green), everywhere.
 - Header and sidebar are built once in `src/components/layout/` and reused through route-group `layout.tsx`. Pages do not rebuild them.
-- `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` passes.
+- `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` passes. Run it after the human approves the screens (`approve ui`, `docs/agent/orchestrator.md` §Step 3a), not after every edit.
 
 ## Zustand
 

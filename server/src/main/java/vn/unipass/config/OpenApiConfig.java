@@ -54,7 +54,8 @@ public class OpenApiConfig {
                         new Tag().name("Auth").description("Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user"),
                         new Tag().name("Fare").description("Thu (Collect): fare quote from mode and distance"),
                         new Tag().name("Wallet").description("Thu (Collect): balance and top-up"),
-                        new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card")))
+                        new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card"),
+                        new Tag().name("TicketOrder").description("Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -108,7 +109,7 @@ public class OpenApiConfig {
     @Bean
     public GroupedOpenApi collectGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("1-thu").displayName("Collect (Thu)")
-                .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**").build();
+                .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**", base + "/ticket-orders/**").build();
     }
 
     /** Measure (Đo): network and rides. Add the new path prefix here when a Đo API ships. */
