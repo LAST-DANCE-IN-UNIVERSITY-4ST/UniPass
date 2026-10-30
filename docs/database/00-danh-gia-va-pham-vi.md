@@ -28,7 +28,7 @@ Bộ ~91 bảng **đúng để bảo vệ đồ án trên giấy**. Hạn nộp 
 - Tiền mặt: cự ly đến cuối tuyến, làm tròn lên nghìn. Nhân viên bấm “Vé lượt”, in vé, không tap-out.
 - Vé thời gian: tap-in chỉ kiểm tra hạn; tap-out để thống kê và chia DTi, không trừ ví.
 - DTi, doanh thu vé miễn phí, ΔG — domain `04` và `08`.
-- Duyệt bù trừ hai cấp: Trung tâm QL&ĐH và Sở Xây dựng.
+- Duyệt bù trừ hai cấp: Trung tâm QL&ĐH và Sở Xây dựng. Kỳ có trợ giá thì Sở Tài chính cùng duyệt cấp 2 (Q93, 30/10/2026).
 - AI không ghi số tiền.
 
 ## 3. Phạm vi code đến 20/11
@@ -44,11 +44,11 @@ Chỉ code các bảng **P0**. Bảng còn lại giữ trong tài liệu (để 
 | Ví | `tblTransitAccount`, `tblAccountBalance`, `tblFareMedium`, `tblLedgerEntry` | Lịch sử gắn thẻ |
 | Bán vé | `tblTicketOrder`, `tblTicketOrderLine`, `tblPassengerTicket`, `tblPayment`, `tblPhysicalCardRequest` | Ca bán (tiền mặt demo ghi `CollectedByOrganizationId` trên payment) |
 | Đi xe | `tblTapEvent`, `tblRide` | Raw event, adjustment, blacklist, khóa ngày (demo không có dữ liệu muộn) |
-| Bù trừ | `tblPassAllocation`, `tblPassAllocationLine`, `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval` | Vé miễn phí tháng, quỹ không đi, lịch, khấu trừ, payout ngân hàng |
+| Bù trừ | `tblPassAllocation`, `tblPassAllocationLine`, `tblSettlementRun`, `tblSettlementLine`, `tblOperatorStatement`, `tblSettlementApproval`, `tblApprovalPolicy` (thêm 30/10/2026 theo UNI-55, Q100), `tblStatementEvidence` (thêm 30/10/2026 theo UNI-55, Q94) | Vé miễn phí tháng, quỹ không đi, lịch, khấu trừ, payout ngân hàng, tiền mặt thu hộ (Q11), kỳ điều chỉnh (Q88) |
 | AI | `tblTicketRecommendation`, `tblFraudAlert` | Model registry, forecast, what-if, RAG |
 | Nền | `tblIdempotencyKey` | Audit hash-chain, outbox, job (dùng log ứng dụng) |
 
-**44 bảng** theo bảng trên (thêm `tblMfaFactor` ngày 17/10/2026; thêm hai bảng phiên của Spring Session JDBC ngày 23/10/2026 theo UNI-11; thêm `tblLegalDocument` và `tblTransportMode` ngày 27/10/2026 theo UNI-23). Không tính `tblSystemLog` (log ứng dụng, migration V14). Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
+**46 bảng** theo bảng trên (thêm `tblMfaFactor` ngày 17/10/2026; thêm hai bảng phiên của Spring Session JDBC ngày 23/10/2026 theo UNI-11; thêm `tblLegalDocument` và `tblTransportMode` ngày 27/10/2026 theo UNI-23; thêm `tblApprovalPolicy` và `tblStatementEvidence` ngày 30/10/2026 theo UNI-55). Không tính `tblSystemLog` (log ứng dụng, migration V14). Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông: một vé dùng chung buýt và metro, không giới hạn số tuyến. Không bán vé lượt, vé một phương thức, vé dài hạn hay vé tập thể. Demo: đăng ký → mua một trong ba vé đó → quẹt lên/xuống → chia DTi → duyệt 2 cấp → gợi ý vé + 1 rule gian lận.
 
 ## 4. Lịch (07/10 → 20/11)
 
