@@ -5,7 +5,7 @@ description: Review one UniPass function against its spec, the locked business r
 
 # Review against the spec
 
-Run this before asking the human to confirm step 3 or step 4. A review does not approve the gate and does not edit production code. Step 1 only inserts the empty section 6 (`CHƯA CÓ MÃ`).
+Run this before asking the human to confirm step 3 or step 4. For screens, run the step 3 review only after the human has approved them (`approve ui`, `docs/agent/orchestrator.md` §Step 3a); a UI change reopens the review for the touched files. A review does not approve the gate and does not edit production code. Step 1 only inserts the empty section 6 (`CHƯA CÓ MÃ`).
 
 Goal: find real defects and real gaps, not style. A finding without evidence is noise. A silent assumption is a bug in the review.
 

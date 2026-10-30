@@ -45,7 +45,7 @@ Add every new key to **both** dictionaries, with the **same nesting**:
 
 - If you can't produce a good translation, put the Vietnamese text in `en` and say so in your summary. **Never leave a key out of a file.**
 - Keep JSON valid: no trailing commas, and keep the 2-space indentation.
-- After editing dictionaries, run:
+- After editing dictionaries, run the check below. In a task with screens, run it once the human has approved the screens (`approve ui`, `docs/agent/orchestrator.md` §Step 3a), not during the UI review:
 
 ```bash
 node .cursor/skills/unipass-frontend/scripts/check-i18n.mjs

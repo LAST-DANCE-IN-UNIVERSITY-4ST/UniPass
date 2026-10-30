@@ -72,7 +72,7 @@ Spacing uses the Tailwind scale, which is 4 px per unit and matches `--space-*`:
 
 ### Check
 
-Run this from the repository root after every frontend change. It must print `OK`:
+Run this from the repository root once the human has approved the screens (`approve ui`, `docs/agent/orchestrator.md` §Step 3a), and again before `approve 4`. Do not run it during the UI review. It must print `OK`:
 
 ```bash
 node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs
@@ -323,8 +323,9 @@ Then implement:
 - Add loading, empty, error, and responsive states.
 - Keep styling consistent through tokens rather than local ad hoc values.
 
-After implementation:
-- Run the available lint, type-check, tests, and build commands.
+After implementation (in a task step, follow `docs/agent/orchestrator.md` §Step 3a):
+- Run only the type-check (`npx tsc --noEmit`). Then ask the human to check the screens with `npm run dev` at the widths below, and fix what they ask before anything else.
+- After `approve ui`: run lint and the token and i18n checks. Tests come at step 4 and `next build` once at its end.
 - Fix regressions caused by the changes.
 - Check the page at desktop, tablet, and mobile widths.
 - Verify no clipping, overflow, unreadable contrast, broken navigation, or inconsistent Bus/Metro colors.
@@ -344,6 +345,7 @@ After implementation:
 - [ ] Layout works on desktop, tablet, and mobile.
 - [ ] Controls work and are keyboard accessible.
 - [ ] Existing project conventions and business logic are preserved.
+- [ ] The human approved the screens (`approve ui`) before lint and tests ran.
 - [ ] Lint/type-check/build have been run where available.
 
 ## 12. Default instruction to the agent
