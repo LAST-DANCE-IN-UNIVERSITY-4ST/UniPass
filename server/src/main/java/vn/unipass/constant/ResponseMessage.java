@@ -46,6 +46,10 @@ public enum ResponseMessage {
     BLOCK_FARE_MEDIUM_SUCCESS("Khóa thẻ thành công"),
     ISSUE_QR_SUCCESS("Cấp mã QR thành công"),
 
+    // --- ĐƠN VÉ (TICKET ORDERS) ---
+    CREATE_TICKET_ORDER_SUCCESS("Tạo đơn mua vé thành công"),
+    PAY_TICKET_ORDER_SUCCESS("Thanh toán đơn mua vé và phát hành vé thành công"),
+
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),
     SETTLEMENT_APPROVED_SUCCESS("Phê duyệt đợt quyết toán thành công"),
