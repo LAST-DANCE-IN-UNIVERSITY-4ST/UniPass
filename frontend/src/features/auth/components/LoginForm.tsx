@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "../../../components/LanguageSwitcher"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { login, resendLoginOtp } from "../../../services/authService"
 import { useAuthStore } from "../../../stores/authStore"
+import { PolicyLink } from "../../policy/components/PolicyLink"
 import type { CurrentUser } from "../../../types/auth"
 import { authErrorMessage, serverErrorCode } from "../lib/authErrorMessage"
 import { demoStaffEmails } from "../lib/demoStaffEmails"
@@ -199,6 +200,7 @@ export function LoginForm() {
             {t("auth.login.registerNow", { fallback: "Đăng ký tài khoản hành khách" })}
           </Link>
         </p>
+        <PolicyLink />
 
         {demoEmails.length > 0 && (
           <details className="mt-2 pt-2 border-t border-border group">

@@ -218,5 +218,167 @@
       "clearTitle": "Transparent",
       "clearText": "Efficient"
     }
+  },
+  "policy": {
+    "link": "Policies and rules",
+    "title": "Policies and rules",
+    "subtitle": "How the interconnected bus – metro ticket works, how fares are charged, concessions, and the rules that apply.",
+    "updated": "Updated 29/10/2026",
+    "sourceLabel": "Source:",
+    "tabs": {
+      "system": "How it works",
+      "fares": "Fares",
+      "concessions": "Concessions",
+      "rules": "Rules"
+    },
+    "groups": {
+      "network": {
+        "title": "Where the ticket works",
+        "items": {
+          "modes": "The interconnected ticket covers subsidised public transport: buses and urban railway (metro). Public bicycles and taxis are not included yet.",
+          "coverage": "From 01/09/2026, multimodal day, week and month tickets and free passes are valid on every subsidised bus and on metro lines 2A (Cát Linh – Hà Đông) and 3.1 (Nhổn – Cầu Giấy)."
+        },
+        "source": "Decision 3316/QĐ-UBND of 27/06/2025, Annex I item 1.2; notice of the Hanoi Transport Management and Operation Center of 28/08/2026."
+      },
+      "card": {
+        "title": "Account and card",
+        "items": {
+          "oneAccount": "Each passenger has one identified transit account; each interconnected card belongs to one account.",
+          "oneCard": "At any time an account has only one active card: a virtual card (QR code on the phone) or a physical chip card.",
+          "qrRefresh": "The QR code of the virtual card changes every 30 seconds.",
+          "tapInOut": "One card works at metro gates, BRT gates and the readers on subsidised buses. Tap when you board and tap again when you get off."
+        },
+        "source": "Decision 3680/QĐ-UBND, Article 2.8; notice of the Hanoi Transport Management and Operation Center of 28/08/2026; the Center's electronic ticket procedure in force from 01/07/2026."
+      },
+      "revenue": {
+        "title": "Sharing revenue between routes",
+        "items": {
+          "split": "The money of a multimodal ticket is shared among the routes the passenger rode, by the number of boardings and the distance on each route. The split is approved in two levels: the Transport Management and Operation Center, then the Department of Construction."
+        },
+        "source": "Decision 3316/QĐ-UBND, Annex I item 3.4; Decision 3680/QĐ-UBND, Articles 15 and 19.1; UniPass approval procedure."
+      },
+      "singleRide": {
+        "title": "Single ride – pay per trip",
+        "items": {
+          "payPerRide": "A single ride is paid trip by trip, from the e-wallet in your account or in cash.",
+          "formula": "Single-ride fare = flag fall + distance × price per km. Bus: 3,000 VND + 450 VND/km. Metro: 8,000 VND + 850 VND/km.",
+          "electronic": "Electronic payment charges the exact distance from boarding to alighting, including part of a kilometre, with no rounding.",
+          "cash": "Cash fares are rounded up to the next thousand. A cash bus fare counts the distance from boarding to the end of the route and needs no tap when getting off; a cash metro fare is by station pair."
+        },
+        "source": "Decision 3316/QĐ-UBND, Annex I item 3.2.1; Annex II (bus) and Annex III (metro)."
+      },
+      "busHold": {
+        "title": "Paying the bus from the wallet",
+        "items": {
+          "hold": "When you board, the system holds in your wallet the fare up to the end of the route.",
+          "release": "When you tap out, the system returns the difference between the amount held and the actual fare of the trip.",
+          "missedTapOut": "If you forget to tap out, the amount held is not returned."
+        },
+        "source": "Electronic bus ticket procedure of the Hanoi Transport Management and Operation Center, in force from 01/07/2026."
+      },
+      "passes": {
+        "title": "Multimodal tickets (day, week, month)",
+        "items": {
+          "prices": "One ticket for both bus and metro, with no limit on routes: day ticket 50,000 VND, week ticket 200,000 VND, month ticket 500,000 VND (standard) or 250,000 VND (priority).",
+          "validity": "Validity starts at the first use: 1 day, 1 week or 30 days. Public holidays and Tết are not added. Only the month ticket has a priority price.",
+          "tap": "When you tap in, the system only checks that the ticket is still valid. The tap out is used for statistics and revenue sharing and takes no money from the wallet.",
+          "insurance": "All prices include passenger accident insurance."
+        },
+        "source": "Decision 3316/QĐ-UBND, Annex I item 3.1.1 and Annex IV."
+      },
+      "free": {
+        "title": "Who rides free",
+        "items": {
+          "groups": "People with meritorious service, people with disabilities, the elderly (from age 60), children under 6, and members of poor households."
+        },
+        "source": "Resolution 07/2019/NQ-HĐND, Article 2 clause 3; Decision 5290/QĐ-UBND of 09/10/2024."
+      },
+      "priority": {
+        "title": "Who gets 50% off the month ticket",
+        "items": {
+          "groups": "General-school pupils; university, college, professional secondary and vocational students (not part-time programmes); workers in industrial zones.",
+          "apply": "A new account starts at the standard tier. To get the priority price or a free pass, the passenger submits proof of eligibility for approval."
+        },
+        "source": "Resolution 07/2019/NQ-HĐND; Decision 5290/QĐ-UBND; notice of the Hanoi Transport Management and Operation Center of 28/08/2026."
+      },
+      "ringOne": {
+        "title": "Free bus rides inside Ring Road 1",
+        "items": {
+          "waiver": "From 01/07/2026 to 30/06/2027, a bus ride is free when the boarding stop is inside Ring Road 1. Tourist buses are excluded."
+        },
+        "source": "Electronic ticket procedure of the Hanoi Transport Management and Operation Center, in force from 01/07/2026."
+      },
+      "legal": {
+        "title": "Applicable documents",
+        "items": {
+          "qd3316": "Decision 3316/QĐ-UBND of 27/06/2025 of the Hanoi People's Committee on the multimodal interconnected ticket plan, corrected by Decision 3553/QĐ-UBND of 30/06/2025.",
+          "nq07": "Resolution 07/2019/NQ-HĐND of 10/07/2019 and Decision 5290/QĐ-UBND of 09/10/2024 on fare exemptions and reductions.",
+          "qd3680": "Decision 3680/QĐ-UBND of 16/07/2024 on the interconnected automatic fare collection (AFC) system.",
+          "notice": "Notice of the Hanoi Transport Management and Operation Center of 28/08/2026 on rolling out the multimodal electronic ticket from 01/09/2026."
+        },
+        "source": "Hanoi People's Committee portal; Hanoi Department of Construction website."
+      },
+      "account": {
+        "title": "UniPass account rules",
+        "items": {
+          "password": "Passwords are at least 8 characters and contain upper-case and lower-case letters, a digit and a special character.",
+          "lockout": "After 5 wrong attempts in a row the account is locked for 15 minutes and then unlocks by itself.",
+          "session": "A staff account has one login session: logging in on another device ends the old one. A passenger session lasts up to 30 days."
+        },
+        "source": "UniPass account rules; Decision 3680/QĐ-UBND, Article 12.8."
+      }
+    },
+    "fareExamples": {
+      "title": "Examples from the Decision 3316 price tables",
+      "tripHeader": "Trip",
+      "amountHeader": "Fare",
+      "rows": {
+        "metro1to2": {
+          "trip": "Metro 2A, Cát Linh → La Thành, electronic",
+          "amount": "8,595 VND"
+        },
+        "metro1to12": {
+          "trip": "Metro 2A, Cát Linh → Yên Nghĩa, electronic",
+          "amount": "18,625 VND"
+        },
+        "busElectronic1km": {
+          "trip": "Bus, 1 km ride, electronic",
+          "amount": "3,450 VND"
+        },
+        "busCash1km": {
+          "trip": "Bus, 1 km to the end of the route, cash",
+          "amount": "4,000 VND"
+        }
+      }
+    }
+  },
+  "footer": {
+    "tagline": "Interconnected bus – metro ticket system of Hanoi",
+    "contact": {
+      "title": "Contact",
+      "department": "Hanoi Department of Construction",
+      "center": "Hanoi Transport Management and Operation Center",
+      "phoneLabel": "Phone:",
+      "emailLabel": "Email:"
+    },
+    "links": {
+      "title": "Links",
+      "policy": "Policies and rules",
+      "login": "Log in",
+      "register": "Create a passenger account",
+      "department": "Hanoi Department of Construction",
+      "eticket": "Apply for an electronic ticket card"
+    },
+    "legal": {
+      "title": "Applicable documents",
+      "qd3316": "Decision 3316/QĐ-UBND – Interconnected ticket plan",
+      "qd3553": "Decision 3553/QĐ-UBND – Correction of Decision 3316",
+      "nq07": "Resolution 07/2019/NQ-HĐND – Fare exemptions and reductions",
+      "qd5290": "Decision 5290/QĐ-UBND – Bus fares and concessions",
+      "qd3680": "Decision 3680/QĐ-UBND – Automatic fare collection system"
+    },
+    "copyright": "© 2026 - Hanoi Department of Construction • Hanoi Transport Management and Operation Center",
+    "version": "Version 1.0.0",
+    "backToTop": "Back to top"
   }
 }
