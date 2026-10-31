@@ -3,7 +3,7 @@
 - Jira: UNI-55
 - Title: Ghi câu trả lời Q11, Q13, Q81–Q91 (bù trừ, module Chia & Duyệt) vào tài liệu
 - Session: 2026-10-30T00:00:00+07:00
-- Status: awaiting-5
+- Status: done
 - Updated: 2026-10-30
 
 ## Task
@@ -33,6 +33,7 @@ Task chỉ sửa tài liệu, không có code, migration hay test (giống UNI-1
 | 2026-10-30 | 1 | approved | "Q92: UNI-55 chỉ sửa tài liệu không code" và `approve 1`. Mọi ô Answer đã có. SPECS `APPROVED` |
 | 2026-10-30 | 2–4 | skipped | Task chỉ sửa tài liệu (Q92), như UNI-11. Không có PLAN, TEST, code, test |
 | 2026-10-30 | 5 | deliver | Viết `DELIVERY.md`. Không tự `git add`: gate chỉ cho stage sau `approve 4`, mà task không có bước 4. Lệnh stage giao cho người dùng. Chờ người dùng commit rồi `approve 5` |
+| 2026-10-30 | 5 | done | Người dùng commit `011f124` trên `feat/UNI-55`, gửi `approve 5`. Gate xóa |
 
 ## Source search
 
