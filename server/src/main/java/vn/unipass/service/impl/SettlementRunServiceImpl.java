@@ -1,0 +1,269 @@
+package vn.unipass.service.impl;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.domain.clearing.PassAllocationWindow;
+import vn.unipass.domain.clearing.SettlementCalculation;
+import vn.unipass.domain.clearing.SettlementCalculation.LineDraft;
+import vn.unipass.domain.clearing.SettlementCalculation.StatementFigures;
+import vn.unipass.domain.clearing.SettlementParty;
+import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
+import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
+import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
+import vn.unipass.entity.OperatorStatement;
+import vn.unipass.entity.Organization;
+import vn.unipass.entity.SettlementLine;
+import vn.unipass.entity.SettlementRun;
+import vn.unipass.enums.FundingSource;
+import vn.unipass.enums.OperatorStatementStatus;
+import vn.unipass.enums.SettlementDirection;
+import vn.unipass.enums.SettlementPeriodType;
+import vn.unipass.enums.SettlementRunStatus;
+import vn.unipass.enums.SettlementRunType;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.SettlementRunMapper;
+import vn.unipass.repository.OperatorStatementRepository;
+import vn.unipass.repository.OrganizationRepository;
+import vn.unipass.repository.SettlementLineRepository;
+import vn.unipass.repository.SettlementRunRepository;
+import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.PassAllocation;
+import vn.unipass.service.RideQuery;
+import vn.unipass.service.SettlementRunService;
+import vn.unipass.service.SystemLogService;
+import vn.unipass.service.calculator.SettlementCalculator;
+import vn.unipass.service.calculator.SettlementNumbers;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class SettlementRunServiceImpl implements SettlementRunService {
+
+    private static final String SERVICE = "SettlementRunService";
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+    // Formula version of the allocations the run takes (08 §4.3; UNI-66 Q5).
+    private static final String FORMULA_VERSION = "DTI_QD3316_2025_v1";
+    // Hash of a run that is not calculated yet, unlike the hash of an empty input (UNI-66 Q5).
+    private static final String NOT_CALCULATED_HASH = "0".repeat(64);
+    private static final short FIRST_VERSION = 1;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    SettlementRunRepository settlementRunRepository;
+    OperatorStatementRepository operatorStatementRepository;
+    SettlementLineRepository settlementLineRepository;
+    OrganizationRepository organizationRepository;
+    PassAllocation passAllocation;
+    RideQuery rideQuery;
+    CurrentUserService currentUserService;
+    SystemLogService systemLogService;
+    SettlementRunMapper settlementRunMapper;
+    Clock clock;
+
+    // Opens the REGULAR monthly run of a past or current month in DRAFT, version 1 (UP-CLR-17, 23, 24; Q5, Q7).
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse createMonthlyRun(CreateSettlementRunRequest request) {
+        UUID maker = currentUserService.currentUserId();
+        YearMonth month = YearMonth.parse(request.getPeriodMonth());
+        log.info("[SettlementRunService.createMonthlyRun] User {} opens the run of {}", maker, month);
+        if (month.isAfter(YearMonth.from(clock.instant().atZone(VIETNAM)))) {
+            log.warn("[SettlementRunService.createMonthlyRun] {} has not started yet in Vietnam time", month);
+            throw new AppException(ErrorCode.SETTLEMENT_PERIOD_IN_FUTURE);
+        }
+        LocalDate periodStart = month.atDay(1);
+        if (settlementRunRepository.existsByRunTypeAndPeriodTypeAndPeriodStartAndStatusNot(SettlementRunType.REGULAR,
+                SettlementPeriodType.MONTHLY, periodStart, SettlementRunStatus.VOID)) {
+            log.warn("[SettlementRunService.createMonthlyRun] {} already has a regular run", month);
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_ALREADY_EXISTS);
+        }
+        SettlementRun run = SettlementRun.builder()
+                .settlementRunId(UUID.randomUUID())
+                .runNo(SettlementNumbers.runNo(periodStart, settlementRunRepository.countByPeriodStart(periodStart) + 1))
+                .runType(SettlementRunType.REGULAR)
+                .periodType(SettlementPeriodType.MONTHLY)
+                .periodStart(periodStart)
+                .periodEnd(month.atEndOfMonth())
+                .runVersion(FIRST_VERSION)
+                .status(SettlementRunStatus.DRAFT)
+                .inputDataHash(NOT_CALCULATED_HASH)
+                .formulaVersion(FORMULA_VERSION)
+                .totalGrossRevenueVnd(0L)
+                .totalCashCollectedVnd(0L)
+                .totalDeductionVnd(0L)
+                .totalNetPayableVnd(0L)
+                .totalSubsidyVnd(0L)
+                .calculatedBy(maker)
+                .createdBy(maker)
+                .updatedBy(maker)
+                .build();
+        try {
+            settlementRunRepository.saveAndFlush(run);
+        } catch (DataIntegrityViolationException exception) {
+            // Another maker opened the same month at the same moment: the V20 unique index caught it (UP-CLR-17).
+            log.warn("[SettlementRunService.createMonthlyRun] {} was opened concurrently", month);
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_ALREADY_EXISTS);
+        }
+        log.info("[SettlementRunService.createMonthlyRun] Opened run {} ({})", run.getRunNo(), run.getSettlementRunId());
+        systemLogService.log(SERVICE, "createMonthlyRun", "INFO", "Settlement run opened: " + run.getRunNo());
+        return detailOf(run);
+    }
+
+    // DRAFT → CALCULATED in one transaction: lines, statements, totals, input hash, allocations marked (srs-08 §3.3; §2.1).
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse calculateRun(UUID settlementRunId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.calculateRun] User {} calculates run {}", caller, settlementRunId);
+        SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        if (!run.getCreatedBy().equals(caller)) {
+            log.warn("[SettlementRunService.calculateRun] User {} is not the maker of {}", caller, run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
+        }
+        if (run.getStatus() != SettlementRunStatus.DRAFT) {
+            log.warn("[SettlementRunService.calculateRun] Run {} is {}, not DRAFT", run.getRunNo(), run.getStatus());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_DRAFT);
+        }
+
+        List<PassAllocationWindow> windows = passAllocation.windowsForRun(settlementRunId, run.getPeriodStart(), run.getPeriodEnd());
+        List<SingleRideFare> fares = rideQuery.singleRideFares(run.getPeriodStart(), run.getPeriodEnd());
+        List<SettlementParty> parties = organizationRepository.findByIsSettlementPartyTrueOrderByOrganizationCode().stream()
+                .map(organization -> new SettlementParty(organization.getOrganizationId(), organization.getOrganizationCode()))
+                .toList();
+        SettlementCalculation calculation = SettlementCalculator.calculate(windows, fares, parties);
+
+        Map<Integer, UUID> statementIds = writeStatements(run, calculation.statements(), caller);
+        writeLines(run, calculation.lines(), statementIds);
+        run.setTotalGrossRevenueVnd(calculation.totalGrossRevenueVnd());
+        run.setTotalSubsidyVnd(calculation.totalSubsidyVnd());
+        run.setTotalCashCollectedVnd(calculation.totalCashCollectedVnd());
+        run.setTotalDeductionVnd(calculation.totalDeductionVnd());
+        run.setTotalNetPayableVnd(calculation.totalNetPayableVnd());
+        run.setInputDataHash(SettlementCalculator.inputDataHash(calculation.acceptedAllocationIds(), calculation.rideIds()));
+        run.setCalculatedAt(OffsetDateTime.now(clock));
+        run.setStatus(SettlementRunStatus.CALCULATED);
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+        passAllocation.markIncluded(settlementRunId, calculation.acceptedAllocationIds());
+
+        log.info("[SettlementRunService.calculateRun] Run {} calculated: {} lines, {} statements, {} windows, {} rides",
+                run.getRunNo(), calculation.lines().size(), calculation.statements().size(),
+                calculation.acceptedAllocationIds().size(), calculation.rideIds().size());
+        systemLogService.log(SERVICE, "calculateRun", "INFO", "Settlement run calculated: " + run.getRunNo()
+                + ", lines " + calculation.lines().size() + ", statements " + calculation.statements().size());
+        return detailOf(run);
+    }
+
+    // Reads one run with its current version (UNI-66 Q11 (b)).
+    @Override
+    @Transactional(readOnly = true)
+    public SettlementRunDetailResponse getRun(UUID settlementRunId) {
+        log.info("[SettlementRunService.getRun] Reading run {}", settlementRunId);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunDetailResponse detail = detailOf(run);
+        log.info("[SettlementRunService.getRun] Run {} has {} statements and {} lines", run.getRunNo(),
+                detail.getStatements().size(), detail.getLines().size());
+        return detail;
+    }
+
+    // Lists runs, latest period first; page from 0, size 1 to 100 (UNI-66 Q11 (a)).
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<SettlementRunSummaryResponse> listRuns(int page, int size) {
+        log.info("[SettlementRunService.listRuns] Listing runs, page {} size {}", page, size);
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            log.warn("[SettlementRunService.listRuns] Page {} size {} is out of range", page, size);
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        Page<SettlementRun> runs = settlementRunRepository.findAllByOrderByPeriodStartDescCreatedAtDesc(PageRequest.of(page, size));
+        log.info("[SettlementRunService.listRuns] Found {} runs in total", runs.getTotalElements());
+        return PageResponse.<SettlementRunSummaryResponse>builder()
+                .page(page)
+                .size(size)
+                .totalElements(runs.getTotalElements())
+                .totalPages(runs.getTotalPages())
+                .items(runs.map(settlementRunMapper::toSummary).getContent())
+                .build();
+    }
+
+    // One DRAFT statement per party in the run's version, numbered <RunNo>-<code>-V<version> (UP-CLR-23, 25; 08 §4.10).
+    private Map<Integer, UUID> writeStatements(SettlementRun run, List<StatementFigures> figures, UUID caller) {
+        List<OperatorStatement> statements = figures.stream().<OperatorStatement>map(figure -> OperatorStatement.builder()
+                        .operatorStatementId(UUID.randomUUID())
+                        .settlementRunId(run.getSettlementRunId())
+                        .runVersion(run.getRunVersion())
+                        .organizationId(figure.party().organizationId())
+                        .statementNo(SettlementNumbers.statementNo(run.getRunNo(), figure.party().organizationCode(), run.getRunVersion()))
+                        .grossRevenueVnd(figure.grossRevenueVnd())
+                        .subsidyRevenueVnd(figure.subsidyRevenueVnd())
+                        .cashCollectedVnd(figure.cashCollectedVnd())
+                        .deductionVnd(figure.deductionVnd())
+                        .netPayableVnd(figure.netPayableVnd())
+                        .status(OperatorStatementStatus.DRAFT)
+                        .createdBy(caller)
+                        .updatedBy(caller)
+                        .build())
+                .toList();
+        operatorStatementRepository.saveAllAndFlush(statements);
+        return statements.stream().collect(Collectors.toMap(OperatorStatement::getOrganizationId, OperatorStatement::getOperatorStatementId));
+    }
+
+    // CR passenger-fare lines, each already on its organization's statement of the same version (08 §4.9; V20 trigger).
+    private void writeLines(SettlementRun run, List<LineDraft> drafts, Map<Integer, UUID> statementIds) {
+        List<SettlementLine> lines = drafts.stream().map(draft -> SettlementLine.builder()
+                        .settlementRunId(run.getSettlementRunId())
+                        .runVersion(run.getRunVersion())
+                        .operatorStatementId(statementIds.get(draft.organizationId()))
+                        .organizationId(draft.organizationId())
+                        .routeId(draft.routeId())
+                        .revenueClass(draft.revenueClass())
+                        .fundingSource(FundingSource.PASSENGER_FARE)
+                        .direction(SettlementDirection.CR)
+                        .amountVnd(draft.amountVnd())
+                        .sourcePassAllocationId(draft.sourcePassAllocationId())
+                        .sourceRideBusinessDate(draft.sourceRideBusinessDate())
+                        .build())
+                .toList();
+        settlementLineRepository.saveAllAndFlush(lines);
+    }
+
+    // The run with the statements (with organization code and name) and lines of its current version (Q11 (b)).
+    private SettlementRunDetailResponse detailOf(SettlementRun run) {
+        List<OperatorStatement> statements = operatorStatementRepository
+                .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
+        Map<Integer, Organization> organizations = organizationRepository
+                .findAllById(statements.stream().map(OperatorStatement::getOrganizationId).toList()).stream()
+                .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
+        List<SettlementLine> lines = settlementLineRepository
+                .findBySettlementRunIdAndRunVersionOrderBySettlementLineId(run.getSettlementRunId(), run.getRunVersion());
+        return SettlementRunDetailResponse.builder()
+                .run(settlementRunMapper.toSummary(run))
+                .statements(statements.stream()
+                        .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId())))
+                        .toList())
+                .lines(lines.stream().map(settlementRunMapper::toLine).toList())
+                .build();
+    }
+}

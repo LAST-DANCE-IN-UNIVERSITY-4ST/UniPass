@@ -83,7 +83,16 @@ public enum ErrorCode {
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),
     MAKER_CANNOT_APPROVE(HttpStatus.UNPROCESSABLE_ENTITY, "Người tạo đợt quyết toán không được tự phê duyệt"),
     INVALID_APPROVAL_LEVEL(HttpStatus.BAD_REQUEST, "Cấp độ duyệt không hợp lệ"),
-    SETTLEMENT_ALREADY_APPROVED(HttpStatus.CONFLICT, "Đợt quyết toán đã được phê duyệt");
+    SETTLEMENT_ALREADY_APPROVED(HttpStatus.CONFLICT, "Đợt quyết toán đã được phê duyệt"),
+    // UNI-66: create and calculate a monthly run (srs-08 UP-CLR-17, 24; Q1, Q6, Q7, Q9, Q10).
+    SETTLEMENT_PERIOD_INVALID(HttpStatus.BAD_REQUEST, "Tháng của kỳ phải có dạng yyyy-MM"),
+    SETTLEMENT_PERIOD_IN_FUTURE(HttpStatus.UNPROCESSABLE_ENTITY, "Không được tạo kỳ cho tháng chưa tới"),
+    SETTLEMENT_RUN_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tháng này đã có kỳ quyết toán"),
+    SETTLEMENT_RUN_NOT_DRAFT(HttpStatus.CONFLICT, "Kỳ quyết toán không còn ở trạng thái nháp, không tính được"),
+    SETTLEMENT_RUN_NOT_MAKER(HttpStatus.FORBIDDEN, "Chỉ người tạo kỳ được tính kỳ"),
+    SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Có phân bổ vé tuyến cố định, loại này chưa được quyết toán"),
+    SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
+    SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại");
 
     private final int code;
     private final String message;

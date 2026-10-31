@@ -59,6 +59,8 @@ Khi bên cung cấp chưa xong (30/10/2026, Q81, Q89–Q91):
 - Test dùng bản giả `PassAllocation` và `RideQuery`, chỉ trả số đã chốt.
 - Một seeder demo, chỉ chạy khi bật biến môi trường, tạo tạm 1 tuyến buýt, 1 tuyến metro, vé trong `tblPassengerTicket`, phân bổ và dòng phân bổ của hai bài 300.000đ và 500.000đ. Seeder không ghi `tblRide`. Báo Tuấn Anh và Bảo về dữ liệu tạm này.
 
+Đã làm ở UNI-66 (31/10/2026): chữ ký ở [03-giao-dien-module.md](../architecture/03-giao-dien-module.md) §2.1; bản tạm `TemporaryPassAllocation` và `NotConnectedRideQuery` (trả rỗng, Q3); `ClearingDemoSeeder` bật bằng `SEED_CLEARING_DEMO=true`, tạo tuyến `DEMO-BUS-01`, `DEMO-METRO-01`, một hành khách demo không tài khoản đăng nhập kèm ví `STORED_VALUE` (vé tháng bắt buộc có ví, Q15), hai vé `DEMO-CLR-300K`, `DEMO-CLR-500K` và phân bổ tháng 10/2026 của hai bài.
+
 Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền không có khóa ngoại sang AI ([srs-10a](../tuan-anh/srs-10a-goi-y-ve.md)).
 
 ## 5. Phần khó của module
