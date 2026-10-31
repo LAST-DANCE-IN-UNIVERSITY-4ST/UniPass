@@ -317,3 +317,287 @@ Authentication: none (public)
 | Status | Meaning |
 |---|---|
 | 400 | Weak password, or a wrong, expired or missing code (PASSWORD_POLICY_VIOLATION, OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE). |
+
+## SettlementRun
+
+Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/settlement-runs` | List settlement runs |
+| POST | `/api/v1/settlement-runs` | Open a monthly settlement run |
+| GET | `/api/v1/settlement-runs/{settlementRunId}` | Read a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/calculations` | Calculate a settlement run |
+
+### GET `/api/v1/settlement-runs`
+
+**List settlement runs**
+
+Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page (query)` | integer int32 |  | Page number, from 0 |
+| `size (query)` | integer int32 |  | Page size, 1 to 100 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | One page of runs. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseSettlementRunSummaryResponse |  |  |
+| `data.items` | SettlementRunSummaryResponse[] |  |  |
+| `data.items[].calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.items[].calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.items[].createdAt` | string date-time |  |  |
+| `data.items[].formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.items[].inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.items[].periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.items[].periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.items[].periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.items[].runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.items[].runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.items[].runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.items[].settlementRunId` | string uuid |  |  |
+| `data.items[].status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.items[].totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.items[].totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.items[].totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.items[].totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.items[].totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs`
+
+**Open a monthly settlement run**
+
+Needs the SETTLEMENT:RUN permission. Opens the REGULAR MONTHLY run of the given month in DRAFT, version 1, numbered CLR-<first day yyyyMMdd>-<3-digit counter> (October 2026: CLR-20261001-001). The month may be the current month in Vietnam time or an earlier one. The caller becomes the maker. Source: srs-08 UP-CLR-17, UP-CLR-23, UP-CLR-24; docs/database/08-revenue-clearing.md §4.8.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `periodMonth` | string | yes | Month of the run, yyyy-MM. The current month in Vietnam time (Asia/Ho_Chi_Minh) or an earlier one. length >= 1. pattern `\d{4}-(0[1-9]\|1[0-2])`. example `"2026-10"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | The new run, with no statement and no line yet. |
+| 400 | The month is missing or not yyyy-MM (SETTLEMENT_PERIOD_INVALID). |
+| 409 | The month already has a regular run (SETTLEMENT_RUN_ALREADY_EXISTS). |
+| 422 | The month has not started yet in Vietnam time (SETTLEMENT_PERIOD_IN_FUTURE). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### GET `/api/v1/settlement-runs/{settlementRunId}`
+
+**Read a settlement run**
+
+Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to read |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The run with its statements and lines. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/calculations`
+
+**Calculate a settlement run**
+
+Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Takes a DRAFT run to CALCULATED in one transaction: one PASS_PRORATA line per time-pass route share whose window ends in the period, one SINGLE_RIDE line per organization, route and business date, one DRAFT statement per settlement party (also when every figure is 0), the run totals, the input data hash, and marks the allocations as included. Amounts are copied, never split or rounded; subsidy, cash and deductions are 0. Recalculation is not supported yet. Source: srs-08 UP-CLR-02, 11, 12, 18, 21, 25 and §3.3; docs/database/08-revenue-clearing.md §4.8–§4.10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to calculate |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The calculated run with its statements and lines. |
+| 403 | The caller lacks SETTLEMENT:RUN, or is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not DRAFT (SETTLEMENT_RUN_NOT_DRAFT), or an allocation changed during the calculation (SETTLEMENT_ALLOCATION_CHANGED). |
+| 422 | An allocation of a fixed-route ticket is in the period (SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED), or a route share or single-ride row, even one of 0 VND, belongs to an organization that is not a settlement party (SETTLEMENT_PARTY_MISSING). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |

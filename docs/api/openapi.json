@@ -26,6 +26,10 @@
       "name": "Fare"
     },
     {
+      "description": "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run",
+      "name": "SettlementRun"
+    },
+    {
       "description": "Thu (Collect): fare quotes from transport mode, payment class, distance and day.",
       "name": "Fare"
     },
@@ -36,6 +40,10 @@
     {
       "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
       "name": "TicketOrder"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run.",
+      "name": "SettlementRun"
     },
     {
       "description": "Thu (Collect): wallet balance and top-up.",
@@ -1349,6 +1357,370 @@
         ]
       }
     },
+    "/api/v1/settlement-runs": {
+      "get": {
+        "description": "Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).",
+        "operationId": "listRuns",
+        "parameters": [
+          {
+            "description": "Page number, from 0.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "description": "Page size, 1 to 100.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseSettlementRunSummaryResponse"
+                }
+              }
+            },
+            "description": "One page of runs."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List settlement runs",
+        "tags": [
+          "SettlementRun"
+        ]
+      },
+      "post": {
+        "description": "Needs the SETTLEMENT:RUN permission. Opens the REGULAR MONTHLY run of the given month in DRAFT, version 1, numbered CLR-<first day yyyyMMdd>-<3-digit counter> (October 2026: CLR-20261001-001). The month may be the current month in Vietnam time or an earlier one. The caller becomes the maker. Source: srs-08 UP-CLR-17, UP-CLR-23, UP-CLR-24; docs/database/08-revenue-clearing.md §4.8.",
+        "operationId": "createRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSettlementRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The new run, with no statement and no line yet."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The month is missing or not yyyy-MM (SETTLEMENT_PERIOD_INVALID)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The month already has a regular run (SETTLEMENT_RUN_ALREADY_EXISTS)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The month has not started yet in Vietnam time (SETTLEMENT_PERIOD_IN_FUTURE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Open a monthly settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}": {
+      "get": {
+        "description": "Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.",
+        "operationId": "getRun",
+        "parameters": [
+          {
+            "description": "Run to read.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run with its statements and lines."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Read a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/calculations": {
+      "post": {
+        "description": "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Takes a DRAFT run to CALCULATED in one transaction: one PASS_PRORATA line per time-pass route share whose window ends in the period, one SINGLE_RIDE line per organization, route and business date, one DRAFT statement per settlement party (also when every figure is 0), the run totals, the input data hash, and marks the allocations as included. Amounts are copied, never split or rounded; subsidy, cash and deductions are 0. Recalculation is not supported yet. Source: srs-08 UP-CLR-02, 11, 12, 18, 21, 25 and §3.3; docs/database/08-revenue-clearing.md §4.8–§4.10.",
+        "operationId": "calculateRun",
+        "parameters": [
+          {
+            "description": "Run to calculate.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The calculated run with its statements and lines."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The caller lacks SETTLEMENT:RUN, or is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run is not DRAFT (SETTLEMENT_RUN_NOT_DRAFT), or an allocation changed during the calculation (SETTLEMENT_ALLOCATION_CHANGED)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "An allocation of a fixed-route ticket is in the period (SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED), or a route share or single-ride row, even one of 0 VND, belongs to an organization that is not a settlement party (SETTLEMENT_PARTY_MISSING)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Calculate a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
     "/api/v1/ticket-orders": {
       "post": {
         "description": "Needs the TICKET:PURCHASE permission and an Idempotency-Key header of 1 to 70 characters. Fixes the price of every line at today's price and the caller's price class (PRIORITY for a rider with an approved priority entitlement, else STANDARD), and creates the order in AWAITING_PAYMENT. Send the same key again with the same lines to get the first order back; the same key with other lines is a conflict. 1 to 3 lines, one ticket each, each product at most once. Source: srs-06 UP-SALE-01, 02, 03, 05; docs/database/06-ticket-sales.md §4.2, §4.3, §6.",
@@ -1883,6 +2255,21 @@
           }
         }
       },
+      "ApiResponsePageResponseSettlementRunSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseSettlementRunSummaryResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePayTicketOrderResponse": {
         "type": "object",
         "properties": {
@@ -1907,6 +2294,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/QrCodeResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseSettlementRunDetailResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SettlementRunDetailResponse"
           },
           "message": {
             "type": "string"
@@ -1996,6 +2398,21 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "CreateSettlementRunRequest": {
+        "type": "object",
+        "properties": {
+          "periodMonth": {
+            "type": "string",
+            "description": "Month of the run, yyyy-MM. The current month in Vietnam time (Asia/Ho_Chi_Minh) or an earlier one.",
+            "example": "2026-10",
+            "minLength": 1,
+            "pattern": "\\d{4}-(0[1-9]|1[0-2])"
+          }
+        },
+        "required": [
+          "periodMonth"
         ]
       },
       "CreateTicketOrderRequest": {
@@ -2340,6 +2757,81 @@
           }
         }
       },
+      "OperatorStatementResponse": {
+        "type": "object",
+        "properties": {
+          "cashCollectedVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cash the operator kept, in VND, an integer. Always 0 in this release.",
+            "example": 0
+          },
+          "deductionVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deductions, in VND, an integer. Always 0 in this release.",
+            "example": 0
+          },
+          "grossRevenueVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sum of the organization's CR lines, in VND, an integer.",
+            "example": 83415
+          },
+          "netPayableVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Gross + subsidy - cash - deductions, in VND, an integer.",
+            "example": 83415
+          },
+          "operatorStatementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationCode": {
+            "type": "string",
+            "example": "TRANSERCO"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "runVersion": {
+            "type": "integer",
+            "format": "int32",
+            "example": 1
+          },
+          "statementNo": {
+            "type": "string",
+            "description": "Statement number <RunNo>-<organization code>-V<version>.",
+            "example": "CLR-20261001-001-TRANSERCO-V1"
+          },
+          "status": {
+            "type": "string",
+            "description": "DRAFT until the operator's accountant confirms or disputes it.",
+            "enum": [
+              "DRAFT",
+              "CONFIRMED",
+              "DISPUTED",
+              "SUPERSEDED",
+              "FINAL",
+              "PAYOUT_SCHEDULED",
+              "PAID",
+              "PARTIALLY_PAID"
+            ],
+            "example": "DRAFT"
+          },
+          "subsidyRevenueVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "State subsidy, in VND, an integer. Always 0 in this release.",
+            "example": 0
+          }
+        }
+      },
       "OtpVerifyRequest": {
         "type": "object",
         "properties": {
@@ -2362,6 +2854,33 @@
           "code",
           "email"
         ]
+      },
+      "PageResponseSettlementRunSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementRunSummaryResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "PassengerRegisterRequest": {
         "type": "object",
@@ -2603,6 +3122,215 @@
           "email",
           "newPassword"
         ]
+      },
+      "SettlementLineResponse": {
+        "type": "object",
+        "properties": {
+          "amountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount, in VND, an integer, always above 0.",
+            "example": 216585
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "CR",
+              "DR"
+            ],
+            "example": "CR"
+          },
+          "fundingSource": {
+            "type": "string",
+            "enum": [
+              "PASSENGER_FARE",
+              "STATE_SUBSIDY",
+              "OPERATOR_CASH_KEPT"
+            ],
+            "example": "PASSENGER_FARE"
+          },
+          "operatorStatementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revenueClass": {
+            "type": "string",
+            "description": "PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day).",
+            "enum": [
+              "SINGLE_RIDE",
+              "PASS_DIRECT",
+              "PASS_PRORATA",
+              "FREE_IMPUTED",
+              "ADJUSTMENT",
+              "DEDUCTION",
+              "CASH_OFFSET"
+            ],
+            "example": "PASS_PRORATA"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "settlementLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sourcePassAllocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Allocation window behind a PASS_PRORATA line."
+          },
+          "sourceRideBusinessDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Business date of a SINGLE_RIDE line.",
+            "example": "2026-10-05"
+          }
+        }
+      },
+      "SettlementRunDetailResponse": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementLineResponse"
+            }
+          },
+          "run": {
+            "$ref": "#/components/schemas/SettlementRunSummaryResponse"
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorStatementResponse"
+            }
+          }
+        }
+      },
+      "SettlementRunSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the run was calculated; empty while DRAFT."
+          },
+          "calculatedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The maker: the user who created the run, the only one allowed to calculate it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "formulaVersion": {
+            "type": "string",
+            "description": "Formula version of the run.",
+            "example": "DTI_QD3316_2025_v1"
+          },
+          "inputDataHash": {
+            "type": "string",
+            "description": "SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated.",
+            "example": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the period, included.",
+            "example": "2026-10-31"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the period.",
+            "example": "2026-10-01"
+          },
+          "periodType": {
+            "type": "string",
+            "description": "Always MONTHLY in this release.",
+            "enum": [
+              "DAILY",
+              "MONTHLY"
+            ],
+            "example": "MONTHLY"
+          },
+          "runNo": {
+            "type": "string",
+            "description": "Run number CLR-<first day yyyyMMdd>-<3-digit counter>.",
+            "example": "CLR-20261001-001"
+          },
+          "runType": {
+            "type": "string",
+            "description": "Always REGULAR in this release.",
+            "enum": [
+              "REGULAR",
+              "ADJUSTMENT"
+            ],
+            "example": "REGULAR"
+          },
+          "runVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Version of the run; 1 until the run is recalculated.",
+            "example": 1
+          },
+          "settlementRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "DRAFT when created, CALCULATED after the calculation.",
+            "enum": [
+              "DRAFT",
+              "CALCULATED",
+              "PENDING_APPROVAL",
+              "LEVEL_1_APPROVED",
+              "APPROVED",
+              "REJECTED",
+              "PAYOUT_IN_PROGRESS",
+              "CLOSED",
+              "VOID"
+            ],
+            "example": "CALCULATED"
+          },
+          "totalCashCollectedVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cash the operators kept, in VND, an integer. Always 0 in this release.",
+            "example": 0
+          },
+          "totalDeductionVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deductions, in VND, an integer. Always 0 in this release.",
+            "example": 0
+          },
+          "totalGrossRevenueVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sum of the statements' gross revenue, in VND, an integer.",
+            "example": 300000
+          },
+          "totalNetPayableVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sum of the statements' net payable, in VND, an integer.",
+            "example": 300000
+          },
+          "totalSubsidyVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "State subsidy, in VND, an integer. Always 0 in this release.",
+            "example": 0
+          }
+        }
       },
       "TicketOrderLineRequest": {
         "type": "object",

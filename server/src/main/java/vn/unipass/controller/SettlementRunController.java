@@ -1,0 +1,99 @@
+package vn.unipass.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import vn.unipass.constant.ResponseMessage;
+import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
+import vn.unipass.dto.response.ApiResponse;
+import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
+import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
+import vn.unipass.service.SettlementRunService;
+
+@Tag(name = "SettlementRun", description = "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run.")
+@RestController
+@RequestMapping("/settlement-runs")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class SettlementRunController {
+
+    SettlementRunService settlementRunService;
+
+    @Operation(summary = "Open a monthly settlement run",
+            description = "Needs the SETTLEMENT:RUN permission. Opens the REGULAR MONTHLY run of the given month in DRAFT, version 1, "
+                    + "numbered CLR-<first day yyyyMMdd>-<3-digit counter> (October 2026: CLR-20261001-001). The month may be the "
+                    + "current month in Vietnam time or an earlier one. The caller becomes the maker. "
+                    + "Source: srs-08 UP-CLR-17, UP-CLR-23, UP-CLR-24; docs/database/08-revenue-clearing.md §4.8.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "The new run, with no statement and no line yet."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The month is missing or not yyyy-MM (SETTLEMENT_PERIOD_INVALID)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The month already has a regular run (SETTLEMENT_RUN_ALREADY_EXISTS)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The month has not started yet in Vietnam time (SETTLEMENT_PERIOD_IN_FUTURE).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping
+    public ApiResponse<SettlementRunDetailResponse> createRun(@Valid @RequestBody CreateSettlementRunRequest request) {
+        return ApiResponse.<SettlementRunDetailResponse>builder()
+                .code(HttpStatus.CREATED.value())
+                .message(ResponseMessage.SETTLEMENT_CREATED_SUCCESS.getMessage())
+                .data(settlementRunService.createMonthlyRun(request))
+                .build();
+    }
+
+    @Operation(summary = "Calculate a settlement run",
+            description = "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Takes a DRAFT run to CALCULATED "
+                    + "in one transaction: one PASS_PRORATA line per time-pass route share whose window ends in the period, one "
+                    + "SINGLE_RIDE line per organization, route and business date, one DRAFT statement per settlement party (also when "
+                    + "every figure is 0), the run totals, the input data hash, and marks the allocations as included. Amounts are copied, "
+                    + "never split or rounded; subsidy, cash and deductions are 0. Recalculation is not supported yet. "
+                    + "Source: srs-08 UP-CLR-02, 11, 12, 18, 21, 25 and §3.3; docs/database/08-revenue-clearing.md §4.8–§4.10.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The calculated run with its statements and lines."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks SETTLEMENT:RUN, or is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The run is not DRAFT (SETTLEMENT_RUN_NOT_DRAFT), or an allocation changed during the calculation (SETTLEMENT_ALLOCATION_CHANGED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "An allocation of a fixed-route ticket is in the period (SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED), or a route share or single-ride row, even one of 0 VND, belongs to an organization that is not a settlement party (SETTLEMENT_PARTY_MISSING).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @PostMapping("/{settlementRunId}/calculations")
+    public ApiResponse<SettlementRunDetailResponse> calculateRun(
+            @Parameter(description = "Run to calculate.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_CALCULATED_SUCCESS, settlementRunService.calculateRun(settlementRunId));
+    }
+
+    @Operation(summary = "Read a settlement run",
+            description = "Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the "
+                    + "statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The run with its statements and lines."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @GetMapping("/{settlementRunId}")
+    public ApiResponse<SettlementRunDetailResponse> getRun(@Parameter(description = "Run to read.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_DETAIL_SUCCESS, settlementRunService.getRun(settlementRunId));
+    }
+
+    @Operation(summary = "List settlement runs",
+            description = "Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, "
+                    + "otherwise 400 (INVALID_KEY).")
+    @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "One page of runs."))
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @GetMapping
+    public ApiResponse<PageResponse<SettlementRunSummaryResponse>> listRuns(
+            @Parameter(description = "Page number, from 0.") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size, 1 to 100.") @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_LIST_SUCCESS, settlementRunService.listRuns(page, size));
+    }
+}
