@@ -99,7 +99,7 @@ Thay đổi so với migration V11, theo câu trả lời ngày 17/10/2026:
 
 | Bảng | Thay đổi | Yêu cầu |
 |---|---|---|
-| `tblOperatorStatement` | Thêm `RunVersion`, `ConfirmedBy`, `ConfirmedAt`, `ConfirmComment`. Thêm trạng thái `CONFIRMED`, `DISPUTED`, `SUPERSEDED`. Unique đổi thành `(SettlementRunId, OrganizationId, RunVersion)` | UP-CLR-13, 14, 20 |
+| `tblOperatorStatement` | Thêm `RunVersion`, `ConfirmedBy`, `ConfirmedAt`, `ConfirmComment`. Thêm trạng thái `CONFIRMED`, `DISPUTED`, `SUPERSEDED`. Unique đổi thành `(SettlementRunId, OrganizationId, RunVersion)`. `StatementNo` nới thành `varchar(60)` (31/10/2026, UNI-64 Q4) | UP-CLR-13, 14, 20, 23 |
 | `tblSettlementLine` | Thêm `RunVersion` | UP-CLR-14, 20 |
 | `tblSettlementApproval` | Thêm `RunVersion`. CHECK `Decision <> 'REJECTED' OR Comment IS NOT NULL` (30/10/2026, Q84). Thêm `ApprovalPolicyId` (FK, NN) và unique `(SettlementRunId, RunVersion, ApprovalPolicyId)` khi `Decision = 'APPROVED'` (30/10/2026, Q100b) | UP-CLR-16, 22, 28 |
 | `tblSettlementRun` | Unique `(PeriodType, PeriodStart)` khi `RunType = 'REGULAR'` và `Status <> 'VOID'`. Trigger cấm sửa số khi `APPROVED`. CHECK `Status` thêm `LEVEL_1_APPROVED` (30/10/2026, Q96) | UP-CLR-08, 17, 27 |

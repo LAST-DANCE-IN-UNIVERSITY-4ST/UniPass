@@ -77,6 +77,7 @@ erDiagram
   tblSettlementRun ||--o{ tblSettlementApproval : "1-n steps"
   tblApprovalPolicy ||--o{ tblSettlementApproval : "defines"
   tblOperatorStatement ||--o{ tblPayout : "1-n"
+  tblOperatorStatement ||--o{ tblStatementEvidence : "1-n evidence"
   tblDeductionRule ||--o{ tblSettlementLine : "optional"
 
   tblSettlementRun {
@@ -103,6 +104,14 @@ erDiagram
     bigint DeductionVnd
     bigint NetPayableVnd
   }
+  tblStatementEvidence {
+    bigint StatementEvidenceId PK
+    uuid OperatorStatementId FK
+    smallint RunVersion
+    varchar StorageKey UK
+    char Sha256
+    uuid UploadedBy FK
+  }
 ```
 
 ## 3. Xử lý ID trong domain này
@@ -116,6 +125,8 @@ erDiagram
 | `tblUnallocatedRevenuePool` | R/E tùy kích thước | Quỹ chờ quyết định chính sách **[Q5]** |
 
 **Bất biến:** sau `Status = APPROVED` (đủ 2 bước), **cấm UPDATE** số tiền trên run/line/statement (trigger). Sửa sai = tạo `SettlementRun` mới `PeriodType` giữ nguyên, `RunType = ADJUSTMENT`, `AdjustsRunId` trỏ run cũ.
+
+Từ UNI-64 (V20) trigger khóa sớm hơn: số của sao kê và dòng kỳ không đổi ngay từ lúc ghi, số của run không đổi trong lúc chờ duyệt, dòng kỳ không xóa, kỳ chờ duyệt không nhận thêm hay mất sao kê, dòng kỳ. Chi tiết và câu trả lời ở §9 (Q13, Q14, Q18, Q19).
 
 ## 4. Chi tiết bảng
 
@@ -341,7 +352,7 @@ P0 chỉ sinh `SINGLE_RIDE` và `PASS_PRORATA`. Không sinh `CASH_OFFSET` **[Q11
 | SettlementRunId | uuid | NN | FK | |
 | RunVersion | smallint | NN | | Version của run sinh ra sao kê này **[Q16]** |
 | OrganizationId | int | NN | FK | |
-| StatementNo | varchar(30) | NN | UX | Mỗi version một số: `<RunNo>-<OrganizationCode>-V<RunVersion>`, ví dụ `CLR-20261001-001-TRANSERCO-V1` **[Q85]** |
+| StatementNo | varchar(60) | NN | UX | Mỗi version một số: `<RunNo>-<OrganizationCode>-V<RunVersion>`, ví dụ `CLR-20261001-001-TRANSERCO-V1` **[Q85]**. Nới từ `varchar(30)` ở UNI-64 (Q4): từ version 11 của Transerco số đã dài 31 ký tự |
 | GrossRevenueVnd | bigint | NN | | Σ line CR loại doanh thu |
 | SubsidyRevenueVnd | bigint | NN | | Phần `STATE_SUBSIDY` |
 | CashCollectedVnd | bigint | NN | | Tiền mặt org đã thu hộ (từ domain 06). P0 luôn 0 **[Q11]** |
@@ -375,7 +386,7 @@ P0 chỉ sinh `SINGLE_RIDE` và `PASS_PRORATA`. Không sinh `CASH_OFFSET` **[Q11
 | IsMandatory | bool | NN | | |
 | AppliesWhen | varchar(20) | NN | | `ALWAYS`, `HAS_SUBSIDY` (chỉ khi `TotalSubsidyVnd > 0`) **[Q100a]** |
 
-`UX (PolicyCode, StepNo, RequiredRoleCode)` **[Q100a]**. `CK (AppliesWhen IN ('ALWAYS', 'HAS_SUBSIDY'))`.
+`UX (PolicyCode, StepNo, RequiredRoleCode)` **[Q100a]**. `CK (AppliesWhen IN ('ALWAYS', 'HAS_SUBSIDY'))`. `UX (ApprovalPolicyId, StepNo)` làm đích cho khóa ngoại ghép của `tblSettlementApproval` (UNI-64 Q8a). Bảng có 5 cột AC-FULL (`CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`, `RowVersion`, UNI-64 Q6a). Migration: V20.
 
 Seed 3 dòng trong migration **[Q93e, Q100d]**:
 
@@ -405,6 +416,7 @@ Seed 3 dòng trong migration **[Q93e, Q100d]**:
 
 `CK (Decision <> 'REJECTED' OR Comment IS NOT NULL)` **[Q84]**.
 `UX (SettlementRunId, RunVersion, ApprovalPolicyId) WHERE Decision = 'APPROVED'`: mỗi dòng cấu hình có tối đa một lượt duyệt trên một version **[Q100b]**.
+`FK (ApprovalPolicyId, StepNo) → tblApprovalPolicy (ApprovalPolicyId, StepNo)`: `StepNo` của lượt duyệt luôn bằng của dòng cấu hình, kiểm ở DB (UNI-64 Q8a, V20).
 
 Ràng buộc ứng dụng / trigger:
 
@@ -415,6 +427,7 @@ Ràng buộc ứng dụng / trigger:
 5. Mọi `DecidedBy` trong cùng `RunVersion` khác nhau **[Q100c]**.
 6. Chỉ lượt có `RunVersion` = `SettlementRun.RunVersion` mới được tính.
 7. Trước khi ghi, tính lại `InputDataHash`; lệch thì không ghi **[Q95]**, và hệ thống tự chuyển run sang `REJECTED` với lý do "dữ liệu đầu vào đã đổi" **[Q101]**.
+8. Lượt duyệt chỉ thêm: không sửa, không xóa (trigger `TRG_tblSettlementApproval_AppendOnly`, UNI-64 Q16). Các luật khóa kỳ, sao kê, dòng kỳ bằng trigger ghi ở §9 (UNI-64).
 
 ### 4.13 `tblPayout` — chi trả (AC-FULL)
 
@@ -452,6 +465,9 @@ Trường hợp `NetPayableVnd < 0`: không tạo payout; tạo chứng từ **t
 | Sha256 | char(64) | NN | | Chống chỉnh sửa |
 | UploadedBy | uuid | NN | FK→tblUserAccount | Kế toán của tổ chức sở hữu sao kê |
 | UploadedAt | timestamptz | NN | | |
+| CreatedAt | timestamptz | NN | | `default now()`, cột AC-MIN (UNI-64 Q6b) |
+
+`CK (SizeBytes > 0)`. `CK (ContentType IN ('application/pdf', 'image/png', 'image/jpeg'))` (UNI-64 Q7, V20). Tên loại của `.docx` dài 71 ký tự, vượt `varchar(50)`, nên DB từ chối bằng lỗi độ dài trước khi tới CHECK; task bằng chứng kiểm loại tệp ở service trước khi ghi.
 
 Luật **[Q94c–f]**:
 
@@ -468,7 +484,7 @@ Luật **[Q94c–f]**:
 | tblPassengerTicket | tblPassAllocation | **1 – n** | PassengerTicketId | RESTRICT | Nhiều cửa sổ (dài hạn) |
 | tblPassAllocation | tblPassAllocationLine | **1 – n** | PassAllocationId | CASCADE trước duyệt / RESTRICT sau | Chi tiết tuyến |
 | tblFreeTicketMonthlyCalc | tblFreeTicketAllocationLine | **1 – n** | | CASCADE/RESTRICT tương tự | |
-| tblSettlementRun | tblSettlementLine | **1 – n** | | RESTRICT sau CALCULATED | |
+| tblSettlementRun | tblSettlementLine | **1 – n** | | RESTRICT | Dòng kỳ không xóa ở mọi trạng thái (trigger V20, UNI-64 Q18) |
 | tblSettlementRun | tblOperatorStatement | **1 – n** | | RESTRICT | 1 org / run |
 | tblOperatorStatement | tblSettlementLine | **1 – n** | OperatorStatementId | RESTRICT | Gom dòng |
 | tblSettlementRun ↔ bước duyệt | tblSettlementApproval | **1 – n** (+ policy) | | RESTRICT | Không phải n–n thuần |
@@ -546,3 +562,6 @@ Không bảng hay cột nào bị xóa hoặc đổi tên. Các dòng dưới đ
 | 30/10/2026 | UNI-55 | `tblSettlementRun.Status` khi có sao kê `DISPUTED` | Run giữ `CALCULATED` thay vì về `DRAFT` (không đổi schema, đổi hành vi của Q16) | Q98 "duyệt" | Giữ `CALCULATED` | Về `DRAFT`; thêm trạng thái `DISPUTED` cho run |
 | 30/10/2026 | UNI-55 | `tblSettlementApproval.Comment` | Thêm `CK (Decision <> 'REJECTED' OR Comment IS NOT NULL)` | Q84: "Q84 duyệt đề xuất" (từ chối phải ghi lý do, để người lập biết sửa gì) | Thêm ràng buộc | Để `Comment` tùy chọn |
 | 30/10/2026 | UNI-55 | `tblSettlementRun.RunType = 'ADJUSTMENT'`, `tblSettlementRun.AdjustsRunId` | P0 không tạo kỳ điều chỉnh. `AdjustsRunId` luôn NULL. Vẫn chặn sửa số sau duyệt (UP-CLR-08) | Q88: "duyệt" | (B) giữ cột, không dùng | Làm nút tạo kỳ điều chỉnh. Hệ quả: sai sót sau duyệt chưa sửa được trong hệ thống |
+| 31/10/2026 | UNI-64 | `tblOperatorStatement.StatementNo` | Kiểu `varchar(30)` → `varchar(60)`. Không đổi tên, không đổi mẫu số | Q4: "Nới thành varchar(60) và ghi vào nhật ký thay đổi thiết kế 08 §9". Mẫu `<RunNo>-<OrganizationCode>-V<RunVersion>` dài 31 ký tự từ version 11 của Transerco; `OrganizationCode` dài tới 30 | (A) nới cột | (B) giữ `varchar(30)`, lỗi khi tính lại quá 10 lần; (C) đổi mẫu số Q85 |
+| 31/10/2026 | UNI-64 | `tblApprovalPolicy` (5 cột audit, `UX (ApprovalPolicyId, StepNo)`), `tblSettlementApproval` (khóa ngoại ghép), `tblStatementEvidence.CreatedAt` và hai CK, index `IX_tblSettlementLine_Run` | Thêm cột audit theo AC-FULL/AC-MIN; `StepNo` của lượt duyệt kiểm bằng khóa ngoại ghép; CK kích thước và loại tệp; index dòng kỳ thay bằng `(SettlementRunId, RunVersion, OrganizationId, RevenueClass)` theo §4.9 | Q6 "tblApprovalPolicy thêm đủ 5 cột AC-FULL. tblStatementEvidence thêm CreatedAt"; Q7; Q8 "(a) Kiểm ở DB bằng khóa ngoại ghép. (b) Có" | Thêm cột, ràng buộc; thay index (không bỏ cột) | Để service kiểm `StepNo`; giữ index V11 |
+| 31/10/2026 | UNI-64 | Trigger `TRG_tblSettlementRun_Lock`, `TRG_tblOperatorStatement_Lock`, `TRG_tblSettlementLine_Lock`, `TRG_tblSettlementApproval_AppendOnly` | Mọi trạng thái: sao kê, dòng kỳ không đổi `SettlementRunId`, `RunVersion`; kỳ không giảm `RunVersion`; số tiền của sao kê và dòng kỳ không đổi sau khi ghi (sao kê chỉ đổi trạng thái và cột xác nhận, dòng kỳ chỉ gán `OperatorStatementId` một lần); lượt duyệt chỉ thêm. Kỳ đang chờ duyệt (`PENDING_APPROVAL`, `LEVEL_1_APPROVED`): chỉ đổi `Status`, `Notes`, cột audit; không chèn, không xóa sao kê và dòng kỳ (Q18). Dòng kỳ không xóa ở mọi trạng thái (Q18). Kỳ từ `APPROVED`: như trên, không xóa, không chèn sao kê, dòng kỳ mới, `Status` chỉ đi tiếp; sao kê chỉ `CONFIRMED → FINAL → PAYOUT_SCHEDULED → PAID/PARTIALLY_PAID`. Version cũ: sao kê chỉ chuyển `SUPERSEDED`, dòng kỳ không sửa, không xóa; không chèn khác version hiện tại. Dòng kỳ chỉ gán vào sao kê cùng kỳ, version, tổ chức | Q2, Q2b–c "Duyệt", Q3, Q12 "chon A", Q13–Q16 "Duyệt đề xuất", Q18 "Duyệt Q18: C", Q19 "A" | Khóa bằng trigger | Để service tự giữ; khóa số chỉ từ `APPROVED` (Q14 A) |

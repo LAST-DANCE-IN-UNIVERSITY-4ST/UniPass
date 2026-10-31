@@ -26,8 +26,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     StaffSeeder staffSeeder;
 
     @Test
-    @DisplayName("T6 eleven roles; ORGANIZATION scope for OPERATOR_STAFF, OPERATOR_ACCOUNTANT, ORG_ADMIN (UP-IAM-15, srs-01 §3.3)")
-    void t6_elevenRolesSeeded() {
+    @DisplayName("T6 twelve roles (FINANCE_APPROVER added by UNI-64, Q93); ORGANIZATION scope for OPERATOR_STAFF, OPERATOR_ACCOUNTANT, ORG_ADMIN (UP-IAM-15, srs-01 §3.3)")
+    void t6_twelveRolesSeeded() {
         JdbcTemplate db = admin();
 
         List<String> roles = db.queryForList("select RoleCode from tblRole order by RoleCode", String.class);
@@ -36,7 +36,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
 
         assertThat(roles).containsExactlyInAnyOrder("SYS_ADMIN", "ORG_ADMIN", "PASSENGER", "OPERATOR_STAFF",
                 "OPERATOR_ACCOUNTANT", "CLEARING_OPERATOR", "CLEARING_APPROVER", "REGULATOR_APPROVER", "FINANCE_VIEWER",
-                "SUPPORT_AGENT", "AUDITOR");
+                "FINANCE_APPROVER", "SUPPORT_AGENT", "AUDITOR"); // FINANCE_APPROVER: UNI-64 Q10, Q93
         assertThat(organizationScoped).containsExactlyInAnyOrder("OPERATOR_STAFF", "OPERATOR_ACCOUNTANT", "ORG_ADMIN");
     }
 
@@ -70,7 +70,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T9 five organizations and sixteen staff with profile, EMAIL_OTP factor and role (srs-01 §3.3, Q58, Q59b, Q78)")
+    @DisplayName("T9 five organizations and seventeen staff (STC-003 added by UNI-64, Q93e) with profile, EMAIL_OTP factor and role (srs-01 §3.3, Q58, Q59b, Q78)")
     void t9_organizationsAndStaff() {
         JdbcTemplate db = admin();
 
@@ -88,18 +88,19 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
 
         assertThat(organizations).containsExactlyInAnyOrder("FMC", "SXD", "STC", "TRANSERCO", "METRO");
         assertThat(settlementParties).containsExactlyInAnyOrder("TRANSERCO", "METRO");
-        assertThat(staff).hasSize(16);
+        assertThat(staff).hasSize(17); // UNI-64 Q10, Q93e: STC-003
         assertThat(staff).allSatisfy(row -> {
             assertThat(row.get("status")).isEqualTo("ACTIVE");
             assertThat(row.get("factortype")).isEqualTo("EMAIL_OTP");
             assertThat(row.get("destination")).isEqualTo(String.valueOf(row.get("loginidentifier")));
         });
-        // PLAN §4.1: 5 ORG_ADMIN + 2 OPERATOR_ACCOUNTANT + 2 OPERATOR_STAFF are ORGANIZATION-scoped, the other 7 GLOBAL.
+        // PLAN §4.1: 5 ORG_ADMIN + 2 OPERATOR_ACCOUNTANT + 2 OPERATOR_STAFF are ORGANIZATION-scoped, the other 8 GLOBAL
+        // (7 of UNI-13 + FINANCE_APPROVER of UNI-64 Q10, Q93e).
         assertThat(staff).filteredOn(row -> "ORGANIZATION".equals(row.get("rolescopetype")))
                 .hasSize(9)
                 .allSatisfy(row -> assertThat(row.get("organizationid")).isEqualTo(row.get("stafforganizationid")));
         assertThat(staff).filteredOn(row -> "GLOBAL".equals(row.get("rolescopetype")))
-                .hasSize(7)
+                .hasSize(8)
                 .allSatisfy(row -> assertThat(row.get("organizationid")).isNull());
         assertThat(staff).extracting(row -> row.get("staffcode") + " " + row.get("loginidentifier") + " " + row.get("rolecode"))
                 .containsExactlyInAnyOrder(
@@ -113,6 +114,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
                         "SXD-002 " + seedEmail("sxd.regulator-approver") + " REGULATOR_APPROVER",
                         "STC-001 " + seedEmail("stc.org-admin") + " ORG_ADMIN",
                         "STC-002 " + seedEmail("stc.finance-viewer") + " FINANCE_VIEWER",
+                        "STC-003 " + seedEmail("stc.finance-approver") + " FINANCE_APPROVER", // UNI-64 Q10, Q93e
                         "TRANSERCO-001 " + seedEmail("transerco.org-admin") + " ORG_ADMIN",
                         "TRANSERCO-002 " + seedEmail("transerco.operator-accountant") + " OPERATOR_ACCOUNTANT",
                         "TRANSERCO-003 " + seedEmail("transerco.operator-staff") + " OPERATOR_STAFF",
@@ -127,7 +129,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         List<String> hashes = admin().queryForList(
                 "select PasswordHash from tblUserAccount where UserType = 'STAFF'", String.class);
 
-        assertThat(hashes).hasSize(16).allSatisfy(hash -> {
+        assertThat(hashes).hasSize(17).allSatisfy(hash -> { // UNI-64 Q10, Q93e: STC-003
             assertThat(hash).startsWith("$2").isNotEqualTo(seedPassword());
             assertThat(bcrypt.matches(seedPassword(), hash)).isTrue();
         });
@@ -152,7 +154,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T12 running the seeder again keeps 16 staff and does not overwrite a changed password (Q77 (2))")
+    @DisplayName("T12 running the seeder again keeps 17 staff (UNI-64 Q10) and does not overwrite a changed password (Q77 (2))")
     void t12_seederIsIdempotent() {
         JdbcTemplate db = admin();
         UUID fmc001 = accountId(seedEmail(FMC_001));
@@ -161,7 +163,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         staffSeeder.run();
 
         assertThat(db.queryForObject("select count(*) from tblUserAccount where UserType = 'STAFF'", Integer.class))
-                .isEqualTo(16);
+                .isEqualTo(17); // UNI-64 Q10, Q93e: STC-003
         assertThat(db.queryForObject("select PasswordHash from tblUserAccount where UserAccountId = ?", String.class, fmc001))
                 .isEqualTo("changed-by-t12");
     }
