@@ -92,7 +92,19 @@ public enum ErrorCode {
     SETTLEMENT_RUN_NOT_MAKER(HttpStatus.FORBIDDEN, "Chỉ người tạo kỳ được tính kỳ"),
     SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Có phân bổ vé tuyến cố định, loại này chưa được quyết toán"),
     SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
-    SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại");
+    SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại"),
+
+    // --- UNI-67: STATEMENTS & EVIDENCE ---
+    STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),
+    STATEMENT_NOT_DRAFT(HttpStatus.CONFLICT, "Sao kê không ở trạng thái nháp, không thể thao tác"),
+    STATEMENT_DISPUTE_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối sao kê là bắt buộc và tối đa 500 ký tự"),
+    SETTLEMENT_RUN_NOT_RECALCULABLE(HttpStatus.CONFLICT, "Kỳ quyết toán chỉ được tính lại khi ở trạng thái CALCULATED hoặc REJECTED"),
+    EVIDENCE_FILE_EMPTY(HttpStatus.BAD_REQUEST, "Tệp bằng chứng không được để trống"),
+    EVIDENCE_FILE_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "Dung lượng tệp vượt quá giới hạn 5 MB"),
+    EVIDENCE_FILE_TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Loại tệp không được hỗ trợ, chỉ chấp nhận PDF, PNG, JPG"),
+    EVIDENCE_FILE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "Mỗi sao kê chỉ được đính kèm tối đa 5 tệp bằng chứng"),
+    EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tệp bằng chứng"),
+    EVIDENCE_LOCKED_AFTER_DISPUTE(HttpStatus.CONFLICT, "Không thể xóa hoặc thay đổi tệp bằng chứng sau khi đã gửi quyết định");
 
     private final int code;
     private final String message;

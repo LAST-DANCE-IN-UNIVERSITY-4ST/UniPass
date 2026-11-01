@@ -47,4 +47,13 @@ public class OperatorStatementResponse {
 
     @Schema(description = "DRAFT until the operator's accountant confirms or disputes it.", example = "DRAFT")
     OperatorStatementStatus status;
+
+    @Schema(description = "The operator's accountant who confirmed or disputed.")
+    UUID confirmedBy;
+
+    @Schema(description = "Timestamp when confirmed or disputed.")
+    java.time.OffsetDateTime confirmedAt;
+
+    @Schema(description = "Comment or dispute reason from the operator.", example = "Số lượt không khớp hệ thống nội bộ")
+    String confirmComment;
 }

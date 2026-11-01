@@ -17,7 +17,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.unipass.domain.clearing.PassAllocationRouteLine;
 import vn.unipass.domain.clearing.PassAllocationWindow;
+import vn.unipass.dto.response.clearing.StatementRouteItemResponse;
 import vn.unipass.enums.AllocationBucket;
+import vn.unipass.service.calculator.EvidenceValidator;
 
 /**
  * SQL of the temporary PassAllocation on tblPassAllocation and tblPassAllocationLine, the tables of module Thu. No JPA
@@ -74,6 +76,35 @@ public class PassAllocationJdbcRepository {
             statement.setObject(5, settlementRunId);
             return statement;
         });
+    }
+
+    // Route breakdown of the allocations taken by the run for a given organization (srs-08 UP-CLR-19, Q18; 08 §4.10 dòng 372).
+    public List<StatementRouteItemResponse> findRouteBreakdownForRunAndOrganization(UUID settlementRunId, int organizationId) {
+        String sql = "select l.RouteId, r.RouteCode, r.RouteName, l.ModeId, m.ModeName, "
+                + "coalesce(sum(l.BoardingsCount), 0) as TotalBoardings, "
+                + "coalesce(sum(l.TotalDistanceM), 0) as TotalDistance, "
+                + "coalesce(sum(l.AllocatedAmountVnd), 0) as TotalAmount "
+                + "from tblPassAllocation a "
+                + "join tblPassAllocationLine l on l.PassAllocationId = a.PassAllocationId "
+                + "left join tblRoute r on r.RouteId = l.RouteId "
+                + "left join tblTransportMode m on m.ModeId = l.ModeId "
+                + "where a.SettlementRunId = ? and l.OrganizationId = ? "
+                + "group by l.RouteId, r.RouteCode, r.RouteName, l.ModeId, m.ModeName "
+                + "order by l.RouteId";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            long distM = rs.getLong("TotalDistance");
+            return StatementRouteItemResponse.builder()
+                    .routeId(rs.getInt("RouteId"))
+                    .routeCode(rs.getString("RouteCode"))
+                    .routeName(rs.getString("RouteName"))
+                    .modeId(rs.getShort("ModeId"))
+                    .modeName(rs.getString("ModeName"))
+                    .boardingsCount(rs.getInt("TotalBoardings"))
+                    .totalDistanceM(distM)
+                    .totalDistanceKm(EvidenceValidator.metresToKm(distM))
+                    .amountVnd(rs.getLong("TotalAmount"))
+                    .build();
+        }, settlementRunId, organizationId);
     }
 
     private record WindowRows(AllocationBucket bucket, List<PassAllocationRouteLine> lines) {}

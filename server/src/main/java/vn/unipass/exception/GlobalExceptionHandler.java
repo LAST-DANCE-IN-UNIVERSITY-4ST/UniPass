@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import vn.unipass.dto.response.ApiResponse;
 
 // Runs before Spring Boot's ProblemDetailsExceptionHandler (spring.mvc.problemdetails.enabled), so validation
@@ -86,6 +87,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleUnreadableBody(HttpMessageNotReadableException exception) {
         log.warn("Unreadable request body: {}", exception.getMessage());
         return buildResponse(ErrorCode.INVALID_KEY, "Nội dung yêu cầu không đúng định dạng hoặc sai kiểu dữ liệu");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException exception) {
+        log.warn("Uploaded file exceeds server multipart limit: {}", exception.getMessage());
+        return buildResponse(ErrorCode.EVIDENCE_FILE_SIZE_EXCEEDED);
     }
 
     private String mapAttribute(String message, Map<String, Object> attributes) {
