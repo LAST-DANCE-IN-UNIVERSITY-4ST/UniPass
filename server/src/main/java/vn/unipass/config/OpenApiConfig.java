@@ -56,7 +56,8 @@ public class OpenApiConfig {
                         new Tag().name("Wallet").description("Thu (Collect): balance and top-up"),
                         new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card"),
                         new Tag().name("TicketOrder").description("Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets"),
-                        new Tag().name("SettlementRun").description("Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run")))
+                        new Tag().name("SettlementRun").description("Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run"),
+                        new Tag().name("OperatorStatement").description("Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -124,6 +125,6 @@ public class OpenApiConfig {
     @Bean
     public GroupedOpenApi clearingGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("3-chia-duyet").displayName("Clearing (Chia & Duyệt)")
-                .pathsToMatch(base + "/auth/**", base + "/settlement-runs/**").build();
+                .pathsToMatch(base + "/auth/**", base + "/settlement-runs/**", base + "/operator-statements/**").build();
     }
 }

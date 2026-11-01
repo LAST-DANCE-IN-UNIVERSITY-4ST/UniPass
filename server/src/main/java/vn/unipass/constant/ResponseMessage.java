@@ -55,7 +55,14 @@ public enum ResponseMessage {
     SETTLEMENT_APPROVED_SUCCESS("Phê duyệt đợt quyết toán thành công"),
     SETTLEMENT_DETAIL_SUCCESS("Lấy chi tiết đợt quyết toán thành công"),
     SETTLEMENT_CALCULATED_SUCCESS("Tính kỳ quyết toán thành công"),
-    SETTLEMENT_LIST_SUCCESS("Lấy danh sách kỳ quyết toán thành công");
+    SETTLEMENT_RECALCULATED_SUCCESS("Tính lại kỳ quyết toán thành công"),
+    SETTLEMENT_LIST_SUCCESS("Lấy danh sách kỳ quyết toán thành công"),
+    STATEMENT_CONFIRMED_SUCCESS("Xác nhận sao kê thành công"),
+    STATEMENT_DISPUTED_SUCCESS("Từ chối sao kê thành công"),
+    STATEMENT_DETAIL_SUCCESS("Lấy chi tiết sao kê thành công"),
+    STATEMENT_LIST_SUCCESS("Lấy danh sách sao kê thành công"),
+    EVIDENCE_UPLOADED_SUCCESS("Tải lên tệp bằng chứng thành công"),
+    EVIDENCE_DELETED_SUCCESS("Xóa tệp bằng chứng thành công");
 
     private final String message;
 

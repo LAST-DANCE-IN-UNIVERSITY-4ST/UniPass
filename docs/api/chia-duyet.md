@@ -318,6 +318,338 @@ Authentication: none (public)
 |---|---|
 | 400 | Weak password, or a wrong, expired or missing code (PASSWORD_POLICY_VIOLATION, OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE). |
 
+## OperatorStatement
+
+Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/operator-statements/{operatorStatementId}` | Read operator statement detail |
+| POST | `/api/v1/operator-statements/{operatorStatementId}/confirm` | Confirm an operator statement |
+| POST | `/api/v1/operator-statements/{operatorStatementId}/dispute` | Dispute an operator statement |
+| POST | `/api/v1/operator-statements/{operatorStatementId}/evidence` | Upload statement dispute evidence file |
+| DELETE | `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}` | Delete statement evidence file |
+| GET | `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download` | Download statement evidence file |
+
+### GET `/api/v1/operator-statements/{operatorStatementId}`
+
+**Read operator statement detail**
+
+Needs the SETTLEMENT:READ permission. Scoped by OWN_ORGANIZATION: operator accountants can only view their own organization's statements. Includes route-by-route volume and distance breakdown (srs-08 UP-CLR-19) and attached dispute evidence files (srs-08 UP-CLR-29). Source: docs/database/08-revenue-clearing.md §4.10, §4.14.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The statement detail with route breakdown and evidence files. |
+| 403 | The caller lacks permission or belongs to another organization (UNAUTHORIZED). |
+| 404 | No such statement (STATEMENT_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StatementDetailResponse |  |  |
+| `data.evidenceFiles` | StatementEvidenceResponse[] |  | Attached dispute evidence files (srs-08 UP-CLR-29) |
+| `data.evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
+| `data.evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
+| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
+| `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
+| `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
+| `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data.routeItems` | StatementRouteItemResponse[] |  | Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19) |
+| `data.routeItems[].amountVnd` | integer int64 |  | Allocated amount for this route, in VND, an integer. example `209924` |
+| `data.routeItems[].boardingsCount` | integer int32 |  | Total boardings count (a_i). example `20` |
+| `data.routeItems[].modeId` | integer int32 |  | Transport mode ID (1: Bus, 2: Metro). example `1` |
+| `data.routeItems[].modeName` | string |  | Transport mode name. example `"Bus"` |
+| `data.routeItems[].routeCode` | string |  | Route code. example `"DEMO-BUS-01"` |
+| `data.routeItems[].routeId` | integer int32 |  | Route ID. example `1` |
+| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt demo 01"` |
+| `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
+| `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
+| `data.statement` | OperatorStatementResponse |  |  |
+| `data.statement.cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statement.confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statement.confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statement.confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statement.deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statement.grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statement.netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statement.operatorStatementId` | string uuid |  |  |
+| `data.statement.organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statement.organizationId` | integer int32 |  |  |
+| `data.statement.organizationName` | string |  |  |
+| `data.statement.runVersion` | integer int32 |  | example `1` |
+| `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statement.status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/operator-statements/{operatorStatementId}/confirm`
+
+**Confirm an operator statement**
+
+Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Moves the statement to CONFIRMED. Source: srs-08 UP-CLR-13, UP-IAM-11.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `comment` | string |  | Optional comment from the operator accountant. length >= 0. length <= 500. example `"Số liệu khớp với hệ thống nội bộ"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The confirmed statement. |
+| 403 | The caller lacks permission or belongs to another organization (UNAUTHORIZED). |
+| 404 | No such statement (STATEMENT_NOT_FOUND). |
+| 409 | The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StatementDetailResponse |  |  |
+| `data.evidenceFiles` | StatementEvidenceResponse[] |  | Attached dispute evidence files (srs-08 UP-CLR-29) |
+| `data.evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
+| `data.evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
+| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
+| `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
+| `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
+| `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data.routeItems` | StatementRouteItemResponse[] |  | Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19) |
+| `data.routeItems[].amountVnd` | integer int64 |  | Allocated amount for this route, in VND, an integer. example `209924` |
+| `data.routeItems[].boardingsCount` | integer int32 |  | Total boardings count (a_i). example `20` |
+| `data.routeItems[].modeId` | integer int32 |  | Transport mode ID (1: Bus, 2: Metro). example `1` |
+| `data.routeItems[].modeName` | string |  | Transport mode name. example `"Bus"` |
+| `data.routeItems[].routeCode` | string |  | Route code. example `"DEMO-BUS-01"` |
+| `data.routeItems[].routeId` | integer int32 |  | Route ID. example `1` |
+| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt demo 01"` |
+| `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
+| `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
+| `data.statement` | OperatorStatementResponse |  |  |
+| `data.statement.cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statement.confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statement.confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statement.confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statement.deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statement.grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statement.netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statement.operatorStatementId` | string uuid |  |  |
+| `data.statement.organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statement.organizationId` | integer int32 |  |  |
+| `data.statement.organizationName` | string |  |  |
+| `data.statement.runVersion` | integer int32 |  | example `1` |
+| `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statement.status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/operator-statements/{operatorStatementId}/dispute`
+
+**Dispute an operator statement**
+
+Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Requires a non-blank comment up to 500 characters. Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `comment` | string | yes | Required dispute reason from the operator accountant. length >= 0. length <= 500. example `"Số lượt không khớp hệ thống nội bộ"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The disputed statement. |
+| 400 | The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED). |
+| 403 | The caller lacks permission or belongs to another organization (UNAUTHORIZED). |
+| 404 | No such statement (STATEMENT_NOT_FOUND). |
+| 409 | The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StatementDetailResponse |  |  |
+| `data.evidenceFiles` | StatementEvidenceResponse[] |  | Attached dispute evidence files (srs-08 UP-CLR-29) |
+| `data.evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
+| `data.evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
+| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
+| `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
+| `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
+| `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data.routeItems` | StatementRouteItemResponse[] |  | Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19) |
+| `data.routeItems[].amountVnd` | integer int64 |  | Allocated amount for this route, in VND, an integer. example `209924` |
+| `data.routeItems[].boardingsCount` | integer int32 |  | Total boardings count (a_i). example `20` |
+| `data.routeItems[].modeId` | integer int32 |  | Transport mode ID (1: Bus, 2: Metro). example `1` |
+| `data.routeItems[].modeName` | string |  | Transport mode name. example `"Bus"` |
+| `data.routeItems[].routeCode` | string |  | Route code. example `"DEMO-BUS-01"` |
+| `data.routeItems[].routeId` | integer int32 |  | Route ID. example `1` |
+| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt demo 01"` |
+| `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
+| `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
+| `data.statement` | OperatorStatementResponse |  |  |
+| `data.statement.cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statement.confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statement.confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statement.confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statement.deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statement.grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statement.netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statement.operatorStatementId` | string uuid |  |  |
+| `data.statement.organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statement.organizationId` | integer int32 |  |  |
+| `data.statement.organizationName` | string |  |  |
+| `data.statement.runVersion` | integer int32 |  | example `1` |
+| `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statement.status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/operator-statements/{operatorStatementId}/evidence`
+
+**Upload statement dispute evidence file**
+
+Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT status. Allowed formats: PDF, PNG, JPEG. Max size: 5 MB. Max 5 files per statement. Source: srs-08 UP-CLR-29, 08 §4.14.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `file` | string binary | yes | Evidence file (PDF, PNG, JPEG, max 5 MB) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | The uploaded evidence record. |
+| 400 | File size exceeded (EVIDENCE_FILE_SIZE_EXCEEDED), type unsupported (EVIDENCE_FILE_TYPE_UNSUPPORTED), count exceeded (EVIDENCE_FILE_COUNT_EXCEEDED), or file is empty (EVIDENCE_FILE_EMPTY). |
+| 403 | The caller lacks permission or belongs to another organization (UNAUTHORIZED). |
+| 404 | No such statement (STATEMENT_NOT_FOUND). |
+| 409 | The statement is not DRAFT (STATEMENT_NOT_DRAFT). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StatementEvidenceResponse |  |  |
+| `data.contentType` | string |  | MIME content type. example `"application/pdf"` |
+| `data.fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
+| `data.operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
+| `data.statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
+| `data.uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
+| `data.uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `message` | string |  |  |
+
+### DELETE `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}`
+
+**Delete statement evidence file**
+
+Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Only allowed while the statement is still in DRAFT status (before dispute is submitted). Source: srs-08 UP-CLR-29, 08 §4.14.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+| `evidenceId (path)` | integer int64 | yes | Evidence ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Evidence file deleted successfully. |
+| 403 | The caller lacks permission or belongs to another organization (UNAUTHORIZED). |
+| 404 | No such evidence file (EVIDENCE_NOT_FOUND). |
+| 409 | The statement has already been submitted/disputed (EVIDENCE_LOCKED_AFTER_DISPUTE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | object |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download`
+
+**Download statement evidence file**
+
+Needs the SETTLEMENT:READ permission with OWN_ORGANIZATION scope. Streams the evidence file content. Source: srs-08 UP-CLR-29, 08 §4.14.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+| `evidenceId (path)` | integer int64 | yes | Evidence ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The evidence file stream. |
+| 403 | The caller belongs to another organization (UNAUTHORIZED). |
+| 404 | No such evidence file (EVIDENCE_NOT_FOUND). |
+
+**Response data (200)**
+
+None.
+
 ## SettlementRun
 
 Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
@@ -328,6 +660,8 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 | POST | `/api/v1/settlement-runs` | Open a monthly settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}` | Read a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/calculations` | Calculate a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/recalculations` | Recalculate a settlement run |
+| GET | `/api/v1/settlement-runs/{settlementRunId}/statements` | List statements of a settlement run |
 
 ### GET `/api/v1/settlement-runs`
 
@@ -442,6 +776,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
 | `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
@@ -514,6 +851,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
 | `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
@@ -589,6 +929,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
 | `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
@@ -600,4 +943,126 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/recalculations`
+
+**Recalculate a settlement run**
+
+Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Allowed when the run is in CALCULATED or REJECTED status. Increments RunVersion, moves current version statements to SUPERSEDED, and creates a fresh set of DRAFT statements and lines for the new version. Source: srs-08 UP-CLR-14, 20; 08 §4.8, §4.10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to recalculate |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The recalculated run with its new statements and lines. |
+| 403 | The caller is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not in CALCULATED or REJECTED (SETTLEMENT_RUN_NOT_RECALCULABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### GET `/api/v1/settlement-runs/{settlementRunId}/statements`
+
+**List statements of a settlement run**
+
+Needs the SETTLEMENT:READ permission. Returns statements of the requested version (defaults to current runVersion). Scoped by OWN_ORGANIZATION for operator accountants. Source: srs-08 UP-CLR-20, UP-IAM-11.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+| `version (query)` | integer int32 |  | Run version (defaults to current version) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | List of statements for the run version. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | OperatorStatementResponse[] |  |  |
+| `data[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data[].operatorStatementId` | string uuid |  |  |
+| `data[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data[].organizationId` | integer int32 |  |  |
+| `data[].organizationName` | string |  |  |
+| `data[].runVersion` | integer int32 |  | example `1` |
+| `data[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |

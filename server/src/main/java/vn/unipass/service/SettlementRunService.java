@@ -20,4 +20,10 @@ public interface SettlementRunService {
 
     /** Lists runs, latest period first. Source: UNI-66 Q11 (a). */
     PageResponse<SettlementRunSummaryResponse> listRuns(int page, int size);
+
+    /** Recalculates a run: increments RunVersion, supersedes earlier statements, writes new DRAFT statements and lines. Source: UP-CLR-14, 20. */
+    SettlementRunDetailResponse recalculateRun(UUID settlementRunId);
+
+    /** Lists statements of a run, optionally for a specific version, scoped by organization if caller has OWN_ORGANIZATION. Source: UP-CLR-20, UP-IAM-11. */
+    java.util.List<vn.unipass.dto.response.clearing.OperatorStatementResponse> listStatements(UUID settlementRunId, Short version);
 }

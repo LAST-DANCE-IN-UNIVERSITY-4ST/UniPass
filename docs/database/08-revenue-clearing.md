@@ -475,7 +475,7 @@ Luật **[Q94c–f]**:
 2. Đính kèm là tùy chọn. Chỉ tải lên được khi sao kê đang `DRAFT` và người tải là kế toán của tổ chức đó, trước khi gửi quyết định từ chối.
 3. Sau khi sao kê thành `DISPUTED`: không xóa, không thay tệp. Tệp giữ nguyên khi sao kê chuyển `SUPERSEDED` (như UP-CLR-20).
 4. Người có `SETTLEMENT:READ` đúng phạm vi tổ chức xem và tải được.
-5. Tệp lưu trên đĩa, thư mục gắn làm volume Docker, đường dẫn gốc đọc từ `.env`. Code đi qua một interface lưu trữ, để sau này đổi sang kho đối tượng (S3) mà không sửa bảng **[Q94b]**.
+5. Tệp lưu trên kho đối tượng Supabase Storage, bucket và thông tin cấu hình đọc từ `.env`. Code đi qua interface `EvidenceStorage` (cập nhật 01/11/2026) **[Q94b]**.
 
 ## 5. Bảng quan hệ
 

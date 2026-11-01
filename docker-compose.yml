@@ -22,6 +22,8 @@ services:
       context: ./server
       dockerfile: Dockerfile
     image: unipass-server:local
+    env_file:
+      - .env
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
@@ -53,6 +55,13 @@ services:
       FARE_MEDIUM_QR_PUBLIC_KEY: ${FARE_MEDIUM_QR_PUBLIC_KEY}
       FARE_MEDIUM_TOKEN_PEPPER: ${FARE_MEDIUM_TOKEN_PEPPER}
       FARE_MEDIUM_QR_KEY_REF: ${FARE_MEDIUM_QR_KEY_REF}
+      SEED_WALLET_DEMO: ${SEED_WALLET_DEMO:-false}
+      SEED_CLEARING_DEMO: ${SEED_CLEARING_DEMO:-false}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_KEY: ${SUPABASE_KEY}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET}
+      EVIDENCE_MAX_FILE_SIZE_BYTES: ${EVIDENCE_MAX_FILE_SIZE_BYTES}
+      EVIDENCE_MAX_FILES_PER_STATEMENT: ${EVIDENCE_MAX_FILES_PER_STATEMENT}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:

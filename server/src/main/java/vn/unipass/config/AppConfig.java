@@ -1,6 +1,8 @@
 package vn.unipass.config;
 
+import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,7 +11,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.client.RestTemplate;
 
 @Configuration
-@EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class})
+@EnableConfigurationProperties({
+        AuthProperties.class,
+        FareMediumProperties.class,
+        EvidenceProperties.class,
+        SupabaseProperties.class
+})
 public class AppConfig {
 
     @Bean
@@ -20,6 +27,11 @@ public class AppConfig {
     @Bean
     public RestTemplate restTemplate() {
         return new RestTemplate();
+    }
+
+    @Bean
+    public HttpClient httpClient() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
     // One clock for OTP expiry, lock time and session age, so tests can fix the time (docs/agent/unit-test.md §4).

@@ -208,6 +208,98 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .build();
     }
 
+    // Recalculates a run: increments RunVersion, supersedes earlier statements, writes new DRAFT statements and lines (srs-08 UP-CLR-14, 20).
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse recalculateRun(UUID settlementRunId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.recalculateRun] User {} recalculates run {}", caller, settlementRunId);
+        SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        if (!run.getCreatedBy().equals(caller)) {
+            log.warn("[SettlementRunService.recalculateRun] User {} is not the maker of {}", caller, run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
+        }
+        if (run.getStatus() != SettlementRunStatus.CALCULATED && run.getStatus() != SettlementRunStatus.REJECTED) {
+            log.warn("[SettlementRunService.recalculateRun] Run {} is {}, cannot recalculate", run.getRunNo(), run.getStatus());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_RECALCULABLE);
+        }
+
+        short currentVersion = run.getRunVersion();
+        List<OperatorStatement> currentStatements = operatorStatementRepository
+                .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), currentVersion);
+        for (OperatorStatement statement : currentStatements) {
+            statement.setStatus(OperatorStatementStatus.SUPERSEDED);
+            statement.setUpdatedBy(caller);
+        }
+        operatorStatementRepository.saveAllAndFlush(currentStatements);
+
+        short newVersion = (short) (currentVersion + 1);
+        run.setRunVersion(newVersion);
+        settlementRunRepository.saveAndFlush(run);
+
+        List<PassAllocationWindow> windows = passAllocation.windowsForRun(settlementRunId, run.getPeriodStart(), run.getPeriodEnd());
+        List<SingleRideFare> fares = rideQuery.singleRideFares(run.getPeriodStart(), run.getPeriodEnd());
+        List<SettlementParty> parties = organizationRepository.findByIsSettlementPartyTrueOrderByOrganizationCode().stream()
+                .map(organization -> new SettlementParty(organization.getOrganizationId(), organization.getOrganizationCode()))
+                .toList();
+        SettlementCalculation calculation = SettlementCalculator.calculate(windows, fares, parties);
+
+        Map<Integer, UUID> statementIds = writeStatements(run, calculation.statements(), caller);
+        writeLines(run, calculation.lines(), statementIds);
+        run.setTotalGrossRevenueVnd(calculation.totalGrossRevenueVnd());
+        run.setTotalSubsidyVnd(calculation.totalSubsidyVnd());
+        run.setTotalCashCollectedVnd(calculation.totalCashCollectedVnd());
+        run.setTotalDeductionVnd(calculation.totalDeductionVnd());
+        run.setTotalNetPayableVnd(calculation.totalNetPayableVnd());
+        run.setInputDataHash(SettlementCalculator.inputDataHash(calculation.acceptedAllocationIds(), calculation.rideIds()));
+        run.setCalculatedAt(OffsetDateTime.now(clock));
+        run.setStatus(SettlementRunStatus.CALCULATED);
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+        passAllocation.markIncluded(settlementRunId, calculation.acceptedAllocationIds());
+
+        log.info("[SettlementRunService.recalculateRun] Run {} recalculated to version {}: {} lines, {} statements",
+                run.getRunNo(), newVersion, calculation.lines().size(), calculation.statements().size());
+        systemLogService.log(SERVICE, "recalculateRun", "INFO",
+                "Settlement run recalculated: " + run.getRunNo() + " (version " + newVersion + ")");
+        return detailOf(run);
+    }
+
+    // Lists statements of a run, optionally for a specific version, scoped by organization if caller has OWN_ORGANIZATION (UP-CLR-20, UP-IAM-11).
+    @Override
+    @Transactional(readOnly = true)
+    public List<vn.unipass.dto.response.clearing.OperatorStatementResponse> listStatements(UUID settlementRunId, Short version) {
+        log.info("[SettlementRunService.listStatements] Reading statements of run {}, version {}", settlementRunId, version);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        short targetVersion = (version != null) ? version : run.getRunVersion();
+        Integer callerOrg = currentUserService.currentOrganizationId();
+
+        List<OperatorStatement> statements;
+        boolean isOperator = false;
+        if (callerOrg != null) {
+            Organization org = organizationRepository.findById(callerOrg).orElse(null);
+            isOperator = org != null && Boolean.TRUE.equals(org.getIsSettlementParty());
+        }
+
+        if (isOperator) {
+            statements = operatorStatementRepository
+                    .findBySettlementRunIdAndOrganizationIdAndRunVersionOrderByStatementNo(settlementRunId, callerOrg, targetVersion);
+        } else {
+            statements = operatorStatementRepository
+                    .findBySettlementRunIdAndRunVersionOrderByStatementNo(settlementRunId, targetVersion);
+        }
+
+        Map<Integer, Organization> organizations = organizationRepository
+                .findAllById(statements.stream().map(OperatorStatement::getOrganizationId).toList()).stream()
+                .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
+
+        return statements.stream()
+                .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId())))
+                .toList();
+    }
+
     // One DRAFT statement per party in the run's version, numbered <RunNo>-<code>-V<version> (UP-CLR-23, 25; 08 §4.10).
     private Map<Integer, UUID> writeStatements(SettlementRun run, List<StatementFigures> figures, UUID caller) {
         List<OperatorStatement> statements = figures.stream().<OperatorStatement>map(figure -> OperatorStatement.builder()

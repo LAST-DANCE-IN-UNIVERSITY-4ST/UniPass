@@ -72,6 +72,38 @@ public class SettlementRunController {
         return ApiResponse.success(ResponseMessage.SETTLEMENT_CALCULATED_SUCCESS, settlementRunService.calculateRun(settlementRunId));
     }
 
+    @Operation(summary = "Recalculate a settlement run",
+            description = "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Allowed when the run is in "
+                    + "CALCULATED or REJECTED status. Increments RunVersion, moves current version statements to SUPERSEDED, and creates "
+                    + "a fresh set of DRAFT statements and lines for the new version. Source: srs-08 UP-CLR-14, 20; 08 §4.8, §4.10.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The recalculated run with its new statements and lines."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The run is not in CALCULATED or REJECTED (SETTLEMENT_RUN_NOT_RECALCULABLE).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @PostMapping("/{settlementRunId}/recalculations")
+    public ApiResponse<SettlementRunDetailResponse> recalculateRun(
+            @Parameter(description = "Run to recalculate.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_RECALCULATED_SUCCESS, settlementRunService.recalculateRun(settlementRunId));
+    }
+
+    @Operation(summary = "List statements of a settlement run",
+            description = "Needs the SETTLEMENT:READ permission. Returns statements of the requested version (defaults to current runVersion). "
+                    + "Scoped by OWN_ORGANIZATION for operator accountants. Source: srs-08 UP-CLR-20, UP-IAM-11.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "List of statements for the run version."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:READ')")
+    @GetMapping("/{settlementRunId}/statements")
+    public ApiResponse<java.util.List<vn.unipass.dto.response.clearing.OperatorStatementResponse>> listStatements(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "Run version (defaults to current version).") @RequestParam(required = false) Short version) {
+        return ApiResponse.success(ResponseMessage.STATEMENT_LIST_SUCCESS, settlementRunService.listStatements(settlementRunId, version));
+    }
+
     @Operation(summary = "Read a settlement run",
             description = "Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the "
                     + "statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.")

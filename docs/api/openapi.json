@@ -18,6 +18,26 @@
   ],
   "tags": [
     {
+      "description": "Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence.",
+      "name": "OperatorStatement"
+    },
+    {
+      "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
+      "name": "TicketOrder"
+    },
+    {
+      "description": "Thu (Collect): wallet balance and top-up.",
+      "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): balance and top-up",
+      "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
+      "name": "TicketOrder"
+    },
+    {
       "description": "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.",
       "name": "Auth"
     },
@@ -30,6 +50,10 @@
       "name": "SettlementRun"
     },
     {
+      "description": "Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence",
+      "name": "OperatorStatement"
+    },
+    {
       "description": "Thu (Collect): fare quotes from transport mode, payment class, distance and day.",
       "name": "Fare"
     },
@@ -38,28 +62,12 @@
       "name": "Auth"
     },
     {
-      "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
-      "name": "TicketOrder"
-    },
-    {
       "description": "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run.",
       "name": "SettlementRun"
     },
     {
-      "description": "Thu (Collect): wallet balance and top-up.",
-      "name": "Wallet"
-    },
-    {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card",
       "name": "FareMedium"
-    },
-    {
-      "description": "Thu (Collect): balance and top-up",
-      "name": "Wallet"
-    },
-    {
-      "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
-      "name": "TicketOrder"
     },
     {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
@@ -1357,6 +1365,611 @@
         ]
       }
     },
+    "/api/v1/operator-statements/{operatorStatementId}": {
+      "get": {
+        "description": "Needs the SETTLEMENT:READ permission. Scoped by OWN_ORGANIZATION: operator accountants can only view their own organization's statements. Includes route-by-route volume and distance breakdown (srs-08 UP-CLR-19) and attached dispute evidence files (srs-08 UP-CLR-29). Source: docs/database/08-revenue-clearing.md §4.10, §4.14.",
+        "operationId": "getStatement",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The statement detail with route breakdown and evidence files."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "No such statement (STATEMENT_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Read operator statement detail",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
+    "/api/v1/operator-statements/{operatorStatementId}/confirm": {
+      "post": {
+        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Moves the statement to CONFIRMED. Source: srs-08 UP-CLR-13, UP-IAM-11.",
+        "operationId": "confirmStatement",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmStatementRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The confirmed statement."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "No such statement (STATEMENT_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Confirm an operator statement",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
+    "/api/v1/operator-statements/{operatorStatementId}/dispute": {
+      "post": {
+        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Requires a non-blank comment up to 500 characters. Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11.",
+        "operationId": "disputeStatement",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeStatementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The disputed statement."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "No such statement (STATEMENT_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementDetailResponse"
+                }
+              }
+            },
+            "description": "The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Dispute an operator statement",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
+    "/api/v1/operator-statements/{operatorStatementId}/evidence": {
+      "post": {
+        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT status. Allowed formats: PDF, PNG, JPEG. Max size: 5 MB. Max 5 files per statement. Source: srs-08 UP-CLR-29, 08 §4.14.",
+        "operationId": "uploadEvidence",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Evidence file (PDF, PNG, JPEG, max 5 MB)."
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "The uploaded evidence record."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "File size exceeded (EVIDENCE_FILE_SIZE_EXCEEDED), type unsupported (EVIDENCE_FILE_TYPE_UNSUPPORTED), count exceeded (EVIDENCE_FILE_COUNT_EXCEEDED), or file is empty (EVIDENCE_FILE_EMPTY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "The caller lacks permission or belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "No such statement (STATEMENT_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "The statement is not DRAFT (STATEMENT_NOT_DRAFT)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Upload statement dispute evidence file",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
+    "/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}": {
+      "delete": {
+        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Only allowed while the statement is still in DRAFT status (before dispute is submitted). Source: srs-08 UP-CLR-29, 08 §4.14.",
+        "operationId": "deleteEvidence",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Evidence ID.",
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "Evidence file deleted successfully."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The caller lacks permission or belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "No such evidence file (EVIDENCE_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The statement has already been submitted/disputed (EVIDENCE_LOCKED_AFTER_DISPUTE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Delete statement evidence file",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
+    "/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download": {
+      "get": {
+        "description": "Needs the SETTLEMENT:READ permission with OWN_ORGANIZATION scope. Streams the evidence file content. Source: srs-08 UP-CLR-29, 08 §4.14.",
+        "operationId": "downloadEvidence",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Evidence ID.",
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The evidence file stream."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The caller belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "No such evidence file (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download statement evidence file",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
     "/api/v1/settlement-runs": {
       "get": {
         "description": "Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).",
@@ -1716,6 +2329,194 @@
           }
         },
         "summary": "Calculate a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/recalculations": {
+      "post": {
+        "description": "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Allowed when the run is in CALCULATED or REJECTED status. Increments RunVersion, moves current version statements to SUPERSEDED, and creates a fresh set of DRAFT statements and lines for the new version. Source: srs-08 UP-CLR-14, 20; 08 §4.8, §4.10.",
+        "operationId": "recalculateRun",
+        "parameters": [
+          {
+            "description": "Run to recalculate.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The recalculated run with its new statements and lines."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The caller is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run is not in CALCULATED or REJECTED (SETTLEMENT_RUN_NOT_RECALCULABLE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Recalculate a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/statements": {
+      "get": {
+        "description": "Needs the SETTLEMENT:READ permission. Returns statements of the requested version (defaults to current runVersion). Scoped by OWN_ORGANIZATION for operator accountants. Source: srs-08 UP-CLR-20, UP-IAM-11.",
+        "operationId": "listStatements",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Run version (defaults to current version).",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListOperatorStatementResponse"
+                }
+              }
+            },
+            "description": "List of statements for the run version."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListOperatorStatementResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List statements of a settlement run",
         "tags": [
           "SettlementRun"
         ]
@@ -2240,6 +3041,24 @@
           }
         }
       },
+      "ApiResponseListOperatorStatementResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorStatementResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseLoginResponse": {
         "type": "object",
         "properties": {
@@ -2309,6 +3128,36 @@
           },
           "data": {
             "$ref": "#/components/schemas/SettlementRunDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStatementDetailResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StatementDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStatementEvidenceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StatementEvidenceResponse"
           },
           "message": {
             "type": "string"
@@ -2399,6 +3248,18 @@
           "currentPassword",
           "newPassword"
         ]
+      },
+      "ConfirmStatementRequest": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "Optional comment from the operator accountant.",
+            "example": "Số liệu khớp với hệ thống nội bộ",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        }
       },
       "CreateSettlementRunRequest": {
         "type": "object",
@@ -2508,6 +3369,21 @@
             ]
           }
         }
+      },
+      "DisputeStatementRequest": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "Required dispute reason from the operator accountant.",
+            "example": "Số lượt không khớp hệ thống nội bộ",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "comment"
+        ]
       },
       "EmailRequest": {
         "type": "object",
@@ -2765,6 +3641,21 @@
             "format": "int64",
             "description": "Cash the operator kept, in VND, an integer. Always 0 in this release.",
             "example": 0
+          },
+          "confirmComment": {
+            "type": "string",
+            "description": "Comment or dispute reason from the operator.",
+            "example": "Số lượt không khớp hệ thống nội bộ"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when confirmed or disputed."
+          },
+          "confirmedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The operator's accountant who confirmed or disputed."
           },
           "deductionVnd": {
             "type": "integer",
@@ -3329,6 +4220,138 @@
             "format": "int64",
             "description": "State subsidy, in VND, an integer. Always 0 in this release.",
             "example": 0
+          }
+        }
+      },
+      "StatementDetailResponse": {
+        "type": "object",
+        "properties": {
+          "evidenceFiles": {
+            "type": "array",
+            "description": "Attached dispute evidence files (srs-08 UP-CLR-29).",
+            "items": {
+              "$ref": "#/components/schemas/StatementEvidenceResponse"
+            }
+          },
+          "routeItems": {
+            "type": "array",
+            "description": "Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19).",
+            "items": {
+              "$ref": "#/components/schemas/StatementRouteItemResponse"
+            }
+          },
+          "statement": {
+            "$ref": "#/components/schemas/OperatorStatementResponse",
+            "description": "Statement header and figures."
+          }
+        }
+      },
+      "StatementEvidenceResponse": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "description": "MIME content type.",
+            "example": "application/pdf"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Uploaded file name.",
+            "example": "doi-soat-thang-10.pdf"
+          },
+          "operatorStatementId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Operator Statement ID."
+          },
+          "runVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Run version when this evidence was attached.",
+            "example": 1
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 hash of the file content in lower-case hex.",
+            "example": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "File size in bytes.",
+            "example": 102400
+          },
+          "statementEvidenceId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Evidence ID.",
+            "example": 1
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the evidence was uploaded."
+          },
+          "uploadedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User who uploaded the evidence."
+          }
+        }
+      },
+      "StatementRouteItemResponse": {
+        "type": "object",
+        "properties": {
+          "amountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Allocated amount for this route, in VND, an integer.",
+            "example": 209924
+          },
+          "boardingsCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total boardings count (a_i).",
+            "example": 20
+          },
+          "modeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Transport mode ID (1: Bus, 2: Metro).",
+            "example": 1
+          },
+          "modeName": {
+            "type": "string",
+            "description": "Transport mode name.",
+            "example": "Bus"
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Route code.",
+            "example": "DEMO-BUS-01"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route ID.",
+            "example": 1
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Route name.",
+            "example": "Tuyến buýt demo 01"
+          },
+          "totalDistanceKm": {
+            "type": "number",
+            "format": "double",
+            "description": "Total distance in kilometres, formatted as a decimal with 1 decimal place.",
+            "example": 50
+          },
+          "totalDistanceM": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total distance in metres (b_i), an integer.",
+            "example": 50000
           }
         }
       },
