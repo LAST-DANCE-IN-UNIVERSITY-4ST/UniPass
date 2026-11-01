@@ -1,8 +1,13 @@
 package vn.unipass.service;
 
+import java.util.List;
 import java.util.UUID;
+import vn.unipass.dto.request.clearing.ApproveSettlementRunRequest;
 import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
+import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
 import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
 
@@ -25,5 +30,17 @@ public interface SettlementRunService {
     SettlementRunDetailResponse recalculateRun(UUID settlementRunId);
 
     /** Lists statements of a run, optionally for a specific version, scoped by organization if caller has OWN_ORGANIZATION. Source: UP-CLR-20, UP-IAM-11. */
-    java.util.List<vn.unipass.dto.response.clearing.OperatorStatementResponse> listStatements(UUID settlementRunId, Short version);
+    List<OperatorStatementResponse> listStatements(UUID settlementRunId, Short version);
+
+    /** Submits a CALCULATED run for approval (CALCULATED -> PENDING_APPROVAL). Source: UP-CLR-14, 26. */
+    SettlementRunDetailResponse submitRun(UUID settlementRunId);
+
+    /** Approves a run awaiting approval (PENDING_APPROVAL -> LEVEL_1_APPROVED, or LEVEL_1_APPROVED -> APPROVED). Source: UP-CLR-06, 07, 15, 16, 27, 28. */
+    SettlementRunDetailResponse approveRun(UUID settlementRunId, ApproveSettlementRunRequest request);
+
+    /** Rejects a run awaiting approval (moves run to REJECTED, reason mandatory). Source: UP-CLR-22. */
+    SettlementRunDetailResponse rejectRun(UUID settlementRunId, RejectSettlementRunRequest request);
+
+    /** Lists approval history records for a run. Source: UNI-68. */
+    List<SettlementApprovalResponse> listApprovals(UUID settlementRunId);
 }

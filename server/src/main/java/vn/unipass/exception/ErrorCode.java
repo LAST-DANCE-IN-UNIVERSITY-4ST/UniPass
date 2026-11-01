@@ -104,7 +104,17 @@ public enum ErrorCode {
     EVIDENCE_FILE_TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Loại tệp không được hỗ trợ, chỉ chấp nhận PDF, PNG, JPG"),
     EVIDENCE_FILE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "Mỗi sao kê chỉ được đính kèm tối đa 5 tệp bằng chứng"),
     EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tệp bằng chứng"),
-    EVIDENCE_LOCKED_AFTER_DISPUTE(HttpStatus.CONFLICT, "Không thể xóa hoặc thay đổi tệp bằng chứng sau khi đã gửi quyết định");
+    EVIDENCE_LOCKED_AFTER_DISPUTE(HttpStatus.CONFLICT, "Không thể xóa hoặc thay đổi tệp bằng chứng sau khi đã gửi quyết định"),
+
+    // --- UNI-68: APPROVALS ---
+    SETTLEMENT_RUN_NOT_CALCULATED(HttpStatus.CONFLICT, "Kỳ quyết toán không ở trạng thái CALCULATED, không thể trình duyệt"),
+    SETTLEMENT_STATEMENTS_NOT_CONFIRMED(HttpStatus.CONFLICT, "Còn sao kê chưa được xác nhận, không thể trình duyệt"),
+    SETTLEMENT_INPUT_DATA_CHANGED(HttpStatus.CONFLICT, "Dữ liệu đầu vào đã thay đổi so với lúc tính toán, vui lòng tính lại"),
+    SETTLEMENT_RUN_NOT_AWAITING_APPROVAL(HttpStatus.CONFLICT, "Kỳ quyết toán không ở trạng thái chờ duyệt"),
+    APPROVAL_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối phê duyệt là bắt buộc và tối đa 500 ký tự"),
+    APPROVAL_POLICY_NOT_MATCHED(HttpStatus.FORBIDDEN, "Người duyệt không đúng vai trò hoặc tổ chức theo quy định"),
+    APPROVER_ALREADY_DECIDED(HttpStatus.CONFLICT, "Người duyệt đã thực hiện phê duyệt trong kỳ này"),
+    POLICY_ALREADY_APPROVED(HttpStatus.CONFLICT, "Bước duyệt này đã được phê duyệt trong đợt quyết toán hiện tại");
 
     private final int code;
     private final String message;

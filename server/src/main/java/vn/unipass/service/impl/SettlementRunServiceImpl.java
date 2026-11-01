@@ -1,12 +1,14 @@
 package vn.unipass.service.impl;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -19,20 +21,30 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.domain.auth.RoleGrantValidity;
 import vn.unipass.domain.clearing.PassAllocationWindow;
 import vn.unipass.domain.clearing.SettlementCalculation;
 import vn.unipass.domain.clearing.SettlementCalculation.LineDraft;
 import vn.unipass.domain.clearing.SettlementCalculation.StatementFigures;
 import vn.unipass.domain.clearing.SettlementParty;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.dto.request.clearing.ApproveSettlementRunRequest;
 import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
+import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
 import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
+import vn.unipass.entity.ApprovalPolicy;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
+import vn.unipass.entity.SettlementApproval;
 import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
+import vn.unipass.entity.Staff;
+import vn.unipass.entity.UserRole;
+import vn.unipass.enums.ApprovalDecision;
 import vn.unipass.enums.FundingSource;
 import vn.unipass.enums.OperatorStatementStatus;
 import vn.unipass.enums.SettlementDirection;
@@ -42,15 +54,20 @@ import vn.unipass.enums.SettlementRunType;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.SettlementRunMapper;
+import vn.unipass.repository.ApprovalPolicyRepository;
 import vn.unipass.repository.OperatorStatementRepository;
 import vn.unipass.repository.OrganizationRepository;
+import vn.unipass.repository.SettlementApprovalRepository;
 import vn.unipass.repository.SettlementLineRepository;
 import vn.unipass.repository.SettlementRunRepository;
+import vn.unipass.repository.StaffRepository;
+import vn.unipass.repository.UserRoleRepository;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.PassAllocation;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SettlementRunService;
 import vn.unipass.service.SystemLogService;
+import vn.unipass.service.calculator.SettlementApprovalCalculator;
 import vn.unipass.service.calculator.SettlementCalculator;
 import vn.unipass.service.calculator.SettlementNumbers;
 
@@ -73,6 +90,11 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     OperatorStatementRepository operatorStatementRepository;
     SettlementLineRepository settlementLineRepository;
     OrganizationRepository organizationRepository;
+    ApprovalPolicyRepository approvalPolicyRepository;
+    SettlementApprovalRepository settlementApprovalRepository;
+    StaffRepository staffRepository;
+    UserRoleRepository userRoleRepository;
+    SettlementRunRejectHelper settlementRunRejectHelper;
     PassAllocation passAllocation;
     RideQuery rideQuery;
     CurrentUserService currentUserService;
@@ -269,7 +291,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     // Lists statements of a run, optionally for a specific version, scoped by organization if caller has OWN_ORGANIZATION (UP-CLR-20, UP-IAM-11).
     @Override
     @Transactional(readOnly = true)
-    public List<vn.unipass.dto.response.clearing.OperatorStatementResponse> listStatements(UUID settlementRunId, Short version) {
+    public List<OperatorStatementResponse> listStatements(UUID settlementRunId, Short version) {
         log.info("[SettlementRunService.listStatements] Reading statements of run {}, version {}", settlementRunId, version);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
@@ -357,5 +379,281 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                         .toList())
                 .lines(lines.stream().map(settlementRunMapper::toLine).toList())
                 .build();
+    }
+
+    // Submits a CALCULATED run for approval (CALCULATED -> PENDING_APPROVAL). Source: UP-CLR-14, 26; Spec §1.1.
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse submitRun(UUID settlementRunId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.submitRun] User {} submits run {}", caller, settlementRunId);
+        SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        if (!run.getCalculatedBy().equals(caller)) {
+            log.warn("[SettlementRunService.submitRun] User {} is not maker of {}", caller, run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
+        }
+        if (run.getStatus() != SettlementRunStatus.CALCULATED) {
+            log.warn("[SettlementRunService.submitRun] Run {} is {}, not CALCULATED", run.getRunNo(), run.getStatus());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_CALCULATED);
+        }
+
+        List<OperatorStatement> statements = operatorStatementRepository
+                .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
+        if (statements.isEmpty() || statements.stream().anyMatch(s -> s.getStatus() != OperatorStatementStatus.CONFIRMED)) {
+            log.warn("[SettlementRunService.submitRun] Run {} has unconfirmed statements", run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_STATEMENTS_NOT_CONFIRMED);
+        }
+
+        String currentHash = recomputeInputDataHash(run);
+        if (!currentHash.equals(run.getInputDataHash())) {
+            log.warn("[SettlementRunService.submitRun] Run {} hash mismatch (expected {}, got {})",
+                    run.getRunNo(), run.getInputDataHash(), currentHash);
+            throw new AppException(ErrorCode.SETTLEMENT_INPUT_DATA_CHANGED);
+        }
+
+        run.setStatus(SettlementRunStatus.PENDING_APPROVAL);
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+
+        log.info("[SettlementRunService.submitRun] Run {} submitted for approval", run.getRunNo());
+        systemLogService.log(SERVICE, "submitRun", "INFO", "Settlement run submitted: " + run.getRunNo());
+        return detailOf(run);
+    }
+
+    // Approves a run awaiting approval (PENDING_APPROVAL -> LEVEL_1_APPROVED, or LEVEL_1_APPROVED -> APPROVED).
+    // Source: UP-CLR-06, 07, 15, 16, 27, 28; Spec §1.3.
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse approveRun(UUID settlementRunId, ApproveSettlementRunRequest request) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.approveRun] User {} approves run {}", caller, settlementRunId);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        // 1. Maker check first (kiểm người lập không tự duyệt trước kiểm vai trò - Q4, UP-CLR-07)
+        if (run.getCalculatedBy().equals(caller)) {
+            log.warn("[SettlementRunService.approveRun] Maker {} cannot approve run {}", caller, run.getRunNo());
+            throw new AppException(ErrorCode.MAKER_CANNOT_APPROVE);
+        }
+
+        // 2. Status check
+        if (run.getStatus() != SettlementRunStatus.PENDING_APPROVAL && run.getStatus() != SettlementRunStatus.LEVEL_1_APPROVED) {
+            log.warn("[SettlementRunService.approveRun] Run {} is {}, not awaiting approval", run.getRunNo(), run.getStatus());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_AWAITING_APPROVAL);
+        }
+
+        // 3. Hash check: if mismatch while awaiting approval, auto-reject in new transaction and throw 409
+        String currentHash = recomputeInputDataHash(run);
+        if (!currentHash.equals(run.getInputDataHash())) {
+            log.warn("[SettlementRunService.approveRun] Hash mismatch for run {}. Auto-rejecting.", run.getRunNo());
+            settlementRunRejectHelper.rejectDueToDataChanged(run.getSettlementRunId(), "dữ liệu đầu vào đã đổi");
+            throw new AppException(ErrorCode.SETTLEMENT_INPUT_DATA_CHANGED);
+        }
+
+        // 4. Duplicate approver check (UP-CLR-15)
+        if (settlementApprovalRepository.existsBySettlementRunIdAndRunVersionAndDecidedBy(
+                run.getSettlementRunId(), run.getRunVersion(), caller)) {
+            log.warn("[SettlementRunService.approveRun] Approver {} already decided in version {}", caller, run.getRunVersion());
+            throw new AppException(ErrorCode.APPROVER_ALREADY_DECIDED);
+        }
+
+        // 5. Policy match check (UP-CLR-28, UP-IAM-10)
+        short currentStep = SettlementApprovalCalculator.requiredStepForStatus(run.getStatus());
+        List<ApprovalPolicy> allPolicies = approvalPolicyRepository
+                .findByPolicyCodeOrderByStepNoAscApprovalPolicyIdAsc("SETTLEMENT_DUAL_CONTROL");
+        List<ApprovalPolicy> applicablePolicies = SettlementApprovalCalculator.applicablePolicies(allPolicies, run.getTotalSubsidyVnd());
+        List<ApprovalPolicy> stepPolicies = SettlementApprovalCalculator.policiesForStep(applicablePolicies, currentStep);
+
+        Staff staff = staffRepository.findById(caller)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+        Organization org = organizationRepository.findById(staff.getOrganizationId())
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+        String callerOrgType = org.getOrganizationType();
+
+        List<UserRole> userRoles = userRoleRepository.findWithRoleAndPermissions(caller);
+        Instant nowInstant = clock.instant();
+        Set<String> callerRoleCodes = userRoles.stream()
+                .filter(ur -> RoleGrantValidity.isEffective(ur.getValidFrom().toInstant(),
+                        ur.getValidTo() != null ? ur.getValidTo().toInstant() : null, nowInstant))
+                .map(ur -> ur.getRole().getRoleCode())
+                .collect(Collectors.toSet());
+
+        ApprovalPolicy matchedPolicy = SettlementApprovalCalculator.matchPolicy(stepPolicies, callerRoleCodes, callerOrgType)
+                .orElseThrow(() -> {
+                    log.warn("[SettlementRunService.approveRun] Caller {} does not match policies for step {}", caller, currentStep);
+                    return new AppException(ErrorCode.APPROVAL_POLICY_NOT_MATCHED);
+                });
+
+        // 6. Policy already approved check (UP-CLR-28)
+        if (settlementApprovalRepository.existsBySettlementRunIdAndRunVersionAndApprovalPolicyIdAndDecision(
+                run.getSettlementRunId(), run.getRunVersion(), matchedPolicy.getApprovalPolicyId(), ApprovalDecision.APPROVED)) {
+            log.warn("[SettlementRunService.approveRun] Policy {} already approved in version {}",
+                    matchedPolicy.getApprovalPolicyId(), run.getRunVersion());
+            throw new AppException(ErrorCode.POLICY_ALREADY_APPROVED);
+        }
+
+        // 7. Save SettlementApproval
+        String comment = (request != null && request.getComment() != null) ? request.getComment().trim() : null;
+        SettlementApproval approval = SettlementApproval.builder()
+                .settlementRunId(run.getSettlementRunId())
+                .approvalPolicyId(matchedPolicy.getApprovalPolicyId())
+                .stepNo(matchedPolicy.getStepNo())
+                .runVersion(run.getRunVersion())
+                .decision(ApprovalDecision.APPROVED)
+                .decidedBy(caller)
+                .decidedAt(OffsetDateTime.now(clock))
+                .comment(comment)
+                .build();
+        settlementApprovalRepository.saveAndFlush(approval);
+
+        // 8. Check step completion & transitions (UP-CLR-27)
+        List<SettlementApproval> versionApprovals = settlementApprovalRepository
+                .findBySettlementRunIdAndRunVersionOrderByStepNoAscDecidedAtAsc(run.getSettlementRunId(), run.getRunVersion());
+
+        if (currentStep == 1 && SettlementApprovalCalculator.isStepFullyApproved((short) 1, applicablePolicies, versionApprovals)) {
+            run.setStatus(SettlementRunStatus.LEVEL_1_APPROVED);
+            log.info("[SettlementRunService.approveRun] Run {} transitioned to LEVEL_1_APPROVED", run.getRunNo());
+        } else if (currentStep == 2 && SettlementApprovalCalculator.isStepFullyApproved((short) 2, applicablePolicies, versionApprovals)) {
+            run.setStatus(SettlementRunStatus.APPROVED);
+            log.info("[SettlementRunService.approveRun] Run {} transitioned to APPROVED", run.getRunNo());
+            // Statements move to FINAL when run is APPROVED (srs-08 §3.3)
+            List<OperatorStatement> statements = operatorStatementRepository
+                    .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
+            for (OperatorStatement st : statements) {
+                if (st.getStatus() == OperatorStatementStatus.CONFIRMED) {
+                    st.setStatus(OperatorStatementStatus.FINAL);
+                    st.setUpdatedBy(caller);
+                }
+            }
+            operatorStatementRepository.saveAllAndFlush(statements);
+        }
+
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+
+        systemLogService.log(SERVICE, "approveRun", "INFO",
+                "Settlement run " + run.getRunNo() + " approved (step " + currentStep + ", status now " + run.getStatus() + ")");
+        return detailOf(run);
+    }
+
+    // Rejects a run awaiting approval (moves run to REJECTED, reason mandatory). Source: UP-CLR-22; Spec §1.4.
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse rejectRun(UUID settlementRunId, RejectSettlementRunRequest request) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.rejectRun] User {} rejects run {}", caller, settlementRunId);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        // 1. Maker check first (kiểm người lập không tự duyệt trước kiểm vai trò - Q4, UP-CLR-07)
+        if (run.getCalculatedBy().equals(caller)) {
+            log.warn("[SettlementRunService.rejectRun] Maker {} cannot reject run {}", caller, run.getRunNo());
+            throw new AppException(ErrorCode.MAKER_CANNOT_APPROVE);
+        }
+
+        // 2. Status check
+        if (run.getStatus() != SettlementRunStatus.PENDING_APPROVAL && run.getStatus() != SettlementRunStatus.LEVEL_1_APPROVED) {
+            log.warn("[SettlementRunService.rejectRun] Run {} is {}, not awaiting approval", run.getRunNo(), run.getStatus());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_AWAITING_APPROVAL);
+        }
+
+        // 3. Reason check
+        if (request == null || request.getComment() == null || request.getComment().trim().isEmpty() || request.getComment().length() > 500) {
+            log.warn("[SettlementRunService.rejectRun] Missing or invalid rejection reason");
+            throw new AppException(ErrorCode.APPROVAL_REJECT_REASON_REQUIRED);
+        }
+
+        // 4. Hash check: if mismatch, auto-reject in new transaction and throw 409
+        String currentHash = recomputeInputDataHash(run);
+        if (!currentHash.equals(run.getInputDataHash())) {
+            log.warn("[SettlementRunService.rejectRun] Hash mismatch for run {}. Auto-rejecting.", run.getRunNo());
+            settlementRunRejectHelper.rejectDueToDataChanged(run.getSettlementRunId(), "dữ liệu đầu vào đã đổi");
+            throw new AppException(ErrorCode.SETTLEMENT_INPUT_DATA_CHANGED);
+        }
+
+        // 5. Duplicate approver check
+        if (settlementApprovalRepository.existsBySettlementRunIdAndRunVersionAndDecidedBy(
+                run.getSettlementRunId(), run.getRunVersion(), caller)) {
+            log.warn("[SettlementRunService.rejectRun] Approver {} already decided in version {}", caller, run.getRunVersion());
+            throw new AppException(ErrorCode.APPROVER_ALREADY_DECIDED);
+        }
+
+        // 6. Policy match check
+        short currentStep = SettlementApprovalCalculator.requiredStepForStatus(run.getStatus());
+        List<ApprovalPolicy> allPolicies = approvalPolicyRepository
+                .findByPolicyCodeOrderByStepNoAscApprovalPolicyIdAsc("SETTLEMENT_DUAL_CONTROL");
+        List<ApprovalPolicy> applicablePolicies = SettlementApprovalCalculator.applicablePolicies(allPolicies, run.getTotalSubsidyVnd());
+        List<ApprovalPolicy> stepPolicies = SettlementApprovalCalculator.policiesForStep(applicablePolicies, currentStep);
+
+        Staff staff = staffRepository.findById(caller)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+        Organization org = organizationRepository.findById(staff.getOrganizationId())
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+        String callerOrgType = org.getOrganizationType();
+
+        List<UserRole> userRoles = userRoleRepository.findWithRoleAndPermissions(caller);
+        Instant nowInstant = clock.instant();
+        Set<String> callerRoleCodes = userRoles.stream()
+                .filter(ur -> RoleGrantValidity.isEffective(ur.getValidFrom().toInstant(),
+                        ur.getValidTo() != null ? ur.getValidTo().toInstant() : null, nowInstant))
+                .map(ur -> ur.getRole().getRoleCode())
+                .collect(Collectors.toSet());
+
+        ApprovalPolicy matchedPolicy = SettlementApprovalCalculator.matchPolicy(stepPolicies, callerRoleCodes, callerOrgType)
+                .orElseThrow(() -> {
+                    log.warn("[SettlementRunService.rejectRun] Caller {} does not match policies for step {}", caller, currentStep);
+                    return new AppException(ErrorCode.APPROVAL_POLICY_NOT_MATCHED);
+                });
+
+        String reason = request.getComment().trim();
+        SettlementApproval approval = SettlementApproval.builder()
+                .settlementRunId(run.getSettlementRunId())
+                .approvalPolicyId(matchedPolicy.getApprovalPolicyId())
+                .stepNo(matchedPolicy.getStepNo())
+                .runVersion(run.getRunVersion())
+                .decision(ApprovalDecision.REJECTED)
+                .decidedBy(caller)
+                .decidedAt(OffsetDateTime.now(clock))
+                .comment(reason)
+                .build();
+        settlementApprovalRepository.saveAndFlush(approval);
+
+        run.setStatus(SettlementRunStatus.REJECTED);
+        run.setNotes(reason);
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+
+        log.info("[SettlementRunService.rejectRun] Run {} rejected: {}", run.getRunNo(), reason);
+        systemLogService.log(SERVICE, "rejectRun", "INFO",
+                "Settlement run " + run.getRunNo() + " rejected by " + caller + ": " + reason);
+        return detailOf(run);
+    }
+
+    // Lists approval history records for a run. Source: UNI-68; Spec §1.5 B26.
+    @Override
+    @Transactional(readOnly = true)
+    public List<SettlementApprovalResponse> listApprovals(UUID settlementRunId) {
+        log.info("[SettlementRunService.listApprovals] Reading approval history for run {}", settlementRunId);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        List<SettlementApproval> approvals = settlementApprovalRepository
+                .findBySettlementRunIdOrderByRunVersionDescStepNoAscDecidedAtAsc(run.getSettlementRunId());
+        return approvals.stream()
+                .map(settlementRunMapper::toApproval)
+                .toList();
+    }
+
+    // Recalculates current input data hash for comparison with run.inputDataHash (UP-CLR-21, 26).
+    private String recomputeInputDataHash(SettlementRun run) {
+        List<PassAllocationWindow> windows = passAllocation.windowsForRun(run.getSettlementRunId(), run.getPeriodStart(), run.getPeriodEnd());
+        List<SingleRideFare> fares = rideQuery.singleRideFares(run.getPeriodStart(), run.getPeriodEnd());
+        List<SettlementParty> parties = organizationRepository.findByIsSettlementPartyTrueOrderByOrganizationCode().stream()
+                .map(organization -> new SettlementParty(organization.getOrganizationId(), organization.getOrganizationCode()))
+                .toList();
+        SettlementCalculation calculation = SettlementCalculator.calculate(windows, fares, parties);
+        return SettlementCalculator.inputDataHash(calculation.acceptedAllocationIds(), calculation.rideIds());
     }
 }

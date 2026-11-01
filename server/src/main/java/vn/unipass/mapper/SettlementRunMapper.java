@@ -3,10 +3,12 @@ package vn.unipass.mapper;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementLineResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.OperatorStatement;
+import vn.unipass.entity.SettlementApproval;
 import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
 
@@ -26,4 +28,7 @@ public interface SettlementRunMapper {
 
     // One line of a run version (08 §4.9, UNI-66 Q11 (b)).
     SettlementLineResponse toLine(SettlementLine line);
+
+    // One approval log record of a run (08 §4.12, UNI-68).
+    SettlementApprovalResponse toApproval(SettlementApproval approval);
 }
