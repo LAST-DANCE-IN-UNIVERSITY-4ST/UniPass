@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -13,9 +14,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import vn.unipass.constant.ResponseMessage;
+import vn.unipass.dto.request.clearing.ApproveSettlementRunRequest;
 import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
+import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
 import vn.unipass.service.SettlementRunService;
@@ -98,7 +103,7 @@ public class SettlementRunController {
     })
     @PreAuthorize("hasAuthority('SETTLEMENT:READ')")
     @GetMapping("/{settlementRunId}/statements")
-    public ApiResponse<java.util.List<vn.unipass.dto.response.clearing.OperatorStatementResponse>> listStatements(
+    public ApiResponse<List<OperatorStatementResponse>> listStatements(
             @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
             @Parameter(description = "Run version (defaults to current version).") @RequestParam(required = false) Short version) {
         return ApiResponse.success(ResponseMessage.STATEMENT_LIST_SUCCESS, settlementRunService.listStatements(settlementRunId, version));
@@ -127,5 +132,78 @@ public class SettlementRunController {
             @Parameter(description = "Page number, from 0.") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size, 1 to 100.") @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(ResponseMessage.SETTLEMENT_LIST_SUCCESS, settlementRunService.listRuns(page, size));
+    }
+
+    @Operation(summary = "Submit settlement run for approval",
+            description = "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Run must be in CALCULATED "
+                    + "status with all current version statements in CONFIRMED status. Input data hash is verified. Transitions run to "
+                    + "PENDING_APPROVAL. Source: srs-08 UP-CLR-14, 26; docs/database/08-revenue-clearing.md §4.8.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The run submitted for approval."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The run is not CALCULATED (SETTLEMENT_RUN_NOT_CALCULATED), has unconfirmed statements (SETTLEMENT_STATEMENTS_NOT_CONFIRMED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @PostMapping("/{settlementRunId}/submit")
+    public ApiResponse<SettlementRunDetailResponse> submitRun(
+            @Parameter(description = "Run to submit for approval.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_SUBMITTED_SUCCESS, settlementRunService.submitRun(settlementRunId));
+    }
+
+    @Operation(summary = "Approve a settlement run",
+            description = "Needs the SETTLEMENT:APPROVE permission. Maker cannot approve. Run must be in PENDING_APPROVAL (step 1) or "
+                    + "LEVEL_1_APPROVED (step 2). Approver must match required role and organization type in tblApprovalPolicy. Recomputed "
+                    + "input hash is verified; if mismatched, run is automatically REJECTED. When all policies for a step are satisfied, "
+                    + "run transitions to LEVEL_1_APPROVED or APPROVED. When APPROVED, statements transition to FINAL. "
+                    + "Source: srs-08 UP-CLR-06, 07, 15, 16, 26, 27, 28; docs/database/08-revenue-clearing.md §4.12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The run approved at this step."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), policy already approved (POLICY_ALREADY_APPROVED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The maker cannot approve their own run (MAKER_CANNOT_APPROVE).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:APPROVE', 'SETTLEMENT:RUN')")
+    @PostMapping("/{settlementRunId}/approve")
+    public ApiResponse<SettlementRunDetailResponse> approveRun(
+            @Parameter(description = "Run to approve.") @PathVariable UUID settlementRunId,
+            @Valid @RequestBody(required = false) ApproveSettlementRunRequest request) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_APPROVED_SUCCESS, settlementRunService.approveRun(settlementRunId, request));
+    }
+
+    @Operation(summary = "Reject a settlement run",
+            description = "Needs the SETTLEMENT:APPROVE permission. Maker cannot reject. Run must be in PENDING_APPROVAL or LEVEL_1_APPROVED. "
+                    + "Requires mandatory rejection reason (up to 500 characters). Approver must match required role and organization type in "
+                    + "tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. Transitions run to "
+                    + "REJECTED. Recalculation is required before re-submitting. Source: srs-08 UP-CLR-22, 26; docs/database/08-revenue-clearing.md §4.12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The rejected run."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The rejection reason is missing or longer than 500 characters (APPROVAL_REJECT_REASON_REQUIRED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The maker cannot reject their own run (MAKER_CANNOT_APPROVE).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:APPROVE', 'SETTLEMENT:RUN')")
+    @PostMapping("/{settlementRunId}/reject")
+    public ApiResponse<SettlementRunDetailResponse> rejectRun(
+            @Parameter(description = "Run to reject.") @PathVariable UUID settlementRunId,
+            @Valid @RequestBody RejectSettlementRunRequest request) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_REJECTED_SUCCESS, settlementRunService.rejectRun(settlementRunId, request));
+    }
+
+    @Operation(summary = "List approval history of a settlement run",
+            description = "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE permission. Lists approval and rejection records for the run, "
+                    + "latest version first. Source: docs/database/08-revenue-clearing.md §4.12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "List of approval records for the run."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:RUN', 'SETTLEMENT:APPROVE')")
+    @GetMapping("/{settlementRunId}/approvals")
+    public ApiResponse<List<SettlementApprovalResponse>> listApprovals(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_APPROVAL_LIST_SUCCESS, settlementRunService.listApprovals(settlementRunId));
     }
 }

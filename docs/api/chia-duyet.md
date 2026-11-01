@@ -662,6 +662,10 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 | POST | `/api/v1/settlement-runs/{settlementRunId}/calculations` | Calculate a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/recalculations` | Recalculate a settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}/statements` | List statements of a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/submit` | Submit settlement run for approval |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/approve` | Approve a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/reject` | Reject a settlement run |
+| GET | `/api/v1/settlement-runs/{settlementRunId}/approvals` | List approval history of a settlement run |
 
 ### GET `/api/v1/settlement-runs`
 
@@ -1066,3 +1070,126 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/submit`
+
+**Submit settlement run for approval**
+
+Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Run must be in CALCULATED status with all current version statements in CONFIRMED status. Input data hash is verified. Transitions run to PENDING_APPROVAL. Source: srs-08 UP-CLR-14, 26; docs/database/08-revenue-clearing.md §4.8.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to submit for approval |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The run submitted for approval. |
+| 403 | The caller is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not CALCULATED (SETTLEMENT_RUN_NOT_CALCULATED), has unconfirmed statements (SETTLEMENT_STATEMENTS_NOT_CONFIRMED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/approve`
+
+**Approve a settlement run**
+
+Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN permission. Maker cannot approve. Run must be in PENDING_APPROVAL (step 1) or LEVEL_1_APPROVED (step 2). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. When all policies for a step are satisfied, run transitions to LEVEL_1_APPROVED or APPROVED. When APPROVED, statements transition to FINAL. Source: srs-08 UP-CLR-06, 07, 15, 16, 26, 27, 28; docs/database/08-revenue-clearing.md §4.12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to approve |
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `comment` | string |  | Optional approval comment, up to 500 characters |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The run approved at this step. |
+| 403 | The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), policy already approved (POLICY_ALREADY_APPROVED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
+| 422 | The maker cannot approve their own run (MAKER_CANNOT_APPROVE). |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/reject`
+
+**Reject a settlement run**
+
+Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN permission. Maker cannot reject. Run must be in PENDING_APPROVAL or LEVEL_1_APPROVED. Requires mandatory rejection reason (up to 500 characters). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. Transitions run to REJECTED. Recalculation is required before re-submitting. Source: srs-08 UP-CLR-22, 26; docs/database/08-revenue-clearing.md §4.12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to reject |
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `comment` | string | yes | Mandatory rejection reason, up to 500 characters |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The rejected run. |
+| 400 | The rejection reason is missing or longer than 500 characters (APPROVAL_REJECT_REASON_REQUIRED). |
+| 403 | The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
+| 422 | The maker cannot reject their own run (MAKER_CANNOT_APPROVE). |
+
+### GET `/api/v1/settlement-runs/{settlementRunId}/approvals`
+
+**List approval history of a settlement run**
+
+Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE permission. Lists approval and rejection records for the run, latest version first. Source: docs/database/08-revenue-clearing.md §4.12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | List of approval records for the run. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementApprovalResponse[] |  |  |
+| `data[].settlementApprovalId` | integer int64 |  | ID của bản ghi duyệt |
+| `data[].settlementRunId` | string uuid |  | ID của kỳ quyết toán |
+| `data[].approvalPolicyId` | integer int16 |  | ID chính sách phê duyệt thỏa mãn |
+| `data[].stepNo` | integer int16 |  | Cấp phê duyệt (1 hoặc 2) |
+| `data[].runVersion` | integer int16 |  | Phiên bản kỳ được duyệt |
+| `data[].decision` | enum (APPROVED, REJECTED) |  | Quyết định duyệt |
+| `data[].decidedBy` | string uuid |  | Định danh cán bộ ra quyết định |
+| `data[].decidedAt` | string date-time |  | Thời điểm quyết định |
+| `data[].comment` | string |  | Ý kiến hoặc lý do từ chối |
+| `message` | string |  |  |
+

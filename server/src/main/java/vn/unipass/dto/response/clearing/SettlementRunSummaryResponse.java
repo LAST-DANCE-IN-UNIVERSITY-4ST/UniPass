@@ -70,5 +70,8 @@ public class SettlementRunSummaryResponse {
     @Schema(description = "When the run was calculated; empty while DRAFT.")
     OffsetDateTime calculatedAt;
 
+    @Schema(description = "Notes or latest rejection reason.")
+    String notes;
+
     OffsetDateTime createdAt;
 }
