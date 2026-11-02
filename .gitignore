@@ -7,6 +7,9 @@ docs/agent-runs/
 **/target/
 !.mvn/wrapper/maven-wrapper.jar
 
+# Local photo storage of PhysicalCardRequestService (UNI-32 Q1), written by tests/dev runs; PHYSICAL_CARD_UPLOAD_DIR default.
+server/uploads/
+
 .idea
 *.iws
 *.iml

@@ -58,7 +58,9 @@ public class SecurityConfig {
             "/auth/reset-password",
             "/auth/csrf",
             "/fares/**",
-            "/transit/**"
+            "/transit/**",
+            "/physical-card-requests",
+            "/physical-card-requests/**"
     };
 
     static String[] PUBLIC_TOOLING = {

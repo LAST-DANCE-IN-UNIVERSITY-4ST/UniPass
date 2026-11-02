@@ -9,7 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.client.RestTemplate;
 
 @Configuration
-@EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class})
+@EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class, PhysicalCardProperties.class})
 public class AppConfig {
 
     @Bean

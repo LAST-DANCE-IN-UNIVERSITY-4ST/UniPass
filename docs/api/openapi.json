@@ -58,6 +58,10 @@
       "name": "FareMedium"
     },
     {
+      "description": "Thu (Collect): submit a request for a physical chip card. No app or login needed.",
+      "name": "PhysicalCardRequest"
+    },
+    {
       "description": "Monitor and interact",
       "externalDocs": {
         "description": "Spring Boot Actuator Web API Documentation",
@@ -1349,6 +1353,81 @@
         ]
       }
     },
+    "/api/v1/physical-card-requests": {
+      "post": {
+        "description": "Public, no login (srs-06 UP-SALE-06, 07): a passenger who does not use the app registers for a chip card. The \"data\" part carries the fields; photoFront, photoBack and portrait are the three uploaded photos. deliveryAddress is required when deliveryMethod is COURIER. Only writes the request at SUBMITTED; approval and production are out of this task's scope. Source: docs/database/06-ticket-sales.md §4.6.",
+        "operationId": "submit",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "$ref": "#/components/schemas/SubmitPhysicalCardRequestRequest"
+                  },
+                  "photoBack": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "photoFront": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "portrait": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "data",
+                  "photoBack",
+                  "photoFront",
+                  "portrait"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePhysicalCardRequestResponse"
+                }
+              }
+            },
+            "description": "The request, at SUBMITTED."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePhysicalCardRequestResponse"
+                }
+              }
+            },
+            "description": "A required field is missing, deliveryMethod is COURIER with no deliveryAddress (DELIVERY_ADDRESS_REQUIRED), or a photo part is not a real JPEG or PNG (INVALID_PHOTO_FORMAT)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Submit a physical card request",
+        "tags": [
+          "PhysicalCardRequest"
+        ]
+      }
+    },
     "/api/v1/ticket-orders": {
       "post": {
         "description": "Needs the TICKET:PURCHASE permission and an Idempotency-Key header of 1 to 70 characters. Fixes the price of every line at today's price and the caller's price class (PRIORITY for a rider with an approved priority entitlement, else STANDARD), and creates the order in AWAITING_PAYMENT. Send the same key again with the same lines to get the first order back; the same key with other lines is a conflict. 1 to 3 lines, one ticket each, each product at most once. Source: srs-06 UP-SALE-01, 02, 03, 05; docs/database/06-ticket-sales.md §4.2, §4.3, §6.",
@@ -1892,6 +1971,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/PayTicketOrderResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponsePhysicalCardRequestResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PhysicalCardRequestResponse"
           },
           "message": {
             "type": "string"
@@ -2547,6 +2641,48 @@
           }
         }
       },
+      "PhysicalCardRequestResponse": {
+        "type": "object",
+        "properties": {
+          "deliveryMethod": {
+            "type": "string",
+            "description": "How the card will reach the applicant.",
+            "enum": [
+              "COURIER",
+              "PICKUP_KIM_MA"
+            ]
+          },
+          "physicalCardRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the stored request."
+          },
+          "requestNo": {
+            "type": "string",
+            "description": "Human-readable document number.",
+            "example": "PCR-202611-000001"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status right after submission.",
+            "enum": [
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED",
+              "PRODUCING",
+              "SHIPPED",
+              "READY_PICKUP",
+              "ACTIVATED"
+            ],
+            "example": "SUBMITTED"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the request was submitted."
+          }
+        }
+      },
       "QrCodeResponse": {
         "type": "object",
         "properties": {
@@ -2602,6 +2738,53 @@
           "code",
           "email",
           "newPassword"
+        ]
+      },
+      "SubmitPhysicalCardRequestRequest": {
+        "type": "object",
+        "properties": {
+          "deliveryAddress": {
+            "type": "string",
+            "description": "Required when deliveryMethod is COURIER; not needed for PICKUP_KIM_MA."
+          },
+          "deliveryMethod": {
+            "type": "string",
+            "description": "How the card reaches the applicant.",
+            "enum": [
+              "COURIER",
+              "PICKUP_KIM_MA"
+            ]
+          },
+          "idNumber": {
+            "type": "string",
+            "description": "CCCD number. Hashed on arrival, never stored as-is.",
+            "minLength": 1
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Phone number of the applicant.",
+            "minLength": 1
+          },
+          "requestedClass": {
+            "type": "string",
+            "description": "Price class the applicant claims.",
+            "enum": [
+              "STANDARD",
+              "PRIORITY",
+              "FREE"
+            ]
+          },
+          "ticketOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A ticket order already placed through POST /ticket-orders, attached to this registration, if any."
+          }
+        },
+        "required": [
+          "deliveryMethod",
+          "idNumber",
+          "phoneNumber",
+          "requestedClass"
         ]
       },
       "TicketOrderLineRequest": {
