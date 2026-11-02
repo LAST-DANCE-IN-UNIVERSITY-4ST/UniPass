@@ -64,6 +64,8 @@ public enum ErrorCode {
     TICKET_PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm vé đang bán"),
     TICKET_PRICE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giá vé còn hiệu lực"),
     PRIORITY_PRICE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Không được hưởng giá ưu tiên: sản phẩm không áp dụng hoặc chưa xác nhận đối tượng"),
+    PASSENGER_TICKET_NOT_USABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Không có vé thời gian dùng được để kích hoạt"),
+    CONCURRENT_UPDATE_CONFLICT(HttpStatus.CONFLICT, "Vé đang được một lần quẹt khác xử lý, thử lại"),
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
