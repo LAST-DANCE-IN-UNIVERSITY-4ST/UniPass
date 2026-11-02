@@ -49,6 +49,7 @@ public enum ResponseMessage {
     // --- ĐƠN VÉ (TICKET ORDERS) ---
     CREATE_TICKET_ORDER_SUCCESS("Tạo đơn mua vé thành công"),
     PAY_TICKET_ORDER_SUCCESS("Thanh toán đơn mua vé và phát hành vé thành công"),
+    SUBMIT_PHYSICAL_CARD_REQUEST_SUCCESS("Nộp hồ sơ xin thẻ cứng thành công"),
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),
