@@ -1,7 +1,10 @@
 package vn.unipass.config;
 
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.client.ClientHttpRequestFactories;
+import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -9,7 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.client.RestTemplate;
 
 @Configuration
-@EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class, PhysicalCardProperties.class})
+@EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class, PhysicalCardProperties.class,
+        AiRecommendationProperties.class})
 public class AppConfig {
 
     @Bean
@@ -20,6 +24,16 @@ public class AppConfig {
     @Bean
     public RestTemplate restTemplate() {
         return new RestTemplate();
+    }
+
+    // Short, dedicated timeout so a stalled AI scorer never holds up the recommendation job (ADR-0003 "Sửa đổi 2026-11-02").
+    @Bean
+    public RestTemplate aiRecommendationRestTemplate(AiRecommendationProperties properties) {
+        Duration timeout = Duration.ofMillis(properties.timeoutMs());
+        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
+                .withConnectTimeout(timeout)
+                .withReadTimeout(timeout);
+        return new RestTemplate(ClientHttpRequestFactories.get(settings));
     }
 
     // One clock for OTP expiry, lock time and session age, so tests can fix the time (docs/agent/unit-test.md §4).

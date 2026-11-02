@@ -19,4 +19,9 @@ public class NotConnectedRideQuery implements RideQuery {
     public List<RouteUsage> ridesOfTicketInWindow(UUID passengerTicketId, LocalDate windowStart, LocalDate windowEnd) {
         throw new IllegalStateException(MESSAGE);
     }
+
+    @Override
+    public List<RouteUsage> ridesOfAccountInWindow(UUID transitAccountId, LocalDate observationStart, LocalDate observationEnd) {
+        throw new IllegalStateException(MESSAGE);
+    }
 }

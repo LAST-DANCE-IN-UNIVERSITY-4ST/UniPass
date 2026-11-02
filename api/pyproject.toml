@@ -1,0 +1,26 @@
+[project]
+name = "unipass-ai-recommendation"
+version = "1.0.0"
+description = "FastAPI exception to ADR-0003 (2026-11-02): trains and serves the ticket-recommendation acceptance-probability model. Never reads or writes money."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "pydantic==2.10.4",
+    "scikit-learn==1.6.0",
+    "numpy==2.2.1",
+    "joblib==1.4.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.4",
+    "httpx==0.28.1",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*", "application*", "domain*"]

@@ -21,10 +21,11 @@ Thẻ ảo là mã QR trên trang điện thoại, đổi mỗi 30 giây. Không
 |---|---|---|
 | Cơ sở dữ liệu | PostgreSQL | Tiền là số nguyên VND. Cự ly là mét |
 | API | Spring Boot 3.4, Java 21 | Bán vé, quẹt, chia DTi. Gói gốc `vn.unipass`. Build bằng Maven Wrapper |
+| AI gợi ý vé | FastAPI, Python (ngoại lệ 02/11/2026, UNI-37, ADR-0003) | Huấn luyện và phục vụ model xác suất chấp nhận gợi ý. Không tính, không ghi tiền |
 | Màn hình | Next.js | Hiện đúng số API trả. Không tự tính giá |
-| Chạy demo | Docker Compose | Một Postgres, một API, một web |
+| Chạy demo | Docker Compose | Một Postgres, một API Spring Boot, một API AI (FastAPI), một web |
 
-Không dựng FastAPI. Công thức giá và DTi chỉ nằm trong Spring Boot. Viết thêm một bản Python sẽ lệch số.
+Không dựng FastAPI cho công thức giá và DTi — công thức chỉ nằm trong Spring Boot, viết thêm một bản Python sẽ lệch số. Ngoại lệ duy nhất, thêm 02/11/2026 (UNI-37, ADR-0003 phần "Sửa đổi"): một service FastAPI riêng (`api/`) chỉ huấn luyện và phục vụ model xác suất chấp nhận gợi ý vé — không tính, không đọc lại, không ghi tiền.
 
 Tiền trong Java là `long`. Số thực bị từ chối, không làm tròn hộ.
 
@@ -99,4 +100,4 @@ Không cần đầu đọc NFC, không cần cửa hàng ứng dụng, không c�
 
 ## 6. Không làm trong đợt này
 
-Ứng dụng cài trên điện thoại, FastAPI, nhiều service, Kubernetes, vé lượt, vé chỉ buýt, vé chỉ metro, vé dài hạn, vé tập thể, thẻ chip NFC.
+Ứng dụng cài trên điện thoại, FastAPI nhiều service cho nghiệp vụ chính (trừ ngoại lệ hẹp ở §2: một FastAPI chỉ train/serve model gợi ý vé, UNI-37, ADR-0003 "Sửa đổi 2026-11-02"), Kubernetes, vé lượt, vé chỉ buýt, vé chỉ metro, vé dài hạn, vé tập thể, thẻ chip NFC.
