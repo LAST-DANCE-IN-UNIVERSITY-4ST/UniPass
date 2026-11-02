@@ -18,6 +18,7 @@ import vn.unipass.enums.MediumType;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.FareMediumMapper;
 import vn.unipass.repository.FareMediumRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.TransitAccountRepository;
@@ -40,6 +41,7 @@ public class PassengerFareMediumServiceImpl implements PassengerFareMediumServic
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
+    FareMediumMapper fareMediumMapper;
 
     // The "Thẻ của tôi" list. Source: docs/specs/tuan-anh/00-module-thu.md mục 6; UNI-28 Q2, D2.
     @Override
@@ -52,7 +54,7 @@ public class PassengerFareMediumServiceImpl implements PassengerFareMediumServic
                 .flatMap(passengerId -> transitAccountRepository
                         .findFirstByPassengerIdAndStatusNotOrderByOpenedAtDesc(passengerId, TransitAccountStatus.CLOSED))
                 .map(account -> fareMediumRepository.findByTransitAccountIdOrderByIssuedAtDesc(account.getTransitAccountId()).stream()
-                        .map(this::toResponse).toList())
+                        .map(fareMediumMapper::toResponse).toList())
                 .orElse(List.of());
     }
 
@@ -112,15 +114,4 @@ public class PassengerFareMediumServiceImpl implements PassengerFareMediumServic
         }
     }
 
-    private FareMediumResponse toResponse(FareMedium medium) {
-        return FareMediumResponse.builder()
-                .fareMediumId(medium.getFareMediumId())
-                .transitAccountId(medium.getTransitAccountId())
-                .mediumType(medium.getMediumType())
-                .status(medium.getStatus())
-                .tokenLast4(medium.getTokenLast4())
-                .issuedAt(medium.getIssuedAt())
-                .blockedAt(medium.getBlockedAt())
-                .build();
-    }
 }
