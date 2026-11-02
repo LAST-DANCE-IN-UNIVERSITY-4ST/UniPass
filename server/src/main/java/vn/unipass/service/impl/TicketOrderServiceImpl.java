@@ -23,10 +23,7 @@ import vn.unipass.domain.ledger.LedgerSource;
 import vn.unipass.dto.request.ticket.CreateTicketOrderRequest;
 import vn.unipass.dto.request.ticket.PayTicketOrderRequest;
 import vn.unipass.dto.request.ticket.TicketOrderLineRequest;
-import vn.unipass.dto.response.ticket.PassengerTicketResponse;
 import vn.unipass.dto.response.ticket.PayTicketOrderResponse;
-import vn.unipass.dto.response.ticket.PaymentResponse;
-import vn.unipass.dto.response.ticket.TicketOrderLineResponse;
 import vn.unipass.dto.response.ticket.TicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
 import vn.unipass.entity.PassengerTicket;
@@ -49,6 +46,7 @@ import vn.unipass.enums.TicketOrderStatus;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.TicketOrderMapper;
 import vn.unipass.repository.PassengerTicketRepository;
 import vn.unipass.repository.PaymentRepository;
 import vn.unipass.repository.TicketNumberJdbcRepository;
@@ -92,6 +90,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
+    TicketOrderMapper ticketOrderMapper;
     Clock clock;
 
     /** A requested line after its price has been fixed. */
@@ -205,7 +204,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         log.info("[TicketOrderService.createOrder] order {} placed, total {} VND, {} line(s)", order.getOrderNo(), total, lines.size());
         systemLogService.log("TicketOrderService", "createOrder", "INFO",
                 "Order " + order.getOrderNo() + " placed for account " + account.getTransitAccountId() + ", total " + total + " VND");
-        return toOrderResponse(order, lines, productCodes(lines));
+        return ticketOrderMapper.toOrderResponse(order, lines, productCodes(lines));
     }
 
     // The sellable product and its price for the rider today. Only an active TIME_PASS that needs no route is sold (UNI-30 D8).
@@ -281,15 +280,9 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                         + entry.ledgerEntryId());
         Map<Integer, String> codes = products.values().stream().collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
         return PayTicketOrderResponse.builder()
-                .order(toOrderResponse(order, lines, codes))
-                .payment(PaymentResponse.builder()
-                        .paymentId(payment.getPaymentId())
-                        .method(payment.getMethod())
-                        .status(payment.getStatus())
-                        .amountVnd(payment.getAmountVnd())
-                        .paidAt(payment.getPaidAt())
-                        .build())
-                .tickets(tickets.stream().map(ticket -> toTicketResponse(ticket, codes)).toList())
+                .order(ticketOrderMapper.toOrderResponse(order, lines, codes))
+                .payment(ticketOrderMapper.toPaymentResponse(payment))
+                .tickets(tickets.stream().map(ticket -> ticketOrderMapper.toTicketResponse(ticket, codes)).toList())
                 .build();
     }
 
@@ -326,42 +319,4 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                 .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
     }
 
-    // Maps an order and its lines to the response.
-    private TicketOrderResponse toOrderResponse(TicketOrder order, List<TicketOrderLine> lines, Map<Integer, String> codes) {
-        return TicketOrderResponse.builder()
-                .ticketOrderId(order.getTicketOrderId())
-                .orderNo(order.getOrderNo())
-                .status(order.getStatus())
-                .channel(order.getChannel())
-                .currencyCode(order.getCurrencyCode())
-                .subtotalVnd(order.getSubtotalVnd())
-                .discountVnd(order.getDiscountVnd())
-                .totalAmountVnd(order.getTotalAmountVnd())
-                .paidAmountVnd(order.getPaidAmountVnd())
-                .placedAt(order.getPlacedAt())
-                .paidAt(order.getPaidAt())
-                .issuedAt(order.getIssuedAt())
-                .lines(lines.stream().map(line -> TicketOrderLineResponse.builder()
-                        .lineNo(line.getLineNo().intValue())
-                        .productCode(codes.get(line.getTicketProductId()))
-                        .riderClass(line.getRiderClassApplied())
-                        .quantity(line.getQuantity().intValue())
-                        .unitPriceVnd(line.getUnitPriceVnd())
-                        .lineAmountVnd(line.getLineAmountVnd())
-                        .build()).toList())
-                .build();
-    }
-
-    // Maps an issued ticket to the response.
-    private PassengerTicketResponse toTicketResponse(PassengerTicket ticket, Map<Integer, String> codes) {
-        return PassengerTicketResponse.builder()
-                .passengerTicketId(ticket.getPassengerTicketId())
-                .ticketNo(ticket.getTicketNo())
-                .productCode(codes.get(ticket.getTicketProductId()))
-                .status(ticket.getStatus())
-                .riderClass(ticket.getRiderClassApplied())
-                .pricePaidVnd(ticket.getPricePaidVnd())
-                .purchasedAt(ticket.getPurchasedAt())
-                .build();
-    }
 }

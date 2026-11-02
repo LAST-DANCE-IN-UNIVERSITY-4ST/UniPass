@@ -10,7 +10,7 @@ Apply this inside the files `PLAN.md` names. Do not refactor neighboring code in
 
 ## Architecture
 
-Layered, in package `vn.unipass`: `controller` -> `service` / `service.impl` -> `repository` -> `entity`. Data transfer uses `dto.request` and `dto.response`, mapped by MapStruct in `mapper/`. Package tree and stack: `.cursor/rules/unipass-spring-boot.mdc`.
+Layered, in package `vn.unipass`: `controller` -> `service` / `service.impl` -> `repository` -> `entity`. Data transfer uses `dto.request` and `dto.response`, mapped by MapStruct in `mapper/` — mandatory for every entity-to-DTO conversion, no hand-written `toResponse`/`toXxxResponse` or an entity-copying `.builder()` in a service. Package tree, the layer table, and multi-source mapping: `.cursor/rules/unipass-spring-boot.mdc`.
 
 ## One comment per function
 

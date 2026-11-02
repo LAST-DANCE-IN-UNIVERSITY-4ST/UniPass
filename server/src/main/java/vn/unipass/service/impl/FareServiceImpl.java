@@ -18,6 +18,7 @@ import vn.unipass.enums.PaymentClass;
 import vn.unipass.enums.TransportMode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.FareMapper;
 import vn.unipass.repository.FareRuleRepository;
 import vn.unipass.service.FareService;
 import vn.unipass.service.SystemLogService;
@@ -35,6 +36,7 @@ public class FareServiceImpl implements FareService {
 
     FareRuleRepository fareRuleRepository;
     SystemLogService systemLogService;
+    FareMapper fareMapper;
     Clock clock;
 
     /** Quotes a single-ride fare from the ACTIVE rule on the day. Source: srs-04 UP-FARE-01..04, 03-giao-dien-module.md FareQuote. */
@@ -99,12 +101,7 @@ public class FareServiceImpl implements FareService {
         }
 
         log.info("[FareService.getFareWeightRate] base={}, perKm={}", electronic.getBaseFareVnd(), electronic.getPerKmVnd());
-        return FareWeightRateResponse.builder()
-                .transportMode(transportMode)
-                .onDate(day)
-                .baseFareVnd(electronic.getBaseFareVnd())
-                .perKmVnd(electronic.getPerKmVnd())
-                .build();
+        return fareMapper.toWeightRateResponse(electronic, transportMode, day);
     }
 
     // The day a request means: the given day, else today in Vietnam time. Source: UNI-24 Q1 (a), D5.
@@ -125,17 +122,7 @@ public class FareServiceImpl implements FareService {
     private FareQuoteResponse quote(FareRule rule, TransportMode transportMode, int distanceMetres, LocalDate onDate) {
         long fareVnd = FareCalculator.fareVnd(rule.getBaseFareVnd(), rule.getPerKmVnd(), distanceMetres,
                 rule.getRoundingMode(), rule.getRoundingUnitVnd());
-        return FareQuoteResponse.builder()
-                .transportMode(transportMode)
-                .paymentClass(rule.getPaymentClass())
-                .distanceMetres(distanceMetres)
-                .fareVnd(fareVnd)
-                .fareRuleCode(rule.getFareRuleCode())
-                .fareRuleId(rule.getFareRuleId())
-                .baseFareVnd(rule.getBaseFareVnd())
-                .perKmVnd(rule.getPerKmVnd())
-                .onDate(onDate)
-                .formulaDescription(String.format(Locale.ROOT, "%,d + %,dđ/km", rule.getBaseFareVnd(), rule.getPerKmVnd()))
-                .build();
+        String formulaDescription = String.format(Locale.ROOT, "%,d + %,dđ/km", rule.getBaseFareVnd(), rule.getPerKmVnd());
+        return fareMapper.toQuoteResponse(rule, transportMode, distanceMetres, fareVnd, onDate, formulaDescription);
     }
 }
