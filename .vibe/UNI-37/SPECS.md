@@ -1,0 +1,59 @@
+# SPECS: UNI-37 — Gợi ý gói vé rẻ hơn
+
+Nguồn: `docs/database/10-ai.md` §1, §4.2; `docs/specs/tuan-anh/srs-10a-goi-y-ve.md`; `docs/specs/architecture/03-giao-dien-module.md`; `docs/database/07-afc-events-rides.md` §4; `docs/database/00-danh-gia-va-pham-vi.md`; `V12__ai_idempotency.sql`; `V18__fare_catalog_seed.sql`; `docs/specs/architecture/adr/0003-mot-backend.md` (phần "Sửa đổi 2026-11-02"); `docs/specs/architecture/02-cong-nghe-va-demo.md §2`. Kiến thức nền (không phải nguồn chốt yêu cầu): `docs/specs/tuan-anh/uni-37-kien-thuc-goi-y-ve.md`.
+
+## 1. Việc cần làm
+
+Sinh gợi ý đổi sang gói vé rẻ hơn cho một tài khoản, dựa trên lịch sử chuyến thật trong một cửa sổ quan sát, và ghi vào `tblTicketRecommendation` (UP-AI-01). Không ghi gì khi không có gói nào rẻ hơn (UP-AI-02). Không đổi số dư, sổ cái, giá, vé hay kỳ bù trừ (UP-AI-04). Không thêm khóa ngoại từ bảng tiền sang bảng này — đã đúng ở migration hiện có (UP-AI-05).
+
+**Mở rộng 02/11/2026 (quyết định của người dùng, ADR-0003 phần "Sửa đổi"):** việc chọn gói rẻ nhất vẫn là rule tất định ở Spring Boot (không đổi mục trên), nhưng quyết định "có hiển thị gợi ý này hay không" còn qua một bước lọc bằng model học máy thật — một FastAPI service mới (`api/`) huấn luyện **logistic regression** dự đoán xác suất khách bấm nhận, từ dữ liệu demo tự sinh (chưa có dữ liệu `ACCEPTED`/`DISMISSED` thật vì hệ thống chưa có người dùng thật). Model không tính, không đọc, không ghi bất kỳ số tiền nào — chỉ nhận `EstimatedSavingVnd` và vài số đã tính xong để trả về một xác suất.
+
+## 2. Hành vi (mỗi câu trích một nguồn)
+
+1. Dữ liệu chuyến đọc qua `RideQuery` (giao diện của Bảo), không đọc trực tiếp `tblRide`/`tblTapEvent` — [03-giao-dien-module.md §3](../../specs/architecture/03-giao-dien-module.md): "Bên dùng chỉ gọi interface đó, không gọi repository hay entity của bên cung cấp".
+2. Chi phí "nếu chỉ mua vé lượt" (Baseline) không lấy `tblRide.FareAmountVnd`, vì cột này bằng 0 với vé thời gian — [07-afc-events-rides.md:158]: "Cước cuối (0 nếu TIME_PASS/FREE/miễn Vành đai 1)". Phải giả lập lại bằng `FareQuote` — [10-ai.md §4.2]: "giả lập chi phí từng tblTicketProduct" (áp dụng cùng cách cho vé lượt giả định).
+3. Giá từng gói (candidate) tra qua `TicketPriceService.getTimePassPrice` theo đúng `RiderClass` của khách tại ngày tính — không tính lại giá ở nơi khác, đúng chữ "bằng FareQuote và bảng giá (không tính lại ở chỗ khác)" của đề bài T15, và đúng `03-giao-dien-module.md §3`: "Công thức chỉ nằm ở bên cung cấp."
+4. Ba sản phẩm đang bán, tất cả đều đa phương thức — [00-danh-gia-va-pham-vi.md]: "Sản phẩm vé của bài toán chỉ là vé ngày, vé tuần và vé tháng đa phương thức liên thông... không giới hạn số tuyến." Mã: `MULTI_DAY`, `MULTI_WEEK`, `MULTI_MONTH` — [V18__fare_catalog_seed.sql:99-103].
+5. Gợi ý chỉ sinh khi có gói rẻ hơn Baseline — [srs-10a-goi-y-ve.md UP-AI-02]: "chỉ ra gói rẻ hơn nếu có." `EstimatedSavingVnd = Baseline − giá gói được chọn`, không âm — [10-ai.md §4.2 cột `EstimatedSavingVnd`]: "Baseline − price(recommended), floor 0".
+5a. **Quyết định kỹ thuật (không phải câu hỏi nghiệp vụ mới):** ba gói có `ValidityDays` khác nhau (1/7/30 — V18__fare_catalog_seed.sql). So giá một gói ngày với Baseline của cả cửa sổ 30 ngày là so sai đơn vị (luôn ra gói ngày rẻ nhất một cách giả, không phản ánh ai cũng cần 30 gói ngày để sống hết cửa sổ đó). Để so đúng "táo với táo", mỗi gói được nhân với số lần cần mua để phủ hết cửa sổ quan sát: `requiredCount = ceil(observationDays / validityDays)`, `scaledCostVnd = requiredCount × priceVnd`. `CandidateCosts` lưu giá **đã nhân** này. Với cửa sổ 30 ngày (Q2) và `MULTI_MONTH.ValidityDays=30`, gói tháng luôn có `requiredCount=1` — không đổi gì so với giá niêm yết của riêng gói tháng.
+6. Không UPDATE ví, sổ cái, giá, vé, kỳ bù trừ trong luồng này — [srs-10a-goi-y-ve.md UP-AI-04].
+7. Không có FK từ bảng tiền sang `tblTicketRecommendation` — đã đúng ở `V12__ai_idempotency.sql` (chỉ FK tới `tblTransitAccount`, `tblPassenger`, `tblTicketProduct`, `tblUserAccount`; `ModelId` không FK).
+8. `Status` khởi tạo là `ACTIVE` — [10-ai.md §4.2 bảng cột `Status`]: `ACTIVE, ACCEPTED, DISMISSED, EXPIRED`; T15 chỉ sinh gợi ý, không có luồng người dùng bấm nhận/bỏ trong phạm vi task này.
+9. Job gọi tay, không `@Scheduled` — theo đúng tiền lệ `PassAllocation.allocateDueWindows` (UNI-32 Q3(1)), cùng lý do: môi trường demo không có scheduler thật.
+10. `tblAiModelRegistry` vào P0 từ 02/11/2026 (UNI-37) — [00-danh-gia-va-pham-vi.md, dòng AI]: một dòng cho model này, không FK tiền. `ModelId` trên `tblTicketRecommendation` trỏ đúng dòng registry đó (không còn là hằng số không-FK).
+11. FastAPI (`api/`) chỉ huấn luyện/phục vụ xác suất chấp nhận, không tính tiền — [adr/0003-mot-backend.md, "Sửa đổi 2026-11-02"]: "FastAPI chỉ nhận đầu vào không phải tiền... và trả về một con số xác suất; không có đường nào từ FastAPI viết vào tblLedgerEntry, tblAccountBalance, tblTicketPrice, tblPassAllocation*, tblSettlement*."
+12. Spring Boot gọi FastAPI qua HTTP (ngoại lệ so với gọi trong process) — [adr/0003-mot-backend.md, "Sửa đổi 2026-11-02"].
+13. Huấn luyện chạy bằng một script chạy tay trong `api/`, sinh dữ liệu demo tự tạo (không phải dữ liệu người dùng thật) và ghi rõ điều này trong tài liệu/báo cáo — vì hệ thống demo chưa có một hàng `ACCEPTED`/`DISMISSED` thật nào để học (nguồn: không có bảng nào trong P0 ghi lịch sử chấp nhận thật tính đến 02/11/2026). "Retrain" nghĩa là chạy lại script đó, không phải một job tự động trong Spring Boot.
+14. Không kiểm consent `AI_PERSONALIZATION` trước khi sinh gợi ý — demo coi mọi tài khoản đã đồng ý (R1, `auto-review` vòng 1, 02/11/2026), vì `tblPassengerConsent` ngoài P0. Khác với 9 hành vi khác ở trên, đây không phải vì nguồn im lặng mà vì nguồn ([10-ai.md:92,257]) có yêu cầu thật nhưng bảng để kiểm không có trong phạm vi code — ghi lại tường minh để không ai hiểu nhầm là đã kiểm.
+
+## 3. Ngoài phạm vi (không code ở T15)
+
+- Endpoint hiển thị gợi ý cho hành khách, luồng `ACCEPTED`/`DISMISSED` — đề bài T15 chỉ nói "ghi `tblTicketRecommendation`", không có API đọc.
+- `tblPassengerConsent`, dự báo, what-if, hỏi đáp — không phải P0 ([00-danh-gia-va-pham-vi.md]).
+- Cảnh báo gian lận (`tblFraudAlert`) — thuộc T16 của Bảo (srs-10b), không phải T15.
+- Một pipeline MLOps thật (retrain tự động theo lịch, theo dõi model drift, A/B test) — ngoài khả năng của một demo đồ án, không có nguồn nào yêu cầu.
+
+## 4. Câu hỏi
+
+| Mã | Câu hỏi | Ảnh hưởng | Đề xuất | Trả lời |
+|---|---|---|---|---|
+| Q1 | `RideQuery` hiện chỉ có `ridesOfTicketInWindow(passengerTicketId, ...)` (UNI-32), đọc theo **một vé**. T15 cần đọc chuyến theo **tài khoản** qua nhiều vé/kỳ. Thêm chữ ký nào? | `RideQuery`, `NotConnectedRideQuery`, `FakeRideQuery` | Thêm `List<RouteUsage> ridesOfAccountInWindow(UUID transitAccountId, LocalDate observationStart, LocalDate observationEnd)` — cùng kiểu trả về `RouteUsage` (đã có), cùng mẫu "chưa nối" như `ridesOfTicketInWindow` | Theo đề xuất (02/11/2026) |
+| Q2 | Cửa sổ quan sát (`ObservationStart`/`ObservationEnd`) dài bao nhiêu ngày? `10-ai.md` chỉ ghi ví dụ "30–60 ngày", chưa chốt | `PassAllocationService`-kiểu job mới, `tblTicketRecommendation.ObservationStart/End` | 30 ngày tính đến `asOf` (khớp `ValidityDays` của `MULTI_MONTH`, đúng cỡ ví dụ nhỏ nhất của `10-ai.md`) | Theo đề xuất (02/11/2026): 30 ngày |
+| Q3 | `ValidUntil` của một gợi ý (hạn tự hết hiệu lực) — chưa có nguồn nào chốt số ngày | `tblTicketRecommendation.ValidUntil` | 7 ngày sau `GeneratedAt` (một tuần để khách quyết định, không khóa cứng trong code — nếu sai có thể đổi ở một hằng số) | Theo đề xuất (02/11/2026): 7 ngày |
+| Q4 | ~~Cột `ModelId` cần một giá trị cố định vì `tblAiModelRegistry` ngoài P0~~ — **thay đổi 02/11/2026**: người dùng yêu cầu một model thật, có huấn luyện và retrain được (Python), không chấp nhận hằng số không model. Đưa `tblAiModelRegistry` vào P0, có đúng một dòng registry, `ModelId` trỏ FK thật tới dòng đó | `tblTicketRecommendation.ModelId`, `tblAiModelRegistry`, `adr/0003-mot-backend.md` | Migration mới seed một dòng `tblAiModelRegistry` (`ModelCode='TICKET_ACCEPT_LOGREG'`, `Algorithm='LOGISTIC_REGRESSION'`, `ModelPurpose='RECOMMENDATION'`, `Status='ACTIVE'`, `ArtifactUri` trỏ tới tệp trọng số đã huấn luyện trong `api/`) | Theo đề xuất (02/11/2026): model thật, FastAPI riêng — xem Q7-Q9 |
+| Q7 | Lật ADR-0003 ("Không dựng FastAPI") để thêm service Python chỉ cho model gợi ý — có đồng ý không, phạm vi ngoại lệ là gì? | `adr/0003-mot-backend.md`, Docker Compose, kiến trúc tổng | Đồng ý, ngoại lệ hẹp: FastAPI chỉ train/serve xác suất chấp nhận, không bao giờ tính hay ghi tiền; công thức giá/DTi vẫn 100% Spring Boot | Đồng ý (02/11/2026), đã ghi vào `adr/0003-mot-backend.md` |
+| Q8 | Model Python dự đoán/học cái gì? | Thiết kế bài toán ML, cột `Explanation`/`CandidateCosts` | Xác suất khách sẽ bấm NHẬN một gợi ý (logistic regression), học trên dữ liệu demo tự sinh (số tiền tiết kiệm ước tính, số chuyến/tháng) — không có nhãn người dùng thật | Theo đề xuất (02/11/2026) |
+| Q9 | Thư viện Python nào cho việc huấn luyện (chưa có `api/` trong repo, đây là lần đầu)? | `api/pyproject.toml` | `scikit-learn` (logistic regression chuẩn ngành), `numpy`, `joblib` (lưu/nạp trọng số đã huấn luyện), `fastapi`, `uvicorn`, `pydantic` — liệt kê đủ trong `PLAN.md` trước khi dùng, đúng `unipass-fastapi`: "Do not add packages until PLAN.md lists them and step 2 is approved" | Quyết định kỹ thuật, không cần hỏi lại — liệt kê ở `PLAN.md` |
+| R1 (CRITICAL, `auto-review` vòng 1) | `10-ai.md:92,257` nói gợi ý AI chỉ sinh khi tài khoản có consent `AI_PERSONALIZATION` còn hiệu lực. `tblPassengerConsent` không phải P0 (không có bảng để kiểm) — `generateRecommendation` sinh cho mọi tài khoản, không có nhánh consent nào. Có đúng demo được phép bỏ hẳn điều kiện này không? | `TicketRecommendationServiceImpl.generateRecommendation` | Demo coi mọi tài khoản đã có consent `AI_PERSONALIZATION`, vì `tblPassengerConsent` ngoài P0 — không thêm nhánh kiểm nào trong code | Demo coi mọi tài khoản đã có consent (02/11/2026) |
+| Q5 | Vé đã dùng hết hạn/đã hủy trong cửa sổ có tính vào lịch sử không, hay chỉ vé `ACTIVE` lúc tính? | Bước lọc chuyến đưa vào Baseline | Tính mọi chuyến đã xảy ra trong cửa sổ bất kể vé đó sau này còn `ACTIVE` hay không — gợi ý dựa trên **hành vi đi lại thật**, không phụ thuộc trạng thái vé hiện tại (khớp "lịch sử chuyến của khách" của `srs-10a`) | Theo đề xuất (02/11/2026) |
+| Q6 | Giá gói tra theo `RiderClass` nào khi khách có cả hai hạng trong lịch sử (ví dụ vừa được `PRIORITY` giữa cửa sổ)? | `TicketPriceService.getTimePassPrice` tham số `requestedClass` | Dùng hạng còn hiệu lực tại thời điểm tính (`asOf`), qua `EntitlementService.hasValidPriorityEntitlement` (đã có, UNI-25) — không đoán hạng theo lịch sử | Theo đề xuất (02/11/2026) |
+
+Không có câu hỏi nào trong nhóm này đổi, xóa hay đổi tên bảng/cột đã có — không áp dụng "quy tắc đổi schema" (chỉ áp cho drop/rename/move). Q4/Q7 là **thêm** một bảng vào P0 (`tblAiModelRegistry`, trước đó "để trên giấy"), đã ghi lại ở `docs/database/00-danh-gia-va-pham-vi.md` (dòng AI + đếm bảng 46→47), `adr/0003-mot-backend.md` ("Sửa đổi 2026-11-02"), `02-cong-nghe-va-demo.md §2`, và sẽ ghi vào `DELIVERY.md` của UNI-37.
+
+## 5. Trace (điền ở bước 2–4)
+
+(chưa điền)
+
+## 6. Kết luận
+
+`KHỚP SPEC` — mọi hành vi ở §2 đều có dòng `TEST.md` và kết quả Đạt: T1-T8 (Spring Boot, `TicketRecommendationScenarioTest`, 8/8), U1-U4, U10 (`TicketRecommendationCalculatorTest` 4/4, `HttpRecommendationScoringClientTest` 1/1), U5-U9 (Python, `pytest`, 5/5). Cả bộ Spring Boot **587/587** (574 trước UNI-37 + 13 ca mới; `SchemaMigrationTest` cập nhật số migration 20→21, không phải lỗi logic). Số liệu train thật: `testAccuracy=0,775`, `testAucRoc=0,8467` (`V21`, `TEST.md`). `auto-review` vòng 1: 1 Blocker (F1) + 1 Major (F2) + 4 Minor (F3-F6) đã sửa; câu hỏi CRITICAL (R1, consent) đã có Trả lời.

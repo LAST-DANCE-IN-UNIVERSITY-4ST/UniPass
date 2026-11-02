@@ -90,7 +90,10 @@ public enum ErrorCode {
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),
     MAKER_CANNOT_APPROVE(HttpStatus.UNPROCESSABLE_ENTITY, "Người tạo đợt quyết toán không được tự phê duyệt"),
     INVALID_APPROVAL_LEVEL(HttpStatus.BAD_REQUEST, "Cấp độ duyệt không hợp lệ"),
-    SETTLEMENT_ALREADY_APPROVED(HttpStatus.CONFLICT, "Đợt quyết toán đã được phê duyệt");
+    SETTLEMENT_ALREADY_APPROVED(HttpStatus.CONFLICT, "Đợt quyết toán đã được phê duyệt"),
+
+    // --- AI ---
+    RECOMMENDATION_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy model gợi ý vé đang ACTIVE trong tblAiModelRegistry");
 
     private final int code;
     private final String message;

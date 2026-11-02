@@ -21,3 +21,4 @@ Mỗi dòng là một chức năng đã được viết vào ba chương. Cột 
 | Hồ sơ thẻ cứng, SalesQuery, chia DTi, chia theo tháng, job phân bổ | Tuấn Anh | UNI-32 | [chương 1](chuong-1-co-so/tuan-anh/uni-32-ho-so-the-phan-bo-dti.md) | [chương 2](chuong-2-phan-tich-thiet-ke/tuan-anh/uni-32-ho-so-the-phan-bo-dti.md) | [chương 3](chuong-3-cai-dat-kiem-thu/tuan-anh/uni-32-ho-so-the-phan-bo-dti.md) | Sẵn sàng dán |
 | Form chọn ngữ cảnh cổng | Bảo | UNI-71 | [chương 1](chuong-1-co-so/bao/uni-71-cong-chon-ngu-canh.md) | [chương 2](chuong-2-phan-tich-thiet-ke/bao/uni-71-cong-chon-ngu-canh.md) | [chương 3](chuong-3-cai-dat-kiem-thu/bao/uni-71-cong-chon-ngu-canh.md) | Sẵn sàng dán |
 
+| Gợi ý gói vé rẻ hơn (model xác suất chấp nhận, FastAPI) | Tuấn Anh | UNI-37 | [chương 1](chuong-1-co-so/tuan-anh/uni-37-goi-y-ve.md) | [chương 2](chuong-2-phan-tich-thiet-ke/tuan-anh/uni-37-goi-y-ve.md) | [chương 3](chuong-3-cai-dat-kiem-thu/tuan-anh/uni-37-goi-y-ve.md) | Sẵn sàng dán |

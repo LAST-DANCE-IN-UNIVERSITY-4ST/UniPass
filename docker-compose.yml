@@ -54,12 +54,16 @@ services:
       FARE_MEDIUM_QR_PUBLIC_KEY: ${FARE_MEDIUM_QR_PUBLIC_KEY}
       FARE_MEDIUM_TOKEN_PEPPER: ${FARE_MEDIUM_TOKEN_PEPPER}
       FARE_MEDIUM_QR_KEY_REF: ${FARE_MEDIUM_QR_KEY_REF}
+      AI_RECOMMENDATION_SERVICE_URL: http://ai:8000
+      AI_RECOMMENDATION_TIMEOUT_MS: ${AI_RECOMMENDATION_TIMEOUT_MS}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      ai:
         condition: service_started
     read_only: true
     tmpfs:
@@ -86,6 +90,15 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+
+  # ADR-0003 "Sửa đổi 2026-11-02" (UNI-37): the one FastAPI exception, scores ticket recommendations only.
+  # No Postgres connection — this service cannot reach any money table even if it tried (UP-AI-05).
+  ai:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: unipass-ai:local
+    stop_grace_period: 10s
 
 volumes:
   unipass_pg:
