@@ -380,5 +380,24 @@
     "copyright": "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
     "version": "Phiên bản 1.0.0",
     "backToTop": "Lên đầu trang"
+  },
+  "gate": {
+    "title": "Cổng soát vé",
+    "subtitle": "Chọn tuyến, điểm, chiều và thiết bị trước khi quẹt (quẹt sẽ có ở task sau).",
+    "route": "Tuyến",
+    "routePlaceholder": "Chọn tuyến",
+    "stop": "Điểm dừng / ga",
+    "stopPlaceholder": "Chọn điểm",
+    "direction": "Chiều",
+    "directionPlaceholder": "Chọn chiều",
+    "directionBoard": "Lên",
+    "directionAlight": "Xuống",
+    "device": "Thiết bị AFC",
+    "devicePlaceholder": "Chọn thiết bị",
+    "zone": "Vùng",
+    "summary": "Ngữ cảnh đã chọn",
+    "summaryEmpty": "Chưa chọn đủ tuyến, điểm, chiều và thiết bị.",
+    "loadError": "Không tải được danh mục mạng. Kiểm tra kết nối máy chủ.",
+    "loadingCatalog": "Đang tải danh mục mạng..."
   }
 }

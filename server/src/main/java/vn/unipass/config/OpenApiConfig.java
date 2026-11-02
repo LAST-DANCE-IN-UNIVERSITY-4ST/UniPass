@@ -51,11 +51,12 @@ public class OpenApiConfig {
                                 """))
                 .servers(List.of(new Server().url("/").description("Same origin as this page")))
                 .tags(List.of(
-                        new Tag().name("Auth").description("Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user"),
-                        new Tag().name("Fare").description("Thu (Collect): fare quote from mode and distance"),
-                        new Tag().name("Wallet").description("Thu (Collect): balance and top-up"),
-                        new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card"),
-                        new Tag().name("TicketOrder").description("Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets")))
+        new Tag().name("Auth").description("Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user"),
+        new Tag().name("Fare").description("Thu (Collect): fare quote from mode and distance"),
+        new Tag().name("Wallet").description("Thu (Collect): balance and top-up"),
+        new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card"),
+        new Tag().name("TicketOrder").description("Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets"),
+        new Tag().name("Network").description("Đo (Measure): seeded routes, stops and AFC devices")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -118,7 +119,8 @@ public class OpenApiConfig {
     @Bean
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
-                .pathsToMatch(base + "/transit/**").build();
+                .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/afc-devices/**")
+                .build();
     }
 
     /** Clearing (Chia & Duyệt): auth and clearing. Add the new path prefix here when a Chia & Duyệt API ships. */

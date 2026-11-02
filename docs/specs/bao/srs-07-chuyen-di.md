@@ -88,9 +88,17 @@ Buýt 6 km: giữ bằng cước đến cuối tuyến giả lập. Hoàn bằng
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q8 | Vé thời gian quên quẹt ra thì cự ly `b` lấy thế nào | Tử số DTi | |
-| Q9 | Bao nhiêu ngày cho dữ liệu trễ | Khóa ngày. Demo không có dữ liệu muộn | |
-| Q11 | Demo có trả theo lượt bằng ví khi đi buýt không. `00 §3` và `02-cong-nghe-va-demo §6` ghi không bán vé lượt. UP-RIDE-04..06 và bài buýt 6 km lại cần | Có thì UP-RIDE-04..06 chạy qua API và kỳ bù trừ có dòng `SINGLE_RIDE`. Không thì chỉ là test đơn vị | |
+| Q8 | Vé thời gian quên quẹt ra thì cự ly `b` lấy thế nào | Tử số DTi | **UNI-58 Q4:** ví — `EXIT_INFERRED` lấy cự ly hold (lên→terminal), không release. Vé tháng — **(c)** demo không suy luận quên xuống (`OPEN`, không vào DTi). Miễn phí/RING1 giống vé tháng |
+| Q9 | Bao nhiêu ngày cho dữ liệu trễ | Khóa ngày. Demo không có dữ liệu muộn | **UNI-58 Q15 (a):** không nhận tap muộn; không grace days |
+| Q11 | Demo có trả theo lượt bằng ví khi đi buýt không. `00 §3` và `02-cong-nghe-va-demo §6` ghi không bán vé lượt. UP-RIDE-04..06 và bài buýt 6 km lại cần | Có thì UP-RIDE-04..06 chạy qua API và kỳ bù trừ có dòng `SINGLE_RIDE`. Không thì chỉ là test đơn vị | **UNI-27 + UNI-58 Q6 (a):** có ví buýt/metro; không tiền mặt / không vé lượt quầy |
+
+### 5.1bis Chốt thêm UNI-58 (hợp đồng chuyến)
+
+- Snapshot trên chuyến: `FareRuleId` (Q8 a), `RouteVariantId` (Q9 a), `OrganizationId` từ `tblRouteOperator` (Q1 a, P0).
+- Hold: lên → terminal biến thể; không tap-out → không release (Q3).
+- Miễn RING1: `CoverageType = FREE_ENTITLEMENT`, `FareStatus = WAIVED` (Q5 b) — không thêm `ZONE_WAIVER`.
+- `RideId` + `BusinessDate` ổn định khi gửi lại; Đo sinh lúc `OPEN` (Q14).
+- Seed: điểm lên / thiết bị buýt demo mặc định `OUTSIDE`; ≥1 điểm `RING1` (Q11).
 
 ### 5.2 Ngoài phạm vi
 

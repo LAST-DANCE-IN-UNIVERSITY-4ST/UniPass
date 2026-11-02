@@ -1,15 +1,8 @@
 "use client"
 
-import { ScanOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { GateContextForm } from "../../../features/gate/components/GateContextForm"
 
+/** Staff gate context screen (UNI-71 Q1 a): pick network context; tap is out of scope (Q2 c). */
 export default function GatePage() {
-  const { t } = useTranslation()
-  return (
-    <PagePlaceholder
-      title={t("nav.gate", { fallback: "Cổng soát vé" })}
-      icon={ScanOutlined}
-    />
-  )
+  return <GateContextForm />
 }

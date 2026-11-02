@@ -203,19 +203,19 @@ Quy tắc: **một người sở hữu một bảng**. Không chuyển bảng c�
 
 ## 8. Điểm Thu và Đo cần chốt với nhau
 
-Ghi theo kết quả đọc PR #34 của Bảo (mạng lưới và `NetworkQuery`, chưa merge) và mã của Thu ngày 28/10/2026. Ô trả lời để trống đến khi hai người thống nhất.
+Ghi theo kết quả đọc PR #34 của Bảo và mã của Thu. **Chốt UNI-58 (2026-10-30).**
 
 | Mã | Điểm | Vì sao quan trọng | Trả lời |
 |---|---|---|---|
-| T1 | `NetworkQuery` có hai bản khác nhau cùng tên. Thu: cự ly theo số thứ tự điểm và hàm đến cuối tuyến. Đo: cự ly theo mã điểm dừng, thêm vùng và nhà vận hành. Thống nhất một chữ ký | Gộp hai bản sẽ không biên dịch được, và nếu vá sơ sài thì số thứ tự bị đưa vào chỗ mã điểm dừng, sai âm thầm | |
-| T2 | Chuyến có lưu mã dòng giá không. Tài liệu hiện nói có (UP-FARE-06, UP-RIDE-08); PR #34 cắt cột này | Hoàn phần thừa cần tính lại cước thực đúng dòng giá lúc giữ. Phương án: chọn dòng giá theo ngày chuyến thay vì mã | |
-| T3 | Chuyến và lần quẹt có lưu biến thể lộ trình không (PR #34 cắt cột này) | Cự ly cần biết chiều đi hay chiều về của tuyến | |
-| T4 | Tra thẻ NFC theo UID: Thu cung cấp hàm (UID băm bằng khóa của Thu), hay Đo tự làm | Đo không có khóa băm của Thu nên không tự tra được | |
-| T5 | Tạm giữ tính từ điểm lên đến cuối tuyến, hay cả chiều dài tuyến (PR #34 viết "TotalDistanceM") | Lên giữa tuyến mà giữ cả tuyến thì giữ thừa, và khách quên xuống bị thu thừa | |
-| T6 | Thiết bị buýt trong seed demo đặt ở điểm `RING1` | Mọi chuyến từ thiết bị đó miễn phí, nên không trình diễn được bài buýt 6 km | |
-| T7 | Cự ly hai điểm dùng giá trị tuyệt đối | Xuống trước điểm lên vẫn ra cước, không báo lỗi | |
-| T8 | `RideQuery` chưa trả phương thức (buýt hay metro) của chuyến, và `CoverageType` bị cắt | Thu cần phương thức để lấy giá mở cửa, giá một km, và cần phân biệt chuyến của vé tháng với vé lượt khi chia DTi | |
-| T9 | Mã chuyến phải ổn định qua các lần gửi lại | Thu chống giữ hai lần theo mã chuyến | |
+| T1 | `NetworkQuery` có hai bản khác nhau cùng tên. Thu: cự ly theo số thứ tự điểm và hàm đến cuối tuyến. Đo: cự ly theo mã điểm dừng, thêm vùng và nhà vận hành. Thống nhất một chữ ký | Gộp hai bản sẽ không biên dịch được, và nếu vá sơ sài thì số thứ tự bị đưa vào chỗ mã điểm dừng, sai âm thầm | **UNI-58 Q2 (a):** giữ chữ ký Thu (`distanceMetres` / `distanceToTerminalMetres` theo `routeVariantId` + `SeqNo`). Thêm trên cùng interface: `zoneCode(stopId)`, `operatorOrganizationId(routeId, onDate)`. Không đổi sang StopId |
+| T2 | Chuyến có lưu mã dòng giá không. Tài liệu hiện nói có (UP-FARE-06, UP-RIDE-08); PR #34 cắt cột này | Hoàn phần thừa cần tính lại cước thực đúng dòng giá lúc giữ. Phương án: chọn dòng giá theo ngày chuyến thay vì mã | **UNI-58 Q8 (a):** bắt buộc snapshot `FareRuleId` trên chuyến |
+| T3 | Chuyến và lần quẹt có lưu biến thể lộ trình không (PR #34 cắt cột này) | Cự ly cần biết chiều đi hay chiều về của tuyến | **UNI-58 Q9 (a):** có `RouteVariantId` trên `tblRide` (và tap nếu cần) |
+| T4 | Tra thẻ NFC theo UID: Thu cung cấp hàm (UID băm bằng khóa của Thu), hay Đo tự làm | Đo không có khóa băm của Thu nên không tự tra được | **UNI-58 Q10:** demo chỉ nhận diện bằng quẹt QR app; bỏ quẹt NFC |
+| T5 | Tạm giữ tính từ điểm lên đến cuối tuyến, hay cả chiều dài tuyến (PR #34 viết "TotalDistanceM") | Lên giữa tuyến mà giữ cả tuyến thì giữ thừa, và khách quên xuống bị thu thừa | **UNI-58 Q3:** tạm giữ cước full từ điểm lên đến terminal biến thể; không tap-out thì không release |
+| T6 | Thiết bị buýt trong seed demo đặt ở điểm `RING1` | Mọi chuyến từ thiết bị đó miễn phí, nên không trình diễn được bài buýt 6 km | **UNI-58 Q11:** đồng ý — thiết bị/điểm lên demo mặc định ngoài `RING1`; ≥1 điểm `RING1` cho bài miễn; seed gắn sai thì task mạng chuyển |
+| T7 | Cự ly hai điểm dùng giá trị tuyệt đối | Xuống trước điểm lên vẫn ra cước, không báo lỗi | **UNI-58 Q12 (a):** `toSeqNo` trước `fromSeqNo` → lỗi nghiệp vụ, không lấy trị tuyệt đối |
+| T8 | `RideQuery` chưa trả phương thức (buýt hay metro) của chuyến, và `CoverageType` bị cắt | Thu cần phương thức để lấy giá mở cửa, giá một km, và cần phân biệt chuyến của vé tháng với vé lượt khi chia DTi | **UNI-58 Q13:** trường tối thiểu gồm RideId, TapInId, TapOutId, FareMediumId, TransitAccountId, PassengerId, PassengerTicketId, CoverageType, RouteId, RouteVariantId, FareRuleId, BaseFareVnd, HeldAmountVnd, PaymentClass (chỉ điện tử), FareStatus, Status, FareWeightMilli, BusinessDate, OrganizationId, DistanceM, ModeId, FareAmountVnd |
+| T9 | Mã chuyến phải ổn định qua các lần gửi lại | Thu chống giữ hai lần theo mã chuyến | **UNI-58 Q14:** đồng ý; Đo sinh `RideId` lúc tạo chuyến `OPEN` (sau tap-in ALLOW); Thu chỉ nhận `RideId` |
 
 ## 9. Quy tắc làm việc giữa hai người
 

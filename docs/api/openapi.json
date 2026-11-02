@@ -26,6 +26,10 @@
       "name": "Fare"
     },
     {
+      "description": "Đo (Measure): seeded routes, stops and AFC devices for the demo",
+      "name": "Network"
+    },
+    {
       "description": "Thu (Collect): fare quotes from transport mode, payment class, distance and day.",
       "name": "Fare"
     },
@@ -58,8 +62,13 @@
       "name": "FareMedium"
     },
     {
+<<<<<<< Updated upstream
       "description": "Thu (Collect): submit a request for a physical chip card. No app or login needed.",
       "name": "PhysicalCardRequest"
+=======
+      "description": "Đo (Measure): seeded routes, stops and AFC devices",
+      "name": "Network"
+>>>>>>> Stashed changes
     },
     {
       "description": "Monitor and interact",
@@ -269,6 +278,39 @@
         "summary": "Actuator web endpoint 'info'",
         "tags": [
           "Actuator"
+        ]
+      }
+    },
+    "/api/v1/afc-devices": {
+      "get": {
+        "description": "Returns every seeded AFC device. Demo bus validator is at BUS_S01 (OUTSIDE). Source: UNI-59 Q4, UNI-58 Q11.",
+        "operationId": "listDevices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListAfcDeviceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "List AFC devices",
+        "tags": [
+          "Network"
         ]
       }
     },
@@ -1353,6 +1395,7 @@
         ]
       }
     },
+<<<<<<< Updated upstream
     "/api/v1/physical-card-requests": {
       "post": {
         "description": "Public, no login (srs-06 UP-SALE-06, 07): a passenger who does not use the app registers for a chip card. The \"data\" part carries the fields; photoFront, photoBack and portrait are the three uploaded photos. deliveryAddress is required when deliveryMethod is COURIER. Only writes the request at SUBMITTED; approval and production are out of this task's scope. Source: docs/database/06-ticket-sales.md §4.6.",
@@ -1409,6 +1452,22 @@
               }
             },
             "description": "A required field is missing, deliveryMethod is COURIER with no deliveryAddress (DELIVERY_ADDRESS_REQUIRED), or a photo part is not a real JPEG or PNG (INVALID_PHOTO_FORMAT)."
+=======
+    "/api/v1/routes": {
+      "get": {
+        "description": "Returns every seeded route. Source: UNI-59 Q3 b, UP-NET-07.",
+        "operationId": "listRoutes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRouteResponse"
+                }
+              }
+            },
+            "description": "OK"
+>>>>>>> Stashed changes
           },
           "500": {
             "content": {
@@ -1422,6 +1481,7 @@
           }
         },
         "security": [],
+<<<<<<< Updated upstream
         "summary": "Submit a physical card request",
         "tags": [
           "PhysicalCardRequest"
@@ -1576,11 +1636,24 @@
           },
           "required": true
         },
+=======
+        "summary": "List routes",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/stops": {
+      "get": {
+        "description": "Returns every seeded stop with ZoneCode. Source: UNI-59 Q4, UP-NET-02.",
+        "operationId": "listStops",
+>>>>>>> Stashed changes
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
+<<<<<<< Updated upstream
                   "$ref": "#/components/schemas/ApiResponsePayTicketOrderResponse"
                 }
               }
@@ -1646,6 +1719,13 @@
               }
             },
             "description": "The wallet balance is too low (INSUFFICIENT_BALANCE), or the account is not ACTIVE (WALLET_NOT_ACTIVE)."
+=======
+                  "$ref": "#/components/schemas/ApiResponseListStopResponse"
+                }
+              }
+            },
+            "description": "OK"
+>>>>>>> Stashed changes
           },
           "500": {
             "content": {
@@ -1658,9 +1738,16 @@
             "description": "Unexpected server error"
           }
         },
+<<<<<<< Updated upstream
         "summary": "Pay an order from the wallet",
         "tags": [
           "TicketOrder"
+=======
+        "security": [],
+        "summary": "List stops",
+        "tags": [
+          "Network"
+>>>>>>> Stashed changes
         ]
       }
     },
@@ -1869,6 +1956,45 @@
           "transitAccountId"
         ]
       },
+      "AfcDeviceResponse": {
+        "type": "object",
+        "description": "One seeded AFC device",
+        "properties": {
+          "deviceId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Device id",
+            "example": 1
+          },
+          "deviceSerial": {
+            "type": "string",
+            "description": "Device serial",
+            "example": "BUS-VAL-DEMO-01"
+          },
+          "deviceType": {
+            "type": "string",
+            "description": "Device type",
+            "example": "BUS_VALIDATOR"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Owning organization id",
+            "example": 4
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE / FAULTY / RETIRED",
+            "example": "ACTIVE"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stop id when fixed at a stop",
+            "example": 1
+          }
+        }
+      },
       "ApiResponseCsrfTokenResponse": {
         "type": "object",
         "properties": {
@@ -1929,6 +2055,24 @@
           }
         }
       },
+      "ApiResponseListAfcDeviceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AfcDeviceResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListFareMediumResponse": {
         "type": "object",
         "properties": {
@@ -1940,6 +2084,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareMediumResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListRouteResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListStopResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopResponse"
             }
           },
           "message": {
@@ -2740,6 +2920,7 @@
           "newPassword"
         ]
       },
+<<<<<<< Updated upstream
       "SubmitPhysicalCardRequestRequest": {
         "type": "object",
         "properties": {
@@ -2924,6 +3105,85 @@
             "format": "int64",
             "description": "Amount to pay in VND.",
             "example": 250000
+=======
+      "RouteResponse": {
+        "type": "object",
+        "description": "One seeded transit route",
+        "properties": {
+          "isSubsidized": {
+            "type": "boolean",
+            "description": "Whether the route is subsidized",
+            "example": true
+          },
+          "modeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Transport mode id (1=BUS, 2=METRO)",
+            "example": 1
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Stable route code",
+            "example": "BUS_01"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route id",
+            "example": 1
+          },
+          "routeKind": {
+            "type": "string",
+            "description": "Route kind",
+            "example": "BUS_CITY"
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Buýt demo 01"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE / SUSPENDED / CLOSED",
+            "example": "ACTIVE"
+          }
+        }
+      },
+      "StopResponse": {
+        "type": "object",
+        "description": "One seeded stop or station",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "ACTIVE / …",
+            "example": "ACTIVE"
+          },
+          "stopCode": {
+            "type": "string",
+            "description": "Stable stop code",
+            "example": "BUS_S01"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stop id",
+            "example": 1
+          },
+          "stopKind": {
+            "type": "string",
+            "description": "Stop kind",
+            "example": "BUS_STOP"
+          },
+          "stopName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Điểm lên buýt demo"
+          },
+          "zoneCode": {
+            "type": "string",
+            "description": "RING1 or OUTSIDE",
+            "example": "OUTSIDE"
+>>>>>>> Stashed changes
           }
         }
       },

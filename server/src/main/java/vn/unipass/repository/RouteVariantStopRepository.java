@@ -1,0 +1,16 @@
+package vn.unipass.repository;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import vn.unipass.entity.RouteVariantStop;
+import vn.unipass.entity.RouteVariantStopId;
+
+public interface RouteVariantStopRepository extends JpaRepository<RouteVariantStop, RouteVariantStopId> {
+
+    Optional<RouteVariantStop> findByRouteVariantIdAndSeqNo(Integer routeVariantId, Short seqNo);
+
+    Optional<RouteVariantStop> findByRouteVariantIdAndIsTerminalTrue(Integer routeVariantId);
+
+    List<RouteVariantStop> findByRouteVariantIdOrderBySeqNoAsc(Integer routeVariantId);
+}

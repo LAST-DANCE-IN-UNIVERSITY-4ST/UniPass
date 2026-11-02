@@ -17,7 +17,8 @@ export default defineConfig({
     ["html", { open: "never" }],
   ],
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000",
+    // localhost (not 127.0.0.1): Next 16 blocks cross-origin HMR/dev from 127.0.0.1 by default.
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     locale: "vi-VN",

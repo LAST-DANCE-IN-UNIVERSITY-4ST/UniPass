@@ -262,3 +262,9 @@ Thiết bị quẹt trên xe không tự biết đang chạy tuyến nào; bản
 3. Bus: điểm xuống suy ra từ GPS gần `tblStop` nhất trong `tblRouteVariantStop` của variant đang chạy; cự ly lấy từ cự ly tích lũy (không dùng khoảng cách đường chim bay).
 4. Metro có nhiều tuyến (2A, 3.1): mỗi tuyến là một `tblRoute` với `tblRouteVariant` riêng. Ga trung chuyển dùng chung `tblStop` (hoặc dùng `ParentStopId`), cự ly *giữa hai tuyến khác nhau* không cộng gộp – mỗi chặng tính cước theo từng tuyến.
 5. Mật độ truy cập: `tblRouteVariantStop` và `tblStop` rất nhỏ → cache toàn bộ trong bộ nhớ ứng dụng (invalidate theo `Version`).
+
+## 7. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do |
+|---|---|---|---|
+| 2026-10-30 | UNI-58 Q1 (a) | Đưa `tblRouteOperator` vào phạm vi **P0** (`00-danh-gia-va-pham-vi.md` §3). Migration + seed ở task mạng sau; giữ nguyên cột/ValidFrom–ValidTo | Snapshot `tblRide.OrganizationId` cần nguồn lịch sử nhà vận hành; không drop/đổi tên bảng |
