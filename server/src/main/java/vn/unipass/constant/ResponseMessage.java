@@ -33,11 +33,13 @@ public enum ResponseMessage {
     FARE_QUOTE_SUCCESS("Tính cước chuyến đi thành công"),
     LIST_ROUTES_SUCCESS("Lấy danh sách tuyến thành công"),
     LIST_STOPS_SUCCESS("Lấy danh sách điểm dừng thành công"),
+    ROUTE_STOP_SEQUENCE_SUCCESS("Lấy sơ đồ trạm dừng trên tuyến thành công"),
     LIST_AFC_DEVICES_SUCCESS("Lấy danh sách thiết bị AFC thành công"),
     FARE_HOLD_SUCCESS("Giữ cước tạm thời thành công"),
     FARE_RELEASE_SUCCESS("Quyết toán cước và giải phóng số tiền giữ thành công"),
     TAP_IN_SUCCESS("Quẹt thẻ vào ga / lên xe thành công"),
     TAP_OUT_SUCCESS("Quẹt thẻ ra ga / xuống xe thành công"),
+    LIST_FRAUD_ALERTS_SUCCESS("Lấy danh sách cảnh báo gian lận thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),

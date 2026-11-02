@@ -9,11 +9,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.network.AfcDeviceResponse;
 import vn.unipass.dto.response.network.RouteResponse;
+import vn.unipass.dto.response.network.RouteStopSequenceResponse;
 import vn.unipass.dto.response.network.StopResponse;
 import vn.unipass.service.NetworkCatalogService;
 
@@ -49,6 +51,19 @@ public class NetworkCatalogController {
                 .code(200)
                 .message(ResponseMessage.LIST_STOPS_SUCCESS.getMessage())
                 .data(networkCatalogService.listStops())
+                .build());
+    }
+
+    @GetMapping("/routes/{routeId}/stop-sequence")
+    @SecurityRequirements
+    @Operation(summary = "Route stop sequence",
+            description = "Ordered stops with segment and cumulative distance (metres) for gate diagram. Demo uses first variant on route.")
+    public ResponseEntity<ApiResponse<RouteStopSequenceResponse>> routeStopSequence(
+            @PathVariable int routeId) {
+        return ResponseEntity.ok(ApiResponse.<RouteStopSequenceResponse>builder()
+                .code(200)
+                .message(ResponseMessage.ROUTE_STOP_SEQUENCE_SUCCESS.getMessage())
+                .data(networkCatalogService.routeStopSequence(routeId))
                 .build());
     }
 

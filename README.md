@@ -158,8 +158,18 @@ Làm lần lượt từng bước. Các lệnh chạy được trên Ubuntu, mac
    cd server
    sh ./mvnw test
 
-   # Windows PowerShell
-   Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($matches[1])" $matches[2] } }
+   # Windows PowerShell (recommended: loads .env + starts Postgres)
+   .\scripts\unipass-test.ps1
+   # Or one test class:
+   .\scripts\unipass-test.ps1 -TestClasses "TapRideScenarioTest,RideQueryScenarioTest,Ring1WaiverCalculatorTest"
+
+   # Manual: nạp .env rồi mvnw (Maven không đọc .env tự động)
+   Get-Content .env | ForEach-Object {
+     if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') {
+       $v = $matches[2].Trim().Trim('"').Trim("'")
+       if ($v -ne "") { Set-Item "env:$($matches[1])" $v }
+     }
+   }
    cd server
    .\mvnw.cmd test
    ```

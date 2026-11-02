@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
 import { GateContextForm } from "../../../src/features/gate/components/GateContextForm"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
@@ -91,7 +91,7 @@ describe("GateContextForm", () => {
     expect(screen.getByText("METRO_2A — Metro demo 2A")).toBeTruthy()
   })
 
-  it("T3 selecting all four fields shows a summary and U3 does not POST taps or rides", async () => {
+  it("T3 selecting all four fields shows a summary without submitting a tap", async () => {
     const calls = catalogOk()
     renderForm()
     await screen.findByLabelText("Tuyến")
@@ -102,26 +102,31 @@ describe("GateContextForm", () => {
     fireEvent.mouseDown(screen.getByLabelText("Điểm dừng / ga"))
     fireEvent.click(await screen.findByText(/BUS_S01 — Buýt điểm lên demo/))
 
-    fireEvent.mouseDown(screen.getByLabelText("Chiều"))
-    fireEvent.click(await screen.findByText("Lên"))
-
     fireEvent.mouseDown(screen.getByLabelText("Thiết bị AFC"))
     fireEvent.click(await screen.findByText(/BUS-VAL-DEMO-01/))
 
-    const summary = await screen.findByText("Ngữ cảnh đã chọn")
+    const summary = await screen.findByText("Ngữ cảnh lần quẹt này")
     const card = summary.closest(".ant-card") ?? document.body
     expect(within(card as HTMLElement).getByText(/BUS_01 — Buýt demo 01/)).toBeTruthy()
     expect(within(card as HTMLElement).getByText(/BUS-VAL-DEMO-01/)).toBeTruthy()
 
-    expect(calls.every((c) => !/\/(taps|rides)\b/i.test(c.url))).toBe(true)
     expect(calls.every((c) => c.method === "GET")).toBe(true)
+    expect(calls.every((c) => !c.url.includes("/taps"))).toBe(true)
   })
 
-  it("T4 has no tap or admit action button", async () => {
+  it("T4 shows tap submit when context is complete", async () => {
     catalogOk()
     renderForm()
     await screen.findByLabelText("Tuyến")
-    expect(screen.queryByRole("button", { name: /Quẹt|Cho đi|Admit|Tap/i })).toBeNull()
+
+    fireEvent.mouseDown(screen.getByLabelText("Tuyến"))
+    fireEvent.click(await screen.findByText("BUS_01 — Buýt demo 01"))
+    fireEvent.mouseDown(screen.getByLabelText("Điểm dừng / ga"))
+    fireEvent.click(await screen.findByText(/BUS_S01 — Buýt điểm lên demo/))
+    fireEvent.mouseDown(screen.getByLabelText("Thiết bị AFC"))
+    fireEvent.click(await screen.findByText(/BUS-VAL-DEMO-01/))
+
+    expect(await screen.findByRole("button", { name: "Gửi quẹt" })).toBeTruthy()
   })
 
   it("T5 network failure shows load error", async () => {

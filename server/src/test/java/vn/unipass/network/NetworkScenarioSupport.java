@@ -64,6 +64,9 @@ public abstract class NetworkScenarioSupport {
         registry.add("unipass.fare-medium.qr-public-key", () -> TestQrKeys.PUBLIC_KEY);
         registry.add("unipass.fare-medium.token-pepper", () -> TestQrKeys.PEPPER);
         registry.add("unipass.fare-medium.qr-key-ref", () -> TestQrKeys.KEY_REF);
+        registry.add("unipass.ai-recommendation.service-url",
+                () -> envOr("AI_RECOMMENDATION_SERVICE_URL", "http://127.0.0.1:8000"));
+        registry.add("unipass.ai-recommendation.timeout-ms", () -> envOr("AI_RECOMMENDATION_TIMEOUT_MS", "5000"));
     }
 
     @BeforeEach
@@ -83,15 +86,22 @@ public abstract class NetworkScenarioSupport {
         return value;
     }
 
+    protected static String envOr(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
     private static String databaseUrl() {
-        return "jdbc:postgresql://" + env("POSTGRES_HOST") + ":" + env("POSTGRES_PORT") + "/" + DATABASE;
+        return "jdbc:postgresql://" + envOr("POSTGRES_HOST", "localhost") + ":" + envOr("POSTGRES_PORT", "5432") + "/"
+                + DATABASE;
     }
 
     private static synchronized void createDatabaseOnce() throws SQLException {
         if (databaseCreated) {
             return;
         }
-        String adminUrl = "jdbc:postgresql://" + env("POSTGRES_HOST") + ":" + env("POSTGRES_PORT") + "/postgres";
+        String adminUrl = "jdbc:postgresql://" + envOr("POSTGRES_HOST", "localhost") + ":"
+                + envOr("POSTGRES_PORT", "5432") + "/postgres";
         try (Connection connection = DriverManager.getConnection(adminUrl, env("POSTGRES_USER"), env("POSTGRES_PASSWORD"));
                 Statement statement = connection.createStatement()) {
             statement.execute("select pg_terminate_backend(pid) from pg_stat_activity where datname = '"

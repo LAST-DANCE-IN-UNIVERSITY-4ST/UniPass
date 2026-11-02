@@ -2,7 +2,7 @@
 
 import { GateContextForm } from "../../../features/gate/components/GateContextForm"
 
-/** Staff gate context screen (UNI-71 Q1 a): pick network context; tap is out of scope (Q2 c). */
+/** Staff gate: trip wizard (board → alight) + single tap (UNI-71 + UNI-100). */
 export default function GatePage() {
   return <GateContextForm />
 }

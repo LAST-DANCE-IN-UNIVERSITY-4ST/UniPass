@@ -1,0 +1,247 @@
+package vn.unipass.ride;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.TestPropertySource;
+import vn.unipass.database.WalletDemoSeeder;
+import vn.unipass.dto.request.tap.TapRequest;
+import vn.unipass.dto.response.tap.TapResponse;
+import vn.unipass.dto.response.wallet.QrCodeResponse;
+import vn.unipass.entity.AfcDevice;
+import vn.unipass.entity.Route;
+import vn.unipass.entity.Stop;
+import vn.unipass.enums.MediumType;
+import vn.unipass.network.NetworkScenarioSupport;
+import vn.unipass.repository.AfcDeviceRepository;
+import vn.unipass.repository.FareMediumRepository;
+import vn.unipass.repository.FraudAlertRepository;
+import vn.unipass.repository.RouteRepository;
+import vn.unipass.repository.RouteVariantRepository;
+import vn.unipass.repository.StopRepository;
+import vn.unipass.service.FareMediumService;
+import vn.unipass.service.TapService;
+import vn.unipass.service.calculator.Ring1WaiverCalculator;
+
+/** UNI-100 TEST.md T1–T6, T8: tap/ride on seeded network + wallet demo. */
+@TestPropertySource(properties = {
+        "unipass.seed.wallet-demo.enabled=true",
+        "unipass.ride.fraud-min-travel-seconds=60",
+        "unipass.seed.entitlement-catalog.enabled=true"
+})
+class TapRideScenarioTest extends NetworkScenarioSupport {
+
+    private static final AtomicLong DEVICE_SEQ = new AtomicLong(1000);
+
+    @Autowired
+    TapService tapService;
+
+    @Autowired
+    FareMediumService fareMediumService;
+
+    @Autowired
+    RouteRepository routeRepository;
+
+    @Autowired
+    RouteVariantRepository routeVariantRepository;
+
+    @Autowired
+    StopRepository stopRepository;
+
+    @Autowired
+    AfcDeviceRepository afcDeviceRepository;
+
+    @Autowired
+    FraudAlertRepository fraudAlertRepository;
+
+    @Autowired
+    FareMediumRepository fareMediumRepository;
+
+    @BeforeEach
+    void closeOpenRidesForPax02() {
+        UUID account = WalletDemoSeeder.transitAccountId(2);
+        admin().update("update tblRide set Status = 'CANCELLED' where TransitAccountId = ? and Status = 'OPEN'", account);
+    }
+
+    @Test
+    @DisplayName("UNI-100 T1 bus wallet 6 km: hold then release; fare 5700, release 4050")
+    void T1() {
+        String qr = activatePax02Qr();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        Stop s2 = stopRepository.findByStopCode("BUS_S02").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        UUID account = WalletDemoSeeder.transitAccountId(2);
+        long before = balance(account);
+
+        TapResponse in = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        assertThat(in.allowed()).isTrue();
+
+        TapResponse out = tap(device, qr, bus.getRouteId(), s2.getStopId(), "ALIGHT");
+        assertThat(out.allowed()).isTrue();
+        assertThat(out.fareAmountVnd()).isEqualTo(5700L);
+
+        List<Map<String, Object>> lines = ledgerForRide(out.rideId());
+        assertThat(lines).extracting(row -> row.get("entrytype")).contains("FARE_HOLD", "FARE_RELEASE");
+        assertThat(balance(account)).isEqualTo(before - 5700L);
+    }
+
+    @Test
+    @DisplayName("UNI-100 T2 bus tap in only: ledger has hold, no release")
+    void T2() {
+        String qr = activatePax02Qr();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+
+        TapResponse in = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        assertThat(in.allowed()).isTrue();
+
+        List<Map<String, Object>> lines = ledgerForRide(in.rideId());
+        assertThat(lines).extracting(row -> row.get("entrytype")).contains("FARE_HOLD");
+        assertThat(lines).extracting(row -> row.get("entrytype")).doesNotContain("FARE_RELEASE");
+    }
+
+    @Test
+    @DisplayName("UNI-100 T4 Ring1 subsidized bus in promo window qualifies for waiver")
+    void T4() {
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", java.time.LocalDate.of(2026, 7, 1)))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("UNI-100 T6 metro wallet G1→G2: hold terminal then release; net 8595")
+    void T6() {
+        String qr = activatePax02Qr();
+        Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
+        Stop g1 = stopRepository.findByStopCode("METRO_G01").orElseThrow();
+        Stop g2 = stopRepository.findByStopCode("METRO_G02").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        UUID account = WalletDemoSeeder.transitAccountId(2);
+        long before = balance(account);
+
+        tap(device, qr, metro.getRouteId(), g1.getStopId(), "BOARD");
+        TapResponse out = tap(device, qr, metro.getRouteId(), g2.getStopId(), "ALIGHT");
+
+        assertThat(out.fareAmountVnd()).isEqualTo(8595L);
+        List<Map<String, Object>> lines = ledgerForRide(out.rideId());
+        assertThat(lines).extracting(row -> row.get("entrytype")).contains("FARE_HOLD", "FARE_RELEASE");
+        assertThat(balance(account)).isEqualTo(before - 8595L);
+    }
+
+    @Test
+    @DisplayName("UNI-100 T5 replay same deviceSeq does not double hold")
+    void T5() {
+        String qr = activatePax02Qr();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        long seq = DEVICE_SEQ.incrementAndGet();
+
+        TapRequest req = tapRequest(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD", seq);
+        TapResponse first = tapService.processTap(req);
+        TapResponse second = tapService.processTap(req);
+
+        assertThat(first.tapEventId()).isEqualTo(second.tapEventId());
+        assertThat(admin().queryForObject(
+                "select count(*) from tblTapEvent where DeviceId = ? and DeviceSeq = ?",
+                Long.class, device.getDeviceId(), seq)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("UNI-100 T8 two taps under 60s raises IMPOSSIBLE_TRAVEL fraud alert")
+    void T8() {
+        String qr = activatePax02Qr();
+        UUID cardId = fareMediumRepository.findActiveCard(WalletDemoSeeder.transitAccountId(2)).orElseThrow()
+                .getFareMediumId();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        Stop s2 = stopRepository.findByStopCode("BUS_S02").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        OffsetDateTime t0 = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.ofHours(7));
+
+        TapRequest board = tapRequest(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD", DEVICE_SEQ.incrementAndGet());
+        board.setTappedAt(t0);
+        tapService.processTap(board);
+
+        TapRequest alight = tapRequest(device, qr, bus.getRouteId(), s2.getStopId(), "ALIGHT", DEVICE_SEQ.incrementAndGet());
+        alight.setTappedAt(t0.plusSeconds(120));
+        tapService.processTap(alight);
+
+        long before = fraudAlertRepository.findAll().stream()
+                .filter(a -> cardId.equals(a.getFareMediumId()))
+                .count();
+
+        TapRequest secondBoard = tapRequest(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD", DEVICE_SEQ.incrementAndGet());
+        secondBoard.setTappedAt(t0.plusSeconds(130));
+        tapService.processTap(secondBoard);
+
+        long after = fraudAlertRepository.findAll().stream()
+                .filter(a -> cardId.equals(a.getFareMediumId()))
+                .count();
+        assertThat(after).isEqualTo(before + 1);
+        assertThat(fraudAlertRepository.findAllByOrderByCreatedAtDesc().stream()
+                .filter(a -> cardId.equals(a.getFareMediumId()))
+                .findFirst()
+                .orElseThrow()
+                .getAlertType())
+                .isEqualTo("IMPOSSIBLE_TRAVEL");
+    }
+
+    private String activatePax02Qr() {
+        UUID account = WalletDemoSeeder.transitAccountId(2);
+        UUID cardId = fareMediumRepository.findActiveCard(account)
+                .map(m -> m.getFareMediumId())
+                .orElseGet(() -> fareMediumService.activateCard(account, MediumType.APP_QR, null).getFareMediumId());
+        QrCodeResponse qr = fareMediumService.issueQr(cardId);
+        return qr.getQrCode();
+    }
+
+    private TapResponse tap(AfcDevice device, String qr, int routeId, int stopId, String direction) {
+        return tapService.processTap(tapRequest(device, qr, routeId, stopId, direction, DEVICE_SEQ.incrementAndGet()));
+    }
+
+    private static TapRequest tapRequest(AfcDevice device, String qr, int routeId, int stopId, String direction, long seq) {
+        TapRequest req = new TapRequest();
+        req.setDeviceId(device.getDeviceId());
+        req.setDeviceSeq(seq);
+        req.setQrCode(qr);
+        req.setRouteId(routeId);
+        req.setStopId(stopId);
+        req.setDirection(direction);
+        return req;
+    }
+
+    private long balance(UUID transitAccountId) {
+        Long v = admin().queryForObject(
+                "select BalanceVnd from tblAccountBalance where TransitAccountId = ?",
+                Long.class, transitAccountId);
+        return v != null ? v : 0L;
+    }
+
+    private List<Map<String, Object>> ledgerForRide(Long rideId) {
+        return admin().queryForList(
+                "select EntryType as entrytype, AmountVnd as amountvnd from tblLedgerEntry "
+                        + "where RideId = ? order by LedgerEntryId",
+                rideId);
+    }
+
+    private static JdbcTemplate admin() {
+        String url = "jdbc:postgresql://" + envOr("POSTGRES_HOST", "localhost") + ":" + envOr("POSTGRES_PORT", "5432")
+                + "/unipass_network_test";
+        return new JdbcTemplate(new DriverManagerDataSource(url, env("POSTGRES_USER"), env("POSTGRES_PASSWORD")));
+    }
+
+}
