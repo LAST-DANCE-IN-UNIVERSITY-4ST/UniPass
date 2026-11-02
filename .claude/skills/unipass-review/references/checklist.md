@@ -42,15 +42,16 @@ Dependencies point down: controller → service → repository → entity. Same 
 | Layer | Must | Must not |
 |---|---|---|
 | `controller` | Validate with `@Valid`, call one service method, return `ApiResponse<T>` with a `ResponseMessage`. | Call a repository, hold a rule or a formula, return an entity, carry `@Transactional`, catch and swallow exceptions. |
-| `service` (interface) / `service.impl` | Own one business action per public method, named by the action. Own the transaction. Throw `AppException(ErrorCode)`. Map entity ↔ DTO through the mapper. | Import `HttpServletRequest`, `ResponseEntity`, or a controller type. Return an entity to the controller. Call another module's repository. |
+| `service` (interface) / `service.impl` | Own one business action per public method, named by the action. Own the transaction. Throw `AppException(ErrorCode)`. Map entity ↔ DTO only through a MapStruct mapper in `mapper/`. | Import `HttpServletRequest`, `ResponseEntity`, or a controller type. Return an entity to the controller. Call another module's repository. Write `toResponse`, `toXxxResponse`, or a `.builder()` that copies entity fields by hand. |
 | `repository` | Query and persist. Name fetches (`JOIN FETCH`, `@EntityGraph`). | Hold a business rule. Be called from a controller. |
 | `entity` | Map one table. Hold rules that use only its own data. | Import a DTO, a service, or a request type. Be serialized to JSON. |
-| `dto`, `mapper` | Carry data, convert types. | Hold logic or call a repository. |
+| `dto`, `mapper` | Carry data, convert types. MapStruct (`@Mapper(componentModel = "spring")`) is mandatory for entity-to-DTO conversion. | Hold logic or call a repository. |
 | `constant`, `enums`, `util` | Hold shared constants and pure helpers. | Hold state or call a service. |
 
 Also check:
 
 - The fare formula appears once. A second copy in another service, a SQL function, a mapper, or the frontend: Blocker.
+- Dùng MapStruct: mọi chuyển đổi entity sang DTO response đi qua một mapper `@Mapper(componentModel = "spring")` trong `mapper/`. Một `toResponse`, `toXxxResponse` viết tay, hay một `.builder()` chép từng trường entity trong `service`/`service.impl`, là **Major**. Không tính: đổi kiểu thuần (`Short` → `intValue()` đơn lẻ không đọc entity), tuần tự hóa JSON (`toJson`, `toState`), một `.builder()` chỉ ghép các DTO đã được mapper ánh xạ sẵn (ví dụ `PayTicketOrderResponse`), hay một trường không lấy từ entity (ví dụ `QrCodeResponse`).
 - Cross-module calls (Thu → Đo → Chia) go through the service interface listed in `docs/specs/architecture/03-giao-dien-module.md`, never through the other module's repository or entity.
 - No dependency cycle between services. A service that needs a cycle is doing two jobs.
 - A pure rule (formula, eligibility, split) sits in a small class that needs no Spring context, so it is tested without a server.

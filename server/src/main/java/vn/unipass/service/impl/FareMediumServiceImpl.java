@@ -23,6 +23,7 @@ import vn.unipass.enums.MediumType;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.FareMediumMapper;
 import vn.unipass.repository.FareMediumRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.security.AuthenticatedUser;
@@ -48,6 +49,7 @@ public class FareMediumServiceImpl implements FareMediumService {
     QrCodeSigner qrCodeSigner;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
+    FareMediumMapper fareMediumMapper;
     Clock clock;
 
     // Attaches a new ACTIVE card; one APP_QR or NFC_CARD per account, CCCD_CHIP not counted. Source: srs-05 UP-WAL-02, UP-WAL-04.
@@ -98,7 +100,7 @@ public class FareMediumServiceImpl implements FareMediumService {
                     "Concurrent activation for account " + transitAccountId);
         }
         systemLogService.log("FareMediumService", "activateCard", "INFO", mediumType + " card " + id + " activated for account " + transitAccountId);
-        return toResponse(medium);
+        return fareMediumMapper.toResponse(medium);
     }
 
     // Takes an ACTIVE card out of use. Source: srs-05 UP-WAL-03; docs/database/05-account-wallet.md §4.3.
@@ -117,7 +119,7 @@ public class FareMediumServiceImpl implements FareMediumService {
         }
         block(medium, status, cleanReason);
         systemLogService.log("FareMediumService", "blockMedium", "INFO", "Card " + fareMediumId + " set to " + status);
-        return toResponse(medium);
+        return fareMediumMapper.toResponse(medium);
     }
 
     // Blocks the old card, then activates the new one, all or nothing. Source: srs-05 UP-WAL-03.
@@ -245,17 +247,5 @@ public class FareMediumServiceImpl implements FareMediumService {
 
     private static String last4(String text) {
         return text.length() <= 4 ? text : text.substring(text.length() - 4);
-    }
-
-    private FareMediumResponse toResponse(FareMedium medium) {
-        return FareMediumResponse.builder()
-                .fareMediumId(medium.getFareMediumId())
-                .transitAccountId(medium.getTransitAccountId())
-                .mediumType(medium.getMediumType())
-                .status(medium.getStatus())
-                .tokenLast4(medium.getTokenLast4())
-                .issuedAt(medium.getIssuedAt())
-                .blockedAt(medium.getBlockedAt())
-                .build();
     }
 }

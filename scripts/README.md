@@ -8,6 +8,7 @@ Các script hỗ trợ phát triển UniPass. Tất cả chạy **từ thư mụ
 | [`export-openapi.mjs`](#export-openapimjs) | Xuất tài liệu API (`docs/api/`) từ server đang chạy | Node 18+, server đang chạy |
 | [`init-env.mjs`](#init-envmjs) | Tạo hoặc bổ sung file `.env` cho máy dev | Node 18+ (Docker nếu muốn dò cờ bảo mật) |
 | [`sync-claude-rules.mjs`](#sync-claude-rulesmjs) | Sinh `.claude/rules/*.md` từ `.cursor/rules/*.mdc` | Node 18+ |
+| [`gdocs.mjs`](#gdocsmjs) | Đọc mục lục và thêm nội dung vào một mục của Google Docs báo cáo | Node 18+, tài khoản Google, OAuth client tự tạo |
 
 Quy ước chung:
 - Không script nào in giá trị bí mật. `init-env.mjs` chỉ in tên khóa. `unipass.sh` nạp `.env` vào tiến trình của nó và không in giá trị nào.
@@ -192,6 +193,110 @@ node scripts/sync-claude-rules.mjs --check
 
 - **Sửa file `.mdc`, rồi chạy script này.** Không sửa tay file trong `.claude/rules/`.
 - Skill thì khác: `.claude/skills/` và `.cursor/skills/` phải giống hệt nhau và bạn sửa cả hai; kiểm bằng `diff -rq .claude/skills .cursor/skills`.
+
+---
+
+## gdocs.mjs
+
+Đọc Google Docs báo cáo và thêm nội dung vào **một mục** mà không đụng mục khác. Chạy giống nhau trên Ubuntu, macOS và Windows, không cài thêm gói.
+
+### Các biến trong `.env`
+
+Script tự đọc `.env` ở thư mục gốc repo (không in giá trị ra màn hình). `.env` không được commit; `.env.example` chỉ chứa tên khóa, giá trị để trống.
+
+| Biến | Là gì | Lấy ở đâu | Bí mật? |
+|---|---|---|---|
+| `GOOGLE_DOCS_REPORT_ID` | Mã định danh của Google Docs báo cáo | Trong link của Doc: `https://docs.google.com/document/d/`**`ĐOẠN_NÀY`**`/edit`. Chỉ lấy đoạn giữa `/d/` và `/edit` | Không, nhưng ai có mã và quyền truy cập thì mở được Doc |
+| `GOOGLE_OAUTH_CLIENT_ID` | Tên "ứng dụng" của nhóm trong Google Cloud. Google dùng nó để biết ai đang xin quyền sửa Doc | Bước 4 bên dưới. Có dạng `123...-abc....apps.googleusercontent.com` | Không quá nhạy cảm, nhưng không đưa lên repo |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | "Mật khẩu" của ứng dụng đó | Cùng chỗ với Client ID, dạng `GOCSPX-...` | **Có.** Không dán vào chat, issue, commit hay ảnh chụp màn hình |
+
+Token đăng nhập của riêng bạn **không** nằm trong `.env`. Script lưu nó ở `~/.unipass/gdocs-token.json` (Windows: `C:\Users\<tên bạn>\.unipass\gdocs-token.json`), ngoài repo, nên mỗi người một token và không bao giờ vào git.
+
+### Hướng dẫn cài từng bước
+
+Làm một lần cho mỗi máy. Bước 1 đến 4 chỉ cần **một người** làm cho cả nhóm, những người còn lại nhận Client ID và Client Secret từ người đó qua kênh riêng (không qua repo hay nhóm chat công khai) rồi làm từ bước 5. Cũng có thể mỗi người tự làm bước 1 đến 4 cho dự án Google Cloud của mình.
+
+**Chuẩn bị:** Node 18 trở lên (`node -v`), một tài khoản Google (Gmail thường là đủ) **đã được cấp quyền Chỉnh sửa** trên Doc báo cáo.
+
+1. **Tạo dự án Google Cloud.** Vào https://console.cloud.google.com, chọn danh sách dự án ở thanh trên, bấm *New project*, đặt tên (ví dụ `unipass-docs`), bấm *Create*, rồi chọn dự án vừa tạo.
+2. **Bật Google Docs API.** Menu *APIs & Services* → *Library*, tìm "Google Docs API", bấm *Enable*.
+3. **Cấu hình màn hình đồng ý OAuth.** Menu *APIs & Services* → *OAuth consent screen* (giao diện mới tên *Google Auth platform*). Bấm *Get started*, điền tên ứng dụng và email hỗ trợ, chọn đối tượng **External**, điền email liên hệ rồi hoàn tất. Giữ trạng thái **Testing**. Ở mục *Audience* → *Test users*, bấm *Add users* và thêm email Google của **từng thành viên** sẽ dùng script. Người không có trong danh sách sẽ bị Google chặn.
+4. **Tạo OAuth client.** Menu *APIs & Services* → *Credentials* (hoặc *Clients*) → *Create credentials* → *OAuth client ID*, loại ứng dụng **Desktop app**, đặt tên bất kỳ, bấm *Create*. Sao chép **Client ID** và **Client secret** hiển thị. Chọn đúng *Desktop app*: các loại khác sẽ báo lỗi `redirect_uri_mismatch`.
+5. **Tạo `.env`.** Ở thư mục gốc repo:
+   - Chưa có `.env`: chạy `node scripts/init-env.mjs` (hoặc sao chép `.env.example` thành `.env`).
+   - Mở `.env` và thêm ba dòng (không có dấu cách quanh dấu `=`):
+     ```
+     GOOGLE_DOCS_REPORT_ID=<mã Doc>
+     GOOGLE_OAUTH_CLIENT_ID=<client id>
+     GOOGLE_OAUTH_CLIENT_SECRET=<client secret>
+     ```
+6. **Đăng nhập.** Chạy `node scripts/gdocs.mjs login`. Script in ra một đường link dài. Mở link trong trình duyệt, chọn tài khoản Google đã nằm trong danh sách Test users.
+   - Google báo *"Google hasn't verified this app"*: bấm *Advanced* rồi *Go to ... (unsafe)*. Đây là ứng dụng của chính nhóm bạn ở chế độ Testing nên bình thường.
+   - Tích cho phép xem và quản lý Google Docs, bấm *Continue*. Trang chuyển sang "Signed in. You can close this tab."
+   - Terminal in `Signed in. Token saved to ...`.
+7. **Thử đọc.** Chạy `node scripts/gdocs.mjs toc`. Kết quả đúng là danh sách heading của Doc, mỗi cấp thụt lề thêm hai dấu cách. Tới đây là cấu hình xong. Lệnh này chỉ đọc, không ghi gì.
+
+Khi thử ghi lần đầu, làm trên **bản sao** của Doc (*File → Make a copy*, đổi `GOOGLE_DOCS_REPORT_ID` tạm thời), chạy `insert-after-heading` không có `--yes` để xem bản chạy thử, rồi mới thêm `--yes`.
+
+### Gỡ lỗi khi cài
+
+| Thông báo hoặc dấu hiệu | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `GOOGLE_... is missing` | Thiếu khóa trong `.env`, hoặc chạy sai thư mục, hoặc có dấu cách quanh `=` | Kiểm tra ba dòng ở bước 5. Lưu file `.env` |
+| Trang Google báo `access_denied` / "app is being tested" | Email chưa nằm trong *Test users* | Bước 3, thêm email rồi đăng nhập lại |
+| `redirect_uri_mismatch` | OAuth client không phải loại *Desktop app* | Tạo lại client đúng loại ở bước 4, cập nhật `.env` |
+| `invalid_client` | Client ID hoặc Secret chép sai, thừa dấu cách | Chép lại từ trang Credentials |
+| `Docs API 403 ... has not been used in project` | Chưa bật Docs API | Bước 2, đợi vài phút |
+| `Docs API 403 ... permission` hoặc `404` | Tài khoản đăng nhập không có quyền Chỉnh sửa trên Doc, hoặc `GOOGLE_DOCS_REPORT_ID` sai | Xin quyền Chỉnh sửa, kiểm tra lại mã Doc |
+| `Google sent no refresh token` | Ứng dụng đã được cấp quyền trước đó | Vào https://myaccount.google.com/permissions gỡ ứng dụng, chạy lại `login` |
+| `invalid_grant` hoặc `Not signed in` sau vài ngày | Ở chế độ Testing Google thu hồi đăng nhập sau 7 ngày | Chạy lại `node scripts/gdocs.mjs login` |
+| Muốn đăng xuất | | Xóa file `~/.unipass/gdocs-token.json` và gỡ ứng dụng ở trang permissions nói trên |
+
+### Các lệnh
+
+| Lệnh | Việc |
+|---|---|
+| `node scripts/gdocs.mjs toc` | In danh sách heading của Doc |
+| `node scripts/gdocs.mjs get-url --heading "<tên>"` | In link đến heading đó |
+| `node scripts/gdocs.mjs insert-after-heading --heading "<tên>" --file <file.md>` | **Chạy thử**: in vị trí và số đoạn sẽ thêm, không ghi gì |
+| `... insert-after-heading ... --yes` | Ghi thật |
+| `... insert-after-heading ... --no-format` | Giữ kiểu chữ có sẵn của Doc, không áp quy cách trường |
+| `node scripts/gdocs.mjs format-section --heading "<tên>"` | **Chạy thử**: áp quy cách trường lên văn bản đã có trong mục, không đổi chữ nào |
+| `... format-section ... --yes` | Ghi thật |
+
+### Định dạng tự áp
+
+Văn bản chèn bằng `insert-after-heading` được định dạng theo quy cách trình bày của trường (hằng số `FORMAT` đầu file `gdocs.mjs`, đổi số ở đó nếu quy cách đổi):
+
+| Thành phần | Định dạng |
+|---|---|
+| Đoạn văn, danh sách | Times New Roman 13, dãn dòng 1,5, cách trên và dưới 6 pt |
+| Tiêu đề bảng (`Bảng x.y. ...`) | Times New Roman 12, căn giữa, cách trên và dưới 12 pt, nhãn `Bảng x.y` in nghiêng, đi liền bảng bên dưới |
+| Tiêu đề hình (`Hình x.y. ...`) | Như tiêu đề bảng, đặt dưới hình |
+| Chữ trong ô bảng | Times New Roman 12, cách trên và dưới 4 pt, dòng đầu in đậm |
+| Tiêu đề con (`####`...) | Times New Roman 14, in đậm |
+
+Không áp được qua API và cần làm tay: căn bảng ra giữa trang, lề trang, số trang, và font của tiêu đề chương/mục có sẵn. `format-section` chỉ đổi kiểu chữ và giãn cách, không đổi chữ; nó áp lên mọi đoạn thường trong mục (kể cả đoạn người khác viết), và bỏ qua tiêu đề.
+
+### Cách xử lý của `insert-after-heading`
+
+1. Tìm heading đúng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa). Không có hoặc trùng thì dừng và liệt kê heading gần giống.
+2. Thêm nội dung ở **cuối mục**, ngay trước heading kế tiếp. Không xóa và không ghi đè gì. Nếu mục đã có nội dung, in cảnh báo.
+3. Gửi một yêu cầu duy nhất kèm số phiên bản của Doc. Nếu ai đó sửa Doc giữa chừng, Google từ chối và không có gì bị ghi.
+
+### Markdown được hỗ trợ
+
+Tiêu đề `#` đến `######`, đoạn văn, danh sách `-` và `1.`, **in đậm** `**x**`, mã `` `x` ``, và **bảng** (`| a | b |` kèm dòng `|---|---|`; dòng đầu là tiêu đề cột, được in đậm).
+
+Bảng ghi thành hai bước: chèn bảng rỗng cùng văn bản, rồi đọc lại Doc để lấy vị trí ô thật và điền chữ. Nếu bước hai lỗi thì văn bản và bảng rỗng đã nằm trong Doc, script báo rõ để bạn điền tay hoặc xóa. Số cột mỗi dòng phải bằng dòng tiêu đề, và ô không chứa dấu `|`. Tiêu đề bảng ("Bảng 2.1. ...") viết thành một đoạn văn ngay trên bảng.
+
+**Khối mã (` ``` `, Mermaid) chưa hỗ trợ**: script dừng và báo lỗi. Sơ đồ giữ ở file riêng và chèn hình vào Doc bằng tay.
+
+### Lưu ý
+
+- Script không in token hay mã bí mật.
+- Mọi lệnh ghi cần `--yes`. Agent chỉ chạy `--yes` sau khi bạn xác nhận từng lần.
+- Chưa thử ghi thật với một Doc có dữ liệu. Lần đầu hãy thử trên một bản sao của Doc.
 
 ---
 

@@ -17,7 +17,7 @@ THU (Tuấn Anh) ──► ĐO (Bảo) ──► PHÂN BỔ DTi (Tuấn Anh) ─
 Ngày 26/10/2026 phần bù trừ chia đôi giữa Tuấn Anh và Kiên, theo chỗ nối tự nhiên của dữ liệu:
 
 - **Tuấn Anh** giữ khâu *phân bổ*. Giá đã trả, bảng giá và ngày hiệu lực của vé đều nằm ở module Thu, nên người làm Thu chia luôn giá vé thành các dòng theo tuyến và theo tháng. Phần này cần chuyến đi của Bảo (`RideQuery`).
-- **Kiên** giữ khâu *kỳ, sao kê và duyệt*, cộng đăng nhập và phân quyền. Kiên đọc các dòng phân bổ qua `PassAllocation`, thêm vé lượt và tiền mặt, gom sao kê, rồi cho hai cấp duyệt.
+- **Kiên** giữ khâu *kỳ, sao kê và duyệt*, cộng đăng nhập và phân quyền. Kiên đọc các dòng phân bổ qua `PassAllocation`, thêm vé lượt, gom sao kê, rồi cho hai cấp duyệt. Bù trừ không có dòng tiền mặt (Q11, 30/10/2026).
 
 Bảo giữ nguyên module Đo.
 
@@ -40,7 +40,7 @@ Chi tiết bảng vẫn nằm ở `docs/database/`. Trang báo cáo chỉ kể p
 
 ## Tuấn Anh — Thu và phân bổ: tiền vào, rồi chia theo tuyến
 
-Hệ thống tính giá, giữ ví, bán vé, và không thu tiền hai lần. Sau đó nó chia giá vé thời gian thành các dòng theo tuyến và theo tháng. Kiên nhận các dòng chia và tiền mặt đã thu từ đây.
+Hệ thống tính giá, giữ ví, bán vé, và không thu tiền hai lần. Sau đó nó chia giá vé thời gian thành các dòng theo tuyến và theo tháng. Kiên nhận các dòng chia từ đây. Hàm đánh dấu phân bổ đã vào kỳ của `PassAllocation` cũng do Tuấn Anh viết (Q81, 30/10/2026).
 
 Module: [00-module-thu.md](../specs/tuan-anh/00-module-thu.md).
 
@@ -74,18 +74,23 @@ Không code trong phần này: xe, ca chạy, người giám hộ, sự kiện t
 
 ## Kiên — Chia & Duyệt: tiền ra
 
-Nhân viên đăng nhập đúng vai trò. Cuối kỳ, Kiên nhận các dòng phân bổ của Tuấn Anh, thêm vé lượt và tiền mặt, gom thành sao kê từng tổ chức, và cho qua hai cấp duyệt.
+Nhân viên đăng nhập đúng vai trò. Cuối kỳ, Kiên nhận các dòng phân bổ của Tuấn Anh, thêm vé lượt, gom thành sao kê từng tổ chức, và cho qua hai cấp duyệt.
 
 Module: [00-module-chia.md](../specs/kien/00-module-chia.md).
 
 | Việc | Tài liệu | Xong khi |
 |---|---|---|
 | Đăng nhập và phân quyền | [01-iam-rbac.md](../database/01-iam-rbac.md), [srs-01](../specs/kien/srs-01-dang-nhap.md) | Nhân viên đăng nhập bằng mật khẩu và OTP, đúng vai trò mới vào được chức năng của vai trò đó. Admin tổ chức tạo nhân viên và gán vai trò. Hành khách đăng ký bằng email. Kế toán nhà vận hành chỉ thấy tổ chức mình |
-| Kỳ và dòng kỳ | [08-revenue-clearing.md](../database/08-revenue-clearing.md) §6, [srs-08](../specs/kien/srs-08-bu-tru.md) UP-CLR-02, 12, 17..19 | Kỳ nhận dòng phân bổ của Tuấn Anh, vé lượt và tiền mặt. Mỗi tháng một kỳ thường. Tổng dòng của tổ chức khớp tổng phân bổ |
+| Kỳ và dòng kỳ | [08-revenue-clearing.md](../database/08-revenue-clearing.md) §6, [srs-08](../specs/kien/srs-08-bu-tru.md) UP-CLR-02, 12, 17..19 | Kỳ nhận dòng phân bổ của Tuấn Anh và vé lượt. Mỗi tháng một kỳ thường. Tổng dòng của tổ chức khớp tổng phân bổ |
 | Sao kê và nhà vận hành xác nhận | [08-revenue-clearing.md](../database/08-revenue-clearing.md), [srs-08](../specs/kien/srs-08-bu-tru.md) UP-CLR-13, 14, 20 | Sao kê hiện lượt và km theo tuyến. Còn sao kê chưa xác nhận thì không trình duyệt |
-| Duyệt hai cấp | [08-revenue-clearing.md](../database/08-revenue-clearing.md), [srs-08](../specs/kien/srs-08-bu-tru.md) UP-CLR-06..08, 15, 16 | Hai cấp duyệt. Người lập không tự duyệt. Duyệt rồi không sửa số |
+| Duyệt hai cấp | [08-revenue-clearing.md](../database/08-revenue-clearing.md), [srs-08](../specs/kien/srs-08-bu-tru.md) UP-CLR-06..08, 15, 16, 26..28 | Hai cấp duyệt, người phải duyệt đọc từ `tblApprovalPolicy`; kỳ có trợ giá thì Sở Tài chính cùng duyệt cấp 2. Người lập không tự duyệt. Dữ liệu đầu vào đổi thì không duyệt được. Duyệt rồi không sửa số |
+| Bằng chứng khi từ chối sao kê | [08](../database/08-revenue-clearing.md) §4.14, [srs-08](../specs/kien/srs-08-bu-tru.md) UP-CLR-29 | Kế toán đính kèm PDF, PNG, JPG khi từ chối. Tệp không sửa được sau khi gửi |
 
-Không code trong phần này: MFA riêng cho từng thao tác nhạy cảm, refresh token, vé miễn phí tháng, quỹ vé không đi, khấu trừ, chuyển khoản kho bạc.
+Không code trong phần này: MFA riêng cho từng thao tác nhạy cảm, refresh token, vé miễn phí tháng, quỹ vé không đi, khấu trừ, chuyển khoản kho bạc, dòng tiền mặt (Q11), kỳ điều chỉnh (Q88), màn quản trị cấu hình bước duyệt (Q100d).
+
+Ngày 30/10/2026 (UNI-55) phần của Kiên thêm 2 bảng P0 (`tblApprovalPolicy`, `tblStatementEvidence`), 1 vai trò (`FINANCE_APPROVER`), 1 tài khoản seed và các yêu cầu UP-CLR-21..29. Điểm khối lượng ở mục "Khối lượng" chưa tính lại.
+
+Khi phần của Tuấn Anh hoặc Bảo chưa xong, Kiên seed tạm dữ liệu của họ bằng seeder bật theo biến môi trường và báo chủ bảng (Q89–Q91, 30/10/2026).
 
 ## Thu và Đo nối với nhau thế nào
 
@@ -131,7 +136,7 @@ Các con số khóa của bước 5: vé 300.000đ ra 216.585 + 83.415; vé 500.
 | **Nhận từ người kia** | `Entitlement` (chọn giá ưu tiên), `NetworkQuery` (cự ly đến cuối tuyến), `RideQuery` (chia DTi, gợi ý vé) | `FareQuote`, `FareWeightRate`, `Wallet`, `FareMedium`, `TicketLifecycle` |
 | **Không được làm** | Không biết tuyến và điểm dừng; không quyết ai được miễn cước | Không tự tính cước; không ghi sổ cái; cảnh báo gian lận không ghi tiền |
 
-Kiên nhận `PassAllocation` và `SalesQuery` từ Thu, dùng `RideQuery` của Bảo cho vé lượt, và cung cấp `AuthZ` cho cả nhóm.
+Kiên nhận `PassAllocation` từ Thu, dùng `RideQuery` của Bảo cho vé lượt, và cung cấp `AuthZ` cho cả nhóm. Kiên không còn dùng `SalesQuery` (Q11, 30/10/2026).
 
 ### Dữ liệu dùng chung: một chủ, nhiều người đọc
 
@@ -204,7 +209,7 @@ Ba người làm song song từ tuần đầu. Bên dùng một giao diện vi�
 |---|---|---|---|
 | 09–15/10 | Migration, seed ba vé, hàm giá, hàm chia DTi | Migration, seed tuyến và điểm, ghép chuyến | Migration, đăng nhập nhân viên và OTP |
 | 16–22/10 | Ví, sổ cái, đơn vé, khóa chống gửi trùng, chia giá vé theo tháng | Hành khách, API quẹt với ví giả | `AuthZ`, phiên, máy trạng thái kỳ, API duyệt |
-| 23–29/10 | QR 30 giây, kích hoạt vé, `SalesQuery`, bảng phân bổ | Nối ví thật, Vành đai 1, `RideQuery` | Kỳ đọc vé lượt, tiền mặt và `PassAllocation` (bản giả), sao kê |
+| 23–29/10 | QR 30 giây, kích hoạt vé, `SalesQuery`, bảng phân bổ | Nối ví thật, Vành đai 1, `RideQuery` | Kỳ đọc vé lượt và `PassAllocation` (bản giả), sao kê. Tiền mặt bỏ (Q11) |
 | 30/10–06/11 | Job phân bổ đọc chuyến thật, `PassAllocation`, màn hình mua vé, gợi ý vé | Màn hình cổng, cảnh báo gian lận | Nối `PassAllocation` thật, màn hình chốt kỳ, sao kê, duyệt |
 | 07–13/11 | Chạy hết đường demo cùng nhóm, viết chương | ← | ← |
 | 14–20/11 | Chạy lại ba bài kiểm tra, slide. Chỉ sửa lỗi chặn demo | ← | ← |
@@ -225,9 +230,10 @@ Ghi ở [README database](../database/README.md) §8. Ô trả lời để trố
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không | Khối lượng của Tuấn Anh và Bảo. Dòng `SINGLE_RIDE`, `CASH_OFFSET` ở sao kê của Kiên | 28/10/2026 (UNI-27 Q10): có trả theo lượt bằng ví cho buýt điện tử và metro. Vé lượt tại quầy và tiền mặt chưa chốt |
+| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không | Khối lượng của Tuấn Anh và Bảo. Dòng `SINGLE_RIDE`, `CASH_OFFSET` ở sao kê của Kiên | 28/10/2026 (UNI-27 Q10): có trả theo lượt bằng ví cho buýt điện tử và metro. 30/10/2026 (UNI-55): "Bỏ không làm dòng tiền mặt" ở bù trừ, không có `CASH_OFFSET`. Vé lượt tại quầy chưa chốt |
 | Q12 | Seed có mấy tổ chức | Sao kê theo tổ chức và hai cấp duyệt | 17/10/2026: năm tổ chức, xem [srs-01](../specs/kien/srs-01-dang-nhap.md) §3.3 |
-| Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | Danh sách P0 | |
+| Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | Danh sách P0 | 30/10/2026 (UNI-55): viết cứng trong service. Đổi cùng ngày bằng Q100: đưa `tblApprovalPolicy` vào P0, service đọc bảng. Thêm Q93: Sở Tài chính cùng duyệt cấp 2 khi kỳ có trợ giá |
+| Q81 | Ai đánh dấu phân bổ đã vào kỳ (`tblPassAllocation.Status`, `SettlementRunId`) | Thêm việc cho Tuấn Anh: hàm đánh dấu trong `PassAllocation` | 30/10/2026 (UNI-55): "chọn đề xuất A". Kiên viết chữ ký và bản tạm, Tuấn Anh viết bản thật và nhận lại bản tạm |
 
 ## Cả nhóm không code
 

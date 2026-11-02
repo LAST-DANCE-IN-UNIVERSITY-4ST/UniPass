@@ -31,9 +31,9 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.validator.password.PasswordValidator;
 
 /**
- * Creates the 16 staff accounts of srs-01 §3.3 at startup. Email domain and the shared password come from .env;
+ * Creates the 17 staff accounts of srs-01 §3.3 at startup. Email domain and the shared password come from .env;
  * no password or hash is written in migrations or code. Existing accounts are skipped, never overwritten.
- * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1.
+ * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1; UNI-64 B17 (STC-003, Q93e).
  */
 @Slf4j
 @Component
@@ -51,6 +51,7 @@ public class StaffSeeder implements CommandLineRunner {
             new SeedStaff("SXD-002", "SXD", "Người duyệt bước 2", "REGULATOR_APPROVER", "sxd.regulator-approver"),
             new SeedStaff("STC-001", "STC", "Quản trị tổ chức", "ORG_ADMIN", "stc.org-admin"),
             new SeedStaff("STC-002", "STC", "Cán bộ xem trợ giá", "FINANCE_VIEWER", "stc.finance-viewer"),
+            new SeedStaff("STC-003", "STC", "Người duyệt trợ giá", "FINANCE_APPROVER", "stc.finance-approver"),
             new SeedStaff("TRANSERCO-001", "TRANSERCO", "Quản trị tổ chức", "ORG_ADMIN", "transerco.org-admin"),
             new SeedStaff("TRANSERCO-002", "TRANSERCO", "Kế toán", "OPERATOR_ACCOUNTANT", "transerco.operator-accountant"),
             new SeedStaff("TRANSERCO-003", "TRANSERCO", "Nhân viên quầy", "OPERATOR_STAFF", "transerco.operator-staff"),

@@ -5,7 +5,7 @@ description: Review one UniPass function against its spec, the locked business r
 
 # Review against the spec
 
-Run this before asking the human to confirm step 3 or step 4. A review does not approve the gate and does not edit production code. Step 1 only inserts the empty section 6 (`CHƯA CÓ MÃ`).
+Run this before asking the human to confirm step 3 or step 4. For screens, run the step 3 review only after the human has approved them (`approve ui`, `docs/agent/orchestrator.md` §Step 3a); a UI change reopens the review for the touched files. A review does not approve the gate and does not edit production code. Step 1 only inserts the empty section 6 (`CHƯA CÓ MÃ`).
 
 Goal: find real defects and real gaps, not style. A finding without evidence is noise. A silent assumption is a bug in the review.
 
@@ -51,7 +51,7 @@ Run every group. The detailed defect patterns, with what to look for in this rep
 | A. Trace spec | Does every behavior sentence in `SPECS.md` map to code and to a `TEST.md` row, and does every branch in the code map to a sentence? |
 | B. Nghiệp vụ đã chốt | Do fare, cash rounding, hold/release, period ticket, one active card, Ring 1, concession, two-level approval, and the AI rule still hold? Are the locked figures untouched? |
 | C. Tiền | Is money `long` VND everywhere, with no float, no hidden rounding, no overflow, no negative or null? |
-| D. Kiến trúc layered | Does each class sit in the right layer and call only downward? Is the formula in one place? |
+| D. Kiến trúc layered | Does each class sit in the right layer and call only downward? Is the formula in one place? Does every entity-to-DTO conversion go through a MapStruct mapper in `mapper/` (`unipass-spring-boot`)? A hand-written `toResponse`, `toXxxResponse`, or a `.builder()` copying entity fields in `service`/`service.impl` is **Major**, not Minor — the exceptions are a pure type change, JSON serialization, a `.builder()` assembling already-mapped DTOs, or a field that never came from an entity. |
 | E. Giao dịch và đồng thời | Is each business action one transaction, safe under retry and two writers? Does an exception roll back state that must stay? |
 | F. Bảo mật | Is the caller authenticated, is the resource theirs, are secrets and personal data out of logs and responses? |
 | G. Dữ liệu | Are migrations in P0, are keys and indexes right, are queries free of N+1? |

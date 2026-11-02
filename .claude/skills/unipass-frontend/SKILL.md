@@ -16,8 +16,15 @@ Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-
 5. Display API integers only — never compute fare, hold, release, or DTi in the browser.
 6. Do not add npm packages until `PLAN.md` lists them and step 2 is approved. Stack names already approved for this app: `antd`, `@ant-design/nextjs-registry`, `@ant-design/cssinjs`, `zustand`, `tailwindcss`.
 
+## UI review first
+
+In a task step, show the screens before any check (`docs/agent/orchestrator.md` §Step 3a). After coding every screen in `PLAN.md`, run only `npx tsc --noEmit` in `frontend/`, then send the human one row per screen (route, role, viewport, states to check) and let them run `npm run dev`. Fix what they ask, rerun only `tsc`, and ask again. Run the Quick checks below once, after `approve ui` / `đồng ý giao diện`. After a later UI change, rerun only `npx eslint <changed files>` (and `npx vitest related --run <changed files>` at step 4).
+
 ## Quick checks
 
+Run after `approve ui`, not after every edit.
+
+- [ ] `npm run lint` passes
 - [ ] No `any` / `as any` in the diff
 - [ ] One root `AntdRegistry` + `StyleProvider layer` + `ConfigProvider`
 - [ ] `@layer theme, base, antd, components, utilities` before Tailwind import
@@ -36,5 +43,6 @@ Read and follow `.cursor/rules/unipass-frontend.mdc` and `.cursor/rules/unipass-
 | i18n check | `.cursor/skills/unipass-frontend/scripts/check-i18n.mjs` |
 | Layout and color | skill `unipass-design-system` |
 | Token check | `.cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs` |
+| UI review step | `docs/agent/orchestrator.md` §Step 3a |
 | Ant Design + Next.js | https://ant.design/docs/react/use-with-next |
 | Zustand TypeScript | https://zustand.docs.pmnd.rs/guides/typescript |

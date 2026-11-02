@@ -218,5 +218,167 @@
       "clearTitle": "Minh bạch",
       "clearText": "Hiệu quả"
     }
+  },
+  "policy": {
+    "link": "Chính sách và quy định",
+    "title": "Chính sách và quy định",
+    "subtitle": "Cách vé liên thông xe buýt – metro hoạt động, cách tính tiền, chính sách miễn giảm và các quy định áp dụng.",
+    "updated": "Cập nhật 29/10/2026",
+    "sourceLabel": "Nguồn:",
+    "tabs": {
+      "system": "Liên thông",
+      "fares": "Giá vé",
+      "concessions": "Miễn giảm",
+      "rules": "Quy định"
+    },
+    "groups": {
+      "network": {
+        "title": "Phạm vi liên thông",
+        "items": {
+          "modes": "Vé liên thông dùng cho vận tải hành khách công cộng có trợ giá: xe buýt và đường sắt đô thị (metro). Xe đạp công cộng và taxi chưa áp dụng.",
+          "coverage": "Từ 01/09/2026, vé ngày, vé tuần, vé tháng đa phương thức và vé miễn phí dùng được trên toàn bộ xe buýt có trợ giá và hai tuyến metro 2A (Cát Linh – Hà Đông), 3.1 (Nhổn – Cầu Giấy)."
+        },
+        "source": "QĐ 3316/QĐ-UBND ngày 27/06/2025, Phụ lục I mục 1.2; Thông báo của Trung tâm QL&ĐH GT ngày 28/08/2026."
+      },
+      "card": {
+        "title": "Tài khoản và thẻ",
+        "items": {
+          "oneAccount": "Mỗi hành khách có một tài khoản giao thông định danh; mỗi thẻ vé liên thông gắn với một tài khoản.",
+          "oneCard": "Tại một thời điểm, một tài khoản chỉ có một thẻ đang hoạt động: thẻ ảo (mã QR trên điện thoại) hoặc thẻ chip vật lý.",
+          "qrRefresh": "Mã QR của thẻ ảo tự đổi mỗi 30 giây.",
+          "tapInOut": "Một thẻ quẹt được ở cổng metro, cổng BRT và thiết bị trên xe buýt có trợ giá. Quẹt thẻ khi lên xe và quẹt lại khi xuống xe."
+        },
+        "source": "QĐ 3680/QĐ-UBND, Điều 2.8; Thông báo của Trung tâm QL&ĐH GT ngày 28/08/2026; quy trình vé điện tử của Trung tâm QL&ĐH GT áp dụng từ 01/07/2026."
+      },
+      "revenue": {
+        "title": "Chia doanh thu giữa các tuyến",
+        "items": {
+          "split": "Tiền vé đa phương thức được chia cho các tuyến hành khách đã đi, theo số lần lên xe và cự ly đi trên từng tuyến. Kết quả chia qua hai cấp duyệt: Trung tâm Quản lý và Điều hành giao thông, sau đó Sở Xây dựng."
+        },
+        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.4; QĐ 3680/QĐ-UBND, Điều 15 và Điều 19.1; quy trình duyệt của UniPass."
+      },
+      "singleRide": {
+        "title": "Vé lượt – trả theo từng chuyến",
+        "items": {
+          "payPerRide": "Vé lượt trả theo từng chuyến, bằng ví điện tử trong tài khoản hoặc bằng tiền mặt.",
+          "formula": "Giá vé lượt = giá mở cửa + cự ly × giá 1 km. Xe buýt: 3.000 đ + 450 đ/km. Metro: 8.000 đ + 850 đ/km.",
+          "electronic": "Thanh toán điện tử tính đúng cự ly từ điểm lên đến điểm xuống, kể cả phần lẻ kilômét, không làm tròn.",
+          "cash": "Thanh toán tiền mặt làm tròn lên hàng nghìn. Xe buýt trả tiền mặt tính cự ly từ điểm lên đến cuối tuyến và không quẹt khi xuống; metro trả tiền mặt tính theo cặp ga."
+        },
+        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.2.1; Phụ lục II (xe buýt) và Phụ lục III (metro)."
+      },
+      "busHold": {
+        "title": "Xe buýt trả bằng ví",
+        "items": {
+          "hold": "Khi lên xe, hệ thống tạm giữ trong ví số tiền cước tính đến cuối tuyến.",
+          "release": "Khi quẹt thẻ xuống xe, hệ thống hoàn lại phần chênh lệch giữa số đã tạm giữ và giá thực của chuyến.",
+          "missedTapOut": "Nếu quên quẹt thẻ khi xuống, phần đã tạm giữ không được hoàn."
+        },
+        "source": "Quy trình vé điện tử xe buýt của Trung tâm QL&ĐH GT áp dụng từ 01/07/2026."
+      },
+      "passes": {
+        "title": "Vé đa phương thức (ngày, tuần, tháng)",
+        "items": {
+          "prices": "Một vé dùng chung xe buýt và metro, không giới hạn số tuyến: vé ngày 50.000 đ, vé tuần 200.000 đ, vé tháng 500.000 đ (phổ thông) hoặc 250.000 đ (ưu tiên).",
+          "validity": "Thời hạn tính từ lần dùng đầu tiên: 1 ngày, 1 tuần hoặc 30 ngày. Ngày lễ, Tết không được cộng thêm. Chỉ vé tháng có giá ưu tiên.",
+          "tap": "Khi quẹt lên, hệ thống chỉ kiểm tra vé còn hạn. Lần quẹt xuống dùng để thống kê và chia doanh thu, không trừ tiền trong ví.",
+          "insurance": "Mọi mức giá đã gồm bảo hiểm thân thể hành khách."
+        },
+        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.1.1 và Phụ lục IV."
+      },
+      "free": {
+        "title": "Đối tượng được miễn vé",
+        "items": {
+          "groups": "Người có công, người khuyết tật, người cao tuổi (từ đủ 60 tuổi), trẻ em dưới 6 tuổi và nhân khẩu thuộc hộ nghèo."
+        },
+        "source": "Nghị quyết 07/2019/NQ-HĐND, Điều 2 khoản 3; QĐ 5290/QĐ-UBND ngày 09/10/2024."
+      },
+      "priority": {
+        "title": "Đối tượng được giảm 50% vé tháng",
+        "items": {
+          "groups": "Học sinh phổ thông; sinh viên đại học, cao đẳng, trung học chuyên nghiệp, dạy nghề (không kể hệ vừa học vừa làm); công nhân các khu công nghiệp.",
+          "apply": "Tài khoản mới mặc định là hạng phổ thông. Để hưởng giá ưu tiên hoặc được miễn vé, hành khách nộp giấy tờ chứng minh đối tượng để được duyệt."
+        },
+        "source": "Nghị quyết 07/2019/NQ-HĐND; QĐ 5290/QĐ-UBND; Thông báo của Trung tâm QL&ĐH GT ngày 28/08/2026."
+      },
+      "ringOne": {
+        "title": "Miễn cước xe buýt trong Vành đai 1",
+        "items": {
+          "waiver": "Từ 01/07/2026 đến 30/06/2027, khách đi xe buýt được miễn cước khi điểm lên xe nằm trong Vành đai 1. Không áp dụng cho xe buýt du lịch."
+        },
+        "source": "Quy trình vé điện tử của Trung tâm QL&ĐH GT áp dụng từ 01/07/2026."
+      },
+      "legal": {
+        "title": "Văn bản áp dụng",
+        "items": {
+          "qd3316": "QĐ 3316/QĐ-UBND ngày 27/06/2025 của UBND Thành phố Hà Nội về phương án vé liên thông đa phương thức, đính chính bởi QĐ 3553/QĐ-UBND ngày 30/06/2025.",
+          "nq07": "Nghị quyết 07/2019/NQ-HĐND ngày 10/07/2019 và QĐ 5290/QĐ-UBND ngày 09/10/2024 về miễn, giảm giá vé.",
+          "qd3680": "QĐ 3680/QĐ-UBND ngày 16/07/2024 về hệ thống thu soát vé tự động (AFC) liên thông.",
+          "notice": "Thông báo của Trung tâm Quản lý và Điều hành giao thông ngày 28/08/2026 về triển khai vé điện tử liên thông đa phương thức từ 01/09/2026."
+        },
+        "source": "Cổng thông tin UBND Thành phố Hà Nội; trang Sở Xây dựng Hà Nội."
+      },
+      "account": {
+        "title": "Quy định tài khoản UniPass",
+        "items": {
+          "password": "Mật khẩu dài tối thiểu 8 ký tự, có đủ chữ hoa, chữ thường, chữ số và ký tự đặc biệt.",
+          "lockout": "Nhập sai 5 lần liên tiếp thì tài khoản bị tạm khóa 15 phút, hết thời gian thì tự mở.",
+          "session": "Tài khoản nhân viên chỉ có một phiên đăng nhập: đăng nhập ở máy khác thì phiên cũ hết hiệu lực. Phiên của hành khách giữ tối đa 30 ngày."
+        },
+        "source": "Quy định tài khoản của UniPass; QĐ 3680/QĐ-UBND, Điều 12.8."
+      }
+    },
+    "fareExamples": {
+      "title": "Ví dụ theo bảng giá của QĐ 3316",
+      "tripHeader": "Chuyến đi",
+      "amountHeader": "Giá vé",
+      "rows": {
+        "metro1to2": {
+          "trip": "Metro 2A, ga Cát Linh → ga La Thành, điện tử",
+          "amount": "8.595 đ"
+        },
+        "metro1to12": {
+          "trip": "Metro 2A, ga Cát Linh → ga Yên Nghĩa, điện tử",
+          "amount": "18.625 đ"
+        },
+        "busElectronic1km": {
+          "trip": "Xe buýt đi 1 km, điện tử",
+          "amount": "3.450 đ"
+        },
+        "busCash1km": {
+          "trip": "Xe buýt, 1 km đến cuối tuyến, tiền mặt",
+          "amount": "4.000 đ"
+        }
+      }
+    }
+  },
+  "footer": {
+    "tagline": "Hệ thống vé liên thông xe buýt – metro Hà Nội",
+    "contact": {
+      "title": "Thông tin liên hệ",
+      "department": "Sở Xây dựng Hà Nội",
+      "center": "Trung tâm Quản lý và Điều hành giao thông Thành phố",
+      "phoneLabel": "Số điện thoại:",
+      "emailLabel": "Email:"
+    },
+    "links": {
+      "title": "Liên kết",
+      "policy": "Chính sách và quy định",
+      "login": "Đăng nhập",
+      "register": "Đăng ký tài khoản hành khách",
+      "department": "Sở Xây dựng Hà Nội",
+      "eticket": "Đăng ký thẻ vé điện tử"
+    },
+    "legal": {
+      "title": "Văn bản áp dụng",
+      "qd3316": "QĐ 3316/QĐ-UBND – Phương án vé liên thông",
+      "qd3553": "QĐ 3553/QĐ-UBND – Đính chính QĐ 3316",
+      "nq07": "NQ 07/2019/NQ-HĐND – Miễn, giảm giá vé",
+      "qd5290": "QĐ 5290/QĐ-UBND – Giá vé xe buýt, miễn giảm",
+      "qd3680": "QĐ 3680/QĐ-UBND – Hệ thống thu soát vé tự động"
+    },
+    "copyright": "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
+    "version": "Phiên bản 1.0.0",
+    "backToTop": "Lên đầu trang"
   }
 }

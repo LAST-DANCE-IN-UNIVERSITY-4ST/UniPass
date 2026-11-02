@@ -118,7 +118,7 @@ Mỗi request có phiên đi qua `SessionCheckFilter`: kiểm tuổi tối đa c
 | Service | `AuthService` / `AuthServiceImpl` (đăng nhập, đăng ký, quên mật khẩu, người đang đăng nhập); `OtpService`; `UserSessionService`; `CurrentUserService` (giao diện `AuthZ` cho module khác) |
 | Domain (không phụ thuộc Spring) | `OtpState`, `LoginAttempts`, `SessionLifetime`, `RoleGrantValidity`, `EmailAddress`, cổng `OtpSender` |
 | Validator | `@StrongPassword` + `PasswordValidator` |
-| Security | `SessionCheckFilter`, `RestSecurityErrorHandler`, `SpaCsrfTokenRequestHandler`, `AuthenticatedUser`, `MailOtpSender` (adapter của `OtpSender`) |
+| Security | `SessionCheckFilter`, `RestSecurityErrorHandler`, `SpaCsrfTokenRequestHandler`, `AuthenticatedUser`, `MailOtpSender` (adapter của `OtpSender`), `OtpMailTemplate` (dựng tiêu đề, bản HTML và bản văn bản thuần của mail OTP từ mẫu `mail/otp.html`, UNI-52) |
 | Repository, Entity | `UserAccount`, `Staff`, `Passenger`, `MfaFactor`, `Role`, `Permission`, `UserRole`, `Organization` |
 
 ### 2.4.2. Lược đồ cơ sở dữ liệu

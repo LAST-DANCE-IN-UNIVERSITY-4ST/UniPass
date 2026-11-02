@@ -217,6 +217,201 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.qrCode` | string |  | Text to draw as the QR: UP1.<card id>.<issued-at in epoch seconds>.<signature>. Fetch a new one every 30 seconds. example `"UP1.3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b.1793000000.Zm9v"` |
 | `message` | string |  |  |
 
+## PhysicalCardRequest
+
+Thu (Collect): submit a request for a physical chip card. No app or login needed.
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/physical-card-requests` | Submit a physical card request |
+
+### POST `/api/v1/physical-card-requests`
+
+**Submit a physical card request**
+
+Public, no login (srs-06 UP-SALE-06, 07): a passenger who does not use the app registers for a chip card. The "data" part carries the fields; photoFront, photoBack and portrait are the three uploaded photos. deliveryAddress is required when deliveryMethod is COURIER. Only writes the request at SUBMITTED; approval and production are out of this task's scope. Source: docs/database/06-ticket-sales.md §4.6.
+
+Authentication: none (public)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `data` | SubmitPhysicalCardRequestRequest | yes |  |
+| `data.deliveryAddress` | string |  | Required when deliveryMethod is COURIER; not needed for PICKUP_KIM_MA |
+| `data.deliveryMethod` | enum (COURIER, PICKUP_KIM_MA) | yes | How the card reaches the applicant |
+| `data.idNumber` | string | yes | CCCD number. Hashed on arrival, never stored as-is. length >= 1 |
+| `data.phoneNumber` | string | yes | Phone number of the applicant. length >= 1 |
+| `data.requestedClass` | enum (STANDARD, PRIORITY, FREE) | yes | Price class the applicant claims |
+| `data.ticketOrderId` | string uuid |  | A ticket order already placed through POST /ticket-orders, attached to this registration, if any |
+| `photoBack` | string binary | yes |  |
+| `photoFront` | string binary | yes |  |
+| `portrait` | string binary | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | The request, at SUBMITTED. |
+| 400 | A required field is missing, deliveryMethod is COURIER with no deliveryAddress (DELIVERY_ADDRESS_REQUIRED), or a photo part is not a real JPEG or PNG (INVALID_PHOTO_FORMAT). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PhysicalCardRequestResponse |  |  |
+| `data.deliveryMethod` | enum (COURIER, PICKUP_KIM_MA) |  | How the card will reach the applicant |
+| `data.physicalCardRequestId` | string uuid |  | Id of the stored request |
+| `data.requestNo` | string |  | Human-readable document number. example `"PCR-202611-000001"` |
+| `data.status` | enum (SUBMITTED, APPROVED, REJECTED, PRODUCING, SHIPPED, READY_PICKUP, ACTIVATED) |  | Status right after submission. example `"SUBMITTED"` |
+| `data.submittedAt` | string date-time |  | When the request was submitted |
+| `message` | string |  |  |
+
+## TicketOrder
+
+Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/ticket-orders` | Place a ticket order |
+| POST | `/api/v1/ticket-orders/{ticketOrderId}/payments` | Pay an order from the wallet |
+
+### POST `/api/v1/ticket-orders`
+
+**Place a ticket order**
+
+Needs the TICKET:PURCHASE permission and an Idempotency-Key header of 1 to 70 characters. Fixes the price of every line at today's price and the caller's price class (PRIORITY for a rider with an approved priority entitlement, else STANDARD), and creates the order in AWAITING_PAYMENT. Send the same key again with the same lines to get the first order back; the same key with other lines is a conflict. 1 to 3 lines, one ticket each, each product at most once. Source: srs-06 UP-SALE-01, 02, 03, 05; docs/database/06-ticket-sales.md §4.2, §4.3, §6.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `Idempotency-Key (header)` | string | yes | A key you make up for this order, 1 to 70 characters. Send the same key to retry safely |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `lines` | TicketOrderLineRequest[] | yes | Lines of the order: 1 to 3, each product at most once |
+| `lines[].productCode` | string | yes | Code of the ticket product, for example MULTI_MONTH. length >= 0. length <= 40. example `"MULTI_MONTH"` |
+| `lines[].quantity` | integer int32 | yes | Number of tickets in this line. Only 1 is accepted for now. >= 1. <= 1. example `1` |
+| `transitAccountId` | string uuid | yes | Transit account that pays for the tickets and will hold them. Must belong to the caller |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | The order, with the price of each line. |
+| 400 | Validation failed, or the Idempotency-Key is missing or longer than 70 characters (IDEMPOTENCY_KEY_INVALID). |
+| 403 | The caller lacks the TICKET:PURCHASE permission or does not own this transit account (UNAUTHORIZED). |
+| 404 | No such transit account (WALLET_NOT_FOUND), product (TICKET_PRODUCT_NOT_FOUND) or price (TICKET_PRICE_NOT_FOUND). |
+| 409 | The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT). |
+| 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE), or the product is not sold yet (TICKET_PRODUCT_NOT_SELLABLE). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TicketOrderResponse |  |  |
+| `data.channel` | enum (APP, COUNTER, TVM, WEB) |  |  |
+| `data.currencyCode` | string |  | example `"VND"` |
+| `data.discountVnd` | integer int64 |  |  |
+| `data.issuedAt` | string date-time |  |  |
+| `data.lines` | TicketOrderLineResponse[] |  |  |
+| `data.lines[].lineAmountVnd` | integer int64 |  | Quantity times unit price, in VND. example `250000` |
+| `data.lines[].lineNo` | integer int32 |  | Position of the line in the order, from 1 |
+| `data.lines[].productCode` | string |  | Code of the ticket product. example `"MULTI_MONTH"` |
+| `data.lines[].quantity` | integer int32 |  |  |
+| `data.lines[].riderClass` | enum (STANDARD, PRIORITY) |  | Price class applied: PRIORITY for a rider with an approved priority entitlement, else STANDARD |
+| `data.lines[].unitPriceVnd` | integer int64 |  | Price of one ticket in VND, fixed when the order was placed. example `250000` |
+| `data.orderNo` | string |  | Readable order number, TO-YYYYMM-######. example `"TO-202610-000001"` |
+| `data.paidAmountVnd` | integer int64 |  |  |
+| `data.paidAt` | string date-time |  |  |
+| `data.placedAt` | string date-time |  |  |
+| `data.status` | enum (DRAFT, AWAITING_PAYMENT, PAID, ISSUING, ISSUED, CANCELLED, REFUNDED, PARTIAL_REFUND) |  | AWAITING_PAYMENT after placing, ISSUED after a successful payment |
+| `data.subtotalVnd` | integer int64 |  |  |
+| `data.ticketOrderId` | string uuid |  |  |
+| `data.totalAmountVnd` | integer int64 |  | Amount to pay in VND. example `250000` |
+| `message` | string |  |  |
+
+### POST `/api/v1/ticket-orders/{ticketOrderId}/payments`
+
+**Pay an order from the wallet**
+
+Needs the TICKET:PURCHASE permission and an Idempotency-Key header of 1 to 70 characters. Takes the order total from the wallet, marks the order PAID and then ISSUED, and issues the tickets, all in one transaction. Only WALLET is supported. Send the same key again to get the first result back without a second charge. A failed payment leaves nothing behind, so the same key may be sent again after topping up. Source: srs-06 UP-SALE-05; docs/database/06-ticket-sales.md §3, §4.5.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `ticketOrderId (path)` | string uuid | yes | Order to pay |
+| `Idempotency-Key (header)` | string | yes | A key you make up for this payment, 1 to 70 characters. Send the same key to retry safely |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `method` | enum (WALLET, PAYMENT_GATEWAY, CASH, BANK_CARD_EMV, BANK_TRANSFER) | yes | How to pay. Only WALLET is supported for now. example `"WALLET"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The order (ISSUED), the payment and the tickets. |
+| 400 | The method is not WALLET (PAYMENT_METHOD_NOT_SUPPORTED), or the Idempotency-Key is missing or too long (IDEMPOTENCY_KEY_INVALID). |
+| 403 | The caller lacks the TICKET:PURCHASE permission or is not the buyer of this order (UNAUTHORIZED). |
+| 404 | No such order (TICKET_ORDER_NOT_FOUND). |
+| 409 | The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), or the key was used for another command or is still running (IDEMPOTENCY_CONFLICT). |
+| 422 | The wallet balance is too low (INSUFFICIENT_BALANCE), or the account is not ACTIVE (WALLET_NOT_ACTIVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PayTicketOrderResponse |  |  |
+| `data.order` | TicketOrderResponse |  |  |
+| `data.order.channel` | enum (APP, COUNTER, TVM, WEB) |  |  |
+| `data.order.currencyCode` | string |  | example `"VND"` |
+| `data.order.discountVnd` | integer int64 |  |  |
+| `data.order.issuedAt` | string date-time |  |  |
+| `data.order.lines` | TicketOrderLineResponse[] |  |  |
+| `data.order.lines[].lineAmountVnd` | integer int64 |  | Quantity times unit price, in VND. example `250000` |
+| `data.order.lines[].lineNo` | integer int32 |  | Position of the line in the order, from 1 |
+| `data.order.lines[].productCode` | string |  | Code of the ticket product. example `"MULTI_MONTH"` |
+| `data.order.lines[].quantity` | integer int32 |  |  |
+| `data.order.lines[].riderClass` | enum (STANDARD, PRIORITY) |  | Price class applied: PRIORITY for a rider with an approved priority entitlement, else STANDARD |
+| `data.order.lines[].unitPriceVnd` | integer int64 |  | Price of one ticket in VND, fixed when the order was placed. example `250000` |
+| `data.order.orderNo` | string |  | Readable order number, TO-YYYYMM-######. example `"TO-202610-000001"` |
+| `data.order.paidAmountVnd` | integer int64 |  |  |
+| `data.order.paidAt` | string date-time |  |  |
+| `data.order.placedAt` | string date-time |  |  |
+| `data.order.status` | enum (DRAFT, AWAITING_PAYMENT, PAID, ISSUING, ISSUED, CANCELLED, REFUNDED, PARTIAL_REFUND) |  | AWAITING_PAYMENT after placing, ISSUED after a successful payment |
+| `data.order.subtotalVnd` | integer int64 |  |  |
+| `data.order.ticketOrderId` | string uuid |  |  |
+| `data.order.totalAmountVnd` | integer int64 |  | Amount to pay in VND. example `250000` |
+| `data.payment` | PaymentResponse |  |  |
+| `data.payment.amountVnd` | integer int64 |  |  |
+| `data.payment.method` | enum (WALLET, PAYMENT_GATEWAY, CASH, BANK_CARD_EMV, BANK_TRANSFER) |  |  |
+| `data.payment.paidAt` | string date-time |  |  |
+| `data.payment.paymentId` | string uuid |  |  |
+| `data.payment.status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  |  |
+| `data.tickets` | PassengerTicketResponse[] |  |  |
+| `data.tickets[].passengerTicketId` | string uuid |  |  |
+| `data.tickets[].pricePaidVnd` | integer int64 |  | Price paid for this ticket in VND. example `250000` |
+| `data.tickets[].productCode` | string |  |  |
+| `data.tickets[].purchasedAt` | string date-time |  |  |
+| `data.tickets[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
+| `data.tickets[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
+| `data.tickets[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `message` | string |  |  |
+
 ## Wallet
 
 Thu (Collect): wallet balance and top-up.

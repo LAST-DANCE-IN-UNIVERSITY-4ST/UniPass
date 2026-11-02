@@ -368,6 +368,7 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 | `CLEARING_APPROVER` | Trung tâm QL&ĐH – duyệt bước 1 | ALL | Xung đột với `CLEARING_OPERATOR` |
 | `REGULATOR_APPROVER` | Sở Xây dựng – duyệt bước 2, giám sát | ALL | |
 | `FINANCE_VIEWER` | Sở Tài chính | ALL (đọc) | Xem trợ giá |
+| `FINANCE_APPROVER` | Sở Tài chính – cùng duyệt cấp 2 khi kỳ có trợ giá | ALL | Thêm 30/10/2026 (UNI-55) **[Q93]** |
 | `SUPPORT_AGENT` | Chăm sóc khách hàng | ALL (giới hạn trường PII) | Xử lý khiếu nại |
 | `AUDITOR` | Kiểm toán | ALL (đọc) | Xem `tblAuditLog` |
 
@@ -389,6 +390,8 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 
 `org` = chỉ dữ liệu của tổ chức mình (`DataScope = OWN_ORGANIZATION`).
 
+Hai vai trò của Sở Tài chính không có cột ở bảng trên: `FINANCE_VIEWER` có `SETTLEMENT:READ` (UNI-13 Q76). `FINANCE_APPROVER` có `SETTLEMENT:READ` và `SETTLEMENT:APPROVE`, chỉ được tính ở cấp 2 khi kỳ có trợ giá; cấp duyệt lấy từ `tblApprovalPolicy` (domain 08 §4.11) **[Q93, Q100]**.
+
 Quyền quản trị tài khoản **[Q22, Q37]**:
 
 | Permission | SYS_ADMIN | ORG_ADMIN |
@@ -398,7 +401,7 @@ Quyền quản trị tài khoản **[Q22, Q37]**:
 | `STAFF:UPDATE` (sửa, khóa, mở, đặt mật khẩu tạm) | ✔ | org |
 | `USER_ROLE:ASSIGN` (gán và thu hồi) | ✔ | org |
 
-Người gán ghi vào `tblUserRole.GrantedBy`. P0 seed 11 vai trò ở bảng trên.
+Người gán ghi vào `tblUserRole.GrantedBy`. P0 seed 11 vai trò ở bảng trên; thêm `FINANCE_APPROVER` thành 12 (30/10/2026, Q93, seed bằng migration mới như UNI-13).
 
 **Khóa và phiên [Q20 ngày 17/10/2026; Q39, Q40, Q54, Q55 ngày 22/10/2026; Q60 ngày 23/10/2026]:**
 - Sai 5 lần liên tiếp thì `LockedUntil` = now + 15 phút, hết giờ tự mở. Một lần sai là sai mật khẩu, hoặc sai OTP đăng nhập của nhân viên. Đặt lại mật khẩu bằng OTP cũng mở khóa. Khóa tài khoản theo QĐ 3680 Điều 12.8.đ ([can-cu-qd-3680.md](can-cu-qd-3680.md)).
