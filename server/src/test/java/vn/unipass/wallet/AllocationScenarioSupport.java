@@ -27,10 +27,20 @@ public abstract class AllocationScenarioSupport extends TicketSalesScenarioSuppo
         FakeRideQuery fakeRideQuery() {
             return new FakeRideQuery();
         }
+
+        // No FastAPI container in tests (UNI-37); defaults to the same 0.5 the real client falls back to.
+        @Bean
+        @Primary
+        FakeRecommendationScoringClient fakeRecommendationScoringClient() {
+            return new FakeRecommendationScoringClient();
+        }
     }
 
     @Autowired
     protected FakeRideQuery rideQuery;
+
+    @Autowired
+    protected FakeRecommendationScoringClient recommendationScoringClient;
 
     @Autowired
     protected PassAllocationService passAllocations;
@@ -41,6 +51,7 @@ public abstract class AllocationScenarioSupport extends TicketSalesScenarioSuppo
     @BeforeEach
     void clearRideQueryStubs() {
         rideQuery.clear();
+        recommendationScoringClient.stub(0.5);
     }
 
     // ----- fixtures -----

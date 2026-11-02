@@ -52,8 +52,8 @@ class SchemaMigrationTest {
         Flyway flyway = newFlyway();
         flyway.migrate();
         // UNI-23 TEST T1: every migration applied on an empty database (SPECS §1.1, §1.11); V19 added by UNI-30 (Q6),
-        // V20 by UNI-64 (TEST T1, Q1).
-        assertEquals("20",flyway.info().current().getVersion().getVersion());
+        // V20 by UNI-64 (TEST T1, Q1), V21 by UNI-37 (tblAiModelRegistry enters P0).
+        assertEquals("21",flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }

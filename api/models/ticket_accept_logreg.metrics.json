@@ -1,0 +1,8 @@
+{
+  "nSamples": 2000,
+  "trainAccuracy": 0.75,
+  "testAccuracy": 0.775,
+  "testAucRoc": 0.8467,
+  "trainedAt": "2026-11-02",
+  "note": "Synthetic demo data, not real passenger ACCEPTED/DISMISSED history (UNI-37 SPECS.md \u00a72 item 13)."
+}
