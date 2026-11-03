@@ -12,6 +12,7 @@ import {
   WalletOutlined,
   HistoryOutlined,
   UserOutlined,
+  BulbOutlined,
 } from "@ant-design/icons"
 import type { UserType } from "../../types/auth"
 
@@ -103,6 +104,13 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.history",
     fallbackLabel: "Lịch sử chuyến đi",
     icon: HistoryOutlined,
+  },
+  {
+    key: "recommendations",
+    href: "/recommendations",
+    labelKey: "nav.recommendations",
+    fallbackLabel: "Gợi ý vé",
+    icon: BulbOutlined,
   },
   {
     key: "profile",

@@ -16,10 +16,12 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.request.fare.FareQuoteRequest;
 import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.dto.response.fare.FareQuoteResponse;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
+import vn.unipass.dto.response.ticket.TicketRecommendationResponse;
 import vn.unipass.entity.AiModelRegistry;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.entity.TicketRecommendation;
@@ -30,10 +32,12 @@ import vn.unipass.enums.TicketRecommendationStatus;
 import vn.unipass.enums.TransportMode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.TicketRecommendationMapper;
 import vn.unipass.repository.AiModelRegistryRepository;
 import vn.unipass.repository.TicketProductRepository;
 import vn.unipass.repository.TicketRecommendationRepository;
 import vn.unipass.service.FareService;
+import vn.unipass.service.PassengerAccountService;
 import vn.unipass.service.RecommendationScoringClient;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SystemLogService;
@@ -64,6 +68,8 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
     AiModelRegistryRepository aiModelRegistryRepository;
     TicketRecommendationRepository ticketRecommendationRepository;
     RecommendationScoringClient recommendationScoringClient;
+    PassengerAccountService passengerAccountService;
+    TicketRecommendationMapper ticketRecommendationMapper;
     SystemLogService systemLogService;
     ObjectMapper objectMapper;
     Clock clock;
@@ -123,6 +129,25 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
         log.info("[TicketRecommendationService.generateRecommendation] account={}: recommended {} , saving={} VND",
                 transitAccountId, cheapest.getKey(), estimatedSaving);
         return Optional.of(recommendation.getRecommendationId());
+    }
+
+    // The "xem gợi ý" screen (UNI-38 Q2): the caller's newest still-ACTIVE, not-expired recommendation, or none.
+    // No readOnly transaction here (auto-review round 1 Đ2): passengerAccountService.findMine() may open a new
+    // tblTransitAccount row on first use, and that write would join this method's transaction (default propagation)
+    // and be rejected by PostgreSQL if this one were read-only. Each repository call keeps its own transaction instead.
+    @Override
+    public Optional<TicketRecommendationResponse> findActiveForMyAccount() {
+        UUID transitAccountId = passengerAccountService.findMine().getTransitAccountId();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        return ticketRecommendationRepository
+                .findFirstByTransitAccountIdAndStatusAndValidUntilAfterOrderByGeneratedAtDesc(transitAccountId,
+                        TicketRecommendationStatus.ACTIVE, now)
+                .map(recommendation -> {
+                    String productCode = ticketProductRepository.findById(recommendation.getRecommendedProductId())
+                            .map(TicketProduct::getProductCode)
+                            .orElseThrow(() -> new AppException(ErrorCode.TICKET_PRODUCT_NOT_FOUND));
+                    return ticketRecommendationMapper.toResponse(recommendation, productCode);
+                });
     }
 
     // The real RideQuery of module Đo when it exists, else the default that refuses (UNI-37 Q1, same pattern as UNI-32).

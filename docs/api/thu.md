@@ -412,6 +412,76 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.tickets[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
 | `message` | string |  |  |
 
+## TicketRecommendation
+
+Thu (Collect): the logged-in passenger's ticket-saving suggestion (UNI-37, UNI-38).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/ticket-recommendations/mine` | Get my ticket recommendation |
+
+### GET `/api/v1/ticket-recommendations/mine`
+
+**Get my ticket recommendation**
+
+Returns the newest ACTIVE, not-yet-expired recommendation of the logged-in passenger's account, or null when there is none. Read only; never writes a balance, ledger, price or recommendation row. Source: docs/database/10-ai.md §4.2, UNI-37 SPECS.md, UNI-38 Q2.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The recommendation, or null data when there is none. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TicketRecommendationResponse |  |  |
+| `data.baselineCostVnd` | integer int64 |  | Rule-computed cost in VND of the passenger's ride history if paid single-ride. example `939000` |
+| `data.estimatedSavingVnd` | integer int64 |  | Rule-computed saving in VND if the passenger switches, never negative. example `439000` |
+| `data.generatedAt` | string date-time |  | When this recommendation was generated |
+| `data.recommendationId` | string uuid |  | Id of the recommendation |
+| `data.recommendedProductCode` | string |  | Code of the recommended ticket product. example `"MULTI_MONTH"` |
+| `data.recommendedRiderClass` | enum (STANDARD, PRIORITY) |  | Price class the recommended price was quoted at. example `"STANDARD"` |
+| `data.validUntil` | string date-time |  | Last moment this recommendation is shown |
+| `message` | string |  |  |
+
+## TransitAccount
+
+Thu (Collect): the logged-in passenger's own transit account.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/transit-accounts/mine` | Get my transit account |
+
+### GET `/api/v1/transit-accounts/mine`
+
+**Get my transit account**
+
+Returns the logged-in passenger's own open transit account, opening a new STORED_VALUE, ACTIVE one on first use if the passenger has none yet (UNI-38 Q1, Q6). Source: docs/database/05-account-wallet.md §4.1.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The passenger's transit account. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TransitAccountResponse |  |  |
+| `data.accountType` | enum (STORED_VALUE, OPEN_LOOP_CARD) |  | Kind of account. example `"STORED_VALUE"` |
+| `data.status` | enum (ACTIVE, SUSPENDED, CLOSED) |  | ACTIVE can be used; SUSPENDED and CLOSED cannot. example `"ACTIVE"` |
+| `data.transitAccountId` | string uuid |  | Id of the transit account. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `message` | string |  |  |
+
 ## Wallet
 
 Thu (Collect): wallet balance and top-up.

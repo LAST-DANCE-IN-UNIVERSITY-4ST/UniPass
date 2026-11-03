@@ -18,6 +18,26 @@
   ],
   "tags": [
     {
+      "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
+      "name": "TicketOrder"
+    },
+    {
+      "description": "Thu (Collect): wallet balance and top-up.",
+      "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): the logged-in passenger's ticket-saving suggestion (UNI-37, UNI-38).",
+      "name": "TicketRecommendation"
+    },
+    {
+      "description": "Thu (Collect): balance and top-up",
+      "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
+      "name": "TicketOrder"
+    },
+    {
       "description": "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.",
       "name": "Auth"
     },
@@ -34,24 +54,12 @@
       "name": "Auth"
     },
     {
-      "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
-      "name": "TicketOrder"
-    },
-    {
-      "description": "Thu (Collect): wallet balance and top-up.",
-      "name": "Wallet"
-    },
-    {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card",
       "name": "FareMedium"
     },
     {
-      "description": "Thu (Collect): balance and top-up",
-      "name": "Wallet"
-    },
-    {
-      "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
-      "name": "TicketOrder"
+      "description": "Thu (Collect): the logged-in passenger's own transit account.",
+      "name": "TransitAccount"
     },
     {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
@@ -1664,6 +1672,110 @@
         ]
       }
     },
+    "/api/v1/ticket-recommendations/mine": {
+      "get": {
+        "description": "Returns the newest ACTIVE, not-yet-expired recommendation of the logged-in passenger's account, or null when there is none. Read only; never writes a balance, ledger, price or recommendation row. Source: docs/database/10-ai.md §4.2, UNI-37 SPECS.md, UNI-38 Q2.",
+        "operationId": "mine_1",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTicketRecommendationResponse"
+                }
+              }
+            },
+            "description": "The recommendation, or null data when there is none."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get my ticket recommendation",
+        "tags": [
+          "TicketRecommendation"
+        ]
+      }
+    },
+    "/api/v1/transit-accounts/mine": {
+      "get": {
+        "description": "Returns the logged-in passenger's own open transit account, opening a new STORED_VALUE, ACTIVE one on first use if the passenger has none yet (UNI-38 Q1, Q6). Source: docs/database/05-account-wallet.md §4.1.",
+        "operationId": "mine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTransitAccountResponse"
+                }
+              }
+            },
+            "description": "The passenger's transit account."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get my transit account",
+        "tags": [
+          "TransitAccount"
+        ]
+      }
+    },
     "/api/v1/wallets/{transitAccountId}/balance": {
       "get": {
         "description": "Returns the balance and overdraft limit of one transit account. Only the owner of the account may read it (UNI-26 spec 1.7). Source: docs/database/05-account-wallet.md §4.2.",
@@ -2016,6 +2128,36 @@
           },
           "data": {
             "$ref": "#/components/schemas/TicketOrderResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseTicketRecommendationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketRecommendationResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseTransitAccountResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TransitAccountResponse"
           },
           "message": {
             "type": "string"
@@ -2927,6 +3069,52 @@
           }
         }
       },
+      "TicketRecommendationResponse": {
+        "type": "object",
+        "properties": {
+          "baselineCostVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rule-computed cost in VND of the passenger's ride history if paid single-ride.",
+            "example": 939000
+          },
+          "estimatedSavingVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rule-computed saving in VND if the passenger switches, never negative.",
+            "example": 439000
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this recommendation was generated."
+          },
+          "recommendationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the recommendation."
+          },
+          "recommendedProductCode": {
+            "type": "string",
+            "description": "Code of the recommended ticket product.",
+            "example": "MULTI_MONTH"
+          },
+          "recommendedRiderClass": {
+            "type": "string",
+            "description": "Price class the recommended price was quoted at.",
+            "enum": [
+              "STANDARD",
+              "PRIORITY"
+            ],
+            "example": "STANDARD"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last moment this recommendation is shown."
+          }
+        }
+      },
       "TopUpRequest": {
         "type": "object",
         "properties": {
@@ -2947,6 +3135,36 @@
         "required": [
           "amountVnd"
         ]
+      },
+      "TransitAccountResponse": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "string",
+            "description": "Kind of account.",
+            "enum": [
+              "STORED_VALUE",
+              "OPEN_LOOP_CARD"
+            ],
+            "example": "STORED_VALUE"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE can be used; SUSPENDED and CLOSED cannot.",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "CLOSED"
+            ],
+            "example": "ACTIVE"
+          },
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the transit account.",
+            "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
+          }
+        }
       },
       "WalletBalanceResponse": {
         "type": "object",
