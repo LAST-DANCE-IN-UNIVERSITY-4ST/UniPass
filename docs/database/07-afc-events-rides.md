@@ -180,8 +180,8 @@ Ràng buộc chính:
 
 **B. Chọn quyền chi trả (thứ tự) — khớp thiết bị trên xe buýt TRAMOC**
 
-1. Chính sách miễn cước theo vùng còn hiệu lực (xe buýt, điểm lên thuộc Vành đai 1, 01/07/2026–30/06/2027) → `CoverageType = ZONE_WAIVER`, `FareAmountVnd = 0`, vẫn ghi `FareWeightMilli` (doanh thu trợ giá).
-2. `FREE` entitlement APPROVED còn hiệu lực → `FREE_ENTITLEMENT`, cước 0. Thông báo thiết bị: thẻ hợp lệ. Vẫn bắt tap-out để thống kê.
+1. Chính sách miễn cước theo vùng còn hiệu lực (xe buýt, điểm lên thuộc Vành đai 1, 01/07/2026–30/06/2027) → `CoverageType = FREE_ENTITLEMENT`, `FareStatus = WAIVED`, `FareAmountVnd = 0`, vẫn ghi `FareWeightMilli` (doanh thu trợ giá). **Không** thêm giá trị `ZONE_WAIVER` vào enum `CoverageType` (UNI-58 Q5 b).
+2. `FREE` entitlement APPROVED còn hiệu lực → `CoverageType = FREE_ENTITLEMENT`, `FareStatus = COVERED_BY_FREE`, cước 0. Thông báo thiết bị: thẻ hợp lệ. Vẫn bắt tap-out để thống kê khi có quẹt xuống; **demo** không suy luận quên xuống cho nhánh này (UNI-58 Q4: giống vé tháng — chuyến có thể để `OPEN`, không vào DTi).
 3. Vé thời gian ACTIVE, đúng phạm vi tuyến → `TIME_PASS`. Tap-in chỉ xác thực hạn dùng. Từ chối với mã: chưa gia hạn, không đúng tuyến, đã khóa, đã vô hiệu. Tap-out **không trừ tiền**, chỉ ghi lịch sử để phân bổ DTi.
 4. Vé lượt metro đúng cặp ga → `SINGLE_TICKET`, đã thu lúc mua.
 5. Ví điện tử, xe buýt:
@@ -285,3 +285,15 @@ Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến mu�
 5. **Metro vs Bus không phải hai engine:** khác nhau ở `ModeId` → `FareRule`, cách biết `DestinationStopId` (cổng cố định vs GPS/quẹt ra), và kênh bán vé lượt trước. Cột `CoverageType` thống nhất.
 6. **RBAC:** thiết bị không dùng user password (domain 02 credential). Nhân viên soát vé: `RIDE:READ` phạm vi org. Hành khách: `RIDE:READ_OWN`. Sửa cước tay: `RIDE:ADJUST` (sensitive).
 7. Unit test bắt buộc lấy số từ QĐ: 8.595; 18.625; bus tiền mặt 1 km = 4.000.
+8. **Thiếu tap-out (UNI-58 Q4):** buýt ví — `EXIT_INFERRED`, `DistanceM` = cự ly đã hold (lên→terminal), không `FARE_RELEASE`. Vé tháng / miễn phí / RING1 trong **demo** — không suy luận quên xuống (giữ `OPEN`, không đưa vào DTi).
+9. **`RideId` ổn định (UNI-58 Q14):** một lần lên thành công → một `RideId`+`BusinessDate`; Đo sinh lúc tạo `OPEN`; gửi lại cùng (device, seq, ngày) không đổi mã.
+
+## 7. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do |
+|---|---|---|---|
+| 2026-11-03 | UNI-100 REVIEW-2 R3 | Job `OPEN` → `EXIT_INFERRED` (buýt ví quên xuống) **thiết kế, chưa code** trong deadline demo; giữ hold, không release — vẫn đúng §6 điểm 8 khi job sau này chạy | Answer human đóng REVIEW-2: demo UNI-100 không bắt buộc job; enum/status giữ chỗ |
+| 2026-11-03 | UNI-100 follow-up | Unique partial index `UX_tblRide_OneOpenPerMedium` trên `FareMediumId` where `Status = 'OPEN'`; tap-in khóa `tblFareMedium FOR UPDATE` trước khi check OPEN | Chống race double `FARE_HOLD` khi hai đầu đọc quẹt cùng thẻ |
+| 2026-10-30 | UNI-58 | B.1: bỏ chữ `ZONE_WAIVER`; miễn RING1 dùng `CoverageType = FREE_ENTITLEMENT` + `FareStatus = WAIVED` | Enum cột không có `ZONE_WAIVER`; Answer Q5 b |
+| 2026-10-30 | UNI-58 | Q8 README / srs-07: chốt cự ly thiếu tap-out theo ba nhánh | Answer Q4 |
+| 2026-10-30 | UNI-58 | Xác nhận snapshot `FareRuleId`, `RouteVariantId`, `OrganizationId` (qua `tblRouteOperator` P0) | Answer Q1, Q8, Q9 |

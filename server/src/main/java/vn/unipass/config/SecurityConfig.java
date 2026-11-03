@@ -60,7 +60,10 @@ public class SecurityConfig {
             "/fares/**",
             "/transit/**",
             "/physical-card-requests",
-            "/physical-card-requests/**"
+            "/physical-card-requests/**",
+            "/routes/**",
+            "/stops/**",
+            "/afc-devices/**"
     };
 
     static String[] PUBLIC_TOOLING = {

@@ -227,7 +227,7 @@ Gợi ý vé bằng AI (`tblTicketRecommendation`, domain 10) chỉ chạy khi c
 
 ## 6. Quy tắc nghiệp vụ
 
-1. **Job hằng ngày** sinh/đóng `tblPassengerEntitlement` cho `AutoDerivedFromDob` theo `DateOfBirth` (tròn 60 tuổi → cấp `FREE_ELDERLY`; tròn 6 tuổi → đóng `FREE_CHILD_UNDER6`). Vì vậy truy vấn giá/đếm thẻ miễn phí chỉ cần đọc một bảng.
+1. **Job hằng ngày** sinh/đóng `tblPassengerEntitlement` cho `AutoDerivedFromDob` theo `DateOfBirth` (tròn 60 tuổi → cấp `FREE_ELDERLY`; tròn 6 tuổi → đóng `FREE_CHILD_UNDER6`), **chỉ khi** `VerificationLevel ∈ {EKYC_ID, COUNTER_VERIFIED}` (bảng hành động §4.1 — đăng ký ưu tiên/miễn phí). Vì vậy truy vấn giá/đếm thẻ miễn phí chỉ cần đọc một bảng. `DateOfBirth` tự khai qua app **khóa sau lần ghi đầu**; sửa sau qua quầy/eKYC (UNI-100 follow-up 2026-11-03).
 2. Ưu tiên sinh viên hết hạn theo năm học → job nhắc gia hạn 30 ngày trước; hết hạn thì vé tháng đang dùng **không bị thu hồi** (giá đã trả theo thời điểm mua); chỉ ảnh hưởng lần mua sau.
 3. Hành khách ẩn danh (vé lượt quầy, thẻ ngân hàng) không có bản ghi ở đây: `PassengerId` trong `tblPassengerTicket`/`tblRide` cho phép NULL. Khớp QĐ: vé lượt là vé không định danh.
 4. Dữ liệu PII chia 3 mức: **mã hóa cột** (số giấy tờ, SĐT), **hash** (tra cứu), **hiển thị che** (4 số cuối). `SUPPORT_AGENT` mặc định chỉ thấy che; xem đầy đủ cần quyền `PASSENGER:READ_PII` và ghi audit.

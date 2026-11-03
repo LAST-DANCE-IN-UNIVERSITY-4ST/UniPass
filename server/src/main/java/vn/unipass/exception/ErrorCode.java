@@ -72,6 +72,9 @@ public enum ErrorCode {
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),
+    ROUTE_VARIANT_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm trên biến thể lộ trình"),
+    ROUTE_OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy nhà vận hành của tuyến tại ngày hỏi"),
+    INVALID_STOP_SEQUENCE(HttpStatus.UNPROCESSABLE_ENTITY, "Thứ tự điểm dừng không hợp lệ (điểm đến trước điểm đi)"),
     ACTIVE_CARD_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tài khoản đã có một thẻ APP_QR hoặc NFC_CARD đang ACTIVE"),
     FARE_MEDIUM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thẻ"),
     FARE_MEDIUM_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Thẻ đã bị khóa, báo mất, hết hạn hoặc chưa gắn tài khoản"),
@@ -82,6 +85,8 @@ public enum ErrorCode {
     CARD_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Thẻ không trong trạng thái hoạt động"),
     TAP_ALREADY_IN(HttpStatus.BAD_REQUEST, "Hành khách đang có chuyến đi chưa tap-out"),
     TAP_OUT_WITHOUT_IN(HttpStatus.BAD_REQUEST, "Không tìm thấy lượt tap-in tương ứng để tap-out"),
+    DATE_OF_BIRTH_LOCKED(HttpStatus.CONFLICT, "Ngày sinh đã khóa; sửa qua quầy hoặc eKYC sau khi xác minh"),
+    DATE_OF_BIRTH_INVALID(HttpStatus.BAD_REQUEST, "Ngày sinh không hợp lệ"),
 
     // --- CLEARING & SETTLEMENT ---
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),

@@ -21,4 +21,17 @@ class NotConnectedNetworkQueryTest {
     void u8b_distanceToTerminalRefused() {
         assertThrows(IllegalStateException.class, () -> query.distanceToTerminalMetres(1, 1));
     }
+
+    @Test
+    @DisplayName("UNI-59 the default refuses zoneCode until Đo connects")
+    void zoneCodeRefused() {
+        assertThrows(IllegalStateException.class, () -> query.zoneCode(1));
+    }
+
+    @Test
+    @DisplayName("UNI-59 the default refuses operatorOrganizationId until Đo connects")
+    void operatorRefused() {
+        assertThrows(IllegalStateException.class, () -> query.operatorOrganizationId(1, java.time.LocalDate.parse("2026-11-02")));
+    }
 }
+

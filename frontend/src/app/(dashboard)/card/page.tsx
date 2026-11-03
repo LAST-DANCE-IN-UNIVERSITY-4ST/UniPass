@@ -1,7 +1,7 @@
 "use client"
 
-import { MyCardView } from "../../../features/card/components/MyCardView"
+import { MyCardPanel } from "../../../features/card/components/MyCardPanel"
 
 export default function CardPage() {
-  return <MyCardView />
+  return <MyCardPanel />
 }

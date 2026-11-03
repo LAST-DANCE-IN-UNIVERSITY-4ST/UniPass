@@ -7,13 +7,15 @@ import org.springframework.boot.web.client.ClientHttpRequestFactories;
 import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.client.RestTemplate;
 
 @Configuration
+@EnableScheduling
 @EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class, PhysicalCardProperties.class,
-        AiRecommendationProperties.class})
+        AiRecommendationProperties.class, RideProperties.class})
 public class AppConfig {
 
     @Bean

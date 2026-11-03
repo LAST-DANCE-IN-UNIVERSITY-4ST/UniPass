@@ -82,7 +82,14 @@ GPS «điểm gần nhất» là quy tắc đã ghi ở 02 §6.3.
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q12 | Seed có mấy tổ chức. Đề xuất cần hỏi: ít nhất một `BUS_OPERATOR`, một `METRO_OPERATOR`, một `CLEARING_CENTER`, một `REGULATOR`. Tài liệu chưa ghi số | Ít hơn hai nhà vận hành thì sao kê bù trừ chỉ có một dòng. Thiếu hai tổ chức duyệt thì không demo được hai cấp | |
+| Q12 | Seed có mấy tổ chức. Đề xuất cần hỏi: ít nhất một `BUS_OPERATOR`, một `METRO_OPERATOR`, một `CLEARING_CENTER`, một `REGULATOR`. Tài liệu chưa ghi số | Ít hơn hai nhà vận hành thì sao kê bù trừ chỉ có một dòng. Thiếu hai tổ chức duyệt thì không demo được hai cấp | Đã trả 17/10/2026: năm tổ chức (srs-01 §3.3). **UNI-58 Q1 (a):** `tblRouteOperator` vào P0 để snapshot nhà vận hành. **Q2 (a):** `NetworkQuery` giữ SeqNo + thêm `zoneCode` / `operatorOrganizationId`. **Q11:** thiết bị buýt demo mặc định ngoài `RING1`. **Q12 SPECS:** cự ly hai điểm — seq ngược là lỗi |
+
+### 5.1bis Chốt NetworkQuery (UNI-58)
+
+- `distanceMetres(routeVariantId, fromSeqNo, toSeqNo)` — `toSeqNo` trước `fromSeqNo` → lỗi (không abs).
+- `distanceToTerminalMetres(routeVariantId, fromSeqNo)`.
+- `zoneCode(stopId)` → `RING1` | `OUTSIDE`.
+- `operatorOrganizationId(routeId, onDate)` → từ `tblRouteOperator`.
 
 ### 5.2 Ngoài phạm vi
 

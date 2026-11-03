@@ -164,14 +164,14 @@ Chi tiết và lý do ở [nghiep-vu-thu-va-do.md](nghiep-vu-thu-va-do.md) mục
 
 | Mã | Điểm cần chốt | Trả lời |
 |---|---|---|
-| T1 | Một chữ ký `NetworkQuery` cho cả hai bên (Thu đang dùng số thứ tự điểm và hàm đến cuối tuyến; PR #34 dùng mã điểm dừng) | |
-| T2 | Chuyến có lưu mã dòng giá, hay chọn dòng giá theo ngày chuyến (hoàn phần thừa cần cước đúng dòng giá lúc giữ) | |
-| T3 | Chuyến và lần quẹt có lưu biến thể lộ trình không | |
-| T4 | Ai tra thẻ NFC theo UID (khóa băm UID nằm ở Thu) | |
-| T5 | Tạm giữ tính từ điểm lên đến cuối tuyến, không phải cả tuyến | |
-| T6 | Thiết bị buýt demo phải đặt ở điểm ngoài Vành đai 1, nếu không mọi chuyến demo miễn phí | |
-| T7 | Cự ly hai điểm không dùng giá trị tuyệt đối, xuống trước điểm lên phải báo lỗi | |
-| T8 | `RideQuery` trả thêm phương thức của chuyến, và cách tách chuyến vé tháng khỏi vé lượt | |
+| T1 | Một chữ ký `NetworkQuery` cho cả hai bên (Thu đang dùng số thứ tự điểm và hàm đến cuối tuyến; PR #34 dùng mã điểm dừng) | **UNI-58 Q2 (a):** giữ SeqNo; thêm `zoneCode(stopId)`, `operatorOrganizationId(routeId, onDate)` |
+| T2 | Chuyến có lưu mã dòng giá, hay chọn dòng giá theo ngày chuyến (hoàn phần thừa cần cước đúng dòng giá lúc giữ) | **UNI-58 Q8 (a):** lưu `FareRuleId` |
+| T3 | Chuyến và lần quẹt có lưu biến thể lộ trình không | **UNI-58 Q9 (a):** lưu `RouteVariantId` |
+| T4 | Ai tra thẻ NFC theo UID (khóa băm UID nằm ở Thu) | **UNI-58 Q10:** demo chỉ QR app; bỏ NFC |
+| T5 | Tạm giữ tính từ điểm lên đến cuối tuyến, không phải cả tuyến | **UNI-58 Q3:** lên → terminal biến thể; không tap-out → không release |
+| T6 | Thiết bị buýt demo phải đặt ở điểm ngoài Vành đai 1, nếu không mọi chuyến demo miễn phí | **UNI-58 Q11:** đồng ý |
+| T7 | Cự ly hai điểm không dùng giá trị tuyệt đối, xuống trước điểm lên phải báo lỗi | **UNI-58 Q12 (a):** lỗi nghiệp vụ |
+| T8 | `RideQuery` trả thêm phương thức của chuyến, và cách tách chuyến vé tháng khỏi vé lượt | **UNI-58 Q13:** danh sách trường đã chốt (có `ModeId`, `CoverageType`, …) — xem `nghiep-vu-thu-va-do.md` T8 |
 
 ### Quy tắc giữa hai người
 
@@ -230,7 +230,7 @@ Ghi ở [README database](../database/README.md) §8. Ô trả lời để trố
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không | Khối lượng của Tuấn Anh và Bảo. Dòng `SINGLE_RIDE`, `CASH_OFFSET` ở sao kê của Kiên | 28/10/2026 (UNI-27 Q10): có trả theo lượt bằng ví cho buýt điện tử và metro. 30/10/2026 (UNI-55): "Bỏ không làm dòng tiền mặt" ở bù trừ, không có `CASH_OFFSET`. Vé lượt tại quầy chưa chốt |
+| Q11 | Demo có vé lượt tại quầy và trả theo lượt bằng ví khi đi buýt không | Khối lượng của Tuấn Anh và Bảo. Dòng `SINGLE_RIDE`, `CASH_OFFSET` ở sao kê của Kiên | 28/10/2026 (UNI-27): có ví. **UNI-58 Q6 (a):** không tiền mặt / không vé lượt quầy |
 | Q12 | Seed có mấy tổ chức | Sao kê theo tổ chức và hai cấp duyệt | 17/10/2026: năm tổ chức, xem [srs-01](../specs/kien/srs-01-dang-nhap.md) §3.3 |
 | Q13 | Hai bước duyệt viết cứng hay thêm `tblApprovalPolicy` | Danh sách P0 | 30/10/2026 (UNI-55): viết cứng trong service. Đổi cùng ngày bằng Q100: đưa `tblApprovalPolicy` vào P0, service đọc bảng. Thêm Q93: Sở Tài chính cùng duyệt cấp 2 khi kỳ có trợ giá |
 | Q81 | Ai đánh dấu phân bổ đã vào kỳ (`tblPassAllocation.Status`, `SettlementRunId`) | Thêm việc cho Tuấn Anh: hàm đánh dấu trong `PassAllocation` | 30/10/2026 (UNI-55): "chọn đề xuất A". Kiên viết chữ ký và bản tạm, Tuấn Anh viết bản thật và nhận lại bản tạm |

@@ -63,7 +63,7 @@ public class RideWalletServiceImpl implements RideWalletService {
         log.info("[RideWalletService.holdFare] Hold for ride {} on account {}", command.rideId(), command.transitAccountId());
         requireActiveAccount(command.transitAccountId(), "holdFare");
         int distance = networkQuery().distanceToTerminalMetres(command.routeVariantId(), command.boardingSeqNo());
-        FareQuoteResponse quote = quote(TransportMode.BUS, distance, command.onDate());
+        FareQuoteResponse quote = quote(command.transportMode(), distance, command.onDate());
 
         Posted posted = postOnce(command.transitAccountId(), LedgerEntryType.FARE_HOLD, quote.getFareVnd(),
                 command.rideId(), command.rideBusinessDate(), "holdFare");

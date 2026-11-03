@@ -29,11 +29,11 @@ Cảnh báo gian lận cũng nằm ở đây. Lần quẹt giả làm sai `aᵢ`
 | [srs-07-chuyen-di.md](srs-07-chuyen-di.md) | Lần quẹt, ghép chuyến, tạm giữ và hoàn, miễn Vành đai 1 | [07-afc-events-rides.md](../../database/07-afc-events-rides.md) |
 | [srs-10b-canh-bao-gian-lan.md](srs-10b-canh-bao-gian-lan.md) | Hai lần quẹt không thể đi kịp | [10-ai.md](../../database/10-ai.md) |
 
-## 3. Bảng P0 (13)
+## 3. Bảng P0 (14)
 
 | Nhóm | Bảng |
 |---|---|
-| Mạng | `tblOrganization`, `tblRoute`, `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` |
+| Mạng | `tblOrganization`, `tblRoute`, `tblRouteOperator` (UNI-58 Q1), `tblRouteVariant`, `tblStop`, `tblRouteVariantStop`, `tblAfcDevice` |
 | Hành khách | `tblPassenger`, `tblPassengerIdentity`, `tblEntitlementType`, `tblPassengerEntitlement` |
 | Đi xe | `tblTapEvent`, `tblRide` |
 | AI | `tblFraudAlert` |
@@ -95,12 +95,12 @@ Màn hình cổng theo [02-cong-nghe-va-demo.md](../architecture/02-cong-nghe-va
 
 | Mã | Câu hỏi | Trả lời |
 |---|---|---|
-| Q8 | Vé thời gian quên quẹt ra thì `b` lấy thế nào | |
-| Q9 | Bao nhiêu ngày cho dữ liệu trễ | |
-| Q10 | Nhóm nào là «người dùng vé tháng» | |
-| Q11 | Demo có trả theo lượt bằng ví khi đi buýt không | |
-| Q12 | Seed có mấy tổ chức | |
-| — | Ngưỡng «không thể đi kịp» của cảnh báo | |
+| Q8 | Vé thời gian quên quẹt ra thì `b` lấy thế nào | **UNI-58 Q4:** (1) ví buýt `EXIT_INFERRED`: `DistanceM` = cự ly hold (lên→terminal). (2) vé tháng: **(c)** demo không suy luận quên xuống (chuyến `OPEN`, không vào DTi). (3) miễn phí / RING1 giống (2) |
+| Q9 | Bao nhiêu ngày cho dữ liệu trễ | **UNI-58 Q15 (a):** demo không nhận tap muộn; không code grace days |
+| Q10 | Nhóm nào là «người dùng vé tháng» | **UNI-58 Q16 (a):** designed, not built — không chốt cohort đợt này |
+| Q11 | Demo có trả theo lượt bằng ví khi đi buýt không | **UNI-27 + UNI-58 Q6 (a):** có ví (buýt/metro); không tiền mặt / không vé lượt quầy |
+| Q12 | Seed có mấy tổ chức | Đã trả 17/10/2026: năm tổ chức (xem srs-01 §3.3). **UNI-58 Q1 (a):** thêm `tblRouteOperator` vào P0 |
+| — | Ngưỡng «không thể đi kịp» của cảnh báo | **UNI-58 Q7 (d):** chưa gắn số; cấm hard-code; task fraud hỏi lại |
 
 ## 10. Ngoài phạm vi
 

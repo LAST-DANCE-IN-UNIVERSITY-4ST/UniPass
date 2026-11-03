@@ -110,7 +110,7 @@ erDiagram
 | RouteCode | varchar(20) | NN | UX | `BUS_01`, `BRT_01`, `METRO_2A`, `METRO_3_1` |
 | RouteName | varchar(200) | NN | | |
 | ModeId | smallint | NN | FK | |
-| RouteKind | varchar(15) | NN | | `BUS_CITY`, `BUS_BRT`, `METRO_LINE` |
+| RouteKind | varchar(15) | NN | | `BUS_CITY`, `BUS_BRT`, `BUS_TOURIST`, `METRO_LINE`. `BUS_TOURIST` = buýt du lịch (không miễn RING1, UP-RIDE-07; UNI-100 Q9 a) |
 | IsSubsidized | bool | NN | | QĐ chỉ áp dụng cho tuyến có trợ giá |
 | OpenedDate / ClosedDate | date | NN / NULL | | |
 | Status | varchar(10) | NN | | `ACTIVE`, `SUSPENDED`, `CLOSED` |
@@ -262,3 +262,12 @@ Thiết bị quẹt trên xe không tự biết đang chạy tuyến nào; bản
 3. Bus: điểm xuống suy ra từ GPS gần `tblStop` nhất trong `tblRouteVariantStop` của variant đang chạy; cự ly lấy từ cự ly tích lũy (không dùng khoảng cách đường chim bay).
 4. Metro có nhiều tuyến (2A, 3.1): mỗi tuyến là một `tblRoute` với `tblRouteVariant` riêng. Ga trung chuyển dùng chung `tblStop` (hoặc dùng `ParentStopId`), cự ly *giữa hai tuyến khác nhau* không cộng gộp – mỗi chặng tính cước theo từng tuyến.
 5. Mật độ truy cập: `tblRouteVariantStop` và `tblStop` rất nhỏ → cache toàn bộ trong bộ nhớ ứng dụng (invalidate theo `Version`).
+
+## 7. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do |
+|---|---|---|---|
+| 2026-10-30 | UNI-58 Q1 (a) | Đưa `tblRouteOperator` vào phạm vi **P0** (`00-danh-gia-va-pham-vi.md` §3). Migration + seed ở task mạng sau; giữ nguyên cột/ValidFrom–ValidTo | Snapshot `tblRide.OrganizationId` cần nguồn lịch sử nhà vận hành; không drop/đổi tên bảng |
+| 2026-11-03 | UNI-100 follow-up | Migration `V23`: constraint trigger `TRG_tblRouteOperator_ShareSum` (deferred) — tổng `ShareRatio` = 1 theo từng `ValidFrom` mẫu của tuyến | §4.5 đã ghi trigger; V21 chỉ có CK từng dòng |
+| 2026-11-03 | UNI-100 follow-up | **Chờ Answer Bảo — không tự thêm cột:** miễn RING1 loại trừ buýt du lịch (00 §1, UP-RIDE-07) nhưng `tblRoute` chưa biểu diễn “du lịch”. Calculator đã nhận cờ `touristRoute`; `TapService` tạm map `RouteKind = BUS_TOURIST` (CK hiện chưa cho phép). **Options:** (a) thêm `RouteKind = BUS_TOURIST` (sửa CK), (b) cột `IsTouristRoute boolean`, (c) quy ước khác có nguồn | Schema change rule: hỏi trước khi đổi cột/CHECK |
+| 2026-11-03 | UNI-100 Q9 **a** | Answer Bảo: `RouteKind = BUS_TOURIST`. Migration `V24__route_kind_bus_tourist.sql` mở rộng `CK_tblRoute_Kind`. Không thêm cột mới. `TapService.isTouristRoute` / `Ring1WaiverCalculator(..., touristRoute)` dùng kind này | Giữ hàm nghiệp vụ miễn RING1 đúng luật khóa; không drop/rename cột |
