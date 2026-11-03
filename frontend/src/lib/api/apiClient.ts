@@ -19,6 +19,8 @@ export class ApiError extends Error {
 export interface ApiRequestOptions {
   method?: "GET" | "POST"
   body?: unknown
+  /** Extra headers, e.g. `Idempotency-Key` for a `POST` the caller may safely retry (UNI-38 Q4). */
+  headers?: Record<string, string>
 }
 
 /** API prefix on the web origin, e.g. `/api/v1`; `next.config.ts` forwards it to Spring Boot (SPECS §1.1 mục 3, Q13). */
@@ -63,8 +65,8 @@ async function readEnvelope(response: Response): Promise<ApiEnvelope<unknown> | 
  * A 401 while a session is held ends it, so the login page can say why (SPECS §1.1, §1.4 mục 18; Q15 (4)).
  */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { method = "GET", body } = options
-  const headers: Record<string, string> = { Accept: "application/json" }
+  const { method = "GET", body, headers: extraHeaders } = options
+  const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders }
   if (body !== undefined) headers["Content-Type"] = "application/json"
   if (method !== "GET") headers[CSRF_HEADER] = await ensureCsrfToken()
 

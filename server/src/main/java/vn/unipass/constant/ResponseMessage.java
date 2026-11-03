@@ -45,11 +45,13 @@ public enum ResponseMessage {
     ACTIVATE_APP_QR_SUCCESS("Kích hoạt thẻ ảo thành công"),
     BLOCK_FARE_MEDIUM_SUCCESS("Khóa thẻ thành công"),
     ISSUE_QR_SUCCESS("Cấp mã QR thành công"),
+    GET_TRANSIT_ACCOUNT_SUCCESS("Lấy tài khoản giao thông của tôi thành công"),
 
     // --- ĐƠN VÉ (TICKET ORDERS) ---
     CREATE_TICKET_ORDER_SUCCESS("Tạo đơn mua vé thành công"),
     PAY_TICKET_ORDER_SUCCESS("Thanh toán đơn mua vé và phát hành vé thành công"),
     SUBMIT_PHYSICAL_CARD_REQUEST_SUCCESS("Nộp hồ sơ xin thẻ cứng thành công"),
+    GET_TICKET_RECOMMENDATION_SUCCESS("Lấy gợi ý vé của tôi thành công"),
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),
