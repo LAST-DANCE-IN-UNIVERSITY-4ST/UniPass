@@ -36,7 +36,7 @@ UNI-100: tap/ride API, gate/card demo, security hold/fraud/DOB and BUS_TOURIST
 ## 7. Thay đổi thiết kế cần báo team
 
 - **Không** drop/rename cột P0.
-- Đổi số Flyway: `V21__ai_model_registry.sql` → **`V22__ai_model_registry.sql`** (tránh trùng `V21__route_operator.sql`). DB dev đã migrate V21 cũ cần `flyway repair` hoặc DB sạch.
+- Flyway: giữ **`V21__ai_model_registry.sql`** (UNI-37, DB đã apply không đổi checksum). `tblRouteOperator` là **`V22__route_operator.sql`**. Không đổi số V21 đã chạy trên develop.
 - **R1** ghi đè cách hiểu Q7 **b** trên metro ví (hold/release, không charge một lần tap-out) — ghi trong SPECS §6 và overview chương 2.
 - **Q9 a:** `RouteKind` thêm `BUS_TOURIST` (`V24`, sửa CK) — ghi `docs/database/02` §7.
 - **V23:** unique OPEN ride / ShareRatio trigger / `FRAUD:VIEW` / `RequiresEvidence` — ghi `07`/`02`/`01`/`03`.
