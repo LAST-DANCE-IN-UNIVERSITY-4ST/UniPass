@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import vn.unipass.dto.response.allocation.RouteUsage;
+import vn.unipass.dto.response.ticket.TicketRecommendationResponse;
 import vn.unipass.entity.AiModelRegistry;
 import vn.unipass.entity.TicketRecommendation;
 import vn.unipass.enums.TicketRecommendationStatus;
@@ -20,7 +21,10 @@ import vn.unipass.repository.AiModelRegistryRepository;
 import vn.unipass.repository.TicketRecommendationRepository;
 import vn.unipass.service.TicketRecommendationService;
 
-/** UNI-37 TEST.md T1 to T8: the ticket-recommendation job, called directly (no login, no HTTP, no FastAPI container). */
+/**
+ * UNI-37 TEST.md T1 to T8: the ticket-recommendation job, called directly (no login, no HTTP, no FastAPI container).
+ * UNI-38 TEST.md T4 to T6: the passenger-facing read, findActiveForMyAccount, called as the passenger would (asRider).
+ */
 class TicketRecommendationScenarioTest extends AllocationScenarioSupport {
 
     private static final LocalDate AS_OF = LocalDate.of(2026, 11, 2);
@@ -140,6 +144,52 @@ class TicketRecommendationScenarioTest extends AllocationScenarioSupport {
 
         TicketRecommendation row = recommendationRepository.findById(recommendationId).orElseThrow();
         assertThat(candidateCost(row, "MULTI_MONTH")).isEqualTo(250_000L);
+    }
+
+    @Test
+    @DisplayName("UNI-38 T4 findActiveForMyAccount returns the ACTIVE, not-expired recommendation of the caller's own account")
+    void t4_findActiveForMyAccountReturnsTheActiveRow() throws Exception {
+        Wallet w = rider(false, 0);
+        stubMetroHistory(w.transitAccountId(), 60, 540_000);
+        recommendations.generateRecommendation(w.transitAccountId(), w.passengerId(), AS_OF).orElseThrow();
+
+        TicketRecommendationResponse found = asRider(w, recommendations::findActiveForMyAccount).orElseThrow();
+
+        assertThat(found.getRecommendedProductCode()).isEqualTo("MULTI_MONTH");
+        assertThat(found.getEstimatedSavingVnd()).isEqualTo(439_000L);
+    }
+
+    @Test
+    @DisplayName("UNI-38 T5 findActiveForMyAccount answers empty when the account has no recommendation")
+    void t5_noRecommendationIsEmpty() throws Exception {
+        Wallet w = rider(false, 0);
+
+        var found = asRider(w, recommendations::findActiveForMyAccount);
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    @DisplayName("UNI-38 T6 findActiveForMyAccount ignores a recommendation whose ValidUntil is already past")
+    void t6_expiredRecommendationIsIgnored() throws Exception {
+        Wallet w = rider(false, 0);
+        stubMetroHistory(w.transitAccountId(), 60, 540_000);
+        UUID id = recommendations.generateRecommendation(w.transitAccountId(), w.passengerId(), AS_OF).orElseThrow();
+        admin().update("update tblTicketRecommendation set ValidUntil = now() - interval '1 day' where RecommendationId = ?", id);
+
+        var found = asRider(w, recommendations::findActiveForMyAccount);
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    @DisplayName("UNI-38 T16 findActiveForMyAccount opens the account for a brand-new passenger with none yet (auto-review round 1 Đ2)")
+    void t16_opensAccountForFirstTimeCallerWithoutWriteInReadOnlyTransaction() throws Exception {
+        Wallet w = newPassengerWithoutAccount();
+
+        var found = asRider(w, recommendations::findActiveForMyAccount);
+
+        assertThat(found).isEmpty();
     }
 
     private void stubMetroHistory(UUID transitAccountId, int boardingsCount, long totalDistanceM) {

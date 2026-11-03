@@ -30,6 +30,14 @@
       "name": "Wallet"
     },
     {
+      "description": "Thu (Collect): the logged-in passenger's own transit account.",
+      "name": "TransitAccount"
+    },
+    {
+      "description": "Thu (Collect): the logged-in passenger's ticket-saving suggestion (UNI-37, UNI-38).",
+      "name": "TicketRecommendation"
+    },
+    {
       "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
       "name": "Tap"
     },
@@ -2273,6 +2281,110 @@
           "Wallet"
         ]
       }
+    },
+    "/api/v1/ticket-recommendations/mine": {
+      "get": {
+        "description": "Returns the newest ACTIVE, not-yet-expired recommendation of the logged-in passenger's account, or null when there is none. Read only; never writes a balance, ledger, price or recommendation row. Source: docs/database/10-ai.md §4.2, UNI-37 SPECS.md, UNI-38 Q2.",
+        "operationId": "mine_1",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTicketRecommendationResponse"
+                }
+              }
+            },
+            "description": "The recommendation, or null data when there is none."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get my ticket recommendation",
+        "tags": [
+          "TicketRecommendation"
+        ]
+      }
+    },
+    "/api/v1/transit-accounts/mine": {
+      "get": {
+        "description": "Returns the logged-in passenger's own open transit account, opening a new STORED_VALUE, ACTIVE one on first use if the passenger has none yet (UNI-38 Q1, Q6). Source: docs/database/05-account-wallet.md §4.1.",
+        "operationId": "mine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTransitAccountResponse"
+                }
+              }
+            },
+            "description": "The passenger's transit account."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get my transit account",
+        "tags": [
+          "TransitAccount"
+        ]
+      }
     }
   },
   "components": {
@@ -3909,6 +4021,112 @@
             "type": "string",
             "format": "date-time",
             "description": "Time the balance last changed."
+          }
+        }
+      },
+      "ApiResponseTicketRecommendationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketRecommendationResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseTransitAccountResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TransitAccountResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "TicketRecommendationResponse": {
+        "type": "object",
+        "properties": {
+          "baselineCostVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rule-computed cost in VND of the passenger's ride history if paid single-ride.",
+            "example": 939000
+          },
+          "estimatedSavingVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rule-computed saving in VND if the passenger switches, never negative.",
+            "example": 439000
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this recommendation was generated."
+          },
+          "recommendationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the recommendation."
+          },
+          "recommendedProductCode": {
+            "type": "string",
+            "description": "Code of the recommended ticket product.",
+            "example": "MULTI_MONTH"
+          },
+          "recommendedRiderClass": {
+            "type": "string",
+            "description": "Price class the recommended price was quoted at.",
+            "enum": [
+              "STANDARD",
+              "PRIORITY"
+            ],
+            "example": "STANDARD"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last moment this recommendation is shown."
+          }
+        }
+      },
+      "TransitAccountResponse": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "string",
+            "description": "Kind of account.",
+            "enum": [
+              "STORED_VALUE",
+              "OPEN_LOOP_CARD"
+            ],
+            "example": "STORED_VALUE"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE can be used; SUSPENDED and CLOSED cannot.",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "CLOSED"
+            ],
+            "example": "ACTIVE"
+          },
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the transit account.",
+            "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
           }
         }
       }

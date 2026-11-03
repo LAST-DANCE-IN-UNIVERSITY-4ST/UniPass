@@ -27,6 +27,7 @@
     "wallet": "Wallet",
     "history": "Trip history",
     "profile": "Passenger profile",
+    "recommendations": "Recommendations",
     "ticket": "Monthly pass",
     "routes": "Routes",
     "clearing": "Revenue clearing"
@@ -457,7 +458,17 @@
     "balanceLabel": "Wallet balance",
     "showBalance": "Show balance",
     "hideBalance": "Hide balance",
-    "balanceError": "Could not load wallet balance."
+    "balanceError": "Could not load wallet balance.",
+    "noCard": "You have no card yet",
+    "createVirtualCard": "Create a virtual card",
+    "virtualCardLabel": "Virtual card (QR)",
+    "physicalCardLabel": "Physical card",
+    "tokenLast4Label": "Last digits",
+    "qrRefreshing": "Refreshing...",
+    "statusActive": "Active",
+    "statusBlocked": "Blocked",
+    "statusLost": "Reported lost",
+    "statusExpired": "Expired"
   },
   "fraud": {
     "title": "Fraud alerts",
@@ -469,5 +480,34 @@
     "status": "Status",
     "createdAt": "Created",
     "explanation": "Explanation"
+  },
+  "ticket": {
+    "buyTitle": "Buy a ticket",
+    "chooseProduct": "Choose a ticket",
+    "productDay": "Day pass",
+    "productWeek": "Week pass",
+    "productMonth": "Multimodal month pass",
+    "continue": "See price",
+    "orderSummaryTitle": "Confirm your order",
+    "priceLabel": "Amount to pay",
+    "riderClassStandard": "Standard",
+    "riderClassPriority": "Priority",
+    "payWithWallet": "Pay from wallet",
+    "changeSelection": "Change selection",
+    "paymentSuccessTitle": "Ticket purchased",
+    "ticketNoLabel": "Ticket number",
+    "pricePaidLabel": "Amount paid",
+    "insufficientBalance": "Wallet balance is not enough to pay",
+    "goToWallet": "Top up wallet",
+    "genericError": "Something went wrong, please try again",
+    "buyAnother": "Buy another ticket"
+  },
+  "recommendation": {
+    "title": "Ticket recommendation",
+    "empty": "No recommendation for you yet",
+    "savingLabel": "You could save",
+    "recommendedProductLabel": "Recommended ticket",
+    "validUntilLabel": "Valid until",
+    "baselineLabel": "Current cost if paying per ride"
   }
 }

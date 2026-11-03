@@ -3,6 +3,7 @@ package vn.unipass.service;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
+import vn.unipass.dto.response.ticket.TicketRecommendationResponse;
 
 public interface TicketRecommendationService {
 
@@ -13,4 +14,10 @@ public interface TicketRecommendationService {
      * Never writes a balance, ledger entry, price, ticket or settlement row (UP-AI-04). Source: srs-10a-goi-y-ve.md.
      */
     Optional<UUID> generateRecommendation(UUID transitAccountId, UUID passengerId, LocalDate asOf);
+
+    /**
+     * The logged-in passenger's current recommendation for the "xem gợi ý" screen (UNI-38 Q2): the newest row still
+     * ACTIVE and not past ValidUntil, or empty when there is none. Read only, never writes anything.
+     */
+    Optional<TicketRecommendationResponse> findActiveForMyAccount();
 }

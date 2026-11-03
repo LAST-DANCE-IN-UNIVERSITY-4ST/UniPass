@@ -114,7 +114,7 @@ public class OpenApiConfig {
     public GroupedOpenApi collectGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("1-thu").displayName("Collect (Thu)")
                 .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**", base + "/ticket-orders/**",
-                        base + "/physical-card-requests/**")
+                        base + "/physical-card-requests/**", base + "/transit-accounts/**", base + "/ticket-recommendations/**")
                 .build();
     }
 

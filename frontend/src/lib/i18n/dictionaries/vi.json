@@ -27,6 +27,7 @@
     "wallet": "Ví điện tử",
     "history": "Lịch sử chuyến đi",
     "profile": "Hồ sơ cá nhân",
+    "recommendations": "Gợi ý vé",
     "ticket": "Vé tháng",
     "routes": "Tuyến xe",
     "clearing": "Đối soát doanh thu"
@@ -457,7 +458,17 @@
     "balanceLabel": "Số dư ví",
     "showBalance": "Hiện số dư",
     "hideBalance": "Ẩn số dư",
-    "balanceError": "Không tải được số dư ví."
+    "balanceError": "Không tải được số dư ví.",
+    "noCard": "Bạn chưa có thẻ nào",
+    "createVirtualCard": "Tạo thẻ ảo",
+    "virtualCardLabel": "Thẻ ảo (QR)",
+    "physicalCardLabel": "Thẻ vật lý",
+    "tokenLast4Label": "Số cuối",
+    "qrRefreshing": "Đang làm mới...",
+    "statusActive": "Đang hoạt động",
+    "statusBlocked": "Đã khóa",
+    "statusLost": "Đã báo mất",
+    "statusExpired": "Đã hết hạn"
   },
   "fraud": {
     "title": "Cảnh báo gian lận",
@@ -469,5 +480,34 @@
     "status": "Trạng thái",
     "createdAt": "Thời điểm",
     "explanation": "Giải thích"
+  },
+  "ticket": {
+    "buyTitle": "Mua vé",
+    "chooseProduct": "Chọn gói vé",
+    "productDay": "Vé ngày",
+    "productWeek": "Vé tuần",
+    "productMonth": "Vé tháng liên thông",
+    "continue": "Xem giá",
+    "orderSummaryTitle": "Xác nhận đơn hàng",
+    "priceLabel": "Số tiền cần trả",
+    "riderClassStandard": "Phổ thông",
+    "riderClassPriority": "Ưu tiên",
+    "payWithWallet": "Thanh toán bằng ví",
+    "changeSelection": "Chọn lại",
+    "paymentSuccessTitle": "Mua vé thành công",
+    "ticketNoLabel": "Mã vé",
+    "pricePaidLabel": "Đã thanh toán",
+    "insufficientBalance": "Số dư ví không đủ để thanh toán",
+    "goToWallet": "Nạp tiền vào ví",
+    "genericError": "Có lỗi xảy ra, vui lòng thử lại",
+    "buyAnother": "Mua vé khác"
+  },
+  "recommendation": {
+    "title": "Gợi ý vé",
+    "empty": "Chưa có gợi ý nào cho bạn",
+    "savingLabel": "Có thể tiết kiệm",
+    "recommendedProductLabel": "Gói đề xuất",
+    "validUntilLabel": "Có hiệu lực đến",
+    "baselineLabel": "Chi phí hiện tại nếu trả theo lượt"
   }
 }

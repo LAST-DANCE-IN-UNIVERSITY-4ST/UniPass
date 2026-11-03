@@ -21,14 +21,15 @@ describe("navConfig unit tests", () => {
     ])
   })
 
-  it("U2 getNavItemsForUserType returns 5 items for PASSENGER with correct routes", () => {
+  it("U2 getNavItemsForUserType returns 6 items for PASSENGER with correct routes", () => {
     const items = getNavItemsForUserType("PASSENGER")
-    expect(items).toHaveLength(5)
+    expect(items).toHaveLength(6)
     expect(items.map((i) => i.href)).toEqual([
       "/tickets",
       "/card",
       "/wallet",
       "/history",
+      "/recommendations",
       "/profile",
     ])
   })
