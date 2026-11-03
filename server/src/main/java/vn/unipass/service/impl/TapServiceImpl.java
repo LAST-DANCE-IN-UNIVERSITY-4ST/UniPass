@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.config.RideProperties;
@@ -123,6 +124,10 @@ public class TapServiceImpl implements TapService {
 
     private TapResponse tapIn(TapRequest request, LocalDate businessDate, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
             Route route, RouteVariant variant, FareMediumLookup medium) {
+        // Serialize concurrent tap-in on the same medium; UX_tblRide_OneOpenPerMedium is the DB backstop.
+        if (!rideJdbcRepository.lockFareMedium(medium.fareMediumId())) {
+            throw new AppException(ErrorCode.FARE_MEDIUM_NOT_FOUND);
+        }
         if (rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId()).isPresent()) {
             throw new AppException(ErrorCode.TAP_ALREADY_IN);
         }
@@ -174,7 +179,12 @@ public class TapServiceImpl implements TapService {
                 RideStatus.OPEN,
                 decision.fareStatus());
 
-        long rideId = rideJdbcRepository.insertOpen(draft);
+        long rideId;
+        try {
+            rideId = rideJdbcRepository.insertOpen(draft);
+        } catch (DataIntegrityViolationException ex) {
+            throw new AppException(ErrorCode.TAP_ALREADY_IN);
+        }
         Long balance = null;
 
         if (decision.coverage() == CoverageType.STORED_VALUE) {
@@ -246,7 +256,11 @@ public class TapServiceImpl implements TapService {
 
     private CoverageDecision decideCoverage(Route route, String zone, LocalDate businessDate, UUID passengerId,
             FareMediumLookup medium, OffsetDateTime tappedAt, TransportMode mode, RouteVariant variant, int seqNo) {
-        if (Ring1WaiverCalculator.qualifiesForRing1Waiver(Boolean.TRUE.equals(route.getIsSubsidized()), zone, businessDate)) {
+        if (Ring1WaiverCalculator.qualifiesForRing1Waiver(
+                Boolean.TRUE.equals(route.getIsSubsidized()),
+                zone,
+                businessDate,
+                isTouristRoute(route))) {
             int distanceM = networkQuery.distanceToTerminalMetres(variant.getRouteVariantId(), seqNo);
             return CoverageDecision.waived(distanceM, weightFor(mode, businessDate, distanceM));
         }
@@ -310,6 +324,14 @@ public class TapServiceImpl implements TapService {
 
     private UUID passengerIdOf(UUID transitAccountId) {
         return transitAccountRepository.findById(transitAccountId).map(TransitAccount::getPassengerId).orElse(null);
+    }
+
+    /**
+     * Tourist exclusion for RING1 waiver (UP-RIDE-07). RouteKind BUS_TOURIST (UNI-100 Q9 Answer a; V24 CK).
+     * Source: docs/database/00-danh-gia-va-pham-vi.md §1; docs/database/02 §4.4 / §7.
+     */
+    private static boolean isTouristRoute(Route route) {
+        return "BUS_TOURIST".equals(route.getRouteKind());
     }
 
     private boolean hasFreeEntitlement(UUID passengerId, LocalDate onDate) {

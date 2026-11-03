@@ -453,7 +453,11 @@
     "copyQrFail": "Không sao chép được.",
     "qrPayloadLabel": "Chuỗi UP1",
     "loadingQr": "Đang tạo QR...",
-    "qrError": "Không lấy được mã QR."
+    "qrError": "Không lấy được mã QR.",
+    "balanceLabel": "Số dư ví",
+    "showBalance": "Hiện số dư",
+    "hideBalance": "Ẩn số dư",
+    "balanceError": "Không tải được số dư ví."
   },
   "fraud": {
     "title": "Cảnh báo gian lận",

@@ -46,10 +46,11 @@ public class EntitlementCatalogSeeder implements ApplicationRunner {
                 "select LegalDocumentId from tblLegalDocument where DocumentCode = 'QD_VE_LIEN_THONG_2025' limit 1",
                 Integer.class);
         UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
-        insertType("FREE_ELDERLY", "FREE", true, (short) 60, null, legalDocId, system);
-        insertType("FREE_CHILD_UNDER6", "FREE", true, null, (short) 6, legalDocId, system);
-        insertType("FREE_POOR", "FREE", false, null, null, legalDocId, system);
-        insertType("PRIORITY_STUDENT", "PRIORITY", false, null, null, legalDocId, system);
+        // RequiresEvidence: DOB-derived types false; FREE_POOR / PRIORITY_STUDENT need papers (03 §4.4).
+        insertType("FREE_ELDERLY", "FREE", true, (short) 60, null, false, legalDocId, system);
+        insertType("FREE_CHILD_UNDER6", "FREE", true, null, (short) 6, false, legalDocId, system);
+        insertType("FREE_POOR", "FREE", false, null, null, true, legalDocId, system);
+        insertType("PRIORITY_STUDENT", "PRIORITY", false, null, null, true, legalDocId, system);
 
         Boolean fraudExists = jdbcTemplate.queryForObject(
                 "select exists(select 1 from tblAiModelRegistry where ModelCode = 'IMPOSSIBLE_TRAVEL_RULE')", Boolean.class);
@@ -64,11 +65,12 @@ public class EntitlementCatalogSeeder implements ApplicationRunner {
         systemLogService.log("EntitlementCatalogSeeder", "run", "INFO", "Entitlement catalog seeded");
     }
 
-    private void insertType(String code, String clazz, boolean autoDob, Short minAge, Short maxAge, int legalDocId, UUID system) {
+    private void insertType(String code, String clazz, boolean autoDob, Short minAge, Short maxAge,
+            boolean requiresEvidence, int legalDocId, UUID system) {
         jdbcTemplate.update(
                 "insert into tblEntitlementType (EntitlementCode, EntitlementName, EntitlementClass, AutoDerivedFromDob, "
                         + "MinAgeYears, MaxAgeYears, RequiresEvidence, LegalDocumentId, CreatedBy, UpdatedBy) "
-                        + "values (?, ?, ?, ?, ?, ?, false, ?, ?, ?)",
-                code, code, clazz, autoDob, minAge, maxAge, legalDocId, system, system);
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                code, code, clazz, autoDob, minAge, maxAge, requiresEvidence, legalDocId, system, system);
     }
 }

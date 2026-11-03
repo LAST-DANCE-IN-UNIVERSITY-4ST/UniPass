@@ -292,6 +292,8 @@ Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến mu�
 
 | Ngày | Task | Thay đổi | Lý do |
 |---|---|---|---|
+| 2026-11-03 | UNI-100 REVIEW-2 R3 | Job `OPEN` → `EXIT_INFERRED` (buýt ví quên xuống) **thiết kế, chưa code** trong deadline demo; giữ hold, không release — vẫn đúng §6 điểm 8 khi job sau này chạy | Answer human đóng REVIEW-2: demo UNI-100 không bắt buộc job; enum/status giữ chỗ |
+| 2026-11-03 | UNI-100 follow-up | Unique partial index `UX_tblRide_OneOpenPerMedium` trên `FareMediumId` where `Status = 'OPEN'`; tap-in khóa `tblFareMedium FOR UPDATE` trước khi check OPEN | Chống race double `FARE_HOLD` khi hai đầu đọc quẹt cùng thẻ |
 | 2026-10-30 | UNI-58 | B.1: bỏ chữ `ZONE_WAIVER`; miễn RING1 dùng `CoverageType = FREE_ENTITLEMENT` + `FareStatus = WAIVED` | Enum cột không có `ZONE_WAIVER`; Answer Q5 b |
 | 2026-10-30 | UNI-58 | Q8 README / srs-07: chốt cự ly thiếu tap-out theo ba nhánh | Answer Q4 |
 | 2026-10-30 | UNI-58 | Xác nhận snapshot `FareRuleId`, `RouteVariantId`, `OrganizationId` (qua `tblRouteOperator` P0) | Answer Q1, Q8, Q9 |

@@ -18,6 +18,42 @@
   ],
   "tags": [
     {
+      "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
+      "name": "TicketOrder"
+    },
+    {
+      "description": "Đo (Measure): passenger profile for entitlements",
+      "name": "Passenger"
+    },
+    {
+      "description": "Thu (Collect): wallet balance and top-up.",
+      "name": "Wallet"
+    },
+    {
+      "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
+      "name": "Tap"
+    },
+    {
+      "description": "Thu (Collect): balance and top-up",
+      "name": "Wallet"
+    },
+    {
+      "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
+      "name": "TicketOrder"
+    },
+    {
+      "description": "Passenger profile (UNI-100 Q3 a).",
+      "name": "Passenger"
+    },
+    {
+      "description": "Đo (Measure): fraud alerts from tap rules",
+      "name": "Fraud"
+    },
+    {
+      "description": "Đo (Measure): gate tap-in and tap-out",
+      "name": "Tap"
+    },
+    {
       "description": "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.",
       "name": "Auth"
     },
@@ -38,37 +74,24 @@
       "name": "Auth"
     },
     {
-      "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
-      "name": "TicketOrder"
-    },
-    {
-      "description": "Thu (Collect): wallet balance and top-up.",
-      "name": "Wallet"
+      "description": "Đo (Measure): fraud alerts from tap rules (UNI-100 Q2 a). Staff FRAUD:VIEW only.",
+      "name": "Fraud"
     },
     {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card",
       "name": "FareMedium"
     },
     {
-      "description": "Thu (Collect): balance and top-up",
-      "name": "Wallet"
-    },
-    {
-      "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
-      "name": "TicketOrder"
-    },
-    {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
       "name": "FareMedium"
     },
     {
-<<<<<<< Updated upstream
       "description": "Thu (Collect): submit a request for a physical chip card. No app or login needed.",
       "name": "PhysicalCardRequest"
-=======
+    },
+    {
       "description": "Đo (Measure): seeded routes, stops and AFC devices",
       "name": "Network"
->>>>>>> Stashed changes
     },
     {
       "description": "Monitor and interact",
@@ -1395,7 +1418,161 @@
         ]
       }
     },
-<<<<<<< Updated upstream
+    "/api/v1/fraud-alerts": {
+      "get": {
+        "description": "Newest first, paged. Requires FRAUD:VIEW.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseFraudAlertResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List fraud alerts",
+        "tags": [
+          "Fraud"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/profile": {
+      "patch": {
+        "operationId": "updateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePassengerProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Update my profile (date of birth for entitlements)",
+        "tags": [
+          "Passenger"
+        ]
+      }
+    },
     "/api/v1/physical-card-requests": {
       "post": {
         "description": "Public, no login (srs-06 UP-SALE-06, 07): a passenger who does not use the app registers for a chip card. The \"data\" part carries the fields; photoFront, photoBack and portrait are the three uploaded photos. deliveryAddress is required when deliveryMethod is COURIER. Only writes the request at SUBMITTED; approval and production are out of this task's scope. Source: docs/database/06-ticket-sales.md §4.6.",
@@ -1452,7 +1629,25 @@
               }
             },
             "description": "A required field is missing, deliveryMethod is COURIER with no deliveryAddress (DELIVERY_ADDRESS_REQUIRED), or a photo part is not a real JPEG or PNG (INVALID_PHOTO_FORMAT)."
-=======
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Submit a physical card request",
+        "tags": [
+          "PhysicalCardRequest"
+        ]
+      }
+    },
     "/api/v1/routes": {
       "get": {
         "description": "Returns every seeded route. Source: UNI-59 Q3 b, UP-NET-07.",
@@ -1467,7 +1662,6 @@
               }
             },
             "description": "OK"
->>>>>>> Stashed changes
           },
           "500": {
             "content": {
@@ -1481,10 +1675,178 @@
           }
         },
         "security": [],
-<<<<<<< Updated upstream
-        "summary": "Submit a physical card request",
+        "summary": "List routes",
         "tags": [
-          "PhysicalCardRequest"
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/routes/{routeId}/stop-sequence": {
+      "get": {
+        "description": "Ordered stops with segment and cumulative distance (metres) for gate diagram. Demo uses first variant on route.",
+        "operationId": "routeStopSequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routeId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRouteStopSequenceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "Route stop sequence",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/stops": {
+      "get": {
+        "description": "Returns every seeded stop with ZoneCode. Source: UNI-59 Q4, UP-NET-02.",
+        "operationId": "listStops",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListStopResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [],
+        "summary": "List stops",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/taps": {
+      "post": {
+        "description": "Records tblTapEvent and tblRide, calls wallet/ticket interfaces. Staff session only (UNI-100 Q5 a).",
+        "operationId": "processTap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTapResponse"
+                }
+              }
+            },
+            "description": "Tap processed."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTapResponse"
+                }
+              }
+            },
+            "description": "Insufficient balance or invalid ticket."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Process one gate tap",
+        "tags": [
+          "Tap"
         ]
       }
     },
@@ -1636,24 +1998,11 @@
           },
           "required": true
         },
-=======
-        "summary": "List routes",
-        "tags": [
-          "Network"
-        ]
-      }
-    },
-    "/api/v1/stops": {
-      "get": {
-        "description": "Returns every seeded stop with ZoneCode. Source: UNI-59 Q4, UP-NET-02.",
-        "operationId": "listStops",
->>>>>>> Stashed changes
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-<<<<<<< Updated upstream
                   "$ref": "#/components/schemas/ApiResponsePayTicketOrderResponse"
                 }
               }
@@ -1719,13 +2068,6 @@
               }
             },
             "description": "The wallet balance is too low (INSUFFICIENT_BALANCE), or the account is not ACTIVE (WALLET_NOT_ACTIVE)."
-=======
-                  "$ref": "#/components/schemas/ApiResponseListStopResponse"
-                }
-              }
-            },
-            "description": "OK"
->>>>>>> Stashed changes
           },
           "500": {
             "content": {
@@ -1738,16 +2080,9 @@
             "description": "Unexpected server error"
           }
         },
-<<<<<<< Updated upstream
         "summary": "Pay an order from the wallet",
         "tags": [
           "TicketOrder"
-=======
-        "security": [],
-        "summary": "List stops",
-        "tags": [
-          "Network"
->>>>>>> Stashed changes
         ]
       }
     },
@@ -2142,6 +2477,21 @@
           }
         }
       },
+      "ApiResponsePageResponseFraudAlertResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseFraudAlertResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePayTicketOrderResponse": {
         "type": "object",
         "properties": {
@@ -2181,6 +2531,36 @@
           },
           "data": {
             "$ref": "#/components/schemas/QrCodeResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseRouteStopSequenceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RouteStopSequenceResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseTapResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TapResponse"
           },
           "message": {
             "type": "string"
@@ -2568,6 +2948,57 @@
           }
         }
       },
+      "FraudAlertResponse": {
+        "type": "object",
+        "properties": {
+          "alertType": {
+            "type": "string",
+            "description": "Alert type, e.g. IMPOSSIBLE_TRAVEL."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "explanation": {
+            "type": "string",
+            "description": "JSON explanation from the model."
+          },
+          "fareMediumId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fraudAlertId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Alert id."
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Model that raised the alert."
+          },
+          "passengerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "riskScore": {
+            "type": "number",
+            "description": "Risk score 0–1."
+          },
+          "severity": {
+            "type": "string",
+            "description": "Severity band."
+          },
+          "status": {
+            "type": "string",
+            "description": "Workflow status."
+          },
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Link": {
         "type": "object",
         "properties": {
@@ -2636,6 +3067,33 @@
           "code",
           "email"
         ]
+      },
+      "PageResponseFraudAlertResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FraudAlertResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "PassengerRegisterRequest": {
         "type": "object",
@@ -2920,7 +3378,188 @@
           "newPassword"
         ]
       },
-<<<<<<< Updated upstream
+      "RouteResponse": {
+        "type": "object",
+        "description": "One seeded transit route",
+        "properties": {
+          "isSubsidized": {
+            "type": "boolean",
+            "description": "Whether the route is subsidized",
+            "example": true
+          },
+          "modeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Transport mode id (1=BUS, 2=METRO)",
+            "example": 1
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Stable route code",
+            "example": "BUS_01"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route id",
+            "example": 1
+          },
+          "routeKind": {
+            "type": "string",
+            "description": "Route kind",
+            "example": "BUS_CITY"
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Buýt demo 01"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE / SUSPENDED / CLOSED",
+            "example": "ACTIVE"
+          }
+        }
+      },
+      "RouteStopOnRouteResponse": {
+        "type": "object",
+        "description": "One stop on a route variant in travel order (demo gate diagram)",
+        "properties": {
+          "cumulativeDistanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Metres from variant origin to this stop",
+            "example": 700
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude",
+            "example": 21.04
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude",
+            "example": 105.84
+          },
+          "segmentDistanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Metres from previous stop to this stop (0 at origin)",
+            "example": 700
+          },
+          "seqNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Sequence on the variant (1-based travel order)",
+            "example": 1
+          },
+          "stopCode": {
+            "type": "string",
+            "description": "Stop code",
+            "example": "METRO_G01"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stop id",
+            "example": 10
+          },
+          "stopName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Metro ga 1"
+          },
+          "terminal": {
+            "type": "boolean",
+            "description": "Terminal stop on this variant",
+            "example": false
+          },
+          "zoneCode": {
+            "type": "string",
+            "description": "RING1 or OUTSIDE",
+            "example": "OUTSIDE"
+          }
+        }
+      },
+      "RouteStopSequenceResponse": {
+        "type": "object",
+        "description": "Ordered stops on the demo route variant for gate diagram",
+        "properties": {
+          "directionCode": {
+            "type": "string",
+            "description": "Variant direction code",
+            "example": "OUT"
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Route code",
+            "example": "METRO_2A"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route id",
+            "example": 2
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Route display name",
+            "example": "Metro demo 2A"
+          },
+          "routeVariantId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Variant id used (first variant on route in demo)",
+            "example": 3
+          },
+          "stops": {
+            "type": "array",
+            "description": "Stops in SeqNo order",
+            "items": {
+              "$ref": "#/components/schemas/RouteStopOnRouteResponse"
+            }
+          }
+        }
+      },
+      "StopResponse": {
+        "type": "object",
+        "description": "One seeded stop or station",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "ACTIVE / …",
+            "example": "ACTIVE"
+          },
+          "stopCode": {
+            "type": "string",
+            "description": "Stable stop code",
+            "example": "BUS_S01"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stop id",
+            "example": 1
+          },
+          "stopKind": {
+            "type": "string",
+            "description": "Stop kind",
+            "example": "BUS_STOP"
+          },
+          "stopName": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Điểm lên buýt demo"
+          },
+          "zoneCode": {
+            "type": "string",
+            "description": "RING1 or OUTSIDE",
+            "example": "OUTSIDE"
+          }
+        }
+      },
       "SubmitPhysicalCardRequestRequest": {
         "type": "object",
         "properties": {
@@ -2967,6 +3606,101 @@
           "phoneNumber",
           "requestedClass"
         ]
+      },
+      "TapRequest": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "deviceSeq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "direction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "qrCode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "tappedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "deviceId",
+          "deviceSeq",
+          "direction",
+          "qrCode",
+          "routeId",
+          "stopId"
+        ]
+      },
+      "TapResponse": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "balanceVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "denyReason": {
+            "type": "string"
+          },
+          "fareAmountVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resultCode": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "DENY_NO_MEDIA",
+              "DENY_BLACKLIST",
+              "DENY_INSUFFICIENT",
+              "DENY_WRONG_STATION",
+              "DENY_EXPIRED",
+              "DENY_ALREADY_USED"
+            ]
+          },
+          "rideId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rideStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "COMPLETED",
+              "EXIT_INFERRED",
+              "CANCELLED",
+              "DISPUTED",
+              "FARE_FAILED"
+            ]
+          },
+          "tapEventId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "TicketOrderLineRequest": {
         "type": "object",
@@ -3105,85 +3839,6 @@
             "format": "int64",
             "description": "Amount to pay in VND.",
             "example": 250000
-=======
-      "RouteResponse": {
-        "type": "object",
-        "description": "One seeded transit route",
-        "properties": {
-          "isSubsidized": {
-            "type": "boolean",
-            "description": "Whether the route is subsidized",
-            "example": true
-          },
-          "modeId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Transport mode id (1=BUS, 2=METRO)",
-            "example": 1
-          },
-          "routeCode": {
-            "type": "string",
-            "description": "Stable route code",
-            "example": "BUS_01"
-          },
-          "routeId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Route id",
-            "example": 1
-          },
-          "routeKind": {
-            "type": "string",
-            "description": "Route kind",
-            "example": "BUS_CITY"
-          },
-          "routeName": {
-            "type": "string",
-            "description": "Display name",
-            "example": "Buýt demo 01"
-          },
-          "status": {
-            "type": "string",
-            "description": "ACTIVE / SUSPENDED / CLOSED",
-            "example": "ACTIVE"
-          }
-        }
-      },
-      "StopResponse": {
-        "type": "object",
-        "description": "One seeded stop or station",
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "ACTIVE / …",
-            "example": "ACTIVE"
-          },
-          "stopCode": {
-            "type": "string",
-            "description": "Stable stop code",
-            "example": "BUS_S01"
-          },
-          "stopId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Stop id",
-            "example": 1
-          },
-          "stopKind": {
-            "type": "string",
-            "description": "Stop kind",
-            "example": "BUS_STOP"
-          },
-          "stopName": {
-            "type": "string",
-            "description": "Display name",
-            "example": "Điểm lên buýt demo"
-          },
-          "zoneCode": {
-            "type": "string",
-            "description": "RING1 or OUTSIDE",
-            "example": "OUTSIDE"
->>>>>>> Stashed changes
           }
         }
       },
@@ -3206,6 +3861,18 @@
         },
         "required": [
           "amountVnd"
+        ]
+      },
+      "UpdatePassengerProfileRequest": {
+        "type": "object",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "dateOfBirth"
         ]
       },
       "WalletBalanceResponse": {

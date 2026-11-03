@@ -6,6 +6,59 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
+## Fraud
+
+Đo (Measure): fraud alerts from tap rules
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/fraud-alerts` | List fraud alerts |
+
+### GET `/api/v1/fraud-alerts`
+
+**List fraud alerts**
+
+Newest first, paged. Requires FRAUD:VIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseFraudAlertResponse |  |  |
+| `data.items` | FraudAlertResponse[] |  |  |
+| `data.items[].alertType` | string |  | Alert type, e.g. IMPOSSIBLE_TRAVEL |
+| `data.items[].createdAt` | string date-time |  |  |
+| `data.items[].explanation` | string |  | JSON explanation from the model |
+| `data.items[].fareMediumId` | string uuid |  |  |
+| `data.items[].fraudAlertId` | string uuid |  | Alert id |
+| `data.items[].modelId` | integer int32 |  | Model that raised the alert |
+| `data.items[].passengerId` | string uuid |  |  |
+| `data.items[].riskScore` | number |  | Risk score 0–1 |
+| `data.items[].severity` | string |  | Severity band |
+| `data.items[].status` | string |  | Workflow status |
+| `data.items[].transitAccountId` | string uuid |  |  |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
 ## Network
 
 Đo (Measure): seeded routes, stops and AFC devices for the demo
@@ -14,6 +67,7 @@ Every response uses the envelope `{ code, message, data }`. `code` equals the HT
 |---|---|---|
 | GET | `/api/v1/afc-devices` | List AFC devices |
 | GET | `/api/v1/routes` | List routes |
+| GET | `/api/v1/routes/{routeId}/stop-sequence` | Route stop sequence |
 | GET | `/api/v1/stops` | List stops |
 
 ### GET `/api/v1/afc-devices`
@@ -73,6 +127,50 @@ Authentication: none (public)
 | `data[].status` | string |  | ACTIVE / SUSPENDED / CLOSED. example `"ACTIVE"` |
 | `message` | string |  |  |
 
+### GET `/api/v1/routes/{routeId}/stop-sequence`
+
+**Route stop sequence**
+
+Ordered stops with segment and cumulative distance (metres) for gate diagram. Demo uses first variant on route.
+
+Authentication: none (public)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `routeId (path)` | integer int32 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | RouteStopSequenceResponse |  | Ordered stops on the demo route variant for gate diagram |
+| `data.directionCode` | string |  | Variant direction code. example `"OUT"` |
+| `data.routeCode` | string |  | Route code. example `"METRO_2A"` |
+| `data.routeId` | integer int32 |  | Route id. example `2` |
+| `data.routeName` | string |  | Route display name. example `"Metro demo 2A"` |
+| `data.routeVariantId` | integer int32 |  | Variant id used (first variant on route in demo). example `3` |
+| `data.stops` | RouteStopOnRouteResponse[] |  | Stops in SeqNo order |
+| `data.stops[].cumulativeDistanceM` | integer int32 |  | Metres from variant origin to this stop. example `700` |
+| `data.stops[].latitude` | number double |  | WGS84 latitude. example `21.04` |
+| `data.stops[].longitude` | number double |  | WGS84 longitude. example `105.84` |
+| `data.stops[].segmentDistanceM` | integer int32 |  | Metres from previous stop to this stop (0 at origin). example `700` |
+| `data.stops[].seqNo` | integer int32 |  | Sequence on the variant (1-based travel order). example `1` |
+| `data.stops[].stopCode` | string |  | Stop code. example `"METRO_G01"` |
+| `data.stops[].stopId` | integer int32 |  | Stop id. example `10` |
+| `data.stops[].stopName` | string |  | Display name. example `"Metro ga 1"` |
+| `data.stops[].terminal` | boolean |  | Terminal stop on this variant. example `false` |
+| `data.stops[].zoneCode` | string |  | RING1 or OUTSIDE. example `"OUTSIDE"` |
+| `message` | string |  |  |
+
 ### GET `/api/v1/stops`
 
 **List stops**
@@ -99,4 +197,89 @@ Authentication: none (public)
 | `data[].stopKind` | string |  | Stop kind. example `"BUS_STOP"` |
 | `data[].stopName` | string |  | Display name. example `"Điểm lên buýt demo"` |
 | `data[].zoneCode` | string |  | RING1 or OUTSIDE. example `"OUTSIDE"` |
+| `message` | string |  |  |
+
+## Passenger
+
+Đo (Measure): passenger profile for entitlements
+
+| Method | Path | Summary |
+|---|---|---|
+| PATCH | `/api/v1/passengers/me/profile` | Update my profile (date of birth for entitlements) |
+
+### PATCH `/api/v1/passengers/me/profile`
+
+**Update my profile (date of birth for entitlements)**
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `dateOfBirth` | string date | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | object |  |  |
+| `message` | string |  |  |
+
+## Tap
+
+Module Đo: gate tap-in and tap-out (UNI-100).
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/taps` | Process one gate tap |
+
+### POST `/api/v1/taps`
+
+**Process one gate tap**
+
+Records tblTapEvent and tblRide, calls wallet/ticket interfaces. Staff session only (UNI-100 Q5 a).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `deviceId` | integer int32 | yes | >= 1 |
+| `deviceSeq` | integer int64 | yes | >= 0 |
+| `direction` | string | yes | length >= 1 |
+| `qrCode` | string | yes | length >= 1 |
+| `routeId` | integer int32 | yes | >= 1 |
+| `stopId` | integer int32 | yes | >= 1 |
+| `tappedAt` | string date-time |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Tap processed. |
+| 422 | Insufficient balance or invalid ticket. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TapResponse |  |  |
+| `data.allowed` | boolean |  |  |
+| `data.balanceVnd` | integer int64 |  |  |
+| `data.denyReason` | string |  |  |
+| `data.fareAmountVnd` | integer int64 |  |  |
+| `data.resultCode` | enum (ALLOW, DENY_NO_MEDIA, DENY_BLACKLIST, DENY_INSUFFICIENT, DENY_WRONG_STATION, DENY_EXPIRED, DENY_ALREADY_USED) |  |  |
+| `data.rideId` | integer int64 |  |  |
+| `data.rideStatus` | enum (OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED, FARE_FAILED) |  |  |
+| `data.tapEventId` | integer int64 |  |  |
 | `message` | string |  |  |

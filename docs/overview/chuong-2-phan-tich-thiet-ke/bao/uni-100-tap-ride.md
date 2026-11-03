@@ -23,6 +23,6 @@ Quẹt IN → kiểm tra ride OPEN → coverage → Thu hold (ví) hoặc waived
 
 ## 2.4 Dữ liệu
 
-Đọc/ghi P0: `tblTapEvent`, `tblRide`, `tblFraudAlert`, `tblPassengerEntitlement`, catalog entitlement (seeder). Không đổi schema Flyway trong task.
+Đọc/ghi P0: `tblTapEvent`, `tblRide`, `tblFraudAlert`, `tblPassengerEntitlement`, catalog entitlement (seeder). Follow-up 2026-11-03: `V23` (open-ride unique, ShareRatio trigger, `FRAUD:VIEW`); `V24` mở `CK_tblRoute_Kind` thêm `BUS_TOURIST` (Q9 **a**) — tuyến du lịch không miễn RING1 (`Ring1WaiverCalculator` + `isTouristRoute`).
 
 **Kết đoạn.** Thiết kế bám `07` §4.4 và hợp đồng UNI-58; metro ví theo R1 hold/release, không `chargeFare` một lần ở tap-out.

@@ -28,12 +28,12 @@ public class TapController {
     TapService tapService;
 
     @Operation(summary = "Process one gate tap",
-            description = "Records tblTapEvent and tblRide, calls wallet/ticket interfaces. Staff session only (UNI-100 Q5 a).")
+            description = "Records tblTapEvent and tblRide, calls wallet/ticket interfaces. Requires GATE:TAP (OPERATOR_STAFF; UNI-100 Q5 a / R2).")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Tap processed."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Insufficient balance or invalid ticket.")
     })
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('GATE:TAP')")
     @PostMapping
     public ApiResponse<TapResponse> processTap(@Valid @RequestBody TapRequest request) {
         TapResponse response = tapService.processTap(request);

@@ -85,6 +85,8 @@ public enum ErrorCode {
     CARD_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Thẻ không trong trạng thái hoạt động"),
     TAP_ALREADY_IN(HttpStatus.BAD_REQUEST, "Hành khách đang có chuyến đi chưa tap-out"),
     TAP_OUT_WITHOUT_IN(HttpStatus.BAD_REQUEST, "Không tìm thấy lượt tap-in tương ứng để tap-out"),
+    DATE_OF_BIRTH_LOCKED(HttpStatus.CONFLICT, "Ngày sinh đã khóa; sửa qua quầy hoặc eKYC sau khi xác minh"),
+    DATE_OF_BIRTH_INVALID(HttpStatus.BAD_REQUEST, "Ngày sinh không hợp lệ"),
 
     // --- CLEARING & SETTLEMENT ---
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),

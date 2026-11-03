@@ -453,7 +453,11 @@
     "copyQrFail": "Could not copy.",
     "qrPayloadLabel": "UP1 payload",
     "loadingQr": "Loading QR...",
-    "qrError": "Could not load QR."
+    "qrError": "Could not load QR.",
+    "balanceLabel": "Wallet balance",
+    "showBalance": "Show balance",
+    "hideBalance": "Hide balance",
+    "balanceError": "Could not load wallet balance."
   },
   "fraud": {
     "title": "Fraud alerts",

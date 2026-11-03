@@ -16,8 +16,9 @@ import vn.unipass.repository.*;
 import vn.unipass.service.SystemLogService;
 
 /**
- * Seeds 1 bus + 1 metro, 8 stops (Q4), RouteOperator windows (Q5), and a bus validator at BUS_S01 OUTSIDE.
- * Runs only when unipass.seed.network-demo.enabled=true (SEED_NETWORK_DEMO). Source: UNI-59 SPECS.
+ * Seeds a richer demo network for /gate: bus city, BRT, tourist, metro with many stops + validators.
+ * Locked distances kept: bus 6 km at BUS_S02; metro G01→G02 = 700 m, G01→G12 = 12_500 m.
+ * Runs when unipass.seed.network-demo.enabled=true (SEED_NETWORK_DEMO). Source: UNI-59 / UNI-100 gate.
  */
 @Component
 @Order(40)
@@ -60,7 +61,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
             log.info("[NetworkDemoSeeder.run] Network demo already seeded, nothing to do");
             return;
         }
-        log.info("[NetworkDemoSeeder.run] Seeding network demo (UNI-59 Q4)");
+        log.info("[NetworkDemoSeeder.run] Seeding expanded network demo for /gate");
         UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
         LocalDate today = LocalDate.now(clock);
         LocalDate validTo = today.plusMonths(6);
@@ -69,49 +70,124 @@ public class NetworkDemoSeeder implements ApplicationRunner {
                 .orElseThrow(() -> new IllegalStateException("Missing organization TRANSERCO"));
         Organization metroOrg = organizationRepository.findByOrganizationCode("METRO")
                 .orElseThrow(() -> new IllegalStateException("Missing organization METRO"));
+        int transercoId = transerco.getOrganizationId();
+        int metroId = metroOrg.getOrganizationId();
 
-        Route bus = saveRoute("BUS_01", "Buýt demo 01", MODE_BUS, "BUS_CITY", true, today, system);
-        Route metro = saveRoute("METRO_2A", "Metro demo 2A", MODE_METRO, "METRO_LINE", false, today, system);
+        Route bus01 = saveRoute("BUS_01", "Buýt demo 01 (trợ giá)", MODE_BUS, "BUS_CITY", true, today, system);
+        Route bus02 = saveRoute("BUS_02", "Buýt demo 02 Kim Mã–Giáp Bát", MODE_BUS, "BUS_CITY", true, today, system);
+        Route brt01 = saveRoute("BRT_01", "BRT demo Yên Nghĩa–Kim Mã", MODE_BUS, "BUS_BRT", true, today, system);
+        Route tour = saveRoute("BUS_TOUR_01", "Buýt du lịch Hồ Gươm (không miễn RING1)", MODE_BUS, "BUS_TOURIST", false, today,
+                system);
+        Route metro = saveRoute("METRO_2A", "Metro demo 2A Cát Linh–Yên Nghĩa", MODE_METRO, "METRO_LINE", false, today,
+                system);
 
-        routeOperatorRepository.save(operator(bus.getRouteId(), transerco.getOrganizationId(), today, validTo, system));
-        routeOperatorRepository.save(operator(metro.getRouteId(), metroOrg.getOrganizationId(), today, validTo, system));
+        for (Route r : new Route[] {bus01, bus02, brt01, tour}) {
+            routeOperatorRepository.save(operator(r.getRouteId(), transercoId, today, validTo, system));
+        }
+        routeOperatorRepository.save(operator(metro.getRouteId(), metroId, today, validTo, system));
 
-        RouteVariant busOut = saveVariant(bus.getRouteId(), "OUT", "Buýt OUT", (short) 1, 17000, today, system);
-        RouteVariant metroOut = saveVariant(metro.getRouteId(), "OUT", "Metro OUT", (short) 1, 12500, today, system);
-
+        RouteVariant bus01Out = saveVariant(bus01.getRouteId(), "OUT", "Buýt 01 chiều đi", (short) 1, 17000, today, system);
+        RouteVariant bus01In = saveVariant(bus01.getRouteId(), "IN", "Buýt 01 chiều về", (short) 1, 17000, today, system);
         Stop busS01 = saveStop("BUS_S01", "Buýt điểm lên demo", "BUS_STOP", "OUTSIDE", 21.028000, 105.850000, system);
         Stop busS02 = saveStop("BUS_S02", "Buýt điểm xuống 6 km", "BUS_STOP", "OUTSIDE", 21.030000, 105.852000, system);
         Stop busS03 = saveStop("BUS_S03", "Buýt cuối tuyến", "BUS_STOP", "OUTSIDE", 21.035000, 105.855000, system);
         Stop vd101 = saveStop("STOP_VD1_01", "Vành đai 1 điểm A", "BUS_STOP", "RING1", 21.027000, 105.849000, system);
         Stop vd102 = saveStop("STOP_VD1_02", "Vành đai 1 điểm B", "BUS_STOP", "RING1", 21.026000, 105.848000, system);
-        Stop m01 = saveStop("METRO_G01", "Metro ga 1", "METRO_STATION", "OUTSIDE", 21.040000, 105.840000, system);
-        Stop m02 = saveStop("METRO_G02", "Metro ga 2", "METRO_STATION", "OUTSIDE", 21.041000, 105.841000, system);
-        Stop m12 = saveStop("METRO_G12", "Metro ga 12", "METRO_STATION", "OUTSIDE", 21.050000, 105.850000, system);
+        link(bus01Out.getRouteVariantId(), (short) 1, busS01.getStopId(), 0, false, system);
+        link(bus01Out.getRouteVariantId(), (short) 2, busS02.getStopId(), 6000, false, system);
+        link(bus01Out.getRouteVariantId(), (short) 3, busS03.getStopId(), 15000, true, system);
+        link(bus01Out.getRouteVariantId(), (short) 4, vd101.getStopId(), 16000, false, system);
+        link(bus01Out.getRouteVariantId(), (short) 5, vd102.getStopId(), 17000, false, system);
+        link(bus01In.getRouteVariantId(), (short) 1, vd102.getStopId(), 0, false, system);
+        link(bus01In.getRouteVariantId(), (short) 2, vd101.getStopId(), 1000, false, system);
+        link(bus01In.getRouteVariantId(), (short) 3, busS03.getStopId(), 2000, false, system);
+        link(bus01In.getRouteVariantId(), (short) 4, busS02.getStopId(), 11000, false, system);
+        link(bus01In.getRouteVariantId(), (short) 5, busS01.getStopId(), 17000, true, system);
 
-        link(busOut.getRouteVariantId(), (short) 1, busS01.getStopId(), 0, false, system);
-        link(busOut.getRouteVariantId(), (short) 2, busS02.getStopId(), 6000, false, system);
-        link(busOut.getRouteVariantId(), (short) 3, busS03.getStopId(), 15000, true, system);
-        link(busOut.getRouteVariantId(), (short) 4, vd101.getStopId(), 16000, false, system);
-        link(busOut.getRouteVariantId(), (short) 5, vd102.getStopId(), 17000, false, system);
+        RouteVariant bus02Out = saveVariant(bus02.getRouteId(), "OUT", "Buýt 02 chiều đi", (short) 1, 12000, today, system);
+        Stop b2s1 = saveStop("BUS_02_S01", "Kim Mã", "BUS_STOP", "OUTSIDE", 21.033200, 105.823400, system);
+        Stop b2s2 = saveStop("BUS_02_S02", "Nguyễn Chí Thanh", "BUS_STOP", "OUTSIDE", 21.028500, 105.812000, system);
+        Stop b2s3 = saveStop("BUS_02_S03", "Láng Hạ", "BUS_STOP", "RING1", 21.020100, 105.811500, system);
+        Stop b2s4 = saveStop("BUS_02_S04", "Thái Hà", "BUS_STOP", "OUTSIDE", 21.015800, 105.820200, system);
+        Stop b2s5 = saveStop("BUS_02_S05", "Giáp Bát", "BUS_STOP", "OUTSIDE", 20.998000, 105.841000, system);
+        link(bus02Out.getRouteVariantId(), (short) 1, b2s1.getStopId(), 0, false, system);
+        link(bus02Out.getRouteVariantId(), (short) 2, b2s2.getStopId(), 2500, false, system);
+        link(bus02Out.getRouteVariantId(), (short) 3, b2s3.getStopId(), 4800, false, system);
+        link(bus02Out.getRouteVariantId(), (short) 4, b2s4.getStopId(), 7200, false, system);
+        link(bus02Out.getRouteVariantId(), (short) 5, b2s5.getStopId(), 12000, true, system);
 
+        RouteVariant brtOut = saveVariant(brt01.getRouteId(), "OUT", "BRT chiều đi", (short) 1, 14000, today, system);
+        Stop brt1 = saveStop("BRT_S01", "Yên Nghĩa BRT", "BUS_STOP", "OUTSIDE", 20.953000, 105.745000, system);
+        Stop brt2 = saveStop("BRT_S02", "Hà Đông BRT", "BUS_STOP", "OUTSIDE", 20.971000, 105.777000, system);
+        Stop brt3 = saveStop("BRT_S03", "La Thành BRT", "BUS_STOP", "OUTSIDE", 21.018000, 105.810000, system);
+        Stop brt4 = saveStop("BRT_S04", "Kim Mã BRT", "BUS_STOP", "OUTSIDE", 21.033000, 105.823000, system);
+        link(brtOut.getRouteVariantId(), (short) 1, brt1.getStopId(), 0, false, system);
+        link(brtOut.getRouteVariantId(), (short) 2, brt2.getStopId(), 4500, false, system);
+        link(brtOut.getRouteVariantId(), (short) 3, brt3.getStopId(), 10000, false, system);
+        link(brtOut.getRouteVariantId(), (short) 4, brt4.getStopId(), 14000, true, system);
+
+        RouteVariant tourOut = saveVariant(tour.getRouteId(), "OUT", "Tour chiều đi", (short) 1, 5000, today, system);
+        Stop t1 = saveStop("TOUR_S01", "Hồ Gươm (tour)", "BUS_STOP", "RING1", 21.028500, 105.852000, system);
+        Stop t2 = saveStop("TOUR_S02", "Nhà hát Lớn (tour)", "BUS_STOP", "RING1", 21.024200, 105.857800, system);
+        Stop t3 = saveStop("TOUR_S03", "Lăng Bác (tour)", "BUS_STOP", "OUTSIDE", 21.036800, 105.834600, system);
+        link(tourOut.getRouteVariantId(), (short) 1, t1.getStopId(), 0, false, system);
+        link(tourOut.getRouteVariantId(), (short) 2, t2.getStopId(), 1800, false, system);
+        link(tourOut.getRouteVariantId(), (short) 3, t3.getStopId(), 5000, true, system);
+
+        RouteVariant metroOut = saveVariant(metro.getRouteId(), "OUT", "Metro 2A chiều đi", (short) 1, 12500, today, system);
+        RouteVariant metroIn = saveVariant(metro.getRouteId(), "IN", "Metro 2A chiều về", (short) 1, 12500, today, system);
+        Stop m01 = saveStop("METRO_G01", "Metro ga 1 Cát Linh", "METRO_STATION", "OUTSIDE", 21.040000, 105.840000, system);
+        Stop m02 = saveStop("METRO_G02", "Metro ga 2 La Thành", "METRO_STATION", "OUTSIDE", 21.041000, 105.841000, system);
+        Stop m03 = saveStop("METRO_G03", "Metro ga 3 Thái Hà", "METRO_STATION", "OUTSIDE", 21.042500, 105.842500, system);
+        Stop m04 = saveStop("METRO_G04", "Metro ga 4 Láng", "METRO_STATION", "OUTSIDE", 21.044000, 105.844000, system);
+        Stop m05 = saveStop("METRO_G05", "Metro ga 5 Nguyễn Trãi", "METRO_STATION", "OUTSIDE", 21.045500, 105.845500, system);
+        Stop m06 = saveStop("METRO_G06", "Metro ga 6 Hà Đông", "METRO_STATION", "OUTSIDE", 21.047000, 105.847000, system);
+        Stop m12 = saveStop("METRO_G12", "Metro ga 12 Yên Nghĩa", "METRO_STATION", "OUTSIDE", 21.050000, 105.850000, system);
         link(metroOut.getRouteVariantId(), (short) 1, m01.getStopId(), 0, false, system);
         link(metroOut.getRouteVariantId(), (short) 2, m02.getStopId(), 700, false, system);
-        link(metroOut.getRouteVariantId(), (short) 3, m12.getStopId(), 12500, true, system);
+        link(metroOut.getRouteVariantId(), (short) 3, m03.getStopId(), 2200, false, system);
+        link(metroOut.getRouteVariantId(), (short) 4, m04.getStopId(), 4500, false, system);
+        link(metroOut.getRouteVariantId(), (short) 5, m05.getStopId(), 7800, false, system);
+        link(metroOut.getRouteVariantId(), (short) 6, m06.getStopId(), 10200, false, system);
+        link(metroOut.getRouteVariantId(), (short) 7, m12.getStopId(), 12500, true, system);
+        link(metroIn.getRouteVariantId(), (short) 1, m12.getStopId(), 0, false, system);
+        link(metroIn.getRouteVariantId(), (short) 2, m06.getStopId(), 2300, false, system);
+        link(metroIn.getRouteVariantId(), (short) 3, m05.getStopId(), 4700, false, system);
+        link(metroIn.getRouteVariantId(), (short) 4, m04.getStopId(), 8000, false, system);
+        link(metroIn.getRouteVariantId(), (short) 5, m03.getStopId(), 10300, false, system);
+        link(metroIn.getRouteVariantId(), (short) 6, m02.getStopId(), 11800, false, system);
+        link(metroIn.getRouteVariantId(), (short) 7, m01.getStopId(), 12500, true, system);
 
+        saveDevice("BUS-VAL-01", "BUS_VALIDATOR", transercoId, busS01.getStopId(), system);
+        saveDevice("BUS-VAL-02", "BUS_VALIDATOR", transercoId, busS02.getStopId(), system);
+        saveDevice("BUS-VAL-03", "BUS_VALIDATOR", transercoId, busS03.getStopId(), system);
+        saveDevice("BUS-VAL-RING1", "BUS_VALIDATOR", transercoId, vd101.getStopId(), system);
+        saveDevice("BUS-VAL-02-S01", "BUS_VALIDATOR", transercoId, b2s1.getStopId(), system);
+        saveDevice("BUS-VAL-02-S05", "BUS_VALIDATOR", transercoId, b2s5.getStopId(), system);
+        saveDevice("BRT-VAL-01", "BUS_VALIDATOR", transercoId, brt1.getStopId(), system);
+        saveDevice("BRT-VAL-04", "BUS_VALIDATOR", transercoId, brt4.getStopId(), system);
+        saveDevice("TOUR-VAL-01", "BUS_VALIDATOR", transercoId, t1.getStopId(), system);
+        saveDevice("METRO-GATE-G01", "GATE", metroId, m01.getStopId(), system);
+        saveDevice("METRO-GATE-G02", "GATE", metroId, m02.getStopId(), system);
+        saveDevice("METRO-GATE-G06", "GATE", metroId, m06.getStopId(), system);
+        saveDevice("METRO-GATE-G12", "GATE", metroId, m12.getStopId(), system);
+
+        log.info("[NetworkDemoSeeder.run] Seeded 5 routes, many stops/variants, 13 devices");
+        systemLogService.log("NetworkDemoSeeder", "run", "INFO", "Expanded network demo seeded for /gate");
+    }
+
+    private void saveDevice(String serial, String type, int orgId, int stopId, UUID system) {
         afcDeviceRepository.save(AfcDevice.builder()
-                .deviceSerial("BUS-VAL-DEMO-01")
-                .deviceType("BUS_VALIDATOR")
-                .organizationId(transerco.getOrganizationId())
-                .stopId(busS01.getStopId())
+                .deviceSerial(serial)
+                .deviceType(type)
+                .organizationId(orgId)
+                .stopId(stopId)
                 .clockOffsetSeconds(0)
                 .status("ACTIVE")
                 .createdBy(system)
                 .updatedBy(system)
                 .rowVersion(null)
                 .build());
-
-        log.info("[NetworkDemoSeeder.run] Seeded 2 routes, 8 stops, operators, 1 device");
-        systemLogService.log("NetworkDemoSeeder", "run", "INFO", "Network demo seeded");
     }
 
     private Route saveRoute(String code, String name, short modeId, String kind, boolean subsidized,

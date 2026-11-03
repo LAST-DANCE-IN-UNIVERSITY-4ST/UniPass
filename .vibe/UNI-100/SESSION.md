@@ -5,7 +5,7 @@
 | Jira key | UNI-100 |
 | Title | Module Đo (Bảo): luồng quẹt–chuyến–Entitlement–RideQuery, nối Thu (Tuấn Anh), BE + FE |
 | Opened | 2026-11-02T19:45:00+07:00 |
-| Status | awaiting-5 |
+| Status | done |
 | Mode | auto |
 | Requested by | Bảo (human) |
 | Done means | Demo §4 chạy được: QR → quẹt lên/xuống → ví/hold/release hoặc vé tháng → RideQuery cho phân bổ DTi; không migration mới; không Playwright (theo yêu cầu human) |
@@ -22,6 +22,11 @@
 | 2026-11-02T20:35:00+07:00 | 4 | R1 coded; tests added; Maven needs .env Postgres locally |
 | 2026-11-02T21:02:00+07:00 | 4 | test-report T1–T8; overview docs; auto-review REVIEW.md; human approve 4 |
 | 2026-11-02T21:02:00+07:00 | 5 | DELIVERY.md; git stage 82 files; awaiting approve 5 |
+| 2026-11-03T11:09:00+07:00 | 4* | Bổ sung auto-review-round2 → REVIEW-2.md (0/3); task vẫn awaiting-5 |
+| 2026-11-03T11:20:00+07:00 | 5* | Fix security S2–S7 + V23; Ring1 tourist chờ Q9; cập nhật REVIEW-2 (1/3); awaiting Answer Q9 / approve 5 |
+| 2026-11-03T11:25:00+07:00 | 5* | Q9 Answer a → V24 CK BUS_TOURIST; docs 02 + SPECS + REVIEW-2; awaiting approve 5 |
+| 2026-11-03T11:22:00+07:00 | 5 | Human approve 5; status done; clear agent-gate |
+| 2026-11-03T15:25:00+07:00 | 5* | Human: REVIEW-2 → 3/3; R2 `GATE:TAP`+V25; R3 EXIT_INFERRED out-of-build; export docs/api; T3 Đạt demo |
 
 ## Source search
 

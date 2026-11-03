@@ -117,7 +117,8 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     @Test
     @DisplayName("UNI-100 T4 Ring1 subsidized bus in promo window qualifies for waiver")
     void T4() {
-        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", java.time.LocalDate.of(2026, 7, 1)))
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(
+                        true, "RING1", java.time.LocalDate.of(2026, 7, 1), false))
                 .isTrue();
     }
 
@@ -192,7 +193,7 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
                 .filter(a -> cardId.equals(a.getFareMediumId()))
                 .count();
         assertThat(after).isEqualTo(before + 1);
-        assertThat(fraudAlertRepository.findAllByOrderByCreatedAtDesc().stream()
+        assertThat(fraudAlertRepository.findAll().stream()
                 .filter(a -> cardId.equals(a.getFareMediumId()))
                 .findFirst()
                 .orElseThrow()

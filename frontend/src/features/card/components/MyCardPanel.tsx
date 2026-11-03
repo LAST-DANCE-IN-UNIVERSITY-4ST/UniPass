@@ -1,14 +1,19 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CopyOutlined } from "@ant-design/icons"
+import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons"
 import { Alert, Button, Card, QRCode, Spin, Typography, message } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { activateAppQr, fetchCurrentQr, listMyFareMedia } from "../../../services/fareMediumService"
+import { getWalletBalance } from "../../../services/walletService"
 import type { FareMediumDto, QrCodeDto } from "../../../types/fareMedium"
 
 const QR_REFRESH_MS = 28_000
+
+function formatVnd(amount: number): string {
+  return `${amount.toLocaleString("vi-VN")} ₫`
+}
 
 export function MyCardPanel() {
   const { t } = useTranslation()
@@ -18,6 +23,9 @@ export function MyCardPanel() {
   const [activating, setActivating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cardsVersion, setCardsVersion] = useState(0)
+  const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
+  const [balanceVisible, setBalanceVisible] = useState(false)
+  const [balanceError, setBalanceError] = useState<string | null>(null)
 
   const activeAppQr = useMemo(
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
@@ -51,6 +59,34 @@ export function MyCardPanel() {
       cancelled = true
     }
   }, [t, cardsVersion])
+
+  useEffect(() => {
+    if (!transitAccountId) {
+      setBalanceVnd(null)
+      return
+    }
+    let cancelled = false
+    const loadBalance = async () => {
+      setBalanceError(null)
+      try {
+        const wallet = await getWalletBalance(transitAccountId)
+        if (!cancelled) setBalanceVnd(wallet.balanceVnd)
+      } catch (err) {
+        if (!cancelled) {
+          setBalanceVnd(null)
+          setBalanceError(
+            err instanceof ApiError
+              ? err.message || t("card.balanceError", { fallback: "Không tải được số dư ví." })
+              : t("card.balanceError", { fallback: "Không tải được số dư ví." }),
+          )
+        }
+      }
+    }
+    void loadBalance()
+    return () => {
+      cancelled = true
+    }
+  }, [t, transitAccountId, cardsVersion])
 
   useEffect(() => {
     if (!activeMediumId) return
@@ -95,6 +131,37 @@ export function MyCardPanel() {
     }
   }
 
+  const balanceRow =
+    transitAccountId != null ? (
+      <div className="flex w-full max-w-xs items-center justify-between gap-2 rounded-md border border-border bg-surface-muted px-3 py-2">
+        <div className="min-w-0">
+          <Typography.Text type="secondary" className="block text-xs">
+            {t("card.balanceLabel", { fallback: "Số dư ví" })}
+          </Typography.Text>
+          <Typography.Text className="font-medium tabular-nums text-text">
+            {balanceError
+              ? "—"
+              : balanceVnd == null
+                ? "…"
+                : balanceVisible
+                  ? formatVnd(balanceVnd)
+                  : "•••••• ₫"}
+          </Typography.Text>
+        </div>
+        <Button
+          type="text"
+          aria-label={
+            balanceVisible
+              ? t("card.hideBalance", { fallback: "Ẩn số dư" })
+              : t("card.showBalance", { fallback: "Hiện số dư" })
+          }
+          icon={balanceVisible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+          onClick={() => setBalanceVisible((v) => !v)}
+          disabled={balanceVnd == null && !balanceError}
+        />
+      </div>
+    ) : null
+
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-3 py-4 sm:px-0">
       <div>
@@ -109,11 +176,13 @@ export function MyCardPanel() {
       </div>
 
       {error ? <Alert type="error" showIcon message={error} /> : null}
+      {balanceError ? <Alert type="warning" showIcon message={balanceError} /> : null}
 
       <Spin spinning={loading}>
         <Card className="border-border shadow-card">
           {!activeAppQr ? (
-            <div className="space-y-3 text-center">
+            <div className="flex flex-col items-center gap-3 text-center">
+              {balanceRow}
               <Typography.Text type="secondary">
                 {transitAccountId
                   ? t("card.noAppQr", { fallback: "Chưa có thẻ ảo ACTIVE. Kích hoạt để nhận QR." })
@@ -129,6 +198,7 @@ export function MyCardPanel() {
             </div>
           ) : (
             <div className="flex flex-col items-center gap-4">
+              {balanceRow}
               <Typography.Text>
                 {t("card.tokenLast4", { fallback: "Thẻ" })} •••• {activeAppQr.tokenLast4}
               </Typography.Text>

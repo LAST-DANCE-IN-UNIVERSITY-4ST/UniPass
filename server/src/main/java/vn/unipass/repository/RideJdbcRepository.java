@@ -90,6 +90,17 @@ public class RideJdbcRepository {
                 heldAmountVnd, fareRuleId, fareStatus.name(), fareAmountVnd, fareWeightMilli, rideId, businessDate);
     }
 
+    /**
+     * Row-lock the fare medium so concurrent tap-in cannot both pass the OPEN check.
+     * @return true if the medium row was locked
+     */
+    public boolean lockFareMedium(UUID fareMediumId) {
+        return jdbcTemplate.query(
+                "select FareMediumId from tblFareMedium where FareMediumId = ? for update",
+                (rs, rowNum) -> (UUID) rs.getObject("FareMediumId"),
+                fareMediumId).stream().findFirst().isPresent();
+    }
+
     public Optional<RideRecord> findOpenByFareMedium(UUID fareMediumId) {
         return jdbcTemplate.query(
                 "select " + SELECT_COLS + " from tblRide where FareMediumId = ? and Status = 'OPEN' order by RideId desc limit 1",

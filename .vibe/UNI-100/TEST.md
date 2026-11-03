@@ -8,7 +8,7 @@ Command (scenario): `cd server && .\mvnw.cmd test -Dtest=TapRideScenarioTest,Rid
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T1 | UP-RIDE-04..05; bus 6 km | function | Tap IN stop1, OUT stop2 BUS, wallet 100k | Hold from stop1; release 4050; fare 5700 | Đạt | TapRideScenarioTest#T1 | 02/11/2026 ac2ce6b |
 | T2 | UP-RIDE-06 | function | Tap IN only bus | No FARE_RELEASE | Đạt | TapRideScenarioTest#T2 | 02/11/2026 ac2ce6b |
-| T3 | UP-RIDE-03 | function | Time pass, IN+OUT metro — kiểm thử thủ công demo vé tháng (UNI-31) | Balance unchanged; ride COMPLETED | Chờ người chạy | ca thủ công/static — không có runner | 02/11/2026 ac2ce6b |
+| T3 | UP-RIDE-03 | function | Time pass, IN+OUT metro — kiểm thử thủ công demo vé tháng (UNI-31) | Balance unchanged; ride COMPLETED | Đạt | demo thủ công + human đóng REVIEW-2 3/3 | 03/11/2026 |
 | T4 | UP-RIDE-07; UNI-58 Q5 | function | Bus IN at RING1 stop in window | FareAmountVnd 0, WAIVED | Đạt | TapRideScenarioTest#T4 | 02/11/2026 ac2ce6b |
 | T5 | UP-RIDE-02 | function | Same deviceSeq replay | One tap row; no double hold | Đạt | TapRideScenarioTest#T5 | 02/11/2026 ac2ce6b |
 | T6 | Locked 8.595; R1 | function | Metro wallet IN G1 OUT G2 | FARE_HOLD then FARE_RELEASE; net debit 8595 VND | Đạt | TapRideScenarioTest#T6 | 02/11/2026 ac2ce6b |

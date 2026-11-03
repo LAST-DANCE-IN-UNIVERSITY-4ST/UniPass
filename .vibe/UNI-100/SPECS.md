@@ -114,6 +114,7 @@ Trả lời vào cột **Answer**. `approve 1` chỉ khi mọi ô đã điền.
 | Q7  | Demo §4; UNI-58 Q3                                              | **Metro ví — thời điểm charge:** **(a)** Chỉ **tap-out**. **(b)** **Tap-in** trừ một lần.                                                                                                                                                 | b                                             |
 | R1  | Human 2026-11-02 (sau approve ui)                               | **Hold tap-in, quyết toán tap-out:** Tap-in **hold** cước cả chuyến (đến cuối tuyến); tap-out tính cước từ điểm lên → điểm xuống, dùng hold trước đó; thừa **hoàn** passenger (bus + metro ví).                                                                                                                                 | Hold IN, release OUT, hoàn thừa |
 | Q8  | Human: full luồng                                               | Xác nhận phạm vi UNI-100 gồm **cả** `/card` QR + `/gate` quẹt + BE tap/ride/RideQuery/Entitlement, **không** migration — **(a)** Đúng, làm hết như §1. **(b)** Thu hẹp (mô tả phần bỏ).                                                                                                                                                                                                                                                                                      | a                                             |
+| Q9  | 00 §1; UP-RIDE-07; `02` §4.4 RouteKind; schema change rule     | **Buýt du lịch vs miễn RING1.** `tblRoute` chưa biểu diễn «du lịch». Chọn: **(a)** `RouteKind = BUS_TOURIST` (sửa CK). **(b)** Cột `IsTouristRoute boolean NN default false`. **(c)** Khác (mô tả + nguồn). Không tự thêm cột trước Answer.                                                                 | a (`BUS_TOURIST`, migration V24) |
 
 ## 5. References
 
@@ -125,7 +126,7 @@ Trả lời vào cột **Answer**. `approve 1` chỉ khi mọi ô đã điền.
 
 ## 6. Đối chiếu spec
 
-Trạng thái: `KHỚP SPEC` (`approve 4` 2026-11-02). T3 vé tháng «Chờ người chạy» theo TEST.md (demo UNI-31). Answer **R1** (hold tap-in / release tap-out) thay cách hiểu Q7 **b** cho metro ví.
+Trạng thái: `KHỚP PHẠM VI DEMO` (REVIEW-2 **3/3**, 2026-11-03). Security S1–S7 + R2 `GATE:TAP` đã vá. R3: job `EXIT_INFERRED` thiết kế/chưa code trong demo. Answer **R1** (hold/release) thay cách hiểu Q7 **b** cho metro ví. Q9 **a** `BUS_TOURIST`.
 
 | Spec | Mã | Ca test | Kết quả |
 |---|---|---|---|
@@ -134,6 +135,7 @@ Trạng thái: `KHỚP SPEC` (`approve 4` 2026-11-02). T3 vé tháng «Chờ ng�
 | Idempotency deviceSeq | UP-RIDE-02 | T5 | Đạt |
 | Fraud min travel | Q1 a | T8 | Đạt |
 | RideQuery COMPLETED | §1.2 C.14 | T7 | Đạt |
-| Ring1 waiver | UP-RIDE-07 | T4, U1 | Đạt |
-| Vé tháng tap-out không trừ ví | UP-RIDE-03 | T3 | Chờ người chạy |
-| Gate POST /taps | Q5 a, F.23 | S1 | Đạt (approve ui) |
+| Ring1 waiver + tourist | UP-RIDE-07; Q9 a | T4, U1 | Đạt |
+| Vé tháng tap-out không trừ ví | UP-RIDE-03 | T3 | Đạt (demo thủ công) |
+| Gate POST /taps staff | Q5 a; R2 `GATE:TAP` | S1 | Đạt (approve ui) |
+| EXIT_INFERRED job | §1.2 B.13; R3 | — | Out-of-build demo |

@@ -6,17 +6,29 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** UNI-100 TEST.md U1: Ring-1 waiver window. */
+/** UNI-100 TEST.md U1: Ring-1 waiver window + tourist exclusion (UP-RIDE-07). */
 class Ring1WaiverCalculatorTest {
 
     @Test
-    @DisplayName("UNI-100 U1 Ring1 waiver active 2026-07-01 through 2027-06-30")
+    @DisplayName("UNI-100 U1 Ring1 waiver active 2026-07-01 through 2027-06-30 for non-tourist")
     void U1_ring1Window() {
-        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2026, 7, 1))).isTrue();
-        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2027, 6, 30))).isTrue();
-        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2026, 6, 30))).isFalse();
-        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2027, 7, 1))).isFalse();
-        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "OUTSIDE", LocalDate.of(2026, 8, 1))).isFalse();
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2026, 7, 1), false))
+                .isTrue();
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2027, 6, 30), false))
+                .isTrue();
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2026, 6, 30), false))
+                .isFalse();
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2027, 7, 1), false))
+                .isFalse();
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "OUTSIDE", LocalDate.of(2026, 8, 1), false))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("UP-RIDE-07 tourist bus excluded from Ring1 waiver even when subsidized RING1 in window")
+    void touristBusExcluded() {
+        assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(true, "RING1", LocalDate.of(2026, 8, 1), true))
+                .isFalse();
     }
 
     @Test

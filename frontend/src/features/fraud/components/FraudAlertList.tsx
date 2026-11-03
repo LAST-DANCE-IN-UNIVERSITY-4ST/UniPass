@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Alert, Card, Spin, Table, Tag, Typography } from "antd"
+import type { TablePaginationConfig } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { listFraudAlerts } from "../../../services/fraudAlertService"
@@ -12,6 +13,9 @@ export function FraudAlertList() {
   const [rows, setRows] = useState<FraudAlertDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(10)
+  const [total, setTotal] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -19,8 +23,11 @@ export function FraudAlertList() {
       setLoading(true)
       setError(null)
       try {
-        const data = await listFraudAlerts()
-        if (!cancelled) setRows(data)
+        const data = await listFraudAlerts(page, pageSize)
+        if (!cancelled) {
+          setRows(data.items)
+          setTotal(data.totalElements)
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -37,7 +44,14 @@ export function FraudAlertList() {
     return () => {
       cancelled = true
     }
-  }, [t])
+  }, [t, page, pageSize])
+
+  const onTableChange = (pagination: TablePaginationConfig) => {
+    const nextSize = pagination.pageSize ?? pageSize
+    const nextPage = Math.max((pagination.current ?? 1) - 1, 0)
+    setPageSize(nextSize)
+    setPage(nextPage)
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-0">
@@ -57,7 +71,13 @@ export function FraudAlertList() {
           <Table<FraudAlertDto>
             rowKey="fraudAlertId"
             dataSource={rows}
-            pagination={{ pageSize: 10 }}
+            onChange={onTableChange}
+            pagination={{
+              current: page + 1,
+              pageSize,
+              total,
+              showSizeChanger: true,
+            }}
             locale={{ emptyText: t("fraud.empty", { fallback: "Chưa có cảnh báo." }) }}
             columns={[
               {

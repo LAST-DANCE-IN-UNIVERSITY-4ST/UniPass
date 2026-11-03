@@ -16,12 +16,16 @@ import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerEntitlement;
 import vn.unipass.entity.UserAccount;
+import vn.unipass.enums.PassengerVerificationLevel;
 import vn.unipass.repository.EntitlementTypeRepository;
 import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.service.SystemLogService;
 
-/** Daily DOB entitlements FREE_ELDERLY / FREE_CHILD_UNDER6. Source: docs/database/03 §6.1; UP-PAX-03. */
+/**
+ * Daily DOB entitlements FREE_ELDERLY / FREE_CHILD_UNDER6 only after identity verification.
+ * Source: docs/database/03 §4.1 (Đăng ký ưu tiên/miễn phí → EKYC_ID/COUNTER_VERIFIED); §6.1; UP-PAX-03.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -52,7 +56,7 @@ public class EntitlementDerivationServiceImpl {
         List<Passenger> passengers = passengerRepository.findAll();
         int grants = 0;
         for (Passenger passenger : passengers) {
-            if (passenger.getDateOfBirth() == null) {
+            if (passenger.getDateOfBirth() == null || !identityVerifiedForConcession(passenger)) {
                 continue;
             }
             int age = Period.between(passenger.getDateOfBirth(), asOf).getYears();
@@ -66,6 +70,13 @@ public class EntitlementDerivationServiceImpl {
             }
         }
         systemLogService.log("EntitlementDerivationService", "deriveFor", "INFO", "grants=" + grants + " asOf=" + asOf);
+    }
+
+    /** Auto FREE_* from DOB only when CCCD/counter identity is verified (03 §4.1 action table). */
+    private static boolean identityVerifiedForConcession(Passenger passenger) {
+        PassengerVerificationLevel level = passenger.getVerificationLevel();
+        return level == PassengerVerificationLevel.EKYC_ID
+                || level == PassengerVerificationLevel.COUNTER_VERIFIED;
     }
 
     private int grantIfMissing(UUID passengerId, short typeId, LocalDate asOf) {
