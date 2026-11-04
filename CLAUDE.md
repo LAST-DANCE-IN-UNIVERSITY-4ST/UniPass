@@ -70,7 +70,7 @@ Rules in `.claude/rules/` load by file path. They are generated from `.cursor/ru
 
 | Work on | Follow |
 |---|---|
-| `server/**` Java, SQL | `unipass-backend`, `unipass-spring-boot` (layered, down only: controller → service/impl (+ `service.calculator` for formulas) → repository → entity; `ApiResponse<T>`, `AppException`, `tblSystemLog`) |
+| `server/**` Java, SQL | `unipass-backend`, `unipass-spring-boot` (layered, down only: controller → service/impl (+ `service.calculator` for formulas) → repository → entity; `ApiResponse<T>`, `AppException`, `tblSystemLog`; entity to DTO only through a MapStruct mapper in `mapper/`, mandatory, no hand-written `toResponse` or entity-copying `.builder()`) |
 | `frontend/**` | `unipass-frontend`, `unipass-nextjs`, `unipass-design-system`, `unipass-responsive-ui` (vi/en, default vi) |
 | `api/**` Python | `unipass-fastapi` |
 | Any code | `unipass-clean-code`. Only files in `PLAN.md` |

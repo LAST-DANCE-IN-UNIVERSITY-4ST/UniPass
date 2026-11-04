@@ -82,7 +82,7 @@ Tắt phần này thì quẹt vẫn chạy. Bật phần này không đổi số
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| — | Ngưỡng «không thể đi kịp» là bao nhiêu phút, hay tốc độ tối đa bao nhiêu km/h. Tài liệu chưa có số | Hằng số của rule. Hỏi trước khi gắn số vào code | |
+| — | Ngưỡng «không thể đi kịp» là bao nhiêu phút, hay tốc độ tối đa bao nhiêu km/h. Tài liệu chưa có số | Hằng số của rule. Hỏi trước khi gắn số vào code | **UNI-58 Q7 (d):** chưa gắn số; cấm hard-code trong code; task fraud sau hỏi lại |
 
 ### 5.2 Ngoài phạm vi
 

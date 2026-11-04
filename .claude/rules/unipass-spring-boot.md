@@ -34,11 +34,12 @@ When a layer folder holds more than about five classes, add a sub-package per fe
 | Layer | Does | Never does |
 |---|---|---|
 | `controller` | `@Valid` the body, call one service method, wrap in `ApiResponse` with a `ResponseMessage` | Call a repository. Hold a rule or formula. Return an entity. Carry `@Transactional`. Swallow an exception |
-| `service` / `service.impl` | One public method per business action, named by the action. Owns the transaction. Checks the caller owns the resource. Throws `AppException(ErrorCode)`. Maps entity ↔ DTO with the mapper | Import a servlet or `ResponseEntity` type. Return an entity. Read another feature's repository |
+| `service` / `service.impl` | One public method per business action, named by the action. Owns the transaction. Checks the caller owns the resource. Throws `AppException(ErrorCode)`. Maps entity ↔ DTO only through a MapStruct mapper in `mapper/` (mandatory, no exception) | Import a servlet or `ResponseEntity` type. Return an entity. Read another feature's repository. Write `toResponse`, `toXxxResponse`, or a `.builder()` that copies entity fields by hand |
 | `service.calculator` | Fare, hold and release, eligibility, DTi split as pure `long` maths. Unit-testable without Spring | Call a repository, log, read the clock directly, or use a float |
 | `repository` | Query and save. Name the fetch (`JOIN FETCH`, `@EntityGraph`) | Hold a business rule |
 | `entity` | Map one table. Invariants over its own columns | Import a DTO or service. Be serialized to JSON |
-| `mapper`, `dto` | Convert and carry data | Hold logic or call a repository |
+| `mapper` | MapStruct (`@Mapper(componentModel = "spring")`). One interface method per entity-to-DTO shape. Several sources go as extra parameters, a lookup map as `@Context`, a code lookup as `@Named`. A value the service computed or looked up (price, `fareVnd`, `formulaDescription`) is a plain parameter the mapper only carries, never computes | Hold logic, call a repository, round or compute money |
+| `dto` | Convert and carry data | Hold logic or call a repository |
 
 Cross-feature rules:
 
@@ -87,7 +88,7 @@ Every endpoint is documented in code and exported to `docs/api/`. Write it in En
 ## Stack & Libraries
 
 - **Lombok**: `@Getter`, `@Setter`, `@Builder`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@FieldDefaults(level = AccessLevel.PRIVATE)`
-- **MapStruct**: `@Mapper(componentModel = "spring")` for clean entity-DTO conversions
+- **MapStruct**: `@Mapper(componentModel = "spring")`, mandatory for every entity-to-DTO conversion. No hand-written `toResponse`/`toXxxResponse` or a `.builder()` copying entity fields in `service`/`service.impl`
 - **Security & JWT**: Spring Security 6, Nimbus JOSE (`MACSigner`, `MACVerifier`, `NimbusJwtDecoder`)
 - **Database & Migration**: Spring Data JPA, Hibernate, PostgreSQL driver, Flyway migrations under `server/src/main/resources/db/migration/`
 - **API Docs**: Springdoc OpenAPI Swagger (`/swagger-ui.html`)

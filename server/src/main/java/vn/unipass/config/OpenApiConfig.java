@@ -57,7 +57,12 @@ public class OpenApiConfig {
                         new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card"),
                         new Tag().name("TicketOrder").description("Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets"),
                         new Tag().name("SettlementRun").description("Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run"),
-                        new Tag().name("OperatorStatement").description("Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence")))
+                        new Tag().name("OperatorStatement").description("Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence"),
+                        new Tag().name("SettlementTask").description("Chia & Duyệt (Clearing): the work waiting for the caller, by role"),
+                        new Tag().name("Network").description("Đo (Measure): seeded routes, stops and AFC devices"),
+                        new Tag().name("Tap").description("Đo (Measure): gate tap-in and tap-out"),
+                        new Tag().name("Fraud").description("Đo (Measure): fraud alerts from tap rules"),
+                        new Tag().name("Passenger").description("Đo (Measure): passenger profile for entitlements")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -111,14 +116,18 @@ public class OpenApiConfig {
     @Bean
     public GroupedOpenApi collectGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("1-thu").displayName("Collect (Thu)")
-                .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**", base + "/ticket-orders/**").build();
+                .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**", base + "/ticket-orders/**",
+                        base + "/physical-card-requests/**", base + "/transit-accounts/**", base + "/ticket-recommendations/**")
+                .build();
     }
 
     /** Measure (Đo): network and rides. Add the new path prefix here when a Đo API ships. */
     @Bean
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
-                .pathsToMatch(base + "/transit/**").build();
+                .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/afc-devices/**",
+                        base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**")
+                .build();
     }
 
     /** Clearing (Chia & Duyệt): auth and clearing. Add the new path prefix here when a Chia & Duyệt API ships. */

@@ -1,0 +1,43 @@
+package vn.unipass.entity;
+
+import jakarta.persistence.*;
+import java.time.LocalDate;
+import java.util.UUID;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import lombok.experimental.SuperBuilder;
+
+/** Approved benefit on a passenger. Source: docs/database/03-passenger-identity-entitlement.md §4.5. */
+@Getter
+@Setter
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+@Entity
+@Table(name = "tblPassengerEntitlement")
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class PassengerEntitlement extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "PassengerEntitlementId", nullable = false, updatable = false)
+    UUID passengerEntitlementId;
+
+    @Column(name = "PassengerId", nullable = false)
+    UUID passengerId;
+
+    @Column(name = "EntitlementTypeId", nullable = false)
+    Short entitlementTypeId;
+
+    @Column(name = "ApprovalStatus", nullable = false, length = 10)
+    String approvalStatus;
+
+    @Column(name = "ValidFrom", nullable = false)
+    LocalDate validFrom;
+
+    @Column(name = "ValidTo")
+    LocalDate validTo;
+
+    @Column(name = "SourceChannel", nullable = false, length = 15)
+    String sourceChannel;
+}

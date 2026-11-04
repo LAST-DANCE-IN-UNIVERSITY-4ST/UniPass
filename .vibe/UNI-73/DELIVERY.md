@@ -4,7 +4,7 @@
 
 Module Chia & Duyệt (Kiên) đồng bộ với `docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md`:
 
-- **Sở Giao thông Vận tải** thay Sở Xây dựng: mã tổ chức `SGTVT`, tài khoản mẫu `SGTVT-001`, `SGTVT-002`, email `sgtvt.*` (seeder và migration V21), chữ trên giao diện (chân trang, hồ sơ, từ điển vi/en), tài liệu của Kiên.
+- **Sở Giao thông Vận tải** thay Sở Xây dựng: mã tổ chức `SGTVT`, tài khoản mẫu `SGTVT-001`, `SGTVT-002`, email `sgtvt.*` (seeder và migration V26), chữ trên giao diện (chân trang, hồ sơ, từ điển vi/en), tài liệu của Kiên.
 - **Tự xác nhận sao kê**: sao kê `DRAFT` của kỳ `CALCULATED` quá 5 ngày kể từ `CalculatedAt` thì thành `AUTO_CONFIRMED` (tài khoản `SYSTEM`), tính như đã xác nhận để trình duyệt, thành `FINAL` khi kỳ `APPROVED`. Mỗi sao kê một giao dịch riêng.
 - **Tệp đính kèm**: từ chối (sao kê hoặc kỳ) bắt buộc kèm ít nhất 1 tệp; xác nhận và duyệt tùy chọn. PDF, DOCX, XLSX, CSV, PNG, JPG, 5 MB, 5 tệp. Một bảng chung `tblStatementEvidence`; người duyệt tải tệp trước rồi gọi duyệt hoặc từ chối.
 - **So sánh hai phiên bản** (`GET /settlement-runs/{id}/comparisons`, chỉ số tiền).
@@ -36,10 +36,10 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 1. Xem các file đã stage (`git status`, `git diff --staged`).
 2. Thêm hai biến vào `.env` (xem mục Config). Người dùng đã thêm ngày 04/11/2026.
-3. (Đã chạy, xem mục Tests.) Nếu chạy lại: `SEED_CLEARING_DEMO=false`, `SEED_WALLET_DEMO=false`, cơ sở dữ liệu riêng, `.env` không BOM, `MSYS2_ENV_CONV_EXCL=API_BASE_PATH`; chạy `mvnw clean` nếu `target` còn file migration của nhánh khác (nhánh UNI-69 có migration V21 riêng, số trùng với V21 của UNI-73; một trong hai phải đổi số khi gộp).
+3. (Đã chạy, xem mục Tests.) Nếu chạy lại: `SEED_CLEARING_DEMO=false`, `SEED_WALLET_DEMO=false`, cơ sở dữ liệu riêng, `.env` không BOM, `MSYS2_ENV_CONV_EXCL=API_BASE_PATH`; chạy `mvnw clean` nếu `target` còn file migration của nhánh khác (nhánh UNI-69 có migration V26 riêng, số trùng với V26 của UNI-73; một trong hai phải đổi số khi gộp).
 4. `docs/api/` đã tạo lại và đã stage.
 5. Commit bằng câu ở trên.
-6. Triển khai: migration V21 chạy khi server khởi động (Flyway). V21 cập nhật dữ liệu đã seed (`SXD` thành `SGTVT`, tài khoản nhân viên). Nếu có ai đang đăng nhập bằng `sxd.*` thì đổi sang `sgtvt.*`.
+6. Triển khai: migration V26 chạy khi server khởi động (Flyway). V26 cập nhật dữ liệu đã seed (`SXD` thành `SGTVT`, tài khoản nhân viên). Nếu có ai đang đăng nhập bằng `sxd.*` thì đổi sang `sgtvt.*`.
 
 ## Run
 
@@ -70,6 +70,14 @@ Lỗi thật tìm thấy khi chạy và đã sửa: người lập kỳ tải t�
 
 Đánh giá: `REVIEW.md` (vòng 1) 0 Blocker; `REVIEW-2.md` điểm 0/3 được viết trước khi chạy ca CSDL và tạo `docs/api` (hai việc điểm đó còn thiếu); nay cả hai đã xong. Kết luận `SPECS.md` mục 6: `KHỚP SPEC`.
 
+## Sau khi gộp `develop` (05/11/2026)
+
+- Số migration của UNI-73 là **V26** (`V26__clearing_process_sync.sql`), vì `develop` đã có V21 (AI) đến V25. Cơ sở dữ liệu dev đã áp dụng V21 cũ của UNI-73 sẽ làm Flyway báo lỗi: xóa volume cơ sở dữ liệu hoặc sửa bảng `flyway_schema_history`.
+- `.env` cần thêm bốn biến mới của `develop`: `AI_RECOMMENDATION_SERVICE_URL`, `AI_RECOMMENDATION_TIMEOUT_MS`, `PHYSICAL_CARD_UPLOAD_DIR`, `PHYSICAL_CARD_ID_NUMBER_PEPPER` (bí mật, ít nhất 32 ký tự), cùng hai biến `STATEMENT_AUTO_CONFIRM_*`.
+- `RideQuery` (giao diện của module Đo) giữ hai hàm của `develop` và thêm hàm `default singleRideFares` cho kỳ quyết toán (trả rỗng đến khi Bảo bổ sung). Báo Bảo.
+- Test của UNI-73 sau khi gộp: 293 ca (clearing, IAM, schema migration, unit) đạt. `docs/api` tạo lại, `check` đạt. `SchemaMigrationTest` sửa từ 25 thành 26; `IamSeedScenarioTest` thêm `FRAUD:VIEW` (nhạy cảm từ V23).
+- Lỗi có sẵn trên `develop` (không do UNI-73, chạy trên bản `develop` gốc vẫn lỗi y hệt): `TicketPriceScenarioTest` (3 failure, 5 error, bean `EntitlementService` trùng, Tuấn Anh), `NetworkCatalogScenarioTest` (T10 mong 8 nhận 24), `NetworkDemoSeederTest` (T1, T3, T9) (Bảo), `PassAllocationScenarioTest` (6 error, Tuấn Anh).
+
 ## Thay đổi thiết kế cần báo team
 
 Không xóa, không đổi tên, không chuyển bảng hay cột nào. Các thay đổi có ghi ở `docs/database/08-revenue-clearing.md` §9 và srs-08 Q102–Q118:
@@ -82,7 +90,7 @@ Không xóa, không đổi tên, không chuyển bảng hay cột nào. Các tha
 
 Báo người khác, không sửa vì ngoài phạm vi của Kiên:
 
-- **Bảo**: `docs/report/01-mo-dau.md` (dòng 31), `docs/specs/bao/srs-02-mang-luoi.md`, `docs/database/02-organization-network.md` vẫn ghi "Sở Xây dựng" và mã `SXD` của tổ chức cấp 2; hàng `tblOrganization` đã đổi sang `SGTVT` bằng V21.
+- **Bảo**: `docs/report/01-mo-dau.md` (dòng 31), `docs/specs/bao/srs-02-mang-luoi.md`, `docs/database/02-organization-network.md` vẫn ghi "Sở Xây dựng" và mã `SXD` của tổ chức cấp 2; hàng `tblOrganization` đã đổi sang `SGTVT` bằng V26.
 - **Tuấn Anh**: `docker-compose.yml` (phần Docker Compose của Tuấn Anh) đã được thêm hai dòng `STATEMENT_AUTO_CONFIRM_DAYS` và `STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL` trong phần `environment` của `server`, theo yêu cầu của Kiên 04/11/2026, đã stage; báo Tuấn Anh; các tài liệu của Tuấn Anh (`docs/specs/tuan-anh/`, `docs/overview/**/tuan-anh/`, `docs/database/06`, `10`) nếu còn nhắc "Sở Xây dựng" thì tự đổi. Bảng `tblPassAllocation*` và công thức DTi không đổi.
 
 Chưa làm, ghi là thiết kế (không xây dựng): chữ ký số của người duyệt (tạm thời chưa làm), tách khoản tranh chấp, xác nhận nhanh khi tính lại, lịch làm việc cho hạn 5 ngày, dọn tệp chờ quyết định không bao giờ được gửi (Q17), thông báo gửi đi.

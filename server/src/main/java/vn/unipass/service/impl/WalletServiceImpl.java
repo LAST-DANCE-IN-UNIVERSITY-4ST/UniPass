@@ -25,6 +25,7 @@ import vn.unipass.enums.PaymentStatus;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.WalletMapper;
 import vn.unipass.repository.AccountBalanceRepository;
 import vn.unipass.repository.PaymentRepository;
 import vn.unipass.repository.TransitAccountRepository;
@@ -48,6 +49,7 @@ public class WalletServiceImpl implements WalletService {
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
+    WalletMapper walletMapper;
     Clock clock;
 
     // Only the owner reads the balance of an account (UNI-26 Q2 (a), Q10).
@@ -70,7 +72,7 @@ public class WalletServiceImpl implements WalletService {
         systemLogService.log("WalletService", "getBalance", "INFO",
                 "Retrieved balance: " + balance.getBalanceVnd() + " VND for account: " + transitAccountId);
 
-        return toResponse(balance, null);
+        return walletMapper.toBalanceResponse(balance, null);
     }
 
     // A top-up is one payment line plus one TOPUP ledger line plus the new balance, all in this transaction (spec 1.1, 1.3).
@@ -119,7 +121,7 @@ public class WalletServiceImpl implements WalletService {
 
         AccountBalance balance = accountBalanceRepository.findById(transitAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
-        return toResponse(balance, entry.ledgerEntryId());
+        return walletMapper.toBalanceResponse(balance, entry.ledgerEntryId());
     }
 
     // 404 when the account does not exist, then 403 when the caller is not its owner (UNI-26 D1).
@@ -137,15 +139,5 @@ public class WalletServiceImpl implements WalletService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         return account;
-    }
-
-    private WalletBalanceResponse toResponse(AccountBalance balance, Long ledgerEntryId) {
-        return WalletBalanceResponse.builder()
-                .transitAccountId(balance.getTransitAccountId())
-                .balanceVnd(balance.getBalanceVnd())
-                .overdraftLimitVnd(balance.getOverdraftLimitVnd())
-                .updatedAt(balance.getUpdatedAt())
-                .ledgerEntryId(ledgerEntryId)
-                .build();
     }
 }

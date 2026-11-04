@@ -12,7 +12,7 @@ import org.hibernate.type.SqlTypes;
 /**
  * A file attached to a decision: an operator's accountant on a statement, or an approver on a run (uploaded before the
  * decision, linked to the decision row once it is made). The file lives in storage; the row keeps its key and hash.
- * Exactly one of OperatorStatementId and SettlementRunId is set. Source: V20, V21 tblStatementEvidence,
+ * Exactly one of OperatorStatementId and SettlementRunId is set. Source: V20, V26 tblStatementEvidence,
  * docs/database/08-revenue-clearing.md §4.14; UNI-73 Q4.
  */
 @Getter
@@ -38,7 +38,7 @@ public class StatementEvidence {
     @Column(name = "SettlementRunId")
     UUID settlementRunId;
 
-    // The decision this approver's file belongs to; empty while the file waits for the decision (V21).
+    // The decision this approver's file belongs to; empty while the file waits for the decision (V26).
     @Column(name = "SettlementApprovalId")
     Long settlementApprovalId;
 
@@ -49,7 +49,7 @@ public class StatementEvidence {
     @Column(name = "FileName", nullable = false, length = 255)
     String fileName;
 
-    // PDF, DOCX, XLSX, CSV, PNG or JPEG (CK_tblStatementEvidence_ContentType, V21; UNI-73 Q5).
+    // PDF, DOCX, XLSX, CSV, PNG or JPEG (CK_tblStatementEvidence_ContentType, V26; UNI-73 Q5).
     @Column(name = "ContentType", nullable = false, length = 100)
     String contentType;
 

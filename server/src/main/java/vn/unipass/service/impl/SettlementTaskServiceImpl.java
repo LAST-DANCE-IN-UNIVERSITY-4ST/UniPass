@@ -2,6 +2,7 @@ package vn.unipass.service.impl;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import vn.unipass.entity.Staff;
 import vn.unipass.enums.OperatorStatementStatus;
 import vn.unipass.enums.SettlementRunStatus;
 import vn.unipass.enums.SettlementTaskType;
+import vn.unipass.mapper.SettlementRunMapper;
 import vn.unipass.repository.ApprovalPolicyRepository;
 import vn.unipass.repository.OperatorStatementRepository;
 import vn.unipass.repository.OrganizationRepository;
@@ -60,6 +62,7 @@ public class SettlementTaskServiceImpl implements SettlementTaskService {
     UserRoleRepository userRoleRepository;
     CurrentUserService currentUserService;
     ClearingProperties clearingProperties;
+    SettlementRunMapper settlementRunMapper;
     Clock clock;
 
     // The caller's pending work, one list for the permissions they hold (QT §8; UNI-73 B19).
@@ -93,12 +96,9 @@ public class SettlementTaskServiceImpl implements SettlementTaskService {
         Map<UUID, SettlementRun> runs = runsOf(statements);
         return statements.stream().map(statement -> {
             SettlementRun run = runs.get(statement.getSettlementRunId());
-            return base(run, SettlementTaskType.CONFIRM_STATEMENT)
-                    .operatorStatementId(statement.getOperatorStatementId())
-                    .statementNo(statement.getStatementNo())
-                    .confirmDeadlineAt(StatementDeadlineCalculator.deadlineOfStatement(run.getCalculatedAt(),
-                            run.getRunVersion(), statement.getRunVersion(), clearingProperties.autoConfirmDays()))
-                    .build();
+            OffsetDateTime deadline = StatementDeadlineCalculator.deadlineOfStatement(run.getCalculatedAt(),
+                            run.getRunVersion(), statement.getRunVersion(), clearingProperties.autoConfirmDays());
+            return settlementRunMapper.toStatementTask(run, statement, deadline, SettlementTaskType.CONFIRM_STATEMENT);
         }).toList();
     }
 
@@ -112,19 +112,18 @@ public class SettlementTaskServiceImpl implements SettlementTaskService {
                 continue;
             }
             if (run.getStatus() == SettlementRunStatus.DRAFT) {
-                tasks.add(base(run, SettlementTaskType.CALCULATE).build());
+                tasks.add(settlementRunMapper.toTask(run, SettlementTaskType.CALCULATE));
             } else if (run.getStatus() == SettlementRunStatus.REJECTED) {
-                tasks.add(base(run, SettlementTaskType.RECALCULATE).build());
+                tasks.add(settlementRunMapper.toTask(run, SettlementTaskType.RECALCULATE));
             } else {
                 List<OperatorStatement> statements = operatorStatementRepository
                         .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
                 if (statements.stream().anyMatch(s -> s.getStatus() == OperatorStatementStatus.DISPUTED)) {
-                    tasks.add(base(run, SettlementTaskType.RECALCULATE).build());
+                    tasks.add(settlementRunMapper.toTask(run, SettlementTaskType.RECALCULATE));
                 } else if (!statements.isEmpty() && statements.stream().allMatch(
                         s -> s.getStatus() == OperatorStatementStatus.CONFIRMED
                                 || s.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED)) {
-                    tasks.add(base(run, SettlementTaskType.SUBMIT)
-                            .autoConfirmedStatementNos(autoConfirmedNos(statements)).build());
+                    tasks.add(withAutoConfirmed(settlementRunMapper.toTask(run, SettlementTaskType.SUBMIT), autoConfirmedNos(statements)));
                 }
             }
         }
@@ -167,7 +166,7 @@ public class SettlementTaskServiceImpl implements SettlementTaskService {
             }
             List<OperatorStatement> statements = operatorStatementRepository
                     .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
-            tasks.add(base(run, SettlementTaskType.APPROVE_RUN).autoConfirmedStatementNos(autoConfirmedNos(statements)).build());
+            tasks.add(withAutoConfirmed(settlementRunMapper.toTask(run, SettlementTaskType.APPROVE_RUN), autoConfirmedNos(statements)));
         }
         return tasks;
     }
@@ -184,14 +183,9 @@ public class SettlementTaskServiceImpl implements SettlementTaskService {
                 .map(OperatorStatement::getStatementNo).toList();
     }
 
-    // The run fields every task carries.
-    private static SettlementTaskResponse.SettlementTaskResponseBuilder base(SettlementRun run, SettlementTaskType type) {
-        return SettlementTaskResponse.builder()
-                .taskType(type)
-                .settlementRunId(run.getSettlementRunId())
-                .runNo(run.getRunNo())
-                .periodStart(run.getPeriodStart())
-                .runVersion(run.getRunVersion())
-                .runStatus(run.getStatus());
+    // Adds the statements the system auto-confirmed to a task, so the approver can tell them apart (UNI-73 B9).
+    private static SettlementTaskResponse withAutoConfirmed(SettlementTaskResponse task, List<String> statementNos) {
+        task.setAutoConfirmedStatementNos(statementNos);
+        return task;
     }
 }

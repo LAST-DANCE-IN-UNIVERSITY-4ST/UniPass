@@ -337,12 +337,12 @@ class ClearingSchemaScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T18 an old Word evidence file (application/msword) is refused; DOCX, XLSX, CSV are allowed since V21 (UNI-73 Q5)")
+    @DisplayName("T18 an old Word evidence file (application/msword) is refused; DOCX, XLSX, CSV are allowed since V26 (UNI-73 Q5)")
     void t18_wordEvidenceIsRefused() throws Exception {
         inRolledBackTransaction(c -> {
             UUID statement = insertStatement(c, insertRun(c, "REGULAR", "CALCULATED", 1), 1, transerco, "DRAFT");
 
-            // V21 widened ContentType to varchar(100) for the DOCX type name; the old binary Word type is still not allowed.
+            // V26 widened ContentType to varchar(100) for the DOCX type name; the old binary Word type is still not allowed.
             SQLException failure = failure(c, evidenceInsert(statement, 1024, "application/msword", "evidence/t18.doc"));
 
             assertThat(failure.getSQLState()).isEqualTo("23514");

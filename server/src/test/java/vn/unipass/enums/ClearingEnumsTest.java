@@ -33,9 +33,9 @@ class ClearingEnumsTest {
     }
 
     @Test
-    @DisplayName("U4 statement status has the eight values of 08 §4.10, with SUPERSEDED")
+    @DisplayName("U4 statement status has the nine values of 08 §4.10, with SUPERSEDED and AUTO_CONFIRMED (UNI-73)")
     void u4_operatorStatementStatus() {
-        assertThat(names(OperatorStatementStatus.values())).containsExactlyInAnyOrder("DRAFT", "CONFIRMED", "DISPUTED",
+        assertThat(names(OperatorStatementStatus.values())).containsExactlyInAnyOrder("DRAFT", "CONFIRMED", "AUTO_CONFIRMED", "DISPUTED",
                 "SUPERSEDED", "FINAL", "PAYOUT_SCHEDULED", "PAID", "PARTIALLY_PAID"); // 08 §4.10
     }
 

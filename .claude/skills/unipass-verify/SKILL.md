@@ -1,6 +1,6 @@
 ---
 name: unipass-verify
-description: Step 4 of a UniPass Jira task. After the human has read the code, run the generated test cases, then unit tests from the spec's behaviors. After all tests pass, generate function documentation (docs/overview/) and update thesis reports. Use only after approve 3.
+description: Step 4 of a UniPass Jira task. After approve 3, run unipass-automation-test (T cases + TEST.md Result via test-report.mjs), then unit tests if PLAN requires, docs and review. Forbid KHỚP SPEC while any T is Chưa test, Lỗi chạy, or Không đạt.
 ---
 
 # Verify
@@ -24,7 +24,8 @@ Execution Mode: **Inline execution only**, with one exception: at step 4 UniBot 
 
 | Item | Source |
 |---|---|
-| Unit tests from behavior | `docs/agent/unit-test.md` |
+| T automation + Result script | skill `unipass-automation-test`, `scripts/test-report.mjs` |
+| Unit tests from behavior | `docs/agent/unit-test.md`, skill `unipass-unit-test` |
 | Spring Boot testing | https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html |
 | Documentation template | `docs/overview/template.md` |
 | UI change during step 4 | `docs/agent/orchestrator.md` §Step 3a |

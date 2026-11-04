@@ -7,6 +7,9 @@ docs/agent-runs/
 **/target/
 !.mvn/wrapper/maven-wrapper.jar
 
+# Local photo storage of PhysicalCardRequestService (UNI-32 Q1), written by tests/dev runs; PHYSICAL_CARD_UPLOAD_DIR default.
+server/uploads/
+
 .idea
 *.iws
 *.iml
@@ -16,3 +19,10 @@ docs/agent-runs/
 .project
 .settings
 .factorypath
+
+# api/ (UNI-37): virtualenv, bytecode and build caches, never committed. The trained model artifact IS committed (api/models/).
+api/.venv/
+api/**/__pycache__/
+api/**/*.pyc
+api/.pytest_cache/
+api/*.egg-info/

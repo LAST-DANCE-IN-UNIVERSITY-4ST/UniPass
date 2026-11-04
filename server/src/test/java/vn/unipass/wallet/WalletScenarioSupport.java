@@ -194,6 +194,24 @@ public abstract class WalletScenarioSupport {
         return new Wallet(userId, email, passengerId, transitAccountId);
     }
 
+    // A passenger with no tblTransitAccount row at all, unlike newWallet() (UNI-38 Q6: no production code ever opened
+    // one before PassengerAccountService). transitAccountId() of the returned Wallet is null.
+    protected Wallet newPassengerWithoutAccount() {
+        JdbcTemplate db = admin();
+        UUID userId = UUID.randomUUID();
+        UUID passengerId = UUID.randomUUID();
+        String email = "no-account-" + userId + "@wallet.test";
+        db.update("insert into tblUserAccount (UserAccountId, UserType, LoginIdentifier, Status, CreatedBy, UpdatedBy) "
+                + "values (?, 'PASSENGER', ?, 'ACTIVE', ?, ?)", userId, email, userId, userId);
+        db.update("insert into tblUserRole (UserAccountId, RoleId, ValidFrom, GrantedBy, CreatedBy, UpdatedBy) "
+                        + "select ?, RoleId, timestamptz '2020-01-01', ?, ?, ? from tblRole where RoleCode = 'PASSENGER'",
+                userId, SYSTEM_ID, SYSTEM_ID, SYSTEM_ID);
+        db.update("insert into tblPassenger (PassengerId, UserAccountId, FullName, Email, VerificationLevel, Status, PreferredLanguage, "
+                        + "CreatedBy, UpdatedBy) values (?, ?, 'No account yet', ?, 'EMAIL_OTP', 'ACTIVE', 'vi', ?, ?)",
+                passengerId, userId, email, userId, userId);
+        return new Wallet(userId, email, passengerId, null);
+    }
+
     // Writes the balance row directly, for states the ledger cannot reach (a balance with no ledger lines).
     protected void setBalance(UUID transitAccountId, long balanceVnd, long overdraftLimitVnd) {
         admin().update("insert into tblAccountBalance (TransitAccountId, BalanceVnd, OverdraftLimitVnd) values (?, ?, ?) "

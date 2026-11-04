@@ -5,6 +5,7 @@
 | Group | File |
 |---|---|
 | chia-duyet | [chia-duyet.md](chia-duyet.md) |
+| do | [do.md](do.md) |
 | thu | [thu.md](thu.md) |
 
 Machine-readable file: [openapi.json](openapi.json). Live page: `/swagger-ui.html` while the server runs.

@@ -2,24 +2,26 @@ package vn.unipass.service.impl;
 
 import java.time.LocalDate;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import vn.unipass.domain.clearing.SingleRideFare;
+import java.util.UUID;
+import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.service.RideQuery;
 
 /**
- * Temporary RideQuery until module Đo ships the real one: no rides, so a run has no SINGLE_RIDE line yet. The demo seeder
- * writes no tblRide either (srs-08 Q90). Bảo deletes this class when the real RideQuery bean exists. Source: UNI-66 Q3 (A).
+ * Default of production until module Đo supplies the real RideQuery: it refuses, so no window is allocated on guessed
+ * rides. Not a Spring bean on purpose; PassAllocationServiceImpl uses it only when no RideQuery bean exists (UNI-32 Q2,
+ * same pattern as NotConnectedNetworkQuery, UNI-27 D1).
  */
-@Slf4j
-@Service
 public class NotConnectedRideQuery implements RideQuery {
 
-    // Answers with no single-ride fares and warns that module Đo is not connected (UNI-66 Q3 (A)).
+    private static final String MESSAGE = "RideQuery of module Đo is not connected yet";
+
     @Override
-    public List<SingleRideFare> singleRideFares(LocalDate from, LocalDate to) {
-        log.warn("[NotConnectedRideQuery.singleRideFares] RideQuery of module Đo is not connected yet; no single-ride fares "
-                + "from {} to {}", from, to);
-        return List.of();
+    public List<RouteUsage> ridesOfTicketInWindow(UUID passengerTicketId, LocalDate windowStart, LocalDate windowEnd) {
+        throw new IllegalStateException(MESSAGE);
+    }
+
+    @Override
+    public List<RouteUsage> ridesOfAccountInWindow(UUID transitAccountId, LocalDate observationStart, LocalDate observationEnd) {
+        throw new IllegalStateException(MESSAGE);
     }
 }

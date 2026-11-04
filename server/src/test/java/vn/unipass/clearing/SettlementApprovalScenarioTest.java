@@ -645,7 +645,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         return runId;
     }
 
-    // Marks a statement AUTO_CONFIRMED as the system would after the deadline (V21; confirmed by the SYSTEM account).
+    // Marks a statement AUTO_CONFIRMED as the system would after the deadline (V26; confirmed by the SYSTEM account).
     private void autoConfirm(UUID statementId) {
         admin().update("update tblOperatorStatement set Status = 'AUTO_CONFIRMED', ConfirmedBy = ?, ConfirmedAt = now() "
                 + "where OperatorStatementId = ?", SYSTEM_ID, statementId);

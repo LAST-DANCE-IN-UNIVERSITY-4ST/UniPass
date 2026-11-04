@@ -48,6 +48,12 @@ const KEYS = [
   ["FARE_MEDIUM_QR_PUBLIC_KEY", "ed25519-public", "Matching public key (X.509, Base64); gates verify the QR with it"],
   ["FARE_MEDIUM_TOKEN_PEPPER", 32, "Secret that keys the HMAC of card UIDs and tokens"],
   ["FARE_MEDIUM_QR_KEY_REF", "v1", "Version label of the QR signing key, stored in tblFareMedium.KeyRef"],
+  // Physical card requests (UNI-32 Q1): local folder for the three uploaded photos, and the pepper for the CCCD hash.
+  ["PHYSICAL_CARD_UPLOAD_DIR", "./uploads/physical-card", "Local folder the three uploaded card photos are written to"],
+  ["PHYSICAL_CARD_ID_NUMBER_PEPPER", 32, "Secret that keys the HMAC of CCCD numbers on physical card requests"],
+  // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
+  ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
+  ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],
 ];
 // The two Ed25519 keys are generated together, so a half-filled pair is an error, never a silent overwrite.
 const ED25519 = new Set(["ed25519-private", "ed25519-public"]);

@@ -9,7 +9,7 @@ Ghi chú về cách hiểu các câu trả lời (người dùng đã cho phép 
 - **Q2:** thời hạn xác nhận = `tblSettlementRun.CalculatedAt` của phiên bản hiện tại + 5 ngày. `CalculatedAt` đặt lại mỗi lần tính lại, nên hạn mới tự đúng (QT §13.2 b, c) và kiểm thử điều khiển được bằng `Clock`. Không thêm cột. Q2 ghi "`CreatedAt` của sao kê", nhưng cùng lần tính, và `CreatedAt` không điều khiển được bằng `Clock`.
 - **Q4:** một bảng lưu tệp chung: `tblStatementEvidence` (không đổi tên). Thêm `SettlementRunId`, `SettlementApprovalId`; `OperatorStatementId` cho phép NULL; CHECK đúng một trong `OperatorStatementId` hoặc `SettlementRunId`. Người duyệt tải tệp **trước** (tệp "chờ quyết định": `SettlementApprovalId` NULL), rồi gọi duyệt hoặc từ chối; lượt quyết định gắn các tệp chờ của người đó vào lượt duyệt. Tái dùng `EvidenceStorage`, `EvidenceValidator` và cách tải của UNI-67.
 - **Q6:** dùng lại `EVIDENCE_MAX_FILE_SIZE_BYTES` và `EVIDENCE_MAX_FILES_PER_STATEMENT` cho cả hai (đã có trong `.env.example`). Không thêm biến.
-- **Q1:** đổi hẳn sang `SGTVT` (mã tổ chức), `SGTVT-001`, `SGTVT-002`, `sgtvt.*`. Dữ liệu đã chạy được cập nhật bằng migration V21, tài khoản mới bằng seeder.
+- **Q1:** đổi hẳn sang `SGTVT` (mã tổ chức), `SGTVT-001`, `SGTVT-002`, `sgtvt.*`. Dữ liệu đã chạy được cập nhật bằng migration V26, tài khoản mới bằng seeder.
 
 ## 1. Functions
 
@@ -79,7 +79,7 @@ Không sửa, chỉ báo chủ sở hữu ở `DELIVERY.md` mục "Thay đổi t
 | Của ai | Không đụng | Ghi chú |
 |---|---|---|
 | Tuấn Anh | `tblPassAllocation*`, `PassAllocation`, `TemporaryPassAllocation`, `PassAllocationJdbcRepository`, UP-CLR-03..05, 09..11 trong srs-08, 08 §4.3–4.4, §7 (công thức DTi), `docs/specs/tuan-anh/`, `docs/overview/**/tuan-anh/`, `docs/database/06-ticket-sales.md`, `10-ai.md`, Docker Compose | Nếu có chỗ nhắc "Sở Xây dựng", ghi tên file để Tuấn Anh tự đổi |
-| Bảo | `docs/specs/bao/` (có `srs-02-mang-luoi.md` nhắc "Sở Xây dựng"), `docs/database/02-organization-network.md`, `docs/overview/**/bao/`, mã `RideQuery`, `NetworkQuery`, bảng tuyến, điểm dừng, chuyến | Hàng tổ chức `SGTVT` do seed của Kiên (UNI-13), nên V21 đổi dữ liệu hàng đó; tài liệu 02 do Bảo đổi |
+| Bảo | `docs/specs/bao/` (có `srs-02-mang-luoi.md` nhắc "Sở Xây dựng"), `docs/database/02-organization-network.md`, `docs/overview/**/bao/`, mã `RideQuery`, `NetworkQuery`, bảng tuyến, điểm dừng, chuyến | Hàng tổ chức `SGTVT` do seed của Kiên (UNI-13), nên V26 đổi dữ liệu hàng đó; tài liệu 02 do Bảo đổi |
 
 So sánh phiên bản chỉ đọc `tblSettlementLine` của Kiên. Số lượt lên và cự ly nằm ở `tblPassAllocationLine` (Tuấn Anh, không lưu theo phiên bản của kỳ), nên so sánh chỉ gồm số tiền theo tổ chức, tuyến, loại doanh thu (đúng với QT §8.3 "đơn vị nào, tuyến nào đổi số và đổi bao nhiêu"). TEST T23, U9, U10 đã sửa theo đó.
 
@@ -124,5 +124,5 @@ Bước 3: chú thích OpenAPI tiếng Anh cho 5 endpoint mới và các endpoin
 
 - `.env` thiếu hai biến mới thì ứng dụng không khởi động (đúng quy tắc không có giá trị mặc định). Người dùng thêm vào `.env`; `.env.example` ghi tên biến.
 - Test cũ gọi `dispute` không tệp sẽ trả 400 theo luật mới. Sửa test theo spec, không đổi số mong đợi nào về tiền.
-- Migration V21 đổi dữ liệu đã seed (tên, mã tổ chức, mã nhân viên, email). Cần chạy trên CSDL có V17 đã áp dụng.
+- Migration V26 đổi dữ liệu đã seed (tên, mã tổ chức, mã nhân viên, email). Cần chạy trên CSDL có V17 đã áp dụng.
 - Không có `docs/specs/backend`; mọi chỗ ghi đường dẫn đó thay bằng `docs/specs/kien/`.

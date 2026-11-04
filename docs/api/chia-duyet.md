@@ -1148,17 +1148,17 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.organizations` | OrganizationChange[] |  | One entry per organization, lowest id first. An operator's accountant sees only their own |
 | `data.organizations[].deltaVnd` | integer int64 |  | Later minus earlier, in VND. Negative when the amount fell. example `20000` |
 | `data.organizations[].fromTotalVnd` | integer int64 |  | Total of the earlier version, in VND, an integer. example `100000` |
-| `data.organizations[].lines` | LineChange[] |  |  |
-| `data.organizations[].lines[].deltaVnd` | integer int64 |  | example `20000` |
+| `data.organizations[].lines` | LineChange[] |  | One entry per route and revenue class, lowest route first |
+| `data.organizations[].lines[].deltaVnd` | integer int64 |  | Later minus earlier, in VND, an integer. example `20000` |
 | `data.organizations[].lines[].fromAmountVnd` | integer int64 |  | Amount in the earlier version, 0 if the line was not there. example `100000` |
-| `data.organizations[].lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | example `"PASS_PRORATA"` |
+| `data.organizations[].lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares). example `"PASS_PRORATA"` |
 | `data.organizations[].lines[].routeId` | integer int32 |  | Empty for an organization-level line |
 | `data.organizations[].lines[].toAmountVnd` | integer int64 |  | Amount in the later version, 0 if the line is gone. example `120000` |
-| `data.organizations[].organizationCode` | string |  | example `"TRANSERCO"` |
-| `data.organizations[].organizationId` | integer int32 |  |  |
+| `data.organizations[].organizationCode` | string |  | Organization code. example `"TRANSERCO"` |
+| `data.organizations[].organizationId` | integer int32 |  | Organization ID |
 | `data.organizations[].toTotalVnd` | integer int64 |  | Total of the later version, in VND, an integer. example `120000` |
-| `data.runNo` | string |  | example `"CLR-20261001-001"` |
-| `data.settlementRunId` | string uuid |  |  |
+| `data.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.settlementRunId` | string uuid |  | Settlement run ID |
 | `data.toVersion` | integer int32 |  | The later version. example `2` |
 | `message` | string |  |  |
 
@@ -1215,7 +1215,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Delete a file that waits for the decision**
 
-Needs SETTLEMENT:APPROVE. Only the person who uploaded the file may delete it, and only before the decision it belongs to is made. Source: srs-08 UP-CLR-29.
+Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN. Only the person who uploaded the file may delete it, and only before the decision it belongs to is made. Source: srs-08 UP-CLR-29.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -1595,11 +1595,11 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].autoConfirmedStatementNos` | string[] |  | Statements of the run that the system auto-confirmed. For SUBMIT and APPROVE_RUN, so the approver sees them |
 | `data[].confirmDeadlineAt` | string date-time |  | Answer by this time or the statement is auto-confirmed. Only for CONFIRM_STATEMENT |
 | `data[].operatorStatementId` | string uuid |  | The statement to answer. Only for CONFIRM_STATEMENT |
-| `data[].periodStart` | string date |  |  |
-| `data[].runNo` | string |  | example `"CLR-20261001-001"` |
-| `data[].runStatus` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  |  |
-| `data[].runVersion` | integer int32 |  | example `1` |
-| `data[].settlementRunId` | string uuid |  |  |
-| `data[].statementNo` | string |  | example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data[].periodStart` | string date |  | First day of the settlement month. example `"2026-10-01"` |
+| `data[].runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data[].runStatus` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | Current run status. example `"CALCULATED"` |
+| `data[].runVersion` | integer int32 |  | Current run version. example `1` |
+| `data[].settlementRunId` | string uuid |  | Settlement run ID |
+| `data[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. Only for CONFIRM_STATEMENT. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data[].taskType` | enum (CONFIRM_STATEMENT, CALCULATE, RECALCULATE, SUBMIT, APPROVE_RUN) |  | What the caller has to do. example `"CONFIRM_STATEMENT"` |
 | `message` | string |  |  |

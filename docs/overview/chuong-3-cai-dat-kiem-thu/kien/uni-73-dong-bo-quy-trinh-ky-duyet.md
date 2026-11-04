@@ -33,7 +33,7 @@ Hai biến môi trường mới: `STATEMENT_AUTO_CONFIRM_DAYS` (5) và `STATEMEN
 ### 3.2.3. Thay đổi sau kiểm tra vòng 1
 
 - Tự xác nhận từng sao kê trong giao dịch riêng (`OperatorStatementServiceImpl.autoConfirmOverdueStatements`). Trả lời cùng lúc thì bên ghi sau nhận 409 `CONCURRENT_UPDATE` (`ErrorCode`, `GlobalExceptionHandler`).
-- `EvidenceFileStore` lưu `ContentType` bằng chữ thường, khớp CHECK ở V21.
+- `EvidenceFileStore` lưu `ContentType` bằng chữ thường, khớp CHECK ở V26.
 - Danh sách email demo ở `frontend/src/features/auth/lib/demoStaffEmails.ts` dùng `sgtvt.org-admin`, `sgtvt.regulator-approver` thay cho `sxd.*`.
 - Hạn xác nhận là `CalculatedAt` của kỳ cộng 5 ngày theo lịch (Q13).
 - Nhà vận hành không đọc được tệp của người duyệt (Q14). Duyệt gắn mọi tệp chờ của người duyệt (Q15). Tệp chờ không có quyết định được giữ lại, thiết kế chưa làm (Q17).

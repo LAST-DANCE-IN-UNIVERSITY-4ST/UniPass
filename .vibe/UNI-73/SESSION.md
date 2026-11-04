@@ -3,7 +3,7 @@
 - Jira: UNI-73
 - Title: Đồng bộ specs, docs, code module Chia và Duyệt với quy trình nghiệp vụ kỳ - duyệt sao kê
 - Session: 2026-11-04
-- Status: awaiting-5
+- Status: done
 - Updated: 2026-11-04
 
 ## Task
@@ -24,7 +24,7 @@ Ghi chú về phạm vi: không có thư mục `docs/specs/backend`. Phần liê
 | 2026-11-04 | 1 | approve 1 | Q9 = A. 12/12 Answer đã có. |
 | 2026-11-04 | 2 | plan-written | `PLAN.md`, `TEST.md` (34 ca, 13 hành vi unit). Q2: hạn tính từ `CalculatedAt` của kỳ (ghi ở PLAN). |
 | 2026-11-04 | 3 | auto-advance | covered by approve 1 (`approvedThrough` 1 → 2). |
-| 2026-11-04 | 3 | implemented | Code backend + V21 + cấu hình xong; `./mvnw -o compile` đạt. Static review: `CHƯA CHẠY TEST`, không Blocker. |
+| 2026-11-04 | 3 | implemented | Code backend + V26 + cấu hình xong; `./mvnw -o compile` đạt. Static review: `CHƯA CHẠY TEST`, không Blocker. |
 | 2026-11-04 | 4 | auto-advance | covered by approve 1 (`approvedThrough` 2 → 3). |
 | 2026-11-04 | 4 | review-1 | `auto-review` → `REVIEW.md`: `KHÔNG KHỚP` (ca có CSDL chưa chạy), 0 Blocker, 3 Major (F1 email demo `sxd.*`, F2 tự xác nhận một giao dịch, F3 kết quả test). Đã sửa F1, F2, F4 và biên dịch lại. 5 câu CRITICAL R1–R5 hỏi người dùng, chờ trả lời. |
 | 2026-11-04 | 4 | review-answers | R1–R4 "Đồng ý đề xuất", R5 "duyệt" (SPECS Q13–Q17). Thêm `CONCURRENT_UPDATE` (409) cho R4. |
@@ -34,6 +34,8 @@ Ghi chú về phạm vi: không có thư mục `docs/specs/backend`. Phần liê
 | 2026-11-04 | 5 | approve 4 | Người dùng gửi `approve 4`. |
 | 2026-11-04 | 5 | delivered | `DELIVERY.md` viết xong; 78 file đã stage (không có `.env`, `agent-gate.json`, `frontend/.next`). Chờ người dùng commit rồi `approve 5`. |
 | 2026-11-04 | 5 | tests-run | Người dùng bật Docker. Chạy 191 ca kịch bản (cơ sở dữ liệu riêng) và 51 ca unit: đạt. Sửa 1 lỗi thật (quyền tải tệp quyết định, 403 thành 422) và các ca test (đồng hồ, T4, T30). Tạo lại `docs/api` (check đạt). `SPECS.md` §6: `KHỚP SPEC`. Đã stage lại. |
+| 2026-11-05 | 5 | merge-develop | Người dùng kéo `develop` về, 11 file xung đột. Đã giải quyết: giữ cả hai bên ở cấu hình (`docker-compose.yml`, `application.properties`, `AppConfig`, `OpenApiConfig`, `ErrorCode`, `00-muc-luc`), `README` (Q8–Q11 của nhóm, Q12 của Kiên), lấy bản `develop` cho `AllocationBucket`, `NotConnectedRideQuery`; `RideQuery` = bản `develop` + hàm `default singleRideFares`. Migration V21 đổi thành **V26** (develop có V21 AI đến V25). Chuyển task, so sánh, phản hồi tệp sang MapStruct theo quy tắc mới. `docs/api` tạo lại. 293 ca (clearing, IAM, schema, unit) đạt. Các lớp `TicketPriceScenarioTest`, `NetworkCatalogScenarioTest`, `NetworkDemoSeederTest`, `PassAllocationScenarioTest` lỗi y hệt trên `develop` gốc (không do UNI-73). |
+| 2026-11-05 | 5 | approve 5 | Người dùng gửi `approve 5`. Task đóng, `agent-gate.json` đặt lại rỗng. |
 | 2026-11-04 | 3 | scope | Người dùng: làm đúng phạm vi của Kiên, không làm phần của Tuấn Anh. PLAN và SPECS đã ghi bảng "không đụng". B18 chỉ so sánh số tiền. |
 | 2026-11-04 | 1 | answers | Q1–Q8, Q10–Q12 đã có Answer. Q9: người dùng "chưa hiểu", đã giải thích lại, chờ Answer. |
 

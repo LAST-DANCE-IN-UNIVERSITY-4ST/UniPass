@@ -64,10 +64,17 @@ public enum ErrorCode {
     TICKET_PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm vé đang bán"),
     TICKET_PRICE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giá vé còn hiệu lực"),
     PRIORITY_PRICE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Không được hưởng giá ưu tiên: sản phẩm không áp dụng hoặc chưa xác nhận đối tượng"),
+    PASSENGER_TICKET_NOT_USABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Không có vé thời gian dùng được để kích hoạt"),
+    CONCURRENT_UPDATE_CONFLICT(HttpStatus.CONFLICT, "Vé đang được một lần quẹt khác xử lý, thử lại"),
+    DELIVERY_ADDRESS_REQUIRED(HttpStatus.BAD_REQUEST, "Giao tận nơi phải có địa chỉ"),
+    INVALID_PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "Ảnh phải là JPEG hoặc PNG"),
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),
+    ROUTE_VARIANT_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm trên biến thể lộ trình"),
+    ROUTE_OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy nhà vận hành của tuyến tại ngày hỏi"),
+    INVALID_STOP_SEQUENCE(HttpStatus.UNPROCESSABLE_ENTITY, "Thứ tự điểm dừng không hợp lệ (điểm đến trước điểm đi)"),
     ACTIVE_CARD_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tài khoản đã có một thẻ APP_QR hoặc NFC_CARD đang ACTIVE"),
     FARE_MEDIUM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thẻ"),
     FARE_MEDIUM_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Thẻ đã bị khóa, báo mất, hết hạn hoặc chưa gắn tài khoản"),
@@ -78,6 +85,8 @@ public enum ErrorCode {
     CARD_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Thẻ không trong trạng thái hoạt động"),
     TAP_ALREADY_IN(HttpStatus.BAD_REQUEST, "Hành khách đang có chuyến đi chưa tap-out"),
     TAP_OUT_WITHOUT_IN(HttpStatus.BAD_REQUEST, "Không tìm thấy lượt tap-in tương ứng để tap-out"),
+    DATE_OF_BIRTH_LOCKED(HttpStatus.CONFLICT, "Ngày sinh đã khóa; sửa qua quầy hoặc eKYC sau khi xác minh"),
+    DATE_OF_BIRTH_INVALID(HttpStatus.BAD_REQUEST, "Ngày sinh không hợp lệ"),
 
     // --- CLEARING & SETTLEMENT ---
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),
@@ -120,7 +129,10 @@ public enum ErrorCode {
     STATEMENT_DISPUTE_EVIDENCE_REQUIRED(HttpStatus.BAD_REQUEST, "Từ chối sao kê phải đính kèm ít nhất 1 tệp bằng chứng"),
     APPROVAL_REJECT_EVIDENCE_REQUIRED(HttpStatus.BAD_REQUEST, "Từ chối kỳ quyết toán phải đính kèm ít nhất 1 tệp bằng chứng"),
     SETTLEMENT_VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "Kỳ quyết toán không có phiên bản này"),
-    CONCURRENT_UPDATE(HttpStatus.CONFLICT, "Dữ liệu vừa được thay đổi bởi người hoặc hệ thống khác, vui lòng tải lại");
+    CONCURRENT_UPDATE(HttpStatus.CONFLICT, "Dữ liệu vừa được thay đổi bởi người hoặc hệ thống khác, vui lòng tải lại"),
+
+    // --- AI ---
+    RECOMMENDATION_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy model gợi ý vé đang ACTIVE trong tblAiModelRegistry");
 
     private final int code;
     private final String message;

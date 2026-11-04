@@ -34,7 +34,7 @@ stateDiagram-v2
 
 ## 2.3. Thiết kế dữ liệu
 
-Không có bảng nào bị xóa, đổi tên hay chuyển. Migration V21 thêm giá trị `AUTO_CONFIRMED`, nới `tblStatementEvidence` để dùng chung cho sao kê và lượt duyệt, và cập nhật dữ liệu mẫu của Sở Giao thông Vận tải.
+Không có bảng nào bị xóa, đổi tên hay chuyển. Migration V26 thêm giá trị `AUTO_CONFIRMED`, nới `tblStatementEvidence` để dùng chung cho sao kê và lượt duyệt, và cập nhật dữ liệu mẫu của Sở Giao thông Vận tải.
 
 ### Thay đổi so với thiết kế gốc
 

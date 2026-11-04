@@ -51,6 +51,7 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       SEED_STAFF_EMAIL_DOMAIN: ${SEED_STAFF_EMAIL_DOMAIN}
       SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD}
+      SEED_NETWORK_DEMO: ${SEED_NETWORK_DEMO:-false}
       FARE_MEDIUM_QR_SIGNING_KEY: ${FARE_MEDIUM_QR_SIGNING_KEY}
       FARE_MEDIUM_QR_PUBLIC_KEY: ${FARE_MEDIUM_QR_PUBLIC_KEY}
       FARE_MEDIUM_TOKEN_PEPPER: ${FARE_MEDIUM_TOKEN_PEPPER}
@@ -64,12 +65,16 @@ services:
       EVIDENCE_MAX_FILES_PER_STATEMENT: ${EVIDENCE_MAX_FILES_PER_STATEMENT}
       STATEMENT_AUTO_CONFIRM_DAYS: ${STATEMENT_AUTO_CONFIRM_DAYS}
       STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL: ${STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL}
+      AI_RECOMMENDATION_SERVICE_URL: http://ai:8000
+      AI_RECOMMENDATION_TIMEOUT_MS: ${AI_RECOMMENDATION_TIMEOUT_MS}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      ai:
         condition: service_started
     read_only: true
     tmpfs:
@@ -96,6 +101,15 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+
+  # ADR-0003 "Sửa đổi 2026-11-02" (UNI-37): the one FastAPI exception, scores ticket recommendations only.
+  # No Postgres connection — this service cannot reach any money table even if it tried (UP-AI-05).
+  ai:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: unipass-ai:local
+    stop_grace_period: 10s
 
 volumes:
   unipass_pg:

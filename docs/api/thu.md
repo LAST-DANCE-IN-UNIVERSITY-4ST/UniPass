@@ -217,6 +217,57 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.qrCode` | string |  | Text to draw as the QR: UP1.<card id>.<issued-at in epoch seconds>.<signature>. Fetch a new one every 30 seconds. example `"UP1.3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b.1793000000.Zm9v"` |
 | `message` | string |  |  |
 
+## PhysicalCardRequest
+
+Thu (Collect): submit a request for a physical chip card. No app or login needed.
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/physical-card-requests` | Submit a physical card request |
+
+### POST `/api/v1/physical-card-requests`
+
+**Submit a physical card request**
+
+Public, no login (srs-06 UP-SALE-06, 07): a passenger who does not use the app registers for a chip card. The "data" part carries the fields; photoFront, photoBack and portrait are the three uploaded photos. deliveryAddress is required when deliveryMethod is COURIER. Only writes the request at SUBMITTED; approval and production are out of this task's scope. Source: docs/database/06-ticket-sales.md §4.6.
+
+Authentication: none (public)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `data` | SubmitPhysicalCardRequestRequest | yes |  |
+| `data.deliveryAddress` | string |  | Required when deliveryMethod is COURIER; not needed for PICKUP_KIM_MA |
+| `data.deliveryMethod` | enum (COURIER, PICKUP_KIM_MA) | yes | How the card reaches the applicant |
+| `data.idNumber` | string | yes | CCCD number. Hashed on arrival, never stored as-is. length >= 1 |
+| `data.phoneNumber` | string | yes | Phone number of the applicant. length >= 1 |
+| `data.requestedClass` | enum (STANDARD, PRIORITY, FREE) | yes | Price class the applicant claims |
+| `data.ticketOrderId` | string uuid |  | A ticket order already placed through POST /ticket-orders, attached to this registration, if any |
+| `photoBack` | string binary | yes |  |
+| `photoFront` | string binary | yes |  |
+| `portrait` | string binary | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | The request, at SUBMITTED. |
+| 400 | A required field is missing, deliveryMethod is COURIER with no deliveryAddress (DELIVERY_ADDRESS_REQUIRED), or a photo part is not a real JPEG or PNG (INVALID_PHOTO_FORMAT). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PhysicalCardRequestResponse |  |  |
+| `data.deliveryMethod` | enum (COURIER, PICKUP_KIM_MA) |  | How the card will reach the applicant |
+| `data.physicalCardRequestId` | string uuid |  | Id of the stored request |
+| `data.requestNo` | string |  | Human-readable document number. example `"PCR-202611-000001"` |
+| `data.status` | enum (SUBMITTED, APPROVED, REJECTED, PRODUCING, SHIPPED, READY_PICKUP, ACTIVATED) |  | Status right after submission. example `"SUBMITTED"` |
+| `data.submittedAt` | string date-time |  | When the request was submitted |
+| `message` | string |  |  |
+
 ## TicketOrder
 
 Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.
@@ -359,6 +410,76 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.tickets[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.tickets[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.tickets[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `message` | string |  |  |
+
+## TicketRecommendation
+
+Thu (Collect): the logged-in passenger's ticket-saving suggestion (UNI-37, UNI-38).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/ticket-recommendations/mine` | Get my ticket recommendation |
+
+### GET `/api/v1/ticket-recommendations/mine`
+
+**Get my ticket recommendation**
+
+Returns the newest ACTIVE, not-yet-expired recommendation of the logged-in passenger's account, or null when there is none. Read only; never writes a balance, ledger, price or recommendation row. Source: docs/database/10-ai.md §4.2, UNI-37 SPECS.md, UNI-38 Q2.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The recommendation, or null data when there is none. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TicketRecommendationResponse |  |  |
+| `data.baselineCostVnd` | integer int64 |  | Rule-computed cost in VND of the passenger's ride history if paid single-ride. example `939000` |
+| `data.estimatedSavingVnd` | integer int64 |  | Rule-computed saving in VND if the passenger switches, never negative. example `439000` |
+| `data.generatedAt` | string date-time |  | When this recommendation was generated |
+| `data.recommendationId` | string uuid |  | Id of the recommendation |
+| `data.recommendedProductCode` | string |  | Code of the recommended ticket product. example `"MULTI_MONTH"` |
+| `data.recommendedRiderClass` | enum (STANDARD, PRIORITY) |  | Price class the recommended price was quoted at. example `"STANDARD"` |
+| `data.validUntil` | string date-time |  | Last moment this recommendation is shown |
+| `message` | string |  |  |
+
+## TransitAccount
+
+Thu (Collect): the logged-in passenger's own transit account.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/transit-accounts/mine` | Get my transit account |
+
+### GET `/api/v1/transit-accounts/mine`
+
+**Get my transit account**
+
+Returns the logged-in passenger's own open transit account, opening a new STORED_VALUE, ACTIVE one on first use if the passenger has none yet (UNI-38 Q1, Q6). Source: docs/database/05-account-wallet.md §4.1.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The passenger's transit account. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TransitAccountResponse |  |  |
+| `data.accountType` | enum (STORED_VALUE, OPEN_LOOP_CARD) |  | Kind of account. example `"STORED_VALUE"` |
+| `data.status` | enum (ACTIVE, SUSPENDED, CLOSED) |  | ACTIVE can be used; SUSPENDED and CLOSED cannot. example `"ACTIVE"` |
+| `data.transitAccountId` | string uuid |  | Id of the transit account. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `message` | string |  |  |
 
 ## Wallet

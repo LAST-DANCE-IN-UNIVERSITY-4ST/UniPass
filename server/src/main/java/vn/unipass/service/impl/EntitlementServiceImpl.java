@@ -1,0 +1,40 @@
+package vn.unipass.service.impl;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.service.EntitlementService;
+import vn.unipass.service.SystemLogService;
+
+/** Real Entitlement interface for module Thu. Source: docs/specs/architecture/03-giao-dien-module.md; UNI-25 Q3. */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class EntitlementServiceImpl implements EntitlementService {
+
+    PassengerEntitlementRepository passengerEntitlementRepository;
+    SystemLogService systemLogService;
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasValidPriorityEntitlement(UUID passengerId, LocalDate onDate) {
+        log.info("[EntitlementService.hasValidPriorityEntitlement] passenger {} on {}", passengerId, onDate);
+        if (passengerId == null) {
+            return false;
+        }
+        List<?> rows = passengerEntitlementRepository.findActiveByPassengerAndClass(passengerId, "PRIORITY", onDate);
+        boolean entitled = !rows.isEmpty();
+        log.info("[EntitlementService.hasValidPriorityEntitlement] result={}", entitled);
+        systemLogService.log("EntitlementService", "hasValidPriorityEntitlement", "INFO",
+                "passenger=" + passengerId + " entitled=" + entitled);
+        return entitled;
+    }
+}

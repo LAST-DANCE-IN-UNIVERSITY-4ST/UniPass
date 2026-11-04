@@ -387,8 +387,12 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 | `FAREPOLICY:MANAGE` *(sensitive)* | | | | | | ✔ | | |
 | `DISPUTE:RESOLVE` | | | | | | | ✔ | |
 | `AUDIT:READ` | | | | | | | | ✔ |
+| `FRAUD:VIEW` *(sensitive)* | | | | | ✔ | ✔ | ✔ | ✔ |
+| `GATE:TAP` | | ✔ | | | | | | |
 
 `org` = chỉ dữ liệu của tổ chức mình (`DataScope = OWN_ORGANIZATION`).
+
+**Bổ sung 2026-11-03 (UNI-100 REVIEW-2 R2):** `GATE:TAP` — `POST /taps` chỉ `OPERATOR_STAFF` (Q5 a). Seed `V25__gate_tap_permission.sql`. `FRAUD:VIEW` seed `V23`.
 
 Hai vai trò của Sở Tài chính không có cột ở bảng trên: `FINANCE_VIEWER` có `SETTLEMENT:READ` (UNI-13 Q76). `FINANCE_APPROVER` có `SETTLEMENT:READ` và `SETTLEMENT:APPROVE`, chỉ được tính ở cấp 2 khi kỳ có trợ giá; cấp duyệt lấy từ `tblApprovalPolicy` (domain 08 §4.11) **[Q93, Q100]**.
 

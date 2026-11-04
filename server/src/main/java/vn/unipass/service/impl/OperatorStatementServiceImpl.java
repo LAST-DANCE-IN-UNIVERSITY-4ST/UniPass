@@ -83,7 +83,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
 
         List<StatementEvidenceResponse> evidenceResponses = statementEvidenceRepository
                 .findByOperatorStatementIdOrderByStatementEvidenceIdAsc(operatorStatementId).stream()
-                .map(this::toEvidenceResponse)
+                .map(settlementRunMapper::toEvidence)
                 .toList();
 
         return StatementDetailResponse.builder()
@@ -212,7 +212,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                 evidence.getStatementEvidenceId(), evidence.getFileName(), evidence.getSha256());
         systemLogService.log("OperatorStatementService", "uploadEvidence", "INFO",
                 "Uploaded evidence " + evidence.getFileName() + " to statement " + statement.getStatementNo());
-        return toEvidenceResponse(evidence);
+        return settlementRunMapper.toEvidence(evidence);
     }
 
     @Override
@@ -334,21 +334,5 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                     callerOrg, statement.getOrganizationId());
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-    }
-
-    private StatementEvidenceResponse toEvidenceResponse(StatementEvidence evidence) {
-        return StatementEvidenceResponse.builder()
-                .statementEvidenceId(evidence.getStatementEvidenceId())
-                .operatorStatementId(evidence.getOperatorStatementId())
-                .settlementRunId(evidence.getSettlementRunId())
-                .settlementApprovalId(evidence.getSettlementApprovalId())
-                .runVersion(evidence.getRunVersion())
-                .fileName(evidence.getFileName())
-                .contentType(evidence.getContentType())
-                .sizeBytes(evidence.getSizeBytes())
-                .sha256(evidence.getSha256())
-                .uploadedBy(evidence.getUploadedBy())
-                .uploadedAt(evidence.getUploadedAt())
-                .build();
     }
 }

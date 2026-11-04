@@ -31,10 +31,15 @@ public enum ResponseMessage {
 
     // --- TÍNH CƯỚC & CHUYẾN ĐI (FARE & TRANSIT) ---
     FARE_QUOTE_SUCCESS("Tính cước chuyến đi thành công"),
+    LIST_ROUTES_SUCCESS("Lấy danh sách tuyến thành công"),
+    LIST_STOPS_SUCCESS("Lấy danh sách điểm dừng thành công"),
+    ROUTE_STOP_SEQUENCE_SUCCESS("Lấy sơ đồ trạm dừng trên tuyến thành công"),
+    LIST_AFC_DEVICES_SUCCESS("Lấy danh sách thiết bị AFC thành công"),
     FARE_HOLD_SUCCESS("Giữ cước tạm thời thành công"),
     FARE_RELEASE_SUCCESS("Quyết toán cước và giải phóng số tiền giữ thành công"),
     TAP_IN_SUCCESS("Quẹt thẻ vào ga / lên xe thành công"),
     TAP_OUT_SUCCESS("Quẹt thẻ ra ga / xuống xe thành công"),
+    LIST_FRAUD_ALERTS_SUCCESS("Lấy danh sách cảnh báo gian lận thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
@@ -45,10 +50,13 @@ public enum ResponseMessage {
     ACTIVATE_APP_QR_SUCCESS("Kích hoạt thẻ ảo thành công"),
     BLOCK_FARE_MEDIUM_SUCCESS("Khóa thẻ thành công"),
     ISSUE_QR_SUCCESS("Cấp mã QR thành công"),
+    GET_TRANSIT_ACCOUNT_SUCCESS("Lấy tài khoản giao thông của tôi thành công"),
 
     // --- ĐƠN VÉ (TICKET ORDERS) ---
     CREATE_TICKET_ORDER_SUCCESS("Tạo đơn mua vé thành công"),
     PAY_TICKET_ORDER_SUCCESS("Thanh toán đơn mua vé và phát hành vé thành công"),
+    SUBMIT_PHYSICAL_CARD_REQUEST_SUCCESS("Nộp hồ sơ xin thẻ cứng thành công"),
+    GET_TICKET_RECOMMENDATION_SUCCESS("Lấy gợi ý vé của tôi thành công"),
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),

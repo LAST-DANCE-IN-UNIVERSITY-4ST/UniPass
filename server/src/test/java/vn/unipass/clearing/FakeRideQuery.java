@@ -2,8 +2,10 @@ package vn.unipass.clearing;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.service.RideQuery;
 
 /**
@@ -30,5 +32,16 @@ public class FakeRideQuery implements RideQuery {
     @Override
     public List<SingleRideFare> singleRideFares(LocalDate from, LocalDate to) {
         return List.copyOf(fares);
+    }
+
+    // The allocation and recommendation jobs are not under test here: no ride of a ticket or of an account.
+    @Override
+    public List<RouteUsage> ridesOfTicketInWindow(UUID passengerTicketId, LocalDate windowStart, LocalDate windowEnd) {
+        return List.of();
+    }
+
+    @Override
+    public List<RouteUsage> ridesOfAccountInWindow(UUID transitAccountId, LocalDate observationStart, LocalDate observationEnd) {
+        return List.of();
     }
 }

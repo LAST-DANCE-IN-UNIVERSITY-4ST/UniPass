@@ -31,6 +31,7 @@ import {
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { destinationFor } from "../../../features/auth/lib/destination"
+import { PassengerDobForm } from "../../../features/profile/components/PassengerDobForm"
 
 export default function ProfilePage() {
   const { t } = useTranslation()
@@ -187,6 +188,22 @@ export default function ProfilePage() {
           )}
         </Descriptions>
       </Card>
+
+      {!isStaff ? (
+        <Card
+          title={
+            <Space size={8}>
+              <UserOutlined className="text-primary text-base" />
+              <span className="font-semibold text-text">
+                {t("profile.dateOfBirth", { fallback: "Ngày sinh (miễn giảm)" })}
+              </span>
+            </Space>
+          }
+          className="rounded-2xl shadow-card border-border bg-surface w-full"
+        >
+          <PassengerDobForm />
+        </Card>
+      ) : null}
 
       {/* 4. Bottom Grid: Shortcuts & Security / Support */}
       <Row gutter={[24, 24]}>

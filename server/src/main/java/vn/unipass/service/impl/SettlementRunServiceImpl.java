@@ -687,14 +687,14 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         }).toList();
     }
 
-    // Links the files the approver uploaded before deciding to the decision row (UNI-73 Q4; V21 trigger: set once).
+    // Links the files the approver uploaded before deciding to the decision row (UNI-73 Q4; V26 trigger: set once).
     private void attachPendingEvidence(SettlementRun run, UUID caller, SettlementApproval approval) {
         attachEvidence(statementEvidenceRepository
                 .findBySettlementRunIdAndRunVersionAndUploadedByAndSettlementApprovalIdIsNullOrderByStatementEvidenceIdAsc(
                         run.getSettlementRunId(), run.getRunVersion(), caller), approval);
     }
 
-    // Sets the decision on each waiting file once; the V21 trigger refuses a second link (UNI-73 B16).
+    // Sets the decision on each waiting file once; the V26 trigger refuses a second link (UNI-73 B16).
     private void attachEvidence(List<StatementEvidence> files, SettlementApproval approval) {
         if (files.isEmpty()) {
             return;
@@ -812,26 +812,10 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .findAllById(deltas.stream().map(SettlementVersionComparator.OrganizationDelta::organizationId).toList()).stream()
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
 
-        return SettlementRunComparisonResponse.builder()
-                .settlementRunId(run.getSettlementRunId())
-                .runNo(run.getRunNo())
-                .fromVersion(from)
-                .toVersion(to)
-                .organizations(deltas.stream().map(delta -> SettlementRunComparisonResponse.OrganizationChange.builder()
-                        .organizationId(delta.organizationId())
-                        .organizationCode(organizations.get(delta.organizationId()).getOrganizationCode())
-                        .fromTotalVnd(delta.fromTotalVnd())
-                        .toTotalVnd(delta.toTotalVnd())
-                        .deltaVnd(delta.deltaVnd())
-                        .lines(delta.lines().stream().map(line -> SettlementRunComparisonResponse.LineChange.builder()
-                                .routeId(line.routeId())
-                                .revenueClass(line.revenueClass())
-                                .fromAmountVnd(line.fromAmountVnd())
-                                .toAmountVnd(line.toAmountVnd())
-                                .deltaVnd(line.deltaVnd())
-                                .build()).toList())
-                        .build()).toList())
-                .build();
+        List<SettlementRunComparisonResponse.OrganizationChange> changes = deltas.stream()
+                .map(delta -> settlementRunMapper.toOrganizationChange(delta, organizations.get(delta.organizationId()).getOrganizationCode()))
+                .toList();
+        return settlementRunMapper.toComparison(run, from, to, changes);
     }
 
     // The lines of one version reduced for the comparison, optionally of one organization only.

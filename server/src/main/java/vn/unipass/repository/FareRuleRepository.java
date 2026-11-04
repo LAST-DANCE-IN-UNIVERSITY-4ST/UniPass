@@ -21,4 +21,8 @@ public interface FareRuleRepository extends JpaRepository<FareRule, Integer> {
     // The mode code (BUS, METRO) of a mode id, from tblTransportMode (UNI-23 V18).
     @Query(value = "select m.ModeCode from tblTransportMode m where m.ModeId = :modeId", nativeQuery = true)
     Optional<String> findModeCode(@Param("modeId") Short modeId);
+
+    // The reverse of findModeCode, so PassAllocationLine.ModeId can be set from a RideQuery TransportMode (UNI-32 E10).
+    @Query(value = "select m.ModeId from tblTransportMode m where m.ModeCode = :modeCode", nativeQuery = true)
+    Optional<Short> findModeId(@Param("modeCode") String modeCode);
 }

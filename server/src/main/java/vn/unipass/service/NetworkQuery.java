@@ -1,9 +1,10 @@
 package vn.unipass.service;
 
+import java.time.LocalDate;
+
 /**
- * Interface of module Đo (Bảo), used by module Thu to read distances along a route variant. Until Bảo supplies the real one,
- * tests use a fake and production uses a default that refuses. Source: docs/specs/architecture/03-giao-dien-module.md (NetworkQuery);
- * V03 tblRouteVariantStop; srs-02 UP-NET-05, UP-NET-06; UNI-27 Q1.
+ * Interface of module Đo (Bảo), used by module Thu and Kiên to read distances, zone and operator.
+ * Source: docs/specs/architecture/03-giao-dien-module.md (NetworkQuery); UNI-27 Q1; UNI-58 Q2 a; UNI-59.
  */
 public interface NetworkQuery {
 
@@ -12,4 +13,10 @@ public interface NetworkQuery {
 
     /** Metres from a stop to the terminal stop of the same route variant (the end of the route). */
     int distanceToTerminalMetres(int routeVariantId, int fromSeqNo);
+
+    /** ZoneCode of a stop: RING1 or OUTSIDE (UP-NET-02; UNI-58). */
+    String zoneCode(int stopId);
+
+    /** PRIMARY operator organization of the route on the given date (UP-NET-03; UNI-58). */
+    int operatorOrganizationId(int routeId, LocalDate onDate);
 }
