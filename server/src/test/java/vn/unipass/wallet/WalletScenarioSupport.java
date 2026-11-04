@@ -261,13 +261,22 @@ public abstract class WalletScenarioSupport {
         return loginAs(wallet.email(), PASSWORD);
     }
 
+    // A fresh key per call: tests that are not about idempotency itself must not accidentally replay one another's
+    // top-up (UNI-72 Q8 — the key is now enforced, so a blank or reused key changes the outcome).
     protected ResultActions topUp(Cookie session, UUID transitAccountId, String jsonBody) throws Exception {
+        return topUp(session, transitAccountId, jsonBody, UUID.randomUUID().toString());
+    }
+
+    protected ResultActions topUp(Cookie session, UUID transitAccountId, String jsonBody, String idempotencyKey) throws Exception {
         String token = UUID.randomUUID().toString();
         var request = MockMvcRequestBuilders.post(API + "/" + transitAccountId + "/top-up")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(jsonBody)
                 .cookie(new Cookie("XSRF-TOKEN", token))
                 .header("X-XSRF-TOKEN", token);
+        if (idempotencyKey != null) {
+            request.header("Idempotency-Key", idempotencyKey);
+        }
         return mvc.perform(session == null ? request : request.cookie(session));
     }
 
@@ -277,6 +286,13 @@ public abstract class WalletScenarioSupport {
 
     protected ResultActions getBalance(Cookie session, UUID transitAccountId) throws Exception {
         var request = MockMvcRequestBuilders.get(API + "/" + transitAccountId + "/balance");
+        return mvc.perform(session == null ? request : request.cookie(session));
+    }
+
+    // UNI-72 Q7: query params are appended as given, e.g. "page=0&size=10" or "from=...&to=...".
+    protected ResultActions getLedger(Cookie session, UUID transitAccountId, String query) throws Exception {
+        String path = API + "/" + transitAccountId + "/ledger" + (query == null || query.isBlank() ? "" : "?" + query);
+        var request = MockMvcRequestBuilders.get(path);
         return mvc.perform(session == null ? request : request.cookie(session));
     }
 

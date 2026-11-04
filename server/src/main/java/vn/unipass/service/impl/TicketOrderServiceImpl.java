@@ -14,8 +14,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.domain.idempotency.IdempotencyRequest;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
@@ -23,6 +26,8 @@ import vn.unipass.domain.ledger.LedgerSource;
 import vn.unipass.dto.request.ticket.CreateTicketOrderRequest;
 import vn.unipass.dto.request.ticket.PayTicketOrderRequest;
 import vn.unipass.dto.request.ticket.TicketOrderLineRequest;
+import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.ticket.PassengerTicketResponse;
 import vn.unipass.dto.response.ticket.PayTicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
@@ -59,6 +64,7 @@ import vn.unipass.service.AccountOwnership;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.IdempotencyService;
 import vn.unipass.service.LedgerService;
+import vn.unipass.service.PassengerAccountService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TicketOrderService;
 import vn.unipass.service.TicketPriceService;
@@ -89,6 +95,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     LedgerService ledgerService;
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
+    PassengerAccountService passengerAccountService;
     SystemLogService systemLogService;
     TicketOrderMapper ticketOrderMapper;
     Clock clock;
@@ -319,4 +326,35 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                 .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
     }
 
+    private static final int MAX_MY_TICKETS_PAGE_SIZE = 100;
+
+    // The rider's own purchased tickets, newest first, for the "my tickets" screen (UNI-72 Q1).
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PassengerTicketResponse> listMyTickets(int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = size < 1 ? 20 : Math.min(size, MAX_MY_TICKETS_PAGE_SIZE);
+        UUID transitAccountId = passengerAccountService.findMine().getTransitAccountId();
+        log.info("[TicketOrderService.listMyTickets] account={}, page={}, size={}", transitAccountId, safePage, safeSize);
+
+        Page<PassengerTicket> tickets = passengerTicketRepository
+                .findByTransitAccountIdOrderByPurchasedAtDesc(transitAccountId, PageRequest.of(safePage, safeSize));
+        Map<Integer, String> codes = ticketProductRepository
+                .findAllById(tickets.getContent().stream().map(PassengerTicket::getTicketProductId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
+
+        List<PassengerTicketResponse> items = tickets.getContent().stream()
+                .map(ticket -> ticketOrderMapper.toTicketResponse(ticket, codes))
+                .toList();
+        systemLogService.log("TicketOrderService", "listMyTickets", "INFO",
+                "Listed " + items.size() + " of " + tickets.getTotalElements() + " tickets for account: " + transitAccountId);
+        return PageResponse.<PassengerTicketResponse>builder()
+                .page(safePage)
+                .size(safeSize)
+                .totalElements(tickets.getTotalElements())
+                .totalPages(tickets.getTotalPages())
+                .items(items)
+                .build();
+    }
 }

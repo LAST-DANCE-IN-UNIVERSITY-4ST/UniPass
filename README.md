@@ -236,7 +236,18 @@ Docker Compose chỉ đọc `.env` lúc chạy `docker compose up`. Container đ
 | `curl` trả về trang web lạ hoặc rỗng | Cổng `SERVER_PORT` đang bị chương trình khác giữ. Kiểm tra bằng `ss -ltnp \| grep 8080` (Linux) hoặc `netstat -ano \| findstr 8080` (Windows), rồi đổi `SERVER_PORT` |
 | `Permission denied` khi chạy `./mvnw` | Dùng `sh ./mvnw` hoặc `chmod +x server/mvnw` |
 
-Chưa có dữ liệu mẫu: các file SQL chỉ tạo bảng P0, chưa có giá, tuyến hay vé.
+**Dữ liệu demo (seed)**
+
+Mặc định DB chỉ có bảng rỗng. Bật từng cờ trong `.env` rồi chạy lại `docker compose up -d` (đổi `environment:` của service `server` nên Compose tự tạo lại container):
+
+| Biến | Bật gì |
+|---|---|
+| `SEED_STAFF_EMAIL_DOMAIN`, `SEED_STAFF_PASSWORD` | Tài khoản nhân viên (luôn chạy, không phải cờ bật/tắt) |
+| `SEED_NETWORK_DEMO=true` | Tuyến bus/metro/BRT, điểm dừng, thiết bị AFC |
+| `SEED_WALLET_DEMO=true` | 3 hành khách demo `pax01/02/03` + ví (pax02 có sẵn 100.000đ) |
+| `SEED_ENTITLEMENT_CATALOG=true` | Danh mục loại ưu đãi (chưa gán cho hành khách cụ thể) |
+
+Xem log để biết seeder có chạy không (không phải log Flyway — đây là `CommandLineRunner` ghi qua `@Slf4j`): `docker compose logs server | grep -i seed`. Mỗi seeder chỉ chạy một lần; thấy dòng "already exist, nothing to do" nghĩa là đã có dữ liệu từ trước.
 
 ## Tài liệu
 

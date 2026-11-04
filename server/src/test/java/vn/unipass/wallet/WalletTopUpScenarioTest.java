@@ -54,11 +54,11 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     @DisplayName("UNI-26 T2 each top-up writes a succeeded WALLET_TOPUP payment linked to its ledger line (1.3, Q1 a, Q8 a)")
     void t2_topUpWritesPaymentLine() throws Exception {
         Wallet a = newWallet("ACTIVE");
-        Wallet b = newWallet("ACTIVE");
         Instant paidAt = clock.instant();
 
-        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 100000, \"idempotencyKey\": \"abc-123\"}").andExpect(status().isOk());
-        topUp(loginAs(b), b.transitAccountId(), 100000).andExpect(status().isOk());
+        // UNI-72 Q8: the Idempotency-Key now lives in tblIdempotencyKey, not on the payment row, so providerTxnId
+        // is always null regardless of the key sent — it is no longer the place that tracks a retry.
+        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 100000}", "abc-123").andExpect(status().isOk());
 
         Map<String, Object> keyed = paymentRows(a.transitAccountId()).get(0);
         Map<String, Object> line = ledgerRows(a.transitAccountId()).get(0);
@@ -71,12 +71,11 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
                 .containsEntry("transitaccountid", a.transitAccountId())
                 .containsEntry("createdby", a.userId())
                 .containsEntry("updatedby", a.userId())
-                .containsEntry("providertxnid", "abc-123")
                 .containsEntry("ledgerentryid", line.get("ledgerentryid"))
                 .containsEntry("ledgerbusinessdate", line.get("businessdate"));
+        assertThat(keyed.get("providertxnid")).isNull();
         assertThat(keyed.get("providercode")).isNull();
         assertThat(((Timestamp) keyed.get("paidat")).toInstant()).isEqualTo(paidAt);
-        assertThat(paymentRows(b.transitAccountId()).get(0).get("providertxnid")).isNull();
         assertThat(line.get("paymentid")).isEqualTo(keyed.get("paymentid"));
     }
 
@@ -255,32 +254,59 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-26 T15 the same idempotencyKey twice is recorded but not blocked: two lines, 20,000 VND (1.9, Q8 a)")
-    void t15_sameKeyIsNotBlockedYet() throws Exception {
+    @DisplayName("UNI-72 Q8 the same Idempotency-Key and amount twice replays the first result: one line, 10,000 VND, not 20,000")
+    void t15_sameKeyReplaysInsteadOfDoubling() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
-        String json = "{\"amountVnd\": 10000, \"idempotencyKey\": \"same-key\"}";
+        String json = "{\"amountVnd\": 10000}";
 
-        topUp(session, a.transitAccountId(), json).andExpect(status().isOk());
-        topUp(session, a.transitAccountId(), json).andExpect(status().isOk());
+        var first = topUp(session, a.transitAccountId(), json, "same-key").andExpect(status().isOk());
+        var second = topUp(session, a.transitAccountId(), json, "same-key").andExpect(status().isOk());
 
-        assertThat(ledgerRows(a.transitAccountId())).hasSize(2);
-        assertThat(storedBalance(a.transitAccountId())).isEqualTo(20000L);
-        assertThat(paymentRows(a.transitAccountId())).extracting(row -> row.get("providertxnid")).containsExactly("same-key", "same-key");
-        assertThat(paymentRows(a.transitAccountId())).extracting(row -> row.get("providercode")).containsExactly(null, null);
+        assertThat(body(first)).isEqualTo(body(second));
+        assertThat(ledgerRows(a.transitAccountId())).hasSize(1);
+        assertThat(paymentRows(a.transitAccountId())).hasSize(1);
+        assertThat(storedBalance(a.transitAccountId())).isEqualTo(10000L);
     }
 
     @Test
-    @DisplayName("UNI-26 T16 an idempotencyKey of 81 characters is refused with 400, 80 characters is accepted (Q8, D8)")
+    @DisplayName("UNI-72 Q8 the same Idempotency-Key with a different amount is refused as a conflict, not replayed or added")
+    void t15b_sameKeyDifferentAmountConflicts() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+
+        topUp(session, a.transitAccountId(), "{\"amountVnd\": 10000}", "same-key").andExpect(status().isOk());
+        topUp(session, a.transitAccountId(), "{\"amountVnd\": 20000}", "same-key")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ErrorCode.IDEMPOTENCY_CONFLICT.getMessage()));
+
+        assertThat(ledgerRows(a.transitAccountId())).hasSize(1);
+        assertThat(storedBalance(a.transitAccountId())).isEqualTo(10000L);
+    }
+
+    @Test
+    @DisplayName("UNI-72 Q8 an Idempotency-Key of 71 characters is refused with 400, 70 characters is accepted (IdempotencyKeys.CLIENT_KEY_MAX)")
     void t16_keyLengthLimit() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
 
-        topUp(session, a.transitAccountId(), "{\"amountVnd\": 1000, \"idempotencyKey\": \"" + "k".repeat(81) + "\"}")
-                .andExpect(status().isBadRequest());
+        topUp(session, a.transitAccountId(), "{\"amountVnd\": 1000}", "k".repeat(71)).andExpect(status().isBadRequest());
         assertThat(ledgerRows(a.transitAccountId())).isEmpty();
-        topUp(session, a.transitAccountId(), "{\"amountVnd\": 1000, \"idempotencyKey\": \"" + "k".repeat(80) + "\"}")
-                .andExpect(status().isOk());
+        topUp(session, a.transitAccountId(), "{\"amountVnd\": 1000}", "k".repeat(70)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("UNI-72 Q8 a blank or missing Idempotency-Key is refused with 400 and writes nothing")
+    void t16b_blankKeyRefused() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+
+        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 1000}", "")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(ErrorCode.IDEMPOTENCY_KEY_INVALID.getMessage()));
+        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 1000}", null)
+                .andExpect(status().isBadRequest());
+
+        assertThat(ledgerRows(a.transitAccountId())).isEmpty();
     }
 
     @Test

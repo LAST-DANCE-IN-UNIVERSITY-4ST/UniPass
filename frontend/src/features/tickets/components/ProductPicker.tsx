@@ -1,7 +1,8 @@
 "use client"
 
-import { Button, Radio } from "antd"
+import { Button } from "antd"
 import { useMemo, useState } from "react"
+import { FormPanel, FormPanelActions } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { PRODUCT_CODES as ALL_PRODUCT_CODES, productLabel } from "../lib/productLabel"
 
@@ -13,7 +14,13 @@ export interface ProductPickerProps {
   onContinue: (productCode: ProductCode, idempotencyKey: string) => void
 }
 
-/** T16a step 1: pick one of the three products, then see its price (UNI-38 Q4: one product per order). */
+/**
+ * T16a step 1: pick one of the three products, then see its price (UNI-38 Q4: one product per order).
+ * "Cổng dịch vụ công" layout (chosen over the banking-app-card and stepper mockups during UI review, UNI-72
+ * Q9/Q10): a bordered form panel, a label-then-stacked-options row, and a divider before the action — not a
+ * floating card. Native `<input type="radio">`, not Ant Design's `Radio`, so rendering never depends on that
+ * component's own styling (the earlier "text not visible" report was inside a `Radio`-wrapped label).
+ */
 export function ProductPicker({ loading, onContinue }: ProductPickerProps) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<ProductCode>("MULTI_MONTH")
@@ -23,26 +30,42 @@ export function ProductPicker({ loading, onContinue }: ProductPickerProps) {
   const idempotencyKey = useMemo(() => `${selected}-${crypto.randomUUID()}`, [selected])
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-bold text-text">{t("ticket.buyTitle", { fallback: "Mua vé" })}</h1>
-      <Radio.Group
-        value={selected}
-        onChange={(e) => setSelected(e.target.value as ProductCode)}
-        className="flex flex-col gap-3"
-      >
-        {PRODUCT_CODES.map((code) => (
-          <label
-            key={code}
-            className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 cursor-pointer"
-          >
-            <Radio value={code} />
-            <span className="text-text font-medium">{productLabel(t, code)}</span>
-          </label>
-        ))}
-      </Radio.Group>
-      <Button type="primary" size="large" loading={loading} onClick={() => onContinue(selected, idempotencyKey)}>
-        {t("ticket.continue", { fallback: "Xem giá" })}
-      </Button>
-    </div>
+    <FormPanel>
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:gap-6 sm:p-5">
+        <div className="shrink-0 text-sm font-semibold sm:w-32 sm:pt-1" style={{ color: "var(--color-text)" }}>
+          {t("ticket.chooseProduct", { fallback: "Loại vé" })}
+        </div>
+        <div className="flex flex-1 flex-col gap-2.5" role="radiogroup">
+          {PRODUCT_CODES.map((code) => {
+            const isSelected = selected === code
+            return (
+              <label
+                key={code}
+                className="flex cursor-pointer items-center gap-2.5 py-0.5"
+              >
+                <input
+                  type="radio"
+                  name="product-code"
+                  value={code}
+                  checked={isSelected}
+                  onChange={() => setSelected(code)}
+                  className="h-4 w-4 shrink-0 accent-primary"
+                  style={{ accentColor: "var(--color-primary)" }}
+                />
+                <span className="text-sm sm:text-base" style={{ color: "var(--color-text)", fontWeight: isSelected ? 600 : 400 }}>
+                  {productLabel(t, code)}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </div>
+
+      <FormPanelActions>
+        <Button type="primary" size="large" loading={loading} onClick={() => onContinue(selected, idempotencyKey)} className="w-full sm:w-auto sm:px-10">
+          {t("ticket.continue", { fallback: "Xem giá và tiếp tục" })}
+        </Button>
+      </FormPanelActions>
+    </FormPanel>
   )
 }
