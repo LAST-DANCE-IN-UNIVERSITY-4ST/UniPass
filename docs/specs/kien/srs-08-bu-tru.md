@@ -3,7 +3,7 @@
 | Mục | Giá trị |
 |---|---|
 | Mã tài liệu | `UP-SRS-08` |
-| Phiên bản | 0.4 (04/11/2026, UNI-73: đồng bộ với [quy trình nghiệp vụ kỳ, duyệt sao kê](../../report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md), thêm UP-CLR-30..33, Q102–Q113; review R1-R5: UP-CLR-34, Q114–Q118) |
+| Phiên bản | 0.4 (04/11/2026, UNI-73: đồng bộ với [quy trình nghiệp vụ kỳ, duyệt sao kê](../../report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md), thêm UP-CLR-30..33, Q102–Q113; review R1-R5: UP-CLR-34, Q114–Q118; 05/11/2026: UP-CLR-35, Q119) |
 | Trạng thái | `DRAFT` |
 | Người phụ trách | Chia đôi từ 26/10/2026. Tuấn Anh: phân bổ DTi, `UP-CLR-03..05` và `UP-CLR-09..11`, bảng `tblPassAllocation`, `tblPassAllocationLine` ([module Thu](../tuan-anh/00-module-thu.md)). Kiên: các yêu cầu còn lại, [module Chia](00-module-chia.md) |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
@@ -91,7 +91,8 @@ Ngày hiệu lực thứ k của vé là ngày kích hoạt cộng k − 1, vớ
 | UP-CLR-31 | Người lập kỳ, người duyệt và nhà vận hành (chỉ đơn vị mình) xem so sánh hai phiên bản của kỳ: số tiền từng tổ chức, tuyến, loại doanh thu ở mỗi phiên bản và chênh lệch (sau trừ trước), số nguyên VND. Mặc định so phiên bản hiện tại với liền trước. Chỉ đọc `tblSettlementLine`, không thêm bảng, không có số lượt lên, cự ly (thuộc `tblPassAllocationLine` của Tuấn Anh, không lưu theo phiên bản) | P0 | QT §13.1 mục 5; Q108, Q109 | Test |
 | UP-CLR-32 | Mỗi người dùng xem danh sách việc chờ theo quyền: nhà vận hành thấy sao kê của đơn vị mình cần trả lời và hạn; người lập thấy kỳ cần tính, tính lại hoặc trình duyệt; người duyệt thấy kỳ chờ đúng cấp của mình và sao kê tự xác nhận. Chỉ đọc, không gửi thư hay tin nhắn | P0 | QT §13.1 mục 6, §8; Q110 | Test |
 | UP-CLR-33 | Mọi lượt từ chối của người (nhà vận hành từ chối sao kê, người duyệt từ chối kỳ) bắt buộc đính kèm tối thiểu 1 tệp. Xác nhận sao kê và duyệt kỳ có thể đính kèm tệp. Loại tệp PDF, DOCX, XLSX, CSV, PNG, JPG (loại MIME khớp đuôi tệp); tối đa 5 MB mỗi tệp và 5 tệp mỗi lần (dùng `EVIDENCE_MAX_FILE_SIZE_BYTES`, `EVIDENCE_MAX_FILES_PER_STATEMENT`). Tệp của người duyệt tải trước khi quyết định, gắn vào lượt duyệt khi quyết định, sau đó không xóa, không thay. Lượt tự từ chối của hệ thống vì dữ liệu đầu vào đổi không có tệp. Một nơi lưu tệp chung `tblStatementEvidence`. Loại tệp lưu bằng chữ thường. Nhà vận hành không đọc được tệp của người duyệt (Q115). Duyệt kỳ gắn mọi tệp chờ của người duyệt (Q116). Tệp chờ không có quyết định được giữ, thiết kế chưa làm (Q118) | P0 | QT §3 nguyên tắc 8, §7, §10, §13.1 mục 4; Q105, Q106, Q115, Q116, Q118 | Test |
-| UP-CLR-34 | Mỗi sao kê quá hạn được tự xác nhận trong một giao dịch riêng. Nếu nhà vận hành trả lời cùng lúc, bên ghi sau (hệ thống hoặc nhà vận hành) nhận 409 `CONCURRENT_UPDATE` (khóa lạc quan `RowVersion`), không mất dữ liệu; một sao kê lỗi không làm hỏng các sao kê khác trong lượt quét, lượt sau thử lại | P0 | Q117 | Test |
+| UP-CLR-35 | Đọc kỳ cần `SETTLEMENT:READ`. Người có phạm vi toàn bộ thấy kỳ đầy đủ. Kế toán nhà vận hành thấy đầu kỳ (không có tổng tiền, mã băm đầu vào, người lập, ghi chú), sao kê và dòng của đơn vị mình; danh sách chỉ gồm kỳ có sao kê của đơn vị mình, kỳ khác 404 | P0 | Q119 | Test |
+| UP-CLR-34 | được tự xác nhận trong một giao dịch riêng. Nếu nhà vận hành trả lời cùng lúc, bên ghi sau (hệ thống hoặc nhà vận hành) nhận 409 `CONCURRENT_UPDATE` (khóa lạc quan `RowVersion`), không mất dữ liệu; một sao kê lỗi không làm hỏng các sao kê khác trong lượt quét, lượt sau thử lại | P0 | Q117 | Test |
 
 ### 3.1 Dữ liệu
 
@@ -251,7 +252,8 @@ Trạng thái sao kê: `DRAFT` → `CONFIRMED`, `AUTO_CONFIRMED` (quá 5 ngày k
 | Q115 | UNI-73 review R2: kế toán nhà vận hành xem lý do và tệp quyết định của người duyệt | UP-CLR-33 | 04/11/2026 (UNI-73 review R2, SPECS Q14): "Đồng ý đề xuất của R1-4". Không. Chỉ người có `SETTLEMENT:RUN` hoặc `SETTLEMENT:APPROVE` xem và tải tệp của người duyệt; giữ như hiện tại |
 | Q116 | UNI-73 review R3: tệp chờ quyết định gắn vào lượt nào | UP-CLR-33 | 04/11/2026 (UNI-73 review R3, SPECS Q15): "Đồng ý đề xuất của R1-4". Duyệt kỳ gắn mọi tệp chờ của người duyệt đó, kể cả tệp tải để định từ chối |
 | Q117 | UNI-73 review R4: nhà vận hành trả lời đúng lúc hệ thống tự xác nhận | UP-CLR-34 | 04/11/2026 (UNI-73 review R4, SPECS Q16): "Đồng ý đề xuất của R1-4". Bên ghi trước thắng, bên sau nhận 409 `CONCURRENT_UPDATE`, không mất dữ liệu |
-| Q118 | UNI-73 review R5: tệp chờ quyết định không bao giờ được gửi quyết định | UP-CLR-33 | 04/11/2026 (UNI-73 review R5, SPECS Q17): "R5 duyệt". Để nguyên, không có job dọn; thiết kế, chưa làm |
+| Q119 | UNI-73 bổ sung: quyền đọc kỳ của người duyệt, kiểm toán, kế toán | UP-CLR-35 | 05/11/2026 (UNI-73 SPECS §7 Q18, Q19): "Duyệt đề xuất". Bỏ trường bằng cách không trả trong JSON (không phải 0); danh sách kế toán chỉ gồm kỳ có sao kê của đơn vị mình |
+| Q118 |: tệp chờ quyết định không bao giờ được gửi quyết định | UP-CLR-33 | 04/11/2026 (UNI-73 review R5, SPECS Q17): "R5 duyệt". Để nguyên, không có job dọn; thiết kế, chưa làm |
 | Q19 | Lấy bản gốc QĐ 3680/QĐ-UBND (quy định kỹ thuật AFC) để kiểm chứng chu kỳ chốt sổ và vai trò FMC | Căn cứ cho báo cáo | 17/10/2026: đã đọc bản gốc, ghi ở [can-cu-qd-3680.md](../../database/can-cu-qd-3680.md). Ký ngày 16/07/2024. Điều 19.1 xác nhận Trung tâm QL&ĐH giao thông vận hành trung tâm thanh toán bù trừ. Điều 15.4 yêu cầu phân chia doanh thu cho từng tuyến, từng đơn vị vận hành. QĐ 3680 **không** quy định mốc chốt sổ 00:00 hay quy trình duyệt, nên hai ý đó trong note không viện dẫn 3680 |
 
 ### 5.2 Ngoài phạm vi

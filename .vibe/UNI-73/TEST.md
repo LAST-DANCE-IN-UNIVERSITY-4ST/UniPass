@@ -72,3 +72,14 @@ Mọi số lấy từ `SPECS.md`, `docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-
 | `EvidenceValidatorTest` (U5–U8) | như trên | 22 ca đạt | Có DOCX, XLSX, CSV; `.xlsm`, MIME không khớp bị từ chối |
 | `SettlementApprovalCalculatorTest` (U12, U13) | như trên | 17 ca đạt | Nhãn `AP_SGTVT_STEP2` |
 | Ca có CSDL T1–T34 (`OperatorStatementScenarioTest`, `SettlementApprovalScenarioTest`, `ClearingSchemaScenarioTest`, `IamSeedScenarioTest`, `SettlementRunScenarioTest`) | `sh ./mvnw -o -B test -Dtest=...` trên cơ sở dữ liệu riêng `unipass_uni73` (Postgres trong Docker, đã xóa sau khi chạy), `SEED_WALLET_DEMO=false`, `SEED_CLEARING_DEMO=false`, `MSYS2_ENV_CONV_EXCL=API_BASE_PATH`, hai biến `STATEMENT_AUTO_CONFIRM_*` truyền trực tiếp | **190 ca đạt** (IamSeed 9, ClearingSchema 74, OperatorStatement 40, SettlementApproval 32, SettlementRun 35); thêm T30 rồi chạy lại `OperatorStatementScenarioTest`: **41 ca đạt** | Đã chạy 04/11/2026. Lần đầu lỗi vì file migration V26 cũ trong `target/classes` (sửa bằng `mvnw clean`), dữ liệu demo trong cơ sở dữ liệu chung (dùng cơ sở dữ liệu riêng, tắt `SEED_CLEARING_DEMO`), phiên đăng nhập hết hạn khi tua đồng hồ (đặt lại đồng hồ), và một lỗi thật: người lập tải tệp quyết định nhận 403 thay vì 422 (sửa quyền endpoint). Cũ: cần Postgres và hai biến `.env` mới `STATEMENT_AUTO_CONFIRM_DAYS`, `STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL`. Người dùng chạy `scripts/unipass.sh test`, hoặc quy trình trong bộ nhớ "running-server-tests" (SEED_WALLET_DEMO=false, MSYS2_ENV_CONV_EXCL=API_BASE_PATH) |
+
+## Bổ sung 05/11/2026: quyền đọc kỳ
+
+| Id | Hành vi | Kỳ vọng (nguồn: SPECS §7) | Kết quả |
+|---|---|---|---|
+| T11 (đổi) | B27 | Người duyệt và kế toán: POST tạo, tính kỳ 403 | Đạt |
+| T35 | B23, B24 | Người duyệt, kiểm toán, `FINANCE_VIEWER` đọc kỳ đầy đủ: có tổng, hash, 2 sao kê, 4 dòng | Đạt |
+| T36 | B25, Q18 | Kế toán Transerco: không có 5 tổng, hash, người lập, ghi chú; 1 sao kê TRANSERCO; 2 dòng | Đạt |
+| T37 | B25, Q19 | Danh sách kế toán 1 kỳ, không có tổng; kỳ nháp 404 | Đạt |
+
+Lệnh: `sh ./mvnw -B -Dtest='SettlementRunScenarioTest,SettlementApprovalScenarioTest,OperatorStatementScenarioTest' test` (CSDL riêng): 38 + 32 + 43, 0 lỗi.

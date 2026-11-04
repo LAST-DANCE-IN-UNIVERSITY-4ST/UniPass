@@ -211,14 +211,26 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         return detailOf(run);
     }
 
-    // Reads one run with its current version (UNI-66 Q11 (b)).
+    // Reads one run with its current version (UNI-66 Q11 (b)). An operator accountant gets the header and the own
+    // organization's statements and lines only, and a run without a statement of the organization is not found (UNI-73 B24, B25, Q19).
     @Override
     @Transactional(readOnly = true)
     public SettlementRunDetailResponse getRun(UUID settlementRunId) {
         log.info("[SettlementRunService.getRun] Reading run {}", settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
-        SettlementRunDetailResponse detail = detailOf(run);
+        Integer operatorOrganizationId = operatorScopeOrganizationId();
+        SettlementRunDetailResponse detail;
+        if (operatorOrganizationId == null) {
+            detail = detailOf(run);
+        } else {
+            if (operatorStatementRepository
+                    .findBySettlementRunIdAndOrganizationIdOrderByRunVersionDesc(settlementRunId, operatorOrganizationId).isEmpty()) {
+                log.warn("[SettlementRunService.getRun] Run {} has no statement of organization {}", run.getRunNo(), operatorOrganizationId);
+                throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND);
+            }
+            detail = detailOfOrganization(run, operatorOrganizationId);
+        }
         log.info("[SettlementRunService.getRun] Run {} has {} statements and {} lines", run.getRunNo(),
                 detail.getStatements().size(), detail.getLines().size());
         return detail;
@@ -233,14 +245,17 @@ public class SettlementRunServiceImpl implements SettlementRunService {
             log.warn("[SettlementRunService.listRuns] Page {} size {} is out of range", page, size);
             throw new AppException(ErrorCode.INVALID_KEY);
         }
-        Page<SettlementRun> runs = settlementRunRepository.findAllByOrderByPeriodStartDescCreatedAtDesc(PageRequest.of(page, size));
+        Integer operatorOrganizationId = operatorScopeOrganizationId();
+        Page<SettlementRun> runs = (operatorOrganizationId == null)
+                ? settlementRunRepository.findAllByOrderByPeriodStartDescCreatedAtDesc(PageRequest.of(page, size))
+                : settlementRunRepository.findOfOrganization(operatorOrganizationId, PageRequest.of(page, size));
         log.info("[SettlementRunService.listRuns] Found {} runs in total", runs.getTotalElements());
         return PageResponse.<SettlementRunSummaryResponse>builder()
                 .page(page)
                 .size(size)
                 .totalElements(runs.getTotalElements())
                 .totalPages(runs.getTotalPages())
-                .items(runs.map(settlementRunMapper::toSummary).getContent())
+                .items(runs.map(operatorOrganizationId == null ? settlementRunMapper::toSummary : settlementRunMapper::toHeader).getContent())
                 .build();
     }
 
@@ -310,16 +325,10 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
         short targetVersion = (version != null) ? version : run.getRunVersion();
-        Integer callerOrg = currentUserService.currentOrganizationId();
+        Integer callerOrg = operatorScopeOrganizationId();
 
         List<OperatorStatement> statements;
-        boolean isOperator = false;
         if (callerOrg != null) {
-            Organization org = organizationRepository.findById(callerOrg).orElse(null);
-            isOperator = org != null && Boolean.TRUE.equals(org.getIsSettlementParty());
-        }
-
-        if (isOperator) {
             statements = operatorStatementRepository
                     .findBySettlementRunIdAndOrganizationIdAndRunVersionOrderByStatementNo(settlementRunId, callerOrg, targetVersion);
         } else {
@@ -385,6 +394,37 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     }
 
     // The run with the statements (with organization code and name) and lines of its current version (Q11 (b)).
+    // The organization of the caller when the caller is an operator (OWN_ORGANIZATION scope), otherwise null (UP-IAM-11, UNI-73 B26).
+    private Integer operatorScopeOrganizationId() {
+        Integer callerOrg = currentUserService.currentOrganizationId();
+        if (callerOrg == null) {
+            return null;
+        }
+        Organization org = organizationRepository.findById(callerOrg).orElse(null);
+        return (org != null && Boolean.TRUE.equals(org.getIsSettlementParty())) ? callerOrg : null;
+    }
+
+    // The run header with the statements and lines of one organization only (UNI-73 B25).
+    private SettlementRunDetailResponse detailOfOrganization(SettlementRun run, Integer organizationId) {
+        List<OperatorStatement> statements = operatorStatementRepository
+                .findBySettlementRunIdAndOrganizationIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), organizationId,
+                        run.getRunVersion());
+        Map<Integer, Organization> organizations = organizationRepository
+                .findAllById(statements.stream().map(OperatorStatement::getOrganizationId).toList()).stream()
+                .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
+        List<SettlementLine> lines = settlementLineRepository
+                .findBySettlementRunIdAndRunVersionAndOrganizationIdOrderBySettlementLineId(run.getSettlementRunId(),
+                        run.getRunVersion(), organizationId);
+        return SettlementRunDetailResponse.builder()
+                .run(settlementRunMapper.toHeader(run))
+                .statements(statements.stream()
+                        .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
+                                deadlineOf(run, statement)))
+                        .toList())
+                .lines(lines.stream().map(settlementRunMapper::toLine).toList())
+                .build();
+    }
+
     private SettlementRunDetailResponse detailOf(SettlementRun run) {
         List<OperatorStatement> statements = operatorStatementRepository
                 .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());

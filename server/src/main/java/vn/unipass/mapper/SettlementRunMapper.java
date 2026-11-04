@@ -28,6 +28,17 @@ public interface SettlementRunMapper {
     // Header and totals of a run (08 §4.8, UNI-66 Q11).
     SettlementRunSummaryResponse toSummary(SettlementRun run);
 
+    // Header only, for an operator accountant: no network-wide totals, hash, maker or notes (UNI-73 B25, Q18).
+    @Mapping(target = "totalGrossRevenueVnd", ignore = true)
+    @Mapping(target = "totalSubsidyVnd", ignore = true)
+    @Mapping(target = "totalCashCollectedVnd", ignore = true)
+    @Mapping(target = "totalDeductionVnd", ignore = true)
+    @Mapping(target = "totalNetPayableVnd", ignore = true)
+    @Mapping(target = "inputDataHash", ignore = true)
+    @Mapping(target = "calculatedBy", ignore = true)
+    @Mapping(target = "notes", ignore = true)
+    SettlementRunSummaryResponse toHeader(SettlementRun run);
+
     // A statement with the code and name of its organization (08 §4.10, UNI-66 Q11 (b)).
     @Mapping(target = "operatorStatementId", source = "statement.operatorStatementId")
     @Mapping(target = "organizationId", source = "statement.organizationId")

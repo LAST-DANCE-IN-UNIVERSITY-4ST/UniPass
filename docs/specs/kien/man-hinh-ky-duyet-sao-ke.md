@@ -21,8 +21,8 @@ Quy tắc chung (theo `unipass-frontend`, `unipass-design-system`, `unipass-resp
 | Màn | Quyền (permission) | Vai trò |
 |---|---|---|
 | M1 Việc chờ | `STATEMENT:CONFIRM`, `SETTLEMENT:RUN` hoặc `SETTLEMENT:APPROVE` (một trong ba) | Kế toán nhà vận hành, người lập, người duyệt |
-| M2 Danh sách kỳ | `SETTLEMENT:READ`, `SETTLEMENT:RUN` | Người lập, người duyệt, kiểm toán |
-| M3 Chi tiết kỳ | `SETTLEMENT:READ` | Như M2; kế toán nhà vận hành chỉ thấy sao kê của đơn vị mình |
+| M2 Danh sách kỳ | `SETTLEMENT:READ` | Người lập, người duyệt, kiểm toán, `FINANCE_VIEWER`; kế toán nhà vận hành chỉ thấy kỳ có sao kê của đơn vị mình, chỉ đầu kỳ |
+| M3 Chi tiết kỳ | `SETTLEMENT:READ` | Như M2; kế toán nhà vận hành chỉ thấy đầu kỳ (không có tổng tiền), sao kê và dòng của đơn vị mình |
 | M4 Sao kê của đơn vị | `SETTLEMENT:READ` (xem), `STATEMENT:CONFIRM` (xác nhận, từ chối) | Kế toán nhà vận hành (`OPERATOR_ACCOUNTANT`) |
 | M5 Duyệt kỳ | `SETTLEMENT:APPROVE` | `CLEARING_APPROVER` (cấp 1), `REGULATOR_APPROVER` (Sở Giao thông Vận tải), `FINANCE_APPROVER` (Sở Tài chính, kỳ có trợ giá) |
 | M6 So sánh phiên bản | `SETTLEMENT:READ` | Như M3 |
@@ -49,7 +49,7 @@ Quy tắc chung (theo `unipass-frontend`, `unipass-design-system`, `unipass-resp
 
 M2 (`GET /settlement-runs?page&size`): bảng kỳ, mới nhất trước: `runNo`, tháng (`periodStart`), phiên bản (`runVersion`), trạng thái (`status`), tổng doanh thu (`totalGrossRevenueVnd`). Người lập có nút "Mở kỳ" (`POST /settlement-runs`, nhập tháng `yyyy-MM`).
 
-M3 (`GET /settlement-runs/{id}`): đầu trang là thông tin kỳ; bên dưới là danh sách sao kê của phiên bản hiện tại và các dòng.
+M3 (`GET /settlement-runs/{id}`): đầu trang là thông tin kỳ (kế toán nhà vận hành: các trường tổng tiền, `inputDataHash`, `calculatedBy`, `notes` không có trong phản hồi, màn hình ẩn khối tổng); bên dưới là danh sách sao kê của phiên bản hiện tại và các dòng.
 
 | Thành phần | Dữ liệu | Ghi chú |
 |---|---|---|

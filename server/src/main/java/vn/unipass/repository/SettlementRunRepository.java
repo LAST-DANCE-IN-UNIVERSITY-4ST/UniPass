@@ -38,4 +38,10 @@ public interface SettlementRunRepository extends JpaRepository<SettlementRun, UU
 
     // Runs with the latest period first, for the maker's list (UNI-66 Q11 (a)).
     Page<SettlementRun> findAllByOrderByPeriodStartDescCreatedAtDesc(Pageable pageable);
+
+    // Runs that have a statement of the organization, latest period first: the list of an operator accountant (UNI-73 B25, Q19).
+    @Query("select r from SettlementRun r where exists (select 1 from OperatorStatement s "
+            + "where s.settlementRunId = r.settlementRunId and s.organizationId = :organizationId) "
+            + "order by r.periodStart desc, r.createdAt desc")
+    Page<SettlementRun> findOfOrganization(@Param("organizationId") Integer organizationId, Pageable pageable);
 }

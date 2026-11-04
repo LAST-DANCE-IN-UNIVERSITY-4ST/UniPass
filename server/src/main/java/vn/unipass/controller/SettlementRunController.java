@@ -118,23 +118,26 @@ public class SettlementRunController {
     }
 
     @Operation(summary = "Read a settlement run",
-            description = "Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the "
-                    + "statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.")
+            description = "Needs the SETTLEMENT:READ permission. Returns the run, and the statements and lines of its current version. "
+                    + "An operator accountant (own-organization scope) gets the header only, without totals, input hash, maker or notes, "
+                    + "and only the statements and lines of the own organization; a run without a statement of the own organization "
+                    + "is 404. Source: docs/database/08-revenue-clearing.md §4.8–§4.10; UNI-73 B23–B25.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The run with its statements and lines."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND).")
     })
-    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @PreAuthorize("hasAuthority('SETTLEMENT:READ')")
     @GetMapping("/{settlementRunId}")
     public ApiResponse<SettlementRunDetailResponse> getRun(@Parameter(description = "Run to read.") @PathVariable UUID settlementRunId) {
         return ApiResponse.success(ResponseMessage.SETTLEMENT_DETAIL_SUCCESS, settlementRunService.getRun(settlementRunId));
     }
 
     @Operation(summary = "List settlement runs",
-            description = "Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, "
-                    + "otherwise 400 (INVALID_KEY).")
+            description = "Needs the SETTLEMENT:READ permission. Runs with the latest period first. An operator accountant "
+                    + "(own-organization scope) sees only runs that have a statement of the own organization, header only. "
+                    + "Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).")
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "One page of runs."))
-    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @PreAuthorize("hasAuthority('SETTLEMENT:READ')")
     @GetMapping
     public ApiResponse<PageResponse<SettlementRunSummaryResponse>> listRuns(
             @Parameter(description = "Page number, from 0.") @RequestParam(defaultValue = "0") int page,
