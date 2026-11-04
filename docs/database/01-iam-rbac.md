@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi
 
-- Xác thực (authentication) cho 3 loại chủ thể: **nhân viên** (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính), **hành khách** (app), **dịch vụ/đối tác** (cổng thanh toán, hệ thống nhà vận hành).
+- Xác thực (authentication) cho 3 loại chủ thể: **nhân viên** (nhà vận hành, Trung tâm QL&ĐH, Sở Giao thông Vận tải, Sở Tài chính), **hành khách** (app), **dịch vụ/đối tác** (cổng thanh toán, hệ thống nhà vận hành).
 - Phân quyền (authorization) bằng **RBAC** có phạm vi dữ liệu (data scope) và **tách nhiệm vụ** (separation of duties).
 - Thiết bị AFC **không** đăng nhập bằng tài khoản người dùng; xác thực bằng chứng chỉ (xem `tblDeviceCredential`, domain 02). P0 dùng token thiết bị: secret riêng mỗi thiết bị, chỉ lưu bản băm **[Q33]**. Chỗ lưu chưa chốt **[Q35]**.
 - Nhân viên có qua seed lúc triển khai, hoặc do `SYS_ADMIN` hay `ORG_ADMIN` (admin của từng tổ chức) tạo. Không có đăng ký công khai cho nhân viên **[Q27, Q37]**.
@@ -128,7 +128,7 @@ Mật khẩu mới: tối thiểu 8 ký tự, có chữ hoa, chữ thường, s�
 
 ### 4.2 `tblStaff` — hồ sơ nhân viên (AC-FULL)
 
-> **Mục đích:** Bảng lưu hồ sơ nghiệp vụ của nhân viên (mã nhân viên, họ tên, chức danh, tổ chức công tác) — là phần mở rộng 1-1 của `tblUserAccount`, tách riêng vì không phải mọi tài khoản đều là nhân viên (hành khách, tài khoản dịch vụ không cần các thông tin này). Dữ liệu này phục vụ việc xác định nhân viên thuộc đơn vị nào (nhà vận hành, Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính...) để từ đó giới hạn phạm vi dữ liệu họ được thấy và được thao tác. `SYS_ADMIN` hoặc `ORG_ADMIN` của tổ chức tạo và cập nhật bản ghi khi tuyển dụng, điều chuyển hoặc chấm dứt công tác nhân viên **[Q37]**.
+> **Mục đích:** Bảng lưu hồ sơ nghiệp vụ của nhân viên (mã nhân viên, họ tên, chức danh, tổ chức công tác) — là phần mở rộng 1-1 của `tblUserAccount`, tách riêng vì không phải mọi tài khoản đều là nhân viên (hành khách, tài khoản dịch vụ không cần các thông tin này). Dữ liệu này phục vụ việc xác định nhân viên thuộc đơn vị nào (nhà vận hành, Trung tâm QL&ĐH, Sở Giao thông Vận tải, Sở Tài chính...) để từ đó giới hạn phạm vi dữ liệu họ được thấy và được thao tác. `SYS_ADMIN` hoặc `ORG_ADMIN` của tổ chức tạo và cập nhật bản ghi khi tuyển dụng, điều chuyển hoặc chấm dứt công tác nhân viên **[Q37]**.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -246,7 +246,7 @@ Ràng buộc:
 
 ### 4.6 `tblRole` (AC-FULL)
 
-> **Mục đích:** Đây là danh mục các "vai trò" trong hệ thống — ví dụ nhân viên quầy bán vé, kế toán nhà vận hành, người lập bù trừ, người duyệt bù trừ, cán bộ giám sát của Sở Xây dựng... Vai trò gom nhóm một tập quyền hạn lại với nhau và quy định phạm vi dữ liệu mặc định (`DataScope`) mà người giữ vai trò đó được xem/thao tác, ví dụ chỉ dữ liệu của tổ chức mình hay toàn hệ thống. Danh mục này do quản trị hệ thống khai báo/seed từ đầu (các vai trò hệ thống không được xóa) và được gán cho từng tài khoản thông qua `tblUserRole`; khi quyền của một vai trò thay đổi, `PermissionsUpdatedAt` được cập nhật để làm mới cache quyền.
+> **Mục đích:** Đây là danh mục các "vai trò" trong hệ thống — ví dụ nhân viên quầy bán vé, kế toán nhà vận hành, người lập bù trừ, người duyệt bù trừ, cán bộ giám sát của Sở Giao thông Vận tải... Vai trò gom nhóm một tập quyền hạn lại với nhau và quy định phạm vi dữ liệu mặc định (`DataScope`) mà người giữ vai trò đó được xem/thao tác, ví dụ chỉ dữ liệu của tổ chức mình hay toàn hệ thống. Danh mục này do quản trị hệ thống khai báo/seed từ đầu (các vai trò hệ thống không được xóa) và được gán cho từng tài khoản thông qua `tblUserRole`; khi quyền của một vai trò thay đổi, `PermissionsUpdatedAt` được cập nhật để làm mới cache quyền.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -366,7 +366,7 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 | `OPERATOR_ACCOUNTANT` | Kế toán nhà vận hành | OWN_ORGANIZATION | Xem đối soát của mình |
 | `CLEARING_OPERATOR` | Trung tâm QL&ĐH – lập bù trừ (maker) | ALL | |
 | `CLEARING_APPROVER` | Trung tâm QL&ĐH – duyệt bước 1 | ALL | Xung đột với `CLEARING_OPERATOR` |
-| `REGULATOR_APPROVER` | Sở Xây dựng – duyệt bước 2, giám sát | ALL | |
+| `REGULATOR_APPROVER` | Sở Giao thông Vận tải – duyệt bước 2, giám sát | ALL | |
 | `FINANCE_VIEWER` | Sở Tài chính | ALL (đọc) | Xem trợ giá |
 | `FINANCE_APPROVER` | Sở Tài chính – cùng duyệt cấp 2 khi kỳ có trợ giá | ALL | Thêm 30/10/2026 (UNI-55) **[Q93]** |
 | `SUPPORT_AGENT` | Chăm sóc khách hàng | ALL (giới hạn trường PII) | Xử lý khiếu nại |

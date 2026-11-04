@@ -22,7 +22,7 @@ Không đổi. Không có endpoint, không có migration.
 
 - Số tiền trên trang là chữ trong từ điển, chép từ văn bản (8.595 đ, 18.625 đ, 3.450 đ, 4.000 đ; 50.000 / 200.000 / 500.000 / 250.000 đ). Trang không tính cước.
 - Bản tiếng Anh giữ nguyên số hiệu văn bản (3316/QĐ-UBND, 07/2019/NQ-HĐND…).
-- Link ngoài (Sở Xây dựng Hà Nội, vedientuonline.com.vn) mở tab mới với `rel="noopener noreferrer"`.
+- Link ngoài (Sở Giao thông Vận tải Hà Nội, vedientuonline.com.vn) mở tab mới với `rel="noopener noreferrer"`.
 
 ## 3.3. Kết quả thử nghiệm
 

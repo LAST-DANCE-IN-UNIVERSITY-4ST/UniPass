@@ -10,7 +10,11 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import vn.unipass.constant.ResponseMessage;
@@ -19,7 +23,11 @@ import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
 import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
+import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
+import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
@@ -205,5 +213,86 @@ public class SettlementRunController {
     public ApiResponse<List<SettlementApprovalResponse>> listApprovals(
             @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId) {
         return ApiResponse.success(ResponseMessage.SETTLEMENT_APPROVAL_LIST_SUCCESS, settlementRunService.listApprovals(settlementRunId));
+    }
+
+    @Operation(summary = "Upload a file for the coming decision on a settlement run",
+            description = "Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN (the maker is then refused with MAKER_CANNOT_APPROVE, like approve and reject). Multipart form field 'file'. The run must be PENDING_APPROVAL or LEVEL_1_APPROVED and the caller "
+                    + "must not be its maker. The file waits until the caller approves or rejects; a rejection needs at least one. "
+                    + "Allowed: PDF, DOCX, XLSX, CSV, PNG, JPG; 5 MB each; 5 files per decision. "
+                    + "Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §3 nguyên tắc 8, §7 bước 6, 7; srs-08 UP-CLR-29.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "The stored file."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Empty file (EVIDENCE_FILE_EMPTY), type (EVIDENCE_FILE_TYPE_UNSUPPORTED), size (EVIDENCE_FILE_SIZE_EXCEEDED) or count (EVIDENCE_FILE_COUNT_EXCEEDED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The caller is the maker of the run (MAKER_CANNOT_APPROVE).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:APPROVE', 'SETTLEMENT:RUN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping(value = "/{settlementRunId}/decision-evidence", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<StatementEvidenceResponse> uploadDecisionEvidence(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "File (PDF, DOCX, XLSX, CSV, PNG, JPG, max 5 MB).") @RequestParam("file") MultipartFile file) {
+        return ApiResponse.<StatementEvidenceResponse>builder()
+                .code(HttpStatus.CREATED.value())
+                .message(ResponseMessage.DECISION_EVIDENCE_UPLOADED_SUCCESS.getMessage())
+                .data(settlementRunService.uploadDecisionEvidence(settlementRunId, file))
+                .build();
+    }
+
+    @Operation(summary = "Delete a file that waits for the decision",
+            description = "Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN. Only the person who uploaded the file may delete it, and only before the decision it "
+                    + "belongs to is made. Source: srs-08 UP-CLR-29.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The file is deleted."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such file, or it is not the caller's (EVIDENCE_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The file already belongs to a decision (EVIDENCE_LOCKED_AFTER_DISPUTE).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:APPROVE', 'SETTLEMENT:RUN')")
+    @DeleteMapping("/{settlementRunId}/decision-evidence/{evidenceId}")
+    public ApiResponse<Void> deleteDecisionEvidence(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+        settlementRunService.deleteDecisionEvidence(settlementRunId, evidenceId);
+        return ApiResponse.success(ResponseMessage.DECISION_EVIDENCE_DELETED_SUCCESS, null);
+    }
+
+    @Operation(summary = "Download a file of a decision",
+            description = "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE. Streams the file attached to an approval or rejection. A file still waiting "
+                    + "for its decision is visible only to the person who uploaded it. Source: srs-08 UP-CLR-29.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The file stream."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such file (EVIDENCE_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:RUN', 'SETTLEMENT:APPROVE')")
+    @GetMapping("/{settlementRunId}/decision-evidence/{evidenceId}/download")
+    public ResponseEntity<Resource> downloadDecisionEvidence(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+        DownloadedEvidence evidence = settlementRunService.downloadDecisionEvidence(settlementRunId, evidenceId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(evidence.contentType()))
+                .contentLength(evidence.sizeBytes())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + evidence.fileName() + "\"")
+                .body(evidence.resource());
+    }
+
+    @Operation(summary = "Compare two versions of a settlement run",
+            description = "Needs SETTLEMENT:READ. Shows, per organization, route and revenue class, the amount in each version and the "
+                    + "difference (later minus earlier), in VND. By default the current version against the one before; fromVersion and "
+                    + "toVersion choose others. An operator's accountant sees only their own organization. "
+                    + "Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §13.1 mục 5, §8.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The changes between the two versions."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND) or no such version (SETTLEMENT_VERSION_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:READ')")
+    @GetMapping("/{settlementRunId}/comparisons")
+    public ApiResponse<SettlementRunComparisonResponse> compareVersions(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "Earlier version. Default: the one before toVersion.") @RequestParam(required = false) Short fromVersion,
+            @Parameter(description = "Later version. Default: the current version.") @RequestParam(required = false) Short toVersion) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_COMPARISON_SUCCESS,
+                settlementRunService.compareVersions(settlementRunId, fromVersion, toVersion));
     }
 }

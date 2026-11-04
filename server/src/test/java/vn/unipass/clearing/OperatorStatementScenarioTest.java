@@ -10,6 +10,7 @@ import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -29,7 +30,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -43,6 +43,7 @@ import vn.unipass.database.ClearingDemoSeeder;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.OperatorStatementService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.EvidenceValidator;
 
@@ -58,6 +59,9 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     private static final String RUNS = "/api/v1/settlement-runs";
     private static final String STATEMENTS = "/api/v1/operator-statements";
     private static final Instant OCTOBER_31 = OffsetDateTime.parse("2026-10-31T10:00:00+07:00").toInstant();
+    // Just over the 5-day window: the run was calculated a few seconds after OCTOBER_31 (logins move the clock). The exact 5-day
+    // boundary is covered by StatementDeadlineCalculatorTest U1, U2.
+    private static final Duration OVERDUE = Duration.ofDays(5).plusHours(1);
     private static final String TRANSERCO_ACCOUNTANT = "transerco.operator-accountant";
     private static final String METRO_ACCOUNTANT = "metro.operator-accountant";
 
@@ -128,6 +132,9 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
 
     @Autowired
     SystemLogService systemLogService;
+
+    @Autowired
+    OperatorStatementService operatorStatementService;
 
     @Autowired
     JdbcTemplate appJdbc;
@@ -277,11 +284,11 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T9 .docx file is refused: 400 EVIDENCE_FILE_TYPE_UNSUPPORTED (UP-CLR-29, B22, Task)")
-    void t9_refuseDocxFile() throws Exception {
-        byte[] docxContent = "PK mock docx".getBytes(StandardCharsets.UTF_8);
+    @DisplayName("T9 a macro workbook (.xlsm) is refused: 400 EVIDENCE_FILE_TYPE_UNSUPPORTED (UP-CLR-29, UNI-73 T12)")
+    void t9_refuseMacroWorkbook() throws Exception {
+        byte[] content = "PK mock xlsm".getBytes(StandardCharsets.UTF_8);
         MockMultipartFile file = new MockMultipartFile(
-                "file", "report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", docxContent);
+                "file", "report.xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12", content);
 
         mvc.perform(multipartRequest(STATEMENTS + "/" + transercoStatementId + "/evidence", file, transercoCookie))
                 .andExpect(status().isBadRequest())
@@ -353,6 +360,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     @Test
     @DisplayName("T13 Transerco accountant disputes statement: status DISPUTED, run stays CALCULATED (UP-CLR-13, 14, B12, B13)")
     void t13_disputeStatement() throws Exception {
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sản lượng tuyến DEMO-BUS-01 không khớp đối soát nội bộ"), transercoCookie))
                 .andExpect(status().isOk())
@@ -386,6 +394,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
         long evidenceId = objectMapper.readTree(uploadResp).at("/data/statementEvidenceId").asLong();
 
         // Dispute
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sai so lieu"), transercoCookie)).andExpect(status().isOk());
 
@@ -398,6 +407,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     @Test
     @DisplayName("T16 After statement is DISPUTED, uploading new evidence is rejected: 409 STATEMENT_NOT_DRAFT (UP-CLR-29, B28)")
     void t16_cannotUploadEvidenceAfterDispute() throws Exception {
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sai so lieu"), transercoCookie)).andExpect(status().isOk());
 
@@ -448,6 +458,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     @DisplayName("T19 Maker recalculates run: RunVersion = 2, V1 statements SUPERSEDED, V2 in DRAFT (UP-CLR-14, 20, B17, B18)")
     void t19_recalculateIncrementsVersionAndSupersedesOld() throws Exception {
         // Transerco disputes statement
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sai so lieu"), transercoCookie)).andExpect(status().isOk());
 
@@ -472,6 +483,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     @DisplayName("T20 Transerco accountant reads V1 statement (?version=1): figures preserved, SUPERSEDED, comment intact (UP-CLR-20, B6, B7, B20)")
     void t20_readSupersededVersion1Statement() throws Exception {
         // Dispute then recalculate
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Lý do tranh chấp V1"), transercoCookie)).andExpect(status().isOk());
         mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie)).andExpect(status().isOk());
@@ -502,6 +514,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     @DisplayName("T22 Transerco accountant confirms V2 statement: 200 OK, CONFIRMED (UP-CLR-13, B11)")
     void t22_confirmV2TransercoStatement() throws Exception {
         // Dispute then recalculate to get V2
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sai so lieu V1"), transercoCookie)).andExpect(status().isOk());
         mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie)).andExpect(status().isOk());
@@ -522,6 +535,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
     @DisplayName("T23 Metro accountant confirms V2 statement: 200 OK, CONFIRMED (UP-CLR-13, B11)")
     void t23_confirmV2MetroStatement() throws Exception {
         // Dispute then recalculate to get V2
+        uploadProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sai so lieu V1"), transercoCookie)).andExpect(status().isOk());
         mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie)).andExpect(status().isOk());
@@ -551,6 +565,226 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
 
     private ResultActions calculate(Cookie session, UUID runId) throws Exception {
         return mvc.perform(post(RUNS + "/" + runId + "/calculations", null, session));
+    }
+
+
+    // ===== UNI-73: EVIDENCE ON DISPUTE, AUTO-CONFIRM, COMPARISON, TASKS =====
+
+    @Test
+    @DisplayName("UNI-73 T13 dispute with a reason but no file: 400 STATEMENT_DISPUTE_EVIDENCE_REQUIRED, statement stays DRAFT (B12)")
+    void uni73_t13_disputeWithoutEvidenceRefused() throws Exception {
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
+                Map.of("comment", "Sản lượng không khớp"), transercoCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(ErrorCode.STATEMENT_DISPUTE_EVIDENCE_REQUIRED.getMessage()));
+
+        assertThat(statementStatus(transercoStatementId)).isEqualTo("DRAFT");
+    }
+
+    @Test
+    @DisplayName("UNI-73 T11 a DOCX evidence file is accepted: 201 (B11)")
+    void uni73_t11_docxAccepted() throws Exception {
+        uploadAccepted(new MockMultipartFile("file", "a.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T11 an XLSX evidence file is accepted: 201 (B11)")
+    void uni73_t11_xlsxAccepted() throws Exception {
+        uploadAccepted(new MockMultipartFile("file", "b.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T11 a CSV evidence file is accepted: 201 (B11)")
+    void uni73_t11_csvAccepted() throws Exception {
+        uploadAccepted(new MockMultipartFile("file", "c.csv", "text/csv", "a,b".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T1 DRAFT statements 5 days after the run was calculated are auto-confirmed by SYSTEM, run stays CALCULATED (B3, B4)")
+    void uni73_t1_overdueStatementsAreAutoConfirmed() {
+        int confirmed = runAutoConfirmAt(OVERDUE);
+
+        assertThat(confirmed).isEqualTo(2);
+        assertThat(statementStatus(transercoStatementId)).isEqualTo("AUTO_CONFIRMED");
+        assertThat(statementStatus(metroStatementId)).isEqualTo("AUTO_CONFIRMED");
+        assertThat(admin().queryForObject("select ConfirmedBy from tblOperatorStatement where OperatorStatementId = ?",
+                UUID.class, transercoStatementId)).isEqualTo(UUID.fromString("00000000-0000-7000-8000-000000000001"));
+        assertThat(admin().queryForObject("select Status from tblSettlementRun where SettlementRunId = ?", String.class, runId))
+                .isEqualTo("CALCULATED");
+    }
+
+    @Test
+    @DisplayName("UNI-73 T2 a statement 4 days 23 hours after the run was calculated is left alone (B4)")
+    void uni73_t2_notYetOverdueIsLeftAlone() {
+        assertThat(runAutoConfirmAt(Duration.ofDays(5).minusHours(1))).isZero();
+        assertThat(statementStatus(transercoStatementId)).isEqualTo("DRAFT");
+    }
+
+    @Test
+    @DisplayName("UNI-73 T3 a DISPUTED statement is never auto-confirmed (B4)")
+    void uni73_t3_disputedIsLeftAlone() throws Exception {
+        uploadProof(transercoStatementId, transercoCookie);
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
+                Map.of("comment", "Sai số liệu"), transercoCookie)).andExpect(status().isOk());
+        assertThat(runAutoConfirmAt(OVERDUE)).isEqualTo(1);
+        assertThat(statementStatus(transercoStatementId)).isEqualTo("DISPUTED");
+        assertThat(statementStatus(metroStatementId)).isEqualTo("AUTO_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("UNI-73 T4 after a recalculation the new statements get a new 5-day window (B5)")
+    void uni73_t4_recalculationStartsNewWindow() throws Exception {
+        // The first window closed 6 days ago; recalculating opens a new one (QT §13.2 c).
+        admin().update("update tblSettlementRun set CalculatedAt = CalculatedAt - interval '6 days' where SettlementRunId = ?", runId);
+        mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie)).andExpect(status().isOk());
+
+        assertThat(runAutoConfirmAt(Duration.ZERO)).isZero();
+        assertThat(admin().queryForObject("select count(*) from tblOperatorStatement where SettlementRunId = ? and RunVersion = 2 "
+                + "and Status = 'DRAFT'", Integer.class, runId)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("UNI-73 T7 an AUTO_CONFIRMED statement cannot be disputed: 409 STATEMENT_NOT_DRAFT (B7)")
+    void uni73_t7_autoConfirmedCannotBeDisputed() throws Exception {
+        uploadProof(transercoStatementId, transercoCookie);
+        runAutoConfirmAt(OVERDUE);
+
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
+                Map.of("comment", "Muộn rồi"), transercoCookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ErrorCode.STATEMENT_NOT_DRAFT.getMessage()));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T8 an AUTO_CONFIRMED statement cannot be confirmed again: 409 STATEMENT_NOT_DRAFT (B7)")
+    void uni73_t8_autoConfirmedCannotBeConfirmed() throws Exception {
+        runAutoConfirmAt(OVERDUE);
+
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/confirm", null, transercoCookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ErrorCode.STATEMENT_NOT_DRAFT.getMessage()));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T10 the statement shows its deadline (calculation time + 5 days) and the auto-confirmed flag (B9, B10)")
+    void uni73_t10_statementShowsDeadlineAndFlag() throws Exception {
+        runAutoConfirmAt(OVERDUE);
+
+        String body = mvc.perform(get(STATEMENTS + "/" + transercoStatementId, transercoCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.statement.autoConfirmed").value(true))
+                .andReturn().getResponse().getContentAsString();
+
+        String deadline = objectMapper.readTree(body).at("/data/statement/confirmDeadlineAt").asText();
+        assertThat(OffsetDateTime.parse(deadline).toInstant())
+                .isBetween(OCTOBER_31.plus(Duration.ofDays(5)), OCTOBER_31.plus(Duration.ofDays(5)).plus(Duration.ofHours(1)));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T23 comparing version 2 with version 1 lists every organization with the totals of both (B18)")
+    void uni73_t23_comparisonListsBothVersions() throws Exception {
+        mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie)).andExpect(status().isOk());
+
+        mvc.perform(get(RUNS + "/" + runId + "/comparisons", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fromVersion").value(1))
+                .andExpect(jsonPath("$.data.toVersion").value(2))
+                .andExpect(jsonPath("$.data.organizations.length()").value(2))
+                .andExpect(jsonPath("$.data.organizations[0].deltaVnd").value(0))
+                .andExpect(jsonPath("$.data.organizations[1].deltaVnd").value(0));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T24 a Metro accountant sees only Metro in the comparison (B18)")
+    void uni73_t24_comparisonIsScopedToOwnOrganization() throws Exception {
+        mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie)).andExpect(status().isOk());
+
+        mvc.perform(get(RUNS + "/" + runId + "/comparisons", metroCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.organizations.length()").value(1))
+                .andExpect(jsonPath("$.data.organizations[0].organizationCode").value("METRO"));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T25 a run with only version 1 has nothing to compare with: 404 SETTLEMENT_VERSION_NOT_FOUND (B18)")
+    void uni73_t25_noEarlierVersion() throws Exception {
+        mvc.perform(get(RUNS + "/" + runId + "/comparisons", makerCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(ErrorCode.SETTLEMENT_VERSION_NOT_FOUND.getMessage()));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T26 the Transerco accountant's task list has their own statement with a deadline, not Metro's (B19)")
+    void uni73_t26_accountantTasks() throws Exception {
+        mvc.perform(get("/api/v1/settlement-tasks", transercoCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].taskType").value("CONFIRM_STATEMENT"))
+                .andExpect(jsonPath("$.data[0].operatorStatementId").value(transercoStatementId.toString()))
+                .andExpect(jsonPath("$.data[0].confirmDeadlineAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("UNI-73 T27 the maker's task list asks to recalculate when a statement is disputed (B19)")
+    void uni73_t27_makerRecalculateTask() throws Exception {
+        uploadProof(transercoStatementId, transercoCookie);
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
+                Map.of("comment", "Sai số liệu"), transercoCookie)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/settlement-tasks", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].taskType").value("RECALCULATE"));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T28 the maker's task list asks to submit when every statement is confirmed or auto-confirmed (B19)")
+    void uni73_t28_makerSubmitTask() throws Exception {
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/confirm", null, transercoCookie)).andExpect(status().isOk());
+        runAutoConfirmAt(OVERDUE);
+
+        mvc.perform(get("/api/v1/settlement-tasks", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].taskType").value("SUBMIT"))
+                .andExpect(jsonPath("$.data[0].autoConfirmedStatementNos.length()").value(1));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T30 a user with nothing waiting gets an empty list, not null (B19)")
+    void uni73_t30_emptyTaskList() throws Exception {
+        mvc.perform(get("/api/v1/settlement-tasks", staffSession(FMC_004)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    // Uploads one file to the Transerco statement and expects it to be stored.
+    private void uploadAccepted(MockMultipartFile file) throws Exception {
+        mvc.perform(multipartRequest(STATEMENTS + "/" + transercoStatementId + "/evidence", file, transercoCookie))
+                .andExpect(status().isCreated());
+    }
+
+    // Uploads one PDF to a statement so the dispute has its evidence (UNI-73 B12).
+    private void uploadProof(UUID statementId, Cookie session) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "proof.pdf", "application/pdf",
+                "proof".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipartRequest(STATEMENTS + "/" + statementId + "/evidence", file, session))
+                .andExpect(status().isCreated());
+    }
+
+    // Runs the auto-confirm job as if it were `afterCalculation` after the run was calculated, then puts the clock back so the
+    // staff sessions stay valid (a session lasts 30 minutes by the same clock).
+    private int runAutoConfirmAt(Duration afterCalculation) {
+        clock.set(OCTOBER_31.plus(afterCalculation));
+        try {
+            return operatorStatementService.autoConfirmOverdueStatements();
+        } finally {
+            clock.set(OCTOBER_31);
+        }
+    }
+
+    private String statementStatus(UUID statementId) {
+        return admin().queryForObject("select Status from tblOperatorStatement where OperatorStatementId = ?", String.class, statementId);
     }
 
     private UUID openRun(Cookie session, String periodMonth) throws Exception {

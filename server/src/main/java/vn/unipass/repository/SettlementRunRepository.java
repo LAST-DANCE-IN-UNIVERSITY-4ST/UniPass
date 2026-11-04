@@ -2,6 +2,8 @@ package vn.unipass.repository;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -30,6 +32,9 @@ public interface SettlementRunRepository extends JpaRepository<SettlementRun, UU
 
     // Runs already numbered for this first day, of any type and status (UNI-66 Q7 (d)).
     long countByPeriodStart(LocalDate periodStart);
+
+    // Runs in any of the given statuses, latest period first: the base of the task list (UNI-73 B19).
+    List<SettlementRun> findByStatusInOrderByPeriodStartDesc(Collection<SettlementRunStatus> statuses);
 
     // Runs with the latest period first, for the maker's list (UNI-66 Q11 (a)).
     Page<SettlementRun> findAllByOrderByPeriodStartDescCreatedAtDesc(Pageable pageable);

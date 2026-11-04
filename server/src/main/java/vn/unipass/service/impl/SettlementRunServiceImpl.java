@@ -21,6 +21,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.domain.auth.RoleGrantValidity;
 import vn.unipass.domain.clearing.PassAllocationWindow;
 import vn.unipass.domain.clearing.SettlementCalculation;
@@ -41,7 +42,12 @@ import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementApproval;
 import vn.unipass.entity.SettlementLine;
+import vn.unipass.config.ClearingProperties;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
+import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.entity.SettlementRun;
+import vn.unipass.entity.StatementEvidence;
 import vn.unipass.entity.Staff;
 import vn.unipass.entity.UserRole;
 import vn.unipass.enums.ApprovalDecision;
@@ -61,14 +67,18 @@ import vn.unipass.repository.SettlementApprovalRepository;
 import vn.unipass.repository.SettlementLineRepository;
 import vn.unipass.repository.SettlementRunRepository;
 import vn.unipass.repository.StaffRepository;
+import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.repository.UserRoleRepository;
 import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.PassAllocation;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SettlementRunService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.SettlementApprovalCalculator;
 import vn.unipass.service.calculator.SettlementCalculator;
+import vn.unipass.service.calculator.SettlementVersionComparator;
+import vn.unipass.service.calculator.StatementDeadlineCalculator;
 import vn.unipass.service.calculator.SettlementNumbers;
 
 @Slf4j
@@ -95,6 +105,10 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     StaffRepository staffRepository;
     UserRoleRepository userRoleRepository;
     SettlementRunRejectHelper settlementRunRejectHelper;
+    StatementEvidenceRepository statementEvidenceRepository;
+    EvidenceStorage evidenceStorage;
+    EvidenceFileStore evidenceFileStore;
+    ClearingProperties clearingProperties;
     PassAllocation passAllocation;
     RideQuery rideQuery;
     CurrentUserService currentUserService;
@@ -318,8 +332,15 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
 
         return statements.stream()
-                .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId())))
+                .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
+                        deadlineOf(run, statement)))
                 .toList();
+    }
+
+    // The confirm deadline of a statement of the run's current version (QT §13.2; UNI-73 B10).
+    private OffsetDateTime deadlineOf(SettlementRun run, OperatorStatement statement) {
+        return StatementDeadlineCalculator.deadlineOfStatement(run.getCalculatedAt(), run.getRunVersion(),
+                statement.getRunVersion(), clearingProperties.autoConfirmDays());
     }
 
     // One DRAFT statement per party in the run's version, numbered <RunNo>-<code>-V<version> (UP-CLR-23, 25; 08 §4.10).
@@ -375,7 +396,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         return SettlementRunDetailResponse.builder()
                 .run(settlementRunMapper.toSummary(run))
                 .statements(statements.stream()
-                        .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId())))
+                        .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
+                                deadlineOf(run, statement)))
                         .toList())
                 .lines(lines.stream().map(settlementRunMapper::toLine).toList())
                 .build();
@@ -401,7 +423,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
 
         List<OperatorStatement> statements = operatorStatementRepository
                 .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
-        if (statements.isEmpty() || statements.stream().anyMatch(s -> s.getStatus() != OperatorStatementStatus.CONFIRMED)) {
+        if (statements.isEmpty() || statements.stream().anyMatch(s -> s.getStatus() != OperatorStatementStatus.CONFIRMED
+                && s.getStatus() != OperatorStatementStatus.AUTO_CONFIRMED)) {
             log.warn("[SettlementRunService.submitRun] Run {} has unconfirmed statements", run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_STATEMENTS_NOT_CONFIRMED);
         }
@@ -507,6 +530,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .comment(comment)
                 .build();
         settlementApprovalRepository.saveAndFlush(approval);
+        attachPendingEvidence(run, caller, approval);
 
         // 8. Check step completion & transitions (UP-CLR-27)
         List<SettlementApproval> versionApprovals = settlementApprovalRepository
@@ -522,7 +546,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
             List<OperatorStatement> statements = operatorStatementRepository
                     .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
             for (OperatorStatement st : statements) {
-                if (st.getStatus() == OperatorStatementStatus.CONFIRMED) {
+                if (st.getStatus() == OperatorStatementStatus.CONFIRMED || st.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED) {
                     st.setStatus(OperatorStatementStatus.FINAL);
                     st.setUpdatedBy(caller);
                 }
@@ -573,6 +597,15 @@ public class SettlementRunServiceImpl implements SettlementRunService {
             throw new AppException(ErrorCode.SETTLEMENT_INPUT_DATA_CHANGED);
         }
 
+        // 4b. A rejection needs at least one file (QT §7 bước 6, 7; UNI-73 B14)
+        List<StatementEvidence> pendingFiles = statementEvidenceRepository
+                .findBySettlementRunIdAndRunVersionAndUploadedByAndSettlementApprovalIdIsNullOrderByStatementEvidenceIdAsc(
+                        run.getSettlementRunId(), run.getRunVersion(), caller);
+        if (pendingFiles.isEmpty()) {
+            log.warn("[SettlementRunService.rejectRun] Rejection of run {} without evidence", run.getRunNo());
+            throw new AppException(ErrorCode.APPROVAL_REJECT_EVIDENCE_REQUIRED);
+        }
+
         // 5. Duplicate approver check
         if (settlementApprovalRepository.existsBySettlementRunIdAndRunVersionAndDecidedBy(
                 run.getSettlementRunId(), run.getRunVersion(), caller)) {
@@ -619,6 +652,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .comment(reason)
                 .build();
         settlementApprovalRepository.saveAndFlush(approval);
+        attachEvidence(pendingFiles, approval);
 
         run.setStatus(SettlementRunStatus.REJECTED);
         run.setNotes(reason);
@@ -641,8 +675,171 @@ public class SettlementRunServiceImpl implements SettlementRunService {
 
         List<SettlementApproval> approvals = settlementApprovalRepository
                 .findBySettlementRunIdOrderByRunVersionDescStepNoAscDecidedAtAsc(run.getSettlementRunId());
-        return approvals.stream()
-                .map(settlementRunMapper::toApproval)
+        Map<Long, List<StatementEvidenceResponse>> filesByApproval = approvals.isEmpty() ? Map.of()
+                : statementEvidenceRepository.findBySettlementApprovalIdInOrderByStatementEvidenceIdAsc(
+                                approvals.stream().map(SettlementApproval::getSettlementApprovalId).toList()).stream()
+                        .collect(Collectors.groupingBy(StatementEvidence::getSettlementApprovalId,
+                                Collectors.mapping(settlementRunMapper::toEvidence, Collectors.toList())));
+        return approvals.stream().map(approval -> {
+            SettlementApprovalResponse response = settlementRunMapper.toApproval(approval);
+            response.setEvidenceFiles(filesByApproval.getOrDefault(approval.getSettlementApprovalId(), List.of()));
+            return response;
+        }).toList();
+    }
+
+    // Links the files the approver uploaded before deciding to the decision row (UNI-73 Q4; V21 trigger: set once).
+    private void attachPendingEvidence(SettlementRun run, UUID caller, SettlementApproval approval) {
+        attachEvidence(statementEvidenceRepository
+                .findBySettlementRunIdAndRunVersionAndUploadedByAndSettlementApprovalIdIsNullOrderByStatementEvidenceIdAsc(
+                        run.getSettlementRunId(), run.getRunVersion(), caller), approval);
+    }
+
+    // Sets the decision on each waiting file once; the V21 trigger refuses a second link (UNI-73 B16).
+    private void attachEvidence(List<StatementEvidence> files, SettlementApproval approval) {
+        if (files.isEmpty()) {
+            return;
+        }
+        files.forEach(file -> file.setSettlementApprovalId(approval.getSettlementApprovalId()));
+        statementEvidenceRepository.saveAllAndFlush(files);
+    }
+
+    // Stores a file the approver attaches to the coming decision. Allowed while the run awaits approval, not for the maker
+    // (UP-CLR-07, UP-CLR-29; QT §7 bước 6, 7; UNI-73 B14, B15).
+    @Override
+    @Transactional
+    public StatementEvidenceResponse uploadDecisionEvidence(UUID settlementRunId, MultipartFile file) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.uploadDecisionEvidence] User {} uploads a file for run {}", caller, settlementRunId);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        if (run.getCalculatedBy().equals(caller)) {
+            log.warn("[SettlementRunService.uploadDecisionEvidence] Maker {} cannot attach decision files", caller);
+            throw new AppException(ErrorCode.MAKER_CANNOT_APPROVE);
+        }
+        if (run.getStatus() != SettlementRunStatus.PENDING_APPROVAL && run.getStatus() != SettlementRunStatus.LEVEL_1_APPROVED) {
+            log.warn("[SettlementRunService.uploadDecisionEvidence] Run {} is {}", run.getRunNo(), run.getStatus());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_AWAITING_APPROVAL);
+        }
+        long waiting = statementEvidenceRepository.countBySettlementRunIdAndRunVersionAndUploadedByAndSettlementApprovalIdIsNull(
+                run.getSettlementRunId(), run.getRunVersion(), caller);
+        EvidenceFileStore.StoredFile stored = evidenceFileStore.validateAndStore(file, waiting,
+                "evidence/runs/" + run.getSettlementRunId() + "/");
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        StatementEvidence evidence = statementEvidenceRepository.saveAndFlush(StatementEvidence.builder()
+                .settlementRunId(run.getSettlementRunId())
+                .runVersion(run.getRunVersion())
+                .fileName(stored.fileName())
+                .contentType(stored.contentType())
+                .sizeBytes(stored.sizeBytes())
+                .storageKey(stored.storageKey())
+                .sha256(stored.sha256())
+                .uploadedBy(caller)
+                .uploadedAt(now)
+                .createdAt(now)
+                .build());
+        log.info("[SettlementRunService.uploadDecisionEvidence] Stored evidence {} for run {}", evidence.getStatementEvidenceId(), run.getRunNo());
+        systemLogService.log(SERVICE, "uploadDecisionEvidence", "INFO",
+                "Decision file " + evidence.getFileName() + " attached to run " + run.getRunNo());
+        return settlementRunMapper.toEvidence(evidence);
+    }
+
+    // Deletes a file that still waits for its decision, only by the person who uploaded it (UP-CLR-29; UNI-73 B16).
+    @Override
+    @Transactional
+    public void deleteDecisionEvidence(UUID settlementRunId, Long evidenceId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.deleteDecisionEvidence] User {} deletes file {} of run {}", caller, evidenceId, settlementRunId);
+        StatementEvidence evidence = statementEvidenceRepository
+                .findBySettlementRunIdAndStatementEvidenceId(settlementRunId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        if (!evidence.getUploadedBy().equals(caller)) {
+            throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+        }
+        if (evidence.getSettlementApprovalId() != null) {
+            log.warn("[SettlementRunService.deleteDecisionEvidence] File {} already belongs to a decision", evidenceId);
+            throw new AppException(ErrorCode.EVIDENCE_LOCKED_AFTER_DISPUTE);
+        }
+        statementEvidenceRepository.delete(evidence);
+        statementEvidenceRepository.flush();
+        evidenceStorage.delete(evidence.getStorageKey());
+        systemLogService.log(SERVICE, "deleteDecisionEvidence", "INFO", "Decision file " + evidence.getFileName() + " deleted");
+    }
+
+    // Streams a file of a decision. A file that still waits for its decision is visible to its uploader only (UNI-73 B16).
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadedEvidence downloadDecisionEvidence(UUID settlementRunId, Long evidenceId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.downloadDecisionEvidence] User {} downloads file {} of run {}", caller, evidenceId, settlementRunId);
+        StatementEvidence evidence = statementEvidenceRepository
+                .findBySettlementRunIdAndStatementEvidenceId(settlementRunId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        if (evidence.getSettlementApprovalId() == null && !evidence.getUploadedBy().equals(caller)) {
+            throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+        }
+        return new DownloadedEvidence(evidenceStorage.loadAsResource(evidence.getStorageKey()), evidence.getFileName(),
+                evidence.getContentType(), evidence.getSizeBytes());
+    }
+
+    // Compares two versions of a run: later minus earlier, by organization, route and revenue class. By default the current
+    // version against the one before. An operator's accountant sees only their own organization (QT §13.1 mục 5; UNI-73 B18).
+    @Override
+    @Transactional(readOnly = true)
+    public SettlementRunComparisonResponse compareVersions(UUID settlementRunId, Short fromVersion, Short toVersion) {
+        log.info("[SettlementRunService.compareVersions] Comparing versions {} and {} of run {}", fromVersion, toVersion, settlementRunId);
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        short to = toVersion != null ? toVersion : run.getRunVersion();
+        short from = fromVersion != null ? fromVersion : (short) (to - 1);
+        if (from < 1 || to > run.getRunVersion() || from > to) {
+            log.warn("[SettlementRunService.compareVersions] Versions {} and {} do not exist in run {}", from, to, run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_VERSION_NOT_FOUND);
+        }
+
+        Integer callerOrg = currentUserService.currentOrganizationId();
+        boolean isOperator = false;
+        if (callerOrg != null) {
+            Organization org = organizationRepository.findById(callerOrg).orElse(null);
+            isOperator = org != null && Boolean.TRUE.equals(org.getIsSettlementParty());
+        }
+        Integer onlyOrganization = isOperator ? callerOrg : null;
+
+        List<SettlementVersionComparator.OrganizationDelta> deltas = SettlementVersionComparator.compare(
+                versionLines(run.getSettlementRunId(), from, onlyOrganization),
+                versionLines(run.getSettlementRunId(), to, onlyOrganization));
+        Map<Integer, Organization> organizations = organizationRepository
+                .findAllById(deltas.stream().map(SettlementVersionComparator.OrganizationDelta::organizationId).toList()).stream()
+                .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
+
+        return SettlementRunComparisonResponse.builder()
+                .settlementRunId(run.getSettlementRunId())
+                .runNo(run.getRunNo())
+                .fromVersion(from)
+                .toVersion(to)
+                .organizations(deltas.stream().map(delta -> SettlementRunComparisonResponse.OrganizationChange.builder()
+                        .organizationId(delta.organizationId())
+                        .organizationCode(organizations.get(delta.organizationId()).getOrganizationCode())
+                        .fromTotalVnd(delta.fromTotalVnd())
+                        .toTotalVnd(delta.toTotalVnd())
+                        .deltaVnd(delta.deltaVnd())
+                        .lines(delta.lines().stream().map(line -> SettlementRunComparisonResponse.LineChange.builder()
+                                .routeId(line.routeId())
+                                .revenueClass(line.revenueClass())
+                                .fromAmountVnd(line.fromAmountVnd())
+                                .toAmountVnd(line.toAmountVnd())
+                                .deltaVnd(line.deltaVnd())
+                                .build()).toList())
+                        .build()).toList())
+                .build();
+    }
+
+    // The lines of one version reduced for the comparison, optionally of one organization only.
+    private List<SettlementVersionComparator.VersionLine> versionLines(UUID settlementRunId, short version, Integer onlyOrganization) {
+        return settlementLineRepository.findBySettlementRunIdAndRunVersionOrderBySettlementLineId(settlementRunId, version).stream()
+                .filter(line -> onlyOrganization == null || line.getOrganizationId().equals(onlyOrganization))
+                .map(line -> new SettlementVersionComparator.VersionLine(line.getOrganizationId(), line.getRouteId(),
+                        line.getRevenueClass(), line.getAmountVnd()))
                 .toList();
     }
 

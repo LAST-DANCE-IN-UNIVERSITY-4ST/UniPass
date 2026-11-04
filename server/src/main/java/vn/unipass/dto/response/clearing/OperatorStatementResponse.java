@@ -1,6 +1,7 @@
 package vn.unipass.dto.response.clearing;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -52,8 +53,16 @@ public class OperatorStatementResponse {
     UUID confirmedBy;
 
     @Schema(description = "Timestamp when confirmed or disputed.")
-    java.time.OffsetDateTime confirmedAt;
+    OffsetDateTime confirmedAt;
 
     @Schema(description = "Comment or dispute reason from the operator.", example = "Số lượt không khớp hệ thống nội bộ")
     String confirmComment;
+
+    @Schema(description = "When the operator must answer by: the run's calculation time plus the configured days. Empty for a "
+            + "statement of an earlier run version. The client counts down to it while the status is DRAFT.")
+    OffsetDateTime confirmDeadlineAt;
+
+    @Schema(description = "True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the "
+            + "system confirmed it.", example = "false")
+    boolean autoConfirmed;
 }

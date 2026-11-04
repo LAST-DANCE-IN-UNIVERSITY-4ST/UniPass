@@ -17,8 +17,12 @@ public class StatementEvidenceResponse {
     @Schema(description = "Evidence ID.", example = "1")
     Long statementEvidenceId;
 
-    @Schema(description = "Operator Statement ID.")
+    @Schema(description = "Operator Statement ID. Empty for an approver's file.")
     UUID operatorStatementId;
+    @Schema(description = "Settlement run ID. Set for an approver's file, empty for a statement file.")
+    UUID settlementRunId;
+    @Schema(description = "The approval or rejection this file belongs to. Empty while the file waits for the decision.")
+    Long settlementApprovalId;
 
     @Schema(description = "Run version when this evidence was attached.", example = "1")
     Short runVersion;

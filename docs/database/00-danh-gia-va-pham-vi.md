@@ -28,7 +28,7 @@ Bộ ~91 bảng **đúng để bảo vệ đồ án trên giấy**. Hạn nộp 
 - Tiền mặt: cự ly đến cuối tuyến, làm tròn lên nghìn. Nhân viên bấm “Vé lượt”, in vé, không tap-out.
 - Vé thời gian: tap-in chỉ kiểm tra hạn; tap-out để thống kê và chia DTi, không trừ ví.
 - DTi, doanh thu vé miễn phí, ΔG — domain `04` và `08`.
-- Duyệt bù trừ hai cấp: Trung tâm QL&ĐH và Sở Xây dựng. Kỳ có trợ giá thì Sở Tài chính cùng duyệt cấp 2 (Q93, 30/10/2026).
+- Duyệt bù trừ hai cấp: Trung tâm QL&ĐH và Sở Giao thông Vận tải. Kỳ có trợ giá thì Sở Tài chính cùng duyệt cấp 2 (Q93, 30/10/2026).
 - AI không ghi số tiền.
 
 ## 3. Phạm vi code đến 20/11

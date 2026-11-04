@@ -43,10 +43,49 @@ class EvidenceValidatorTest {
     }
 
     @Test
-    @DisplayName("U4 validateContentType rejects docx (srs-08 UP-CLR-29)")
-    void u4_rejectsDocx() {
-        assertThatThrownBy(() -> EvidenceValidator.validateContentType(
+    @DisplayName("U5 validateContentType accepts docx (QT §13.1 mục 4)")
+    void u5_acceptsDocx() {
+        assertThatCode(() -> EvidenceValidator.validateContentType(
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "evidence.docx"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("U5 validateContentType accepts xlsx (QT §13.1 mục 4)")
+    void u5_acceptsXlsx() {
+        assertThatCode(() -> EvidenceValidator.validateContentType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "evidence.xlsx"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("U5 validateContentType accepts csv as text/csv (QT §13.1 mục 4)")
+    void u5_acceptsCsvTextCsv() {
+        assertThatCode(() -> EvidenceValidator.validateContentType("text/csv", "evidence.csv"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("U5 validateContentType accepts csv as application/vnd.ms-excel (browsers send it for csv)")
+    void u5_acceptsCsvMsExcel() {
+        assertThatCode(() -> EvidenceValidator.validateContentType("application/vnd.ms-excel", "evidence.csv"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("U6 validateContentType rejects a macro workbook (.xlsm)")
+    void u6_rejectsXlsm() {
+        assertThatThrownBy(() -> EvidenceValidator.validateContentType(
+                "application/vnd.ms-excel.sheet.macroEnabled.12", "evidence.xlsm"))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.EVIDENCE_FILE_TYPE_UNSUPPORTED);
+    }
+
+    @Test
+    @DisplayName("U6 validateContentType rejects a content type that does not match the extension")
+    void u6_rejectsMismatchedType() {
+        assertThatThrownBy(() -> EvidenceValidator.validateContentType("application/pdf", "evidence.xlsx"))
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.EVIDENCE_FILE_TYPE_UNSUPPORTED);

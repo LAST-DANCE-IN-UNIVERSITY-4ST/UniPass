@@ -65,7 +65,7 @@ export function Footer() {
         <div>
           <ColumnTitle>{t("footer.contact.title", { fallback: "Thông tin liên hệ" })}</ColumnTitle>
           <ul className="list-none m-0 p-0 space-y-2 text-text-inverse/85 leading-relaxed">
-            <li>{t("footer.contact.department", { fallback: "Sở Xây dựng Hà Nội" })}</li>
+            <li>{t("footer.contact.department", { fallback: "Sở Giao thông Vận tải Hà Nội" })}</li>
             <li>{t("footer.contact.center", { fallback: "Trung tâm Quản lý và Điều hành giao thông Thành phố" })}</li>
             <li className="flex items-center gap-2">
               <PhoneOutlined aria-hidden />
@@ -126,7 +126,7 @@ export function Footer() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 text-center text-xs text-text-inverse/80">
           <p className="m-0 font-medium">
             {t("footer.copyright", {
-              fallback: "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
+              fallback: "© 2026 - Sở Giao thông Vận tải Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
             })}
           </p>
           <p className="mt-0.5 mb-0">{t("footer.version", { fallback: "Phiên bản 1.0.0" })}</p>

@@ -86,7 +86,7 @@
       "noAccount": "Hành khách chưa có tài khoản?",
       "registerNow": "Đăng ký tài khoản hành khách",
       "seedAccountsTitle": "Tài khoản nhân viên thử nghiệm (mật khẩu trong .env)",
-      "footer": "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông Thành phố",
+      "footer": "© 2026 - Sở Giao thông Vận tải Hà Nội • Trung tâm Quản lý và Điều hành giao thông Thành phố",
       "version": "Phiên bản 1.0.0"
     },
     "email": {
@@ -253,7 +253,7 @@
       "revenue": {
         "title": "Chia doanh thu giữa các tuyến",
         "items": {
-          "split": "Tiền vé đa phương thức được chia cho các tuyến hành khách đã đi, theo số lần lên xe và cự ly đi trên từng tuyến. Kết quả chia qua hai cấp duyệt: Trung tâm Quản lý và Điều hành giao thông, sau đó Sở Xây dựng."
+          "split": "Tiền vé đa phương thức được chia cho các tuyến hành khách đã đi, theo số lần lên xe và cự ly đi trên từng tuyến. Kết quả chia qua hai cấp duyệt: Trung tâm Quản lý và Điều hành giao thông, sau đó Sở Giao thông Vận tải."
         },
         "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.4; QĐ 3680/QĐ-UBND, Điều 15 và Điều 19.1; quy trình duyệt của UniPass."
       },
@@ -316,7 +316,7 @@
           "qd3680": "QĐ 3680/QĐ-UBND ngày 16/07/2024 về hệ thống thu soát vé tự động (AFC) liên thông.",
           "notice": "Thông báo của Trung tâm Quản lý và Điều hành giao thông ngày 28/08/2026 về triển khai vé điện tử liên thông đa phương thức từ 01/09/2026."
         },
-        "source": "Cổng thông tin UBND Thành phố Hà Nội; trang Sở Xây dựng Hà Nội."
+        "source": "Cổng thông tin UBND Thành phố Hà Nội; trang Sở Giao thông Vận tải Hà Nội."
       },
       "account": {
         "title": "Quy định tài khoản UniPass",
@@ -356,7 +356,7 @@
     "tagline": "Hệ thống vé liên thông xe buýt – metro Hà Nội",
     "contact": {
       "title": "Thông tin liên hệ",
-      "department": "Sở Xây dựng Hà Nội",
+      "department": "Sở Giao thông Vận tải Hà Nội",
       "center": "Trung tâm Quản lý và Điều hành giao thông Thành phố",
       "phoneLabel": "Số điện thoại:",
       "emailLabel": "Email:"
@@ -366,7 +366,7 @@
       "policy": "Chính sách và quy định",
       "login": "Đăng nhập",
       "register": "Đăng ký tài khoản hành khách",
-      "department": "Sở Xây dựng Hà Nội",
+      "department": "Sở Giao thông Vận tải Hà Nội",
       "eticket": "Đăng ký thẻ vé điện tử"
     },
     "legal": {
@@ -377,7 +377,7 @@
       "qd5290": "QĐ 5290/QĐ-UBND – Giá vé xe buýt, miễn giảm",
       "qd3680": "QĐ 3680/QĐ-UBND – Hệ thống thu soát vé tự động"
     },
-    "copyright": "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
+    "copyright": "© 2026 - Sở Giao thông Vận tải Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
     "version": "Phiên bản 1.0.0",
     "backToTop": "Lên đầu trang"
   }

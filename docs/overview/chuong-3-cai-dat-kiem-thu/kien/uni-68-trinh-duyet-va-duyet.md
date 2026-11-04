@@ -48,7 +48,7 @@ Toàn bộ các API đều trả về cấu trúc chuẩn `ApiResponse<T>`, yêu
    - `policiesForStep`: Lọc chính sách của từng cấp duyệt (1 hoặc 2).
    - `requiredStepForStatus`: Ánh xạ `PENDING_APPROVAL -> 1`, `LEVEL_1_APPROVED -> 2`.
    - `matchPolicy`: Khớp vai trò đang hiệu lực và loại tổ chức của người gọi với chính sách của cấp duyệt hiện tại.
-   - `isStepFullyApproved`: Kiểm tra toàn bộ chính sách của cấp đã được phê duyệt. Đảm bảo kỳ có trợ giá bắt buộc phải có cả Sở Xây dựng và Sở Tài chính cùng duyệt.
+   - `isStepFullyApproved`: Kiểm tra toàn bộ chính sách của cấp đã được phê duyệt. Đảm bảo kỳ có trợ giá bắt buộc phải có cả Sở Giao thông Vận tải và Sở Tài chính cùng duyệt.
 
 3. **Helper giao dịch độc lập `SettlementRunRejectHelper`**:
    - Được chú thích `@Transactional(propagation = Propagation.REQUIRES_NEW)`.
@@ -65,7 +65,7 @@ Toàn bộ các API đều trả về cấu trúc chuẩn `ApiResponse<T>`, yêu
 ### 3.3.1. Môi trường thử nghiệm
 - **Hệ điều hành:** Windows 11.
 - **Cơ sở dữ liệu:** PostgreSQL 16 chạy trong Docker Compose, Flyway migration V01–V20.
-- **Tài khoản kiểm thử:** Sử dụng 17 tài khoản nhân viên được seed tự động từ `StaffSeeder` theo srs-01 §3.3 (`FMC-003`, `FMC-004`, `SXD-002`, `STC-003`, `STC-002`, `TRANSERCO-002`, `METRO-002`).
+- **Tài khoản kiểm thử:** Sử dụng 17 tài khoản nhân viên được seed tự động từ `StaffSeeder` theo srs-01 §3.3 (`FMC-003`, `FMC-004`, `SGTVT-002`, `STC-003`, `STC-002`, `TRANSERCO-002`, `METRO-002`).
 
 ### 3.3.2. Bảng ca kiểm thử kịch bản chức năng (`SettlementApprovalScenarioTest.java`)
 
@@ -79,7 +79,7 @@ Toàn bộ các API đều trả về cấu trúc chuẩn `ApiResponse<T>`, yêu
 | 6 | T6 | Chặn trình duyệt khi hash đầu vào bị lệch | Dữ liệu vé phân bổ bị sửa đổi trước khi trình | HTTP 409 Conflict (`SETTLEMENT_INPUT_DATA_CHANGED`), kỳ ở lại `CALCULATED` | HTTP 409 Conflict, kỳ ở lại CALCULATED | PASS |
 | 7 | T7 | Người lập kỳ tự bấm duyệt | Người tạo kỳ (`FMC-003`) gọi POST approve | HTTP 422 Unprocessable Entity (`MAKER_CANNOT_APPROVE`) | HTTP 422 Unprocessable Entity | PASS |
 | 8 | T8 | Chặn người không có quyền duyệt | Cán bộ `FINANCE_VIEWER` gọi POST approve | HTTP 403 Forbidden (`UNAUTHORIZED`) | HTTP 403 Forbidden | PASS |
-| 9 | T9 | Chặn cán bộ SXD duyệt cấp 1 | Cán bộ SXD gọi duyệt khi kỳ đang `PENDING_APPROVAL` | HTTP 403 Forbidden (`APPROVAL_POLICY_NOT_MATCHED`) | HTTP 403 Forbidden | PASS |
+| 9 | T9 | Chặn cán bộ SGTVT duyệt cấp 1 | Cán bộ SGTVT gọi duyệt khi kỳ đang `PENDING_APPROVAL` | HTTP 403 Forbidden (`APPROVAL_POLICY_NOT_MATCHED`) | HTTP 403 Forbidden | PASS |
 | 10 | T10 | Cán bộ FMC duyệt cấp 1 thành công | Cán bộ FMC (`CLEARING_APPROVER`) gọi duyệt cấp 1 | HTTP 200 OK, ghi nhận bản ghi duyệt, kỳ chuyển `LEVEL_1_APPROVED` | HTTP 200 OK, LEVEL_1_APPROVED | PASS |
 | 11 | T11 | Chặn người duyệt cấp 1 duyệt lại lần nữa | Cán bộ FMC gọi duyệt tiếp sau khi đã duyệt | HTTP 409 Conflict (`APPROVER_ALREADY_DECIDED`) | HTTP 409 Conflict | PASS |
 | 12 | T12 | Chặn cán bộ FMC duyệt cấp 2 | Cán bộ FMC gọi duyệt khi kỳ đang `LEVEL_1_APPROVED` | HTTP 403 Forbidden (`APPROVAL_POLICY_NOT_MATCHED`) | HTTP 403 Forbidden | PASS |
@@ -87,7 +87,7 @@ Toàn bộ các API đều trả về cấu trúc chuẩn `ApiResponse<T>`, yêu
 | 14 | T14 | Cán bộ FMC từ chối cấp 1 thành công | Cán bộ FMC gọi reject kèm lý do hợp lệ | HTTP 200 OK, kỳ chuyển `REJECTED`, `Notes` lưu lý do từ chối | HTTP 200 OK, REJECTED, Notes cập nhật | PASS |
 | 15 | T15 | Người tạo kỳ tính lại kỳ sau khi bị từ chối | Người tạo kỳ gọi POST recalculations trên kỳ REJECTED | HTTP 200 OK, `RunVersion` = 2, kỳ chuyển `CALCULATED`, sao kê v2 ở `DRAFT` | HTTP 200 OK, v2 CALCULATED | PASS |
 | 16 | T16 | Tự động REJECTED khi hash lệch lúc chờ duyệt | Dữ liệu đầu vào bị đổi khi đang PENDING_APPROVAL, cán bộ bấm duyệt | HTTP 409 Conflict (`SETTLEMENT_INPUT_DATA_CHANGED`), kỳ tự động sang `REJECTED`, `Notes = "dữ liệu đầu vào đã đổi"` | HTTP 409 Conflict, tự động REJECTED, Notes lưu đúng | PASS |
-| 17 | T17 | Phê duyệt hoàn tất kỳ không trợ giá | FMC duyệt cấp 1 (`LEVEL_1_APPROVED`), sau đó SXD duyệt cấp 2 | HTTP 200 OK, kỳ chuyển `APPROVED`, 100% sao kê chuyển sang `FINAL` | HTTP 200 OK, APPROVED, sao kê FINAL | PASS |
+| 17 | T17 | Phê duyệt hoàn tất kỳ không trợ giá | FMC duyệt cấp 1 (`LEVEL_1_APPROVED`), sau đó SGTVT duyệt cấp 2 | HTTP 200 OK, kỳ chuyển `APPROVED`, 100% sao kê chuyển sang `FINAL` | HTTP 200 OK, APPROVED, sao kê FINAL | PASS |
 | 18 | T18 | Chặn duyệt tiếp kỳ đã APPROVED | Cán bộ gọi approve khi kỳ đã ở `APPROVED` | HTTP 409 Conflict (`SETTLEMENT_RUN_NOT_AWAITING_APPROVAL`) | HTTP 409 Conflict | PASS |
 | 19 | T19 | Chặn cùng 1 người duyệt cả cấp 1 và cấp 2 | Cùng một cá nhân duyệt cấp 1 rồi duyệt tiếp cấp 2 | HTTP 409 Conflict (`APPROVER_ALREADY_DECIDED`) | HTTP 409 Conflict | PASS |
 | 20 | T20 | Tra cứu lịch sử phê duyệt của kỳ | Cán bộ điều hành (maker) hoặc cán bộ duyệt gọi GET approvals | HTTP 200 OK, trả về danh sách lịch sử phê duyệt chi tiết | HTTP 200 OK, đủ bản ghi lịch sử | PASS |
@@ -99,14 +99,14 @@ Toàn bộ các API đều trả về cấu trúc chuẩn `ApiResponse<T>`, yêu
 |---|---|---|---|---|---|---|
 | 1 | U1 | Lọc chính sách áp dụng khi không trợ giá | 3 policies, `totalSubsidyVnd = 0` | Chỉ trả về 2 chính sách `ALWAYS` (không có STC) | Kích thước 2, không có STC | PASS |
 | 2 | U2 | Lọc chính sách áp dụng khi có trợ giá | 3 policies, `totalSubsidyVnd = 100.000` | Trả về đủ cả 3 chính sách (có STC) | Kích thước 3, có STC | PASS |
-| 3 | U3 | **Kỳ có trợ giá mà chỉ SXD duyệt thì chưa APPROVED** | Có trợ giá, cấp 2 chỉ có SXD duyệt | `isStepFullyApproved(2)` trả về `false` | Bằng `false` | PASS |
-| 4 | U4 | Kỳ có trợ giá, cả SXD và STC đều duyệt (SXD trước, STC sau) | Có trợ giá, đủ 2 quyết định duyệt | `isStepFullyApproved(2)` trả về `true` | Bằng `true` | PASS |
-| 5 | U5 | Kỳ có trợ giá, cả STC và SXD đều duyệt (STC trước, SXD sau) | Có trợ giá, đủ 2 quyết định duyệt (đảo thứ tự) | `isStepFullyApproved(2)` trả về `true` | Bằng `true` | PASS |
-| 6 | U6 | Kỳ không có trợ giá, SXD duyệt cấp 2 | Không trợ giá, chỉ cần SXD duyệt | `isStepFullyApproved(2)` trả về `true` | Bằng `true` | PASS |
+| 3 | U3 | **Kỳ có trợ giá mà chỉ SGTVT duyệt thì chưa APPROVED** | Có trợ giá, cấp 2 chỉ có SGTVT duyệt | `isStepFullyApproved(2)` trả về `false` | Bằng `false` | PASS |
+| 4 | U4 | Kỳ có trợ giá, cả SGTVT và STC đều duyệt (SGTVT trước, STC sau) | Có trợ giá, đủ 2 quyết định duyệt | `isStepFullyApproved(2)` trả về `true` | Bằng `true` | PASS |
+| 5 | U5 | Kỳ có trợ giá, cả STC và SGTVT đều duyệt (STC trước, SGTVT sau) | Có trợ giá, đủ 2 quyết định duyệt (đảo thứ tự) | `isStepFullyApproved(2)` trả về `true` | Bằng `true` | PASS |
+| 6 | U6 | Kỳ không có trợ giá, SGTVT duyệt cấp 2 | Không trợ giá, chỉ cần SGTVT duyệt | `isStepFullyApproved(2)` trả về `true` | Bằng `true` | PASS |
 | 7 | U7 | Kiểm tra cấp 1 khi FMC đã duyệt | Cấp 1, có bản ghi FMC APPROVED | `isStepFullyApproved(1)` trả về `true` | Bằng `true` | PASS |
 | 8 | U8 | Kiểm tra cấp 1 khi chưa ai duyệt | Cấp 1, danh sách approvals rỗng | `isStepFullyApproved(1)` trả về `false` | Bằng `false` | PASS |
 | 9 | U9 | Khớp chính sách cấp 1 cho cán bộ FMC | Vai trò `CLEARING_APPROVER`, tổ chức `CLEARING_CENTER` | Khớp đúng chính sách `AP_FMC_STEP1` | Khớp policy Step 1 | PASS |
-| 10 | U10 | Chặn cán bộ SXD khớp chính sách cấp 1 | Vai trò `REGULATOR_APPROVER`, tổ chức `REGULATOR` | Trả về `Optional.empty()` | Rỗng | PASS |
+| 10 | U10 | Chặn cán bộ SGTVT khớp chính sách cấp 1 | Vai trò `REGULATOR_APPROVER`, tổ chức `REGULATOR` | Trả về `Optional.empty()` | Rỗng | PASS |
 | 11 | U11 | Chặn STC duyệt cấp 2 khi kỳ không có trợ giá | Vai trò `FINANCE_APPROVER` trên kỳ không trợ giá | Trả về `Optional.empty()` | Rỗng | PASS |
 | 12 | U12 | Khớp chính sách STC duyệt cấp 2 khi kỳ có trợ giá | Vai trò `FINANCE_APPROVER` trên kỳ có trợ giá | Khớp đúng chính sách `AP_STC_STEP2_SUBSIDY` | Khớp policy STC | PASS |
 | 13 | U13 | Chặn khi vai trò đúng nhưng loại tổ chức sai | Vai trò `CLEARING_APPROVER`, tổ chức `REGULATOR` | Trả về `Optional.empty()` | Rỗng | PASS |
@@ -120,7 +120,7 @@ Toàn bộ các API đều trả về cấu trúc chuẩn `ApiResponse<T>`, yêu
 - **Tổng số ca kiểm thử:** 38 ca (21 kịch bản tích hợp + 17 kiểm thử đơn vị).
 - **Tỷ lệ thành công:** 38/38 (100%).
 - **Thời gian chạy:** 1 phút 32 giây.
-- **Tuân thủ quy tắc locked business rules:** Đảm bảo toàn diện các yêu cầu bắt buộc: người lập không tự duyệt, không trùng người duyệt, kỳ có trợ giá chỉ Sở Xây dựng duyệt thì chưa `APPROVED`, lệch hash tự động chuyển `REJECTED` bền vững, khi `APPROVED` toàn bộ sao kê chuyển sang `FINAL`.
+- **Tuân thủ quy tắc locked business rules:** Đảm bảo toàn diện các yêu cầu bắt buộc: người lập không tự duyệt, không trùng người duyệt, kỳ có trợ giá chỉ Sở Giao thông Vận tải duyệt thì chưa `APPROVED`, lệch hash tự động chuyển `REJECTED` bền vững, khi `APPROVED` toàn bộ sao kê chuyển sang `FINAL`.
 
 ## 3.4. Bảng đối chiếu đặc tả và kiểm thử
 

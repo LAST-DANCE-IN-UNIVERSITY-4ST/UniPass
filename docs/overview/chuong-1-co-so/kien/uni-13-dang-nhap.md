@@ -19,7 +19,7 @@ Quyết định 3680/QĐ-UBND ngày 16/07/2024 của UBND Hà Nội về hệ th
 - khóa tài khoản khi đăng nhập sai nhiều lần (Điều 12.8.đ);
 - giới hạn số kết nối đồng thời (Điều 12.8.e).
 
-Trung tâm Quản lý và Điều hành giao thông thành phố tổ chức thanh toán bù trừ với các đơn vị vận hành (Điều 19.1). Vì vậy nhân viên của năm tổ chức cùng dùng hệ thống: Trung tâm, Sở Xây dựng, Sở Tài chính, Transerco, Hanoi Metro.
+Trung tâm Quản lý và Điều hành giao thông thành phố tổ chức thanh toán bù trừ với các đơn vị vận hành (Điều 19.1). Vì vậy nhân viên của năm tổ chức cùng dùng hệ thống: Trung tâm, Sở Giao thông Vận tải, Sở Tài chính, Transerco, Hanoi Metro.
 
 ### 1.1.2. Tham khảo quốc tế
 

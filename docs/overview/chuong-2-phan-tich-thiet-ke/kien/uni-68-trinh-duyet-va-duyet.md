@@ -12,8 +12,8 @@ Nguồn tham chiếu: `.vibe/UNI-68/SPECS.md`, `.vibe/UNI-68/PLAN.md`, `docs/dat
 |---|---|---|
 | Trình duyệt kỳ quyết toán | Người tạo kỳ (`CLEARING_OPERATOR`, maker) | UP-CLR-07, UP-CLR-26: Kỳ phải ở `CALCULATED`, mọi sao kê phiên bản hiện tại phải ở `CONFIRMED`, mã băm `InputDataHash` phải khớp; chuyển kỳ sang `PENDING_APPROVAL`. |
 | Phê duyệt Cấp 1 | Cán bộ Trung tâm ĐHBTT (`CLEARING_APPROVER`) | UP-CLR-06, UP-CLR-15, UP-CLR-27: Kiểm tra khác người tạo kỳ; khớp vai trò và tổ chức FMC; kiểm tra hash; ghi nhận bản ghi duyệt, chuyển kỳ sang `LEVEL_1_APPROVED`. |
-| Phê duyệt Cấp 2 (Cơ quan quản lý) | Cán bộ Sở Xây dựng (`REGULATOR_APPROVER`) | UP-CLR-06, UP-CLR-27, UP-CLR-28: Kỳ đang `LEVEL_1_APPROVED`; khớp chính sách cấp 2. Nếu kỳ không có trợ giá, chuyển sang `APPROVED`, chốt toàn bộ sao kê sang `FINAL`. |
-| Phê duyệt Cấp 2 (Cơ quan tài chính) | Cán bộ Sở Tài chính (`FINANCE_APPROVER`) | UP-CLR-06, UP-CLR-27, UP-CLR-28: Áp dụng khi kỳ có trợ giá (`TotalSubsidyVnd > 0`). Yêu cầu cả Sở Xây dựng và Sở Tài chính cùng duyệt cấp 2 thì kỳ mới chuyển sang `APPROVED`. |
+| Phê duyệt Cấp 2 (Cơ quan quản lý) | Cán bộ Sở Giao thông Vận tải (`REGULATOR_APPROVER`) | UP-CLR-06, UP-CLR-27, UP-CLR-28: Kỳ đang `LEVEL_1_APPROVED`; khớp chính sách cấp 2. Nếu kỳ không có trợ giá, chuyển sang `APPROVED`, chốt toàn bộ sao kê sang `FINAL`. |
+| Phê duyệt Cấp 2 (Cơ quan tài chính) | Cán bộ Sở Tài chính (`FINANCE_APPROVER`) | UP-CLR-06, UP-CLR-27, UP-CLR-28: Áp dụng khi kỳ có trợ giá (`TotalSubsidyVnd > 0`). Yêu cầu cả Sở Giao thông Vận tải và Sở Tài chính cùng duyệt cấp 2 thì kỳ mới chuyển sang `APPROVED`. |
 | Từ chối phê duyệt kỳ | Cán bộ phê duyệt Cấp 1 hoặc Cấp 2 | UP-CLR-22, UP-CLR-26: Bắt buộc cung cấp lý do từ chối (tối đa 500 ký tự); chuyển kỳ sang `REJECTED`, cập nhật `Notes`; cho phép maker tính lại kỳ. |
 | Tra cứu lịch sử phê duyệt | Cán bộ điều hành (`SETTLEMENT:RUN`), Cán bộ duyệt (`SETTLEMENT:APPROVE`) | UP-CLR-26: Trả về danh sách chi tiết các lượt phê duyệt/từ chối theo từng cấp và phiên bản; từ chối kế toán nhà vận hành (`403 UNAUTHORIZED`). |
 
@@ -31,8 +31,8 @@ Nguồn tham chiếu: `.vibe/UNI-68/SPECS.md`, `.vibe/UNI-68/PLAN.md`, `docs/dat
 | Tự động từ chối khi lệch hash lúc chờ duyệt: Nếu dữ liệu đầu vào bị đổi khi đang `PENDING_APPROVAL` hoặc `LEVEL_1_APPROVED`, hệ thống tự động cập nhật `Status = REJECTED`, `Notes = "dữ liệu đầu vào đã đổi"` trong giao dịch độc lập, và trả về HTTP 409 `SETTLEMENT_INPUT_DATA_CHANGED` | UP-CLR-26, Q1 |
 | Mọi người duyệt trong cùng một `RunVersion` phải là các cá nhân khác nhau (`APPROVER_ALREADY_DECIDED` - 409) | UP-CLR-15, B14 |
 | Người duyệt phải khớp đúng vai trò và loại tổ chức theo `tblApprovalPolicy` của cấp hiện tại. Không khớp trả về HTTP 403 `APPROVAL_POLICY_NOT_MATCHED` | UP-CLR-28, UP-IAM-10, B13 |
-| Kỳ không có trợ giá (`TotalSubsidyVnd = 0`): Chỉ cần Sở Xây dựng duyệt cấp 2 là hoàn tất phê duyệt (`APPROVED`) | UP-CLR-06, B9 |
-| Kỳ có trợ giá (`TotalSubsidyVnd > 0`): Bắt buộc cả Sở Xây dựng và Sở Tài chính cùng duyệt cấp 2 (không phụ thuộc thứ tự ai duyệt trước). Nếu chỉ có Sở Xây dựng duyệt thì chưa chuyển sang `APPROVED` | UP-CLR-06, UP-CLR-28, Q93, B8 |
+| Kỳ không có trợ giá (`TotalSubsidyVnd = 0`): Chỉ cần Sở Giao thông Vận tải duyệt cấp 2 là hoàn tất phê duyệt (`APPROVED`) | UP-CLR-06, B9 |
+| Kỳ có trợ giá (`TotalSubsidyVnd > 0`): Bắt buộc cả Sở Giao thông Vận tải và Sở Tài chính cùng duyệt cấp 2 (không phụ thuộc thứ tự ai duyệt trước). Nếu chỉ có Sở Giao thông Vận tải duyệt thì chưa chuyển sang `APPROVED` | UP-CLR-06, UP-CLR-28, Q93, B8 |
 | Khi kỳ chuyển sang `APPROVED`, toàn bộ sao kê của phiên bản hiện tại chuyển sang trạng thái `FINAL` | UP-CLR-16, B19 |
 | Từ chối phê duyệt bắt buộc phải có lý do (tối đa 500 ký tự, không rỗng). Nếu thiếu trả về HTTP 400 `APPROVAL_REJECT_REASON_REQUIRED` | UP-CLR-22, B20 |
 
@@ -48,7 +48,7 @@ stateDiagram-v2
     PENDING_APPROVAL --> LEVEL_1_APPROVED : Cấp 1 FMC duyệt
     PENDING_APPROVAL --> REJECTED : Cấp 1 từ chối / Tự động REJECTED khi lệch hash
     
-    LEVEL_1_APPROVED --> APPROVED : Cấp 2 SXD (+ STC nếu có trợ giá) duyệt đủ (sao kê chuyển FINAL)
+    LEVEL_1_APPROVED --> APPROVED : Cấp 2 SGTVT (+ STC nếu có trợ giá) duyệt đủ (sao kê chuyển FINAL)
     LEVEL_1_APPROVED --> REJECTED : Cấp 2 từ chối / Tự động REJECTED khi lệch hash
     
     REJECTED --> CALCULATED : Người tạo kỳ tính lại (RunVersion tăng 1, sao kê v2 DRAFT)
@@ -167,7 +167,7 @@ sequenceDiagram
         S->>Calc: isStepFullyApproved(stepNo, applicablePolicies, approvals)
         alt Cấp 1 đủ điều kiện
             S->>DB: run.setStatus(LEVEL_1_APPROVED)
-        else Cấp 2 đủ điều kiện (SXD + STC nếu có trợ giá)
+        else Cấp 2 đủ điều kiện (SGTVT + STC nếu có trợ giá)
             S->>DB: run.setStatus(APPROVED)
             S->>DB: Cập nhật mọi sao kê CONFIRMED sang FINAL
         end
@@ -186,7 +186,7 @@ Lớp logic thuần túy không phụ thuộc framework, cung cấp 5 phương t
 2. `policiesForStep(List<ApprovalPolicy>, short stepNo)`: Lọc chính sách theo cấp duyệt tương ứng (cấp 1 hoặc cấp 2).
 3. `requiredStepForStatus(SettlementRunStatus)`: Ánh xạ trạng thái kỳ sang cấp duyệt: `PENDING_APPROVAL -> 1`, `LEVEL_1_APPROVED -> 2`. Ném ngoại lệ 409 nếu ở trạng thái khác.
 4. `matchPolicy(List<ApprovalPolicy>, Set<String> roles, String orgType)`: Tìm kiếm chính sách khớp với vai trò và loại tổ chức của người gọi trong cấp duyệt hiện tại.
-5. `isStepFullyApproved(short stepNo, List<ApprovalPolicy>, List<SettlementApproval>)`: Kiểm tra toàn bộ các chính sách bắt buộc của cấp `stepNo` đã có quyết định `APPROVED` trong phiên bản hiện tại hay chưa. Đảm bảo nếu kỳ có trợ giá mà chỉ có Sở Xây dựng duyệt thì trả về `false`.
+5. `isStepFullyApproved(short stepNo, List<ApprovalPolicy>, List<SettlementApproval>)`: Kiểm tra toàn bộ các chính sách bắt buộc của cấp `stepNo` đã có quyết định `APPROVED` trong phiên bản hiện tại hay chưa. Đảm bảo nếu kỳ có trợ giá mà chỉ có Sở Giao thông Vận tải duyệt thì trả về `false`.
 
 ### 2.5.2. Helper xử lý giao dịch độc lập `SettlementRunRejectHelper`
 

@@ -2,6 +2,7 @@ package vn.unipass.dto.response.clearing;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -48,5 +49,7 @@ public class SettlementApprovalResponse {
 
     @Schema(description = "Creation timestamp.")
     OffsetDateTime createdAt;
+    @Schema(description = "Files the approver attached to this decision. Required for a rejection, optional for an approval.")
+    List<StatementEvidenceResponse> evidenceFiles;
 }
 

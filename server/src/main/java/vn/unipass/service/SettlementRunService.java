@@ -2,6 +2,10 @@ package vn.unipass.service;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
+import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.request.clearing.ApproveSettlementRunRequest;
 import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
 import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
@@ -41,6 +45,18 @@ public interface SettlementRunService {
     /** Rejects a run awaiting approval (moves run to REJECTED, reason mandatory). Source: UP-CLR-22. */
     SettlementRunDetailResponse rejectRun(UUID settlementRunId, RejectSettlementRunRequest request);
 
-    /** Lists approval history records for a run. Source: UNI-68. */
+    /** Lists approval history records for a run, with the files attached to each decision. Source: UNI-68; UNI-73 B14–B16. */
     List<SettlementApprovalResponse> listApprovals(UUID settlementRunId);
+
+    /** Stores a file the approver attaches to the coming decision; it waits until approve or reject. Source: QT §7 bước 6, 7; UNI-73 Q4. */
+    StatementEvidenceResponse uploadDecisionEvidence(UUID settlementRunId, MultipartFile file);
+
+    /** Deletes the caller's own file that is still waiting for a decision. Source: UP-CLR-29; UNI-73 B16. */
+    void deleteDecisionEvidence(UUID settlementRunId, Long evidenceId);
+
+    /** Streams a file of a decision (or the caller's own waiting file). Source: UP-CLR-29; UNI-73 B16. */
+    DownloadedEvidence downloadDecisionEvidence(UUID settlementRunId, Long evidenceId);
+
+    /** Compares two versions of a run, by organization, route and revenue class. Source: QT §13.1 mục 5; UNI-73 B18. */
+    SettlementRunComparisonResponse compareVersions(UUID settlementRunId, Short fromVersion, Short toVersion);
 }

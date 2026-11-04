@@ -1,8 +1,8 @@
 package vn.unipass.service.impl;
 
-import java.io.IOException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -12,8 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
-import vn.unipass.config.EvidenceProperties;
+import vn.unipass.config.ClearingProperties;
 import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
@@ -25,6 +26,7 @@ import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementRun;
 import vn.unipass.entity.StatementEvidence;
+import vn.unipass.entity.UserAccount;
 import vn.unipass.enums.OperatorStatementStatus;
 import vn.unipass.enums.SettlementRunStatus;
 import vn.unipass.exception.AppException;
@@ -39,7 +41,7 @@ import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.OperatorStatementService;
 import vn.unipass.service.SystemLogService;
-import vn.unipass.service.calculator.EvidenceValidator;
+import vn.unipass.service.calculator.StatementDeadlineCalculator;
 
 @Slf4j
 @Service
@@ -56,9 +58,12 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
-    EvidenceProperties evidenceProperties;
+    ClearingProperties clearingProperties;
+    TransactionTemplate transactionTemplate;
+    EvidenceFileStore evidenceFileStore;
     Clock clock;
 
+    // Reads a statement with its route breakdown, evidence files and confirm deadline (srs-08 UP-CLR-19, 29, 30).
     @Override
     @Transactional(readOnly = true)
     public StatementDetailResponse getStatement(UUID operatorStatementId) {
@@ -67,7 +72,11 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         checkOrganizationReadAccess(statement);
 
         Organization organization = organizationRepository.findById(statement.getOrganizationId()).orElse(null);
-        OperatorStatementResponse statementResponse = settlementRunMapper.toStatement(statement, organization);
+        SettlementRun run = settlementRunRepository.findById(statement.getSettlementRunId())
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        OffsetDateTime deadline = StatementDeadlineCalculator.deadlineOfStatement(run.getCalculatedAt(), run.getRunVersion(),
+                statement.getRunVersion(), clearingProperties.autoConfirmDays());
+        OperatorStatementResponse statementResponse = settlementRunMapper.toStatement(statement, organization, deadline);
 
         List<StatementRouteItemResponse> routeItems = passAllocationJdbcRepository
                 .findRouteBreakdownForRunAndOrganization(statement.getSettlementRunId(), statement.getOrganizationId());
@@ -119,6 +128,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         return getStatement(operatorStatementId);
     }
 
+    // The operator disputes a DRAFT statement with a reason and at least one uploaded file (srs-08 UP-CLR-13, 33; QT §7 bước 3).
     @Override
     @Transactional
     public StatementDetailResponse disputeStatement(UUID operatorStatementId, DisputeStatementRequest request) {
@@ -144,6 +154,11 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                     statement.getStatementNo(), statement.getStatus());
             throw new AppException(ErrorCode.STATEMENT_NOT_DRAFT);
         }
+        // A dispute needs at least one file besides the reason (QT §7 bước 3; UNI-73 B12).
+        if (statementEvidenceRepository.countByOperatorStatementId(operatorStatementId) < 1) {
+            log.warn("[OperatorStatementService.disputeStatement] Statement {} disputed without evidence", statement.getStatementNo());
+            throw new AppException(ErrorCode.STATEMENT_DISPUTE_EVIDENCE_REQUIRED);
+        }
 
         statement.setStatus(OperatorStatementStatus.DISPUTED);
         statement.setConfirmedBy(caller);
@@ -159,6 +174,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         return getStatement(operatorStatementId);
     }
 
+    // Attaches one file to a DRAFT statement of the caller's organization (srs-08 UP-CLR-29, 33).
     @Override
     @Transactional
     public StatementEvidenceResponse uploadEvidence(UUID operatorStatementId, MultipartFile file) {
@@ -173,43 +189,19 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
             throw new AppException(ErrorCode.STATEMENT_NOT_DRAFT);
         }
 
-        if (file == null || file.isEmpty()) {
-            throw new AppException(ErrorCode.EVIDENCE_FILE_EMPTY);
-        }
-
-        EvidenceValidator.validateContentType(file.getContentType(), file.getOriginalFilename());
-        EvidenceValidator.validateSize(file.getSize(), evidenceProperties.maxFileSizeBytes());
         long currentCount = statementEvidenceRepository.countByOperatorStatementId(operatorStatementId);
-        EvidenceValidator.validateCount(currentCount, evidenceProperties.maxFilesPerStatement());
-
-        byte[] bytes;
-        try {
-            bytes = file.getBytes();
-        } catch (IOException e) {
-            log.error("[OperatorStatementService.uploadEvidence] Error reading file bytes", e);
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
-        }
-        String sha256 = EvidenceValidator.sha256(bytes);
-
-        String ext = getFileExtension(file.getOriginalFilename());
-        String storageKey = "evidence/" + operatorStatementId + "/" + UUID.randomUUID() + ext;
-
-        try {
-            evidenceStorage.store(storageKey, file.getInputStream(), file.getSize(), file.getContentType());
-        } catch (IOException e) {
-            log.error("[OperatorStatementService.uploadEvidence] Error storing file", e);
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
-        }
+        EvidenceFileStore.StoredFile stored = evidenceFileStore.validateAndStore(file, currentCount,
+                "evidence/" + operatorStatementId + "/");
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         StatementEvidence evidence = StatementEvidence.builder()
                 .operatorStatementId(operatorStatementId)
                 .runVersion(statement.getRunVersion())
-                .fileName(sanitizeFilename(file.getOriginalFilename()))
-                .contentType(file.getContentType())
-                .sizeBytes(file.getSize())
-                .storageKey(storageKey)
-                .sha256(sha256)
+                .fileName(stored.fileName())
+                .contentType(stored.contentType())
+                .sizeBytes(stored.sizeBytes())
+                .storageKey(stored.storageKey())
+                .sha256(stored.sha256())
                 .uploadedBy(caller)
                 .uploadedAt(now)
                 .createdAt(now)
@@ -265,6 +257,58 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                 "Deleted evidence " + evidence.getFileName() + " from statement " + statement.getStatementNo());
     }
 
+    // The system confirms the statements left unanswered past the window: DRAFT, current version of a CALCULATED run
+    // (QT §7 bước 3, §13.2; UNI-73 B3, B4, B9). The confirming account is SYSTEM (Q2 (b) A). Each statement is confirmed in
+    // its own transaction, so an operator who answers at the same moment (optimistic lock) only skips that one.
+    @Override
+    public int autoConfirmOverdueStatements() {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        int days = clearingProperties.autoConfirmDays();
+        OffsetDateTime cutoff = now.minusDays(days);
+        log.info("[OperatorStatementService.autoConfirmOverdueStatements] Looking for DRAFT statements calculated before {}", cutoff);
+
+        List<UUID> overdueIds = transactionTemplate.execute(status -> operatorStatementRepository.findOverdue(
+                        SettlementRunStatus.CALCULATED, OperatorStatementStatus.DRAFT, cutoff).stream()
+                .map(OperatorStatement::getOperatorStatementId).toList());
+        List<String> confirmedNumbers = new ArrayList<>();
+        if (overdueIds != null) {
+            for (UUID id : overdueIds) {
+                try {
+                    String number = transactionTemplate.execute(status -> autoConfirmOne(id, now, days));
+                    if (number != null) {
+                        confirmedNumbers.add(number);
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("[OperatorStatementService.autoConfirmOverdueStatements] Statement {} skipped, the next scan retries: {}",
+                            id, e.getMessage());
+                }
+            }
+        }
+        if (!confirmedNumbers.isEmpty()) {
+            String numbers = String.join(", ", confirmedNumbers);
+            log.info("[OperatorStatementService.autoConfirmOverdueStatements] Auto-confirmed {}", numbers);
+            systemLogService.log("OperatorStatementService", "autoConfirmOverdueStatements", "INFO",
+                    "Statements auto-confirmed after " + days + " days: " + numbers);
+        }
+        return confirmedNumbers.size();
+    }
+
+    // Confirms one statement by SYSTEM if it is still DRAFT; returns its number, or null when the operator already answered.
+    private String autoConfirmOne(UUID operatorStatementId, OffsetDateTime now, int days) {
+        OperatorStatement statement = operatorStatementRepository.findById(operatorStatementId).orElse(null);
+        if (statement == null || statement.getStatus() != OperatorStatementStatus.DRAFT) {
+            return null;
+        }
+        UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
+        statement.setStatus(OperatorStatementStatus.AUTO_CONFIRMED);
+        statement.setConfirmedBy(system);
+        statement.setConfirmedAt(now);
+        statement.setConfirmComment("Hệ thống tự xác nhận do quá hạn xác nhận " + days + " ngày");
+        statement.setUpdatedBy(system);
+        operatorStatementRepository.saveAndFlush(statement);
+        return statement.getStatementNo();
+    }
+
     private OperatorStatement findStatement(UUID operatorStatementId) {
         return operatorStatementRepository.findById(operatorStatementId)
                 .orElseThrow(() -> new AppException(ErrorCode.STATEMENT_NOT_FOUND));
@@ -296,6 +340,8 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         return StatementEvidenceResponse.builder()
                 .statementEvidenceId(evidence.getStatementEvidenceId())
                 .operatorStatementId(evidence.getOperatorStatementId())
+                .settlementRunId(evidence.getSettlementRunId())
+                .settlementApprovalId(evidence.getSettlementApprovalId())
                 .runVersion(evidence.getRunVersion())
                 .fileName(evidence.getFileName())
                 .contentType(evidence.getContentType())
@@ -304,19 +350,5 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                 .uploadedBy(evidence.getUploadedBy())
                 .uploadedAt(evidence.getUploadedAt())
                 .build();
-    }
-
-    private String getFileExtension(String fileName) {
-        if (fileName == null || !fileName.contains(".")) {
-            return "";
-        }
-        return fileName.substring(fileName.lastIndexOf("."));
-    }
-
-    private String sanitizeFilename(String fileName) {
-        if (fileName == null) {
-            return "evidence";
-        }
-        return fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
     }
 }

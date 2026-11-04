@@ -153,7 +153,7 @@ Theo câu trả lời ngày 17/10/2026 (Q27) và 22/10/2026 (Q36, Q37). Vai trò
 | | | Người duyệt bước 1 (người khác người lập, UP-IAM-08) | `CLEARING_APPROVER` |
 | | | Chăm sóc khách hàng (Q30, Q36) | `SUPPORT_AGENT` |
 | | | Kiểm toán (Q30, Q36) | `AUDITOR` |
-| Sở Xây dựng (trước đây Sở Giao thông vận tải trong QĐ 3680) | `REGULATOR` | Quản trị tổ chức | `ORG_ADMIN` |
+| Sở Giao thông Vận tải (trước đây Sở Giao thông vận tải trong QĐ 3680) | `REGULATOR` | Quản trị tổ chức | `ORG_ADMIN` |
 | | | Người duyệt bước 2 | `REGULATOR_APPROVER` |
 | Sở Tài chính | `FINANCE_AUTHORITY` | Quản trị tổ chức | `ORG_ADMIN` |
 | | | Cán bộ xem trợ giá | `FINANCE_VIEWER` |
@@ -273,7 +273,7 @@ Không có câu hỏi Q1–Q10 nào thuộc riêng phần đăng nhập. Thiếu
 
 | Mã | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q12 | Seed có mấy tổ chức | UP-IAM-10 cần ít nhất một `CLEARING_CENTER` và một `REGULATOR` | 17/10/2026: năm tổ chức ở §3.3: Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính, Transerco, Metro |
+| Q12 | Seed có mấy tổ chức | UP-IAM-10 cần ít nhất một `CLEARING_CENTER` và một `REGULATOR` | 17/10/2026: năm tổ chức ở §3.3: Trung tâm QL&ĐH, Sở Giao thông Vận tải, Sở Tài chính, Transerco, Metro |
 | Q27 | Tài khoản nhân viên tạo thế nào | UP-IAM-17, 19 | 17/10/2026: seed sẵn lúc triển khai, không cho tự đăng ký công khai. **Sửa 22/10/2026 (Q37):** thêm đường admin đã đăng nhập tạo tài khoản. Vẫn không có đăng ký công khai |
 | Q28 | Mật khẩu ban đầu của tài khoản seed lấy ở đâu | UP-IAM-17 | 17/10/2026: đọc từ `.env` lúc seed |
 | Q29 | Hành khách có tự đăng ký tài khoản app không | UP-IAM-18 | 17/10/2026: có, hành khách tự đăng ký. **Sửa 22/10/2026:** đăng ký bằng email thay số điện thoại. "Số điện thoại được dùng ở bước cập nhật minh chứng". Lệch luồng app chính thức ở [can-cu-qd-3316.md](../../database/can-cu-qd-3316.md) §5.3 (nhập số điện thoại) có chủ ý |
@@ -304,7 +304,7 @@ Không có câu hỏi Q1–Q10 nào thuộc riêng phần đăng nhập. Thiếu
 | Q55 | Phiên lưu bằng bảng `tblUserSession` thay `tblRefreshToken` (A), hay JWT kèm cột `SessionVersion` (B) | UP-IAM-14, 23, 24, 25 | 22/10/2026: "Duyệt A" |
 | Q56 | Ánh xạ vai trò sang loại tổ chức (§3.3): tạo bảng `tblRoleOrganizationType`, hay hằng số trong service và để bảng trên giấy (như `tblRoleConflict`) | UP-IAM-20 | 22/10/2026: "theo đề xuất của bạn không thêm bảng" (hằng số trong service) |
 | Q60 | Phiên: dùng thư viện Spring Session JDBC hay bảng `tblUserSession` tự viết? Thư viện có sẵn hết hạn khi không thao tác, giới hạn phiên đồng thời, tìm và xóa phiên theo người dùng. Không có sẵn giới hạn tối đa 8 giờ. Lưu mã phiên nguyên văn, không lưu lý do thu hồi, cần 2 bảng | UP-IAM-14, 23, 24, 25 | 23/10/2026: "Dùng thư viện". Chấp nhận lưu mã phiên nguyên văn và ghi lý do thu hồi vào `tblSystemLog`. P0 thành 42 bảng |
-| Q58 | Seed năm tổ chức ở §3.3 cần `OrganizationCode` (NN, UX) và `OrganizationName`, docs chưa ghi giá trị. `IsSettlementParty = true` chỉ cho Transerco và Metro (02 §4.1). Bảng `tblOrganization` thuộc domain 02: task nào seed, task đăng nhập hay task mạng lưới? | §3.3, UP-IAM-17 | 23/10/2026 (UNI-13 Q58, Q59b): UNI-13 seed. Mã `FMC`, `SXD`, `STC`, `TRANSERCO`, `METRO`. Tên chính thức: "Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội", "Sở Xây dựng thành phố Hà Nội", "Sở Tài chính thành phố Hà Nội", "Tổng Công ty Vận tải Hà Nội (Transerco)", "Công ty TNHH MTV Đường sắt Hà Nội (Hanoi Metro)". `IsActive = true` |
+| Q58 | Seed năm tổ chức ở §3.3 cần `OrganizationCode` (NN, UX) và `OrganizationName`, docs chưa ghi giá trị. `IsSettlementParty = true` chỉ cho Transerco và Metro (02 §4.1). Bảng `tblOrganization` thuộc domain 02: task nào seed, task đăng nhập hay task mạng lưới? | §3.3, UP-IAM-17 | 23/10/2026 (UNI-13 Q58, Q59b): UNI-13 seed. Mã `FMC`, `SXD`, `STC`, `TRANSERCO`, `METRO`. Tên chính thức: "Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội", "Sở Giao thông Vận tải thành phố Hà Nội", "Sở Tài chính thành phố Hà Nội", "Tổng Công ty Vận tải Hà Nội (Transerco)", "Công ty TNHH MTV Đường sắt Hà Nội (Hanoi Metro)". `IsActive = true` | **Đổi 04/11/2026 (UNI-73, Q102 của srs-08): mã `SXD` thành `SGTVT`, mã nhân viên `SGTVT-00n`, email `sgtvt.*`.**
 | Q59 | Seed tài khoản nhân viên cần `tblStaff.StaffCode` (NN, UX) và `FullName` (NN), docs chưa ghi giá trị. Ghi cố định trong seed hay đọc từ `.env` như email và mật khẩu (Q51)? | §3.3, UP-IAM-17 | 23/10/2026 (UNI-13 Q59b): ghi cố định trong seed. `StaffCode` = `<OrganizationCode>-<số thứ tự 3 chữ số>` theo thứ tự dòng ở §3.3 (`FMC-001` đến `FMC-006`, `SXD-001`, `SXD-002`, `STC-001`, `STC-002`, `TRANSERCO-001` đến `003`, `METRO-001` đến `003`). `JobTitle` = cột "Tài khoản seed". `FullName` = chức danh kèm tên ngắn tổ chức (vd "Kế toán Transerco"), không bịa tên người |
 | Q44 | Họ tên nhập lúc đăng ký nhưng `tblPassenger` tạo sau OTP. Giữ họ tên ở đâu: (a) client gửi lại kèm request xác minh OTP; (b) thêm cột `DisplayName` trên `tblUserAccount` | UP-IAM-18 | 22/10/2026: "Đăng kí nhập luôn họ tên, email, password để phục vụ cho việc này". Hỏi lại chỗ giữ họ tên: "Màn hình gửi lại" (a) |
 | Q46 | `ORG_ADMIN` có được cấp `ORG_ADMIN` cho người khác trong tổ chức mình không | UP-IAM-19, 20 | 22/10/2026: "duyệt" (không, chỉ `SYS_ADMIN`) |

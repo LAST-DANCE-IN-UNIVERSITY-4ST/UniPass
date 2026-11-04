@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Map;
@@ -20,12 +21,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import vn.unipass.auth.AuthScenarioSupport;
 import vn.unipass.database.ClearingDemoSeeder;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.SystemLogService;
 
 /**
@@ -44,7 +50,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
 
     private static final String TRANSERCO_ACCOUNTANT = "transerco.operator-accountant";
     private static final String METRO_ACCOUNTANT = "metro.operator-accountant";
-    private static final String SXD_APPROVER = "sxd.regulator-approver";
+    private static final String SGTVT_APPROVER = "sgtvt.regulator-approver";
     private static final String STC_APPROVER = "stc.finance-approver";
     private static final String STC_VIEWER = "stc.finance-viewer";
 
@@ -54,6 +60,12 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         @Primary
         FakeRideQuery fakeRideQuery() {
             return new FakeRideQuery();
+        }
+
+        @Bean
+        @Primary
+        EvidenceStorage fakeEvidenceStorage() {
+            return new OperatorStatementScenarioTest.InMemoryEvidenceStorage();
         }
     }
 
@@ -68,7 +80,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
 
     private Cookie makerCookie;
     private Cookie fmcApproverCookie;
-    private Cookie sxdApproverCookie;
+    private Cookie sgtvtApproverCookie;
     private Cookie stcApproverCookie;
     private Cookie stcViewerCookie;
     private Cookie transercoCookie;
@@ -86,7 +98,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
 
         makerCookie = staffSession(FMC_003);
         fmcApproverCookie = staffSession(FMC_004);
-        sxdApproverCookie = staffSession(SXD_APPROVER);
+        sgtvtApproverCookie = staffSession(SGTVT_APPROVER);
         stcApproverCookie = staffSession(STC_APPROVER);
         stcViewerCookie = staffSession(STC_VIEWER);
         transercoCookie = staffSession(TRANSERCO_ACCOUNTANT);
@@ -143,6 +155,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         UUID transercoStatementId = statementId(runId, "TRANSERCO", 1);
         UUID metroStatementId = statementId(runId, "METRO", 1);
 
+        uploadStatementProof(transercoStatementId, transercoCookie);
         mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
                 Map.of("comment", "Sai lệch số liệu"), transercoCookie)).andExpect(status().isOk());
         mvc.perform(post(STATEMENTS + "/" + metroStatementId + "/confirm", null, metroCookie))
@@ -225,13 +238,13 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T9 SXD approver calls step 1 when PENDING_APPROVAL: 403 Forbidden APPROVAL_POLICY_NOT_MATCHED (B13)")
-    void t9_sxdApproverCallsStep1_policyNotMatched() throws Exception {
+    @DisplayName("T9 SGTVT approver calls step 1 when PENDING_APPROVAL: 403 Forbidden APPROVAL_POLICY_NOT_MATCHED (B13)")
+    void t9_sgtvtApproverCallsStep1_policyNotMatched() throws Exception {
         UUID runId = createAndCalculateRun();
         confirmAllStatements(runId);
         mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
 
-        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "SXD duyệt bước 1"), sxdApproverCookie))
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "SGTVT duyệt bước 1"), sgtvtApproverCookie))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(ErrorCode.APPROVAL_POLICY_NOT_MATCHED.getMessage()));
     }
@@ -308,6 +321,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         confirmAllStatements(runId);
         mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
 
+        uploadDecisionProof(runId, fmcApproverCookie);
         mvc.perform(post(RUNS + "/" + runId + "/reject",
                 Map.of("comment", "Cần rà soát lại số liệu Transerco"), fmcApproverCookie))
                 .andExpect(status().isOk())
@@ -331,6 +345,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         UUID runId = createAndCalculateRun();
         confirmAllStatements(runId);
         mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
+        uploadDecisionProof(runId, fmcApproverCookie);
         mvc.perform(post(RUNS + "/" + runId + "/reject",
                 Map.of("comment", "Lý do từ chối"), fmcApproverCookie)).andExpect(status().isOk());
 
@@ -373,7 +388,7 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T17 Run without subsidy: FMC approves step 1 then SXD approves step 2 -> 200 OK, APPROVED, statements FINAL (B18, B19)")
+    @DisplayName("T17 Run without subsidy: FMC approves step 1 then SGTVT approves step 2 -> 200 OK, APPROVED, statements FINAL (B18, B19)")
     void t17_runWithoutSubsidy_bothStepsApproved_becomesFinal() throws Exception {
         UUID runId = createAndCalculateRun();
         confirmAllStatements(runId);
@@ -384,8 +399,8 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.run.status").value("LEVEL_1_APPROVED"));
 
-        // Step 2: SXD approves
-        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "SXD bước 2 duyệt"), sxdApproverCookie))
+        // Step 2: SGTVT approves
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "SGTVT bước 2 duyệt"), sgtvtApproverCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.run.status").value("APPROVED"));
 
@@ -407,9 +422,9 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         confirmAllStatements(runId);
         mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
         mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "FMC duyệt"), fmcApproverCookie)).andExpect(status().isOk());
-        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "SXD duyệt"), sxdApproverCookie)).andExpect(status().isOk());
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "SGTVT duyệt"), sgtvtApproverCookie)).andExpect(status().isOk());
 
-        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Duyệt tiếp"), sxdApproverCookie))
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Duyệt tiếp"), sgtvtApproverCookie))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(ErrorCode.SETTLEMENT_RUN_NOT_AWAITING_APPROVAL.getMessage()));
     }
@@ -470,6 +485,210 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
         mvc.perform(get(RUNS + "/" + runId + "/approvals", transercoCookie))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()));
+    }
+
+
+    // ===== UNI-73: AUTO_CONFIRMED STATEMENTS AND APPROVER FILES =====
+
+    @Test
+    @DisplayName("UNI-73 T5 submit with one CONFIRMED and one AUTO_CONFIRMED statement: 200 OK, PENDING_APPROVAL (B6)")
+    void uni73_t5_submitAcceptsAutoConfirmed() throws Exception {
+        UUID runId = createAndCalculateRun();
+        mvc.perform(post(STATEMENTS + "/" + statementId(runId, "TRANSERCO", 1) + "/confirm", null, transercoCookie))
+                .andExpect(status().isOk());
+        autoConfirm(statementId(runId, "METRO", 1));
+
+        mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.run.status").value("PENDING_APPROVAL"));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T9 when both levels approve, CONFIRMED and AUTO_CONFIRMED statements both become FINAL (B8)")
+    void uni73_t9_autoConfirmedBecomesFinal() throws Exception {
+        UUID runId = createAndCalculateRun();
+        mvc.perform(post(STATEMENTS + "/" + statementId(runId, "TRANSERCO", 1) + "/confirm", null, transercoCookie))
+                .andExpect(status().isOk());
+        autoConfirm(statementId(runId, "METRO", 1));
+        mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
+
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Cấp 1"), fmcApproverCookie)).andExpect(status().isOk());
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Cấp 2"), sgtvtApproverCookie)).andExpect(status().isOk());
+
+        assertThat(admin().queryForObject("select count(*) from tblOperatorStatement where SettlementRunId = ? "
+                + "and RunVersion = 1 and Status = 'FINAL'", Integer.class, runId)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("UNI-73 T16 reject with a reason but no file: 400 APPROVAL_REJECT_EVIDENCE_REQUIRED, run stays PENDING_APPROVAL (B14)")
+    void uni73_t16_rejectWithoutEvidenceRefused() throws Exception {
+        UUID runId = submittedRun();
+
+        mvc.perform(post(RUNS + "/" + runId + "/reject", Map.of("comment", "Cần rà soát"), fmcApproverCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(ErrorCode.APPROVAL_REJECT_EVIDENCE_REQUIRED.getMessage()));
+
+        assertThat(runStatus(runId)).isEqualTo("PENDING_APPROVAL");
+    }
+
+    @Test
+    @DisplayName("UNI-73 T17 reject with a file: 200 OK, REJECTED, and the approval history lists the file (B14, B16)")
+    void uni73_t17_rejectWithEvidence() throws Exception {
+        UUID runId = submittedRun();
+        uploadDecisionProof(runId, fmcApproverCookie);
+
+        mvc.perform(post(RUNS + "/" + runId + "/reject", Map.of("comment", "Cần rà soát"), fmcApproverCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.run.status").value("REJECTED"));
+
+        mvc.perform(get(RUNS + "/" + runId + "/approvals", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].decision").value("REJECTED"))
+                .andExpect(jsonPath("$.data[0].evidenceFiles.length()").value(1))
+                .andExpect(jsonPath("$.data[0].evidenceFiles[0].fileName").value("proof.pdf"));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T18 approve with a file keeps the file on the approval; approve without a file still works (B15)")
+    void uni73_t18_approveWithOptionalEvidence() throws Exception {
+        UUID runId = submittedRun();
+        uploadDecisionProof(runId, fmcApproverCookie);
+
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Cấp 1"), fmcApproverCookie)).andExpect(status().isOk());
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Cấp 2"), sgtvtApproverCookie)).andExpect(status().isOk());
+
+        mvc.perform(get(RUNS + "/" + runId + "/approvals", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.stepNo == 1)].evidenceFiles.length()").value(1))
+                .andExpect(jsonPath("$.data[?(@.stepNo == 2)].evidenceFiles.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T19 a waiting file can be deleted by its uploader; a file of a decision cannot: 409 EVIDENCE_LOCKED_AFTER_DISPUTE (B16)")
+    void uni73_t19_deleteOnlyWhileWaiting() throws Exception {
+        UUID runId = submittedRun();
+        long waiting = uploadDecisionProof(runId, fmcApproverCookie);
+        mvc.perform(deleteDecision(runId, waiting, fmcApproverCookie)).andExpect(status().isOk());
+
+        long linked = uploadDecisionProof(runId, fmcApproverCookie);
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Cấp 1"), fmcApproverCookie)).andExpect(status().isOk());
+
+        mvc.perform(deleteDecision(runId, linked, fmcApproverCookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ErrorCode.EVIDENCE_LOCKED_AFTER_DISPUTE.getMessage()));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T20 the maker cannot upload a decision file: 422 MAKER_CANNOT_APPROVE (B14)")
+    void uni73_t20_makerCannotUpload() throws Exception {
+        UUID runId = submittedRun();
+
+        mvc.perform(decisionUpload(runId, makerCookie))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(ErrorCode.MAKER_CANNOT_APPROVE.getMessage()));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T21 a decision file cannot be uploaded while the run is CALCULATED: 409 SETTLEMENT_RUN_NOT_AWAITING_APPROVAL (B14)")
+    void uni73_t21_uploadNeedsRunAwaitingApproval() throws Exception {
+        UUID runId = createAndCalculateRun();
+
+        mvc.perform(decisionUpload(runId, fmcApproverCookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ErrorCode.SETTLEMENT_RUN_NOT_AWAITING_APPROVAL.getMessage()));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T31 the Sở Giao thông Vận tải approver (sgtvt.*) approves step 2 of a run without subsidy: APPROVED (B1)")
+    void uni73_t31_transportDepartmentApproves() throws Exception {
+        UUID runId = submittedRun();
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Cấp 1"), fmcApproverCookie)).andExpect(status().isOk());
+
+        mvc.perform(post(RUNS + "/" + runId + "/approve", Map.of("comment", "Sở GTVT duyệt"), sgtvtApproverCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.run.status").value("APPROVED"));
+    }
+
+    @Test
+    @DisplayName("UNI-73 T32 the level-2 organization is SGTVT, Sở Giao thông Vận tải thành phố Hà Nội, type REGULATOR; no SXD remains (B1)")
+    void uni73_t32_organizationIsTransportDepartment() {
+        assertThat(admin().queryForObject("select OrganizationName from tblOrganization where OrganizationCode = 'SGTVT'", String.class))
+                .isEqualTo("Sở Giao thông Vận tải thành phố Hà Nội");
+        assertThat(admin().queryForObject("select OrganizationType from tblOrganization where OrganizationCode = 'SGTVT'", String.class))
+                .isEqualTo("REGULATOR");
+        assertThat(admin().queryForObject("select count(*) from tblOrganization where OrganizationCode = 'SXD'", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("UNI-73 T29 an approver's task list shows the run at their level and the auto-confirmed statements; the other level sees nothing (B19)")
+    void uni73_t29_approverTasks() throws Exception {
+        UUID runId = createAndCalculateRun();
+        mvc.perform(post(STATEMENTS + "/" + statementId(runId, "TRANSERCO", 1) + "/confirm", null, transercoCookie))
+                .andExpect(status().isOk());
+        autoConfirm(statementId(runId, "METRO", 1));
+        mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/settlement-tasks", fmcApproverCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].taskType").value("APPROVE_RUN"))
+                .andExpect(jsonPath("$.data[0].autoConfirmedStatementNos.length()").value(1));
+        mvc.perform(get("/api/v1/settlement-tasks", sgtvtApproverCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    // A run submitted for approval: calculated, both statements confirmed, submitted by the maker.
+    private UUID submittedRun() throws Exception {
+        UUID runId = createAndCalculateRun();
+        confirmAllStatements(runId);
+        mvc.perform(post(RUNS + "/" + runId + "/submit", null, makerCookie)).andExpect(status().isOk());
+        return runId;
+    }
+
+    // Marks a statement AUTO_CONFIRMED as the system would after the deadline (V21; confirmed by the SYSTEM account).
+    private void autoConfirm(UUID statementId) {
+        admin().update("update tblOperatorStatement set Status = 'AUTO_CONFIRMED', ConfirmedBy = ?, ConfirmedAt = now() "
+                + "where OperatorStatementId = ?", SYSTEM_ID, statementId);
+    }
+
+    private String runStatus(UUID runId) {
+        return admin().queryForObject("select Status from tblSettlementRun where SettlementRunId = ?", String.class, runId);
+    }
+
+    // Uploads one PDF to a statement so a dispute has its evidence (UNI-73 B12).
+    private void uploadStatementProof(UUID statementId, Cookie session) throws Exception {
+        mvc.perform(multipartTo(STATEMENTS + "/" + statementId + "/evidence", session)).andExpect(status().isCreated());
+    }
+
+    // Uploads one PDF for the coming decision of an approver and returns its id (UNI-73 B14).
+    private long uploadDecisionProof(UUID runId, Cookie session) throws Exception {
+        String body = mvc.perform(decisionUpload(runId, session)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).at("/data/statementEvidenceId").asLong();
+    }
+
+    private MockMultipartHttpServletRequestBuilder decisionUpload(UUID runId, Cookie session) {
+        return multipartTo(RUNS + "/" + runId + "/decision-evidence", session);
+    }
+
+    private MockMultipartHttpServletRequestBuilder multipartTo(String path, Cookie session) {
+        String token = UUID.randomUUID().toString();
+        MockMultipartHttpServletRequestBuilder builder = MockMvcRequestBuilders.multipart(path.startsWith("/api") ? path : API + path);
+        builder.file(new MockMultipartFile("file", "proof.pdf", "application/pdf", "proof".getBytes(StandardCharsets.UTF_8)))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token);
+        if (session != null) {
+            builder.cookie(session);
+        }
+        return builder;
+    }
+
+    private MockHttpServletRequestBuilder deleteDecision(UUID runId, long evidenceId, Cookie session) {
+        String token = UUID.randomUUID().toString();
+        return MockMvcRequestBuilders.delete(RUNS + "/" + runId + "/decision-evidence/" + evidenceId)
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .cookie(session);
     }
 
     // ===== HELPERS =====

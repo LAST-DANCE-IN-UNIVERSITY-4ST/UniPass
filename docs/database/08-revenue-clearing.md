@@ -273,7 +273,7 @@ Nguồn tiền của các dòng này = `STATE_SUBSIDY` (không phải tiền HK)
 
 ### 4.8 `tblSettlementRun` — kỳ bù trừ (AC-FULL)
 
-> **Mục đích:** Đây là "chứng từ gốc" đại diện cho một lần chạy bù trừ doanh thu trọn vẹn — gắn với một khoảng thời gian cụ thể (một ngày hoặc một tháng), gom toàn bộ doanh thu vé lượt, kết quả phân bổ vé thời gian và quy đổi vé miễn phí thành các con số tổng (tổng doanh thu, tổng khấu trừ, tổng phải trả ròng...). Nó phục vụ như "đầu mối" xuyên suốt toàn bộ vòng đời bù trừ: từ tính toán (`DRAFT` → `CALCULATED`), trình duyệt 2 cấp (`PENDING_APPROVAL` → `APPROVED`), đến chi trả (`PAYOUT_IN_PROGRESS` → `CLOSED`); nếu phát hiện sai sót sau khi đã duyệt thì không sửa trực tiếp mà phải tạo một run mới loại `ADJUSTMENT` trỏ về run cũ. Nhân viên trung tâm bù trừ (`CLEARING_OPERATOR`, vai trò "maker") khởi tạo và tính toán run này; sau đó các cấp phê duyệt (Trung tâm QL&ĐH GT, Sở Xây dựng) và bộ phận chi trả sẽ tiếp tục xử lý trên cùng bản ghi.
+> **Mục đích:** Đây là "chứng từ gốc" đại diện cho một lần chạy bù trừ doanh thu trọn vẹn — gắn với một khoảng thời gian cụ thể (một ngày hoặc một tháng), gom toàn bộ doanh thu vé lượt, kết quả phân bổ vé thời gian và quy đổi vé miễn phí thành các con số tổng (tổng doanh thu, tổng khấu trừ, tổng phải trả ròng...). Nó phục vụ như "đầu mối" xuyên suốt toàn bộ vòng đời bù trừ: từ tính toán (`DRAFT` → `CALCULATED`), trình duyệt 2 cấp (`PENDING_APPROVAL` → `APPROVED`), đến chi trả (`PAYOUT_IN_PROGRESS` → `CLOSED`); nếu phát hiện sai sót sau khi đã duyệt thì không sửa trực tiếp mà phải tạo một run mới loại `ADJUSTMENT` trỏ về run cũ. Nhân viên trung tâm bù trừ (`CLEARING_OPERATOR`, vai trò "maker") khởi tạo và tính toán run này; sau đó các cấp phê duyệt (Trung tâm QL&ĐH GT, Sở Giao thông Vận tải) và bộ phận chi trả sẽ tiếp tục xử lý trên cùng bản ghi.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -358,7 +358,7 @@ P0 chỉ sinh `SINGLE_RIDE` và `PASS_PRORATA`. Không sinh `CASH_OFFSET` **[Q11
 | CashCollectedVnd | bigint | NN | | Tiền mặt org đã thu hộ (từ domain 06). P0 luôn 0 **[Q11]** |
 | DeductionVnd | bigint | NN | | |
 | NetPayableVnd | bigint | NN | | `Gross + Subsidy − CashCollected − Deduction` (có thể âm = org phải nộp lại) |
-| Status | varchar(20) | NN | | `DRAFT`, `CONFIRMED`, `DISPUTED`, `SUPERSEDED`, `FINAL`, `PAYOUT_SCHEDULED`, `PAID`, `PARTIALLY_PAID` |
+| Status | varchar(20) | NN | | `DRAFT`, `CONFIRMED`, `AUTO_CONFIRMED` (UNI-73), `DISPUTED`, `SUPERSEDED`, `FINAL`, `PAYOUT_SCHEDULED`, `PAID`, `PARTIALLY_PAID` |
 | ConfirmedBy | uuid | NULL | FK→tblUserAccount | Kế toán nhà vận hành xác nhận hoặc từ chối **[Q16]** |
 | ConfirmedAt | timestamptz | NULL | | |
 | ConfirmComment | varchar(500) | NULL | | Bắt buộc khi `DISPUTED` |
@@ -367,14 +367,14 @@ P0 chỉ sinh `SINGLE_RIDE` và `PASS_PRORATA`. Không sinh `CASH_OFFSET` **[Q11
 `CK (Status NOT IN ('CONFIRMED','DISPUTED') OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL))`.  
 `CK (Status <> 'DISPUTED' OR ConfirmComment IS NOT NULL)`.
 
-**Xác nhận của nhà vận hành [Q16, trả lời 17/10/2026]:** sau khi run `CALCULATED`, kế toán của từng tổ chức (`STATEMENT:CONFIRM`, `OWN_ORGANIZATION`) xác nhận (`CONFIRMED`) hoặc từ chối kèm lý do (`DISPUTED`) sao kê của version hiện tại. Khi từ chối có thể đính kèm bằng chứng (`tblStatementEvidence`, §4.14) **[Q94]**. Một sao kê `DISPUTED` giữ run ở `CALCULATED`, không trình được, đến khi người lập tính lại **[Q98, thay ý "run về `DRAFT`"]**. Tính lại thì `RunVersion` tăng, hệ thống tạo bộ sao kê và dòng kỳ mới ở `DRAFT`. Mọi sao kê của version cũ chuyển `SUPERSEDED` và giữ nguyên số tiền, người, thời điểm, lý do. Trigger cấm sửa số và cấm xóa sao kê hay dòng kỳ có `RunVersion` nhỏ hơn của run. Run `APPROVED` thì sao kê của version hiện tại sang `FINAL`.
+**Xác nhận của nhà vận hành [Q16, trả lời 17/10/2026]:** sau khi run `CALCULATED`, kế toán của từng tổ chức (`STATEMENT:CONFIRM`, `OWN_ORGANIZATION`) xác nhận (`CONFIRMED`) hoặc từ chối kèm lý do và ít nhất 1 tệp (`DISPUTED`). Quá 5 ngày không trả lời thì hệ thống tự xác nhận (`AUTO_CONFIRMED`, `ConfirmedBy` là `SYSTEM`; UNI-73) sao kê của version hiện tại. Khi từ chối có thể đính kèm bằng chứng (`tblStatementEvidence`, §4.14) **[Q94]**. Một sao kê `DISPUTED` giữ run ở `CALCULATED`, không trình được, đến khi người lập tính lại **[Q98, thay ý "run về `DRAFT`"]**. Tính lại thì `RunVersion` tăng, hệ thống tạo bộ sao kê và dòng kỳ mới ở `DRAFT`. Mọi sao kê của version cũ chuyển `SUPERSEDED` và giữ nguyên số tiền, người, thời điểm, lý do. Trigger cấm sửa số và cấm xóa sao kê hay dòng kỳ có `RunVersion` nhỏ hơn của run. Run `APPROVED` thì sao kê của version hiện tại sang `FINAL`.
 
 **Sản lượng trên sao kê [Q18, trả lời 17/10/2026]:** màn hình sao kê hiện theo tuyến và phương thức Σ `BoardingsCount` (aᵢ) và Σ `TotalDistanceM` (bᵢ, hiện km) của các `tblPassAllocationLine` mà run nhận. Đọc lúc xem, không thêm cột.  
 `CK (NetPayableVnd = GrossRevenueVnd + SubsidyRevenueVnd - CashCollectedVnd - DeductionVnd)`.
 
 ### 4.11 `tblApprovalPolicy` — cấu hình bước duyệt (AC-FULL, P0 từ 30/10/2026 **[Q100]**)
 
-> **Mục đích:** Bảng này định nghĩa trước "quy trình duyệt" bắt buộc cho việc bù trừ doanh thu — cần bao nhiêu bước, mỗi bước ai (vai trò/loại tổ chức nào) có quyền duyệt, bước nào là bắt buộc. Nó phục vụ nguyên tắc kiểm soát kép (dual-control) trong tài chính: đảm bảo một kỳ bù trừ không thể tự động chi tiền mà phải qua ít nhất 2 cấp phê duyệt độc lập (theo đề án hiện tại là Trung tâm Quản lý & Điều hành giao thông rồi đến Sở Xây dựng). Đây là bảng cấu hình tĩnh, ít thay đổi — do quản trị hệ thống/nghiệp vụ thiết lập khi triển khai, và được `tblSettlementApproval` tham chiếu để kiểm tra mỗi quyết định duyệt có đúng người, đúng bước hay không.
+> **Mục đích:** Bảng này định nghĩa trước "quy trình duyệt" bắt buộc cho việc bù trừ doanh thu — cần bao nhiêu bước, mỗi bước ai (vai trò/loại tổ chức nào) có quyền duyệt, bước nào là bắt buộc. Nó phục vụ nguyên tắc kiểm soát kép (dual-control) trong tài chính: đảm bảo một kỳ bù trừ không thể tự động chi tiền mà phải qua ít nhất 2 cấp phê duyệt độc lập (theo đề án hiện tại là Trung tâm Quản lý & Điều hành giao thông rồi đến Sở Giao thông Vận tải). Đây là bảng cấu hình tĩnh, ít thay đổi — do quản trị hệ thống/nghiệp vụ thiết lập khi triển khai, và được `tblSettlementApproval` tham chiếu để kiểm tra mỗi quyết định duyệt có đúng người, đúng bước hay không.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -456,10 +456,12 @@ Trường hợp `NetPayableVnd < 0`: không tạo payout; tạo chứng từ **t
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | StatementEvidenceId | bigint | NN | PK | |
-| OperatorStatementId | uuid | NN | FK→tblOperatorStatement, IX | Sao kê của một version cụ thể |
+| OperatorStatementId | uuid | NULL | FK→tblOperatorStatement, IX | Sao kê của một version cụ thể. NULL khi là tệp của người duyệt (V21) |
+| SettlementRunId | uuid | NULL | FK→tblSettlementRun, IX | Kỳ của tệp người duyệt. Đúng một trong `OperatorStatementId` và `SettlementRunId` có giá trị (V21, UNI-73) |
+| SettlementApprovalId | bigint | NULL | FK→tblSettlementApproval, IX | Lượt duyệt hoặc từ chối mà tệp thuộc về. NULL khi tệp còn chờ quyết định (V21, UNI-73) |
 | RunVersion | smallint | NN | | Bằng `RunVersion` của sao kê |
 | FileName | varchar(255) | NN | | Tên tệp người dùng tải lên |
-| ContentType | varchar(50) | NN | | `application/pdf`, `image/png`, `image/jpeg` |
+| ContentType | varchar(100) | NN | | `application/pdf`, `image/png`, `image/jpeg`, `text/csv`, `application/vnd.ms-excel` (csv), DOCX, XLSX (V21, UNI-73) |
 | SizeBytes | bigint | NN | | `> 0`, không quá giới hạn trong `.env` |
 | StorageKey | varchar(300) | NN | UX | Khóa của tệp trong chỗ lưu trữ, không phải đường dẫn tuyệt đối |
 | Sha256 | char(64) | NN | | Chống chỉnh sửa |
@@ -469,7 +471,7 @@ Trường hợp `NetPayableVnd < 0`: không tạo payout; tạo chứng từ **t
 
 `CK (SizeBytes > 0)`. `CK (ContentType IN ('application/pdf', 'image/png', 'image/jpeg'))` (UNI-64 Q7, V20). Tên loại của `.docx` dài 71 ký tự, vượt `varchar(50)`, nên DB từ chối bằng lỗi độ dài trước khi tới CHECK; task bằng chứng kiểm loại tệp ở service trước khi ghi.
 
-Luật **[Q94c–f]**:
+Luật **[Q94c–f, sửa 04/11/2026 bằng UNI-73 Q105, Q106, UP-CLR-33]**: tệp chung cho sao kê và lượt duyệt của người duyệt (`SettlementRunId`, `SettlementApprovalId`); loại tệp PDF, DOCX, XLSX, CSV, PNG, JPG; từ chối bắt buộc ít nhất 1 tệp; xác nhận, duyệt tùy chọn. Mục 1 và 2 dưới đây là luật cũ của sao kê:
 
 1. Chỉ nhận PDF, PNG, JPG. Tối đa 5 MB mỗi tệp, 5 tệp mỗi sao kê. Các giới hạn đọc từ `.env`.
 2. Đính kèm là tùy chọn. Chỉ tải lên được khi sao kê đang `DRAFT` và người tải là kế toán của tổ chức đó, trước khi gửi quyết định từ chối.
@@ -508,7 +510,7 @@ Luật **[Q94c–f]**:
 5. **Khấu trừ** theo `tblDeductionRule` **[Q4]**; **tiền mặt thu hộ** từ `tblPayment` trong kỳ. P0 bỏ cả hai bước: khấu trừ để giấy, tiền mặt bằng 0 **[Q11]**.
 6. Gom `tblOperatorStatement`; hash đầu vào → `CALCULATED`.
 6b. Kế toán từng nhà vận hành xác nhận sao kê, hoặc từ chối kèm lý do và có thể kèm tệp **[Q94]**. Đủ `CONFIRMED` và `InputDataHash` không đổi → người lập trình duyệt → `PENDING_APPROVAL` **[Q95]**. Có `DISPUTED` → run đứng ở `CALCULATED` đến khi tính lại **[Q16, Q98]**.
-7. Duyệt cấp 1 (Trung tâm) → `LEVEL_1_APPROVED` → cấp 2 (Sở Xây dựng; thêm Sở Tài chính nếu kỳ có trợ giá, thứ tự nào cũng được) → `APPROVED` **[Q93, Q96, Q100]** → tạo `tblPayout` (ngoài P0).
+7. Duyệt cấp 1 (Trung tâm) → `LEVEL_1_APPROVED` → cấp 2 (Sở Giao thông Vận tải; thêm Sở Tài chính nếu kỳ có trợ giá, thứ tự nào cũng được) → `APPROVED` **[Q93, Q96, Q100]** → tạo `tblPayout` (ngoài P0).
 8. AI (domain 10) chỉ đọc run ở trạng thái `CALCULATED` để cảnh báo lệch; **không ghi** số tiền.
 
 ## 7. Ví dụ kiểm chứng (từ file ACF — vé đa phương thức 300.000đ)
@@ -565,3 +567,6 @@ Không bảng hay cột nào bị xóa hoặc đổi tên. Các dòng dưới đ
 | 31/10/2026 | UNI-64 | `tblOperatorStatement.StatementNo` | Kiểu `varchar(30)` → `varchar(60)`. Không đổi tên, không đổi mẫu số | Q4: "Nới thành varchar(60) và ghi vào nhật ký thay đổi thiết kế 08 §9". Mẫu `<RunNo>-<OrganizationCode>-V<RunVersion>` dài 31 ký tự từ version 11 của Transerco; `OrganizationCode` dài tới 30 | (A) nới cột | (B) giữ `varchar(30)`, lỗi khi tính lại quá 10 lần; (C) đổi mẫu số Q85 |
 | 31/10/2026 | UNI-64 | `tblApprovalPolicy` (5 cột audit, `UX (ApprovalPolicyId, StepNo)`), `tblSettlementApproval` (khóa ngoại ghép), `tblStatementEvidence.CreatedAt` và hai CK, index `IX_tblSettlementLine_Run` | Thêm cột audit theo AC-FULL/AC-MIN; `StepNo` của lượt duyệt kiểm bằng khóa ngoại ghép; CK kích thước và loại tệp; index dòng kỳ thay bằng `(SettlementRunId, RunVersion, OrganizationId, RevenueClass)` theo §4.9 | Q6 "tblApprovalPolicy thêm đủ 5 cột AC-FULL. tblStatementEvidence thêm CreatedAt"; Q7; Q8 "(a) Kiểm ở DB bằng khóa ngoại ghép. (b) Có" | Thêm cột, ràng buộc; thay index (không bỏ cột) | Để service kiểm `StepNo`; giữ index V11 |
 | 31/10/2026 | UNI-64 | Trigger `TRG_tblSettlementRun_Lock`, `TRG_tblOperatorStatement_Lock`, `TRG_tblSettlementLine_Lock`, `TRG_tblSettlementApproval_AppendOnly` | Mọi trạng thái: sao kê, dòng kỳ không đổi `SettlementRunId`, `RunVersion`; kỳ không giảm `RunVersion`; số tiền của sao kê và dòng kỳ không đổi sau khi ghi (sao kê chỉ đổi trạng thái và cột xác nhận, dòng kỳ chỉ gán `OperatorStatementId` một lần); lượt duyệt chỉ thêm. Kỳ đang chờ duyệt (`PENDING_APPROVAL`, `LEVEL_1_APPROVED`): chỉ đổi `Status`, `Notes`, cột audit; không chèn, không xóa sao kê và dòng kỳ (Q18). Dòng kỳ không xóa ở mọi trạng thái (Q18). Kỳ từ `APPROVED`: như trên, không xóa, không chèn sao kê, dòng kỳ mới, `Status` chỉ đi tiếp; sao kê chỉ `CONFIRMED → FINAL → PAYOUT_SCHEDULED → PAID/PARTIALLY_PAID`. Version cũ: sao kê chỉ chuyển `SUPERSEDED`, dòng kỳ không sửa, không xóa; không chèn khác version hiện tại. Dòng kỳ chỉ gán vào sao kê cùng kỳ, version, tổ chức | Q2, Q2b–c "Duyệt", Q3, Q12 "chon A", Q13–Q16 "Duyệt đề xuất", Q18 "Duyệt Q18: C", Q19 "A" | Khóa bằng trigger | Để service tự giữ; khóa số chỉ từ `APPROVED` (Q14 A) |
+| 04/11/2026 | UNI-73 | `tblOperatorStatement.Status` | Thêm giá trị `AUTO_CONFIRMED`; CHECK `ConfirmedBy`/`ConfirmedAt` gồm giá trị mới; trigger cho `AUTO_CONFIRMED → FINAL` (V21) | Q103: "Đồng ý". Sao kê để quá 5 ngày thì hệ thống tự xác nhận (quy trình QT §13.1 mục 1 phương án C) | Thêm giá trị, giữ cột | Không có hạn (kỳ treo vô hạn); chỉ hiện đồng hồ |
+| 04/11/2026 | UNI-73 | `tblStatementEvidence` | `OperatorStatementId` cho phép NULL; thêm `SettlementRunId`, `SettlementApprovalId`; CHECK đúng một chủ; `ContentType` `varchar(50)` → `varchar(100)`; thêm DOCX, XLSX, CSV; trigger khóa tệp đã gắn lượt duyệt (V21). Không đổi tên bảng | Q105: "Dùng chung chỗ lưu tệp ... tối ưu cho cả 2"; Q106: "Đồng ý" | Dùng chung một bảng (phương án C của Q4) | Bảng mới riêng cho người duyệt |
+| 04/11/2026 | UNI-73 | `tblOrganization`, `tblRole`, `tblStaff`, `tblUserAccount`, `tblMfaFactor` (dữ liệu seed) | Mã tổ chức `SXD` → `SGTVT`; tên "Sở Giao thông Vận tải thành phố Hà Nội"; mô tả vai trò `REGULATOR_APPROVER`; mã nhân viên `SGTVT-00n`; email `sgtvt.*` (V21, `StaffSeeder`). Không đổi cấu trúc bảng | Q102: "Đổi ở tất cả các tài liệu liên quan + tài khoản được seed trong server" | Đổi cả mã và tài khoản (phương án B của Q1) | Chỉ đổi tên hiển thị; giữ nguyên |

@@ -22,6 +22,10 @@
       "name": "OperatorStatement"
     },
     {
+      "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role.",
+      "name": "SettlementTask"
+    },
+    {
       "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
       "name": "TicketOrder"
     },
@@ -1554,7 +1558,7 @@
     },
     "/api/v1/operator-statements/{operatorStatementId}/dispute": {
       "post": {
-        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Requires a non-blank comment up to 500 characters. Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11.",
+        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Requires a non-blank comment up to 500 characters and at least one uploaded evidence file. Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11; docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §7 bước 3.",
         "operationId": "disputeStatement",
         "parameters": [
           {
@@ -1597,7 +1601,7 @@
                 }
               }
             },
-            "description": "The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED)."
+            "description": "The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED), or no evidence file was uploaded (STATEMENT_DISPUTE_EVIDENCE_REQUIRED)."
           },
           "401": {
             "content": {
@@ -1637,7 +1641,7 @@
                 }
               }
             },
-            "description": "The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT)."
+            "description": "The statement is not DRAFT (including AUTO_CONFIRMED) or the run is not CALCULATED (STATEMENT_NOT_DRAFT)."
           },
           "500": {
             "content": {
@@ -1658,7 +1662,7 @@
     },
     "/api/v1/operator-statements/{operatorStatementId}/evidence": {
       "post": {
-        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT status. Allowed formats: PDF, PNG, JPEG. Max size: 5 MB. Max 5 files per statement. Source: srs-08 UP-CLR-29, 08 §4.14.",
+        "description": "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT status. Allowed formats: PDF, DOCX, XLSX, CSV, PNG, JPG. Max size: 5 MB. Max 5 files per statement. At least one file is needed before the statement can be disputed. Source: srs-08 UP-CLR-29, 08 §4.14; docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §7 bước 3.",
         "operationId": "uploadEvidence",
         "parameters": [
           {
@@ -1681,7 +1685,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Evidence file (PDF, PNG, JPEG, max 5 MB)."
+                    "description": "Evidence file (PDF, DOCX, XLSX, CSV, PNG, JPG, max 5 MB)."
                   }
                 },
                 "required": [
@@ -2230,6 +2234,203 @@
         ]
       }
     },
+    "/api/v1/settlement-runs/{settlementRunId}/approvals": {
+      "get": {
+        "description": "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE permission. Lists approval and rejection records for the run, latest version first. Source: docs/database/08-revenue-clearing.md §4.12.",
+        "operationId": "listApprovals",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListSettlementApprovalResponse"
+                }
+              }
+            },
+            "description": "List of approval records for the run."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListSettlementApprovalResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List approval history of a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/approve": {
+      "post": {
+        "description": "Needs the SETTLEMENT:APPROVE permission. Maker cannot approve. Run must be in PENDING_APPROVAL (step 1) or LEVEL_1_APPROVED (step 2). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. When all policies for a step are satisfied, run transitions to LEVEL_1_APPROVED or APPROVED. When APPROVED, statements transition to FINAL. Source: srs-08 UP-CLR-06, 07, 15, 16, 26, 27, 28; docs/database/08-revenue-clearing.md §4.12.",
+        "operationId": "approveRun",
+        "parameters": [
+          {
+            "description": "Run to approve.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveSettlementRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run approved at this step."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), policy already approved (POLICY_ALREADY_APPROVED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The maker cannot approve their own run (MAKER_CANNOT_APPROVE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Approve a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
     "/api/v1/settlement-runs/{settlementRunId}/calculations": {
       "post": {
         "description": "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Takes a DRAFT run to CALCULATED in one transaction: one PASS_PRORATA line per time-pass route share whose window ends in the period, one SINGLE_RIDE line per organization, route and business date, one DRAFT statement per settlement party (also when every figure is 0), the run totals, the input data hash, and marks the allocations as included. Amounts are copied, never split or rounded; subsidy, cash and deductions are 0. Recalculation is not supported yet. Source: srs-08 UP-CLR-02, 11, 12, 18, 21, 25 and §3.3; docs/database/08-revenue-clearing.md §4.8–§4.10.",
@@ -2334,6 +2535,433 @@
         ]
       }
     },
+    "/api/v1/settlement-runs/{settlementRunId}/comparisons": {
+      "get": {
+        "description": "Needs SETTLEMENT:READ. Shows, per organization, route and revenue class, the amount in each version and the difference (later minus earlier), in VND. By default the current version against the one before; fromVersion and toVersion choose others. An operator's accountant sees only their own organization. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §13.1 mục 5, §8.",
+        "operationId": "compareVersions",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Earlier version. Default: the one before toVersion.",
+            "in": "query",
+            "name": "fromVersion",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "description": "Later version. Default: the current version.",
+            "in": "query",
+            "name": "toVersion",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunComparisonResponse"
+                }
+              }
+            },
+            "description": "The changes between the two versions."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunComparisonResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND) or no such version (SETTLEMENT_VERSION_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Compare two versions of a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/decision-evidence": {
+      "post": {
+        "description": "Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN (the maker is then refused with MAKER_CANNOT_APPROVE, like approve and reject). Multipart form field 'file'. The run must be PENDING_APPROVAL or LEVEL_1_APPROVED and the caller must not be its maker. The file waits until the caller approves or rejects; a rejection needs at least one. Allowed: PDF, DOCX, XLSX, CSV, PNG, JPG; 5 MB each; 5 files per decision. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §3 nguyên tắc 8, §7 bước 6, 7; srs-08 UP-CLR-29.",
+        "operationId": "uploadDecisionEvidence",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "File (PDF, DOCX, XLSX, CSV, PNG, JPG, max 5 MB)."
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "The stored file."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "Empty file (EVIDENCE_FILE_EMPTY), type (EVIDENCE_FILE_TYPE_UNSUPPORTED), size (EVIDENCE_FILE_SIZE_EXCEEDED) or count (EVIDENCE_FILE_COUNT_EXCEEDED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStatementEvidenceResponse"
+                }
+              }
+            },
+            "description": "The caller is the maker of the run (MAKER_CANNOT_APPROVE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Upload a file for the coming decision on a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}": {
+      "delete": {
+        "description": "Needs SETTLEMENT:APPROVE. Only the person who uploaded the file may delete it, and only before the decision it belongs to is made. Source: srs-08 UP-CLR-29.",
+        "operationId": "deleteDecisionEvidence",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Evidence ID.",
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The file is deleted."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "No such file, or it is not the caller's (EVIDENCE_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The file already belongs to a decision (EVIDENCE_LOCKED_AFTER_DISPUTE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Delete a file that waits for the decision",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download": {
+      "get": {
+        "description": "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE. Streams the file attached to an approval or rejection. A file still waiting for its decision is visible only to the person who uploaded it. Source: srs-08 UP-CLR-29.",
+        "operationId": "downloadDecisionEvidence",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Evidence ID.",
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The file stream."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "No such file (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download a file of a decision",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
     "/api/v1/settlement-runs/{settlementRunId}/recalculations": {
       "post": {
         "description": "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Allowed when the run is in CALCULATED or REJECTED status. Increments RunVersion, moves current version statements to SUPERSEDED, and creates a fresh set of DRAFT statements and lines for the new version. Source: srs-08 UP-CLR-14, 20; 08 §4.8, §4.10.",
@@ -2423,6 +3051,120 @@
           }
         },
         "summary": "Recalculate a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/reject": {
+      "post": {
+        "description": "Needs the SETTLEMENT:APPROVE permission. Maker cannot reject. Run must be in PENDING_APPROVAL or LEVEL_1_APPROVED. Requires mandatory rejection reason (up to 500 characters). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. Transitions run to REJECTED. Recalculation is required before re-submitting. Source: srs-08 UP-CLR-22, 26; docs/database/08-revenue-clearing.md §4.12.",
+        "operationId": "rejectRun",
+        "parameters": [
+          {
+            "description": "Run to reject.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectSettlementRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The rejected run."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The rejection reason is missing or longer than 500 characters (APPROVAL_REJECT_REASON_REQUIRED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The maker cannot reject their own run (MAKER_CANNOT_APPROVE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Reject a settlement run",
         "tags": [
           "SettlementRun"
         ]
@@ -2519,6 +3261,152 @@
         "summary": "List statements of a settlement run",
         "tags": [
           "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/submit": {
+      "post": {
+        "description": "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Run must be in CALCULATED status with all current version statements in CONFIRMED status. Input data hash is verified. Transitions run to PENDING_APPROVAL. Source: srs-08 UP-CLR-14, 26; docs/database/08-revenue-clearing.md §4.8.",
+        "operationId": "submitRun",
+        "parameters": [
+          {
+            "description": "Run to submit for approval.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run submitted for approval."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The caller is not the maker of this run (SETTLEMENT_RUN_NOT_MAKER)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run is not CALCULATED (SETTLEMENT_RUN_NOT_CALCULATED), has unconfirmed statements (SETTLEMENT_STATEMENTS_NOT_CONFIRMED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Submit settlement run for approval",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-tasks": {
+      "get": {
+        "description": "Needs STATEMENT:CONFIRM, SETTLEMENT:RUN or SETTLEMENT:APPROVE. Returns the work for the permissions the caller holds: an operator's accountant sees the statements of their own organization to confirm or dispute, with the deadline; the maker sees runs to calculate, recalculate or submit; an approver sees runs waiting at their level, with the statements the system auto-confirmed. Read-only: nothing is sent to anyone. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §8, §13.1 mục 6.",
+        "operationId": "listTasks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListSettlementTaskResponse"
+                }
+              }
+            },
+            "description": "The pending work, empty when there is none."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListSettlementTaskResponse"
+                }
+              }
+            },
+            "description": "The caller holds none of the three permissions."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List the caller's pending work",
+        "tags": [
+          "SettlementTask"
         ]
       }
     },
@@ -3059,6 +3947,42 @@
           }
         }
       },
+      "ApiResponseListSettlementApprovalResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementApprovalResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListSettlementTaskResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementTaskResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseLoginResponse": {
         "type": "object",
         "properties": {
@@ -3113,6 +4037,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/QrCodeResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseSettlementRunComparisonResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SettlementRunComparisonResponse"
           },
           "message": {
             "type": "string"
@@ -3204,6 +4143,18 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "ApproveSettlementRunRequest": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "Optional approval notes or justification.",
+            "example": "Đã đối chiếu khớp dữ liệu liên ngành",
+            "maxLength": 500,
+            "minLength": 0
           }
         }
       },
@@ -3587,6 +4538,46 @@
           }
         }
       },
+      "LineChange": {
+        "type": "object",
+        "properties": {
+          "deltaVnd": {
+            "type": "integer",
+            "format": "int64",
+            "example": 20000
+          },
+          "fromAmountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount in the earlier version, 0 if the line was not there.",
+            "example": 100000
+          },
+          "revenueClass": {
+            "type": "string",
+            "enum": [
+              "SINGLE_RIDE",
+              "PASS_DIRECT",
+              "PASS_PRORATA",
+              "FREE_IMPUTED",
+              "ADJUSTMENT",
+              "DEDUCTION",
+              "CASH_OFFSET"
+            ],
+            "example": "PASS_PRORATA"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Empty for an organization-level line."
+          },
+          "toAmountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount in the later version, 0 if the line is gone.",
+            "example": 120000
+          }
+        }
+      },
       "Link": {
         "type": "object",
         "properties": {
@@ -3636,6 +4627,11 @@
       "OperatorStatementResponse": {
         "type": "object",
         "properties": {
+          "autoConfirmed": {
+            "type": "boolean",
+            "description": "True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it.",
+            "example": false
+          },
           "cashCollectedVnd": {
             "type": "integer",
             "format": "int64",
@@ -3646,6 +4642,11 @@
             "type": "string",
             "description": "Comment or dispute reason from the operator.",
             "example": "Số lượt không khớp hệ thống nội bộ"
+          },
+          "confirmDeadlineAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT."
           },
           "confirmedAt": {
             "type": "string",
@@ -3706,6 +4707,7 @@
             "enum": [
               "DRAFT",
               "CONFIRMED",
+              "AUTO_CONFIRMED",
               "DISPUTED",
               "SUPERSEDED",
               "FINAL",
@@ -3720,6 +4722,43 @@
             "format": "int64",
             "description": "State subsidy, in VND, an integer. Always 0 in this release.",
             "example": 0
+          }
+        }
+      },
+      "OrganizationChange": {
+        "type": "object",
+        "properties": {
+          "deltaVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Later minus earlier, in VND. Negative when the amount fell.",
+            "example": 20000
+          },
+          "fromTotalVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total of the earlier version, in VND, an integer.",
+            "example": 100000
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineChange"
+            }
+          },
+          "organizationCode": {
+            "type": "string",
+            "example": "TRANSERCO"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toTotalVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total of the later version, in VND, an integer.",
+            "example": 120000
           }
         }
       },
@@ -3983,6 +5022,21 @@
           }
         }
       },
+      "RejectSettlementRunRequest": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "Required rejection reason (why the settlement run cannot be approved).",
+            "example": "Cần rà soát lại số liệu phân bổ tuyến buýt Transerco",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "comment"
+        ]
+      },
       "ResetPasswordRequest": {
         "type": "object",
         "properties": {
@@ -4013,6 +5067,76 @@
           "email",
           "newPassword"
         ]
+      },
+      "SettlementApprovalResponse": {
+        "type": "object",
+        "properties": {
+          "approvalPolicyId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ID of the approval policy row that was satisfied.",
+            "example": 1
+          },
+          "comment": {
+            "type": "string",
+            "description": "Optional notes or mandatory rejection reason.",
+            "example": "Phê duyệt bước 1 hoàn tất"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the decision was made."
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account ID of the approver."
+          },
+          "decision": {
+            "type": "string",
+            "description": "Decision (APPROVED or REJECTED).",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "example": "APPROVED"
+          },
+          "evidenceFiles": {
+            "type": "array",
+            "description": "Files the approver attached to this decision. Required for a rejection, optional for an approval.",
+            "items": {
+              "$ref": "#/components/schemas/StatementEvidenceResponse"
+            }
+          },
+          "runVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "RunVersion of the settlement run when the decision was made.",
+            "example": 1
+          },
+          "settlementApprovalId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Approval record ID.",
+            "example": 1
+          },
+          "settlementRunId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Settlement run ID."
+          },
+          "stepNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Approval step/level number (1 or 2).",
+            "example": 1
+          }
+        }
       },
       "SettlementLineResponse": {
         "type": "object",
@@ -4083,6 +5207,38 @@
           }
         }
       },
+      "SettlementRunComparisonResponse": {
+        "type": "object",
+        "properties": {
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The earlier version.",
+            "example": 1
+          },
+          "organizations": {
+            "type": "array",
+            "description": "One entry per organization, lowest id first. An operator's accountant sees only their own.",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationChange"
+            }
+          },
+          "runNo": {
+            "type": "string",
+            "example": "CLR-20261001-001"
+          },
+          "settlementRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The later version.",
+            "example": 2
+          }
+        }
+      },
       "SettlementRunDetailResponse": {
         "type": "object",
         "properties": {
@@ -4129,6 +5285,10 @@
             "type": "string",
             "description": "SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated.",
             "example": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes or latest rejection reason."
           },
           "periodEnd": {
             "type": "string",
@@ -4223,6 +5383,75 @@
           }
         }
       },
+      "SettlementTaskResponse": {
+        "type": "object",
+        "properties": {
+          "autoConfirmedStatementNos": {
+            "type": "array",
+            "description": "Statements of the run that the system auto-confirmed. For SUBMIT and APPROVE_RUN, so the approver sees them.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmDeadlineAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Answer by this time or the statement is auto-confirmed. Only for CONFIRM_STATEMENT."
+          },
+          "operatorStatementId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The statement to answer. Only for CONFIRM_STATEMENT."
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "runNo": {
+            "type": "string",
+            "example": "CLR-20261001-001"
+          },
+          "runStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "CALCULATED",
+              "PENDING_APPROVAL",
+              "LEVEL_1_APPROVED",
+              "APPROVED",
+              "REJECTED",
+              "PAYOUT_IN_PROGRESS",
+              "CLOSED",
+              "VOID"
+            ]
+          },
+          "runVersion": {
+            "type": "integer",
+            "format": "int32",
+            "example": 1
+          },
+          "settlementRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "statementNo": {
+            "type": "string",
+            "example": "CLR-20261001-001-TRANSERCO-V1"
+          },
+          "taskType": {
+            "type": "string",
+            "description": "What the caller has to do.",
+            "enum": [
+              "CONFIRM_STATEMENT",
+              "CALCULATE",
+              "RECALCULATE",
+              "SUBMIT",
+              "APPROVE_RUN"
+            ],
+            "example": "CONFIRM_STATEMENT"
+          }
+        }
+      },
       "StatementDetailResponse": {
         "type": "object",
         "properties": {
@@ -4262,13 +5491,23 @@
           "operatorStatementId": {
             "type": "string",
             "format": "uuid",
-            "description": "Operator Statement ID."
+            "description": "Operator Statement ID. Empty for an approver's file."
           },
           "runVersion": {
             "type": "integer",
             "format": "int32",
             "description": "Run version when this evidence was attached.",
             "example": 1
+          },
+          "settlementApprovalId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The approval or rejection this file belongs to. Empty while the file waits for the decision."
+          },
+          "settlementRunId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Settlement run ID. Set for an approver's file, empty for a statement file."
           },
           "sha256": {
             "type": "string",

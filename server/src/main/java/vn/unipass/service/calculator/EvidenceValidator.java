@@ -2,48 +2,45 @@ package vn.unipass.service.calculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Set;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 
 /**
- * Pure validator for statement dispute evidence files: content types, sizes, counts, and SHA-256 hashing.
- * Source: docs/database/08-revenue-clearing.md §4.14; srs-08 UP-CLR-29, Q94c.
+ * Pure validator for evidence files on a statement or a decision: content types, sizes, counts, and SHA-256 hashing.
+ * Source: docs/database/08-revenue-clearing.md §4.14; srs-08 UP-CLR-29, Q94c; UNI-73 Q5.
  */
 public final class EvidenceValidator {
 
-    public static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "application/pdf",
-            "image/png",
-            "image/jpeg"
-    );
-
-    public static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            ".pdf",
-            ".png",
-            ".jpg",
-            ".jpeg"
-    );
+    // Extension -> the content types a browser may send for it. CSV also arrives as application/vnd.ms-excel.
+    public static final Map<String, Set<String>> ALLOWED_TYPES_BY_EXTENSION = Map.of(
+            ".pdf", Set.of("application/pdf"),
+            ".docx", Set.of("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            ".xlsx", Set.of("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+            ".csv", Set.of("text/csv", "application/vnd.ms-excel"),
+            ".png", Set.of("image/png"),
+            ".jpg", Set.of("image/jpeg"),
+            ".jpeg", Set.of("image/jpeg"));
 
     private EvidenceValidator() {}
 
     /**
-     * Validates that the content type and file extension are PDF, PNG, or JPEG. Refuses Word (.docx), etc.
+     * Validates that the file extension is PDF, DOCX, XLSX, CSV, PNG or JPG and the content type matches it. Refuses
+     * macro files (.xlsm), old Office files and anything else. Source: QT §13.1 mục 4; UNI-73 Q5.
      */
     public static void validateContentType(String contentType, String fileName) {
-        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase())) {
+        if (contentType == null || fileName == null) {
             throw new AppException(ErrorCode.EVIDENCE_FILE_TYPE_UNSUPPORTED);
         }
-        if (fileName != null) {
-            String lower = fileName.toLowerCase();
-            boolean validExt = ALLOWED_EXTENSIONS.stream().anyMatch(lower::endsWith);
-            if (!validExt) {
-                throw new AppException(ErrorCode.EVIDENCE_FILE_TYPE_UNSUPPORTED);
-            }
+        String lowerName = fileName.toLowerCase();
+        int dot = lowerName.lastIndexOf('.');
+        Set<String> allowed = dot < 0 ? null : ALLOWED_TYPES_BY_EXTENSION.get(lowerName.substring(dot));
+        if (allowed == null || !allowed.contains(contentType.toLowerCase())) {
+            throw new AppException(ErrorCode.EVIDENCE_FILE_TYPE_UNSUPPORTED);
         }
     }
 

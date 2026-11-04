@@ -45,7 +45,7 @@ class SettlementApprovalCalculatorTest {
 
         policySxd = ApprovalPolicy.builder()
                 .approvalPolicyId((short) 2)
-                .policyCode("AP_SXD_STEP2")
+                .policyCode("AP_SGTVT_STEP2")
                 .stepNo((short) 2)
                 .requiredRoleCode("REGULATOR_APPROVER")
                 .requiredOrganizationType("REGULATOR")
@@ -94,7 +94,7 @@ class SettlementApprovalCalculatorTest {
     }
 
     @Test
-    @DisplayName("U3: isStepFullyApproved(2) with subsidy and only SXD approved returns false (mandatory test)")
+    @DisplayName("U3: isStepFullyApproved(2) with subsidy and only SGTVT approved returns false (mandatory test)")
     void u3_step2WithSubsidy_onlySxdApproved_returnsFalse() {
         List<ApprovalPolicy> applicable = SettlementApprovalCalculator.applicablePolicies(allPolicies, 100_000L);
         List<SettlementApproval> approvals = List.of(
@@ -106,7 +106,7 @@ class SettlementApprovalCalculatorTest {
     }
 
     @Test
-    @DisplayName("U4: isStepFullyApproved(2) with subsidy and both SXD, STC approved (SXD then STC) returns true")
+    @DisplayName("U4: isStepFullyApproved(2) with subsidy and both SGTVT, STC approved (SGTVT then STC) returns true")
     void u4_step2WithSubsidy_sxdThenStcApproved_returnsTrue() {
         List<ApprovalPolicy> applicable = SettlementApprovalCalculator.applicablePolicies(allPolicies, 100_000L);
         List<SettlementApproval> approvals = List.of(
@@ -119,7 +119,7 @@ class SettlementApprovalCalculatorTest {
     }
 
     @Test
-    @DisplayName("U5: isStepFullyApproved(2) with subsidy and both STC, SXD approved (STC then SXD) returns true")
+    @DisplayName("U5: isStepFullyApproved(2) with subsidy and both STC, SGTVT approved (STC then SGTVT) returns true")
     void u5_step2WithSubsidy_stcThenSxdApproved_returnsTrue() {
         List<ApprovalPolicy> applicable = SettlementApprovalCalculator.applicablePolicies(allPolicies, 100_000L);
         List<SettlementApproval> approvals = List.of(
@@ -132,7 +132,7 @@ class SettlementApprovalCalculatorTest {
     }
 
     @Test
-    @DisplayName("U6: isStepFullyApproved(2) without subsidy and SXD approved returns true")
+    @DisplayName("U6: isStepFullyApproved(2) without subsidy and SGTVT approved returns true")
     void u6_step2WithoutSubsidy_sxdApproved_returnsTrue() {
         List<ApprovalPolicy> applicable = SettlementApprovalCalculator.applicablePolicies(allPolicies, 0L);
         List<SettlementApproval> approvals = List.of(

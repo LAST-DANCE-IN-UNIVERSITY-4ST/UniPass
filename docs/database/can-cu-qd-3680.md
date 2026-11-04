@@ -42,7 +42,7 @@ Bản Quy định kèm theo có 4 chương, 20 điều.
 | 19.1 | Sở Giao thông vận tải quản lý nhà nước toàn bộ AFC liên thông. **Trung tâm quản lý và điều hành giao thông thành phố tổ chức vận hành Trung tâm (phòng) thanh toán bù trừ, thực hiện thanh toán (bị cắt) với các đơn vị vận hành** các hệ thống AFC | Vai trò `CLEARING_CENTER`, `CLEARING_OPERATOR` |
 | 19.2–19.4 | Sở Thông tin và Truyền thông, Sở Khoa học và Công nghệ thẩm định thiết kế. Sở Nội vụ thẩm định tổ chức bộ máy | Chỉ nêu trong báo cáo |
 
-QĐ 3680 (2024) giao Sở Giao thông vận tải. QĐ 3316 (2025) giao các việc về giá vé cho Sở Xây dựng (Điều 3). Trong thiết kế, `REGULATOR` là Sở Xây dựng, theo QĐ 3316 là văn bản mới hơn.
+QĐ 3680 (2024) giao Sở Giao thông vận tải. QĐ 3316 (2025) giao các việc về giá vé cho Sở Xây dựng (Điều 3). Trong thiết kế, `REGULATOR` là Sở Giao thông Vận tải (từ 04/11/2026, UNI-73; trước đó là Sở Xây dựng), theo QĐ 3316 là văn bản mới hơn.
 
 ## 3. Đối chiếu với note Q/A
 

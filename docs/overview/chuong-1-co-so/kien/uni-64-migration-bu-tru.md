@@ -23,7 +23,7 @@ Spec không nêu phần này.
 Một kỳ bù trừ tháng đi qua ba bên (srs-08 §1.3, §3.3):
 - **Người lập** (Trung tâm QL&ĐH) tính kỳ, ra dòng kỳ và một sao kê cho mỗi nhà vận hành.
 - **Kế toán nhà vận hành** xác nhận hoặc từ chối sao kê của tổ chức mình, có thể đính kèm tệp bằng chứng khi từ chối (UP-CLR-13, UP-CLR-29).
-- **Người duyệt**: cấp 1 là Trung tâm QL&ĐH; cấp 2 là Sở Xây dựng, và thêm Sở Tài chính khi kỳ có trợ giá (UP-CLR-06, Q93). Ai phải duyệt đọc từ bảng cấu hình `tblApprovalPolicy` (UP-CLR-28).
+- **Người duyệt**: cấp 1 là Trung tâm QL&ĐH; cấp 2 là Sở Giao thông Vận tải, và thêm Sở Tài chính khi kỳ có trợ giá (UP-CLR-06, Q93). Ai phải duyệt đọc từ bảng cấu hình `tblApprovalPolicy` (UP-CLR-28).
 
 Nhà vận hành từ chối hay người duyệt từ chối thì người lập tính lại, kỳ lên version mới (UP-CLR-14). Bộ sao kê và dòng kỳ của version cũ phải còn nguyên số, người, thời điểm và lý do (UP-CLR-20). Sau khi duyệt, số của kỳ không được sửa (UP-CLR-08). Dấu vết người duyệt, thời điểm và version nằm ở `tblSettlementApproval` (srs-08 §3.3, Q97).
 

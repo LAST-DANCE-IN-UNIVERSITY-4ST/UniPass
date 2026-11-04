@@ -362,8 +362,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | StatementEvidenceResponse[] |  | Attached dispute evidence files (srs-08 UP-CLR-29) |
 | `data.evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
 | `data.evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
-| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID. Empty for an approver's file |
 | `data.evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.evidenceFiles[].settlementApprovalId` | integer int64 |  | The approval or rejection this file belongs to. Empty while the file waits for the decision |
+| `data.evidenceFiles[].settlementRunId` | string uuid |  | Settlement run ID. Set for an approver's file, empty for a statement file |
 | `data.evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
 | `data.evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
 | `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
@@ -380,8 +382,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
 | `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
 | `data.statement` | OperatorStatementResponse |  |  |
+| `data.statement.autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statement.cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statement.confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statement.confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statement.confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statement.confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statement.deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -393,7 +397,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statement.organizationName` | string |  |  |
 | `data.statement.runVersion` | integer int32 |  | example `1` |
 | `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statement.status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statement.status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -435,8 +439,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | StatementEvidenceResponse[] |  | Attached dispute evidence files (srs-08 UP-CLR-29) |
 | `data.evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
 | `data.evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
-| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID. Empty for an approver's file |
 | `data.evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.evidenceFiles[].settlementApprovalId` | integer int64 |  | The approval or rejection this file belongs to. Empty while the file waits for the decision |
+| `data.evidenceFiles[].settlementRunId` | string uuid |  | Settlement run ID. Set for an approver's file, empty for a statement file |
 | `data.evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
 | `data.evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
 | `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
@@ -453,8 +459,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
 | `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
 | `data.statement` | OperatorStatementResponse |  |  |
+| `data.statement.autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statement.cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statement.confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statement.confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statement.confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statement.confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statement.deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -466,7 +474,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statement.organizationName` | string |  |  |
 | `data.statement.runVersion` | integer int32 |  | example `1` |
 | `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statement.status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statement.status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -474,7 +482,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Dispute an operator statement**
 
-Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Requires a non-blank comment up to 500 characters. Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11.
+Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current run version of a CALCULATED run. Requires a non-blank comment up to 500 characters and at least one uploaded evidence file. Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11; docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §7 bước 3.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -495,10 +503,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Status | Meaning |
 |---|---|
 | 200 | The disputed statement. |
-| 400 | The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED). |
+| 400 | The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED), or no evidence file was uploaded (STATEMENT_DISPUTE_EVIDENCE_REQUIRED). |
 | 403 | The caller lacks permission or belongs to another organization (UNAUTHORIZED). |
 | 404 | No such statement (STATEMENT_NOT_FOUND). |
-| 409 | The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT). |
+| 409 | The statement is not DRAFT (including AUTO_CONFIRMED) or the run is not CALCULATED (STATEMENT_NOT_DRAFT). |
 
 **Response data (200)**
 
@@ -509,8 +517,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | StatementEvidenceResponse[] |  | Attached dispute evidence files (srs-08 UP-CLR-29) |
 | `data.evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
 | `data.evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
-| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID. Empty for an approver's file |
 | `data.evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.evidenceFiles[].settlementApprovalId` | integer int64 |  | The approval or rejection this file belongs to. Empty while the file waits for the decision |
+| `data.evidenceFiles[].settlementRunId` | string uuid |  | Settlement run ID. Set for an approver's file, empty for a statement file |
 | `data.evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
 | `data.evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
 | `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
@@ -527,8 +537,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
 | `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
 | `data.statement` | OperatorStatementResponse |  |  |
+| `data.statement.autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statement.cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statement.confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statement.confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statement.confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statement.confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statement.deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -540,7 +552,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statement.organizationName` | string |  |  |
 | `data.statement.runVersion` | integer int32 |  | example `1` |
 | `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statement.status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statement.status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -548,7 +560,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Upload statement dispute evidence file**
 
-Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT status. Allowed formats: PDF, PNG, JPEG. Max size: 5 MB. Max 5 files per statement. Source: srs-08 UP-CLR-29, 08 §4.14.
+Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT status. Allowed formats: PDF, DOCX, XLSX, CSV, PNG, JPG. Max size: 5 MB. Max 5 files per statement. At least one file is needed before the statement can be disputed. Source: srs-08 UP-CLR-29, 08 §4.14; docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §7 bước 3.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -562,7 +574,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `file` | string binary | yes | Evidence file (PDF, PNG, JPEG, max 5 MB) |
+| `file` | string binary | yes | Evidence file (PDF, DOCX, XLSX, CSV, PNG, JPG, max 5 MB) |
 
 **Responses**
 
@@ -582,8 +594,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | StatementEvidenceResponse |  |  |
 | `data.contentType` | string |  | MIME content type. example `"application/pdf"` |
 | `data.fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
-| `data.operatorStatementId` | string uuid |  | Operator Statement ID |
+| `data.operatorStatementId` | string uuid |  | Operator Statement ID. Empty for an approver's file |
 | `data.runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.settlementApprovalId` | integer int64 |  | The approval or rejection this file belongs to. Empty while the file waits for the decision |
+| `data.settlementRunId` | string uuid |  | Settlement run ID. Set for an approver's file, empty for a statement file |
 | `data.sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
 | `data.sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
 | `data.statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
@@ -659,13 +673,17 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 | GET | `/api/v1/settlement-runs` | List settlement runs |
 | POST | `/api/v1/settlement-runs` | Open a monthly settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}` | Read a settlement run |
+| GET | `/api/v1/settlement-runs/{settlementRunId}/approvals` | List approval history of a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/approve` | Approve a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/calculations` | Calculate a settlement run |
+| GET | `/api/v1/settlement-runs/{settlementRunId}/comparisons` | Compare two versions of a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence` | Upload a file for the coming decision on a settlement run |
+| DELETE | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}` | Delete a file that waits for the decision |
+| GET | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download` | Download a file of a decision |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/recalculations` | Recalculate a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/reject` | Reject a settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}/statements` | List statements of a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/submit` | Submit settlement run for approval |
-| POST | `/api/v1/settlement-runs/{settlementRunId}/approve` | Approve a settlement run |
-| POST | `/api/v1/settlement-runs/{settlementRunId}/reject` | Reject a settlement run |
-| GET | `/api/v1/settlement-runs/{settlementRunId}/approvals` | List approval history of a settlement run |
 
 ### GET `/api/v1/settlement-runs`
 
@@ -700,6 +718,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].createdAt` | string date-time |  |  |
 | `data.items[].formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
 | `data.items[].inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.items[].notes` | string |  | Notes or latest rejection reason |
 | `data.items[].periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
 | `data.items[].periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
 | `data.items[].periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
@@ -765,6 +784,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.createdAt` | string date-time |  |  |
 | `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
 | `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
 | `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
 | `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
 | `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
@@ -779,8 +799,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -792,7 +814,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -840,6 +862,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.createdAt` | string date-time |  |  |
 | `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
 | `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
 | `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
 | `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
 | `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
@@ -854,8 +877,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -867,7 +892,145 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### GET `/api/v1/settlement-runs/{settlementRunId}/approvals`
+
+**List approval history of a settlement run**
+
+Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE permission. Lists approval and rejection records for the run, latest version first. Source: docs/database/08-revenue-clearing.md §4.12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | List of approval records for the run. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementApprovalResponse[] |  |  |
+| `data[].approvalPolicyId` | integer int32 |  | ID of the approval policy row that was satisfied. example `1` |
+| `data[].comment` | string |  | Optional notes or mandatory rejection reason. example `"Phê duyệt bước 1 hoàn tất"` |
+| `data[].createdAt` | string date-time |  | Creation timestamp |
+| `data[].decidedAt` | string date-time |  | Timestamp when the decision was made |
+| `data[].decidedBy` | string uuid |  | Account ID of the approver |
+| `data[].decision` | enum (APPROVED, REJECTED) |  | Decision (APPROVED or REJECTED). example `"APPROVED"` |
+| `data[].evidenceFiles` | StatementEvidenceResponse[] |  | Files the approver attached to this decision. Required for a rejection, optional for an approval |
+| `data[].evidenceFiles[].contentType` | string |  | MIME content type. example `"application/pdf"` |
+| `data[].evidenceFiles[].fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
+| `data[].evidenceFiles[].operatorStatementId` | string uuid |  | Operator Statement ID. Empty for an approver's file |
+| `data[].evidenceFiles[].runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data[].evidenceFiles[].settlementApprovalId` | integer int64 |  | The approval or rejection this file belongs to. Empty while the file waits for the decision |
+| `data[].evidenceFiles[].settlementRunId` | string uuid |  | Settlement run ID. Set for an approver's file, empty for a statement file |
+| `data[].evidenceFiles[].sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data[].evidenceFiles[].sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
+| `data[].evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
+| `data[].evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
+| `data[].evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data[].runVersion` | integer int32 |  | RunVersion of the settlement run when the decision was made. example `1` |
+| `data[].settlementApprovalId` | integer int64 |  | Approval record ID. example `1` |
+| `data[].settlementRunId` | string uuid |  | Settlement run ID |
+| `data[].stepNo` | integer int32 |  | Approval step/level number (1 or 2). example `1` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/approve`
+
+**Approve a settlement run**
+
+Needs the SETTLEMENT:APPROVE permission. Maker cannot approve. Run must be in PENDING_APPROVAL (step 1) or LEVEL_1_APPROVED (step 2). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. When all policies for a step are satisfied, run transitions to LEVEL_1_APPROVED or APPROVED. When APPROVED, statements transition to FINAL. Source: srs-08 UP-CLR-06, 07, 15, 16, 26, 27, 28; docs/database/08-revenue-clearing.md §4.12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to approve |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `comment` | string |  | Optional approval notes or justification. length >= 0. length <= 500. example `"Đã đối chiếu khớp dữ liệu liên ngành"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The run approved at this step. |
+| 403 | The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), policy already approved (POLICY_ALREADY_APPROVED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
+| 422 | The maker cannot approve their own run (MAKER_CANNOT_APPROVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -918,6 +1081,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.createdAt` | string date-time |  |  |
 | `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
 | `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
 | `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
 | `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
 | `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
@@ -932,8 +1096,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -945,9 +1111,162 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
+
+### GET `/api/v1/settlement-runs/{settlementRunId}/comparisons`
+
+**Compare two versions of a settlement run**
+
+Needs SETTLEMENT:READ. Shows, per organization, route and revenue class, the amount in each version and the difference (later minus earlier), in VND. By default the current version against the one before; fromVersion and toVersion choose others. An operator's accountant sees only their own organization. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §13.1 mục 5, §8.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+| `fromVersion (query)` | integer int32 |  | Earlier version. Default: the one before toVersion |
+| `toVersion (query)` | integer int32 |  | Later version. Default: the current version |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The changes between the two versions. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND) or no such version (SETTLEMENT_VERSION_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunComparisonResponse |  |  |
+| `data.fromVersion` | integer int32 |  | The earlier version. example `1` |
+| `data.organizations` | OrganizationChange[] |  | One entry per organization, lowest id first. An operator's accountant sees only their own |
+| `data.organizations[].deltaVnd` | integer int64 |  | Later minus earlier, in VND. Negative when the amount fell. example `20000` |
+| `data.organizations[].fromTotalVnd` | integer int64 |  | Total of the earlier version, in VND, an integer. example `100000` |
+| `data.organizations[].lines` | LineChange[] |  |  |
+| `data.organizations[].lines[].deltaVnd` | integer int64 |  | example `20000` |
+| `data.organizations[].lines[].fromAmountVnd` | integer int64 |  | Amount in the earlier version, 0 if the line was not there. example `100000` |
+| `data.organizations[].lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | example `"PASS_PRORATA"` |
+| `data.organizations[].lines[].routeId` | integer int32 |  | Empty for an organization-level line |
+| `data.organizations[].lines[].toAmountVnd` | integer int64 |  | Amount in the later version, 0 if the line is gone. example `120000` |
+| `data.organizations[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.organizations[].organizationId` | integer int32 |  |  |
+| `data.organizations[].toTotalVnd` | integer int64 |  | Total of the later version, in VND, an integer. example `120000` |
+| `data.runNo` | string |  | example `"CLR-20261001-001"` |
+| `data.settlementRunId` | string uuid |  |  |
+| `data.toVersion` | integer int32 |  | The later version. example `2` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/decision-evidence`
+
+**Upload a file for the coming decision on a settlement run**
+
+Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN (the maker is then refused with MAKER_CANNOT_APPROVE, like approve and reject). Multipart form field 'file'. The run must be PENDING_APPROVAL or LEVEL_1_APPROVED and the caller must not be its maker. The file waits until the caller approves or rejects; a rejection needs at least one. Allowed: PDF, DOCX, XLSX, CSV, PNG, JPG; 5 MB each; 5 files per decision. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §3 nguyên tắc 8, §7 bước 6, 7; srs-08 UP-CLR-29.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `file` | string binary | yes | File (PDF, DOCX, XLSX, CSV, PNG, JPG, max 5 MB) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | The stored file. |
+| 400 | Empty file (EVIDENCE_FILE_EMPTY), type (EVIDENCE_FILE_TYPE_UNSUPPORTED), size (EVIDENCE_FILE_SIZE_EXCEEDED) or count (EVIDENCE_FILE_COUNT_EXCEEDED). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL). |
+| 422 | The caller is the maker of the run (MAKER_CANNOT_APPROVE). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StatementEvidenceResponse |  |  |
+| `data.contentType` | string |  | MIME content type. example `"application/pdf"` |
+| `data.fileName` | string |  | Uploaded file name. example `"doi-soat-thang-10.pdf"` |
+| `data.operatorStatementId` | string uuid |  | Operator Statement ID. Empty for an approver's file |
+| `data.runVersion` | integer int32 |  | Run version when this evidence was attached. example `1` |
+| `data.settlementApprovalId` | integer int64 |  | The approval or rejection this file belongs to. Empty while the file waits for the decision |
+| `data.settlementRunId` | string uuid |  | Settlement run ID. Set for an approver's file, empty for a statement file |
+| `data.sha256` | string |  | SHA-256 hash of the file content in lower-case hex. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.sizeBytes` | integer int64 |  | File size in bytes. example `102400` |
+| `data.statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
+| `data.uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
+| `data.uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `message` | string |  |  |
+
+### DELETE `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}`
+
+**Delete a file that waits for the decision**
+
+Needs SETTLEMENT:APPROVE. Only the person who uploaded the file may delete it, and only before the decision it belongs to is made. Source: srs-08 UP-CLR-29.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+| `evidenceId (path)` | integer int64 | yes | Evidence ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The file is deleted. |
+| 404 | No such file, or it is not the caller's (EVIDENCE_NOT_FOUND). |
+| 409 | The file already belongs to a decision (EVIDENCE_LOCKED_AFTER_DISPUTE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | object |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download`
+
+**Download a file of a decision**
+
+Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE. Streams the file attached to an approval or rejection. A file still waiting for its decision is visible only to the person who uploaded it. Source: srs-08 UP-CLR-29.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+| `evidenceId (path)` | integer int64 | yes | Evidence ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The file stream. |
+| 404 | No such file (EVIDENCE_NOT_FOUND). |
+
+**Response data (200)**
+
+None.
 
 ### POST `/api/v1/settlement-runs/{settlementRunId}/recalculations`
 
@@ -995,6 +1314,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.createdAt` | string date-time |  |  |
 | `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
 | `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
 | `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
 | `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
 | `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
@@ -1009,8 +1329,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -1022,7 +1344,95 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data.statements[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/reject`
+
+**Reject a settlement run**
+
+Needs the SETTLEMENT:APPROVE permission. Maker cannot reject. Run must be in PENDING_APPROVAL or LEVEL_1_APPROVED. Requires mandatory rejection reason (up to 500 characters). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. Transitions run to REJECTED. Recalculation is required before re-submitting. Source: srs-08 UP-CLR-22, 26; docs/database/08-revenue-clearing.md §4.12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to reject |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `comment` | string | yes | Required rejection reason (why the settlement run cannot be approved). length >= 0. length <= 500. example `"Cần rà soát lại số liệu phân bổ tuyến buýt Transerco"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The rejected run. |
+| 400 | The rejection reason is missing or longer than 500 characters (APPROVAL_REJECT_REASON_REQUIRED). |
+| 403 | The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED). |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
+| 422 | The maker cannot reject their own run (MAKER_CANNOT_APPROVE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -1054,8 +1464,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | OperatorStatementResponse[] |  |  |
+| `data[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
 | `data[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
 | `data[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
 | `data[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
@@ -1067,7 +1479,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].organizationName` | string |  |  |
 | `data[].runVersion` | integer int32 |  | example `1` |
 | `data[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
-| `data[].status` | enum (DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `message` | string |  |  |
 
@@ -1094,102 +1506,100 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
 | 409 | The run is not CALCULATED (SETTLEMENT_RUN_NOT_CALCULATED), has unconfirmed statements (SETTLEMENT_STATEMENTS_NOT_CONFIRMED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
 
-### POST `/api/v1/settlement-runs/{settlementRunId}/approve`
+**Response data (200)**
 
-**Approve a settlement run**
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
 
-Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN permission. Maker cannot approve. Run must be in PENDING_APPROVAL (step 1) or LEVEL_1_APPROVED (step 2). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. When all policies for a step are satisfied, run transitions to LEVEL_1_APPROVED or APPROVED. When APPROVED, statements transition to FINAL. Source: srs-08 UP-CLR-06, 07, 15, 16, 26, 27, 28; docs/database/08-revenue-clearing.md §4.12.
+## SettlementTask
+
+Chia & Duyệt (Clearing): the work waiting for the caller, by role.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/settlement-tasks` | List the caller's pending work |
+
+### GET `/api/v1/settlement-tasks`
+
+**List the caller's pending work**
+
+Needs STATEMENT:CONFIRM, SETTLEMENT:RUN or SETTLEMENT:APPROVE. Returns the work for the permissions the caller holds: an operator's accountant sees the statements of their own organization to confirm or dispute, with the deadline; the maker sees runs to calculate, recalculate or submit; an approver sees runs waiting at their level, with the statements the system auto-confirmed. Read-only: nothing is sent to anyone. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §8, §13.1 mục 6.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `settlementRunId (path)` | string uuid | yes | Run to approve |
-
-**Request body**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `comment` | string |  | Optional approval comment, up to 500 characters |
 
 **Responses**
 
 | Status | Meaning |
 |---|---|
-| 200 | The run approved at this step. |
-| 403 | The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED). |
-| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
-| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), policy already approved (POLICY_ALREADY_APPROVED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
-| 422 | The maker cannot approve their own run (MAKER_CANNOT_APPROVE). |
-
-### POST `/api/v1/settlement-runs/{settlementRunId}/reject`
-
-**Reject a settlement run**
-
-Needs SETTLEMENT:APPROVE or SETTLEMENT:RUN permission. Maker cannot reject. Run must be in PENDING_APPROVAL or LEVEL_1_APPROVED. Requires mandatory rejection reason (up to 500 characters). Approver must match required role and organization type in tblApprovalPolicy. Recomputed input hash is verified; if mismatched, run is automatically REJECTED. Transitions run to REJECTED. Recalculation is required before re-submitting. Source: srs-08 UP-CLR-22, 26; docs/database/08-revenue-clearing.md §4.12.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `settlementRunId (path)` | string uuid | yes | Run to reject |
-
-**Request body**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `comment` | string | yes | Mandatory rejection reason, up to 500 characters |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | The rejected run. |
-| 400 | The rejection reason is missing or longer than 500 characters (APPROVAL_REJECT_REASON_REQUIRED). |
-| 403 | The approver's role or organization does not match the policy (APPROVAL_POLICY_NOT_MATCHED). |
-| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
-| 409 | The run is not awaiting approval (SETTLEMENT_RUN_NOT_AWAITING_APPROVAL), approver already decided in this version (APPROVER_ALREADY_DECIDED), or input data hash changed (SETTLEMENT_INPUT_DATA_CHANGED). |
-| 422 | The maker cannot reject their own run (MAKER_CANNOT_APPROVE). |
-
-### GET `/api/v1/settlement-runs/{settlementRunId}/approvals`
-
-**List approval history of a settlement run**
-
-Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE permission. Lists approval and rejection records for the run, latest version first. Source: docs/database/08-revenue-clearing.md §4.12.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `settlementRunId (path)` | string uuid | yes | Run ID |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | List of approval records for the run. |
-| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 200 | The pending work, empty when there is none. |
+| 403 | The caller holds none of the three permissions. |
 
 **Response data (200)**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `code` | integer int32 |  |  |
-| `data` | SettlementApprovalResponse[] |  |  |
-| `data[].settlementApprovalId` | integer int64 |  | ID của bản ghi duyệt |
-| `data[].settlementRunId` | string uuid |  | ID của kỳ quyết toán |
-| `data[].approvalPolicyId` | integer int16 |  | ID chính sách phê duyệt thỏa mãn |
-| `data[].stepNo` | integer int16 |  | Cấp phê duyệt (1 hoặc 2) |
-| `data[].runVersion` | integer int16 |  | Phiên bản kỳ được duyệt |
-| `data[].decision` | enum (APPROVED, REJECTED) |  | Quyết định duyệt |
-| `data[].decidedBy` | string uuid |  | Định danh cán bộ ra quyết định |
-| `data[].decidedAt` | string date-time |  | Thời điểm quyết định |
-| `data[].comment` | string |  | Ý kiến hoặc lý do từ chối |
+| `data` | SettlementTaskResponse[] |  |  |
+| `data[].autoConfirmedStatementNos` | string[] |  | Statements of the run that the system auto-confirmed. For SUBMIT and APPROVE_RUN, so the approver sees them |
+| `data[].confirmDeadlineAt` | string date-time |  | Answer by this time or the statement is auto-confirmed. Only for CONFIRM_STATEMENT |
+| `data[].operatorStatementId` | string uuid |  | The statement to answer. Only for CONFIRM_STATEMENT |
+| `data[].periodStart` | string date |  |  |
+| `data[].runNo` | string |  | example `"CLR-20261001-001"` |
+| `data[].runStatus` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  |  |
+| `data[].runVersion` | integer int32 |  | example `1` |
+| `data[].settlementRunId` | string uuid |  |  |
+| `data[].statementNo` | string |  | example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data[].taskType` | enum (CONFIRM_STATEMENT, CALCULATE, RECALCULATE, SUBMIT, APPROVE_RUN) |  | What the caller has to do. example `"CONFIRM_STATEMENT"` |
 | `message` | string |  |  |
-

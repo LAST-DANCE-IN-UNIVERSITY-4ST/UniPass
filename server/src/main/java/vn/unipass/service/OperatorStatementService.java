@@ -21,5 +21,11 @@ public interface OperatorStatementService {
     DownloadedEvidence downloadEvidence(UUID operatorStatementId, Long evidenceId);
 
     void deleteEvidence(UUID operatorStatementId, Long evidenceId);
+
+    /**
+     * Confirms by the system every DRAFT statement of a CALCULATED run's current version whose confirm window has closed.
+     * Returns how many were confirmed. Source: QT §7 bước 3; UNI-73 B4.
+     */
+    int autoConfirmOverdueStatements();
 }
 

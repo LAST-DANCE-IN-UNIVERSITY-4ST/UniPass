@@ -71,14 +71,15 @@ public class OperatorStatementController {
 
     @Operation(summary = "Dispute an operator statement",
             description = "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. The statement must be DRAFT in the current "
-                    + "run version of a CALCULATED run. Requires a non-blank comment up to 500 characters. Moves the statement to DISPUTED; "
-                    + "the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11.")
+                    + "run version of a CALCULATED run. Requires a non-blank comment up to 500 characters and at least one uploaded evidence file. "
+                    + "Moves the statement to DISPUTED; the run remains in CALCULATED. Source: srs-08 UP-CLR-13, 14, UP-IAM-11; "
+                    + "docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §7 bước 3.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The disputed statement."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The dispute reason is missing or longer than 500 characters (STATEMENT_DISPUTE_REASON_REQUIRED), or no evidence file was uploaded (STATEMENT_DISPUTE_EVIDENCE_REQUIRED)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks permission or belongs to another organization (UNAUTHORIZED)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such statement (STATEMENT_NOT_FOUND)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The statement is not DRAFT or the run is not CALCULATED (STATEMENT_NOT_DRAFT).")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The statement is not DRAFT (including AUTO_CONFIRMED) or the run is not CALCULATED (STATEMENT_NOT_DRAFT).")
     })
     @PreAuthorize("hasAuthority('STATEMENT:CONFIRM')")
     @PostMapping("/{operatorStatementId}/dispute")
@@ -91,7 +92,8 @@ public class OperatorStatementController {
 
     @Operation(summary = "Upload statement dispute evidence file",
             description = "Needs the STATEMENT:CONFIRM permission with OWN_ORGANIZATION scope. Multipart form file. Statement must be in DRAFT "
-                    + "status. Allowed formats: PDF, PNG, JPEG. Max size: 5 MB. Max 5 files per statement. Source: srs-08 UP-CLR-29, 08 §4.14.")
+                    + "status. Allowed formats: PDF, DOCX, XLSX, CSV, PNG, JPG. Max size: 5 MB. Max 5 files per statement. At least one file is needed "
+                    + "before the statement can be disputed. Source: srs-08 UP-CLR-29, 08 §4.14; docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §7 bước 3.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "The uploaded evidence record."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "File size exceeded (EVIDENCE_FILE_SIZE_EXCEEDED), type unsupported (EVIDENCE_FILE_TYPE_UNSUPPORTED), count exceeded (EVIDENCE_FILE_COUNT_EXCEEDED), or file is empty (EVIDENCE_FILE_EMPTY)."),
@@ -104,7 +106,7 @@ public class OperatorStatementController {
     @PostMapping(value = "/{operatorStatementId}/evidence", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<StatementEvidenceResponse> uploadEvidence(
             @Parameter(description = "Operator Statement ID.") @PathVariable UUID operatorStatementId,
-            @Parameter(description = "Evidence file (PDF, PNG, JPEG, max 5 MB).") @RequestParam("file") MultipartFile file) {
+            @Parameter(description = "Evidence file (PDF, DOCX, XLSX, CSV, PNG, JPG, max 5 MB).") @RequestParam("file") MultipartFile file) {
         return ApiResponse.<StatementEvidenceResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message(ResponseMessage.EVIDENCE_UPLOADED_SUCCESS.getMessage())
