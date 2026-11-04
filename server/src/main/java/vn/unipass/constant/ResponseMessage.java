@@ -61,7 +61,23 @@ public enum ResponseMessage {
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),
     SETTLEMENT_APPROVED_SUCCESS("Phê duyệt đợt quyết toán thành công"),
-    SETTLEMENT_DETAIL_SUCCESS("Lấy chi tiết đợt quyết toán thành công");
+    SETTLEMENT_DETAIL_SUCCESS("Lấy chi tiết đợt quyết toán thành công"),
+    SETTLEMENT_CALCULATED_SUCCESS("Tính kỳ quyết toán thành công"),
+    SETTLEMENT_RECALCULATED_SUCCESS("Tính lại kỳ quyết toán thành công"),
+    SETTLEMENT_LIST_SUCCESS("Lấy danh sách kỳ quyết toán thành công"),
+    STATEMENT_CONFIRMED_SUCCESS("Xác nhận sao kê thành công"),
+    STATEMENT_DISPUTED_SUCCESS("Từ chối sao kê thành công"),
+    STATEMENT_DETAIL_SUCCESS("Lấy chi tiết sao kê thành công"),
+    STATEMENT_LIST_SUCCESS("Lấy danh sách sao kê thành công"),
+    EVIDENCE_UPLOADED_SUCCESS("Tải lên tệp bằng chứng thành công"),
+    EVIDENCE_DELETED_SUCCESS("Xóa tệp bằng chứng thành công"),
+    SETTLEMENT_SUBMITTED_SUCCESS("Trình duyệt đợt quyết toán thành công"),
+    SETTLEMENT_REJECTED_SUCCESS("Từ chối đợt quyết toán thành công"),
+    SETTLEMENT_APPROVAL_LIST_SUCCESS("Lấy danh sách lượt phê duyệt thành công"),
+    DECISION_EVIDENCE_UPLOADED_SUCCESS("Tải lên tệp đính kèm quyết định thành công"),
+    DECISION_EVIDENCE_DELETED_SUCCESS("Xóa tệp đính kèm quyết định thành công"),
+    SETTLEMENT_COMPARISON_SUCCESS("So sánh phiên bản kỳ quyết toán thành công"),
+    SETTLEMENT_TASK_LIST_SUCCESS("Lấy danh sách việc chờ thành công");
 
     private final String message;
 

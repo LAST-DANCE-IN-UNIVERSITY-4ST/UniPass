@@ -1,0 +1,25 @@
+package vn.unipass.dto.response.clearing;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class StatementDetailResponse {
+
+    @Schema(description = "Statement header and figures.")
+    OperatorStatementResponse statement;
+
+    @Schema(description = "Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19).")
+    List<StatementRouteItemResponse> routeItems;
+
+    @Schema(description = "Attached dispute evidence files (srs-08 UP-CLR-29).")
+    List<StatementEvidenceResponse> evidenceFiles;
+}
+

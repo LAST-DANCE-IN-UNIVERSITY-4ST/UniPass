@@ -91,7 +91,7 @@
       "noAccount": "Passenger without an account?",
       "registerNow": "Register a passenger account",
       "seedAccountsTitle": "Seeded staff accounts for testing (password in .env)",
-      "footer": "© 2026 - Hanoi Department of Construction • Hanoi Traffic Management and Operation Center",
+      "footer": "© 2026 - Hanoi Department of Transport • Hanoi Traffic Management and Operation Center",
       "version": "Version 1.0.0"
     },
     "email": {
@@ -258,7 +258,7 @@
       "revenue": {
         "title": "Sharing revenue between routes",
         "items": {
-          "split": "The money of a multimodal ticket is shared among the routes the passenger rode, by the number of boardings and the distance on each route. The split is approved in two levels: the Transport Management and Operation Center, then the Department of Construction."
+          "split": "The money of a multimodal ticket is shared among the routes the passenger rode, by the number of boardings and the distance on each route. The split is approved in two levels: the Transport Management and Operation Center, then the Department of Transport."
         },
         "source": "Decision 3316/QĐ-UBND, Annex I item 3.4; Decision 3680/QĐ-UBND, Articles 15 and 19.1; UniPass approval procedure."
       },
@@ -321,7 +321,7 @@
           "qd3680": "Decision 3680/QĐ-UBND of 16/07/2024 on the interconnected automatic fare collection (AFC) system.",
           "notice": "Notice of the Hanoi Transport Management and Operation Center of 28/08/2026 on rolling out the multimodal electronic ticket from 01/09/2026."
         },
-        "source": "Hanoi People's Committee portal; Hanoi Department of Construction website."
+        "source": "Hanoi People's Committee portal; Hanoi Department of Transport website."
       },
       "account": {
         "title": "UniPass account rules",
@@ -361,7 +361,7 @@
     "tagline": "Interconnected bus – metro ticket system of Hanoi",
     "contact": {
       "title": "Contact",
-      "department": "Hanoi Department of Construction",
+      "department": "Hanoi Department of Transport",
       "center": "Hanoi Transport Management and Operation Center",
       "phoneLabel": "Phone:",
       "emailLabel": "Email:"
@@ -371,7 +371,7 @@
       "policy": "Policies and rules",
       "login": "Log in",
       "register": "Create a passenger account",
-      "department": "Hanoi Department of Construction",
+      "department": "Hanoi Department of Transport",
       "eticket": "Apply for an electronic ticket card"
     },
     "legal": {
@@ -382,7 +382,7 @@
       "qd5290": "Decision 5290/QĐ-UBND – Bus fares and concessions",
       "qd3680": "Decision 3680/QĐ-UBND – Automatic fare collection system"
     },
-    "copyright": "© 2026 - Hanoi Department of Construction • Hanoi Transport Management and Operation Center",
+    "copyright": "© 2026 - Hanoi Department of Transport • Hanoi Transport Management and Operation Center",
     "version": "Version 1.0.0",
     "backToTop": "Back to top"
   },

@@ -17,7 +17,10 @@ Từ 26/10/2026 phần bù trừ chia đôi. Tuấn Anh giữ khâu phân bổ: 
 - Sao kê: phải trả ròng = doanh thu + trợ giá − tiền mặt đã thu − khấu trừ ([08 §4.10](../../database/08-revenue-clearing.md)). P0: trợ giá, tiền mặt và khấu trừ đều bằng 0 (UP-CLR-18, Q11). Mỗi tổ chức bù trừ có một sao kê, kể cả khi bằng 0 (Q87).
 - Nhà vận hành xác nhận sao kê của mình trước khi trình duyệt. Từ chối phải ghi lý do, có thể đính kèm tệp bằng chứng (Q94). Có sao kê bị từ chối thì kỳ đứng ở `CALCULATED` đến khi người lập tính lại (Q16, Q98).
 - Trình duyệt và mỗi lượt duyệt kiểm lại `InputDataHash`; dữ liệu đầu vào đổi thì không đi tiếp (Q95).
-- Duyệt hai cấp. Cấp 1: Trung tâm QL&ĐH, kỳ thành `LEVEL_1_APPROVED` (Q96). Cấp 2: Sở Xây dựng; kỳ có trợ giá thì thêm Sở Tài chính, hai Sở duyệt độc lập (Q93). Ai phải duyệt đọc từ `tblApprovalPolicy` (Q100). Mọi người duyệt trong một version khác nhau và khác người lập ([08 §4.12](../../database/08-revenue-clearing.md)). Người duyệt từ chối phải ghi lý do, kỳ lưu `REJECTED` và phải tính lại thành version mới (Q84). `APPROVED` khóa số, không có `FINALIZED` (Q97).
+- Sao kê quá 5 ngày không trả lời thì hệ thống tự xác nhận (`AUTO_CONFIRMED`), tính như đã xác nhận (UP-CLR-30, UNI-73).
+- Từ chối (nhà vận hành hay người duyệt) phải ghi lý do và kèm ít nhất 1 tệp PDF, DOCX, XLSX, CSV, PNG, JPG (UP-CLR-33, UNI-73).
+- Xem so sánh hai phiên bản và danh sách việc chờ theo vai trò (UP-CLR-31, 32, UNI-73).
+- Duyệt hai cấp. Cấp 1: Trung tâm QL&ĐH, kỳ thành `LEVEL_1_APPROVED` (Q96). Cấp 2: Sở Giao thông Vận tải; kỳ có trợ giá thì thêm Sở Tài chính, hai Sở duyệt độc lập (Q93). Ai phải duyệt đọc từ `tblApprovalPolicy` (Q100). Mọi người duyệt trong một version khác nhau và khác người lập ([08 §4.12](../../database/08-revenue-clearing.md)). Người duyệt từ chối phải ghi lý do, kỳ lưu `REJECTED` và phải tính lại thành version mới (Q84). `APPROVED` khóa số, không có `FINALIZED` (Q97).
 - Kỳ chỉ `MONTHLY` (Q86). Số kỳ `CLR-<PeriodStart>-<seq>`, số sao kê `<RunNo>-<mã tổ chức>-V<version>` (Q85).
 
 Đăng nhập và phân quyền nằm ở module này. Quyền duyệt, quyền chạy kỳ, và phạm vi «chỉ thấy sao kê của tổ chức mình» là quy tắc của bù trừ ([08 §8](../../database/08-revenue-clearing.md)).
@@ -59,6 +62,8 @@ Khi bên cung cấp chưa xong (30/10/2026, Q81, Q89–Q91):
 - Test dùng bản giả `PassAllocation` và `RideQuery`, chỉ trả số đã chốt.
 - Một seeder demo, chỉ chạy khi bật biến môi trường, tạo tạm 1 tuyến buýt, 1 tuyến metro, vé trong `tblPassengerTicket`, phân bổ và dòng phân bổ của hai bài 300.000đ và 500.000đ. Seeder không ghi `tblRide`. Báo Tuấn Anh và Bảo về dữ liệu tạm này.
 
+Đã làm ở UNI-66 (31/10/2026): chữ ký ở [03-giao-dien-module.md](../architecture/03-giao-dien-module.md) §2.1; bản tạm `TemporaryPassAllocation` và `NotConnectedRideQuery` (trả rỗng, Q3); `ClearingDemoSeeder` bật bằng `SEED_CLEARING_DEMO=true`, tạo tuyến `DEMO-BUS-01`, `DEMO-METRO-01`, một hành khách demo không tài khoản đăng nhập kèm ví `STORED_VALUE` (vé tháng bắt buộc có ví, Q15), hai vé `DEMO-CLR-300K`, `DEMO-CLR-500K` và phân bổ tháng 10/2026 của hai bài.
+
 Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền không có khóa ngoại sang AI ([srs-10a](../tuan-anh/srs-10a-goi-y-ve.md)).
 
 ## 5. Phần khó của module
@@ -72,6 +77,8 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 
 ## 6. Màn hình
 
+Chi tiết từng màn (route, vai trò, dữ liệu API, trạng thái, hành động, lỗi) ở [man-hinh-ky-duyet-sao-ke.md](man-hinh-ky-duyet-sao-ke.md) (UNI-73) để task màn hình dùng.
+
 | Màn hình | Người dùng |
 |---|---|
 | Đăng nhập nhân viên: email và mật khẩu, rồi OTP | Mọi nhân viên |
@@ -82,7 +89,7 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 | Sao kê theo tổ chức, tổng dòng bằng giá vé, số lượt và km theo tuyến | Người lập, người duyệt, kế toán nhà vận hành |
 | Xác nhận hoặc từ chối sao kê, đính kèm tệp bằng chứng khi từ chối, xem version cũ, lý do và tệp | Kế toán nhà vận hành |
 | Quên mật khẩu bằng OTP | Mọi người dùng |
-| Duyệt hoặc từ chối | Trung tâm QL&ĐH, Sở Xây dựng, Sở Tài chính (kỳ có trợ giá) |
+| Duyệt hoặc từ chối | Trung tâm QL&ĐH, Sở Giao thông Vận tải, Sở Tài chính (kỳ có trợ giá) |
 
 ## 7. Bài kiểm tra bắt buộc
 
@@ -93,7 +100,7 @@ Kiên cũng đọc migration của phần AI để giữ UP-AI-05: bảng tiền
 | Trình duyệt khi còn sao kê chưa xác nhận | Bị từ chối | [srs-08](srs-08-bu-tru.md) UP-CLR-14 |
 | Người lập bấm duyệt | Bị từ chối | [srs-08](srs-08-bu-tru.md) UP-CLR-07 |
 | Nhân viên không có quyền duyệt gọi API duyệt | Bị từ chối | [srs-01](srs-01-dang-nhap.md) UP-IAM-04 |
-| Kỳ có trợ giá, chỉ Sở Xây dựng duyệt cấp 2 (unit test hàm "ai phải duyệt") | Chưa `APPROVED`, còn chờ Sở Tài chính | [srs-08](srs-08-bu-tru.md) UP-CLR-28 |
+| Kỳ có trợ giá, chỉ Sở Giao thông Vận tải duyệt cấp 2 (unit test hàm "ai phải duyệt") | Chưa `APPROVED`, còn chờ Sở Tài chính | [srs-08](srs-08-bu-tru.md) UP-CLR-28 |
 
 Số chia (216.585 + 83.415, 209.924 + 290.076, 283.333 + 216.667) do Tuấn Anh giữ. Kiên nối kịch bản chạy hết đường demo: đăng ký → mua vé → quẹt → phân bổ → chốt kỳ → hai người duyệt → tổng dòng bằng giá vé. Mỗi người viết đoạn của module mình.
 
@@ -136,7 +143,7 @@ Số chia (216.585 + 83.415, 209.924 + 290.076, 283.333 + 216.667) do Tuấn Anh
 | Q25 | Thu hồi token khi đăng xuất | 17/10/2026: không thu hồi. Thay 22/10/2026 (Q40): đăng xuất thu hồi phiên ngay |
 | Q37–Q45 | Admin tổ chức, OTP mỗi lần đăng nhập nhân viên, phiên, đăng ký hành khách bằng email, mật khẩu | 22/10/2026 (UNI-11), xem [srs-01](srs-01-dang-nhap.md) §5.1 |
 | Q54–Q56, Q60 | OTP trên `tblMfaFactor`, phiên bằng Spring Session JDBC, vai trò theo loại tổ chức là hằng số | 22–23/10/2026, xem [srs-01](srs-01-dang-nhap.md) §5.1 |
-| Q58, Q59 | Mã tổ chức seed, `StaffCode` và họ tên nhân viên seed | 23/10/2026 (UNI-13 Q58, Q59b): mã tổ chức `FMC`, `SXD`, `STC`, `TRANSERCO`, `METRO`, tên chính thức. `StaffCode` = `<mã tổ chức>-NNN`, `FullName` theo chức danh kèm tên tổ chức. Xem [srs-01](srs-01-dang-nhap.md) §5.1 |
+| Q58, Q59 | Mã tổ chức seed, `StaffCode` và họ tên nhân viên seed | 23/10/2026 (UNI-13 Q58, Q59b): mã tổ chức `FMC`, `SXD`, `STC`, `TRANSERCO`, `METRO`, tên chính thức. `StaffCode` = `<mã tổ chức>-NNN`, `FullName` theo chức danh kèm tên tổ chức. Xem [srs-01](srs-01-dang-nhap.md) §5.1 | **Đổi 04/11/2026 (UNI-73, Q102 của srs-08): mã `SXD` thành `SGTVT`, mã nhân viên `SGTVT-00n`, email `sgtvt.*`.**
 | Q44, Q46–Q53 (22/10/2026, đã trả lời, xem srs-01 §5.1) | Họ tên lúc đăng ký, ai cấp `ORG_ADMIN`, số phiên hành khách, tự đăng nhập sau đăng ký, thu hồi phiên khi đổi mật khẩu, giới hạn gửi lại OTP, email tài khoản seed, `EMAIL_OTP` cho nạp ví, độ dài tối đa mật khẩu | |
 
 ## 10. Ngoài phạm vi

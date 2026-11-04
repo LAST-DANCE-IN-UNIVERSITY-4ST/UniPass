@@ -55,7 +55,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(orgAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(financeViewer).contains("SETTLEMENT:READ");
-        assertThat(sensitive).containsExactlyInAnyOrder("SETTLEMENT:APPROVE", "FAREPOLICY:MANAGE");
+        // FRAUD:VIEW is sensitive since V23 (UNI-100, module Đo).
+        assertThat(sensitive).containsExactlyInAnyOrder("SETTLEMENT:APPROVE", "FAREPOLICY:MANAGE", "FRAUD:VIEW");
     }
 
     @Test
@@ -86,7 +87,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
                         + "join tblUserRole ur on ur.UserAccountId = a.UserAccountId join tblRole r on r.RoleId = ur.RoleId "
                         + "where a.UserType = 'STAFF'");
 
-        assertThat(organizations).containsExactlyInAnyOrder("FMC", "SXD", "STC", "TRANSERCO", "METRO");
+        assertThat(organizations).containsExactlyInAnyOrder("FMC", "SGTVT", "STC", "TRANSERCO", "METRO");
         assertThat(settlementParties).containsExactlyInAnyOrder("TRANSERCO", "METRO");
         assertThat(staff).hasSize(17); // UNI-64 Q10, Q93e: STC-003
         assertThat(staff).allSatisfy(row -> {
@@ -110,8 +111,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
                         "FMC-004 " + seedEmail("fmc.clearing-approver") + " CLEARING_APPROVER",
                         "FMC-005 " + seedEmail("fmc.support-agent") + " SUPPORT_AGENT",
                         "FMC-006 " + seedEmail("fmc.auditor") + " AUDITOR",
-                        "SXD-001 " + seedEmail("sxd.org-admin") + " ORG_ADMIN",
-                        "SXD-002 " + seedEmail("sxd.regulator-approver") + " REGULATOR_APPROVER",
+                        "SGTVT-001 " + seedEmail("sgtvt.org-admin") + " ORG_ADMIN",
+                        "SGTVT-002 " + seedEmail("sgtvt.regulator-approver") + " REGULATOR_APPROVER",
                         "STC-001 " + seedEmail("stc.org-admin") + " ORG_ADMIN",
                         "STC-002 " + seedEmail("stc.finance-viewer") + " FINANCE_VIEWER",
                         "STC-003 " + seedEmail("stc.finance-approver") + " FINANCE_APPROVER", // UNI-64 Q10, Q93e

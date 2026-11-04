@@ -33,7 +33,7 @@ import vn.unipass.validator.password.PasswordValidator;
 /**
  * Creates the 17 staff accounts of srs-01 §3.3 at startup. Email domain and the shared password come from .env;
  * no password or hash is written in migrations or code. Existing accounts are skipped, never overwritten.
- * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1; UNI-64 B17 (STC-003, Q93e).
+ * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1; UNI-64 B17 (STC-003, Q93e); UNI-73 Q1 (SGTVT replaces SXD).
  */
 @Slf4j
 @Component
@@ -47,8 +47,8 @@ public class StaffSeeder implements CommandLineRunner {
             new SeedStaff("FMC-004", "FMC", "Người duyệt bước 1", "CLEARING_APPROVER", "fmc.clearing-approver"),
             new SeedStaff("FMC-005", "FMC", "Chăm sóc khách hàng", "SUPPORT_AGENT", "fmc.support-agent"),
             new SeedStaff("FMC-006", "FMC", "Kiểm toán", "AUDITOR", "fmc.auditor"),
-            new SeedStaff("SXD-001", "SXD", "Quản trị tổ chức", "ORG_ADMIN", "sxd.org-admin"),
-            new SeedStaff("SXD-002", "SXD", "Người duyệt bước 2", "REGULATOR_APPROVER", "sxd.regulator-approver"),
+            new SeedStaff("SGTVT-001", "SGTVT", "Quản trị tổ chức", "ORG_ADMIN", "sgtvt.org-admin"),
+            new SeedStaff("SGTVT-002", "SGTVT", "Người duyệt bước 2", "REGULATOR_APPROVER", "sgtvt.regulator-approver"),
             new SeedStaff("STC-001", "STC", "Quản trị tổ chức", "ORG_ADMIN", "stc.org-admin"),
             new SeedStaff("STC-002", "STC", "Cán bộ xem trợ giá", "FINANCE_VIEWER", "stc.finance-viewer"),
             new SeedStaff("STC-003", "STC", "Người duyệt trợ giá", "FINANCE_APPROVER", "stc.finance-approver"),
@@ -62,7 +62,7 @@ public class StaffSeeder implements CommandLineRunner {
     // Short organization names of srs-01 §3.3, used in FullName (Q59b).
     private static final Map<String, String> SHORT_ORGANIZATION_NAMES = Map.of(
             "FMC", "Trung tâm QL&ĐH",
-            "SXD", "Sở Xây dựng",
+            "SGTVT", "Sở Giao thông Vận tải",
             "STC", "Sở Tài chính",
             "TRANSERCO", "Transerco",
             "METRO", "Metro");

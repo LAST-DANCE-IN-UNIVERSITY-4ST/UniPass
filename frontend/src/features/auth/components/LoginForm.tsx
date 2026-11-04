@@ -229,7 +229,7 @@ export function LoginForm() {
       <footer className="w-full text-center mt-3 pt-2 shrink-0 text-xs text-text-muted border-t border-border">
         <p className="m-0 font-medium">
           {t("auth.login.footer", {
-            fallback: "© 2026 - Sở Xây dựng Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
+            fallback: "© 2026 - Sở Giao thông Vận tải Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
           })}
         </p>
         <p className="mt-0.5 mb-0 opacity-80">{t("auth.login.version", { fallback: "Phiên bản 1.0.0" })}</p>

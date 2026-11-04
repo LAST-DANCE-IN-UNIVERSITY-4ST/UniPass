@@ -12,7 +12,7 @@ Phần này trình bày cơ sở xây dựng khung giao diện hợp nhất (App
 
 ### 1.1.1. Căn cứ trong nước
 Theo Quyết định số 3680/QĐ-UBND của UBND TP Hà Nội và đề án phát triển giao thông thông minh, hệ thống vé điện tử liên thông yêu cầu một cổng thông tin và bảng điều khiển trực quan thống nhất:
-- Phân tách rõ ràng giữa phân hệ quản trị/vận hành (cán bộ Sở Xây dựng, nhân viên Trung tâm QL&ĐH Giao thông, nhân viên nhà xe/nhà ga) và phân hệ dịch vụ công dân (hành khách đi buýt, đường sắt đô thị).
+- Phân tách rõ ràng giữa phân hệ quản trị/vận hành (cán bộ Sở Giao thông Vận tải, nhân viên Trung tâm QL&ĐH Giao thông, nhân viên nhà xe/nhà ga) và phân hệ dịch vụ công dân (hành khách đi buýt, đường sắt đô thị).
 - Quy chuẩn nhận diện thương hiệu công cộng thành phố: Màu sắc chủ đạo là xanh lá đậm (`#006b45`) và xanh lá tươi (`#07965f`) đại diện cho giao thông xanh, biểu trưng FMC, font chữ rõ ràng, thanh thoát, phù hợp với mọi lứa tuổi người dân.
 
 ### 1.1.2. Tham khảo quốc tế

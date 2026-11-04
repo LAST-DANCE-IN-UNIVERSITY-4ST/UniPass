@@ -285,7 +285,7 @@ export default function ProfilePage() {
                     <div className="font-semibold text-sm text-text">
                       {t("nav.approvals", { fallback: "Duyệt bù trừ" })}
                     </div>
-                    <div className="text-xs text-text-muted mt-1">Quy trình duyệt 2 cấp Sở Xây dựng & HPTC</div>
+                    <div className="text-xs text-text-muted mt-1">Quy trình duyệt 2 cấp Sở Giao thông Vận tải & HPTC</div>
                   </Card>
                 </Link>
               </div>

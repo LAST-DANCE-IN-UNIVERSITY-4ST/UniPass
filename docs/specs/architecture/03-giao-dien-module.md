@@ -4,7 +4,7 @@ Ngày chốt phân công: 11/10/2026. Trạng thái `DRAFT`.
 
 Ba module nằm trong cùng một chương trình Spring Boot ([02-cong-nghe-va-demo.md](02-cong-nghe-va-demo.md) §3). Module gọi nhau bằng hàm trong process, không gọi HTTP.
 
-File này chỉ ghi **ai cung cấp, ai dùng, và dùng để làm gì**. Tên hàm, tham số và lỗi chốt ở `PLAN.md` của task Jira đầu tiên cần giao diện đó. Theo `AGENTS.md`, một giao diện chỉ liệt kê các lời gọi mà use case thật sự dùng.
+File này chỉ ghi **ai cung cấp, ai dùng, và dùng để làm gì**. Tên hàm, tham số và lỗi chốt ở `PLAN.md` của task Jira đầu tiên cần giao diện đó, rồi chép vào §2.1. Theo `AGENTS.md`, một giao diện chỉ liệt kê các lời gọi mà use case thật sự dùng.
 
 ## 1. Chuỗi bù trừ
 
@@ -38,6 +38,20 @@ Nguồn: [08-revenue-clearing.md](../../database/08-revenue-clearing.md) §1 và
 | `Entitlement` | Bảo | Tuấn Anh | Đối tượng còn hiệu lực của khách tại một ngày, để chọn giá ưu tiên | [srs-03](../bao/srs-03-hanh-khach.md), [srs-06](../tuan-anh/srs-06-ban-ve.md) UP-SALE-03 |
 | `RideQuery` | Bảo | Tuấn Anh (phân bổ DTi, gợi ý vé), Kiên (vé lượt) | Chuyến trong cửa sổ / kỳ. Trường tối thiểu (UNI-58 Q13): RideId, BusinessDate, TapInId, TapOutId, FareMediumId, TransitAccountId, PassengerId, PassengerTicketId, CoverageType, RouteId, RouteVariantId, OrganizationId, ModeId, FareRuleId, BaseFareVnd, HeldAmountVnd, DistanceM, FareAmountVnd, PaymentClass (chỉ điện tử), FareStatus, Status, FareWeightMilli | [srs-07](../bao/srs-07-chuyen-di.md), 08 §6 bước 2 và 3 |
 | `AuthZ` | Kiên | Cả nhóm | Người đang đăng nhập, có quyền không, phạm vi tổ chức | [srs-01](../kien/srs-01-dang-nhap.md) UP-IAM-04, 05 |
+
+### 2.1 Chữ ký đã chốt
+
+`PassAllocation` và hàm cước vé lượt của `RideQuery` chốt ở UNI-66 (31/10/2026, `.vibe/UNI-66/PLAN.md` §2). Interface ở `server/src/main/java/vn/unipass/service/`, kiểu dữ liệu ở `vn.unipass.domain.clearing`. Tiền là `long` VND, cự ly là mét.
+
+| Giao diện | Hàm | Trả về | Lỗi | Bản đang chạy |
+|---|---|---|---|---|
+| `PassAllocation` | `List<PassAllocationWindow> windowsForRun(UUID settlementRunId, LocalDate periodStart, LocalDate periodEnd)`: cửa sổ có `WindowEnd` trong `[periodStart, periodEnd]`, `Status = CALCULATED` và chưa thuộc kỳ nào, hoặc `INCLUDED_IN_SETTLEMENT` của chính kỳ này (tính lại) | `PassAllocationWindow(passAllocationId, bucket, lines)`, mỗi dòng `PassAllocationRouteLine(routeId, organizationId, modeId, boardingsCount, totalDistanceM, allocatedAmountVnd)`. Cửa sổ `UNALLOCATED_POOL` không có dòng | — | `TemporaryPassAllocation` (Kiên, đọc thẳng `tblPassAllocation` qua `PassAllocationJdbcRepository`). Tuấn Anh thay bằng bản thật trong task phân bổ và xóa hai lớp tạm |
+| `PassAllocation` | `void markIncluded(UUID settlementRunId, Collection<UUID> passAllocationIds)`: ghi `INCLUDED_IN_SETTLEMENT` và `SettlementRunId`, trong giao dịch của kỳ | — | `SETTLEMENT_ALLOCATION_CHANGED` (409) khi có phân bổ không còn `CALCULATED` và tự do (hay của chính kỳ); cả lần tính hủy | Như trên |
+| `RideQuery` | `List<SingleRideFare> singleRideFares(LocalDate from, LocalDate to)`: cước vé lượt gom theo tổ chức, tuyến, ngày vận hành, hai đầu tính cả | `SingleRideFare(organizationId, routeId, businessDate, fareAmountVnd, rideIds)`. Chuyến nào được tính (ví, không tiền mặt, không vé miễn phí, không vé thời gian) là luật của Bảo | — | `NotConnectedRideQuery` (Kiên): trả danh sách rỗng và log WARN. Bảo thay bằng bản thật và xóa lớp tạm. Hàm cho phân bổ DTi của Tuấn Anh chưa chốt |
+
+Kỳ của Kiên xử lý dòng mà hai giao diện trả về như sau (`.vibe/UNI-66/SPECS.md` Q8, Q9 A). Dòng 0 đồng không thành dòng kỳ, nhưng `RideId` của dòng cước 0 đồng vẫn vào `InputDataHash`. Dòng của một tổ chức không có `IsSettlementParty = true`, kể cả dòng 0 đồng, làm tính kỳ dừng với 422 `SETTLEMENT_PARTY_MISSING` và không ghi gì.
+
+Bản giả trong test: `FakePassAllocation`, `FakeRideQuery` (`server/src/test/java/vn/unipass/clearing/`), chỉ trả 216.585 / 83.415, 209.924 / 290.076, 8.595, 18.625.
 
 ## 3. Quy tắc
 

@@ -93,6 +93,43 @@ public enum ErrorCode {
     MAKER_CANNOT_APPROVE(HttpStatus.UNPROCESSABLE_ENTITY, "Người tạo đợt quyết toán không được tự phê duyệt"),
     INVALID_APPROVAL_LEVEL(HttpStatus.BAD_REQUEST, "Cấp độ duyệt không hợp lệ"),
     SETTLEMENT_ALREADY_APPROVED(HttpStatus.CONFLICT, "Đợt quyết toán đã được phê duyệt"),
+    // UNI-66: create and calculate a monthly run (srs-08 UP-CLR-17, 24; Q1, Q6, Q7, Q9, Q10).
+    SETTLEMENT_PERIOD_INVALID(HttpStatus.BAD_REQUEST, "Tháng của kỳ phải có dạng yyyy-MM"),
+    SETTLEMENT_PERIOD_IN_FUTURE(HttpStatus.UNPROCESSABLE_ENTITY, "Không được tạo kỳ cho tháng chưa tới"),
+    SETTLEMENT_RUN_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tháng này đã có kỳ quyết toán"),
+    SETTLEMENT_RUN_NOT_DRAFT(HttpStatus.CONFLICT, "Kỳ quyết toán không còn ở trạng thái nháp, không tính được"),
+    SETTLEMENT_RUN_NOT_MAKER(HttpStatus.FORBIDDEN, "Chỉ người tạo kỳ được tính kỳ"),
+    SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Có phân bổ vé tuyến cố định, loại này chưa được quyết toán"),
+    SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
+    SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại"),
+
+    // --- UNI-67: STATEMENTS & EVIDENCE ---
+    STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),
+    STATEMENT_NOT_DRAFT(HttpStatus.CONFLICT, "Sao kê không ở trạng thái nháp, không thể thao tác"),
+    STATEMENT_DISPUTE_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối sao kê là bắt buộc và tối đa 500 ký tự"),
+    SETTLEMENT_RUN_NOT_RECALCULABLE(HttpStatus.CONFLICT, "Kỳ quyết toán chỉ được tính lại khi ở trạng thái CALCULATED hoặc REJECTED"),
+    EVIDENCE_FILE_EMPTY(HttpStatus.BAD_REQUEST, "Tệp bằng chứng không được để trống"),
+    EVIDENCE_FILE_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "Dung lượng tệp vượt quá giới hạn 5 MB"),
+    EVIDENCE_FILE_TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Loại tệp không được hỗ trợ, chỉ chấp nhận PDF, DOCX, XLSX, CSV, PNG, JPG"),
+    EVIDENCE_FILE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "Mỗi lần chỉ được đính kèm tối đa 5 tệp bằng chứng"),
+    EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tệp bằng chứng"),
+    EVIDENCE_LOCKED_AFTER_DISPUTE(HttpStatus.CONFLICT, "Không thể xóa hoặc thay đổi tệp bằng chứng sau khi đã gửi quyết định"),
+
+    // --- UNI-68: APPROVALS ---
+    SETTLEMENT_RUN_NOT_CALCULATED(HttpStatus.CONFLICT, "Kỳ quyết toán không ở trạng thái CALCULATED, không thể trình duyệt"),
+    SETTLEMENT_STATEMENTS_NOT_CONFIRMED(HttpStatus.CONFLICT, "Còn sao kê chưa được xác nhận, không thể trình duyệt"),
+    SETTLEMENT_INPUT_DATA_CHANGED(HttpStatus.CONFLICT, "Dữ liệu đầu vào đã thay đổi so với lúc tính toán, vui lòng tính lại"),
+    SETTLEMENT_RUN_NOT_AWAITING_APPROVAL(HttpStatus.CONFLICT, "Kỳ quyết toán không ở trạng thái chờ duyệt"),
+    APPROVAL_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối phê duyệt là bắt buộc và tối đa 500 ký tự"),
+    APPROVAL_POLICY_NOT_MATCHED(HttpStatus.FORBIDDEN, "Người duyệt không đúng vai trò hoặc tổ chức theo quy định"),
+    APPROVER_ALREADY_DECIDED(HttpStatus.CONFLICT, "Người duyệt đã thực hiện phê duyệt trong kỳ này"),
+    POLICY_ALREADY_APPROVED(HttpStatus.CONFLICT, "Bước duyệt này đã được phê duyệt trong đợt quyết toán hiện tại"),
+
+    // --- UNI-73: EVIDENCE ON EVERY REJECTION, VERSION COMPARISON ---
+    STATEMENT_DISPUTE_EVIDENCE_REQUIRED(HttpStatus.BAD_REQUEST, "Từ chối sao kê phải đính kèm ít nhất 1 tệp bằng chứng"),
+    APPROVAL_REJECT_EVIDENCE_REQUIRED(HttpStatus.BAD_REQUEST, "Từ chối kỳ quyết toán phải đính kèm ít nhất 1 tệp bằng chứng"),
+    SETTLEMENT_VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "Kỳ quyết toán không có phiên bản này"),
+    CONCURRENT_UPDATE(HttpStatus.CONFLICT, "Dữ liệu vừa được thay đổi bởi người hoặc hệ thống khác, vui lòng tải lại"),
 
     // --- AI ---
     RECOMMENDATION_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy model gợi ý vé đang ACTIVE trong tblAiModelRegistry");

@@ -1,0 +1,100 @@
+package vn.unipass.mapper;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
+import vn.unipass.dto.response.clearing.SettlementLineResponse;
+import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
+import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
+import vn.unipass.dto.response.clearing.SettlementTaskResponse;
+import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
+import vn.unipass.entity.OperatorStatement;
+import vn.unipass.entity.Organization;
+import vn.unipass.entity.SettlementApproval;
+import vn.unipass.entity.SettlementLine;
+import vn.unipass.entity.SettlementRun;
+import vn.unipass.entity.StatementEvidence;
+import vn.unipass.enums.OperatorStatementStatus;
+import vn.unipass.enums.SettlementTaskType;
+import vn.unipass.service.calculator.SettlementVersionComparator.LineDelta;
+import vn.unipass.service.calculator.SettlementVersionComparator.OrganizationDelta;
+
+@Mapper(componentModel = "spring", imports = OperatorStatementStatus.class)
+public interface SettlementRunMapper {
+
+    // Header and totals of a run (08 §4.8, UNI-66 Q11).
+    SettlementRunSummaryResponse toSummary(SettlementRun run);
+
+    // A statement with the code and name of its organization (08 §4.10, UNI-66 Q11 (b)).
+    @Mapping(target = "operatorStatementId", source = "statement.operatorStatementId")
+    @Mapping(target = "organizationId", source = "statement.organizationId")
+    @Mapping(target = "organizationCode", source = "organization.organizationCode")
+    @Mapping(target = "organizationName", source = "organization.organizationName")
+    @Mapping(target = "status", source = "statement.status")
+    @Mapping(target = "confirmDeadlineAt", source = "confirmDeadlineAt")
+    @Mapping(target = "autoConfirmed",
+            expression = "java(statement.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED)")
+    OperatorStatementResponse toStatement(OperatorStatement statement, Organization organization,
+            OffsetDateTime confirmDeadlineAt);
+
+    // One line of a run version (08 §4.9, UNI-66 Q11 (b)).
+    SettlementLineResponse toLine(SettlementLine line);
+
+    // One evidence file of a statement or of a decision (08 §4.14, UNI-73).
+    StatementEvidenceResponse toEvidence(StatementEvidence evidence);
+
+    // One approval log record of a run (08 §4.12, UNI-68). The files are added by the service (UNI-73).
+    @Mapping(target = "evidenceFiles", ignore = true)
+    SettlementApprovalResponse toApproval(SettlementApproval approval);
+
+    // A task of the caller that concerns a whole run (UNI-73 B19). Statement fields and the auto-confirmed list stay empty.
+    @Mapping(target = "settlementRunId", source = "run.settlementRunId")
+    @Mapping(target = "runNo", source = "run.runNo")
+    @Mapping(target = "periodStart", source = "run.periodStart")
+    @Mapping(target = "runVersion", source = "run.runVersion")
+    @Mapping(target = "runStatus", source = "run.status")
+    @Mapping(target = "taskType", source = "taskType")
+    @Mapping(target = "operatorStatementId", ignore = true)
+    @Mapping(target = "statementNo", ignore = true)
+    @Mapping(target = "confirmDeadlineAt", ignore = true)
+    @Mapping(target = "autoConfirmedStatementNos", ignore = true)
+    SettlementTaskResponse toTask(SettlementRun run, SettlementTaskType taskType);
+
+    // A task of an operator's accountant: one statement to answer, with its deadline (UNI-73 B10, B19).
+    @Mapping(target = "settlementRunId", source = "run.settlementRunId")
+    @Mapping(target = "runNo", source = "run.runNo")
+    @Mapping(target = "periodStart", source = "run.periodStart")
+    @Mapping(target = "runVersion", source = "run.runVersion")
+    @Mapping(target = "runStatus", source = "run.status")
+    @Mapping(target = "taskType", source = "taskType")
+    @Mapping(target = "operatorStatementId", source = "statement.operatorStatementId")
+    @Mapping(target = "statementNo", source = "statement.statementNo")
+    @Mapping(target = "confirmDeadlineAt", source = "confirmDeadlineAt")
+    @Mapping(target = "autoConfirmedStatementNos", ignore = true)
+    SettlementTaskResponse toStatementTask(SettlementRun run, OperatorStatement statement, OffsetDateTime confirmDeadlineAt,
+            SettlementTaskType taskType);
+
+    // The comparison of two versions of one run (UNI-73 B18); the organization entries come from the comparator.
+    @Mapping(target = "settlementRunId", source = "run.settlementRunId")
+    @Mapping(target = "runNo", source = "run.runNo")
+    @Mapping(target = "fromVersion", source = "fromVersion")
+    @Mapping(target = "toVersion", source = "toVersion")
+    @Mapping(target = "organizations", source = "organizations")
+    SettlementRunComparisonResponse toComparison(SettlementRun run, Short fromVersion, Short toVersion,
+            List<SettlementRunComparisonResponse.OrganizationChange> organizations);
+
+    // One organization of the comparison, with its code (UNI-73 B18).
+    @Mapping(target = "organizationId", source = "delta.organizationId")
+    @Mapping(target = "organizationCode", source = "organizationCode")
+    @Mapping(target = "fromTotalVnd", source = "delta.fromTotalVnd")
+    @Mapping(target = "toTotalVnd", source = "delta.toTotalVnd")
+    @Mapping(target = "deltaVnd", source = "delta.deltaVnd")
+    @Mapping(target = "lines", source = "delta.lines")
+    SettlementRunComparisonResponse.OrganizationChange toOrganizationChange(OrganizationDelta delta, String organizationCode);
+
+    // One route and revenue class of the comparison (UNI-73 B18).
+    SettlementRunComparisonResponse.LineChange toLineChange(LineDelta delta);
+}

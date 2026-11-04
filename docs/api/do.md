@@ -245,7 +245,7 @@ Module Đo: gate tap-in and tap-out (UNI-100).
 
 **Process one gate tap**
 
-Records tblTapEvent and tblRide, calls wallet/ticket interfaces. Staff session only (UNI-100 Q5 a).
+Records tblTapEvent and tblRide, calls wallet/ticket interfaces. Requires GATE:TAP (OPERATOR_STAFF; UNI-100 Q5 a / R2).
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 

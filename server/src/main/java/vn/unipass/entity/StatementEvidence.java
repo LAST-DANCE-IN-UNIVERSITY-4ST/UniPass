@@ -10,8 +10,10 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * A file the operator's accountant attached when disputing a statement. The file lives in storage; the row keeps its
- * key and hash. Source: V20 tblStatementEvidence, docs/database/08-revenue-clearing.md §4.14.
+ * A file attached to a decision: an operator's accountant on a statement, or an approver on a run (uploaded before the
+ * decision, linked to the decision row once it is made). The file lives in storage; the row keeps its key and hash.
+ * Exactly one of OperatorStatementId and SettlementRunId is set. Source: V20, V26 tblStatementEvidence,
+ * docs/database/08-revenue-clearing.md §4.14; UNI-73 Q4.
  */
 @Getter
 @Setter
@@ -28,8 +30,17 @@ public class StatementEvidence {
     @Column(name = "StatementEvidenceId", nullable = false, updatable = false)
     Long statementEvidenceId;
 
-    @Column(name = "OperatorStatementId", nullable = false)
+    // Set for a statement file; empty for an approver's file (CK_tblStatementEvidence_Owner).
+    @Column(name = "OperatorStatementId")
     UUID operatorStatementId;
+
+    // Set for an approver's file; empty for a statement file.
+    @Column(name = "SettlementRunId")
+    UUID settlementRunId;
+
+    // The decision this approver's file belongs to; empty while the file waits for the decision (V26).
+    @Column(name = "SettlementApprovalId")
+    Long settlementApprovalId;
 
     // Equals the statement's RunVersion (08 §4.14).
     @Column(name = "RunVersion", nullable = false)
@@ -38,8 +49,8 @@ public class StatementEvidence {
     @Column(name = "FileName", nullable = false, length = 255)
     String fileName;
 
-    // application/pdf, image/png or image/jpeg (CK_tblStatementEvidence_ContentType, UNI-64 Q7).
-    @Column(name = "ContentType", nullable = false, length = 50)
+    // PDF, DOCX, XLSX, CSV, PNG or JPEG (CK_tblStatementEvidence_ContentType, V26; UNI-73 Q5).
+    @Column(name = "ContentType", nullable = false, length = 100)
     String contentType;
 
     @Column(name = "SizeBytes", nullable = false)

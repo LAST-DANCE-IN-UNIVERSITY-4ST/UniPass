@@ -1,5 +1,6 @@
 package vn.unipass.config;
 
+import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -14,8 +15,16 @@ import org.springframework.web.client.RestTemplate;
 
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties({AuthProperties.class, FareMediumProperties.class, PhysicalCardProperties.class,
-        AiRecommendationProperties.class, RideProperties.class})
+@EnableConfigurationProperties({
+        AuthProperties.class,
+        FareMediumProperties.class,
+        EvidenceProperties.class,
+        ClearingProperties.class,
+        SupabaseProperties.class,
+        PhysicalCardProperties.class,
+        AiRecommendationProperties.class,
+        RideProperties.class
+})
 public class AppConfig {
 
     @Bean
@@ -26,6 +35,11 @@ public class AppConfig {
     @Bean
     public RestTemplate restTemplate() {
         return new RestTemplate();
+    }
+
+    @Bean
+    public HttpClient httpClient() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
     // Short, dedicated timeout so a stalled AI scorer never holds up the recommendation job (ADR-0003 "Sửa đổi 2026-11-02").
