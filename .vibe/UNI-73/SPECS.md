@@ -169,3 +169,36 @@ Ghi chú:
 3. Lưu ý 2: so sánh phiên bản chỉ có số tiền, không có số lượt lên và cự ly (lưu ở bảng của Tuấn Anh, không theo phiên bản).
 4. Lưu ý 3: tệp chờ quyết định mà người duyệt không bao giờ gửi quyết định sẽ còn lại trong kho (không xóa). Chấp nhận ở P0.
 5. Không có mục CRITICAL về tiền: không có công thức chia, làm tròn hay phân bổ mới.
+
+## 7. Bổ sung 05/11/2026: quyền đọc kỳ quyết toán
+
+Status: `DRAFT` (chờ Answer Q18, Q19 và `approve 1`).
+Nguồn: yêu cầu của người dùng 05/11/2026 (kiểm tra phân quyền), UNI-66 `SPECS.md` Q11 (c), `docs/database/01-iam-rbac.md` §7 (ma trận quyền), srs-08.
+
+### 7.1 Behavior
+
+| # | Hành vi | Nguồn | Hiện tại |
+|---|---|---|---|
+| B23 | `GET /settlement-runs` và `GET /settlement-runs/{id}` mở cho `SETTLEMENT:READ`. Người giữ `SETTLEMENT:RUN` vẫn đọc được (người lập có cả `READ`, `RUN`) | UNI-66 Q11 (c) "Mở cho `SETTLEMENT:READ` ... ở task sao kê"; 01 §7 (ma trận: `SETTLEMENT:READ` của `CLEARING_OPERATOR`, `CLEARING_APPROVER`, `REGULATOR_APPROVER`, kiểm toán, `FINANCE_VIEWER`, kế toán nhà vận hành); người dùng 05/11/2026 | Chỉ `SETTLEMENT:RUN` (`SettlementRunController` dòng 127, 137). Người duyệt (`CLEARING_APPROVER`, `REGULATOR_APPROVER`, `FINANCE_APPROVER`), kiểm toán, `FINANCE_VIEWER`, kế toán nhà vận hành bị 403 |
+| B24 | Người duyệt, kiểm toán, `FINANCE_VIEWER` (quyền `SETTLEMENT:READ`, phạm vi toàn bộ) thấy chi tiết kỳ đầy đủ như người lập: đầu kỳ, tổng, mọi sao kê và mọi dòng của phiên bản hiện tại | Người dùng 05/11/2026 (đề xuất Q2 duyệt) | Bị 403 |
+| B25 | Kế toán nhà vận hành (`OPERATOR_ACCOUNTANT`, phạm vi `OWN_ORGANIZATION`) đọc được kỳ: chỉ thấy đầu kỳ (số kỳ, tháng, trạng thái, phiên bản), sao kê và dòng của **đơn vị mình**, không có tổng toàn mạng | Người dùng 05/11/2026 (đề xuất Q1 duyệt); UP-IAM-11 (cách ly đơn vị); srs-08 UP-CLR-12 | Bị 403. Nếu chỉ đổi quyền mà không lọc thì kế toán Metro thấy sao kê và dòng của Transerco (UNI-66 Q11 (c)) |
+| B26 | Phạm vi nhận bằng quy tắc đã dùng ở sao kê: người có tổ chức `IsSettlementParty = true` là phạm vi `OWN_ORGANIZATION` | `OperatorStatementServiceImpl.checkOrganizationReadAccess`, `SettlementRunServiceImpl.listStatements` | Đã có ở sao kê, chưa có ở kỳ |
+| B27 | Test `T11` của UNI-66 (người duyệt và kế toán gọi `GET` kỳ bị 403) đổi theo B23–B25; ca 403 cho `POST` tạo, tính, trình duyệt vẫn giữ | UNI-66 Q11 (c) (thay đổi có chủ đích, người dùng 05/11/2026) | Ca đang khẳng định 403 |
+| B28 | Tài liệu cho khớp: `01-iam-rbac.md` §7 (ghi rõ endpoint đọc kỳ), srs-08 (yêu cầu mới UP-CLR-35), `man-hinh-ky-duyet-sao-ke.md` M2, M3, `docs/api` | Yêu cầu của người dùng | M2, M3 đã ghi `SETTLEMENT:READ` nhưng code đang `RUN` (lệch) |
+
+Giữ nguyên (đã đúng): `approve`, `reject`, `approvals`, `comparisons`, `settlement-tasks`, `decision-evidence`, `statements` (đã lọc theo tổ chức).
+
+### 7.2 Out of scope
+
+Đổi seed vai trò (`V17`, `V20` không đổi, mọi vai trò đã có `SETTLEMENT:READ`). Đổi API duyệt, từ chối. Màn hình. Quyền xem lịch sử duyệt của kế toán (đã chốt Q14: không).
+
+### 7.3 Data
+
+Chỉ đọc: `tblSettlementRun`, `tblOperatorStatement`, `tblSettlementLine`, `tblOrganization`. Không đổi bảng, cột, migration.
+
+### 7.4 Questions
+
+| Id | Docs checked | Question | Answer |
+|---|---|---|---|
+| Q18 | `SettlementRunSummaryResponse` (có 5 tổng tiền kiểu `Long`, `inputDataHash`, `calculatedBy`, `notes`); `.claude/rules/unipass-backend.md` (trường tiền bắt buộc là số, không `null`); Q14 (kế toán không đọc lý do, tệp của người duyệt) | Kế toán nhà vận hành đọc kỳ: đầu kỳ trả những trường nào, và hiển thị "không có tổng" thế nào? **(A)** Cùng kiểu phản hồi `SettlementRunDetailResponse`; với kế toán, các trường **bị bỏ khỏi JSON** (không phải số 0, không phải `null` rõ ràng): 5 tổng tiền, `inputDataHash`, `calculatedBy` (người lập), `notes` (lý do bị từ chối, theo Q14). Còn lại: `settlementRunId`, `runNo`, `runType`, `periodType`, `periodStart`, `periodEnd`, `runVersion`, `status`, `formulaVersion`, `calculatedAt`, `createdAt`. **(B)** Kiểu phản hồi riêng cho kế toán (đầu kỳ không có các trường trên), hai kiểu trả về từ một endpoint nên không có kiểu duy nhất cho OpenAPI. **(C)** Để số 0 cho các tổng (dễ nhầm là kỳ rỗng). Đề xuất **A**: một kiểu, tài liệu API nêu rõ trường nào chỉ có khi giữ quyền xem toàn bộ, và không có số 0 gây hiểu lầm | Chọn A (người dùng, 05/11/2026: "Duyệt đề xuất") |
+| Q19 | `SettlementRunRepository.findAllByOrderByPeriodStartDescCreatedAtDesc`; srs-08 UP-CLR-25 (mỗi đơn vị một sao kê mỗi phiên bản) | Danh sách kỳ (`GET /settlement-runs`) cho kế toán nhà vận hành: **(A)** mọi kỳ, mỗi kỳ chỉ đầu kỳ (theo Q18); **(B)** chỉ kỳ đã có sao kê của đơn vị mình (kỳ `DRAFT` chưa tính thì không hiện). Đề xuất **B**: kế toán chỉ thấy kỳ liên quan tới đơn vị mình, không biết kỳ nháp của người lập. Cần thêm một truy vấn (đọc, không đổi bảng) | Chọn B (người dùng, 05/11/2026: "Duyệt đề xuất") |

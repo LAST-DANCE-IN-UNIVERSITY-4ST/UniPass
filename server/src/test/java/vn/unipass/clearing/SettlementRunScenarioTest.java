@@ -265,7 +265,7 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T11 without SETTLEMENT:RUN the four calls are refused with 403, and so is the Transerco accountant reading a run (B20, Q11 (c))")
+    @DisplayName("T11 without SETTLEMENT:RUN the create and calculate calls are refused with 403, for the approver and the Transerco accountant (B20, B27)")
     void t11_onlyTheMakerRoleMayCall() throws Exception {
         UUID runId = openRun(staffSession(FMC_003), "2026-10");
         Cookie approver = staffSession(FMC_004);
@@ -273,9 +273,69 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
 
         createRun(approver, "2026-09").andExpect(status().isForbidden());
         calculate(approver, runId).andExpect(status().isForbidden());
-        mvc.perform(get(RUNS + "/" + runId, approver)).andExpect(status().isForbidden());
-        mvc.perform(get(RUNS, approver)).andExpect(status().isForbidden());
-        mvc.perform(get(RUNS + "/" + runId, accountant)).andExpect(status().isForbidden());
+        createRun(accountant, "2026-09").andExpect(status().isForbidden());
+        calculate(accountant, runId).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("T35 the approver, the auditor and the finance viewer read a run in full, with totals (B23, B24, UNI-66 Q11 (c) replaced)")
+    void t35_readersWithTheWholeScopeSeeTheFullRun() throws Exception {
+        seed();
+        Cookie maker = staffSession(FMC_003);
+        UUID runId = openRun(maker, "2026-10");
+        calculate(maker, runId).andExpect(status().isOk());
+
+        for (String user : new String[] {FMC_004, FMC_006, "stc.finance-viewer"}) {
+            Cookie reader = staffSession(user);
+            mvc.perform(get(RUNS + "/" + runId, reader)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.run.totalNetPayableVnd").isNumber())
+                    .andExpect(jsonPath("$.data.run.inputDataHash").isNotEmpty())
+                    .andExpect(jsonPath("$.data.statements.length()").value(2))
+                    .andExpect(jsonPath("$.data.lines.length()").value(4));
+            mvc.perform(get(RUNS + "?page=0&size=10", reader)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.items[0].totalNetPayableVnd").isNumber());
+        }
+    }
+
+    @Test
+    @DisplayName("T36 the Transerco accountant reads the run header, the own statement and the own lines only, with no totals, hash, maker or notes (B25, Q18 A)")
+    void t36_operatorAccountantSeesOwnOrganizationOnly() throws Exception {
+        seed();
+        Cookie maker = staffSession(FMC_003);
+        UUID runId = openRun(maker, "2026-10");
+        calculate(maker, runId).andExpect(status().isOk());
+
+        mvc.perform(get(RUNS + "/" + runId, staffSession(TRANSERCO_ACCOUNTANT))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.run.runNo").value("CLR-20261001-001"))
+                .andExpect(jsonPath("$.data.run.status").value("CALCULATED"))
+                .andExpect(jsonPath("$.data.run.runVersion").value(1))
+                .andExpect(jsonPath("$.data.run.totalGrossRevenueVnd").doesNotExist())
+                .andExpect(jsonPath("$.data.run.totalNetPayableVnd").doesNotExist())
+                .andExpect(jsonPath("$.data.run.inputDataHash").doesNotExist())
+                .andExpect(jsonPath("$.data.run.calculatedBy").doesNotExist())
+                .andExpect(jsonPath("$.data.run.notes").doesNotExist())
+                .andExpect(jsonPath("$.data.statements.length()").value(1))
+                .andExpect(jsonPath("$.data.statements[0].organizationCode").value("TRANSERCO"))
+                .andExpect(jsonPath("$.data.lines.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("T37 the accountant list holds only runs that have a statement of the own organization, header only; a DRAFT run is 404 and absent (B25, Q19 B)")
+    void t37_operatorAccountantListAndDraft() throws Exception {
+        seed();
+        Cookie maker = staffSession(FMC_003);
+        UUID calculated = openRun(maker, "2026-10");
+        calculate(maker, calculated).andExpect(status().isOk());
+        UUID draft = openRun(maker, "2026-09");
+        Cookie accountant = staffSession(TRANSERCO_ACCOUNTANT);
+
+        mvc.perform(get(RUNS + "?page=0&size=10", accountant)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].runNo").value("CLR-20261001-001"))
+                .andExpect(jsonPath("$.data.items[0].totalNetPayableVnd").doesNotExist());
+        mvc.perform(get(RUNS + "/" + draft, accountant)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(ErrorCode.SETTLEMENT_RUN_NOT_FOUND.getMessage()));
     }
 
     // ----- calculate a run -----

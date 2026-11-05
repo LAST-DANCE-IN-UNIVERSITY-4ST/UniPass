@@ -2374,7 +2374,7 @@
     },
     "/api/v1/settlement-runs": {
       "get": {
-        "description": "Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).",
+        "description": "Needs the SETTLEMENT:READ permission. Runs with the latest period first. An operator accountant (own-organization scope) sees only runs that have a statement of the own organization, header only. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).",
         "operationId": "listRuns",
         "parameters": [
           {
@@ -2550,7 +2550,7 @@
     },
     "/api/v1/settlement-runs/{settlementRunId}": {
       "get": {
-        "description": "Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.",
+        "description": "Needs the SETTLEMENT:READ permission. Returns the run, and the statements and lines of its current version. An operator accountant (own-organization scope) gets the header only, without totals, input hash, maker or notes, and only the statements and lines of the own organization; a run without a statement of the own organization is 404. Source: docs/database/08-revenue-clearing.md §4.8–§4.10; UNI-73 B23–B25.",
         "operationId": "getRun",
         "parameters": [
           {
@@ -6438,7 +6438,7 @@
           "totalGrossRevenueVnd": {
             "type": "integer",
             "format": "int64",
-            "description": "Sum of the statements' gross revenue, in VND, an integer.",
+            "description": "Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant.",
             "example": 300000
           },
           "totalNetPayableVnd": {

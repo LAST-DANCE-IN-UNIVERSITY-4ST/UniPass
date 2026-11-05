@@ -1,15 +1,20 @@
-"use client"
+import React, { Suspense } from "react"
+import { Spin } from "antd"
+import { ApprovalsListScreen } from "../../../features/approvals/components/ApprovalsListScreen"
 
-import { CheckCircleOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+export const instant = false
 
 export default function ApprovalsPage() {
-  const { t } = useTranslation()
   return (
-    <PagePlaceholder
-      title={t("nav.approvals", { fallback: "Duyệt bù trừ" })}
-      icon={CheckCircleOutlined}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-[50vh]">
+          <Spin size="large" />
+          <span className="text-xs text-text-muted mt-3">Đang tải danh sách kỳ chờ duyệt...</span>
+        </div>
+      }
+    >
+      <ApprovalsListScreen />
+    </Suspense>
   )
 }

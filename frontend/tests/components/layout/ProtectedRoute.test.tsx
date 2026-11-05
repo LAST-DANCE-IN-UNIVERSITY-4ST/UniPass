@@ -84,4 +84,67 @@ describe("ProtectedRoute", () => {
     expect(screen.getByText("dashboard content")).toBeDefined()
     expect(router.replace).not.toHaveBeenCalled()
   })
+
+  it("redirects CLEARING_OPERATOR trying to access unauthorized route /approvals to /dashboard", async () => {
+    currentPathname = "/approvals"
+    useAuthStore.getState().signedIn(
+      aUser({
+        mustChangePassword: false,
+        userType: "STAFF",
+        roles: ["CLEARING_OPERATOR"],
+        permissions: ["SETTLEMENT:RUN", "SETTLEMENT:READ"],
+      })
+    )
+
+    render(
+      <ProtectedRoute>
+        <div>approvals content</div>
+      </ProtectedRoute>
+    )
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"))
+    expect(screen.queryByText("approvals content")).toBeNull()
+  })
+
+  it("redirects OPERATOR_ACCOUNTANT trying to access unauthorized route /settlement to /dashboard", async () => {
+    currentPathname = "/settlement"
+    useAuthStore.getState().signedIn(
+      aUser({
+        mustChangePassword: false,
+        userType: "STAFF",
+        roles: ["OPERATOR_ACCOUNTANT"],
+        permissions: ["SETTLEMENT:READ", "STATEMENT:CONFIRM"],
+      })
+    )
+
+    render(
+      <ProtectedRoute>
+        <div>settlement content</div>
+      </ProtectedRoute>
+    )
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"))
+    expect(screen.queryByText("settlement content")).toBeNull()
+  })
+
+  it("allows CLEARING_OPERATOR to access authorized route /settlement", async () => {
+    currentPathname = "/settlement"
+    useAuthStore.getState().signedIn(
+      aUser({
+        mustChangePassword: false,
+        userType: "STAFF",
+        roles: ["CLEARING_OPERATOR"],
+        permissions: ["SETTLEMENT:RUN", "SETTLEMENT:READ"],
+      })
+    )
+
+    render(
+      <ProtectedRoute>
+        <div>settlement content</div>
+      </ProtectedRoute>
+    )
+
+    expect(screen.getByText("settlement content")).toBeDefined()
+    expect(router.replace).not.toHaveBeenCalled()
+  })
 })
