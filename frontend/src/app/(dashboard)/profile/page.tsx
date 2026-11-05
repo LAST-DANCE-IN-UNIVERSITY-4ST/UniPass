@@ -32,6 +32,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { destinationFor } from "../../../features/auth/lib/destination"
 import { PassengerDobForm } from "../../../features/profile/components/PassengerDobForm"
+import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
 
 export default function ProfilePage() {
   const { t } = useTranslation()
@@ -68,7 +69,7 @@ export default function ProfilePage() {
       />
 
       {/* 2. Profile Summary Banner Card */}
-      <Card className="rounded-2xl shadow-card border-border bg-surface w-full">
+      <Card className="rounded-lg border-border bg-surface w-full">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4 sm:gap-6">
             <Avatar
@@ -126,7 +127,7 @@ export default function ProfilePage() {
             </span>
           </Space>
         }
-        className="rounded-2xl shadow-card border-border bg-surface w-full"
+        className="rounded-lg border-border bg-surface w-full"
       >
         <Descriptions
           column={1}
@@ -166,8 +167,8 @@ export default function ProfilePage() {
             <div className="flex flex-wrap gap-1.5">
               {user.roles && user.roles.length > 0 ? (
                 user.roles.map((role) => (
-                  <Tag key={role} color="geekblue" className="text-xs font-mono">
-                    {role}
+                  <Tag key={role} color="geekblue" className="text-xs font-medium">
+                    {roleLabel(t, role)}
                   </Tag>
                 ))
               ) : (
@@ -179,8 +180,8 @@ export default function ProfilePage() {
             <Descriptions.Item label={t("profile.permissions", { fallback: "Quyền hạn hệ thống" })}>
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
                 {user.permissions.map((perm) => (
-                  <Tag key={perm} className="text-[11px] font-mono !bg-surface-muted border-border">
-                    {perm}
+                  <Tag key={perm} className="text-xs font-medium !bg-surface-muted border-border">
+                    {permissionLabel(t, perm)}
                   </Tag>
                 ))}
               </div>
@@ -199,7 +200,7 @@ export default function ProfilePage() {
               </span>
             </Space>
           }
-          className="rounded-2xl shadow-card border-border bg-surface w-full"
+          className="rounded-lg border-border bg-surface w-full"
         >
           <PassengerDobForm />
         </Card>
@@ -218,7 +219,7 @@ export default function ProfilePage() {
                 </span>
               </Space>
             }
-            className="rounded-2xl shadow-card border-border bg-surface h-full"
+            className="rounded-lg border-border bg-surface h-full"
           >
             {!isStaff ? (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -306,7 +307,7 @@ export default function ProfilePage() {
                   </span>
                 </Space>
               }
-              className="rounded-2xl shadow-card border-border bg-surface flex-1"
+              className="rounded-lg border-border bg-surface flex-1"
             >
               <div className="space-y-3 text-xs sm:text-sm">
                 <div className="p-3 rounded-xl bg-surface-muted border border-border flex items-start gap-3">
@@ -341,7 +342,7 @@ export default function ProfilePage() {
                   </span>
                 </Space>
               }
-              className="rounded-2xl shadow-card border-border bg-surface"
+              className="rounded-lg border-border bg-surface"
             >
               <div className="space-y-2 text-xs sm:text-sm text-text-muted">
                 <div className="p-3 rounded-xl bg-surface-muted border border-border space-y-2 text-xs">

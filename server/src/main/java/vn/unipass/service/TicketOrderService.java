@@ -4,7 +4,9 @@ import java.util.UUID;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.dto.request.ticket.CreateTicketOrderRequest;
 import vn.unipass.dto.request.ticket.PayTicketOrderRequest;
+import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.ticket.PayTicketOrderResponse;
+import vn.unipass.dto.response.ticket.PassengerTicketResponse;
 import vn.unipass.dto.response.ticket.TicketOrderResponse;
 
 /**
@@ -29,4 +31,7 @@ public interface TicketOrderService {
      * AWAITING_PAYMENT is TICKET_ORDER_NOT_PAYABLE; a method other than WALLET is PAYMENT_METHOD_NOT_SUPPORTED.
      */
     IdempotentResult<PayTicketOrderResponse> payOrder(UUID ticketOrderId, PayTicketOrderRequest request, String idempotencyKey);
+
+    /** The logged-in rider's own purchased tickets, newest first, paged (UNI-72 Q1). */
+    PageResponse<PassengerTicketResponse> listMyTickets(int page, int size);
 }

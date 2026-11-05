@@ -44,6 +44,7 @@ public enum ResponseMessage {
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
     TOPUP_WALLET_SUCCESS("Nạp tiền vào ví điện tử thành công"),
+    GET_WALLET_LEDGER_SUCCESS("Lấy sao kê ví điện tử thành công"),
     DEBIT_WALLET_SUCCESS("Trừ tiền ví điện tử thành công"),
     CARD_ISSUANCE_SUCCESS("Phát hành thẻ thành công"),
     LIST_FARE_MEDIA_SUCCESS("Lấy danh sách thẻ của tôi thành công"),
@@ -57,6 +58,7 @@ public enum ResponseMessage {
     PAY_TICKET_ORDER_SUCCESS("Thanh toán đơn mua vé và phát hành vé thành công"),
     SUBMIT_PHYSICAL_CARD_REQUEST_SUCCESS("Nộp hồ sơ xin thẻ cứng thành công"),
     GET_TICKET_RECOMMENDATION_SUCCESS("Lấy gợi ý vé của tôi thành công"),
+    LIST_PASSENGER_TICKETS_SUCCESS("Lấy danh sách vé đã mua của tôi thành công"),
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),

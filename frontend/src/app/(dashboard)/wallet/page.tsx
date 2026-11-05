@@ -1,15 +1,7 @@
 "use client"
 
-import { WalletOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { WalletPanel } from "../../../features/wallet/components/WalletPanel"
 
 export default function WalletPage() {
-  const { t } = useTranslation()
-  return (
-    <PagePlaceholder
-      title={t("nav.wallet", { fallback: "Ví điện tử" })}
-      icon={WalletOutlined}
-    />
-  )
+  return <WalletPanel />
 }

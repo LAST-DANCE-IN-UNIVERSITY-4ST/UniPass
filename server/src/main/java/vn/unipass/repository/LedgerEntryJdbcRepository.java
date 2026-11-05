@@ -3,6 +3,8 @@ package vn.unipass.repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -66,6 +68,40 @@ public class LedgerEntryJdbcRepository {
                 "select exists (select 1 from tblLedgerEntry where ReversalOfLedgerEntryId = ?)", Boolean.class,
                 ledgerEntryId);
         return Boolean.TRUE.equals(exists);
+    }
+
+    // How many lines of this account fall in [from, to] on PostedAt; a null bound is open. Source: UNI-72 Q7.
+    public long countByAccount(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder sql = new StringBuilder("select count(*) from tblLedgerEntry where TransitAccountId = ?");
+        List<Object> args = dateRangeArgs(transitAccountId, from, to, sql);
+        Long count = jdbcTemplate.queryForObject(sql.toString(), Long.class, args.toArray());
+        return count == null ? 0L : count;
+    }
+
+    // One page of this account's statement, newest PostedAt first; a null bound is open. Source: UNI-72 Q7.
+    public List<LedgerEntryRecord> listByAccount(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
+            int limit, int offset) {
+        StringBuilder sql = new StringBuilder("select " + COLUMNS + " from tblLedgerEntry where TransitAccountId = ?");
+        List<Object> args = dateRangeArgs(transitAccountId, from, to, sql);
+        sql.append(" order by PostedAt desc, LedgerEntryId desc limit ? offset ?");
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query(sql.toString(), MAPPER, args.toArray());
+    }
+
+    // Appends "and PostedAt >= ?" / "and PostedAt <= ?" only for the bounds given, so a null bound never needs a typed null parameter.
+    private static List<Object> dateRangeArgs(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to, StringBuilder sql) {
+        List<Object> args = new ArrayList<>();
+        args.add(transitAccountId);
+        if (from != null) {
+            sql.append(" and PostedAt >= ?");
+            args.add(from);
+        }
+        if (to != null) {
+            sql.append(" and PostedAt <= ?");
+            args.add(to);
+        }
+        return args;
     }
 
     // Sum of CR minus sum of DR over every line of the account; 0 when there is none. Throws when it does not fit a long.

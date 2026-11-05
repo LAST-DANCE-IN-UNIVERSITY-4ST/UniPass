@@ -1,7 +1,7 @@
 "use client"
 
-import { BuyTicketFlow } from "../../../features/tickets/components/BuyTicketFlow"
+import { TicketsScreen } from "../../../features/tickets/components/TicketsScreen"
 
 export default function TicketsPage() {
-  return <BuyTicketFlow />
+  return <TicketsScreen />
 }

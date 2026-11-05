@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons"
+import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined, IdcardOutlined } from "@ant-design/icons"
 import { Alert, Button, Card, QRCode, Spin, Typography, message } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { activateAppQr, fetchCurrentQr, listMyFareMedia } from "../../../services/fareMediumService"
+import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { FareMediumDto, QrCodeDto } from "../../../types/fareMedium"
 
@@ -18,6 +20,7 @@ function formatVnd(amount: number): string {
 export function MyCardPanel() {
   const { t } = useTranslation()
   const [cards, setCards] = useState<FareMediumDto[]>([])
+  const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
   const [qr, setQr] = useState<QrCodeDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [activating, setActivating] = useState(false)
@@ -31,17 +34,23 @@ export function MyCardPanel() {
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
     [cards],
   )
-  const transitAccountId = cards[0]?.transitAccountId
   const activeMediumId = activeAppQr?.fareMediumId
 
+  // The account resolves through its own "mine" endpoint (same as BuyTicketFlow/WalletPanel), not from the card
+  // list: a passenger who already has a wallet/tickets but has never had a card issued must still see "Kích hoạt
+  // thẻ ảo", not "Chưa có tài khoản liên thông" (bug found during UNI-72 UI review — `cards[0]?.transitAccountId`
+  // was empty for exactly that passenger, so the activate button never rendered).
   useEffect(() => {
     let cancelled = false
     const load = async () => {
       setLoading(true)
       setError(null)
       try {
-        const list = await listMyFareMedia()
-        if (!cancelled) setCards(list)
+        const [account, list] = await Promise.all([fetchMyTransitAccount(), listMyFareMedia()])
+        if (!cancelled) {
+          setTransitAccountId(account.transitAccountId)
+          setCards(list)
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -61,10 +70,7 @@ export function MyCardPanel() {
   }, [t, cardsVersion])
 
   useEffect(() => {
-    if (!transitAccountId) {
-      setBalanceVnd(null)
-      return
-    }
+    if (!transitAccountId) return
     let cancelled = false
     const loadBalance = async () => {
       setBalanceError(null)
@@ -164,16 +170,13 @@ export function MyCardPanel() {
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-3 py-4 sm:px-0">
-      <div>
-        <Typography.Title level={3} className="!mb-1 !text-text">
-          {t("card.title", { fallback: "Thẻ ảo & mã QR" })}
-        </Typography.Title>
-        <Typography.Paragraph type="secondary" className="!mb-0">
-          {t("card.subtitle", {
-            fallback: "Mã QR đổi mỗi 30 giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
-          })}
-        </Typography.Paragraph>
-      </div>
+      <PageHero
+        title={t("card.title", { fallback: "Thẻ ảo & mã QR" })}
+        subtitle={t("card.subtitle", {
+          fallback: "Mã QR đổi mỗi 30 giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
+        })}
+        icon={IdcardOutlined}
+      />
 
       {error ? <Alert type="error" showIcon message={error} /> : null}
       {balanceError ? <Alert type="warning" showIcon message={balanceError} /> : null}

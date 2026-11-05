@@ -1,5 +1,6 @@
 import { apiRequest, ApiError } from "../lib/api/apiClient"
-import type { PayTicketOrderResult, TicketOrder } from "../types/ticket"
+import type { PageResponse } from "../types/page"
+import type { PassengerTicket, PayTicketOrderResult, TicketOrder } from "../types/ticket"
 
 /** Narrows `data` of `POST /ticket-orders` (`TicketOrderResponse.java`). Server-fixed fields only; no price is computed here. */
 function toTicketOrder(data: unknown): TicketOrder {
@@ -51,4 +52,9 @@ export async function payTicketOrder(ticketOrderId: string, idempotencyKey: stri
       headers: { "Idempotency-Key": idempotencyKey },
     }),
   )
+}
+
+/** The caller's own purchased tickets, newest first, paged. Source: GET /passenger-tickets/mine (UNI-72 Q1). */
+export function listMyTickets(page = 0, size = 20): Promise<PageResponse<PassengerTicket>> {
+  return apiRequest<PageResponse<PassengerTicket>>(`/passenger-tickets/mine?page=${page}&size=${size}`)
 }
