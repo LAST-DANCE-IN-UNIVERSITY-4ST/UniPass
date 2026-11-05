@@ -2,20 +2,27 @@ package vn.unipass.service.impl;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.domain.idempotency.IdempotencyRequest;
+import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
 import vn.unipass.domain.ledger.LedgerSource;
 import vn.unipass.dto.request.wallet.TopUpRequest;
+import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.wallet.LedgerEntryResponse;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
 import vn.unipass.entity.AccountBalance;
 import vn.unipass.entity.Payment;
 import vn.unipass.entity.TransitAccount;
+import vn.unipass.enums.IdempotencyScope;
 import vn.unipass.enums.LedgerDirection;
 import vn.unipass.enums.LedgerEntryType;
 import vn.unipass.enums.PaymentDirection;
@@ -25,12 +32,15 @@ import vn.unipass.enums.PaymentStatus;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.LedgerEntryMapper;
 import vn.unipass.mapper.WalletMapper;
 import vn.unipass.repository.AccountBalanceRepository;
+import vn.unipass.repository.LedgerEntryJdbcRepository;
 import vn.unipass.repository.PaymentRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
 import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.IdempotencyService;
 import vn.unipass.service.LedgerService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.WalletService;
@@ -45,11 +55,14 @@ public class WalletServiceImpl implements WalletService {
     AccountBalanceRepository accountBalanceRepository;
     TransitAccountRepository transitAccountRepository;
     PaymentRepository paymentRepository;
+    LedgerEntryJdbcRepository ledgerEntryJdbcRepository;
     LedgerService ledgerService;
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
+    IdempotencyService idempotencyService;
     SystemLogService systemLogService;
     WalletMapper walletMapper;
+    LedgerEntryMapper ledgerEntryMapper;
     Clock clock;
 
     // Only the owner reads the balance of an account (UNI-26 Q2 (a), Q10).
@@ -75,15 +88,25 @@ public class WalletServiceImpl implements WalletService {
         return walletMapper.toBalanceResponse(balance, null);
     }
 
-    // A top-up is one payment line plus one TOPUP ledger line plus the new balance, all in this transaction (spec 1.1, 1.3).
+    // Runs the top-up once per Idempotency-Key: a repeat with the same key and amount replays the first result instead of
+    // adding the money twice (UNI-72 Q8; was CVE-worthy before — the key was stored but never checked).
+    // No @Transactional here: IdempotencyService.execute already opens the one transaction the command runs in,
+    // same as TicketOrderServiceImpl.createOrder (UNI-29) — a second one here would only nest redundantly.
     @Override
-    @Transactional
-    public WalletBalanceResponse topUp(UUID transitAccountId, TopUpRequest request) {
+    public IdempotentResult<WalletBalanceResponse> topUp(UUID transitAccountId, TopUpRequest request, String idempotencyKey) {
         log.info("[WalletService.topUp] Initiating top-up for account: {}, requested amount: {} VND",
                 transitAccountId, request.getAmountVnd());
         UUID userId = currentUserService.currentUserId();
         long amount = MoneyUtils.requireValidVnd(request.getAmountVnd());
+        String fingerprint = transitAccountId + "|" + amount;
+        IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.WALLET_TOPUP, userId, idempotencyKey,
+                fingerprint, HttpStatus.OK.value());
+        return idempotencyService.execute(idempotency, WalletBalanceResponse.class,
+                () -> doTopUp(userId, transitAccountId, amount));
+    }
 
+    // A top-up is one payment line plus one TOPUP ledger line plus the new balance, all in this transaction (spec 1.1, 1.3).
+    private WalletBalanceResponse doTopUp(UUID userId, UUID transitAccountId, long amount) {
         TransitAccount account = requireOwnedAccount(userId, transitAccountId, "topUp");
         if (account.getStatus() != TransitAccountStatus.ACTIVE) {
             log.warn("[WalletService.topUp] Account {} is {}, top-up refused", transitAccountId, account.getStatus());
@@ -102,7 +125,6 @@ public class WalletServiceImpl implements WalletService {
                 .direction(PaymentDirection.IN)
                 .status(PaymentStatus.SUCCEEDED)
                 .amountVnd(amount)
-                .providerTxnId(request.getIdempotencyKey())
                 .paidAt(now)
                 .createdBy(userId)
                 .updatedBy(userId)
@@ -122,6 +144,37 @@ public class WalletServiceImpl implements WalletService {
         AccountBalance balance = accountBalanceRepository.findById(transitAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
         return walletMapper.toBalanceResponse(balance, entry.ledgerEntryId());
+    }
+
+    private static final int MAX_LEDGER_PAGE_SIZE = 100;
+
+    // The caller's own statement, newest PostedAt first, optionally bounded by [from, to] (UNI-72 Q7).
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<LedgerEntryResponse> getLedger(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to, int page,
+            int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = size < 1 ? 20 : Math.min(size, MAX_LEDGER_PAGE_SIZE);
+        log.info("[WalletService.getLedger] account={}, from={}, to={}, page={}, size={}", transitAccountId, from, to, safePage,
+                safeSize);
+        UUID userId = currentUserService.currentUserId();
+        requireOwnedAccount(userId, transitAccountId, "getLedger");
+
+        long total = ledgerEntryJdbcRepository.countByAccount(transitAccountId, from, to);
+        List<LedgerEntryResponse> items = ledgerEntryJdbcRepository
+                .listByAccount(transitAccountId, from, to, safeSize, safePage * safeSize).stream()
+                .map(ledgerEntryMapper::toResponse)
+                .toList();
+
+        systemLogService.log("WalletService", "getLedger", "INFO",
+                "Listed " + items.size() + " of " + total + " ledger lines for account: " + transitAccountId);
+        return PageResponse.<LedgerEntryResponse>builder()
+                .page(safePage)
+                .size(safeSize)
+                .totalElements(total)
+                .totalPages((int) Math.ceil(total / (double) safeSize))
+                .items(items)
+                .build();
     }
 
     // 404 when the account does not exist, then 403 when the caller is not its owner (UNI-26 D1).

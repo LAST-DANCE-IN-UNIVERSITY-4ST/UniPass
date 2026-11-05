@@ -3,7 +3,7 @@
 - Jira: UNI-38
 - Title: Ba màn hình hành khách — mua vé & thanh toán (T16a), Thẻ của tôi & QR 30s (T16b), xem gợi ý (T16c)
 - Session: 2026-11-02
-- Status: step 5 in progress
+- Status: done
 - Updated: 2026-11-03
 
 ## Task
@@ -57,6 +57,7 @@ Nhánh `feat/UNI-38` tạo từ `develop` (sau khi UNI-37 merge qua PR #58).
 | 2026-11-03 | 4 | approved | `approve 4` |
 | 2026-11-03 | 5 | auto-advance | `agent-gate.json` → `step: 5`, `approvedThrough: 4` |
 | 2026-11-03 | 5 | delivered | `DELIVERY.md` viết xong. `git add` đúng file của task (backend 2 endpoint mới, frontend 3 màn hình, test, docs, cả `.vibe/UNI-38/`) — không stage `.mcp.json`, `.vibe/UNI-37/DELIVERY.md`, `docs/report/diagrams/thu-use-case.mmd`, `docs/report/review-pr-41.md` (việc khác), `.cursor/agent-gate.json`. Đề xuất message `UNI-38: thêm màn hình mua vé & thanh toán, Thẻ của tôi & QR, xem gợi ý vé (hành khách)` |
+| 2026-11-03 | 5 | approved | `approve 5` ("rồi đó, tôi push và merge rồi"). Commit `1dbc806`, PR #61, merged vào `origin/develop` — xác nhận bằng `git merge-base --is-ancestor 1dbc806 origin/develop`. `.cursor/agent-gate.json` reset về rỗng. Status → `done` |
 
 ## Source search
 

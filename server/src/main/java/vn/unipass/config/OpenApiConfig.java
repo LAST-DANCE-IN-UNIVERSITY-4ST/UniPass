@@ -56,6 +56,7 @@ public class OpenApiConfig {
                         new Tag().name("Wallet").description("Thu (Collect): balance and top-up"),
                         new Tag().name("FareMedium").description("Thu (Collect): the rider's cards and the 30-second QR of the virtual card"),
                         new Tag().name("TicketOrder").description("Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets"),
+                        new Tag().name("PassengerTicket").description("Thu (Collect): the rider's own purchased tickets"),
                         new Tag().name("SettlementRun").description("Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run"),
                         new Tag().name("OperatorStatement").description("Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence"),
                         new Tag().name("SettlementTask").description("Chia & Duyệt (Clearing): the work waiting for the caller, by role"),
@@ -117,7 +118,8 @@ public class OpenApiConfig {
     public GroupedOpenApi collectGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("1-thu").displayName("Collect (Thu)")
                 .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**", base + "/ticket-orders/**",
-                        base + "/physical-card-requests/**", base + "/transit-accounts/**", base + "/ticket-recommendations/**")
+                        base + "/physical-card-requests/**", base + "/transit-accounts/**", base + "/ticket-recommendations/**",
+                        base + "/passenger-tickets/**")
                 .build();
     }
 

@@ -1,7 +1,10 @@
 "use client"
 
-import { Spin } from "antd"
+import { BulbOutlined } from "@ant-design/icons"
+import { Empty, Skeleton } from "antd"
 import { useEffect, useState } from "react"
+import { FormPanel, FormPanelRow } from "../../../components/layout/FormPanel"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { fetchMyActiveRecommendation } from "../../../services/ticketRecommendationService"
 import { productLabel } from "../../tickets/lib/productLabel"
@@ -27,37 +30,28 @@ export function RecommendationCard() {
     }
   }, [])
 
-  if (loading) {
-    return (
-      <div className="flex justify-center p-10">
-        <Spin />
-      </div>
-    )
-  }
-
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-bold text-text">{t("recommendation.title", { fallback: "Gợi ý vé" })}</h1>
-      {!recommendation && <p className="text-text-muted">{t("recommendation.empty", { fallback: "Chưa có gợi ý nào cho bạn" })}</p>}
-      {recommendation && (
-        <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-6">
-          <div className="flex items-center justify-between">
-            <span className="text-text-muted">{t("recommendation.recommendedProductLabel", { fallback: "Gói đề xuất" })}</span>
-            <span className="font-semibold text-text">{productLabel(t, recommendation.recommendedProductCode)}</span>
-          </div>
-          <div className="flex items-center justify-between text-lg">
-            <span className="text-text-muted">{t("recommendation.savingLabel", { fallback: "Có thể tiết kiệm" })}</span>
-            <span className="font-bold text-primary">{recommendation.estimatedSavingVnd.toLocaleString("vi-VN")}đ</span>
-          </div>
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-text-muted">{t("recommendation.baselineLabel", { fallback: "Chi phí hiện tại nếu trả theo lượt" })}</span>
-            <span className="text-text">{recommendation.baselineCostVnd.toLocaleString("vi-VN")}đ</span>
-          </div>
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-text-muted">{t("recommendation.validUntilLabel", { fallback: "Có hiệu lực đến" })}</span>
-            <span className="text-text">{new Date(recommendation.validUntil).toLocaleDateString("vi-VN")}</span>
-          </div>
-        </div>
+    <div className="flex flex-col gap-4">
+      <PageHero title={t("recommendation.title", { fallback: "Gợi ý vé" })} icon={BulbOutlined} />
+      {loading && <Skeleton active paragraph={{ rows: 4 }} />}
+      {!loading && !recommendation && <Empty description={t("recommendation.empty", { fallback: "Chưa có gợi ý nào cho bạn" })} />}
+      {!loading && recommendation && (
+        <FormPanel>
+          <FormPanelRow label={t("recommendation.recommendedProductLabel", { fallback: "Gói đề xuất" })}>
+            <span className="font-semibold">{productLabel(t, recommendation.recommendedProductCode)}</span>
+          </FormPanelRow>
+          <FormPanelRow label={t("recommendation.savingLabel", { fallback: "Có thể tiết kiệm" })}>
+            <span className="text-lg font-bold" style={{ color: "var(--color-primary)" }}>
+              {recommendation.estimatedSavingVnd.toLocaleString("vi-VN")}đ
+            </span>
+          </FormPanelRow>
+          <FormPanelRow label={t("recommendation.baselineLabel", { fallback: "Chi phí hiện tại nếu trả theo lượt" })}>
+            {recommendation.baselineCostVnd.toLocaleString("vi-VN")}đ
+          </FormPanelRow>
+          <FormPanelRow label={t("recommendation.validUntilLabel", { fallback: "Có hiệu lực đến" })} last>
+            {new Date(recommendation.validUntil).toLocaleDateString("vi-VN")}
+          </FormPanelRow>
+        </FormPanel>
       )}
     </div>
   )

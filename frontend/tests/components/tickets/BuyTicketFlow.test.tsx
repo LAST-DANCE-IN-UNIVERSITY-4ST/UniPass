@@ -25,8 +25,8 @@ describe("BuyTicketFlow", () => {
     })
     render(<BuyTicketFlow />)
 
-    await waitFor(() => screen.getByRole("button", { name: "Xem giá" }))
-    fireEvent.click(screen.getByRole("button", { name: "Xem giá" }))
+    await waitFor(() => screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
+    fireEvent.click(screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
 
     await waitFor(() => screen.getByText("Xác nhận đơn hàng"))
     const placed = calls.find((call) => call.url.endsWith("/ticket-orders"))
@@ -40,8 +40,8 @@ describe("BuyTicketFlow", () => {
       "POST /api/v1/ticket-orders": ok(ORDER),
     })
     render(<BuyTicketFlow />)
-    await waitFor(() => screen.getByRole("button", { name: "Xem giá" }))
-    fireEvent.click(screen.getByRole("button", { name: "Xem giá" }))
+    await waitFor(() => screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
+    fireEvent.click(screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
 
     await waitFor(() => screen.getByText("500.000đ"))
   })
@@ -57,8 +57,8 @@ describe("BuyTicketFlow", () => {
       }),
     })
     render(<BuyTicketFlow />)
-    await waitFor(() => screen.getByRole("button", { name: "Xem giá" }))
-    fireEvent.click(screen.getByRole("button", { name: "Xem giá" }))
+    await waitFor(() => screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
+    fireEvent.click(screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
     await waitFor(() => screen.getByRole("button", { name: "Thanh toán bằng ví" }))
 
     fireEvent.click(screen.getByRole("button", { name: "Thanh toán bằng ví" }))
@@ -75,8 +75,8 @@ describe("BuyTicketFlow", () => {
       "POST /api/v1/ticket-orders/o-1/payments": fail(422, "Số dư ví không đủ để giữ tiền/thanh toán cước"),
     })
     render(<BuyTicketFlow />)
-    await waitFor(() => screen.getByRole("button", { name: "Xem giá" }))
-    fireEvent.click(screen.getByRole("button", { name: "Xem giá" }))
+    await waitFor(() => screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
+    fireEvent.click(screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
     await waitFor(() => screen.getByRole("button", { name: "Thanh toán bằng ví" }))
 
     fireEvent.click(screen.getByRole("button", { name: "Thanh toán bằng ví" }))
@@ -91,9 +91,9 @@ describe("BuyTicketFlow", () => {
       "POST /api/v1/ticket-orders": [networkError, ok(ORDER)],
     })
     render(<BuyTicketFlow />)
-    await waitFor(() => screen.getByRole("button", { name: "Xem giá" }))
+    await waitFor(() => screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
 
-    fireEvent.click(screen.getByRole("button", { name: "Xem giá" }))
+    fireEvent.click(screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
     await waitFor(() => expect(calls.filter((call) => call.url.endsWith("/ticket-orders"))).toHaveLength(1))
     // Ant Design's Button keeps a hidden, aria-labelled loading icon mounted after the first use, which changes the
     // computed accessible name from exactly "Xem giá" — matched loosely here on retry for that reason only.
