@@ -86,27 +86,32 @@ Không cần thêm thư viện/tool mới — dùng lại đúng service layer �
 
 Skill: `unipass-review`.
 
-Kết luận: `CHƯA CHẠY TEST`
+Kết luận: `KHỚP SPEC`
 
 | Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
 |---|---|---|---|---|
-| Q8 (idempotency topUp) | `WalletServiceImpl.topUp/doTopUp` | T1, T2, T3, U2 | Đạt (đọc tĩnh) | Chưa chạy |
-| Q7 (ledger) | `WalletServiceImpl.getLedger`, `LedgerEntryJdbcRepository`, `LedgerEntryMapper` | T5, T6, U1 | Đạt (đọc tĩnh) | Chưa chạy |
-| Q1 (vé đã mua) | `TicketOrderServiceImpl.listMyTickets`, `PassengerTicketController` | T4 | Đạt (đọc tĩnh) | Chưa chạy |
-| Q2 (bug ProductCode) | `OrderSummary.tsx` | S1 | Đạt (đọc tĩnh) | Chưa chạy |
-| Mục D (nhãn quyền/role) | `accessLabel.ts`, `profile/page.tsx` | — (chưa có ca riêng trong TEST.md) | Đạt (đọc tĩnh) | Chưa chạy |
-| Mục E (chi tiết giao dịch) | `WalletLedgerList.tsx` Drawer | — (chưa có ca riêng trong TEST.md) | Đạt (đọc tĩnh) | Chưa chạy |
-| Mục F (bug `/card` kẹt) | `MyCardPanel.tsx` | — (chưa có ca riêng trong TEST.md) | Đạt (đọc tĩnh) | Chưa chạy |
-| Q9/Q10 (giao diện 5 màn) | `PageHero.tsx`, `FormPanel.tsx` + 7 file feature | S2 | Đạt (đọc tĩnh, đã `approve ui`) | Chưa chạy |
+| Q8 (idempotency topUp) | `WalletServiceImpl.topUp/doTopUp` | T1, T2, T3, U2 | Đạt (đọc tĩnh) | Đạt |
+| Q7 (ledger) | `WalletServiceImpl.getLedger`, `LedgerEntryJdbcRepository`, `LedgerEntryMapper` | T5, T6, T10, T11, U1 | Đạt (đọc tĩnh) | Đạt |
+| Q1 (vé đã mua) | `TicketOrderServiceImpl.listMyTickets`, `PassengerTicketController` | T4 | Đạt (đọc tĩnh) | Đạt |
+| Q3, Q4 (seeder pax02) | `TicketDemoSeeder` | T7, T8, T9 | Đạt (đọc tĩnh) | Đạt |
+| Q2 (bug ProductCode) | `OrderSummary.tsx` | S1 | Đạt (đọc tĩnh) | Đạt (approve ui) |
+| Mục D (nhãn quyền/role) | `accessLabel.ts`, `profile/page.tsx` | S2 | Đạt (đọc tĩnh) | Đạt (approve ui) |
+| Mục E (chi tiết giao dịch) | `WalletLedgerList.tsx` Drawer | S3 | Đạt (đọc tĩnh) | Đạt (approve ui) |
+| Mục F (bug `/card` kẹt) | `MyCardPanel.tsx` | — (lỗi có sẵn từ UNI-38, sửa khi phát hiện lúc UI review, không có ca riêng) | Đạt (đọc tĩnh) | Đạt (approve ui, người dùng xác nhận trực tiếp) |
+| Q9/Q10 (giao diện 5 màn) | `PageHero.tsx`, `FormPanel.tsx` + 7 file feature | S2, S3, S4 | Đạt (đọc tĩnh, đã `approve ui`) | Đạt |
 
 | Hạng mục | Bước 3 | Bước 4 |
 |---|---|---|
-| Quy ước | Đạt — layered đúng (`controller→service→repository`), mọi entity→DTO qua mapper (`LedgerEntryMapper` mới, `TicketOrderMapper.toTicketResponse` tái dùng, không có `.builder()` chép tay), tiền là `long` xuyên suốt | |
-| Logic | Đạt sau khi sửa 2 phát hiện ở 6.2 (F1, F2) | |
-| Ca trong TEST.md | Chưa chạy | |
-| Unit test | Chưa chạy | |
+| Quy ước | Đạt — layered đúng (`controller→service→repository`), mọi entity→DTO qua mapper (`LedgerEntryMapper` mới, `TicketOrderMapper.toTicketResponse` tái dùng, không có `.builder()` chép tay), tiền là `long` xuyên suốt | Đạt — `npx eslint .`, `check-i18n.mjs`, `check-design-tokens.mjs` đều OK cho file của task này |
+| Logic | Đạt sau khi sửa 2 phát hiện ở 6.2 (F1, F2) | Đạt — 2 phát hiện thêm lúc chạy test thật (F5, F6) đã sửa; sau đó `auto-review` vòng 1 tìm thêm 1 Major + 1 Minor (F7, F8 — nửa client của Q8 chưa tái dùng khóa khi thử lại) đã sửa ngay, chạy lại toàn bộ test vẫn đạt, không còn Major/Blocker mở |
+| Ca trong TEST.md | Chưa chạy | Đạt hết (T1–T11, U1, U2, S1–S4) — xem `TEST.md` |
+| Unit test | Chưa chạy | Đạt (`LedgerEntryMapperTest`) |
 
-Ghi chú: Chưa viết `TicketDemoSeeder` (hoãn sau khi UI được duyệt — nay đã duyệt, sẽ làm ở bước tiếp theo trước khi chạy test, vì T4/T7/T8/T9 cần seeder tồn tại). Không có câu hỏi CRITICAL nào còn bỏ ngỏ: Q7/Q8 đã được người dùng trả lời ở bước 1, không phát sinh câu hỏi CRITICAL mới trong lúc đọc tĩnh.
+**Lỗi có sẵn, không do UNI-72 (xác minh bằng worktree tại commit `5c11a4d`, trước nhánh này):** chạy `TicketOrderHttpScenarioTest` (và tương tự `PassAllocationScenarioTest`, `TicketLifecycleScenarioTest`, `TicketRecommendationScenarioTest`, `TicketOrderScenarioTest`) báo `NoUniqueBeanDefinitionException: ... EntitlementService ... found 2: entitlementServiceImpl,fakeEntitlementService` — `@Primary` trên `fakeEntitlementService` (test) không còn thắng được bean thật. Dựng worktree tạm ở `5c11a4d` (commit cuối trước khi nhánh `feat/UNI-72` có bất kỳ thay đổi nào), chạy đúng `TicketOrderHttpScenarioTest`: **lỗi giống hệt, cùng số ca lỗi (3 Failures + 7 Errors/21)**. Đây là lỗi môi trường/test có sẵn, không liên quan tới UNI-72, không sửa trong task này (không thuộc `PLAN.md`, không phải module Thu's seed/wallet/ledger mà task này đụng tới). Bộ test thật sự liên quan UNI-72 (`WalletTopUpScenarioTest`, `WalletLedgerScenarioTest`, `TicketDemoSeedScenarioTest`, `LedgerEntryMapperTest`, `LedgerAppendOnlyScenarioTest`, `WalletDemoSeedScenarioTest`) chạy sạch, 0 lỗi.
+
+Ghi chú: Không có câu hỏi CRITICAL nào còn bỏ ngỏ — Q7/Q8 đã được người dùng trả lời ở bước 1, không phát sinh câu hỏi CRITICAL mới trong lúc đọc tĩnh hay lúc chạy test thật.
+
+**Cập nhật sau chuỗi review bước 4 (`auto-review` vòng 1, `.vibe/UNI-72/REVIEW.md`):** `auto-review` đọc lại toàn bộ mã đã merge (kể cả `docs/overview/`) và tìm thêm 2 phát hiện không có trong 6.2 lúc đó — F7 (Major: `WalletTopUpForm.tsx` sinh `Idempotency-Key` mới mỗi lần bấm thay vì tái dùng khi thử lại cùng số tiền, làm lỗi nạp đôi mà Q8 được giao sửa vẫn còn ở phía client) và F8 (Minor: bình luận lỗi thời trong `IdempotencyKeys.java` sau khi thêm scope thứ 3). Cả hai đã sửa ngay (xem 6.2), chạy lại toàn bộ test liên quan (backend scenario + `npm test` 229/229, gồm 3 ca mới cho F7). Không có câu hỏi CRITICAL mới phát sinh — F7/F8 là lỗi mã bám đúng quyết định Q8 đã chốt, không phải quyết định nghiệp vụ mới. Kết luận cuối cùng của `auto-review`: `KHỚP SPEC`, không còn Major/Blocker mở. Tiếp theo: `auto-review-docs` (tài liệu này) rồi `auto-review-round2`.
 
 ### 6.1 Câu hỏi cần xác nhận
 
@@ -125,6 +130,8 @@ Không có câu hỏi CRITICAL mới — Q7, Q8 (nền tảng của mọi thay �
 | F5 | Minor | Xác nhận | `WalletTopUpScenarioTest.t16_keyLengthLimit` (bản đầu) | `service/calculator/IdempotencyKeys.java:21` (`CLIENT_KEY_MAX = 70`) | Viết lại test theo đúng giới hạn cũ của `TopUpRequest.idempotencyKey` (80 ký tự, đã xóa trường này) thay vì giới hạn thật của cơ chế chung mới (70 ký tự) — chạy test thật mới lộ ra (200 thay vì 400 ở biên 71 ký tự bị coi là hợp lệ nhầm, ngược lại) | Sửa biên về đúng 70/71 theo `IdempotencyKeys.CLIENT_KEY_MAX` |
 | F6 | Major | Xác nhận | `database/TicketDemoSeeder.java` | — (tự phát hiện lúc cô lập test sang DB riêng) | `TicketDemoSeeder` và `WalletDemoSeeder` đều là `CommandLineRunner` không có `@Order` — Spring Boot không đảm bảo thứ tự chạy giữa 2 bean không liên quan. Lúc dùng chung DB với các test khác, pax02 tình cờ đã tồn tại từ trước nên không lộ ra; khi cô lập `TicketDemoSeedScenarioTest` sang DB riêng (để không ghi đè số dư pax02 mà `WalletDemoSeedScenarioTest` của UNI-26 đang kiểm), rủi ro thật sự xuất hiện: nếu `TicketDemoSeeder` chạy trước, pax02 chưa tồn tại, seeder bỏ qua, 0 vé được tạo | Đã sửa: `TicketDemoSeeder` tự `@Autowired(required = false) WalletDemoSeeder`, gọi `.run()` của nó trước (idempotent, an toàn gọi lại) thay vì trông chờ thứ tự `CommandLineRunner` |
 | F4 | Major | Xác nhận | `server/src/test/java/vn/unipass/wallet/WalletScenarioSupport.java:264`, `WalletTopUpScenarioTest.java` (bản UNI-26 cũ, trước khi sửa ở đây) | Đổi `idempotencyKey` từ body sang header `Idempotency-Key` (Q8) làm key **bắt buộc** (`IdempotencyKeys.storedKey` từ chối key rỗng/null) — nhưng helper test `topUp(...)` của UNI-26 không gửi header này | Phát hiện lúc chuẩn bị chạy test (trước khi chạy thật): gần như **toàn bộ** `WalletTopUpScenarioTest` (14 ca, T1–T18), `LedgerAppendOnlyScenarioTest.t7`, `WalletDemoSeedScenarioTest.t31` sẽ nhận `400 IDEMPOTENCY_KEY_INVALID` thay vì mã lỗi/kết quả đúng mà chúng đang kiểm — một hồi quy làm hỏng toàn bộ bộ test có sẵn của UNI-26 nếu không sửa | Đã sửa: `WalletScenarioSupport.topUp(...)` tự sinh 1 `Idempotency-Key` ngẫu nhiên mỗi lần gọi (y hệt cách `TicketSalesScenarioSupport.post(...)` đã làm cho `/ticket-orders`); thêm overload nhận key tường minh cho ca cần kiểm tra chính key đó. Viết lại 3 ca T2/T15/T16 của `WalletTopUpScenarioTest` theo đúng hành vi mới (T15 đổi tên phản ánh hành vi đã sửa: cùng key → trả lại đúng kết quả lần 1, không cộng tiền 2 lần; thêm T15b kiểm tra cùng key khác số tiền → 409; thêm T16b kiểm tra key rỗng/thiếu → 400) |
+| F7 | Major | Xác nhận | `frontend/src/features/wallet/components/WalletTopUpForm.tsx:32` (bản trước auto-review vòng 1) | Hợp đồng do chính task này viết ở `frontend/src/services/walletService.ts` ("idempotencyKey ... tái dùng khi thử lại cùng một lần nạp", giống `placeTicketOrder`) | Phát hiện bởi `auto-review` (vòng 1, xem `.vibe/UNI-72/REVIEW.md` F1): `onFinish` sinh `crypto.randomUUID()` mới **mỗi lần hàm chạy**, kể cả khi đó là lần bấm lại sau khi phản hồi của lần trước bị mất (timeout/mất mạng) mà server đã xử lý xong — client gửi khóa khác nên server coi là lệnh mới hợp lệ và cộng tiền thêm lần nữa, dù cơ chế chống trùng ở backend (F4 ở trên, Q8) hoạt động đúng. Nói cách khác: nửa backend của Q8 đã đúng, nửa client thì chưa, nên lỗi nạp đôi vẫn còn ở đúng kịch bản mất mạng/double-click mà Q8 được giao sửa | Đã sửa: `WalletTopUpForm` giữ khóa trong `attemptRef = useRef<{amountVnd, key}>`, tái dùng đúng khóa đó khi `values.amountVnd` khớp lần thử trước, chỉ sinh khóa mới khi số tiền đổi hoặc sau khi nạp thành công — đúng mẫu `ProductPicker.tsx`. Thêm `frontend/tests/components/wallet/WalletTopUpForm.test.tsx` (3 ca, gồm ca tái hiện đúng kịch bản F7: mất phản hồi mạng → bấm lại cùng số tiền → `Idempotency-Key` hai lần gọi giống nhau) |
+| F8 | Minor | Xác nhận | `server/src/main/java/vn/unipass/service/calculator/IdempotencyKeys.java:48` (bản trước auto-review vòng 1) | — (tự phát hiện bởi `auto-review` khi đọc `IdempotencyScope.java` sau khi task này thêm `WALLET_TOPUP`) | Bình luận trong `storedKey(...)` vẫn viết "the two scopes of today fit" — còn từ thời chỉ có 2 scope (`TICKET_ORDER`, `PAYMENT`); không sai logic (độ dài 120 ký tự vẫn đúng) nhưng có thể gây hiểu nhầm cho người đọc sau khi thêm scope thứ 4 | Đã sửa: bình luận đổi thành "Only a scope with a longer name than today's three (TICKET_ORDER, PAYMENT, WALLET_TOPUP) can reach this." Chỉ đổi chú thích, không đổi logic |
 
 ### 6.3 Đề xuất bổ sung
 

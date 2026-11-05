@@ -45,7 +45,7 @@ public final class IdempotencyKeys {
         }
         String key = scope.name() + ":" + (userAccountId == null ? SYSTEM_SEGMENT : userAccountId) + ":" + clientKey;
         if (key.length() > STORED_KEY_MAX) {
-            // Only a future scope with a longer name can reach this; the two scopes of today fit.
+            // Only a scope with a longer name than today's three (TICKET_ORDER, PAYMENT, WALLET_TOPUP) can reach this.
             throw new IllegalStateException("Stored idempotency key is " + key.length() + " characters, the column holds " + STORED_KEY_MAX);
         }
         return key;

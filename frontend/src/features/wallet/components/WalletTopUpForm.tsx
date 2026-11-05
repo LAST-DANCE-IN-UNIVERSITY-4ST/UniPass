@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Alert, Button, Form, InputNumber } from "antd"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -24,13 +24,24 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
   const [form] = Form.useForm<FormValues>()
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  // One key per amount entered, stable across retries of the same attempt (a lost network response, a double
+  // click) — the same contract as ProductPicker/BuyTicketFlow. A fresh `crypto.randomUUID()` on every submit would
+  // defeat the Q8 fix: the server would see a "new" command each retry and add the money twice (auto-review F1).
+  // Computed from the values `onFinish` actually receives, not a watched field: `Form.useWatch` can still report
+  // the previous render's value at the exact moment a fast first click submits, which would have produced the same
+  // bug on the very first retry.
+  const attemptRef = useRef<{ amountVnd: number; key: string } | null>(null)
 
   const onFinish = async (values: FormValues) => {
+    const attempt = attemptRef.current
+    const idempotencyKey = attempt?.amountVnd === values.amountVnd ? attempt.key : crypto.randomUUID()
+    attemptRef.current = { amountVnd: values.amountVnd, key: idempotencyKey }
     setSubmitting(true)
     setFeedback(null)
     try {
-      await topUpWallet(transitAccountId, values.amountVnd, crypto.randomUUID())
+      await topUpWallet(transitAccountId, values.amountVnd, idempotencyKey)
       setFeedback({ type: "success", text: t("wallet.topUpSuccess", { fallback: "Nạp tiền thành công" }) })
+      attemptRef.current = null
       form.resetFields()
       onTopUp()
     } catch (err) {

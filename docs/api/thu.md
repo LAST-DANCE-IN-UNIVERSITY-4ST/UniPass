@@ -217,6 +217,55 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.qrCode` | string |  | Text to draw as the QR: UP1.<card id>.<issued-at in epoch seconds>.<signature>. Fetch a new one every 30 seconds. example `"UP1.3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b.1793000000.Zm9v"` |
 | `message` | string |  |  |
 
+## PassengerTicket
+
+Thu (Collect): the rider's own purchased tickets
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/passenger-tickets/mine` | List my purchased tickets |
+
+### GET `/api/v1/passenger-tickets/mine`
+
+**List my purchased tickets**
+
+Returns the logged-in passenger's own tickets, newest purchasedAt first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /ticket-recommendations/mine and GET /transit-accounts/mine — no extra permission gate. Source: docs/database/06-ticket-sales.md §4.4; UNI-72 Q1.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | One page of tickets. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponsePassengerTicketResponse |  |  |
+| `data.items` | PassengerTicketResponse[] |  |  |
+| `data.items[].passengerTicketId` | string uuid |  |  |
+| `data.items[].pricePaidVnd` | integer int64 |  | Price paid for this ticket in VND. example `250000` |
+| `data.items[].productCode` | string |  |  |
+| `data.items[].purchasedAt` | string date-time |  |  |
+| `data.items[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
+| `data.items[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
+| `data.items[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
 ## PhysicalCardRequest
 
 Thu (Collect): submit a request for a physical chip card. No app or login needed.
@@ -489,6 +538,7 @@ Thu (Collect): wallet balance and top-up.
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/wallets/{transitAccountId}/balance` | Get a wallet balance |
+| GET | `/api/v1/wallets/{transitAccountId}/ledger` | Get my wallet statement |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up` | Top up a wallet |
 
 ### GET `/api/v1/wallets/{transitAccountId}/balance`
@@ -526,11 +576,11 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
 | `message` | string |  |  |
 
-### POST `/api/v1/wallets/{transitAccountId}/top-up`
+### GET `/api/v1/wallets/{transitAccountId}/ledger`
 
-**Top up a wallet**
+**Get my wallet statement**
 
-Needs the WALLET:TOPUP permission. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
+Returns the owner's own ledger lines, newest PostedAt first, paged, optionally bounded by from/to on PostedAt. Only the owner of the account may read it. No internal source id (ride, order or payment) is exposed, only the entry type, direction, amount and balance after. Source: docs/database/05-account-wallet.md §4.5; UNI-72 Q7.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -539,22 +589,69 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `from (query)` | string date-time |  | Only lines posted at or after this instant |
+| `to (query)` | string date-time |  | Only lines posted at or before this instant |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | One page of the statement. |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No transit account exists with this id (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseLedgerEntryResponse |  |  |
+| `data.items` | LedgerEntryResponse[] |  |  |
+| `data.items[].amountVnd` | integer int64 |  | Always positive; the sign is carried by direction. example `50000` |
+| `data.items[].balanceAfterVnd` | integer int64 |  | Wallet balance right after this line. example `550000` |
+| `data.items[].businessDate` | string date |  |  |
+| `data.items[].direction` | enum (CR, DR) |  | CR adds to the wallet, DR takes from it |
+| `data.items[].entryType` | enum (TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT, REVERSAL) |  | TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT or REVERSAL |
+| `data.items[].ledgerEntryId` | integer int64 |  | Immutable ledger line id. example `10245` |
+| `data.items[].postedAt` | string date-time |  |  |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/wallets/{transitAccountId}/top-up`
+
+**Top up a wallet**
+
+Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `Idempotency-Key (header)` | string | yes | A key you make up for this top-up, 1 to 70 characters. Send the same key to retry safely |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `amountVnd` | integer int64 | yes | Top-up amount in VND, a positive integer. >= 1. example `100000` |
-| `idempotencyKey` | string |  | Client-generated key for safe retries, at most 80 characters. It is stored on the payment line but not enforced yet: sending the same key twice still adds the amount twice. length >= 0. length <= 80 |
 
 **Responses**
 
 | Status | Meaning |
 |---|---|
 | 200 | The new balance and the ledger line the top-up wrote. |
-| 400 | Validation failed, the amount is not a positive VND integer, or the new balance would pass the largest integer (INVALID_MONEY_AMOUNT). |
+| 400 | Validation failed, the amount is not a positive VND integer, the new balance would pass the largest integer (INVALID_MONEY_AMOUNT), or the Idempotency-Key is missing or longer than 70 characters (IDEMPOTENCY_KEY_INVALID). |
 | 403 | The caller lacks the WALLET:TOPUP permission or does not own this transit account (UNAUTHORIZED). |
 | 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+| 409 | The key was used with a different amount, or the first call is still running (IDEMPOTENCY_CONFLICT). |
 | 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE). |
 
 **Response data (200)**
