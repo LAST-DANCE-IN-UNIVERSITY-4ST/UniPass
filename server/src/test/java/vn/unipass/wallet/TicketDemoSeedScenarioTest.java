@@ -47,9 +47,15 @@ import vn.unipass.database.WalletDemoSeeder;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+// network-demo/clearing-demo/entitlement-catalog pinned false too: a developer's own .env may default every seed
+// flag to true for `unipass start` (UNI-75), and @TestPropertySource always wins over an inherited OS environment
+// variable — the same ambient-env regression the class javadoc above already warns about, from a new direction.
 @TestPropertySource(properties = {
         "unipass.seed.wallet-demo.enabled=true",
-        "unipass.seed.ticket-demo.enabled=true"
+        "unipass.seed.ticket-demo.enabled=true",
+        "unipass.seed.network-demo.enabled=false",
+        "unipass.seed.clearing-demo.enabled=false",
+        "unipass.seed.entitlement-catalog.enabled=false"
 })
 class TicketDemoSeedScenarioTest {
 

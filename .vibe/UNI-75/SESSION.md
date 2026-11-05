@@ -1,0 +1,29 @@
+# SESSION: UNI-75
+
+Task: Nâng cấp giao diện module Thu theo mẫu `assets/` + hủy vé đã mua + job lập lịch tích hợp phân bổ (Kiên) + PIN ví kiểu MoMo + lịch sử chuyến đi (API thật). Mode: auto (UniBot). Status: mở, chờ `approve 1`.
+
+## Log
+
+| Ngày | Bước | Việc | Chi tiết |
+|---|---|---|---|
+| 2026-11-05 | 0 | mở task | Tạo `.vibe/UNI-75/`, gate `step: 1, approvedThrough: 0, mode: auto` |
+| 2026-11-05 | 3 | implement (backend) | Migration `V27__wallet_pin.sql` (bảng mới `tblWalletPin`). Hủy vé: `TicketOrderService.cancelTicket` (scope idempotency mới đặt tên `REFUND` chứ không phải `TICKET_CANCEL` — phát hiện lúc viết code rằng tên dài hơn 12 ký tự sẽ làm giảm `CLIENT_KEY_MAX` và vỡ 4 test biên có sẵn, nên đổi tên ngắn hơn thay vì sửa 4 file test ngoài phạm vi). PIN ví: entity/repo/mapper/service/controller `WalletPin*` mới (hash bằng `BCryptPasswordEncoder` có sẵn, khóa 15 phút sau 5 lần sai), gắn `walletPinService.verifyPin(...)` vào `WalletServiceImpl.doTopUp` ngay sau bước kiểm tra sở hữu (không đặt trước, để không lộ việc dò PIN trên tài khoản không phải của mình), thêm `@Min/@Max` + kiểm tra bội số 1.000đ cho `TopUpRequest.amountVnd`. Lịch sử chuyến đi: phát hiện `RideJdbcRepository`/`RideRecord` đã có sẵn trong `vn.unipass.repository` (không phải viết từ đầu, chỉ thêm 2 method đọc phân trang) + `RideHistoryService`/`RideController` mới, gắn vào nhóm tag "Đo" trong `OpenApiConfig`. `./mvnw -q compile` sạch (chạy 2 lần, lần cuối sau khi xong toàn bộ) |
+| 2026-11-05 | 3 | implement (frontend) | Token mới `--gradient-hero`, `--color-primary-deep` (thêm, không xóa token cũ). Component dùng chung mới: `HeroBanner.tsx` (banner gradient, minh họa SVG hình học thay cho tháp rùa/xe buýt vẽ tay thật — theo đúng Answer Q11a), `StepperNav.tsx`. Áp dụng: `WalletPanel` (HeroBanner số dư), `TicketsScreen`/`BuyTicketFlow` (HeroBanner giới thiệu + StepperNav 2 bước, không phải 4 bước như mẫu vì vé thời gian không cần "thông tin hành trình"). Hủy vé: nút trên `MyTicketsList` (chỉ hiện khi `status=ISSUED`), `Popconfirm` ghi rõ số tiền hoàn, khóa idempotency theo từng vé (`Map` trong `useRef`, giữ khi bấm lại). PIN ví: `WalletPinSetupForm.tsx` mới (`Input.OTP` 6 số, theo đúng mẫu `OtpCodeStep.tsx` đã có), viết lại `WalletTopUpForm.tsx` thành 2 bước (nhập số tiền có validate chặt min/max/bội số 1.000 → modal nhập PIN bằng `Input.OTP` → mới gọi API), validate đủ điều kiện theo Answer Q10. Lịch sử chuyến đi: `RideHistoryList.tsx` thay `PagePlaceholder` ở `/history`. Job bù trừ: `SettlementJobsPanel.tsx` thay `PagePlaceholder` ở `/settlement`, chỉ hiện khi `user.permissions` có `SETTLEMENT:RUN` (API đã tự chặn 403, đây chỉ là UX), ghi rõ dòng "không phải cron tự động, chạy ngay khi bấm" để không gây hiểu nhầm. Tiện thể sửa 1 lỗi có sẵn phát hiện trong lúc chỉnh `MyCardPanel.tsx` (nút "Sao chép mã QR" dùng `message.success/error` tĩnh của antd — app không mount `<App>` ở root nên gọi sẽ throw, đúng nguyên nhân gốc đã từng sửa ở `WalletTopUpForm` tại UNI-72 — đổi sang `Alert` nội tuyến). Thêm 29 khóa i18n mới vào cả 2 dictionary, `check-i18n.mjs` OK (525 khóa × 2). `npx tsc --noEmit` sạch |
+| 2026-11-05 | 2 | plan | `approve 1` nhận (12/12 câu đều "theo đề xuất"). Viết `PLAN.md` (migration `V27__wallet_pin.sql`; hủy vé/hoàn tiền qua `TICKET_CANCEL` idempotency scope + `LedgerService.post(REFUND)`; PIN ví bảng mới `tblWalletPin` + `WalletPinService` dùng lại `BCryptPasswordEncoder` có sẵn; lịch sử chuyến đi tái dùng `RideJdbcRepository`/`RideRecord` đã có sẵn trong `vn.unipass.repository` (không phải viết từ đầu); job lập lịch chỉ là UI mới tại route `/settlement` đã có sẵn placeholder của Kiên, gọi API `SettlementRunController` có sẵn, không cron thật) và `TEST.md` (17 ca T, 7 ca S, 2 ca U). Không có câu hỏi mới phát sinh → tự chuyển bước 3. Gate: step 3, approvedThrough 2 (auto-advance: covered by approve 1) |
+| 2026-11-05 | 1 | research | Đọc 7 ảnh `assets/` (phong cách: banner gradient xanh + minh họa địa danh Hà Nội, stepper 4 bước mua vé, QR vé chi tiết, bảng lịch sử giao dịch). Đọc `docs/database/06-ticket-sales.md` §4.2/4.4: máy trạng thái hủy/hoàn vé đã có sẵn trong schema (`CANCELLED`/`REFUNDED`/`PARTIAL_REFUND`), không cần đổi schema cho phần trạng thái. Phát hiện quan trọng: `docs/specs/tuan-anh/srs-06-ban-ve.md` §5.2 đã từng xếp "hoàn tiền cần duyệt 2 người" là **ngoài phạm vi** vì chưa có MFA — yêu cầu "hủy vé đã mua" của task này đụng thẳng quyết định đó, phải hỏi lại (Q1). Xác nhận không có bảng/cột PIN nào trong `docs/database/` (Q8 — thay đổi schema mới). Xác nhận không có API lịch sử chuyến đi nào (`TapController` chỉ có POST) — thuộc domain 07 của Bảo (Q7). Xác nhận "job lập lịch" cho domain 08 (Kiên) chưa có cron/UI nào, chỉ có API chạy tay `POST /settlement-runs/{id}/calculations` (Q5, Q6). Viết `SPECS.md` với 12 câu hỏi, dừng chờ `approve 1` |
+
+## Source search
+
+| Query or topic | Source used | Result |
+|---|---|---|
+| Trạng thái hủy/hoàn vé đã có chưa | `docs/database/06-ticket-sales.md` §4.2, §4.4, §4.5 | Có sẵn `CANCELLED`/`REFUNDED`/`PARTIAL_REFUND` trên Order & Ticket, `Payment.Purpose=REFUND`, `LedgerEntry.EntryType=REFUND/REVERSAL` |
+| Hoàn tiền có nằm trong phạm vi task gốc (Thu) không | `docs/specs/tuan-anh/srs-06-ban-ve.md` §5.2 | "Ngưỡng hoàn tiền cần hai người duyệt" bị liệt kê ngoài phạm vi vì chưa có MFA |
+| API lịch sử chuyến đi đã có chưa | `grep @GetMapping` toàn `server/.../controller/` | Không có, `TapController` chỉ có POST |
+| Job/cron cho domain 08 đã có chưa | `docs/database/08-revenue-clearing.md` §4.1, `SettlementRunController.java` | Chỉ có API chạy tay, không có cron/UI lập lịch |
+| PIN ví đã có trong schema chưa | `grep -i pin` toàn `docs/database/`, `docs/specs/` | Không có |
+| Giới hạn số tiền nạp đã có chưa | `grep` `docs/database/`, `docs/specs/` | Không có |
+
+## References
+
+| Name | Kind (library / tool / agent repo) | URL | Asked the user | Decision |
+|---|---|---|---|---|

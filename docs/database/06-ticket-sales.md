@@ -288,3 +288,11 @@ Ràng buộc:
 Quan hệ: `tblPassenger 1–n tblPhysicalCardRequest`, `tblTicketOrder 1–0..1` (đơn kèm đăng ký), `tblPhysicalCardRequest 1–0..1 tblFareMedium`. `ON DELETE RESTRICT`.
 
 Đổi vé giấy tại quầy: cùng bảng, `Channel = COUNTER`, nhân viên đối chiếu giấy cũ rồi `ACTIVATED` ngay — không cần trạng thái giao hàng.
+
+## 7. Nhật ký thay đổi thiết kế
+
+Không bảng hay cột nào bị xóa hoặc đổi tên. Người quyết định: Tuấn Anh (chủ module Thu).
+
+| Ngày | Jira | Bảng.cột | Thay đổi | Lý do (lời người quyết định) | Lựa chọn | Lựa chọn bị bỏ |
+|---|---|---|---|---|---|---|
+| 05/11/2026 | UNI-75 | `tblPayment.Direction` | Kiểu `char(2)` → `char(3)` | V08 khai `Direction char(2)` nhưng `CK_tblPayment_Direction` lại cho phép `'OUT'` (3 ký tự) — không bao giờ ghi được từ trước tới nay vì chưa tính năng nào dùng `Direction = 'OUT'` (chỉ `'IN'`). Tính năng hủy vé/hoàn tiền (Q1) là tính năng đầu tiên cần ghi `OUT`, lộ ra lỗi cột quá hẹp so với chính ràng buộc đã khai. Người dùng chọn "Mở rộng cột lên char(3)" khi được hỏi | (A) nới cột lên `char(3)`, khớp đúng giá trị `CK` đã có từ V08, không đổi dữ liệu cũ (toàn bộ dòng cũ chỉ có `'IN'`, vẫn hợp lệ) | (B) đổi `CK` để bỏ `'OUT'`, dùng mã 2 ký tự khác (ví dụ `'DR'`/`'CR'` như sổ cái) — bỏ vì đổi ý nghĩa giá trị đã công bố trong tài liệu từ V08; (C) không ghi `Direction = OUT`, dùng `Direction = IN` cho hoàn tiền — bỏ vì sai ngữ nghĩa, ảnh hưởng đối soát |

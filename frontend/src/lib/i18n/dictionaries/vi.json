@@ -11,7 +11,8 @@
     "chooseLanguage": "Chọn ngôn ngữ",
     "notFound": "Không tìm thấy trang yêu cầu.",
     "accountPage": "Đổi mật khẩu hoặc đăng xuất",
-    "backToLogin": "Quay lại đăng nhập"
+    "backToLogin": "Quay lại đăng nhập",
+    "refresh": "Tải lại"
   },
   "nav": {
     "home": "Trang chủ",
@@ -49,7 +50,12 @@
     "pagePlaceholderTag": "Đang phát triển",
     "pagePlaceholderDesc": "Tính năng đang được tích hợp và sẽ hoàn thiện ở các tác vụ tiếp theo.",
     "breadcrumbHome": "Trang chủ",
-    "back": "Quay lại"
+    "back": "Quay lại",
+    "footerSecurity": "Bảo mật theo tiêu chuẩn của Chính phủ Việt Nam",
+    "footerCopyright": "© {{year}} UniPass. Tất cả quyền được bảo lưu.",
+    "footerTerms": "Điều khoản sử dụng",
+    "footerPrivacy": "Chính sách bảo mật",
+    "footerContact": "Liên hệ"
   },
   "profile": {
     "securityTitle": "Chính sách mật khẩu an toàn",
@@ -543,7 +549,16 @@
     "myTicketsTab": "Vé đã mua",
     "myTicketsEmpty": "Bạn chưa mua vé nào",
     "purchasedAtLabel": "Ngày mua",
-    "loadError": "Không tải được danh sách vé"
+    "loadError": "Không tải được danh sách vé",
+    "cancelAction": "Hủy vé",
+    "cancelConfirmDescription": "Vé sẽ bị hủy và {{amount}}đ được hoàn lại ngay vào ví của bạn.",
+    "cancelConfirmOk": "Hủy vé",
+    "cancelConfirmTitle": "Hủy vé này?",
+    "cancelError": "Hủy vé thất bại",
+    "stepChoose": "Chọn loại vé",
+    "stepConfirm": "Xác nhận & thanh toán",
+    "heroTitle": "Mua vé phương tiện công cộng",
+    "heroSubtitle": "Một vé dùng chung xe buýt và metro, thanh toán ngay từ ví điện tử."
   },
   "wallet": {
     "title": "Ví điện tử",
@@ -582,7 +597,29 @@
     "detailBusinessDate": "Ngày nghiệp vụ",
     "directionCredit": "Cộng vào ví",
     "directionDebit": "Trừ khỏi ví",
-    "viewDetail": "Xem chi tiết"
+    "viewDetail": "Xem chi tiết",
+    "accountVerified": "Tài khoản đã xác thực",
+    "amountNotMultiple": "Số tiền nạp phải là bội số của 1.000đ",
+    "amountRequired": "Vui lòng nhập số tiền cần nạp",
+    "amountTooLarge": "Số tiền nạp tối đa là {{maxAmount}}đ mỗi lần",
+    "amountTooSmall": "Số tiền nạp tối thiểu là {{minAmount}}đ",
+    "pin": {
+      "changeTitle": "Đổi mã PIN ví",
+      "confirmAction": "Xác nhận nạp tiền",
+      "confirmHint": "Nhập mã PIN để xác nhận nạp {{amount}}đ vào ví.",
+      "confirmLabel": "Nhập lại mã PIN mới",
+      "confirmTitle": "Xác nhận bằng mã PIN",
+      "currentLabel": "Mã PIN hiện tại",
+      "digitsRule": "Mã PIN gồm đúng 6 chữ số",
+      "mismatch": "Mã PIN nhập lại không khớp",
+      "newLabel": "Mã PIN mới",
+      "required": "Bạn cần thiết lập mã PIN trước khi nạp tiền",
+      "save": "Lưu mã PIN",
+      "setError": "Thiết lập mã PIN thất bại",
+      "setupHint": "Mã PIN 6 số dùng để xác nhận mỗi lần nạp tiền vào ví, giống các ví điện tử khác.",
+      "setupNow": "Thiết lập mã PIN ngay",
+      "setupTitle": "Thiết lập mã PIN ví"
+    }
   },
   "recommendation": {
     "title": "Gợi ý vé",
@@ -591,5 +628,29 @@
     "recommendedProductLabel": "Gói đề xuất",
     "validUntilLabel": "Có hiệu lực đến",
     "baselineLabel": "Chi phí hiện tại nếu trả theo lượt"
+  },
+  "ride": {
+    "busRoute": "Tuyến xe buýt {{code}}",
+    "metroLine": "Tuyến metro {{code}}",
+    "empty": "Bạn chưa có chuyến đi nào",
+    "loadError": "Không tải được lịch sử chuyến đi",
+    "notYetAlighted": "Chưa quẹt xuống",
+    "unknownStop": "Không rõ"
+  },
+  "settlement": {
+    "actionError": "Thao tác thất bại",
+    "calculateAction": "Tính toán",
+    "loadError": "Không tải được danh sách kỳ quyết toán",
+    "needsPermission": "Cần quyền vận hành bù trừ (SETTLEMENT:RUN) để xem mục này.",
+    "noPendingWork": "Không có việc nào đang chờ",
+    "noRuns": "Chưa có kỳ quyết toán nào",
+    "notCronNote": "Màn này chỉ cho chọn và chạy ngay một bước đã có sẵn của kỳ quyết toán — chưa có cơ chế tự động chạy theo lịch.",
+    "openAction": "Mở kỳ",
+    "openError": "Mở kỳ quyết toán thất bại",
+    "openNewRun": "Mở kỳ quyết toán mới",
+    "pendingWork": "Việc đang chờ bạn",
+    "pickMonth": "Chọn tháng",
+    "recalculateAction": "Tính lại",
+    "runList": "Danh sách kỳ quyết toán"
   }
 }

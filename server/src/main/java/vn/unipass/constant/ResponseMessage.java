@@ -59,6 +59,10 @@ public enum ResponseMessage {
     SUBMIT_PHYSICAL_CARD_REQUEST_SUCCESS("Nộp hồ sơ xin thẻ cứng thành công"),
     GET_TICKET_RECOMMENDATION_SUCCESS("Lấy gợi ý vé của tôi thành công"),
     LIST_PASSENGER_TICKETS_SUCCESS("Lấy danh sách vé đã mua của tôi thành công"),
+    TICKET_CANCELLED_SUCCESS("Hủy vé và hoàn tiền thành công"),
+    WALLET_PIN_SET_SUCCESS("Thiết lập mã PIN ví thành công"),
+    GET_WALLET_PIN_STATUS_SUCCESS("Lấy trạng thái mã PIN ví thành công"),
+    LIST_RIDE_HISTORY_SUCCESS("Lấy lịch sử chuyến đi thành công"),
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),

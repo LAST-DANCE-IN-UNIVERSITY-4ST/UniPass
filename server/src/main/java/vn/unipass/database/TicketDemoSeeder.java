@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import vn.unipass.dto.request.ticket.CreateTicketOrderRequest;
 import vn.unipass.dto.request.ticket.PayTicketOrderRequest;
 import vn.unipass.dto.request.ticket.TicketOrderLineRequest;
+import vn.unipass.dto.request.wallet.SetWalletPinRequest;
 import vn.unipass.dto.request.wallet.TopUpRequest;
 import vn.unipass.enums.PaymentMethod;
 import vn.unipass.enums.UserType;
@@ -21,6 +22,7 @@ import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.security.AuthenticatedUser;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TicketOrderService;
+import vn.unipass.service.WalletPinService;
 import vn.unipass.service.WalletService;
 
 /**
@@ -42,6 +44,9 @@ public class TicketDemoSeeder implements CommandLineRunner {
 
     private static final int PAX02 = 2;
     private static final long TOP_UP_VND = 3_000_000L;
+    // Demo-only, predictable PIN so the seeded top-up can pass WalletPinService.verifyPin (UNI-75 Q8); a real
+    // passenger sets their own PIN through the app, this is only so pax02's seeded data matches the real top-up path.
+    private static final String DEMO_PIN = "135790";
 
     // productCode -> how many single-ticket orders to place (UNI-72 Q3).
     private static final List<ProductCount> ORDERS = List.of(
@@ -51,6 +56,7 @@ public class TicketDemoSeeder implements CommandLineRunner {
 
     private final UserAccountRepository userAccountRepository;
     private final WalletService walletService;
+    private final WalletPinService walletPinService;
     private final TicketOrderService ticketOrderService;
     private final SystemLogService systemLogService;
 
@@ -105,8 +111,13 @@ public class TicketDemoSeeder implements CommandLineRunner {
     }
 
     // Same amount, same key, every run: a rerun replays the first result instead of adding the money twice (UNI-72 Q8).
+    // Sets the demo PIN first (idempotent: setting the same PIN again just keeps it) so the top-up passes
+    // WalletPinService.verifyPin the same way a real passenger's would (UNI-75 Q8, Q9).
     private void topUpPax02(UUID transitAccountId) {
-        TopUpRequest request = TopUpRequest.builder().amountVnd(TOP_UP_VND).build();
+        // currentPin is ignored on the first call (no row yet) and matches on every later one, since both calls use
+        // the same DEMO_PIN — keeps this idempotent across reruns without first checking whether a PIN exists.
+        walletPinService.setPin(transitAccountId, SetWalletPinRequest.builder().currentPin(DEMO_PIN).newPin(DEMO_PIN).build());
+        TopUpRequest request = TopUpRequest.builder().amountVnd(TOP_UP_VND).pin(DEMO_PIN).build();
         walletService.topUp(transitAccountId, request, "seed-UNI-72-topup-pax02");
     }
 

@@ -56,198 +56,79 @@ Flyway tạo bảng lúc khởi động bằng `POSTGRES_USER`. Ứng dụng ch�
 
 ## Chạy dự án
 
-Làm lần lượt từng bước. Các lệnh chạy được trên Ubuntu, macOS và Windows (PowerShell). Chỗ nào khác nhau có ghi riêng.
+**Cần cài trước:** Git, Docker + Compose v2 (`docker compose version`), Node.js 18+ (`node -v`).
 
-**Cần cài trước**
+### Backend: một lệnh duy nhất
 
-- Git.
-- Docker (Docker Desktop trên Windows và macOS, Docker Engine trên Linux) kèm Compose v2. Kiểm tra: `docker compose version`.
-- Node.js 18 trở lên, cho giao diện và công cụ sinh tài liệu. Kiểm tra: `node -v`.
-- JDK 21, chỉ khi muốn chạy test Java ngoài Docker.
+```text
+bash scripts/unipass.sh start
+```
 
-**Các bước**
+Lệnh này tự làm hết, không cần sửa gì tay:
 
-1. Lấy mã nguồn.
+1. Tạo/hoàn thiện `.env` (`node scripts/init-env.mjs`) — điền đủ **mọi** biến mà `server/src/main/resources/application.properties` cần, không thiếu biến nào: mật khẩu Postgres, khóa ký QR thẻ ảo, mật khẩu nhân viên seed, hạn mức bằng chứng tra soát, số ngày tự xác nhận sao kê, v.v. Biến đã có trong `.env` thì giữ nguyên, không ghi đè; chỉ in tên biến vừa thêm, không in giá trị.
+2. Bật sẵn 5 cờ seed dữ liệu demo (`SEED_NETWORK_DEMO`, `SEED_WALLET_DEMO`, `SEED_TICKET_DEMO`, `SEED_ENTITLEMENT_CATALOG`, `SEED_CLEARING_DEMO` = `true`) nếu `.env` mới tạo.
+3. Build và chạy toàn bộ bằng Docker Compose: `postgres`, `mailpit`, `ai` (gợi ý vé), `server` — chờ đến khi mỗi service tự báo khỏe (`--wait`), không cần tự `curl` kiểm tra tay.
+4. In sẵn địa chỉ API, Swagger UI, Mailpit (hộp thư OTP).
 
-   ```text
-   git clone <địa-chỉ-repo> UniPass
-   cd UniPass
-   ```
+Lần đầu mất vài phút vì phải build image. Các lần sau chạy lại chỉ vài giây (đã cache).
 
-2. Tạo `.env` bằng một lệnh. Script copy từ `.env.example`, điền các giá trị mặc định (`API_BASE_PATH=/api/v1`, cổng, tên database, thời hạn token) và tự sinh mật khẩu Postgres và khóa JWT ngẫu nhiên. Script cũng thử Docker một lần: nếu máy chặn `no-new-privileges` (Docker bản snap có AppArmor) nó tự thêm `SERVER_NO_NEW_PRIVILEGES=false`. Nó chỉ in tên biến, không in giá trị, và không ghi đè giá trị bạn đã đặt. Chạy lại bao nhiêu lần cũng được.
+Dừng:
 
-   ```text
-   node scripts/init-env.mjs
-   ```
+```text
+bash scripts/unipass.sh down
+```
 
-3. (Tùy chọn) Mở `.env` để xem hoặc đổi giá trị. `.env` không được commit. Các biến:
+Lệnh này không xóa dữ liệu (volume Postgres giữ nguyên). Muốn xóa sạch để dựng lại từ đầu: `docker compose down -v`.
 
-   | Biến | Mặc định | Ghi chú |
-   |---|---|---|
-   | `POSTGRES_DB` | `unipass` | Tên database |
-   | `POSTGRES_USER` | `unipass` | Chủ sở hữu bảng, dùng cho Flyway |
-   | `POSTGRES_PASSWORD` | sinh ngẫu nhiên | Mật khẩu của `POSTGRES_USER` |
-   | `POSTGRES_APP_USER` | `unipass_app` | User ứng dụng. Giữ nguyên giá trị này |
-   | `POSTGRES_APP_PASSWORD` | sinh ngẫu nhiên | Khác `POSTGRES_PASSWORD` |
-   | `POSTGRES_PORT` | `5432` | Cổng Postgres trên máy. Đổi nếu bận |
-   | `SERVER_PORT` | `8080` | Cổng API trên máy. Đổi nếu bận |
-   | `API_BASE_PATH` | `/api/v1` | Bắt đầu bằng `/`, không kết thúc bằng `/` |
-   | `SERVER_NO_NEW_PRIVILEGES` | bỏ trống (hoặc `false` nếu script phát hiện máy chặn) | Chỉ cho máy dev bị lỗi `exec ...: operation not permitted` |
-   | `JWT_SECRET_KEY` | sinh ngẫu nhiên, 128 ký tự | Khóa ký token |
-   | `JWT_ACCESS_TOKEN_EXPIRATION` | `3600000` | Mili giây (1 giờ) |
-   | `JWT_REFRESH_TOKEN_EXPIRATION` | `604800000` | Mili giây (7 ngày) |
+Cài làm lệnh ngắn `unipass` (tùy chọn, 1 lần):
 
-   Không đưa mật khẩu vào mã nguồn hay image.
+```text
+ln -sf "$(pwd)/scripts/unipass.sh" ~/.local/bin/unipass
+```
 
-4. Kiểm tra cấu hình Compose đọc được `.env`:
+Sau đó chỉ cần gõ `unipass start` / `unipass down` từ bất kỳ đâu. Xem các lệnh khác (`unipass test`, `unipass docs`, `unipass` chạy trực tiếp trên máy không qua Docker): `unipass help`.
 
-   ```text
-   docker compose config -q
-   ```
+Windows (không có bash): chạy 2 lệnh tương đương tay —
 
-   Không in gì là đúng. Báo `variable is not set` nghĩa là `.env` còn thiếu biến.
+```powershell
+node scripts\init-env.mjs
+docker compose up -d --build --wait postgres mailpit ai server
+```
 
-5. Dựng và chạy toàn bộ (Postgres và API). Lần đầu mất vài phút vì phải build.
+### Frontend
 
-   ```text
-   docker compose up -d --build
-   ```
+```text
+cd frontend
+npm install
+npm run dev
+```
 
-6. Chờ API sẵn sàng. Trước hết xem cả hai container đang chạy: `docker compose ps` phải hiện `postgres` và `server` đều `Up`. Nếu `server` là `Exited`, chạy `docker compose logs server` để đọc lỗi (xem bảng sự cố bên dưới). Lệnh dưới in `UP` khi xong. Nếu chưa, đợi vài giây rồi chạy lại.
+Mở `http://localhost:3000`.
 
-   ```text
-   # Ubuntu, macOS
-   curl -s http://localhost:8080/actuator/health/readiness
+### Dữ liệu demo đã seed sẵn
 
-   # Windows PowerShell
-   Invoke-RestMethod http://localhost:8080/actuator/health/readiness
-   ```
+`unipass start` đã bật 5 cờ seed ở trên cho `.env` mới. Mỗi seeder chỉ chạy một lần (idempotent) và tự bỏ qua nếu dữ liệu đã có — xem log: `docker compose logs server | grep -i seed`.
 
-   Đổi `8080` nếu bạn đặt `SERVER_PORT` khác. Xem log khi cần: `docker compose logs -f server`.
+| Cờ | Dữ liệu |
+|---|---|
+| `SEED_NETWORK_DEMO` | Tuyến bus/metro/BRT, điểm dừng, thiết bị AFC |
+| `SEED_WALLET_DEMO` | 3 hành khách demo `pax01/02/03` + ví (pax02 có sẵn 100.000đ) |
+| `SEED_TICKET_DEMO` | Nạp thêm 3.000.000đ + 20 vé đã mua cho `pax02` (cần `SEED_WALLET_DEMO=true` chạy trước) |
+| `SEED_ENTITLEMENT_CATALOG` | Danh mục loại ưu đãi |
+| `SEED_CLEARING_DEMO` | Tuyến/vé/phân bổ mẫu cho kỳ quyết toán 300.000đ và 500.000đ |
 
-7. Mở tài liệu API và thử gọi.
+Muốn tắt một cờ nào, sửa `.env` rồi chạy lại `bash scripts/unipass.sh start` (script build lại container khi `.env` đổi).
 
-   - Swagger UI: `http://localhost:8080/swagger-ui.html` (chọn nhóm Collect, Measure hoặc Clearing).
-   - Thử báo giá buýt 1 km. Kết quả đúng là `fareVnd` = 3450.
-
-   ```text
-   # Ubuntu, macOS
-   curl -s -X POST http://localhost:8080/api/v1/fares/quote -H "Content-Type: application/json" -d '{"transportMode":"BUS","distanceMetres":1000}'
-
-   # Windows PowerShell
-   Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/fares/quote -ContentType "application/json" -Body '{"transportMode":"BUS","distanceMetres":1000}'
-   ```
-
-   Nếu bạn đổi `API_BASE_PATH`, thay `/api/v1` bằng giá trị đó.
-
-8. Chạy giao diện Next.js (cổng 3000).
-
-   ```text
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-   Mở `http://localhost:3000`. Frontend hiện chỉ có trang mẫu, chưa có màn hình đăng nhập.
-
-9. Chạy test migration (cần Postgres đang chạy từ bước 5 và các biến `POSTGRES_*` có trong môi trường shell).
-
-   ```text
-   # Ubuntu, macOS
-   set -a; . ./.env; set +a
-   cd server
-   sh ./mvnw test
-
-   # Windows PowerShell (recommended: loads .env + starts Postgres)
-   .\scripts\unipass-test.ps1
-   # Or one test class:
-   .\scripts\unipass-test.ps1 -TestClasses "TapRideScenarioTest,RideQueryScenarioTest,Ring1WaiverCalculatorTest"
-
-   # Manual: nạp .env rồi mvnw (Maven không đọc .env tự động)
-   Get-Content .env | ForEach-Object {
-     if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') {
-       $v = $matches[2].Trim().Trim('"').Trim("'")
-       if ($v -ne "") { Set-Item "env:$($matches[1])" $v }
-     }
-   }
-   cd server
-   .\mvnw.cmd test
-   ```
-
-10. Dừng và dọn.
-
-    ```text
-    docker compose down        # dừng, giữ dữ liệu
-    docker compose down -v     # dừng và xóa database để dựng lại schema từ đầu
-    ```
-
-**Đổi biến trong `.env` thì chạy lại thế nào**
-
-Docker Compose chỉ đọc `.env` lúc chạy `docker compose up`. Container đang chạy giữ giá trị cũ, và `docker compose restart` không đọc lại `.env`. Làm lần lượt:
-
-1. Sửa `.env` và lưu. Mỗi biến một dòng, không dính hai biến vào nhau (`SERVER_PORT=8088POSTGRES_PORT=5435` là sai).
-2. Xóa biến cũ còn trong terminal. Biến đặt trong shell **thắng** `.env`. Bước 9 ở trên nạp `.env` vào shell, nên sau khi chạy test phải xóa hoặc mở terminal mới.
-
-   ```text
-   # Ubuntu, macOS
-   unset POSTGRES_PORT SERVER_PORT API_BASE_PATH JWT_SECRET_KEY POSTGRES_PASSWORD POSTGRES_APP_PASSWORD
-
-   # Windows PowerShell
-   Remove-Item Env:POSTGRES_PORT, Env:SERVER_PORT, Env:API_BASE_PATH, Env:JWT_SECRET_KEY, Env:POSTGRES_PASSWORD, Env:POSTGRES_APP_PASSWORD -ErrorAction SilentlyContinue
-   ```
-
-3. Xem giá trị mà Compose **thực sự đọc** (bước này quan trọng nhất; nếu sai thì mọi lệnh sau đều chạy với giá trị cũ):
-
-   ```text
-   # Ubuntu, macOS
-   docker compose config --environment | grep -E '^(POSTGRES_PORT|SERVER_PORT|API_BASE_PATH)='
-
-   # Windows PowerShell
-   docker compose config --environment | Select-String '^(POSTGRES_PORT|SERVER_PORT|API_BASE_PATH)='
-   ```
-
-   Kết quả phải đúng số bạn vừa đặt. Nếu vẫn hiện số cũ: file `.env` chưa lưu, bạn sửa nhầm file (`.env.example` không được Compose đọc), hoặc `cp .env.example .env` đã ghi đè `.env` bằng giá trị mặc định. Sửa lại `.env`, rồi chạy lại lệnh này. Đừng chạy `docker compose up` khi chưa thấy số đúng.
-
-4. Áp dụng. Chọn lệnh theo biến bạn đổi:
-
-   | Biến đổi | Lệnh |
-   |---|---|
-   | `SERVER_PORT`, `POSTGRES_PORT`, `API_BASE_PATH`, `JWT_*`, `SERVER_NO_NEW_PRIVILEGES` | `docker compose up -d --force-recreate` |
-   | Đổi mã Java hoặc `Dockerfile` | `docker compose up -d --build` |
-   | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD` | `docker compose down -v` rồi `docker compose up -d --build` |
-
-   Nhóm cuối phải xóa volume: Postgres chỉ đọc các biến này lần đầu tạo database, đổi sau đó không có tác dụng với dữ liệu cũ. **`-v` xóa toàn bộ dữ liệu.**
-
-5. Kiểm tra cổng thật đang mở: `docker compose ps`. Cột PORTS phải hiện giá trị mới, ví dụ `0.0.0.0:8088->8080/tcp`. Dùng cổng đó khi gọi API: `http://localhost:8088/swagger-ui.html`.
-
-**Sự cố thường gặp**
+### Sự cố thường gặp
 
 | Triệu chứng | Cách xử lý |
 |---|---|
-| `variable is not set` khi `docker compose up` | Thiếu biến trong `.env`. Chạy lại `node scripts/init-env.mjs` |
-| API thoát ngay, log báo `API_BASE_PATH must start with '/'` | Sửa `API_BASE_PATH`, ví dụ `/api/v1` |
-| Đổi `SERVER_PORT` hoặc `POSTGRES_PORT` mà Docker vẫn chạy cổng cũ | Biến đặt trong terminal đang thắng `.env`, hoặc container chưa được tạo lại. Làm các bước ở mục «Đổi biến trong `.env`» |
-| `invalid hostPort: 8088POSTGRES_PORT=5435` | Hai biến bị dính trên một dòng trong `.env`. Tách mỗi biến một dòng |
-| `Bind for 0.0.0.0:5432 failed: port is already allocated` | Một container khác trên máy (dự án khác) đang giữ cổng đó. Xem ai giữ: `docker ps --format '{{.Names}} {{.Ports}}'`. Đặt `POSTGRES_PORT` hoặc `SERVER_PORT` sang cổng trống, kiểm tra bằng lệnh ở bước 3 của mục «Đổi biến trong `.env`», rồi `docker compose up -d --force-recreate` |
-| `port is already allocated` | Đặt `SERVER_PORT` hoặc `POSTGRES_PORT` sang cổng trống rồi `docker compose up -d` lại |
-| Đổi mật khẩu Postgres mà vẫn không vào được | Database cũ còn trong volume. Chạy `docker compose down -v` rồi lên lại |
-| `exec /opt/java/...: operation not permitted` trong `docker compose logs server` | Docker trên máy này (thường là bản snap có AppArmor) chặn `no-new-privileges`. Thêm `SERVER_NO_NEW_PRIVILEGES=false` vào `.env` rồi `docker compose up -d` lại. Chỉ dùng cho máy dev |
-| Mở `swagger-ui.html` không có gì, `curl` báo lỗi kết nối | Container `server` đã thoát. `docker compose ps -a` thấy `Exited`. Đọc `docker compose logs server`. Lỗi `operation not permitted` xử lý ở dòng trên |
-| `curl` trả về trang web lạ hoặc rỗng | Cổng `SERVER_PORT` đang bị chương trình khác giữ. Kiểm tra bằng `ss -ltnp \| grep 8080` (Linux) hoặc `netstat -ano \| findstr 8080` (Windows), rồi đổi `SERVER_PORT` |
-| `Permission denied` khi chạy `./mvnw` | Dùng `sh ./mvnw` hoặc `chmod +x server/mvnw` |
-
-**Dữ liệu demo (seed)**
-
-Mặc định DB chỉ có bảng rỗng. Bật từng cờ trong `.env` rồi chạy lại `docker compose up -d` (đổi `environment:` của service `server` nên Compose tự tạo lại container):
-
-| Biến | Bật gì |
-|---|---|
-| `SEED_STAFF_EMAIL_DOMAIN`, `SEED_STAFF_PASSWORD` | Tài khoản nhân viên (luôn chạy, không phải cờ bật/tắt) |
-| `SEED_NETWORK_DEMO=true` | Tuyến bus/metro/BRT, điểm dừng, thiết bị AFC |
-| `SEED_WALLET_DEMO=true` | 3 hành khách demo `pax01/02/03` + ví (pax02 có sẵn 100.000đ) |
-| `SEED_ENTITLEMENT_CATALOG=true` | Danh mục loại ưu đãi (chưa gán cho hành khách cụ thể) |
-
-Xem log để biết seeder có chạy không (không phải log Flyway — đây là `CommandLineRunner` ghi qua `@Slf4j`): `docker compose logs server | grep -i seed`. Mỗi seeder chỉ chạy một lần; thấy dòng "already exist, nothing to do" nghĩa là đã có dữ liệu từ trước.
+| `docker compose logs server` báo thiếu biến / server không healthy | `.env` còn thiếu biến. Chạy lại `node scripts/init-env.mjs`, không bao giờ ghi đè biến đã có |
+| Cổng 8080 đang bận | `unipass start` tự dò cổng trống (8088, 8089, …) và in ra địa chỉ đúng, không cần tự sửa `SERVER_PORT` |
+| Đổi mật khẩu Postgres mà vẫn không vào được | Database cũ còn trong volume. `docker compose down -v` rồi `unipass start` lại |
+| `exec ...: operation not permitted` trong log server | Docker bản snap (AppArmor) chặn `no-new-privileges`. `init-env.mjs` tự phát hiện và thêm `SERVER_NO_NEW_PRIVILEGES=false` vào `.env`; chạy lại `unipass start` |
+| Test Java (`unipass test` hoặc `cd server && sh ./mvnw test`) | Cần `unipass` script nạp `.env` trước; trên Windows dùng `scripts\unipass-test.ps1` |
 
 ## Tài liệu
 

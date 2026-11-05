@@ -2,8 +2,10 @@
   --color-primary: #07965f;
   --color-primary-hover: #067d50;
   --color-primary-dark: #006b45;
+  --color-primary-deep: #004a30;
   --color-primary-soft: #e8f7ef;
   --color-primary-border: #ccebd9;
+  --gradient-hero: linear-gradient(135deg, var(--color-primary-deep) 0%, var(--color-primary) 100%);
 
   --color-page: #f6f9f8;
   --color-surface: #ffffff;

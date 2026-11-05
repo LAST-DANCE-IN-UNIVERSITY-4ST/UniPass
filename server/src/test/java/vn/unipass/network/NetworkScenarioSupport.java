@@ -28,9 +28,14 @@ import vn.unipass.wallet.TestQrKeys;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(NetworkScenarioSupport.TestBeans.class)
+// The other seed flags pinned false: a developer's own .env may default them to true for `unipass start` (UNI-75),
+// and @TestPropertySource always wins over an inherited OS environment variable (UNI-75 regression).
 @TestPropertySource(properties = {
         "unipass.seed.network-demo.enabled=true",
-        "unipass.seed.wallet-demo.enabled=false"
+        "unipass.seed.wallet-demo.enabled=false",
+        "unipass.seed.ticket-demo.enabled=false",
+        "unipass.seed.clearing-demo.enabled=false",
+        "unipass.seed.entitlement-catalog.enabled=false"
 })
 public abstract class NetworkScenarioSupport {
 

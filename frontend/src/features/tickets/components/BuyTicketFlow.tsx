@@ -2,6 +2,7 @@
 
 import { Alert, Spin } from "antd"
 import { useEffect, useMemo, useState } from "react"
+import { StepperNav } from "../../../components/layout/StepperNav"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { payTicketOrder, placeTicketOrder } from "../../../services/ticketOrderService"
@@ -82,28 +83,37 @@ export function BuyTicketFlow() {
     return <Alert type="error" showIcon message={t("ticket.genericError", { fallback: "Có lỗi xảy ra, vui lòng thử lại" })} />
   }
 
+  const steps = [
+    { label: t("ticket.stepChoose", { fallback: "Chọn loại vé" }) },
+    { label: t("ticket.stepConfirm", { fallback: "Xác nhận & thanh toán" }) },
+  ]
+
   if (!order) {
     return (
-      <>
+      <div className="flex flex-col gap-4">
+        <StepperNav steps={steps} current={0} />
         {errorMessage && <Alert type="error" showIcon message={errorMessage} className="mb-4" />}
         <ProductPicker
           loading={placing}
           onContinue={(productCode, idempotencyKey) => continueToOrder(step.transitAccountId, productCode, idempotencyKey)}
         />
-      </>
+      </div>
     )
   }
 
   return (
-    <OrderSummary
-      order={order}
-      paying={paying}
-      payResult={payResult}
-      errorMessage={errorMessage}
-      isInsufficientBalance={insufficientBalance}
-      onPay={pay}
-      onChangeSelection={reset}
-      onBuyAnother={reset}
-    />
+    <div className="flex flex-col gap-4">
+      <StepperNav steps={steps} current={payResult ? 2 : 1} />
+      <OrderSummary
+        order={order}
+        paying={paying}
+        payResult={payResult}
+        errorMessage={errorMessage}
+        isInsufficientBalance={insufficientBalance}
+        onPay={pay}
+        onChangeSelection={reset}
+        onBuyAnother={reset}
+      />
+    </div>
   )
 }

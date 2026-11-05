@@ -38,6 +38,7 @@ import vn.unipass.entity.TicketOrderLine;
 import vn.unipass.entity.TicketPrice;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.entity.TransitAccount;
+import vn.unipass.enums.AllocationStatus;
 import vn.unipass.enums.IdempotencyScope;
 import vn.unipass.enums.LedgerDirection;
 import vn.unipass.enums.LedgerEntryType;
@@ -324,6 +325,76 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     private Map<Integer, String> productCodes(List<TicketOrderLine> lines) {
         return ticketProductRepository.findAllById(lines.stream().map(TicketOrderLine::getTicketProductId).distinct().toList()).stream()
                 .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
+    }
+
+    // Cancels the caller's own ISSUED ticket and refunds PricePaidVnd in full. Source: UNI-75 Q1, Q2, Q3.
+    @Override
+    public IdempotentResult<PassengerTicketResponse> cancelTicket(UUID passengerTicketId, String idempotencyKey) {
+        UUID userId = currentUserService.currentUserId();
+        log.info("[TicketOrderService.cancelTicket] user={}, ticket={}", userId, passengerTicketId);
+        IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.REFUND, userId, idempotencyKey,
+                TicketOrderCalculator.cancelFingerprint(passengerTicketId), HttpStatus.OK.value());
+        return idempotencyService.execute(idempotency, PassengerTicketResponse.class, () -> doCancelTicket(userId, passengerTicketId));
+    }
+
+    private PassengerTicketResponse doCancelTicket(UUID userId, UUID passengerTicketId) {
+        UUID transitAccountId = passengerAccountService.findMine().getTransitAccountId();
+        PassengerTicket ticket = passengerTicketRepository.findById(passengerTicketId)
+                .filter(found -> transitAccountId.equals(found.getTransitAccountId()))
+                .orElseThrow(() -> {
+                    log.warn("[TicketOrderService.cancelTicket] ticket {} not found for account {}", passengerTicketId, transitAccountId);
+                    return new AppException(ErrorCode.PASSENGER_TICKET_NOT_FOUND);
+                });
+        if (ticket.getStatus() != PassengerTicketStatus.ISSUED) {
+            log.warn("[TicketOrderService.cancelTicket] ticket {} is {}, not cancellable", passengerTicketId, ticket.getStatus());
+            throw new AppException(ErrorCode.TICKET_NOT_CANCELLABLE);
+        }
+        if (ticket.getAllocationStatus() != AllocationStatus.NOT_REQUIRED
+                && ticket.getAllocationStatus() != AllocationStatus.PENDING) {
+            log.warn("[TicketOrderService.cancelTicket] ticket {} allocation is {}, locked", passengerTicketId, ticket.getAllocationStatus());
+            throw new AppException(ErrorCode.TICKET_ALLOCATION_LOCKED);
+        }
+
+        long amount = ticket.getPricePaidVnd();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Long ledgerEntryId = null;
+        if (amount > 0) {
+            // A paid ticket always has a line (06 §4.4: TicketOrderLineId is NULL only for a free ticket, which has amount 0).
+            UUID ticketOrderId = ticketOrderLineRepository.findById(ticket.getTicketOrderLineId())
+                    .map(TicketOrderLine::getTicketOrderId)
+                    .orElseThrow(() -> new IllegalStateException("Paid ticket " + passengerTicketId + " has no order line"));
+            Payment payment = Payment.builder()
+                    .paymentId(UUID.randomUUID())
+                    .ticketOrderId(ticketOrderId)
+                    .transitAccountId(transitAccountId)
+                    .purpose(PaymentPurpose.REFUND)
+                    .method(PaymentMethod.WALLET)
+                    .direction(PaymentDirection.OUT)
+                    .status(PaymentStatus.SUCCEEDED)
+                    .amountVnd(amount)
+                    .paidAt(now)
+                    .createdBy(userId)
+                    .updatedBy(userId)
+                    .build();
+            LedgerEntryRecord entry = ledgerService.post(transitAccountId, LedgerEntryType.REFUND, LedgerDirection.CR, amount,
+                    LedgerSource.ofTicketOrder(ticketOrderId));
+            payment.setLedgerEntryId(entry.ledgerEntryId());
+            payment.setLedgerBusinessDate(entry.businessDate());
+            paymentRepository.saveAndFlush(payment);
+            ledgerEntryId = entry.ledgerEntryId();
+        }
+
+        ticket.setStatus(PassengerTicketStatus.CANCELLED);
+        ticket.setUpdatedBy(userId);
+        passengerTicketRepository.saveAndFlush(ticket);
+
+        log.info("[TicketOrderService.cancelTicket] ticket {} cancelled, refunded {} VND, ledgerEntryId={}", passengerTicketId, amount, ledgerEntryId);
+        systemLogService.log("TicketOrderService", "cancelTicket", "INFO",
+                "Ticket " + passengerTicketId + " cancelled for account " + transitAccountId + ", refunded " + amount + " VND");
+        Map<Integer, String> codes = ticketProductRepository.findById(ticket.getTicketProductId())
+                .map(product -> Map.of(product.getTicketProductId(), product.getProductCode()))
+                .orElse(Map.of());
+        return ticketOrderMapper.toTicketResponse(ticket, codes);
     }
 
     private static final int MAX_MY_TICKETS_PAGE_SIZE = 100;

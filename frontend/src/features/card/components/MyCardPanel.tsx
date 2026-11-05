@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined, IdcardOutlined } from "@ant-design/icons"
-import { Alert, Button, Card, QRCode, Spin, Typography, message } from "antd"
+import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined, IdcardOutlined } from "@ant-design/icons"
+import { Alert, Button, Card, QRCode, Spin, Typography } from "antd"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -29,6 +29,8 @@ export function MyCardPanel() {
   const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
   const [balanceVisible, setBalanceVisible] = useState(false)
   const [balanceError, setBalanceError] = useState<string | null>(null)
+  const [copyFeedback, setCopyFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [secondsToRefresh, setSecondsToRefresh] = useState(QR_REFRESH_MS / 1000)
 
   const activeAppQr = useMemo(
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
@@ -100,7 +102,10 @@ export function MyCardPanel() {
     const refresh = async () => {
       try {
         const next = await fetchCurrentQr(activeMediumId)
-        if (!cancelled) setQr(next)
+        if (!cancelled) {
+          setQr(next)
+          setSecondsToRefresh(QR_REFRESH_MS / 1000)
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -113,9 +118,11 @@ export function MyCardPanel() {
     }
     void refresh()
     const timer = window.setInterval(() => void refresh(), QR_REFRESH_MS)
+    const ticker = window.setInterval(() => setSecondsToRefresh((s) => (s > 0 ? s - 1 : 0)), 1000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
+      window.clearInterval(ticker)
     }
   }, [activeMediumId, t])
 
@@ -207,18 +214,35 @@ export function MyCardPanel() {
               </Typography.Text>
               {qr && activeMediumId ? (
                 <>
-                  <QRCode key={activeMediumId} value={qr.qrCode} size={220} bordered={false} />
+                  <div
+                    className="rounded-2xl p-4"
+                    style={{ border: "2px dashed var(--color-primary-border)", backgroundColor: "var(--color-surface)" }}
+                  >
+                    <QRCode key={activeMediumId} value={qr.qrCode} size={220} bordered={false} />
+                  </div>
+                  <div
+                    className="flex items-center gap-2 rounded-full px-3 py-1"
+                    style={{ backgroundColor: "var(--color-primary-soft)", color: "var(--color-primary)" }}
+                  >
+                    <ClockCircleOutlined aria-hidden />
+                    <span className="font-mono text-lg font-bold tabular-nums">
+                      00:{secondsToRefresh.toString().padStart(2, "0")}
+                    </span>
+                  </div>
                   <Typography.Text type="secondary" className="text-center text-xs">
                     {t("card.qrHint", { fallback: "QR tự làm mới; hết hạn sau 30 giây." })}
                   </Typography.Text>
+                  {copyFeedback ? (
+                    <Alert type={copyFeedback.type} showIcon title={copyFeedback.text} className="w-full max-w-xs" />
+                  ) : null}
                   <Button
                     type="default"
                     icon={<CopyOutlined />}
                     className="w-full max-w-xs"
                     onClick={() => {
                       void navigator.clipboard.writeText(qr.qrCode).then(
-                        () => message.success(t("card.copyQrOk", { fallback: "Đã sao chép mã QR." })),
-                        () => message.error(t("card.copyQrFail", { fallback: "Không sao chép được." })),
+                        () => setCopyFeedback({ type: "success", text: t("card.copyQrOk", { fallback: "Đã sao chép mã QR." }) }),
+                        () => setCopyFeedback({ type: "error", text: t("card.copyQrFail", { fallback: "Không sao chép được." }) }),
                       )
                     }}
                   >

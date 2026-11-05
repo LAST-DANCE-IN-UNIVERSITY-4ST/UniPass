@@ -58,3 +58,15 @@ export async function payTicketOrder(ticketOrderId: string, idempotencyKey: stri
 export function listMyTickets(page = 0, size = 20): Promise<PageResponse<PassengerTicket>> {
   return apiRequest<PageResponse<PassengerTicket>>(`/passenger-tickets/mine?page=${page}&size=${size}`)
 }
+
+/**
+ * Cancels the caller's own ISSUED ticket and refunds it in full to the wallet. `idempotencyKey` is the caller's to
+ * generate and reuse on a retry of the same attempt, same contract as `placeTicketOrder` (UNI-75 Q1).
+ * Source: POST /passenger-tickets/{id}/cancel.
+ */
+export function cancelTicket(passengerTicketId: string, idempotencyKey: string): Promise<PassengerTicket> {
+  return apiRequest<PassengerTicket>(`/passenger-tickets/${passengerTicketId}/cancel`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+  })
+}

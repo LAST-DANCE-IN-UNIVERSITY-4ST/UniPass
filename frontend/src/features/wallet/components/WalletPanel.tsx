@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { WalletOutlined } from "@ant-design/icons"
+import { CheckCircleFilled, WalletOutlined } from "@ant-design/icons"
 import { Alert, Skeleton } from "antd"
+import { HeroBanner } from "../../../components/layout/HeroBanner"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -72,21 +73,20 @@ export function WalletPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHero
-        title={t("wallet.title", { fallback: "Ví điện tử" })}
+      <PageHero title={t("wallet.title", { fallback: "Ví điện tử" })} icon={WalletOutlined} />
+
+      <HeroBanner
+        title={t("wallet.balanceLabel", { fallback: "Số dư khả dụng" })}
+        value={balanceVnd != null ? `${balanceVnd.toLocaleString("vi-VN")}đ` : "—"}
         subtitle={t("wallet.subtitle", { fallback: "Xem số dư, nạp tiền và lịch sử giao dịch của ví." })}
         icon={WalletOutlined}
-        actions={
-          balanceVnd != null ? (
-            <div className="rounded-lg px-3 py-1.5 text-right" style={{ backgroundColor: "var(--color-primary-soft)" }}>
-              <div className="text-[11px]" style={{ color: "var(--color-text-muted)" }}>
-                {t("wallet.balanceLabel", { fallback: "Số dư khả dụng" })}
-              </div>
-              <div className="font-bold" style={{ color: "var(--color-primary)" }}>
-                {balanceVnd.toLocaleString("vi-VN")}đ
-              </div>
-            </div>
-          ) : null
+        badge={
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-surface/18 px-2.5 py-0.5 text-xs font-medium text-text-inverse"
+          >
+            <CheckCircleFilled aria-hidden />
+            {t("wallet.accountVerified", { fallback: "Tài khoản đã xác thực" })}
+          </span>
         }
       />
 

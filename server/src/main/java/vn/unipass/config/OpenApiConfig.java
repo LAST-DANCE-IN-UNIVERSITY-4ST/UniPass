@@ -63,7 +63,8 @@ public class OpenApiConfig {
                         new Tag().name("Network").description("Đo (Measure): seeded routes, stops and AFC devices"),
                         new Tag().name("Tap").description("Đo (Measure): gate tap-in and tap-out"),
                         new Tag().name("Fraud").description("Đo (Measure): fraud alerts from tap rules"),
-                        new Tag().name("Passenger").description("Đo (Measure): passenger profile for entitlements")))
+                        new Tag().name("Passenger").description("Đo (Measure): passenger profile for entitlements"),
+                        new Tag().name("Ride").description("Đo (Measure): the logged-in passenger's own ride history")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -128,7 +129,7 @@ public class OpenApiConfig {
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
                 .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/afc-devices/**",
-                        base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**")
+                        base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**", base + "/rides/**")
                 .build();
     }
 

@@ -34,4 +34,13 @@ public interface TicketOrderService {
 
     /** The logged-in rider's own purchased tickets, newest first, paged (UNI-72 Q1). */
     PageResponse<PassengerTicketResponse> listMyTickets(int page, int size);
+
+    /**
+     * Cancels the logged-in rider's own ticket and refunds its PricePaidVnd to the wallet in full, in one transaction.
+     * Needs a non-blank Idempotency-Key; a repeat with the same key returns the first result and does not refund twice.
+     * Only a ticket in ISSUED status (never activated) may be cancelled, PASSENGER_TICKET_NOT_FOUND if it does not exist or
+     * is not the caller's own, TICKET_NOT_CANCELLABLE if its status is other than ISSUED, TICKET_ALLOCATION_LOCKED if its
+     * AllocationStatus is PROVISIONAL or FINALIZED (UNI-75 Q1, Q2, Q3).
+     */
+    IdempotentResult<PassengerTicketResponse> cancelTicket(UUID passengerTicketId, String idempotencyKey);
 }

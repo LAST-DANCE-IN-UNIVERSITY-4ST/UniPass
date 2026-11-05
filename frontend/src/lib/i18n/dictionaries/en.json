@@ -11,7 +11,8 @@
     "chooseLanguage": "Choose language",
     "notFound": "The page you asked for was not found.",
     "accountPage": "Change password or log out",
-    "backToLogin": "Back to login"
+    "backToLogin": "Back to login",
+    "refresh": "Refresh"
   },
   "nav": {
     "home": "Home",
@@ -49,7 +50,12 @@
     "pagePlaceholderTag": "In development",
     "pagePlaceholderDesc": "This feature is currently being integrated and will be finalized in subsequent tasks.",
     "breadcrumbHome": "Home",
-    "back": "Back"
+    "back": "Back",
+    "footerSecurity": "Secured to Vietnamese government standards",
+    "footerCopyright": "© {{year}} UniPass. All rights reserved.",
+    "footerTerms": "Terms of use",
+    "footerPrivacy": "Privacy policy",
+    "footerContact": "Contact"
   },
   "profile": {
     "securityTitle": "Security Policy",
@@ -543,7 +549,16 @@
     "myTicketsTab": "My tickets",
     "myTicketsEmpty": "You have not bought any ticket yet",
     "purchasedAtLabel": "Purchased on",
-    "loadError": "Could not load your tickets"
+    "loadError": "Could not load your tickets",
+    "cancelAction": "Cancel ticket",
+    "cancelConfirmDescription": "The ticket will be cancelled and {{amount}} VND refunded to your wallet right away.",
+    "cancelConfirmOk": "Cancel ticket",
+    "cancelConfirmTitle": "Cancel this ticket?",
+    "cancelError": "Cancelling the ticket failed",
+    "stepChoose": "Choose a ticket type",
+    "stepConfirm": "Confirm & pay",
+    "heroTitle": "Buy a public-transport ticket",
+    "heroSubtitle": "One ticket covers both bus and metro, paid straight from your e-wallet."
   },
   "wallet": {
     "title": "Wallet",
@@ -582,7 +597,29 @@
     "detailBusinessDate": "Business date",
     "directionCredit": "Added to wallet",
     "directionDebit": "Deducted from wallet",
-    "viewDetail": "View detail"
+    "viewDetail": "View detail",
+    "accountVerified": "Account verified",
+    "amountNotMultiple": "The top-up amount must be a multiple of 1,000 VND",
+    "amountRequired": "Please enter the amount to top up",
+    "amountTooLarge": "The maximum top-up amount is {{maxAmount}} VND per time",
+    "amountTooSmall": "The minimum top-up amount is {{minAmount}} VND",
+    "pin": {
+      "changeTitle": "Change wallet PIN",
+      "confirmAction": "Confirm top-up",
+      "confirmHint": "Enter your PIN to confirm topping up {{amount}} VND.",
+      "confirmLabel": "Re-enter the new PIN",
+      "confirmTitle": "Confirm with your PIN",
+      "currentLabel": "Current PIN",
+      "digitsRule": "The PIN must be exactly 6 digits",
+      "mismatch": "The re-entered PIN does not match",
+      "newLabel": "New PIN",
+      "required": "You need to set a PIN before topping up",
+      "save": "Save PIN",
+      "setError": "Setting the PIN failed",
+      "setupHint": "A 6-digit PIN confirms every wallet top-up, like other e-wallets.",
+      "setupNow": "Set up a PIN now",
+      "setupTitle": "Set up wallet PIN"
+    }
   },
   "recommendation": {
     "title": "Ticket recommendation",
@@ -591,5 +628,29 @@
     "recommendedProductLabel": "Recommended ticket",
     "validUntilLabel": "Valid until",
     "baselineLabel": "Current cost if paying per ride"
+  },
+  "ride": {
+    "busRoute": "Bus route {{code}}",
+    "metroLine": "Metro line {{code}}",
+    "empty": "You have no rides yet",
+    "loadError": "Could not load your ride history",
+    "notYetAlighted": "Not tapped out yet",
+    "unknownStop": "Unknown"
+  },
+  "settlement": {
+    "actionError": "Action failed",
+    "calculateAction": "Calculate",
+    "loadError": "Could not load settlement runs",
+    "needsPermission": "Needs the settlement operator permission (SETTLEMENT:RUN) to view this page.",
+    "noPendingWork": "No pending work",
+    "noRuns": "No settlement runs yet",
+    "notCronNote": "This screen only lets you pick and run an existing settlement step right now — there is no automatic scheduler yet.",
+    "openAction": "Open run",
+    "openError": "Could not open the settlement run",
+    "openNewRun": "Open a new settlement run",
+    "pendingWork": "Work waiting for you",
+    "pickMonth": "Pick a month",
+    "recalculateAction": "Recalculate",
+    "runList": "Settlement runs"
   }
 }
