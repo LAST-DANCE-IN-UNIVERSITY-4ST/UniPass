@@ -746,6 +746,8 @@
     "roleFinalizer": "Sở GTVT (Chốt kỳ)",
     "actionAutoConfirmStatement": "Tự động xác nhận sao kê",
     "actionDisputeStatement": "Khiếu nại / Từ chối sao kê",
+    "disputedByOperator": "Đã từ chối / khiếu nại",
+    "blockedDispute": "Bị chặn do có khiếu nại",
     "actionApproveLevel1": "Ký duyệt Cấp 1",
     "actionApproveLevel2": "Phê duyệt Cấp 2",
     "actionRejectRun": "Từ chối kỳ đối soát",

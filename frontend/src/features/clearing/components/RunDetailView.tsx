@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useMemo } from "react"
 import Link from "next/link"
 import { Button, Dropdown, Tabs, App } from "antd"
 import type { MenuProps } from "antd"
@@ -17,7 +17,7 @@ import {
   CheckCircleOutlined,
   HistoryOutlined,
 } from "@ant-design/icons"
-import type { SettlementRunDetail } from "../../../types/clearing"
+import type { SettlementRunDetail, OperatorStatementSummary } from "../../../types/clearing"
 import { formatPeriodMonth } from "../lib/clearingFormat"
 import { RunStatusTag } from "./RunStatusTag"
 import { RunKpiCards } from "./RunKpiCards"
@@ -56,7 +56,14 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
     user?.roles?.includes("OPERATOR_ACCOUNTANT") && !user?.roles?.includes("CLEARING_OPERATOR")
   )
 
-  const statements = run.statements ?? []
+  const statements: OperatorStatementSummary[] = useMemo(() => {
+    const list = run.statements ?? []
+    if (run.runVersion) {
+      const v = list.filter((s) => !s.runVersion || s.runVersion === run.runVersion)
+      if (v.length > 0) return v
+    }
+    return list
+  }, [run.statements, run.runVersion])
   const isStatementConfirmed = (s: (typeof statements)[number]) => {
     const st = String(s.status || "").toUpperCase()
     return (
@@ -263,7 +270,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
       label: (
         <span className="flex items-center gap-1.5 font-bold">
           <CheckCircleOutlined />
-          <span>{t("clearing.tabApprovals", { fallback: "Phê duyệt" })}</span>
+          <span> {t("clearing.tabApprovals", { fallback: "Phê duyệt" })} ({run.approvals?.length ?? 0})</span>
         </span>
       ),
       children: <ApprovalsTab approvals={run.approvals} />,
@@ -302,7 +309,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
                 <h1 className="text-xl sm:text-2xl font-black text-text m-0">
                   Kỳ bù trừ tháng {formatPeriodMonth(run.periodStart, run.runNo) || "—"}
                 </h1>
-                <RunStatusTag status={run.status} disputedCount={0} />
+                <RunStatusTag status={run.status} disputedCount={disputedCount} />
               </div>
               <div className="text-xs text-text-muted mt-1 font-medium">
                 Phiên bản: <span className="font-bold text-text">V{run.runVersion ?? 1}</span> • Loại kỳ:{" "}

@@ -405,7 +405,7 @@ export function VersionsTab({ runId, currentVersion }: VersionsTabProps) {
           <Alert
             type="info"
             showIcon
-            message={`Đang hiển thị bảng kê sao kê của phiên bản V${selectedStatementVersion}`}
+            title={`Đang hiển thị bảng kê sao kê của phiên bản V${selectedStatementVersion}`}
             description="Phiên bản cũ đã bị thay đổi thành phiên bản mới do số liệu không khớp hoặc các bên từ chối"
             className="text-xs"
           />

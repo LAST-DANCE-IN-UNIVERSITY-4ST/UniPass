@@ -746,6 +746,8 @@
     "roleFinalizer": "DoT (Finalization)",
     "actionAutoConfirmStatement": "Auto-confirm Statement",
     "actionDisputeStatement": "Dispute / Reject Statement",
+    "disputedByOperator": "Disputed / Rejected",
+    "blockedDispute": "Blocked by dispute",
     "actionApproveLevel1": "Level 1 Approval",
     "actionApproveLevel2": "Level 2 Approval",
     "actionRejectRun": "Reject Settlement Run",

@@ -137,7 +137,7 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
         onClose={() => setDetail(null)}
       >
         {detail ? (
-          <Descriptions column={1} bordered size="small" labelStyle={{ width: "160px", fontWeight: 500 }}>
+          <Descriptions column={1} bordered size="small" styles={{ label: { width: "160px", fontWeight: 500 } }}>
             <Descriptions.Item label={t("wallet.detailEntryId", { fallback: "Mã giao dịch" })}>
               <code className="font-mono text-xs">{detail.ledgerEntryId}</code>
             </Descriptions.Item>
