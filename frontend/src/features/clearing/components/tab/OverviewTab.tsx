@@ -728,14 +728,14 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
               <div className="relative pl-1 pt-2">
                 <Timeline
                   items={filteredEvents.map((evt) => ({
-                    dot: evt.icon,
+                    icon: evt.icon,
                     color:
                       evt.actionTagColor === "error"
                         ? "red"
                         : evt.actionTagColor === "success"
                         ? "green"
                         : "blue",
-                    children: (
+                    content: (
                       <div className="pb-3 text-xs">
                         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1">
                           {/* Thời gian */}
