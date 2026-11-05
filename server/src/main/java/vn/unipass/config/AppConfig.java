@@ -22,6 +22,7 @@ import org.springframework.web.client.RestTemplate;
         ClearingProperties.class,
         SupabaseProperties.class,
         PhysicalCardProperties.class,
+        PassengerPiiProperties.class,
         AiRecommendationProperties.class,
         RideProperties.class
 })

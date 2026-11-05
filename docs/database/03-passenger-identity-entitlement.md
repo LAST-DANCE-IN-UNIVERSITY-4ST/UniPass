@@ -231,3 +231,9 @@ Gợi ý vé bằng AI (`tblTicketRecommendation`, domain 10) chỉ chạy khi c
 2. Ưu tiên sinh viên hết hạn theo năm học → job nhắc gia hạn 30 ngày trước; hết hạn thì vé tháng đang dùng **không bị thu hồi** (giá đã trả theo thời điểm mua); chỉ ảnh hưởng lần mua sau.
 3. Hành khách ẩn danh (vé lượt quầy, thẻ ngân hàng) không có bản ghi ở đây: `PassengerId` trong `tblPassengerTicket`/`tblRide` cho phép NULL. Khớp QĐ: vé lượt là vé không định danh.
 4. Dữ liệu PII chia 3 mức: **mã hóa cột** (số giấy tờ, SĐT), **hash** (tra cứu), **hiển thị che** (4 số cuối). `SUPPORT_AGENT` mặc định chỉ thấy che; xem đầy đủ cần quyền `PASSENGER:READ_PII` và ghi audit.
+
+## 7. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do (Answer) |
+|---|---|---|---|
+| 2026-11-05 | UNI-102 Q3 **b** | Đưa `tblEntitlementEvidence` vào phạm vi **code P0** (migration V27); giữ schema §4.6 | Admin và hành khách cần lịch sử minh chứng / lần duyệt, không chỉ một cột path trên entitlement |

@@ -32,6 +32,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { destinationFor } from "../../../features/auth/lib/destination"
 import { PassengerDobForm } from "../../../features/profile/components/PassengerDobForm"
+import { EntitlementApplyForm } from "../../../features/entitlement/components/EntitlementApplyForm"
 import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
 
 export default function ProfilePage() {
@@ -191,19 +192,34 @@ export default function ProfilePage() {
       </Card>
 
       {!isStaff ? (
-        <Card
-          title={
-            <Space size={8}>
-              <UserOutlined className="text-primary text-base" />
-              <span className="font-semibold text-text">
-                {t("profile.dateOfBirth", { fallback: "Ngày sinh (miễn giảm)" })}
-              </span>
-            </Space>
-          }
-          className="rounded-lg border-border bg-surface w-full"
-        >
-          <PassengerDobForm />
-        </Card>
+        <>
+          <Card
+            title={
+              <Space size={8}>
+                <UserOutlined className="text-primary text-base" />
+                <span className="font-semibold text-text">
+                  {t("profile.dateOfBirth", { fallback: "Ngày sinh (miễn giảm)" })}
+                </span>
+              </Space>
+            }
+            className="rounded-lg border-border bg-surface w-full"
+          >
+            <PassengerDobForm />
+          </Card>
+          <Card
+            title={
+              <Space size={8}>
+                <SafetyCertificateOutlined className="text-primary text-base" />
+                <span className="font-semibold text-text">
+                  {t("entitlement.applyTitle", { fallback: "Cập nhật miễn giảm" })}
+                </span>
+              </Space>
+            }
+            className="rounded-lg border-border bg-surface w-full"
+          >
+            <EntitlementApplyForm />
+          </Card>
+        </>
       ) : null}
 
       {/* 4. Bottom Grid: Shortcuts & Security / Support */}

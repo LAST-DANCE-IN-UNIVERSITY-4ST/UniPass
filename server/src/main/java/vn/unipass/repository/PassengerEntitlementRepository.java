@@ -25,4 +25,31 @@ public interface PassengerEntitlementRepository extends JpaRepository<PassengerE
             @Param("onDate") LocalDate onDate);
 
     List<PassengerEntitlement> findByPassengerIdAndApprovalStatus(UUID passengerId, String approvalStatus);
+
+    List<PassengerEntitlement> findByPassengerIdOrderByCreatedAtDesc(UUID passengerId);
+
+    List<PassengerEntitlement> findByApprovalStatusOrderByCreatedAtDesc(String approvalStatus);
+
+    List<PassengerEntitlement> findAllByOrderByCreatedAtDesc();
+
+    boolean existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
+            UUID passengerId, Short entitlementTypeId, String approvalStatus);
+
+    /** Active APPROVED of one type on a date — UNI-102 R1 a / docs/database/03 §4.5. */
+    @Query(
+            value = """
+                    select exists (
+                        select 1 from tblPassengerEntitlement pe
+                        where pe.PassengerId = :passengerId
+                          and pe.EntitlementTypeId = :entitlementTypeId
+                          and pe.ApprovalStatus = 'APPROVED'
+                          and pe.ValidFrom <= :onDate
+                          and (pe.ValidTo is null or pe.ValidTo >= :onDate)
+                    )
+                    """,
+            nativeQuery = true)
+    boolean existsActiveApproved(
+            @Param("passengerId") UUID passengerId,
+            @Param("entitlementTypeId") Short entitlementTypeId,
+            @Param("onDate") LocalDate onDate);
 }

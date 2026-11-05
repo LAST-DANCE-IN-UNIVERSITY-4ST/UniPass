@@ -1,0 +1,224 @@
+package vn.unipass.service.impl;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
+import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
+import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
+import vn.unipass.entity.EntitlementEvidence;
+import vn.unipass.entity.EntitlementType;
+import vn.unipass.entity.Passenger;
+import vn.unipass.entity.PassengerEntitlement;
+import vn.unipass.enums.PassengerVerificationLevel;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.PassengerEntitlementMapper;
+import vn.unipass.repository.EntitlementEvidenceRepository;
+import vn.unipass.repository.EntitlementTypeRepository;
+import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerRepository;
+import vn.unipass.security.PhoneEncryptor;
+import vn.unipass.security.PhoneHasher;
+import vn.unipass.service.PassengerEntitlementApplicationService;
+import vn.unipass.service.SystemLogService;
+import vn.unipass.service.calculator.EvidenceValidator;
+
+/**
+ * Submits app entitlement applications with one image. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q1, Q5, Q6, Q10.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class PassengerEntitlementApplicationServiceImpl implements PassengerEntitlementApplicationService {
+
+    private static final int MAX_AGE_YEARS = 120;
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+    private static final Map<String, String> DOCUMENT_TYPE_BY_CODE = Map.of(
+            "PRIORITY_STUDENT", "STUDENT_CARD",
+            "FREE_POOR", "POOR_CERT",
+            "FREE_DISABLED", "DISABILITY_CERT",
+            "FREE_MERIT", "MERIT_CERT",
+            "PRIORITY_IZ_WORKER", "WORKER_CONFIRM");
+
+    EntitlementTypeRepository entitlementTypeRepository;
+    PassengerRepository passengerRepository;
+    PassengerEntitlementRepository passengerEntitlementRepository;
+    EntitlementEvidenceRepository entitlementEvidenceRepository;
+    EvidenceFileStore evidenceFileStore;
+    PassengerEntitlementMapper passengerEntitlementMapper;
+    PhoneHasher phoneHasher;
+    PhoneEncryptor phoneEncryptor;
+    SystemLogService systemLogService;
+    Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EntitlementTypeResponse> listEvidenceRequiredTypes() {
+        log.info("[PassengerEntitlementApplicationService.listEvidenceRequiredTypes]");
+        return entitlementTypeRepository.findAll().stream()
+                .filter(t -> Boolean.TRUE.equals(t.getRequiresEvidence()))
+                .filter(t -> !Boolean.TRUE.equals(t.getAutoDerivedFromDob()))
+                .map(passengerEntitlementMapper::toTypeResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId) {
+        log.info("[PassengerEntitlementApplicationService.listMyApplications] user {}", userAccountId);
+        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        return passengerEntitlementRepository.findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId()).stream()
+                .map(row -> toResponse(row, passenger.getFullName()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public EntitlementApplicationResponse submitApplication(
+            UUID userAccountId,
+            String entitlementCode,
+            String fullName,
+            LocalDate dateOfBirth,
+            String phoneNumber,
+            String issuerName,
+            String issuerReference,
+            MultipartFile evidenceFile) {
+        log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {}", userAccountId, entitlementCode);
+        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        assertVerifiedEnough(passenger);
+        EntitlementType type = entitlementTypeRepository.findByEntitlementCode(entitlementCode)
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        if (!Boolean.TRUE.equals(type.getRequiresEvidence()) || Boolean.TRUE.equals(type.getAutoDerivedFromDob())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
+        }
+        if (passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
+                passenger.getPassengerId(), type.getEntitlementTypeId(), "PENDING")) {
+            throw new AppException(ErrorCode.ENTITLEMENT_PENDING_EXISTS);
+        }
+        LocalDate today = LocalDate.now(clock);
+        // R1 a: block submit while an APPROVED row of this type is still in force (03 §4.5 EXCLUDE).
+        if (passengerEntitlementRepository.existsActiveApproved(
+                passenger.getPassengerId(), type.getEntitlementTypeId(), today)) {
+            throw new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
+        }
+        validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
+        validateImage(evidenceFile);
+
+        applyPassengerContact(passenger, fullName, dateOfBirth, phoneNumber, userAccountId);
+        passengerRepository.save(passenger);
+        PassengerEntitlement entitlement = PassengerEntitlement.builder()
+                .passengerId(passenger.getPassengerId())
+                .entitlementTypeId(type.getEntitlementTypeId())
+                .approvalStatus("PENDING")
+                .validFrom(today)
+                .validTo(null)
+                .sourceChannel("APP")
+                .issuerName(blankToNull(issuerName))
+                .issuerReference(blankToNull(issuerReference))
+                .createdBy(userAccountId)
+                .updatedBy(userAccountId)
+                .build();
+        entitlement = passengerEntitlementRepository.saveAndFlush(entitlement);
+
+        EvidenceFileStore.StoredFile stored = evidenceFileStore.validateAndStore(
+                evidenceFile, 0, "entitlements/" + entitlement.getPassengerEntitlementId() + "/");
+        String documentType = DOCUMENT_TYPE_BY_CODE.getOrDefault(type.getEntitlementCode(), "OTHER");
+        EntitlementEvidence evidence = EntitlementEvidence.builder()
+                .passengerEntitlementId(entitlement.getPassengerEntitlementId())
+                .documentType(documentType)
+                .storageKey(stored.storageKey())
+                .sha256(stored.sha256())
+                .uploadedAt(OffsetDateTime.now(clock))
+                .build();
+        entitlementEvidenceRepository.saveAndFlush(evidence);
+
+        systemLogService.log("PassengerEntitlementApplicationService", "submitApplication", "INFO",
+                "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);
+        log.info("[PassengerEntitlementApplicationService.submitApplication] created {}", entitlement.getPassengerEntitlementId());
+        return toResponse(entitlement, passenger.getFullName());
+    }
+
+    private void assertVerifiedEnough(Passenger passenger) {
+        PassengerVerificationLevel level = passenger.getVerificationLevel();
+        if (level != PassengerVerificationLevel.EKYC_ID && level != PassengerVerificationLevel.COUNTER_VERIFIED) {
+            throw new AppException(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
+        }
+    }
+
+    private void validateContact(
+            String fullName, LocalDate dateOfBirth, String phoneNumber, String entitlementCode, String issuerName) {
+        if (fullName == null || fullName.isBlank() || fullName.length() > 150) {
+            throw new AppException(ErrorCode.FULL_NAME_REQUIRED);
+        }
+        if (phoneNumber == null || phoneNumber.isBlank()) {
+            throw new AppException(ErrorCode.PHONE_NUMBER_REQUIRED);
+        }
+        if (dateOfBirth == null) {
+            throw new AppException(ErrorCode.DATE_OF_BIRTH_INVALID);
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (!dateOfBirth.isBefore(today) || dateOfBirth.isBefore(today.minusYears(MAX_AGE_YEARS))) {
+            throw new AppException(ErrorCode.DATE_OF_BIRTH_INVALID);
+        }
+        if ("PRIORITY_STUDENT".equals(entitlementCode) && (issuerName == null || issuerName.isBlank())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_ISSUER_REQUIRED);
+        }
+    }
+
+    private void validateImage(MultipartFile evidenceFile) {
+        if (evidenceFile == null || evidenceFile.isEmpty()) {
+            throw new AppException(ErrorCode.EVIDENCE_FILE_EMPTY);
+        }
+        String contentType = evidenceFile.getContentType() == null ? "" : evidenceFile.getContentType().toLowerCase(Locale.ROOT);
+        if (!IMAGE_TYPES.contains(contentType)) {
+            throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
+        }
+        EvidenceValidator.validateContentType(evidenceFile.getContentType(), evidenceFile.getOriginalFilename());
+    }
+
+    private void applyPassengerContact(
+            Passenger passenger, String fullName, LocalDate dateOfBirth, String phoneNumber, UUID userAccountId) {
+        passenger.setFullName(fullName.strip());
+        if (passenger.getDateOfBirth() == null) {
+            passenger.setDateOfBirth(dateOfBirth);
+        }
+        if (passenger.getPhoneHash() == null) {
+            String normalized = phoneNumber.strip();
+            passenger.setPhoneHash(phoneHasher.hash(normalized));
+            passenger.setPhoneNumberEnc(phoneEncryptor.encrypt(normalized));
+        }
+        passenger.setUpdatedBy(userAccountId);
+    }
+
+    private EntitlementApplicationResponse toResponse(PassengerEntitlement entitlement, String passengerFullName) {
+        EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        List<EntitlementEvidenceResponse> evidence = entitlementEvidenceRepository
+                .findByPassengerEntitlementIdOrderByEvidenceIdAsc(entitlement.getPassengerEntitlementId())
+                .stream()
+                .map(passengerEntitlementMapper::toEvidenceResponse)
+                .toList();
+        return passengerEntitlementMapper.toApplicationResponse(
+                entitlement, type.getEntitlementCode(), type.getEntitlementClass(), passengerFullName, evidence);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+}

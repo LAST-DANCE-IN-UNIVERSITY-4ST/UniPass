@@ -20,7 +20,7 @@ function formatVnd(amount: number): string {
 export function MyCardPanel() {
   const { t } = useTranslation()
   const [cards, setCards] = useState<FareMediumDto[]>([])
-  const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
+  const [ownedTransitAccountId, setOwnedTransitAccountId] = useState<string | null>(null)
   const [qr, setQr] = useState<QrCodeDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [activating, setActivating] = useState(false)
@@ -34,22 +34,28 @@ export function MyCardPanel() {
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
     [cards],
   )
+  const transitAccountId =
+    ownedTransitAccountId ?? activeAppQr?.transitAccountId ?? cards[0]?.transitAccountId ?? null
   const activeMediumId = activeAppQr?.fareMediumId
 
   // The account resolves through its own "mine" endpoint (same as BuyTicketFlow/WalletPanel), not from the card
   // list: a passenger who already has a wallet/tickets but has never had a card issued must still see "Kích hoạt
   // thẻ ảo", not "Chưa có tài khoản liên thông" (bug found during UNI-72 UI review — `cards[0]?.transitAccountId`
-  // was empty for exactly that passenger, so the activate button never rendered).
+  // was empty for exactly that passenger, so the activate button never rendered). If that call fails, the card
+  // list still loads and the id falls back to the card.
   useEffect(() => {
     let cancelled = false
     const load = async () => {
       setLoading(true)
       setError(null)
       try {
-        const [account, list] = await Promise.all([fetchMyTransitAccount(), listMyFareMedia()])
+        const [list, account] = await Promise.all([
+          listMyFareMedia(),
+          fetchMyTransitAccount().catch(() => null),
+        ])
         if (!cancelled) {
-          setTransitAccountId(account.transitAccountId)
           setCards(list)
+          setOwnedTransitAccountId(account?.transitAccountId ?? null)
         }
       } catch (err) {
         if (!cancelled) {
@@ -70,7 +76,10 @@ export function MyCardPanel() {
   }, [t, cardsVersion])
 
   useEffect(() => {
-    if (!transitAccountId) return
+    if (!transitAccountId) {
+      setBalanceVnd(null)
+      return
+    }
     let cancelled = false
     const loadBalance = async () => {
       setBalanceError(null)

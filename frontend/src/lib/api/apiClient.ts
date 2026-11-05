@@ -92,3 +92,34 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (!envelope) throw new ApiError(0, "")
   return envelope.data as T
 }
+
+/**
+ * POST multipart FormData (no manual Content-Type — browser sets the boundary). CSRF like {@link apiRequest}.
+ * Source: UNI-102 entitlement evidence upload.
+ */
+export async function apiFormRequest<T>(path: string, formData: FormData): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    [CSRF_HEADER]: await ensureCsrfToken(),
+  }
+  let response: Response
+  try {
+    response = await fetch(`${apiBasePath()}${path}`, {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      body: formData,
+    })
+  } catch {
+    throw new ApiError(0, "")
+  }
+  const envelope = await readEnvelope(response)
+  if (!response.ok) {
+    if (response.status === 401 && hasSession(useAuthStore.getState().status)) {
+      useAuthStore.getState().sessionEnded()
+    }
+    throw new ApiError(response.status, envelope?.message ?? "")
+  }
+  if (!envelope) throw new ApiError(0, "")
+  return envelope.data as T
+}

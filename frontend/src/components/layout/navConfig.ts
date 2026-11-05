@@ -13,6 +13,7 @@ import {
   HistoryOutlined,
   UserOutlined,
   BulbOutlined,
+  SafetyCertificateOutlined,
 } from "@ant-design/icons"
 import type { UserType } from "../../types/auth"
 
@@ -73,6 +74,13 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.fraudAlerts",
     fallbackLabel: "Cảnh báo gian lận",
     icon: AlertOutlined,
+  },
+  {
+    key: "entitlement-review",
+    href: "/entitlements/review",
+    labelKey: "nav.entitlementReview",
+    fallbackLabel: "Duyệt miễn giảm",
+    icon: SafetyCertificateOutlined,
   },
 ]
 
