@@ -1,0 +1,218 @@
+/**
+ * DTOs for Revenue Clearing (Module Chia & Duyệt).
+ * Matches backend contracts in `docs/api/chia-duyet.md` and `docs/specs/kien/man-hinh-ky-duyet-sao-ke.md`.
+ */
+
+export type SettlementRunStatus =
+  | "DRAFT"
+  | "CALCULATING"
+  | "CALCULATED"
+  | "PENDING_APPROVAL"
+  | "LEVEL_1_APPROVED"
+  | "APPROVED"
+  | "REJECTED"
+
+export type StatementStatus =
+  | "DRAFT"
+  | "CONFIRMED"
+  | "AUTO_CONFIRMED"
+  | "DISPUTED"
+  | "SUPERSEDED"
+  | "FINAL"
+  | "PAYOUT_SCHEDULED"
+  | "PAID"
+  | "PARTIALLY_PAID"
+
+export type PeriodType = "MONTHLY" | "DAILY"
+export type RunType = "REGULAR" | "ADJUSTMENT"
+
+export type TaskType =
+  | "CONFIRM_STATEMENT"
+  | "CALCULATE"
+  | "RECALCULATE"
+  | "SUBMIT"
+  | "APPROVE_RUN"
+
+export interface SettlementTaskItem {
+  taskType: TaskType
+  settlementRunId: string
+  runNo: string
+  periodMonth: string
+  runVersion: number
+  operatorStatementId?: number
+  statementNo?: string
+  organizationCode?: string
+  confirmDeadlineAt?: string
+  autoConfirmedStatementNos?: string[]
+}
+
+export interface SettlementRunSummary {
+  settlementRunId: string
+  runNo: string
+  runType: RunType
+  periodType: PeriodType
+  periodStart: string
+  periodEnd: string
+  runVersion: number
+  status: SettlementRunStatus
+  totalGrossRevenueVnd?: number
+  totalSubsidyVnd?: number
+  totalCashCollectedVnd?: number
+  totalDeductionVnd?: number
+  totalNetPayableVnd?: number
+  confirmedStatementsCount?: number
+  totalStatementsCount?: number
+  disputedStatementsCount?: number
+  hasSubsidy?: boolean
+  calculatedBy?: string
+  calculatedByName?: string
+  calculatedAt?: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface StatementEvidence {
+  evidenceId: number
+  statementEvidenceId?: number
+  fileName: string
+  fileSizeBytes?: number
+  sizeBytes?: number
+  mimeType?: string
+  contentType?: string
+  uploadedAt: string
+  uploadedBy?: string
+  uploadedByName?: string
+}
+
+export interface StatementRouteItem {
+  routeId: number
+  routeCode?: string
+  routeName?: string
+  modeId?: number
+  modeName?: string
+  transportMode?: string
+  boardingsCount: number
+  totalDistanceM?: number
+  totalDistanceKm: number
+  amountVnd?: number
+  grossAmountVnd?: number
+}
+
+export interface StatementDetailResponse {
+  statement: OperatorStatementSummary
+  routeItems: StatementRouteItem[]
+  evidenceFiles: StatementEvidence[]
+  lines?: SettlementLine[]
+}
+
+export interface OperatorStatementSummary {
+  operatorStatementId: string | number
+  statementNo: string
+  settlementRunId?: string
+  organizationId: number
+  organizationCode: string
+  organizationName: string
+  runVersion: number
+  status: StatementStatus
+  grossRevenueVnd: number
+  subsidyRevenueVnd?: number
+  subsidyVnd?: number
+  cashCollectedVnd?: number
+  deductionVnd?: number
+  netPayableVnd?: number
+  confirmDeadlineAt?: string
+  autoConfirmed?: boolean
+  confirmComment?: string
+  confirmedBy?: string
+  confirmedByName?: string
+  confirmedAt?: string
+  createdAt?: string
+  updatedAt?: string
+  evidenceFiles?: StatementEvidence[]
+  routeItems?: StatementRouteItem[]
+}
+
+export interface SettlementLine {
+  settlementLineId: number
+  settlementRunId: string
+  operatorStatementId?: string
+  organizationId: number
+  organizationCode?: string
+  organizationName?: string
+  routeId?: number
+  routeCode?: string
+  routeName?: string
+  revenueClass: string
+  fundingSource: string
+  direction?: string
+  amountVnd: number
+  sourcePassAllocationId?: string
+  sourceRideBusinessDate?: string
+  ticketNo?: string
+  ticketCode?: string
+  ticketName?: string
+  passengerName?: string
+  aiBoardings?: number
+  totalDistanceM?: number
+  biDistanceKm?: number
+  unitPriceModeText?: string
+}
+
+export interface SettlementApproval {
+  settlementApprovalId: number
+  settlementRunId: string
+  stepNo: number
+  approvalLevel: string
+  runVersion: number
+  decision: "APPROVED" | "REJECTED"
+  decidedBy: string
+  decidedByName?: string
+  organizationCode?: string
+  decidedAt: string
+  comment?: string
+  evidenceFiles?: StatementEvidence[]
+}
+
+export interface ComparisonOrgItem {
+  organizationCode?: string
+  organizationName: string
+  fromTotalVnd: number
+  toTotalVnd: number
+  deltaVnd: number
+}
+
+export interface ComparisonLineItem {
+  routeId?: number
+  routeCode?: string
+  routeName?: string
+  revenueClass: string
+  fromAmountVnd: number
+  toAmountVnd: number
+  deltaVnd: number
+}
+
+export interface SettlementComparison {
+  settlementRunId: string
+  fromVersion: number
+  toVersion: number
+  organizations: ComparisonOrgItem[]
+  lines: ComparisonLineItem[]
+}
+
+export interface SettlementRunDetail extends SettlementRunSummary {
+  inputDataHash?: string
+  calculatedBy?: string
+  calculatedByName?: string
+  calculatedAt?: string
+  notes?: string
+  createdAt?: string
+  statements?: OperatorStatementSummary[]
+  lines?: SettlementLine[]
+  approvals?: SettlementApproval[]
+}
+
+export interface CreateSettlementRunRequest {
+  periodMonth: string
+  runType?: RunType
+}
+

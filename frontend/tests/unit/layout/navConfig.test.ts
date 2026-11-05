@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   getNavItemsForUserType,
+  getNavItemsForUser,
+  canAccessRoute,
   isAllowedRoute,
   STAFF_NAV_ITEMS,
   PASSENGER_NAV_ITEMS,
@@ -54,5 +56,112 @@ describe("navConfig unit tests", () => {
       expect(isAllowedRoute(item.href, "STAFF")).toBe(true)
     }
     expect(isAllowedRoute("/profile", "STAFF")).toBe(true)
+  })
+
+  describe("Role-based navigation and route filtering (Người lập kỳ, duyệt bước 1, nhà vận hành, duyệt bước 2)", () => {
+    it("U5 CLEARING_OPERATOR (Người lập kỳ) sees only dashboard, settlement, statements", () => {
+      const user = {
+        userType: "STAFF" as const,
+        roles: ["CLEARING_OPERATOR"],
+        permissions: ["SETTLEMENT:RUN", "SETTLEMENT:READ"],
+      }
+      const items = getNavItemsForUser(user)
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/settlement", "/statements"])
+
+      expect(canAccessRoute("/dashboard", user)).toBe(true)
+      expect(canAccessRoute("/settlement", user)).toBe(true)
+      expect(canAccessRoute("/settlement/some-run-id", user)).toBe(true)
+      expect(canAccessRoute("/statements", user)).toBe(true)
+      expect(canAccessRoute("/approvals", user)).toBe(false)
+      expect(canAccessRoute("/approvals/some-run-id", user)).toBe(false)
+      expect(canAccessRoute("/staff", user)).toBe(false)
+      expect(canAccessRoute("/gate", user)).toBe(false)
+      expect(canAccessRoute("/fraud-alerts", user)).toBe(false)
+    })
+
+    it("U6 CLEARING_APPROVER (Người duyệt bước 1) sees only dashboard, statements, approvals, fraud-alerts", () => {
+      const user = {
+        userType: "STAFF" as const,
+        roles: ["CLEARING_APPROVER"],
+        permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
+      }
+      const items = getNavItemsForUser(user)
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals", "/fraud-alerts"])
+
+      expect(canAccessRoute("/dashboard", user)).toBe(true)
+      expect(canAccessRoute("/statements", user)).toBe(true)
+      expect(canAccessRoute("/approvals", user)).toBe(true)
+      expect(canAccessRoute("/fraud-alerts", user)).toBe(true)
+      expect(canAccessRoute("/settlement", user)).toBe(false)
+      expect(canAccessRoute("/settlement/some-run-id", user)).toBe(false)
+      expect(canAccessRoute("/staff", user)).toBe(false)
+      expect(canAccessRoute("/gate", user)).toBe(false)
+    })
+
+    it("U7 REGULATOR_APPROVER (Người duyệt bước 2) sees only dashboard, statements, approvals, fraud-alerts", () => {
+      const user = {
+        userType: "STAFF" as const,
+        roles: ["REGULATOR_APPROVER"],
+        permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
+      }
+      const items = getNavItemsForUser(user)
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals", "/fraud-alerts"])
+
+      expect(canAccessRoute("/dashboard", user)).toBe(true)
+      expect(canAccessRoute("/statements", user)).toBe(true)
+      expect(canAccessRoute("/approvals", user)).toBe(true)
+      expect(canAccessRoute("/settlement", user)).toBe(false)
+      expect(canAccessRoute("/staff", user)).toBe(false)
+    })
+
+    it("U8 OPERATOR_ACCOUNTANT (Kế toán nhà vận hành) sees only dashboard, statements", () => {
+      const user = {
+        userType: "STAFF" as const,
+        roles: ["OPERATOR_ACCOUNTANT"],
+        permissions: ["SETTLEMENT:READ", "STATEMENT:CONFIRM"],
+      }
+      const items = getNavItemsForUser(user)
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements"])
+
+      expect(canAccessRoute("/dashboard", user)).toBe(true)
+      expect(canAccessRoute("/statements", user)).toBe(true)
+      expect(canAccessRoute("/settlement", user)).toBe(false)
+      expect(canAccessRoute("/approvals", user)).toBe(false)
+      expect(canAccessRoute("/staff", user)).toBe(false)
+      expect(canAccessRoute("/gate", user)).toBe(false)
+    })
+
+    it("U9 OPERATOR_STAFF (Nhân viên quầy/ga nhà vận hành) sees only dashboard, gate", () => {
+      const user = {
+        userType: "STAFF" as const,
+        roles: ["OPERATOR_STAFF"],
+        permissions: ["GATE:TAP", "TICKET:SELL_COUNTER"],
+      }
+      const items = getNavItemsForUser(user)
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/gate"])
+
+      expect(canAccessRoute("/dashboard", user)).toBe(true)
+      expect(canAccessRoute("/gate", user)).toBe(true)
+      expect(canAccessRoute("/settlement", user)).toBe(false)
+      expect(canAccessRoute("/statements", user)).toBe(false)
+      expect(canAccessRoute("/approvals", user)).toBe(false)
+      expect(canAccessRoute("/staff", user)).toBe(false)
+    })
+
+    it("U10 SYS_ADMIN / ORG_ADMIN sees only dashboard, staff", () => {
+      const user = {
+        userType: "STAFF" as const,
+        roles: ["SYS_ADMIN"],
+        permissions: ["STAFF:READ", "STAFF:CREATE"],
+      }
+      const items = getNavItemsForUser(user)
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/staff"])
+
+      expect(canAccessRoute("/dashboard", user)).toBe(true)
+      expect(canAccessRoute("/staff", user)).toBe(true)
+      expect(canAccessRoute("/settlement", user)).toBe(false)
+      expect(canAccessRoute("/statements", user)).toBe(false)
+      expect(canAccessRoute("/approvals", user)).toBe(false)
+    })
   })
 })

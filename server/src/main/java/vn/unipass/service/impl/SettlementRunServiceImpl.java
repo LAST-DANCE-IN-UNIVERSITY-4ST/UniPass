@@ -6,8 +6,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -35,6 +37,7 @@ import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
 import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
+import vn.unipass.dto.response.clearing.SettlementLineResponse;
 import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
 import vn.unipass.entity.ApprovalPolicy;
@@ -42,6 +45,7 @@ import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementApproval;
 import vn.unipass.entity.SettlementLine;
+import vn.unipass.enums.RevenueClass;
 import vn.unipass.config.ClearingProperties;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
@@ -114,6 +118,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
+    SettlementLineEnricher settlementLineEnricher;
     Clock clock;
 
     // Opens the REGULAR monthly run of a past or current month in DRAFT, version 1 (UP-CLR-17, 23, 24; Q5, Q7).
@@ -421,7 +426,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                         .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
                                 deadlineOf(run, statement)))
                         .toList())
-                .lines(lines.stream().map(settlementRunMapper::toLine).toList())
+                .lines(settlementLineEnricher.enrich(lines, organizations))
                 .build();
     }
 
@@ -439,7 +444,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                         .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
                                 deadlineOf(run, statement)))
                         .toList())
-                .lines(lines.stream().map(settlementRunMapper::toLine).toList())
+                .lines(settlementLineEnricher.enrich(lines, organizations))
                 .build();
     }
 

@@ -14,8 +14,21 @@ describe("SidebarNavigation", () => {
     currentPathname = "/dashboard"
   })
 
-  it("T3 renders all 7 staff menu items for STAFF user", () => {
-    useAuthStore.getState().signedIn(aUser({ userType: "STAFF" }))
+  it("T3 renders all 7 staff menu items for STAFF user with all permissions", () => {
+    useAuthStore.getState().signedIn(
+      aUser({
+        userType: "STAFF",
+        roles: ["SYS_ADMIN", "CLEARING_OPERATOR", "CLEARING_APPROVER", "OPERATOR_STAFF"],
+        permissions: [
+          "SETTLEMENT:RUN",
+          "SETTLEMENT:READ",
+          "SETTLEMENT:APPROVE",
+          "STAFF:READ",
+          "GATE:TAP",
+          "FRAUD:VIEW",
+        ],
+      })
+    )
 
     render(<SidebarNavigation />)
 
@@ -32,7 +45,70 @@ describe("SidebarNavigation", () => {
     expect(screen.queryByText("Ví điện tử")).toBeNull()
   })
 
-  it("T4 renders all 5 passenger menu items for PASSENGER user", () => {
+  it("renders role-specific menu items for CLEARING_OPERATOR (Người lập kỳ)", () => {
+    useAuthStore.getState().signedIn(
+      aUser({
+        userType: "STAFF",
+        roles: ["CLEARING_OPERATOR"],
+        permissions: ["SETTLEMENT:RUN", "SETTLEMENT:READ"],
+      })
+    )
+
+    render(<SidebarNavigation />)
+
+    expect(screen.getByText("Tổng quan")).toBeDefined()
+    expect(screen.getByText("Chốt kỳ bù trừ")).toBeDefined()
+    expect(screen.getByText("Sao kê đơn vị")).toBeDefined()
+
+    expect(screen.queryByText("Duyệt bù trừ")).toBeNull()
+    expect(screen.queryByText("Quản lý nhân viên")).toBeNull()
+    expect(screen.queryByText("Cổng soát vé")).toBeNull()
+    expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
+  })
+
+  it("renders role-specific menu items for CLEARING_APPROVER (Người duyệt bước 1)", () => {
+    useAuthStore.getState().signedIn(
+      aUser({
+        userType: "STAFF",
+        roles: ["CLEARING_APPROVER"],
+        permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
+      })
+    )
+
+    render(<SidebarNavigation />)
+
+    expect(screen.getByText("Tổng quan")).toBeDefined()
+    expect(screen.getByText("Sao kê đơn vị")).toBeDefined()
+    expect(screen.getByText("Duyệt bù trừ")).toBeDefined()
+    expect(screen.getByText("Cảnh báo gian lận")).toBeDefined()
+
+    expect(screen.queryByText("Chốt kỳ bù trừ")).toBeNull()
+    expect(screen.queryByText("Quản lý nhân viên")).toBeNull()
+    expect(screen.queryByText("Cổng soát vé")).toBeNull()
+  })
+
+  it("renders role-specific menu items for OPERATOR_ACCOUNTANT (Kế toán nhà vận hành)", () => {
+    useAuthStore.getState().signedIn(
+      aUser({
+        userType: "STAFF",
+        roles: ["OPERATOR_ACCOUNTANT"],
+        permissions: ["SETTLEMENT:READ", "STATEMENT:CONFIRM"],
+      })
+    )
+
+    render(<SidebarNavigation />)
+
+    expect(screen.getByText("Tổng quan")).toBeDefined()
+    expect(screen.getByText("Sao kê đơn vị")).toBeDefined()
+
+    expect(screen.queryByText("Chốt kỳ bù trừ")).toBeNull()
+    expect(screen.queryByText("Duyệt bù trừ")).toBeNull()
+    expect(screen.queryByText("Quản lý nhân viên")).toBeNull()
+    expect(screen.queryByText("Cổng soát vé")).toBeNull()
+    expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
+  })
+
+  it("T4 renders all 6 passenger menu items for PASSENGER user", () => {
     currentPathname = "/tickets"
     useAuthStore.getState().signedIn(aUser({ userType: "PASSENGER" }))
 
@@ -42,6 +118,7 @@ describe("SidebarNavigation", () => {
     expect(screen.getByText("Thẻ của tôi & QR")).toBeDefined()
     expect(screen.getByText("Ví điện tử")).toBeDefined()
     expect(screen.getByText("Lịch sử chuyến đi")).toBeDefined()
+    expect(screen.getByText("Gợi ý vé")).toBeDefined()
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
 
     // Does not render staff items
@@ -51,7 +128,13 @@ describe("SidebarNavigation", () => {
 
   it("T5 marks active item based on current pathname", () => {
     currentPathname = "/dashboard"
-    useAuthStore.getState().signedIn(aUser({ userType: "STAFF" }))
+    useAuthStore.getState().signedIn(
+      aUser({
+        userType: "STAFF",
+        roles: ["CLEARING_OPERATOR"],
+        permissions: ["SETTLEMENT:RUN", "SETTLEMENT:READ"],
+      })
+    )
 
     render(<SidebarNavigation />)
 

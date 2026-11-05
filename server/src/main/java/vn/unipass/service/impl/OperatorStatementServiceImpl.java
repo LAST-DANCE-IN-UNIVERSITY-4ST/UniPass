@@ -3,7 +3,9 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -19,11 +21,13 @@ import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementLineResponse;
 import vn.unipass.dto.response.clearing.StatementDetailResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.response.clearing.StatementRouteItemResponse;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
+import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
 import vn.unipass.entity.StatementEvidence;
 import vn.unipass.entity.UserAccount;
@@ -35,6 +39,7 @@ import vn.unipass.mapper.SettlementRunMapper;
 import vn.unipass.repository.OperatorStatementRepository;
 import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.PassAllocationJdbcRepository;
+import vn.unipass.repository.SettlementLineRepository;
 import vn.unipass.repository.SettlementRunRepository;
 import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.service.CurrentUserService;
@@ -52,18 +57,20 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
     OperatorStatementRepository operatorStatementRepository;
     StatementEvidenceRepository statementEvidenceRepository;
     SettlementRunRepository settlementRunRepository;
+    SettlementLineRepository settlementLineRepository;
     OrganizationRepository organizationRepository;
     PassAllocationJdbcRepository passAllocationJdbcRepository;
     EvidenceStorage evidenceStorage;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
+    SettlementLineEnricher settlementLineEnricher;
     ClearingProperties clearingProperties;
     TransactionTemplate transactionTemplate;
     EvidenceFileStore evidenceFileStore;
     Clock clock;
 
-    // Reads a statement with its route breakdown, evidence files and confirm deadline (srs-08 UP-CLR-19, 29, 30).
+    // Reads a statement with its route breakdown, evidence files, lines and confirm deadline (srs-08 UP-CLR-19, 29, 30; UNI-69).
     @Override
     @Transactional(readOnly = true)
     public StatementDetailResponse getStatement(UUID operatorStatementId) {
@@ -86,10 +93,17 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                 .map(settlementRunMapper::toEvidence)
                 .toList();
 
+        List<SettlementLine> rawLines = settlementLineRepository
+                .findBySettlementRunIdAndRunVersionAndOrganizationIdOrderBySettlementLineId(
+                        statement.getSettlementRunId(), statement.getRunVersion(), statement.getOrganizationId());
+
+        List<SettlementLineResponse> lineResponses = settlementLineEnricher.enrich(rawLines, organization);
+
         return StatementDetailResponse.builder()
                 .statement(statementResponse)
                 .routeItems(routeItems)
                 .evidenceFiles(evidenceResponses)
+                .lines(lineResponses)
                 .build();
     }
 

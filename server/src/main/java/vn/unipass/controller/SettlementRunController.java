@@ -271,12 +271,15 @@ public class SettlementRunController {
     @GetMapping("/{settlementRunId}/decision-evidence/{evidenceId}/download")
     public ResponseEntity<Resource> downloadDecisionEvidence(
             @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
-            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId,
+            @Parameter(description = "Display inline in browser preview if true, attachment if false.")
+            @RequestParam(required = false, defaultValue = "false") boolean inline) {
         DownloadedEvidence evidence = settlementRunService.downloadDecisionEvidence(settlementRunId, evidenceId);
+        String dispositionType = inline ? "inline" : "attachment";
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(evidence.contentType()))
                 .contentLength(evidence.sizeBytes())
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + evidence.fileName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, dispositionType + "; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
     }
 
