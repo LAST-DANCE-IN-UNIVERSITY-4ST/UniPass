@@ -73,6 +73,11 @@ public class PassAllocationServiceImpl implements PassAllocationService {
 
         int windowsAllocated = 0;
         for (TimePassForAllocation ticket : tickets) {
+            if (ticket.validityDays() <= 0) {
+                log.warn("[PassAllocationService.allocateDueWindows] Ticket {} has validityDays={}, skipped",
+                        ticket.passengerTicketId(), ticket.validityDays());
+                continue;
+            }
             List<MonthWindow> windows = DtiAllocationCalculator.monthlyWindows(ticket.activatedAt(), ticket.validityDays());
             List<MonthShare> shares = DtiAllocationCalculator.splitByDays(ticket.pricePaidVnd(), windows);
             for (MonthShare share : shares) {
@@ -133,7 +138,8 @@ public class PassAllocationServiceImpl implements PassAllocationService {
         List<RouteWeight> routeWeights = usageWeights.stream()
                 .map(uw -> new RouteWeight(uw.usage().routeId(), uw.weightMilli())).toList();
         List<RouteShare> shares = DtiAllocationCalculator.splitByWeight(priceVnd, routeWeights);
-        Map<Integer, Long> amountByRoute = shares.stream().collect(Collectors.toMap(RouteShare::routeId, RouteShare::amountVnd));
+        Map<Integer, Long> amountByRoute = shares.stream()
+                .collect(Collectors.toMap(RouteShare::routeId, RouteShare::amountVnd, Long::sum));
 
         for (UsageWeight usageWeight : usageWeights) {
             RouteUsage usage = usageWeight.usage();

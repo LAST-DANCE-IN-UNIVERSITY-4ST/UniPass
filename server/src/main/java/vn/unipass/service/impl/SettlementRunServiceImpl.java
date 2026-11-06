@@ -181,7 +181,14 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
         log.info("[SettlementRunService.runAllocationJob] User {} runs allocation job for {} asOf={}",
                 caller, run.getRunNo(), run.getPeriodEnd());
-        passAllocationService.allocateDueWindows(run.getPeriodEnd());
+        try {
+            passAllocationService.allocateDueWindows(run.getPeriodEnd());
+        } catch (AppException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            log.error("[SettlementRunService.runAllocationJob] Allocation job failed for {}", run.getRunNo(), exception);
+            throw new AppException(ErrorCode.SETTLEMENT_ALLOCATION_JOB_FAILED);
+        }
         systemLogService.log(SERVICE, "runAllocationJob", "INFO",
                 "Allocation job as of " + run.getPeriodEnd() + " for run " + run.getRunNo());
         return detailOf(run);

@@ -1,7 +1,9 @@
 package vn.unipass.repository;
 
+import java.sql.Array;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +13,7 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import vn.unipass.domain.clearing.SingleRideFare;
 import vn.unipass.domain.ride.RideRecord;
 import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.enums.CoverageType;
@@ -116,7 +119,7 @@ public class RideJdbcRepository {
     public List<RouteUsage> aggregateByTicket(UUID passengerTicketId, LocalDate windowStart, LocalDate windowEnd) {
         return jdbcTemplate.query(
                 "select RouteId, OrganizationId, ModeId, count(*) as boardings, coalesce(sum(DistanceM), 0) as total_m "
-                        + "from tblRide where PassengerTicketId = ? and Status = 'COMPLETED' "
+                        + "from tblRide where PassengerTicketId = ? and CoverageType = 'TIME_PASS' and Status = 'COMPLETED' "
                         + "and BusinessDate between ? and ? group by RouteId, OrganizationId, ModeId",
                 (rs, rowNum) -> new RouteUsage(
                         rs.getInt("RouteId"),
@@ -140,6 +143,31 @@ public class RideJdbcRepository {
                 MAPPER, transitAccountId, limit, offset);
     }
 
+    /**
+     * Wallet and prepaid single-ticket fares of the period, one row per organization, route and business date.
+     * Source: RideQuery javadoc; docs/database/07-afc-events-rides.md §4.3; 08-revenue-clearing.md §6 step 2, Q83.
+     */
+    public List<SingleRideFare> aggregateSingleRideFares(LocalDate from, LocalDate to) {
+        return jdbcTemplate.query(
+                "select OrganizationId, RouteId, BusinessDate, coalesce(sum(FareAmountVnd), 0) as fare_vnd, "
+                        + "coalesce(array_agg(RideId order by RideId), '{}'::bigint[]) as ride_ids "
+                        + "from tblRide where BusinessDate between ? and ? "
+                        + "and CoverageType in ('STORED_VALUE', 'SINGLE_TICKET') "
+                        + "and PaymentClass = 'ELECTRONIC' "
+                        + "and Status in ('COMPLETED', 'EXIT_INFERRED') "
+                        + "and FareStatus = 'CHARGED' "
+                        + "and FareAmountVnd is not null and FareAmountVnd > 0 "
+                        + "group by OrganizationId, RouteId, BusinessDate "
+                        + "order by BusinessDate, OrganizationId, RouteId",
+                (rs, rowNum) -> new SingleRideFare(
+                        rs.getInt("OrganizationId"),
+                        rs.getInt("RouteId"),
+                        rs.getObject("BusinessDate", LocalDate.class),
+                        rs.getLong("fare_vnd"),
+                        rideIdsOf(rs.getArray("ride_ids"))),
+                from, to);
+    }
+
     public List<RouteUsage> aggregateByAccount(UUID transitAccountId, LocalDate windowStart, LocalDate windowEnd) {
         return jdbcTemplate.query(
                 "select RouteId, OrganizationId, ModeId, count(*) as boardings, coalesce(sum(DistanceM), 0) as total_m "
@@ -156,6 +184,27 @@ public class RideJdbcRepository {
 
     private static TransportMode modeOf(short modeId) {
         return modeId == 2 ? TransportMode.METRO : TransportMode.BUS;
+    }
+
+    private static List<Long> rideIdsOf(Array sqlArray) {
+        if (sqlArray == null) {
+            return List.of();
+        }
+        try {
+            Object raw = sqlArray.getArray();
+            if (raw instanceof long[] primitives) {
+                return Arrays.stream(primitives).boxed().toList();
+            }
+            if (raw instanceof Long[] longs) {
+                return List.of(longs);
+            }
+            if (raw instanceof Number[] numbers) {
+                return Arrays.stream(numbers).map(Number::longValue).toList();
+            }
+            return List.of();
+        } catch (java.sql.SQLException exception) {
+            throw new IllegalStateException("tblRide ride id array could not be read", exception);
+        }
     }
 
     private static final RowMapper<RideRecord> MAPPER = (rs, rowNum) -> {
