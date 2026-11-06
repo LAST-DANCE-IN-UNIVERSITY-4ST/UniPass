@@ -2,7 +2,7 @@
 
 import { GateContextForm } from "../../../features/gate/components/GateContextForm"
 
-/** Staff gate: trip wizard (board → alight) + single tap (UNI-71 + UNI-100). */
+/** Staff gate: trip wizard board → alight; stops by route; AFC auto (UNI-104). */
 export default function GatePage() {
   return <GateContextForm />
 }

@@ -3,6 +3,7 @@ package vn.unipass.database;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -18,6 +19,7 @@ import vn.unipass.service.SystemLogService;
 /**
  * Seeds a richer demo network for /gate: bus city, BRT, tourist, metro with many stops + validators.
  * Locked distances kept: bus 6 km at BUS_S02; metro G01→G02 = 700 m, G01→G12 = 12_500 m.
+ * Every seeded stop gets one ACTIVE AFC device (gate / bus validator).
  * Runs when unipass.seed.network-demo.enabled=true (SEED_NETWORK_DEMO). Source: UNI-59 / UNI-100 gate.
  */
 @Component
@@ -57,12 +59,17 @@ public class NetworkDemoSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (stopRepository.existsByStopCode("BUS_S01")) {
-            log.info("[NetworkDemoSeeder.run] Network demo already seeded, nothing to do");
-            return;
-        }
-        log.info("[NetworkDemoSeeder.run] Seeding expanded network demo for /gate");
         UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
+        if (!stopRepository.existsByStopCode("BUS_S01")) {
+            seedNetwork(system);
+        } else {
+            log.info("[NetworkDemoSeeder.run] Network demo already seeded, ensuring AFC devices for every stop");
+        }
+        ensureDeviceOnEveryStop(system);
+    }
+
+    private void seedNetwork(UUID system) {
+        log.info("[NetworkDemoSeeder.run] Seeding expanded network demo for /gate");
         LocalDate today = LocalDate.now(clock);
         LocalDate validTo = today.plusMonths(6);
 
@@ -158,22 +165,39 @@ public class NetworkDemoSeeder implements ApplicationRunner {
         link(metroIn.getRouteVariantId(), (short) 6, m02.getStopId(), 11800, false, system);
         link(metroIn.getRouteVariantId(), (short) 7, m01.getStopId(), 12500, true, system);
 
-        saveDevice("BUS-VAL-01", "BUS_VALIDATOR", transercoId, busS01.getStopId(), system);
-        saveDevice("BUS-VAL-02", "BUS_VALIDATOR", transercoId, busS02.getStopId(), system);
-        saveDevice("BUS-VAL-03", "BUS_VALIDATOR", transercoId, busS03.getStopId(), system);
-        saveDevice("BUS-VAL-RING1", "BUS_VALIDATOR", transercoId, vd101.getStopId(), system);
-        saveDevice("BUS-VAL-02-S01", "BUS_VALIDATOR", transercoId, b2s1.getStopId(), system);
-        saveDevice("BUS-VAL-02-S05", "BUS_VALIDATOR", transercoId, b2s5.getStopId(), system);
-        saveDevice("BRT-VAL-01", "BUS_VALIDATOR", transercoId, brt1.getStopId(), system);
-        saveDevice("BRT-VAL-04", "BUS_VALIDATOR", transercoId, brt4.getStopId(), system);
-        saveDevice("TOUR-VAL-01", "BUS_VALIDATOR", transercoId, t1.getStopId(), system);
-        saveDevice("METRO-GATE-G01", "GATE", metroId, m01.getStopId(), system);
-        saveDevice("METRO-GATE-G02", "GATE", metroId, m02.getStopId(), system);
-        saveDevice("METRO-GATE-G06", "GATE", metroId, m06.getStopId(), system);
-        saveDevice("METRO-GATE-G12", "GATE", metroId, m12.getStopId(), system);
-
-        log.info("[NetworkDemoSeeder.run] Seeded 5 routes, many stops/variants, 13 devices");
+        log.info("[NetworkDemoSeeder.run] Seeded 5 routes and stops; devices filled by ensureDeviceOnEveryStop");
         systemLogService.log("NetworkDemoSeeder", "run", "INFO", "Expanded network demo seeded for /gate");
+    }
+
+    /**
+     * Idempotent: one ACTIVE device per stop (metro GATE / bus BUS_VALIDATOR). Safe on re-run.
+     */
+    private void ensureDeviceOnEveryStop(UUID system) {
+        Organization transerco = organizationRepository.findByOrganizationCode("TRANSERCO")
+                .orElseThrow(() -> new IllegalStateException("Missing organization TRANSERCO"));
+        Organization metroOrg = organizationRepository.findByOrganizationCode("METRO")
+                .orElseThrow(() -> new IllegalStateException("Missing organization METRO"));
+        int transercoId = transerco.getOrganizationId();
+        int metroId = metroOrg.getOrganizationId();
+
+        List<Stop> stops = stopRepository.findAll();
+        int created = 0;
+        for (Stop stop : stops) {
+            if (afcDeviceRepository.existsByStopId(stop.getStopId())) {
+                continue;
+            }
+            boolean metro = "METRO_STATION".equals(stop.getStopKind());
+            String serial = (metro ? "METRO-GATE-" : "BUS-VAL-") + stop.getStopCode();
+            if (afcDeviceRepository.existsByDeviceSerial(serial)) {
+                serial = serial + "-" + stop.getStopId();
+            }
+            saveDevice(serial, metro ? "GATE" : "BUS_VALIDATOR", metro ? metroId : transercoId, stop.getStopId(),
+                    system);
+            created++;
+        }
+        log.info("[NetworkDemoSeeder.ensureDeviceOnEveryStop] stops={} createdDevices={}", stops.size(), created);
+        systemLogService.log("NetworkDemoSeeder", "ensureDeviceOnEveryStop", "INFO",
+                "stops=" + stops.size() + " created=" + created);
     }
 
     private void saveDevice(String serial, String type, int orgId, int stopId, UUID system) {

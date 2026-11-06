@@ -9,6 +9,10 @@ export interface CurrentUser {
   email: string
   fullName?: string
   organizationId?: number
+  /** e.g. TRANSERCO, METRO — from tblOrganization. */
+  organizationCode?: string
+  /** e.g. BUS_OPERATOR, METRO_OPERATOR — from tblOrganization. */
+  organizationType?: string
   roles: string[]
   permissions: string[]
   mustChangePassword: boolean
