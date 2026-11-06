@@ -29,11 +29,13 @@ interface RejectRunModalProps {
   onFilesChanged?: () => void
 }
 
+const EMPTY_FILES: StatementEvidence[] = []
+
 export function RejectRunModal({
   visible,
   run,
   approvalStepName,
-  initialFiles = [],
+  initialFiles = EMPTY_FILES,
   onClose,
   onSuccess,
   onFilesChanged,
@@ -48,8 +50,11 @@ export function RejectRunModal({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    setFiles(initialFiles)
-  }, [initialFiles, visible])
+    if (visible) {
+      setFiles(initialFiles || EMPTY_FILES)
+      setComment("")
+    }
+  }, [visible])
 
   const hasFiles = files.length > 0
   const isValid = comment.trim().length > 0 && hasFiles

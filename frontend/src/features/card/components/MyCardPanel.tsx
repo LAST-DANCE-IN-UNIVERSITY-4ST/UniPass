@@ -11,16 +11,39 @@ import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { FareMediumDto, QrCodeDto } from "../../../types/fareMedium"
 
-const QR_REFRESH_MS = 28_000
+const DEFAULT_QR_TTL_SECONDS = 30
 
 function formatVnd(amount: number): string {
   return `${amount.toLocaleString("vi-VN")} ₫`
 }
 
+function ttlSecondsFromQr(qr: QrCodeDto): number {
+  const issued = Date.parse(qr.issuedAt)
+  const expires = Date.parse(qr.expiresAt)
+  if (Number.isNaN(issued) || Number.isNaN(expires) || expires <= issued) {
+    return DEFAULT_QR_TTL_SECONDS
+  }
+  return Math.max(1, Math.round((expires - issued) / 1000))
+}
+
+function remainingSeconds(expiresAt: string): number {
+  const expires = Date.parse(expiresAt)
+  if (Number.isNaN(expires)) {
+    return 0
+  }
+  return Math.max(0, Math.ceil((expires - Date.now()) / 1000))
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
+}
+
 export function MyCardPanel() {
   const { t } = useTranslation()
   const [cards, setCards] = useState<FareMediumDto[]>([])
-  const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
+  const [ownedTransitAccountId, setOwnedTransitAccountId] = useState<string | null>(null)
   const [qr, setQr] = useState<QrCodeDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [activating, setActivating] = useState(false)
@@ -30,28 +53,35 @@ export function MyCardPanel() {
   const [balanceVisible, setBalanceVisible] = useState(false)
   const [balanceError, setBalanceError] = useState<string | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
-  const [secondsToRefresh, setSecondsToRefresh] = useState(QR_REFRESH_MS / 1000)
+  const [ttlSeconds, setTtlSeconds] = useState(DEFAULT_QR_TTL_SECONDS)
+  const [secondsToRefresh, setSecondsToRefresh] = useState(DEFAULT_QR_TTL_SECONDS)
 
   const activeAppQr = useMemo(
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
     [cards],
   )
+  const transitAccountId =
+    ownedTransitAccountId ?? activeAppQr?.transitAccountId ?? cards[0]?.transitAccountId ?? null
   const activeMediumId = activeAppQr?.fareMediumId
 
   // The account resolves through its own "mine" endpoint (same as BuyTicketFlow/WalletPanel), not from the card
   // list: a passenger who already has a wallet/tickets but has never had a card issued must still see "Kích hoạt
   // thẻ ảo", not "Chưa có tài khoản liên thông" (bug found during UNI-72 UI review — `cards[0]?.transitAccountId`
-  // was empty for exactly that passenger, so the activate button never rendered).
+  // was empty for exactly that passenger, so the activate button never rendered). If that call fails, the card
+  // list still loads and the id falls back to the card.
   useEffect(() => {
     let cancelled = false
     const load = async () => {
       setLoading(true)
       setError(null)
       try {
-        const [account, list] = await Promise.all([fetchMyTransitAccount(), listMyFareMedia()])
+        const [list, account] = await Promise.all([
+          listMyFareMedia(),
+          fetchMyTransitAccount().catch(() => null),
+        ])
         if (!cancelled) {
-          setTransitAccountId(account.transitAccountId)
           setCards(list)
+          setOwnedTransitAccountId(account?.transitAccountId ?? null)
         }
       } catch (err) {
         if (!cancelled) {
@@ -72,7 +102,10 @@ export function MyCardPanel() {
   }, [t, cardsVersion])
 
   useEffect(() => {
-    if (!transitAccountId) return
+    if (!transitAccountId) {
+      setBalanceVnd(null)
+      return
+    }
     let cancelled = false
     const loadBalance = async () => {
       setBalanceError(null)
@@ -99,13 +132,17 @@ export function MyCardPanel() {
   useEffect(() => {
     if (!activeMediumId) return
     let cancelled = false
+    const timers = { refresh: 0 }
     const refresh = async () => {
       try {
         const next = await fetchCurrentQr(activeMediumId)
-        if (!cancelled) {
-          setQr(next)
-          setSecondsToRefresh(QR_REFRESH_MS / 1000)
-        }
+        if (cancelled) return
+        setQr(next)
+        const ttl = ttlSecondsFromQr(next)
+        setTtlSeconds(ttl)
+        setSecondsToRefresh(remainingSeconds(next.expiresAt))
+        const msUntilRefresh = Date.parse(next.expiresAt) - Date.now() - 1000
+        timers.refresh = window.setTimeout(() => void refresh(), Math.max(0, msUntilRefresh))
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -117,11 +154,10 @@ export function MyCardPanel() {
       }
     }
     void refresh()
-    const timer = window.setInterval(() => void refresh(), QR_REFRESH_MS)
     const ticker = window.setInterval(() => setSecondsToRefresh((s) => (s > 0 ? s - 1 : 0)), 1000)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      window.clearTimeout(timers.refresh)
       window.clearInterval(ticker)
     }
   }, [activeMediumId, t])
@@ -180,7 +216,8 @@ export function MyCardPanel() {
       <PageHero
         title={t("card.title", { fallback: "Thẻ ảo & mã QR" })}
         subtitle={t("card.subtitle", {
-          fallback: "Mã QR đổi mỗi 30 giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
+          seconds: ttlSeconds,
+          fallback: "Mã QR đổi mỗi {{seconds}} giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
         })}
         icon={IdcardOutlined}
       />
@@ -226,11 +263,14 @@ export function MyCardPanel() {
                   >
                     <ClockCircleOutlined aria-hidden />
                     <span className="font-mono text-lg font-bold tabular-nums">
-                      00:{secondsToRefresh.toString().padStart(2, "0")}
+                      {formatCountdown(secondsToRefresh)}
                     </span>
                   </div>
                   <Typography.Text type="secondary" className="text-center text-xs">
-                    {t("card.qrHint", { fallback: "QR tự làm mới; hết hạn sau 30 giây." })}
+                    {t("card.qrHint", {
+                      seconds: ttlSeconds,
+                      fallback: "QR tự làm mới; hết hạn sau {{seconds}} giây.",
+                    })}
                   </Typography.Text>
                   {copyFeedback ? (
                     <Alert type={copyFeedback.type} showIcon title={copyFeedback.text} className="w-full max-w-xs" />

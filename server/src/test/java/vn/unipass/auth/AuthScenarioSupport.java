@@ -124,7 +124,7 @@ public abstract class AuthScenarioSupport {
         }
         db.update("delete from tblUserSession");
         db.update("delete from tblSystemLog");
-        db.update("delete from tblPassenger");
+        db.execute("truncate tblPassenger, tblTransitAccount cascade");
         db.update("delete from tblUserRole where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");
         db.update("delete from tblMfaFactor where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");
         db.update("delete from tblUserAccount where UserType = 'PASSENGER'");

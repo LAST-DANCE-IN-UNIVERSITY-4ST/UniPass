@@ -1,0 +1,28 @@
+package vn.unipass.service;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
+import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
+
+/**
+ * Passenger self-service entitlement applications. Source: docs/database/03 §4.4–4.6; UNI-102.
+ */
+public interface PassengerEntitlementApplicationService {
+
+    List<EntitlementTypeResponse> listEvidenceRequiredTypes();
+
+    List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId);
+
+    EntitlementApplicationResponse submitApplication(
+            UUID userAccountId,
+            String entitlementCode,
+            String fullName,
+            LocalDate dateOfBirth,
+            String phoneNumber,
+            String issuerName,
+            String issuerReference,
+            MultipartFile evidenceFile);
+}

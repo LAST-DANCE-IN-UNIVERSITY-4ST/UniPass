@@ -12,8 +12,8 @@ import {
 import { SettlementRunTable } from "./SettlementRunTable"
 import { CreateRunModal } from "./CreateRunModal"
 import { getSettlementRuns, getSettlementTasks } from "../../../services/clearingService"
-import { exportToCsv } from "../lib/exportCsv"
-import { formatPeriodMonth, formatDateTime } from "../lib/clearingFormat"
+import { PrintReportButton } from "./PrintReportButton"
+import { buildRunListReportDoc } from "../lib/runReportDocs"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
 import type { SettlementRunSummary, SettlementTaskItem } from "../../../types/clearing"
 import { useAuthStore } from "../../../stores/authStore"
@@ -124,38 +124,6 @@ export function SettlementScreen() {
     })
   }, [runs, selectedTaskFilter, filters])
 
-  const handleExportCsv = () => {
-    const headers = [
-      "Mã kỳ",
-      "Kỳ đối soát",
-      "Phiên bản",
-      "Trạng thái",
-      "Tổng doanh thu (VND)",
-      "Tổng phân bổ (VND)",
-      "Trợ giá (VND)",
-      "Sao kê đã xác nhận",
-      "Tổng sao kê",
-      "Tranh chấp",
-      "Cập nhật gần nhất",
-    ]
-
-    const rows = filteredRuns.map((r) => [
-      r.runNo,
-      formatPeriodMonth(r.periodStart),
-      `V${r.runVersion}`,
-      r.status,
-      r.totalGrossRevenueVnd ?? 0,
-      r.totalNetPayableVnd ?? r.totalGrossRevenueVnd ?? 0,
-      r.totalSubsidyVnd ?? 0,
-      r.confirmedStatementsCount ?? 0,
-      r.totalStatementsCount ?? 0,
-      r.disputedStatementsCount ?? 0,
-      formatDateTime(r.updatedAt),
-    ])
-
-    exportToCsv(`Danh_sach_ky_doi_soat_${new Date().toISOString().slice(0, 10)}`, headers, rows)
-  }
-
   return (
     <div className="w-full space-y-4">
       {/* Top Banner / Header theo form thiết kế Ảnh 1 */}
@@ -213,7 +181,13 @@ export function SettlementScreen() {
         loading={loading}
         canCreate={canCreate}
         onCreateClick={() => setCreateModalOpen(true)}
-        onExportClick={handleExportCsv}
+        printAction={
+          <PrintReportButton
+            label={t("report.printList", { fallback: "In danh sách" })}
+            fileName={`Danh_sach_ky_doi_soat_${new Date().toISOString().slice(0, 10)}`}
+            buildDefinition={(meta, tr) => buildRunListReportDoc({ runs: filteredRuns, meta }, tr)}
+          />
+        }
       />
 
       {/* Modal mở kỳ mới */}

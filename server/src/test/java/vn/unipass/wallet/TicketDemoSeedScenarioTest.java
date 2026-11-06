@@ -80,6 +80,7 @@ class TicketDemoSeedScenarioTest {
         registry.add("unipass.fare-medium.qr-public-key", () -> TestQrKeys.PUBLIC_KEY);
         registry.add("unipass.fare-medium.token-pepper", () -> TestQrKeys.PEPPER);
         registry.add("unipass.fare-medium.qr-key-ref", () -> TestQrKeys.KEY_REF);
+        registry.add("unipass.fare-medium.qr-ttl-seconds", () -> "30");
     }
 
     private static String env(String name) {

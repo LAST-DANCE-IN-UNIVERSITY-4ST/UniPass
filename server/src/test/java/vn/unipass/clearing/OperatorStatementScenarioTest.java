@@ -758,6 +758,46 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
                 .andExpect(jsonPath("$.data.length()").value(0));
     }
 
+    @Test
+    @DisplayName("UNI-78 T26 Transerco accountant gets settlementRunId and progress for their own statement (CALCULATED V1)")
+    void uni78_t26_transercoAccountantProgress() throws Exception {
+        mvc.perform(get(STATEMENTS + "/" + transercoStatementId, transercoCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.statement.settlementRunId").value(runId.toString()))
+                .andExpect(jsonPath("$.data.progress.runStatus").value("CALCULATED"))
+                .andExpect(jsonPath("$.data.progress.runVersion").value(1))
+                .andExpect(jsonPath("$.data.progress.statements.length()").value(1))
+                .andExpect(jsonPath("$.data.progress.statements[0].organizationCode").value("TRANSERCO"))
+                .andExpect(jsonPath("$.data.progress.approvals.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("UNI-78 T27 FMC maker opening the statement sees progress with all operators")
+    void uni78_t27_makerProgress() throws Exception {
+        mvc.perform(get(STATEMENTS + "/" + transercoStatementId, makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.progress.statements.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("UNI-78 T28 recalculated run advances progress to V2 while old statement remains V1 (Q10)")
+    void uni78_t28_recalculatedRunProgress() throws Exception {
+        uploadProof(transercoStatementId, transercoCookie);
+        mvc.perform(post(STATEMENTS + "/" + transercoStatementId + "/dispute",
+                Map.of("comment", "Sai số lượt"), transercoCookie)).andExpect(status().isOk());
+
+        // Recalculate creates V2
+        mvc.perform(post(RUNS + "/" + runId + "/recalculations", null, makerCookie))
+                .andExpect(status().isOk());
+
+        // Opening old V1 statement shows current run progress V2
+        mvc.perform(get(STATEMENTS + "/" + transercoStatementId, transercoCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.statement.runVersion").value(1))
+                .andExpect(jsonPath("$.data.progress.runVersion").value(2))
+                .andExpect(jsonPath("$.data.progress.runStatus").value("CALCULATED"));
+    }
+
     // Uploads one file to the Transerco statement and expects it to be stored.
     private void uploadAccepted(MockMultipartFile file) throws Exception {
         mvc.perform(multipartRequest(STATEMENTS + "/" + transercoStatementId + "/evidence", file, transercoCookie))

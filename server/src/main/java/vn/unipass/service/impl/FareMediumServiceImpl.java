@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.config.FareMediumProperties;
 import vn.unipass.dto.response.wallet.FareMediumLookup;
 import vn.unipass.dto.response.wallet.FareMediumResponse;
 import vn.unipass.dto.response.wallet.QrCodeResponse;
@@ -50,6 +51,7 @@ public class FareMediumServiceImpl implements FareMediumService {
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     FareMediumMapper fareMediumMapper;
+    FareMediumProperties fareMediumProperties;
     Clock clock;
 
     // Attaches a new ACTIVE card; one APP_QR or NFC_CARD per account, CCCD_CHIP not counted. Source: srs-05 UP-WAL-02, UP-WAL-04.
@@ -138,7 +140,7 @@ public class FareMediumServiceImpl implements FareMediumService {
         return activateCard(transitAccountId, newType, cardUid);
     }
 
-    // The QR a virtual card shows now. Source: docs/database/05-account-wallet.md §4.3 (refreshed every 30 seconds); UNI-28 Q8.
+    // The QR a virtual card shows now. Source: docs/database/05-account-wallet.md §4.3; UNI-28 Q8; FARE_MEDIUM_QR_TTL_SECONDS.
     @Override
     @Transactional(readOnly = true)
     public QrCodeResponse issueQr(UUID fareMediumId) {
@@ -157,7 +159,7 @@ public class FareMediumServiceImpl implements FareMediumService {
                 .fareMediumId(fareMediumId)
                 .qrCode(QrCodeFormat.build(fareMediumId, issuedAt, signature))
                 .issuedAt(now)
-                .expiresAt(now.plusSeconds(QrFreshness.VALID_SECONDS))
+                .expiresAt(now.plusSeconds(fareMediumProperties.qrTtlSeconds()))
                 .build();
     }
 
@@ -172,7 +174,8 @@ public class FareMediumServiceImpl implements FareMediumService {
             if (!qrCodeSigner.verify(QrCodeFormat.payload(parts.fareMediumId(), parts.issuedAtEpochSeconds()), parts.signature())) {
                 throw new AppException(ErrorCode.QR_CODE_INVALID);
             }
-            QrFreshness.requireFresh(parts.issuedAtEpochSeconds(), clock.instant().getEpochSecond());
+            QrFreshness.requireFresh(
+                    parts.issuedAtEpochSeconds(), clock.instant().getEpochSecond(), fareMediumProperties.qrTtlSeconds());
         } catch (AppException exception) {
             log.warn("[FareMediumService.findByQr] QR refused: {}", exception.getErrorCode());
             systemLogService.log("FareMediumService", "findByQr", "WARN", "QR refused: " + exception.getErrorCode());

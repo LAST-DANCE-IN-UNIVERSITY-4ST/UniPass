@@ -18,10 +18,6 @@
   ],
   "tags": [
     {
-      "description": "Đo (Measure): the logged-in passenger's own ride history.",
-      "name": "Ride"
-    },
-    {
       "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role.",
       "name": "SettlementTask"
     },
@@ -46,8 +42,16 @@
       "name": "SettlementTask"
     },
     {
+      "description": "Đo (Measure): counter identity verification via ID photo",
+      "name": "Identity"
+    },
+    {
       "description": "Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence",
       "name": "OperatorStatement"
+    },
+    {
+      "description": "Đo (Measure): entitlement application and staff review",
+      "name": "Entitlement"
     },
     {
       "description": "Đo (Measure): seeded routes, stops and AFC devices for the demo",
@@ -82,8 +86,16 @@
       "name": "Passenger"
     },
     {
+      "description": "Đo (Measure): passenger entitlement applications and catalog (UNI-102).",
+      "name": "Entitlement"
+    },
+    {
       "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
       "name": "Tap"
+    },
+    {
+      "description": "Đo (Measure): staff review of passenger identity photos (UNI-103 Q3 a).",
+      "name": "Identity"
     },
     {
       "description": "Thu (Collect): balance and top-up",
@@ -114,6 +126,10 @@
       "name": "Auth"
     },
     {
+      "description": "Đo (Measure): staff review of entitlement applications (UNI-102 Q7–Q8).",
+      "name": "Entitlement"
+    },
+    {
       "description": "Thu (Collect): fare quote from mode and distance",
       "name": "Fare"
     },
@@ -130,8 +146,8 @@
       "name": "Fraud"
     },
     {
-      "description": "Đo (Measure): the logged-in passenger's own ride history",
-      "name": "Ride"
+      "description": "Đo (Measure): passenger counter identity verification via ID photo (UNI-103).",
+      "name": "Identity"
     },
     {
       "description": "Thu (Collect): the logged-in passenger's own transit account.",
@@ -148,6 +164,10 @@
     {
       "description": "Đo (Measure): seeded routes, stops and AFC devices",
       "name": "Network"
+    },
+    {
+      "description": "Đo (Measure): the logged-in passenger's own ride history.",
+      "name": "Ride"
     }
   ],
   "paths": {
@@ -1051,6 +1071,495 @@
         ]
       }
     },
+    "/api/v1/entitlement-types": {
+      "get": {
+        "description": "Returns catalog rows with RequiresEvidence and not AutoDerivedFromDob. Source: docs/database/03 §4.4; UNI-102 Q1 a.",
+        "operationId": "listTypes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListEntitlementTypeResponse"
+                }
+              }
+            },
+            "description": "Catalog list."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List entitlement types that need evidence",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/entitlements": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. Optional approvalStatus filter (PENDING, APPROVED, REJECTED). Source: UNI-102 Q3 b, Q7 c.",
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "description": "Optional ApprovalStatus filter.",
+            "in": "query",
+            "name": "approvalStatus",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Application list."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List entitlement applications for review",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/entitlements/{passengerEntitlementId}": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. Includes evidence metadata. Source: UNI-102 Q3 b.",
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "description": "PassengerEntitlementId.",
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Application detail."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Not found (ENTITLEMENT_APPLICATION_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get one entitlement application",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/entitlements/{passengerEntitlementId}/approve": {
+      "post": {
+        "description": "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.",
+        "operationId": "approve_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Approved application."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Not PENDING (ENTITLEMENT_NOT_PENDING)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Approve a pending entitlement application",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. Source: UNI-102 Q3 b, Q10 a.",
+        "operationId": "download_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Image bytes."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Evidence missing (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download entitlement evidence image",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/entitlements/{passengerEntitlementId}/reject": {
+      "post": {
+        "description": "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.",
+        "operationId": "reject_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectEntitlementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Rejected application."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Not PENDING (ENTITLEMENT_NOT_PENDING)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Reject a pending entitlement application",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
     "/api/v1/fare-media/app-qr": {
       "post": {
         "description": "Attaches an ACTIVE virtual card (APP_QR) to a transit account the caller owns. An account has at most one ACTIVE APP_QR or NFC_CARD (srs-05 UP-WAL-02); block the old card first to change the type (UP-WAL-03).",
@@ -1156,7 +1665,7 @@
     "/api/v1/fare-media/mine": {
       "get": {
         "description": "Returns the cards of the logged-in rider, newest first; an empty list when the rider has no transit account yet. Source: docs/specs/tuan-anh/00-module-thu.md section 6; UNI-28 Q2.",
-        "operationId": "listMine",
+        "operationId": "listMine_1",
         "responses": {
           "200": {
             "content": {
@@ -1469,7 +1978,7 @@
     "/api/v1/fraud-alerts": {
       "get": {
         "description": "Newest first, paged. Requires FRAUD:VIEW.",
-        "operationId": "list",
+        "operationId": "list_1",
         "parameters": [
           {
             "in": "query",
@@ -1547,6 +2056,423 @@
         "summary": "List fraud alerts",
         "tags": [
           "Fraud"
+        ]
+      }
+    },
+    "/api/v1/identities": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW (reuse per UNI-103 Q3 a). Optional reviewStatus filter.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "Optional ReviewStatus filter.",
+            "in": "query",
+            "name": "reviewStatus",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Review list."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List identity reviews",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identities/{passengerIdentityId}": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. Source: UNI-103 Q3 a.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerIdentityId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Review detail."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Not found (IDENTITY_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get one identity review",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identities/{passengerIdentityId}/approve": {
+      "post": {
+        "description": "Sets COUNTER_VERIFIED and VerifiedMethod=COUNTER_MANUAL. Does not invent EKYC_ID. Source: UNI-103 Q9 a.",
+        "operationId": "approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerIdentityId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Approved."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Not PENDING (IDENTITY_NOT_PENDING)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Approve identity verification",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identities/{passengerIdentityId}/photo/download": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService. Source: UNI-103 Q2 b.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerIdentityId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Image bytes."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Photo missing (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download identity photo",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identities/{passengerIdentityId}/reject": {
+      "post": {
+        "description": "RejectReason required. Source: UNI-103 Q6 a.",
+        "operationId": "reject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerIdentityId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectIdentityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Rejected."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Missing reason (IDENTITY_REJECT_REASON_REQUIRED)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                }
+              }
+            },
+            "description": "Not PENDING (IDENTITY_NOT_PENDING)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Reject identity verification",
+        "tags": [
+          "Identity"
         ]
       }
     },
@@ -2158,7 +3084,7 @@
     "/api/v1/passenger-tickets/mine": {
       "get": {
         "description": "Returns the logged-in passenger's own tickets, newest purchasedAt first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /ticket-recommendations/mine and GET /transit-accounts/mine — no extra permission gate. Source: docs/database/06-ticket-sales.md §4.4; UNI-72 Q1.",
-        "operationId": "mine_3",
+        "operationId": "mine_2",
         "parameters": [
           {
             "in": "query",
@@ -2338,6 +3264,406 @@
         "summary": "Cancel my own ticket and refund it",
         "tags": [
           "PassengerTicket"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/entitlements": {
+      "get": {
+        "description": "History of the caller's applications including evidence metadata. Source: UNI-102 Q3 b.",
+        "operationId": "listMine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Application list."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "No passenger profile (USER_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List my entitlement applications",
+        "tags": [
+          "Entitlement"
+        ]
+      },
+      "post": {
+        "description": "Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One JPEG/PNG max 5 MB. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.",
+        "operationId": "submit_2",
+        "parameters": [
+          {
+            "description": "EntitlementCode from the catalog.",
+            "in": "query",
+            "name": "entitlementCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Full name.",
+            "in": "query",
+            "name": "fullName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Date of birth (ISO).",
+            "in": "query",
+            "name": "dateOfBirth",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Contact phone.",
+            "in": "query",
+            "name": "phoneNumber",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "School or issuer name (required for PRIORITY_STUDENT).",
+            "in": "query",
+            "name": "issuerName",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Student id or reference.",
+            "in": "query",
+            "name": "issuerReference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG or PNG proof image."
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "PENDING application created."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Passenger or type missing."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Pending or active APPROVED already exists (ENTITLEMENT_PENDING_EXISTS / ENTITLEMENT_ACTIVE_EXISTS)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Submit an entitlement application with one proof image",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/identity": {
+      "get": {
+        "description": "Returns VerificationLevel and latest ReviewStatus. Source: UNI-103 Q4 a, Q10 a.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerIdentityStatusResponse"
+                }
+              }
+            },
+            "description": "Status payload."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerIdentityStatusResponse"
+                }
+              }
+            },
+            "description": "Passenger missing (USER_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get my identity verification status",
+        "tags": [
+          "Identity"
+        ]
+      },
+      "post": {
+        "description": "IdentityType fixed to CCCD. One JPEG/PNG max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.",
+        "operationId": "submit_1",
+        "parameters": [
+          {
+            "description": "CCCD number, 9 or 12 digits.",
+            "in": "query",
+            "name": "idNumber",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "ID document photo (JPEG/PNG, max 5 MB)."
+                  }
+                },
+                "required": [
+                  "photo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerIdentityStatusResponse"
+                }
+              }
+            },
+            "description": "PENDING identity created."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerIdentityStatusResponse"
+                }
+              }
+            },
+            "description": "Already verified or pending (IDENTITY_ALREADY_VERIFIED / IDENTITY_PENDING_EXISTS)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerIdentityStatusResponse"
+                }
+              }
+            },
+            "description": "Invalid photo (IDENTITY_PHOTO_INVALID)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Submit CCCD photo for counter verification",
+        "tags": [
+          "Identity"
         ]
       }
     },
@@ -5142,6 +6468,21 @@
           }
         }
       },
+      "ApiResponseEntitlementApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EntitlementApplicationResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseFareMediumResponse": {
         "type": "object",
         "properties": {
@@ -5172,6 +6513,21 @@
           }
         }
       },
+      "ApiResponseIdentityReviewResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IdentityReviewResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListAfcDeviceResponse": {
         "type": "object",
         "properties": {
@@ -5190,6 +6546,42 @@
           }
         }
       },
+      "ApiResponseListEntitlementApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitlementApplicationResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListEntitlementTypeResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitlementTypeResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListFareMediumResponse": {
         "type": "object",
         "properties": {
@@ -5201,6 +6593,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareMediumResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListIdentityReviewResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityReviewResponse"
             }
           },
           "message": {
@@ -5382,6 +6792,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/PageResponseSettlementRunSummaryResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponsePassengerIdentityStatusResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PassengerIdentityStatusResponse"
           },
           "message": {
             "type": "string"
@@ -5831,6 +7256,143 @@
           "email"
         ]
       },
+      "EntitlementApplicationResponse": {
+        "type": "object",
+        "description": "Passenger entitlement application with evidence metadata (UNI-102).",
+        "properties": {
+          "approvalStatus": {
+            "type": "string",
+            "example": "PENDING"
+          },
+          "entitlementClass": {
+            "type": "string",
+            "example": "PRIORITY"
+          },
+          "entitlementCode": {
+            "type": "string",
+            "example": "PRIORITY_STUDENT"
+          },
+          "evidenceFiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitlementEvidenceResponse"
+            }
+          },
+          "issuerName": {
+            "type": "string"
+          },
+          "issuerReference": {
+            "type": "string"
+          },
+          "passengerEntitlementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "passengerFullName": {
+            "type": "string",
+            "description": "Passenger display name at review time"
+          },
+          "passengerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rejectReason": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceChannel": {
+            "type": "string",
+            "example": "APP"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "approvalStatus",
+          "entitlementClass",
+          "entitlementCode",
+          "passengerEntitlementId",
+          "passengerId",
+          "sourceChannel",
+          "validFrom"
+        ]
+      },
+      "EntitlementEvidenceResponse": {
+        "type": "object",
+        "description": "Metadata of one uploaded entitlement evidence image (UNI-102 Q3 b, Q10 a).",
+        "properties": {
+          "documentType": {
+            "type": "string",
+            "example": "STUDENT_CARD"
+          },
+          "evidenceId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "sha256": {
+            "type": "string",
+            "example": "ab12…"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "documentType",
+          "evidenceId",
+          "sha256",
+          "uploadedAt"
+        ]
+      },
+      "EntitlementTypeResponse": {
+        "type": "object",
+        "description": "Entitlement catalog row that requires evidence (UNI-102 Q1 a).",
+        "properties": {
+          "entitlementClass": {
+            "type": "string",
+            "example": "PRIORITY"
+          },
+          "entitlementCode": {
+            "type": "string",
+            "example": "PRIORITY_STUDENT"
+          },
+          "entitlementName": {
+            "type": "string",
+            "example": "PRIORITY_STUDENT"
+          },
+          "entitlementTypeId": {
+            "type": "integer",
+            "format": "int32",
+            "example": 1
+          },
+          "requiresEvidence": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "entitlementClass",
+          "entitlementCode",
+          "entitlementName",
+          "entitlementTypeId",
+          "requiresEvidence"
+        ]
+      },
       "ErrorResponse": {
         "type": "object",
         "description": "Body of every failed call. `code` repeats the HTTP status. `message` comes from ErrorCode.",
@@ -6066,6 +7628,87 @@
           "transitAccountId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "IdentityReviewResponse": {
+        "type": "object",
+        "description": "Identity row for staff review (UNI-103).",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt of the identity row."
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "True when a photo key is stored."
+          },
+          "idNumberLast4": {
+            "type": "string",
+            "description": "Last 4 digits of ID number."
+          },
+          "identityType": {
+            "type": "string",
+            "description": "Identity type (demo: CCCD).",
+            "enum": [
+              "CCCD",
+              "CMND",
+              "PASSPORT",
+              "BIRTH_CERT",
+              "OTHER"
+            ]
+          },
+          "passengerFullName": {
+            "type": "string",
+            "description": "Passenger full name."
+          },
+          "passengerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "PassengerId."
+          },
+          "passengerIdentityId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "PassengerIdentityId."
+          },
+          "rejectReason": {
+            "type": "string",
+            "description": "Reject reason when REJECTED."
+          },
+          "reviewStatus": {
+            "type": "string",
+            "description": "Review queue status.",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "verificationLevel": {
+            "type": "string",
+            "description": "Passenger VerificationLevel.",
+            "enum": [
+              "NONE",
+              "EMAIL_OTP",
+              "PHONE_OTP",
+              "EKYC_ID",
+              "COUNTER_VERIFIED"
+            ]
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "VerifiedAt when approved."
+          },
+          "verifiedMethod": {
+            "type": "string",
+            "description": "VerifiedMethod when approved.",
+            "enum": [
+              "EKYC_CHIP_NFC",
+              "COUNTER_MANUAL"
+            ]
           }
         }
       },
@@ -6510,6 +8153,60 @@
           }
         }
       },
+      "PassengerIdentityStatusResponse": {
+        "type": "object",
+        "description": "Passenger identity verification status for Profile (UNI-103).",
+        "properties": {
+          "idNumberLast4": {
+            "type": "string",
+            "description": "Masked last 4 digits of the ID number."
+          },
+          "identityType": {
+            "type": "string",
+            "description": "Identity type of the latest row.",
+            "enum": [
+              "CCCD",
+              "CMND",
+              "PASSPORT",
+              "BIRTH_CERT",
+              "OTHER"
+            ]
+          },
+          "passengerIdentityId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Latest identity row id, if any."
+          },
+          "rejectReason": {
+            "type": "string",
+            "description": "Reject reason when REJECTED."
+          },
+          "reviewStatus": {
+            "type": "string",
+            "description": "Counter-review status of the latest row.",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "verificationLevel": {
+            "type": "string",
+            "description": "Current VerificationLevel on tblPassenger.",
+            "enum": [
+              "NONE",
+              "EMAIL_OTP",
+              "PHONE_OTP",
+              "EKYC_ID",
+              "COUNTER_VERIFIED"
+            ]
+          },
+          "verifiedEnoughForEntitlement": {
+            "type": "boolean",
+            "description": "True when level is EKYC_ID or COUNTER_VERIFIED."
+          }
+        }
+      },
       "PassengerRegisterRequest": {
         "type": "object",
         "properties": {
@@ -6761,6 +8458,36 @@
             "example": "UP1.3f2b8c1e-5d0a-4b7e-8a39-1c2d3e4f5a6b.1793000000.Zm9v"
           }
         }
+      },
+      "RejectEntitlementRequest": {
+        "type": "object",
+        "description": "Reject a pending entitlement application (UNI-102 Q8 b).",
+        "properties": {
+          "rejectReason": {
+            "type": "string",
+            "example": "Ảnh thẻ sinh viên không rõ",
+            "maxLength": 300,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "rejectReason"
+        ]
+      },
+      "RejectIdentityRequest": {
+        "type": "object",
+        "description": "Reject a pending identity review (UNI-103 Q6 a).",
+        "properties": {
+          "rejectReason": {
+            "type": "string",
+            "description": "Mandatory reject reason, max 300 characters.",
+            "maxLength": 300,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "rejectReason"
+        ]
       },
       "RejectSettlementRunRequest": {
         "type": "object",

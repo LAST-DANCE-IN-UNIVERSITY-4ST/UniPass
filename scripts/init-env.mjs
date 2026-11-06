@@ -48,6 +48,7 @@ const KEYS = [
   ["FARE_MEDIUM_QR_PUBLIC_KEY", "ed25519-public", "Matching public key (X.509, Base64); gates verify the QR with it"],
   ["FARE_MEDIUM_TOKEN_PEPPER", 32, "Secret that keys the HMAC of card UIDs and tokens"],
   ["FARE_MEDIUM_QR_KEY_REF", "v1", "Version label of the QR signing key, stored in tblFareMedium.KeyRef"],
+  ["FARE_MEDIUM_QR_TTL_SECONDS", "30", "Seconds a virtual-card QR stays valid (UNI-28 Q8; locked default 30)"],
   // Physical card requests (UNI-32 Q1): local folder for the three uploaded photos, and the pepper for the CCCD hash.
   ["PHYSICAL_CARD_UPLOAD_DIR", "./uploads/physical-card", "Local folder the three uploaded card photos are written to"],
   ["PHYSICAL_CARD_ID_NUMBER_PEPPER", 32, "Secret that keys the HMAC of CCCD numbers on physical card requests"],
@@ -73,11 +74,14 @@ const KEYS = [
   // Clearing auto-confirm (UNI-73, srs-08 UP-CLR-30). Also bound eagerly at startup (ClearingProperties).
   ["STATEMENT_AUTO_CONFIRM_DAYS", "5", "Days an unanswered DRAFT statement waits before it auto-confirms (locked figure, UP-CLR-30)"],
   ["STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL", "1h", "How often the @Scheduled job scans for overdue statements"],
+  // Passenger phone PII (UNI-102 Q5 a): HMAC pepper and AES-256 key. Bound at startup via PhoneHasher / PhoneEncryptor.
+  ["PASSENGER_PHONE_PEPPER", 32, "Secret that keys the HMAC of passenger phone numbers"],
+  ["PASSENGER_PHONE_AES_KEY", "aes-256-base64", "AES-256 key (Base64 of 32 raw bytes) for passenger phone encryption"],
 ];
 // The two Ed25519 keys are generated together, so a half-filled pair is an error, never a silent overwrite.
 const ED25519 = new Set(["ed25519-private", "ed25519-public"]);
 // A spec that must be generated rather than written as literal text.
-const GENERATED_SPECS = new Set(["ed25519-private", "ed25519-public", "strong-password"]);
+const GENERATED_SPECS = new Set(["ed25519-private", "ed25519-public", "strong-password", "aes-256-base64"]);
 
 // 2 upper, 2 lower, 2 digits, 2 special, then padded to 20 characters with random base64url text, shuffled —
 // always passes PasswordValidator (srs-01 UP-IAM-28) however the characters land.
@@ -144,7 +148,15 @@ if (pairSet.length === 0) {
 for (const [key, spec, comment] of KEYS) {
   if (have.get(key)) continue;
   const secret = typeof spec === "number" || GENERATED_SPECS.has(spec);
-  const value = ED25519.has(spec) ? pair[spec] : spec === "strong-password" ? randomStrongPassword() : secret ? randomBytes(spec).toString("hex") : spec;
+  const value = ED25519.has(spec)
+    ? pair[spec]
+    : spec === "strong-password"
+      ? randomStrongPassword()
+      : spec === "aes-256-base64"
+        ? randomBytes(32).toString("base64")
+        : secret
+          ? randomBytes(spec).toString("hex")
+          : spec;
   envText = upsert(envText, key, value, comment);
   (secret ? generated : added).push(key);
 }

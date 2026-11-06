@@ -18,6 +18,9 @@ public class OperatorStatementResponse {
 
     UUID operatorStatementId;
 
+    @Schema(description = "The settlement run this statement belongs to (for the run's progress and version comparison).")
+    UUID settlementRunId;
+
     @Schema(description = "Statement number <RunNo>-<organization code>-V<version>.", example = "CLR-20261001-001-TRANSERCO-V1")
     String statementNo;
 

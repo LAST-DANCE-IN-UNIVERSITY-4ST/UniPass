@@ -272,7 +272,7 @@ export function StatementsTab({
         <Alert
           type="warning"
           showIcon
-          message={`Bạn đang xem dữ liệu sao kê của phiên bản cũ V${selectedVersion}`}
+          title={`Bạn đang xem dữ liệu sao kê của phiên bản cũ V${selectedVersion}`}
           description={`Các bảng kê này đã được thay thế (SUPERSEDED) khi hệ thống tính toán lại kỳ đối soát. Bạn có thể chọn phiên bản V${currentVersion} để xem dữ liệu hiện hành.`}
           className="text-xs"
         />

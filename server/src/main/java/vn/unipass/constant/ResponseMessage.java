@@ -83,7 +83,21 @@ public enum ResponseMessage {
     DECISION_EVIDENCE_UPLOADED_SUCCESS("Tải lên tệp đính kèm quyết định thành công"),
     DECISION_EVIDENCE_DELETED_SUCCESS("Xóa tệp đính kèm quyết định thành công"),
     SETTLEMENT_COMPARISON_SUCCESS("So sánh phiên bản kỳ quyết toán thành công"),
-    SETTLEMENT_TASK_LIST_SUCCESS("Lấy danh sách việc chờ thành công");
+    SETTLEMENT_TASK_LIST_SUCCESS("Lấy danh sách việc chờ thành công"),
+
+    // --- UNI-102: ENTITLEMENT ---
+    ENTITLEMENT_TYPES_SUCCESS("Lấy danh mục đối tượng ưu tiên/miễn phí thành công"),
+    ENTITLEMENT_LIST_SUCCESS("Lấy danh sách hồ sơ miễn giảm thành công"),
+    ENTITLEMENT_DETAIL_SUCCESS("Lấy chi tiết hồ sơ miễn giảm thành công"),
+    ENTITLEMENT_SUBMIT_SUCCESS("Nộp hồ sơ miễn giảm thành công"),
+    ENTITLEMENT_APPROVE_SUCCESS("Duyệt hồ sơ miễn giảm thành công"),
+    ENTITLEMENT_REJECT_SUCCESS("Từ chối hồ sơ miễn giảm thành công"),
+    IDENTITY_STATUS_SUCCESS("Lấy trạng thái xác thực danh tính thành công"),
+    IDENTITY_SUBMIT_SUCCESS("Nộp hồ sơ xác thực danh tính thành công"),
+    IDENTITY_LIST_SUCCESS("Lấy danh sách hồ sơ xác thực thành công"),
+    IDENTITY_DETAIL_SUCCESS("Lấy chi tiết hồ sơ xác thực thành công"),
+    IDENTITY_APPROVE_SUCCESS("Duyệt xác thực danh tính thành công"),
+    IDENTITY_REJECT_SUCCESS("Từ chối xác thực danh tính thành công");
 
     private final String message;
 

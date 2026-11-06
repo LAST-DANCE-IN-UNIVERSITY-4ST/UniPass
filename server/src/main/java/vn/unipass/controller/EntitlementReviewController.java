@@ -1,0 +1,110 @@
+package vn.unipass.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import vn.unipass.constant.ResponseMessage;
+import vn.unipass.dto.request.entitlement.RejectEntitlementRequest;
+import vn.unipass.dto.response.ApiResponse;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
+import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.EntitlementReviewService;
+
+@Tag(name = "Entitlement", description = "Đo (Measure): staff review of entitlement applications (UNI-102 Q7–Q8).")
+@RestController
+@RequestMapping("/entitlements")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class EntitlementReviewController {
+
+    EntitlementReviewService entitlementReviewService;
+    CurrentUserService currentUserService;
+
+    @Operation(summary = "List entitlement applications for review",
+            description = "Needs ENTITLEMENT:REVIEW. Optional approvalStatus filter (PENDING, APPROVED, REJECTED). Source: UNI-102 Q3 b, Q7 c.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Application list.")
+    })
+    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @GetMapping
+    public ApiResponse<List<EntitlementApplicationResponse>> list(
+            @Parameter(description = "Optional ApprovalStatus filter.") @RequestParam(required = false) String approvalStatus) {
+        return ApiResponse.success(ResponseMessage.ENTITLEMENT_LIST_SUCCESS,
+                entitlementReviewService.listApplications(approvalStatus));
+    }
+
+    @Operation(summary = "Get one entitlement application",
+            description = "Needs ENTITLEMENT:REVIEW. Includes evidence metadata. Source: UNI-102 Q3 b.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Application detail."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Not found (ENTITLEMENT_APPLICATION_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @GetMapping("/{passengerEntitlementId}")
+    public ApiResponse<EntitlementApplicationResponse> get(
+            @Parameter(description = "PassengerEntitlementId.") @PathVariable UUID passengerEntitlementId) {
+        return ApiResponse.success(ResponseMessage.ENTITLEMENT_DETAIL_SUCCESS,
+                entitlementReviewService.getApplication(passengerEntitlementId));
+    }
+
+    @Operation(summary = "Download entitlement evidence image",
+            description = "Needs ENTITLEMENT:REVIEW. Source: UNI-102 Q3 b, Q10 a.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Image bytes."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Evidence missing (EVIDENCE_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @GetMapping("/{passengerEntitlementId}/evidence/{evidenceId}/download")
+    public ResponseEntity<Resource> download(
+            @PathVariable UUID passengerEntitlementId, @PathVariable Long evidenceId) {
+        DownloadedEvidence evidence = entitlementReviewService.downloadEvidence(passengerEntitlementId, evidenceId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(evidence.contentType()))
+                .contentLength(evidence.sizeBytes())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + evidence.fileName() + "\"")
+                .body(evidence.resource());
+    }
+
+    @Operation(summary = "Approve a pending entitlement application",
+            description = "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Approved application."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Not found."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (ENTITLEMENT_NOT_PENDING).")
+    })
+    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PostMapping("/{passengerEntitlementId}/approve")
+    public ApiResponse<EntitlementApplicationResponse> approve(@PathVariable UUID passengerEntitlementId) {
+        return ApiResponse.success(ResponseMessage.ENTITLEMENT_APPROVE_SUCCESS,
+                entitlementReviewService.approve(passengerEntitlementId, currentUserService.currentUserId()));
+    }
+
+    @Operation(summary = "Reject a pending entitlement application",
+            description = "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Rejected application."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (ENTITLEMENT_NOT_PENDING).")
+    })
+    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PostMapping("/{passengerEntitlementId}/reject")
+    public ApiResponse<EntitlementApplicationResponse> reject(
+            @PathVariable UUID passengerEntitlementId, @Valid @RequestBody RejectEntitlementRequest request) {
+        return ApiResponse.success(ResponseMessage.ENTITLEMENT_REJECT_SUCCESS,
+                entitlementReviewService.reject(
+                        passengerEntitlementId, currentUserService.currentUserId(), request.getRejectReason()));
+    }
+}

@@ -24,5 +24,8 @@ public class StatementDetailResponse {
 
     @Schema(description = "Detailed settlement lines for this operator statement.")
     List<SettlementLineResponse> lines;
+
+    @Schema(description = "Current progress of the run this statement belongs to, the same for every version of the statement.")
+    StatementProgressResponse progress;
 }
 

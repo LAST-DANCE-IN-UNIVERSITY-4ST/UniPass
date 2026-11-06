@@ -6,7 +6,6 @@ import type { TableColumnsType } from "antd"
 import {
   SearchOutlined,
   ReloadOutlined,
-  DownloadOutlined,
   FilterOutlined,
 } from "@ant-design/icons"
 import type { SettlementLine } from "../../../types/clearing"
@@ -15,7 +14,8 @@ import {
   formatDistanceKm,
   resolveRouteDisplayName,
 } from "../lib/clearingFormat"
-import { exportToCsv } from "../lib/exportCsv"
+import { PrintReportButton } from "./PrintReportButton"
+import { buildBreakdownReportDoc } from "../lib/runReportDocs"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 export interface SettlementBreakdownTreeTableProps {
@@ -419,71 +419,6 @@ export function SettlementBreakdownTreeTable({
     t,
   ])
 
-  // Export CSV Handler
-  const handleExportCsv = () => {
-    const headers = [
-      t("clearing.csvLevel", { fallback: "Cấp" }),
-      t("clearing.colTicketNo", { fallback: "Mã vé" }),
-      t("clearing.colTicket", { fallback: "Tên vé" }),
-      t("clearing.colPassengerName", { fallback: "Chủ sở hữu vé" }),
-      t("clearing.colTicketType", { fallback: "Loại vé" }),
-      t("clearing.csvSettlementMechanism", { fallback: "Cơ chế quyết toán" }),
-      t("clearing.colRouteOperating", { fallback: "Tuyến vận hành" }),
-      t("clearing.colTransitMode", { fallback: "Phương thức" }),
-      t("clearing.colOperator", { fallback: "Đơn vị vận hành" }),
-      t("clearing.colAi", { fallback: "ai (Số lần lên xe)" }),
-      t("clearing.colBi", { fallback: "bi (Cự ly km)" }),
-      t("clearing.colModeUnitPrice", { fallback: "Đơn giá theo mode" }),
-      t("clearing.colAllocatedAmount", { fallback: "Số tiền (VND)" }),
-    ]
-
-    const rows: (string | number)[][] = []
-
-    filteredTreeItems.forEach((p) => {
-      const isSingle = p.ticketTypeCode === "SINGLE_RIDE"
-      const coChe = isSingle
-        ? t("clearing.csvDirectMechanism", { fallback: "100% Cước trực tiếp (Không chia DTi)" })
-        : t("clearing.csvProrataMechanism", { fallback: "Phân bổ theo tỷ trọng DTi" })
-
-      rows.push([
-        t("clearing.csvTicketParent", { fallback: "Vé gốc (Cha)" }),
-        p.ticketCode,
-        p.ticketName || "",
-        p.passengerName ||
-          (isSingle ? t("clearing.guestPassenger", { fallback: "Khách vé lượt" }) : "Hành khách UniPass"),
-        p.ticketType,
-        coChe,
-        p.routeName || "",
-        p.modeName || "",
-        p.orgName || "",
-        p.aiBoardings,
-        p.biDistanceKm,
-        p.unitPriceModeText,
-        p.amountVnd,
-      ])
-
-      p.children?.forEach((c) => {
-        rows.push([
-          t("clearing.csvRouteChild", { fallback: "  └─ Tuyến (Con)" }),
-          `↳ ${p.ticketCode}`,
-          "-",
-          "-",
-          "-",
-          coChe,
-          c.routeName || "",
-          c.modeName || "",
-          c.orgName || "",
-          c.aiBoardings,
-          c.biDistanceKm,
-          c.unitPriceModeText,
-          c.amountVnd,
-        ])
-      })
-    })
-
-    const prefix = isScoped ? `Sao_ke_${scopedOrgCode}` : "Chi_tiet_tinh_toan_DTi"
-    exportToCsv(`${prefix}_${new Date().toISOString().slice(0, 10)}`, headers, rows)
-  }
 
   // Summary calculations
   const totalBoardings = filteredTreeItems.reduce((acc, p) => acc + p.aiBoardings, 0)
@@ -813,13 +748,23 @@ export function SettlementBreakdownTreeTable({
 
           <div className="flex items-center gap-2 flex-wrap">
             {extraActions}
-            <Button
-              icon={<DownloadOutlined />}
-              onClick={handleExportCsv}
-              className="!border-border hover:!border-primary !font-semibold text-xs"
-            >
-              {t("clearing.exportCsv", { fallback: "Xuất CSV" })}
-            </Button>
+            <PrintReportButton
+              fileName={isScoped ? `Sao_ke_${scopedOrgCode}` : "Chi_tiet_tinh_toan_DTi"}
+              buildDefinition={(meta, tr) =>
+                buildBreakdownReportDoc(
+                  {
+                    title: isScoped
+                      ? `${tr("report.operatorStatement", { fallback: "Sao kê của" })} ${scopedOrgName ?? scopedOrgCode}`
+                      : tr("report.breakdownTitle", { fallback: "CHI TIẾT TÍNH TOÁN DOANH THU THEO VÉ VÀ TUYẾN" }),
+                    lines: isScoped
+                      ? lines.filter((line) => (line.organizationCode || "").toUpperCase() === normalizedScopedOrg)
+                      : lines,
+                    meta,
+                  },
+                  tr
+                )
+              }
+            />
           </div>
         </div>
       )}

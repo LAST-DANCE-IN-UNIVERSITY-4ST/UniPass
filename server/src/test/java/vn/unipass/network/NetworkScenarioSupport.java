@@ -69,6 +69,7 @@ public abstract class NetworkScenarioSupport {
         registry.add("unipass.fare-medium.qr-public-key", () -> TestQrKeys.PUBLIC_KEY);
         registry.add("unipass.fare-medium.token-pepper", () -> TestQrKeys.PEPPER);
         registry.add("unipass.fare-medium.qr-key-ref", () -> TestQrKeys.KEY_REF);
+        registry.add("unipass.fare-medium.qr-ttl-seconds", () -> "30");
         registry.add("unipass.ai-recommendation.service-url",
                 () -> envOr("AI_RECOMMENDATION_SERVICE_URL", "http://127.0.0.1:8000"));
         registry.add("unipass.ai-recommendation.timeout-ms", () -> envOr("AI_RECOMMENDATION_TIMEOUT_MS", "5000"));

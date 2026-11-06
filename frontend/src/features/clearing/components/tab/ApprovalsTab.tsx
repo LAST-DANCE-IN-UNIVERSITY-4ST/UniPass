@@ -202,11 +202,11 @@ export function ApprovalsTab({ approvals = [] }: ApprovalsTabProps) {
           </Button>,
         ]}
         width={650}
-        destroyOnClose
+        destroyOnHidden
       >
         {detailApproval && (
           <div className="space-y-4 py-2">
-            <Descriptions bordered size="small" column={1} labelStyle={{ width: 170, fontWeight: 600 }}>
+            <Descriptions bordered size="small" column={1} styles={{ label: { width: 170, fontWeight: 600 } }}>
               <Descriptions.Item label="Cấp thẩm định">
                 <span className="font-semibold text-text">
                   {isModalL1

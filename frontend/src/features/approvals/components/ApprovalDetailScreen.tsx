@@ -9,7 +9,6 @@ import {
   ReloadOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  DownloadOutlined,
   SafetyCertificateOutlined,
   AppstoreOutlined,
   FileTextOutlined,
@@ -28,7 +27,6 @@ import {
   formatPeriodMonth,
   resolveRouteDisplayName,
 } from "../../clearing/lib/clearingFormat"
-import { exportToCsv } from "../../clearing/lib/exportCsv"
 import type { SettlementRunDetail } from "../../../types/clearing"
 import { RunStatusTag } from "../../clearing/components/RunStatusTag"
 import { RunKpiCards } from "../../clearing/components/RunKpiCards"
@@ -40,6 +38,8 @@ import { DisputesTab } from "../../clearing/components/tab/DisputesTab"
 import { ApprovalsTab } from "../../clearing/components/tab/ApprovalsTab"
 import { VersionsTab } from "../../clearing/components/tab/VersionsTab"
 import { ApproveRunModal } from "./ApproveRunModal"
+import { PrintReportButton } from "../../clearing/components/PrintReportButton"
+import { buildRunReportDoc } from "../../clearing/lib/runReportDocs"
 import { RejectRunModal } from "./RejectRunModal"
 import { DecisionEvidenceUpload } from "./DecisionEvidenceUpload"
 import { useAuthStore } from "../../../stores/authStore"
@@ -241,21 +241,6 @@ export function ApprovalDetailScreen() {
   const disputedCount = run.disputedStatementsCount ?? statements.filter((s) => s.status === "DISPUTED").length
   const autoConfirmedCount = statements.filter((s) => s.status === "AUTO_CONFIRMED" || s.autoConfirmed).length
 
-  const handleExportCsv = () => {
-    const headers = ["Mục", "Giá trị"]
-    const rows = [
-      ["Mã kỳ", run.runNo],
-      ["Kỳ đối soát", formatPeriodMonth(run.periodStart)],
-      ["Phiên bản", `V${run.runVersion}`],
-      ["Trạng thái", run.status],
-      ["Mã băm dữ liệu (SHA-256)", run.inputDataHash ?? ""],
-      ["Tổng doanh thu gốc", run.totalGrossRevenueVnd ?? 0],
-      ["Tổng phân bổ", run.totalNetPayableVnd ?? run.totalGrossRevenueVnd ?? 0],
-      ["Trợ giá", run.totalSubsidyVnd ?? 0],
-    ]
-    exportToCsv(`Ho_so_tham_dinh_${run.runNo}_V${run.runVersion}`, headers, rows)
-  }
-
   const tabItems = [
     {
       key: "overview",
@@ -361,13 +346,11 @@ export function ApprovalDetailScreen() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={handleExportCsv}
-            className="!border-border hover:!border-primary !font-semibold text-xs"
-          >
-            {t("clearing.exportDossier", { fallback: "Xuất hồ sơ" })}
-          </Button>
+          <PrintReportButton
+            label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
+            fileName={`Bao_cao_ky_${run.runNo}_V${run.runVersion}`}
+            buildDefinition={(meta, tr) => buildRunReportDoc({ run, meta }, tr)}
+          />
 
           {approvalDecisionInfo.canDecide && (
             <>

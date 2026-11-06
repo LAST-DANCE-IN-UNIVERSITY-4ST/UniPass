@@ -6,6 +6,376 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
+## Entitlement
+
+Đo (Measure): passenger entitlement applications and catalog (UNI-102).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/entitlement-types` | List entitlement types that need evidence |
+| GET | `/api/v1/entitlements` | List entitlement applications for review |
+| GET | `/api/v1/entitlements/{passengerEntitlementId}` | Get one entitlement application |
+| POST | `/api/v1/entitlements/{passengerEntitlementId}/approve` | Approve a pending entitlement application |
+| GET | `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download entitlement evidence image |
+| POST | `/api/v1/entitlements/{passengerEntitlementId}/reject` | Reject a pending entitlement application |
+| GET | `/api/v1/passengers/me/entitlements` | List my entitlement applications |
+| POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with one proof image |
+
+### GET `/api/v1/entitlement-types`
+
+**List entitlement types that need evidence**
+
+Returns catalog rows with RequiresEvidence and not AutoDerivedFromDob. Source: docs/database/03 §4.4; UNI-102 Q1 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Catalog list. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementTypeResponse[] |  |  |
+| `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data[].entitlementName` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data[].entitlementTypeId` | integer int32 | yes | example `1` |
+| `data[].requiresEvidence` | boolean | yes | example `true` |
+| `message` | string |  |  |
+
+### GET `/api/v1/entitlements`
+
+**List entitlement applications for review**
+
+Needs ENTITLEMENT:REVIEW. Optional approvalStatus filter (PENDING, APPROVED, REJECTED). Source: UNI-102 Q3 b, Q7 c.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `approvalStatus (query)` | string |  | Optional ApprovalStatus filter |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Application list. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse[] |  |  |
+| `data[].approvalStatus` | string | yes | example `"PENDING"` |
+| `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data[].evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data[].evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data[].evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data[].issuerName` | string |  |  |
+| `data[].issuerReference` | string |  |  |
+| `data[].passengerEntitlementId` | string uuid | yes |  |
+| `data[].passengerFullName` | string |  | Passenger display name at review time |
+| `data[].passengerId` | string uuid | yes |  |
+| `data[].rejectReason` | string |  |  |
+| `data[].reviewedAt` | string date-time |  |  |
+| `data[].reviewedBy` | string uuid |  |  |
+| `data[].sourceChannel` | string | yes | example `"APP"` |
+| `data[].validFrom` | string date | yes |  |
+| `data[].validTo` | string date |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/entitlements/{passengerEntitlementId}`
+
+**Get one entitlement application**
+
+Needs ENTITLEMENT:REVIEW. Includes evidence metadata. Source: UNI-102 Q3 b.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes | PassengerEntitlementId |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Application detail. |
+| 404 | Not found (ENTITLEMENT_APPLICATION_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
+| `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.passengerEntitlementId` | string uuid | yes |  |
+| `data.passengerFullName` | string |  | Passenger display name at review time |
+| `data.passengerId` | string uuid | yes |  |
+| `data.rejectReason` | string |  |  |
+| `data.reviewedAt` | string date-time |  |  |
+| `data.reviewedBy` | string uuid |  |  |
+| `data.sourceChannel` | string | yes | example `"APP"` |
+| `data.validFrom` | string date | yes |  |
+| `data.validTo` | string date |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/entitlements/{passengerEntitlementId}/approve`
+
+**Approve a pending entitlement application**
+
+Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Approved application. |
+| 404 | Not found. |
+| 409 | Not PENDING (ENTITLEMENT_NOT_PENDING). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
+| `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.passengerEntitlementId` | string uuid | yes |  |
+| `data.passengerFullName` | string |  | Passenger display name at review time |
+| `data.passengerId` | string uuid | yes |  |
+| `data.rejectReason` | string |  |  |
+| `data.reviewedAt` | string date-time |  |  |
+| `data.reviewedBy` | string uuid |  |  |
+| `data.sourceChannel` | string | yes | example `"APP"` |
+| `data.validFrom` | string date | yes |  |
+| `data.validTo` | string date |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download`
+
+**Download entitlement evidence image**
+
+Needs ENTITLEMENT:REVIEW. Source: UNI-102 Q3 b, Q10 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Image bytes. |
+| 404 | Evidence missing (EVIDENCE_NOT_FOUND). |
+
+**Response data (200)**
+
+None.
+
+### POST `/api/v1/entitlements/{passengerEntitlementId}/reject`
+
+**Reject a pending entitlement application**
+
+Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `rejectReason` | string | yes | length >= 0. length <= 300. example `"Ảnh thẻ sinh viên không rõ"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Rejected application. |
+| 400 | Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED). |
+| 409 | Not PENDING (ENTITLEMENT_NOT_PENDING). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
+| `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.passengerEntitlementId` | string uuid | yes |  |
+| `data.passengerFullName` | string |  | Passenger display name at review time |
+| `data.passengerId` | string uuid | yes |  |
+| `data.rejectReason` | string |  |  |
+| `data.reviewedAt` | string date-time |  |  |
+| `data.reviewedBy` | string uuid |  |  |
+| `data.sourceChannel` | string | yes | example `"APP"` |
+| `data.validFrom` | string date | yes |  |
+| `data.validTo` | string date |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/entitlements`
+
+**List my entitlement applications**
+
+History of the caller's applications including evidence metadata. Source: UNI-102 Q3 b.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Application list. |
+| 404 | No passenger profile (USER_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse[] |  |  |
+| `data[].approvalStatus` | string | yes | example `"PENDING"` |
+| `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data[].evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data[].evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data[].evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data[].issuerName` | string |  |  |
+| `data[].issuerReference` | string |  |  |
+| `data[].passengerEntitlementId` | string uuid | yes |  |
+| `data[].passengerFullName` | string |  | Passenger display name at review time |
+| `data[].passengerId` | string uuid | yes |  |
+| `data[].rejectReason` | string |  |  |
+| `data[].reviewedAt` | string date-time |  |  |
+| `data[].reviewedBy` | string uuid |  |  |
+| `data[].sourceChannel` | string | yes | example `"APP"` |
+| `data[].validFrom` | string date | yes |  |
+| `data[].validTo` | string date |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/entitlements`
+
+**Submit an entitlement application with one proof image**
+
+Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One JPEG/PNG max 5 MB. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `entitlementCode (query)` | string | yes | EntitlementCode from the catalog |
+| `fullName (query)` | string | yes | Full name |
+| `dateOfBirth (query)` | string date | yes | Date of birth (ISO) |
+| `phoneNumber (query)` | string | yes | Contact phone |
+| `issuerName (query)` | string |  | School or issuer name (required for PRIORITY_STUDENT) |
+| `issuerReference (query)` | string |  | Student id or reference |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `file` | string binary | yes | JPEG or PNG proof image |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 201 | PENDING application created. |
+| 404 | Passenger or type missing. |
+| 409 | Pending or active APPROVED already exists (ENTITLEMENT_PENDING_EXISTS / ENTITLEMENT_ACTIVE_EXISTS). |
+| 422 | Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY). |
+
+**Response data (201)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
+| `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.passengerEntitlementId` | string uuid | yes |  |
+| `data.passengerFullName` | string |  | Passenger display name at review time |
+| `data.passengerId` | string uuid | yes |  |
+| `data.rejectReason` | string |  |  |
+| `data.reviewedAt` | string date-time |  |  |
+| `data.reviewedBy` | string uuid |  |  |
+| `data.sourceChannel` | string | yes | example `"APP"` |
+| `data.validFrom` | string date | yes |  |
+| `data.validTo` | string date |  |  |
+| `message` | string |  |  |
+
 ## Fraud
 
 Đo (Measure): fraud alerts from tap rules
@@ -57,6 +427,288 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
 | `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+## Identity
+
+Đo (Measure): staff review of passenger identity photos (UNI-103 Q3 a).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/identities` | List identity reviews |
+| GET | `/api/v1/identities/{passengerIdentityId}` | Get one identity review |
+| POST | `/api/v1/identities/{passengerIdentityId}/approve` | Approve identity verification |
+| GET | `/api/v1/identities/{passengerIdentityId}/photo/download` | Download identity photo |
+| POST | `/api/v1/identities/{passengerIdentityId}/reject` | Reject identity verification |
+| GET | `/api/v1/passengers/me/identity` | Get my identity verification status |
+| POST | `/api/v1/passengers/me/identity` | Submit CCCD photo for counter verification |
+
+### GET `/api/v1/identities`
+
+**List identity reviews**
+
+Needs ENTITLEMENT:REVIEW (reuse per UNI-103 Q3 a). Optional reviewStatus filter.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reviewStatus (query)` | string |  | Optional ReviewStatus filter |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Review list. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | IdentityReviewResponse[] |  |  |
+| `data[].createdAt` | string date-time |  | CreatedAt of the identity row |
+| `data[].hasPhoto` | boolean |  | True when a photo key is stored |
+| `data[].idNumberLast4` | string |  | Last 4 digits of ID number |
+| `data[].identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
+| `data[].passengerFullName` | string |  | Passenger full name |
+| `data[].passengerId` | string uuid |  | PassengerId |
+| `data[].passengerIdentityId` | integer int64 |  | PassengerIdentityId |
+| `data[].rejectReason` | string |  | Reject reason when REJECTED |
+| `data[].reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
+| `data[].verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
+| `data[].verifiedAt` | string date-time |  | VerifiedAt when approved |
+| `data[].verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
+| `message` | string |  |  |
+
+### GET `/api/v1/identities/{passengerIdentityId}`
+
+**Get one identity review**
+
+Needs ENTITLEMENT:REVIEW. Source: UNI-103 Q3 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerIdentityId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Review detail. |
+| 404 | Not found (IDENTITY_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
+| `data.createdAt` | string date-time |  | CreatedAt of the identity row |
+| `data.hasPhoto` | boolean |  | True when a photo key is stored |
+| `data.idNumberLast4` | string |  | Last 4 digits of ID number |
+| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
+| `data.passengerFullName` | string |  | Passenger full name |
+| `data.passengerId` | string uuid |  | PassengerId |
+| `data.passengerIdentityId` | integer int64 |  | PassengerIdentityId |
+| `data.rejectReason` | string |  | Reject reason when REJECTED |
+| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
+| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
+| `data.verifiedAt` | string date-time |  | VerifiedAt when approved |
+| `data.verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
+| `message` | string |  |  |
+
+### POST `/api/v1/identities/{passengerIdentityId}/approve`
+
+**Approve identity verification**
+
+Sets COUNTER_VERIFIED and VerifiedMethod=COUNTER_MANUAL. Does not invent EKYC_ID. Source: UNI-103 Q9 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerIdentityId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Approved. |
+| 409 | Not PENDING (IDENTITY_NOT_PENDING). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
+| `data.createdAt` | string date-time |  | CreatedAt of the identity row |
+| `data.hasPhoto` | boolean |  | True when a photo key is stored |
+| `data.idNumberLast4` | string |  | Last 4 digits of ID number |
+| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
+| `data.passengerFullName` | string |  | Passenger full name |
+| `data.passengerId` | string uuid |  | PassengerId |
+| `data.passengerIdentityId` | integer int64 |  | PassengerIdentityId |
+| `data.rejectReason` | string |  | Reject reason when REJECTED |
+| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
+| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
+| `data.verifiedAt` | string date-time |  | VerifiedAt when approved |
+| `data.verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
+| `message` | string |  |  |
+
+### GET `/api/v1/identities/{passengerIdentityId}/photo/download`
+
+**Download identity photo**
+
+Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService. Source: UNI-103 Q2 b.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerIdentityId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Image bytes. |
+| 404 | Photo missing (EVIDENCE_NOT_FOUND). |
+
+**Response data (200)**
+
+None.
+
+### POST `/api/v1/identities/{passengerIdentityId}/reject`
+
+**Reject identity verification**
+
+RejectReason required. Source: UNI-103 Q6 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerIdentityId (path)` | integer int64 | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `rejectReason` | string | yes | Mandatory reject reason, max 300 characters. length >= 0. length <= 300 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Rejected. |
+| 400 | Missing reason (IDENTITY_REJECT_REASON_REQUIRED). |
+| 409 | Not PENDING (IDENTITY_NOT_PENDING). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
+| `data.createdAt` | string date-time |  | CreatedAt of the identity row |
+| `data.hasPhoto` | boolean |  | True when a photo key is stored |
+| `data.idNumberLast4` | string |  | Last 4 digits of ID number |
+| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
+| `data.passengerFullName` | string |  | Passenger full name |
+| `data.passengerId` | string uuid |  | PassengerId |
+| `data.passengerIdentityId` | integer int64 |  | PassengerIdentityId |
+| `data.rejectReason` | string |  | Reject reason when REJECTED |
+| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
+| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
+| `data.verifiedAt` | string date-time |  | VerifiedAt when approved |
+| `data.verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/identity`
+
+**Get my identity verification status**
+
+Returns VerificationLevel and latest ReviewStatus. Source: UNI-103 Q4 a, Q10 a.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Status payload. |
+| 404 | Passenger missing (USER_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PassengerIdentityStatusResponse |  | Passenger identity verification status for Profile (UNI-103) |
+| `data.idNumberLast4` | string |  | Masked last 4 digits of the ID number |
+| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type of the latest row |
+| `data.passengerIdentityId` | integer int64 |  | Latest identity row id, if any |
+| `data.rejectReason` | string |  | Reject reason when REJECTED |
+| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Counter-review status of the latest row |
+| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Current VerificationLevel on tblPassenger |
+| `data.verifiedEnoughForEntitlement` | boolean |  | True when level is EKYC_ID or COUNTER_VERIFIED |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/identity`
+
+**Submit CCCD photo for counter verification**
+
+IdentityType fixed to CCCD. One JPEG/PNG max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `idNumber (query)` | string | yes | CCCD number, 9 or 12 digits |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `photo` | string binary | yes | ID document photo (JPEG/PNG, max 5 MB) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | PENDING identity created. |
+| 409 | Already verified or pending (IDENTITY_ALREADY_VERIFIED / IDENTITY_PENDING_EXISTS). |
+| 422 | Invalid photo (IDENTITY_PHOTO_INVALID). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PassengerIdentityStatusResponse |  | Passenger identity verification status for Profile (UNI-103) |
+| `data.idNumberLast4` | string |  | Masked last 4 digits of the ID number |
+| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type of the latest row |
+| `data.passengerIdentityId` | integer int64 |  | Latest identity row id, if any |
+| `data.rejectReason` | string |  | Reject reason when REJECTED |
+| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Counter-review status of the latest row |
+| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Current VerificationLevel on tblPassenger |
+| `data.verifiedEnoughForEntitlement` | boolean |  | True when level is EKYC_ID or COUNTER_VERIFIED |
 | `message` | string |  |  |
 
 ## Network

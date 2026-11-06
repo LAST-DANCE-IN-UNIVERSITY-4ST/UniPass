@@ -10,7 +10,6 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   FileTextOutlined,
-  DownloadOutlined,
   DollarCircleOutlined,
   CompassOutlined,
   UsergroupAddOutlined,
@@ -20,12 +19,16 @@ import {
 import { getOperatorStatement, getSettlementRun } from "../../../services/clearingService"
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import { formatMoneyVnd, formatDistanceKm, formatDateTime } from "../../clearing/lib/clearingFormat"
-import { exportToCsv } from "../../clearing/lib/exportCsv"
 import type { StatementDetailResponse, SettlementLine } from "../../../types/clearing"
+import { RunProgressSteps } from "../../clearing/components/RunProgressSteps"
+import { progressToRun } from "../lib/statementProgress"
 import { StatementStatusTag } from "./StatementStatusTag"
 import { StatementCountdown } from "./StatementCountdown"
 import { StatementRouteBreakdownTable } from "./StatementRouteBreakdownTable"
 import { StatementEvidenceSection } from "./StatementEvidenceSection"
+import { PrintReportButton } from "../../clearing/components/PrintReportButton"
+import { buildStatementReportDoc } from "../../clearing/lib/reportDocs"
+import { StatementVersionComparison } from "./StatementVersionComparison"
 import { ConfirmStatementModal } from "./ConfirmStatementModal"
 import { DisputeStatementModal } from "./DisputeStatementModal"
 import { VersionComparisonModal } from "../../clearing/components/VersionComparisonModal"
@@ -94,7 +97,8 @@ export function StatementDetailScreen() {
           if (res?.statement?.settlementRunId) {
             getSettlementRun(res.statement.settlementRunId)
               .then((run) => {
-                if (!cancelled && run?.lines && run.lines.length > 0) {
+                if (cancelled) return
+                if (run?.lines && run.lines.length > 0) {
                   setStatementLines(run.lines)
                 }
               })
@@ -148,38 +152,11 @@ export function StatementDetailScreen() {
 
   const { statement, routeItems = [], evidenceFiles = [] } = data
   const isDraft = statement.status === "DRAFT"
+  const versionRun = progressToRun(statement, data.progress)
 
   const totalBoardings = routeItems.reduce((acc, r) => acc + (r.boardingsCount ?? 0), 0)
   const totalDistance = routeItems.reduce((acc, r) => acc + (r.totalDistanceKm ?? 0), 0)
   const totalNet = statement.netPayableVnd ?? statement.grossRevenueVnd
-
-  const handleExportCsv = () => {
-    const headers = [
-      "Số sao kê",
-      "Đơn vị",
-      "Phiên bản",
-      "Trạng thái",
-      "Doanh thu gốc (VND)",
-      "Trợ giá (VND)",
-      "Thực nhận (VND)",
-      "Tổng lượt khách",
-      "Tổng cự ly (km)",
-    ]
-    const rows = [
-      [
-        statement.statementNo,
-        statement.organizationName || statement.organizationCode,
-        `V${statement.runVersion}`,
-        statement.status,
-        statement.grossRevenueVnd,
-        statement.subsidyVnd ?? 0,
-        totalNet,
-        totalBoardings,
-        Math.round(totalDistance * 10) / 10,
-      ],
-    ]
-    exportToCsv(`Sao_ke_${statement.statementNo}`, headers, rows)
-  }
 
   return (
     <div className="w-full space-y-4">
@@ -230,13 +207,21 @@ export function StatementDetailScreen() {
             </Button>
           )}
 
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={handleExportCsv}
-            className="!border-border hover:!border-primary !font-semibold text-xs"
-          >
-            {t("clearing.exportStatement", { fallback: "Xuất bảng kê" })}
-          </Button>
+          <PrintReportButton
+            fileName={`Bao_cao_${statement.statementNo}`}
+            buildDefinition={(meta, tr) =>
+              buildStatementReportDoc(
+                {
+                  statement,
+                  routeItems,
+                  lines: data?.lines && data.lines.length > 0 ? data.lines : statementLines,
+                  progress: data.progress,
+                  meta,
+                },
+                tr
+              )
+            }
+          />
 
           {isDraft && canConfirm && (
             <>
@@ -283,6 +268,9 @@ export function StatementDetailScreen() {
           </div>
         </div>
       )}
+
+      {/* Current progress of the run, the same for every version of the statement (UNI-78 Q10) */}
+      {versionRun && <RunProgressSteps run={versionRun} approvals={versionRun.approvals} />}
 
       {/* 4 KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -351,6 +339,15 @@ export function StatementDetailScreen() {
         lines={data?.lines && data.lines.length > 0 ? data.lines : statementLines}
         runId={statement.settlementRunId}
       />
+
+      {/* Comparison with the previous version of this statement (UNI-78 Q13) */}
+      {statement.settlementRunId && statement.runVersion >= 2 && (
+        <StatementVersionComparison
+          runId={statement.settlementRunId}
+          version={statement.runVersion}
+          orgCode={statement.organizationCode}
+        />
+      )}
 
       {/* Evidence Files Section */}
       <StatementEvidenceSection
