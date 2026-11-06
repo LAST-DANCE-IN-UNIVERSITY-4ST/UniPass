@@ -64,6 +64,25 @@ public class SettlementRunController {
                 .build();
     }
 
+    @Operation(summary = "Run the DTi allocation job for a settlement period",
+            description = "Needs the SETTLEMENT:RUN permission. Calls module Thu's allocateDueWindows for every monthly window "
+                    + "whose WindowEnd is on or before this run's PeriodEnd and has no allocation yet, writing tblPassAllocation "
+                    + "and tblPassAllocationLine. The run stays DRAFT. Call POST .../calculations afterwards to take those "
+                    + "windows into the run. Source: docs/database/08-revenue-clearing.md §6 step 3; UNI-32 Q3(1).")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+                    description = "The run, still DRAFT; due windows of the period are now allocated."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+                    description = "No such run (SETTLEMENT_RUN_NOT_FOUND).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:RUN')")
+    @PostMapping("/{settlementRunId}/allocation-jobs")
+    public ApiResponse<SettlementRunDetailResponse> runAllocationJob(
+            @Parameter(description = "Run whose PeriodEnd is the job's asOf date.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_ALLOCATION_JOB_SUCCESS,
+                settlementRunService.runAllocationJob(settlementRunId));
+    }
+
     @Operation(summary = "Calculate a settlement run",
             description = "Needs the SETTLEMENT:RUN permission, and only the maker of the run may call it. Takes a DRAFT run to CALCULATED "
                     + "in one transaction: one PASS_PRORATA line per time-pass route share whose window ends in the period, one "

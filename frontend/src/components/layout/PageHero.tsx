@@ -1,12 +1,8 @@
 "use client"
 
 import { type ComponentType, type ReactNode } from "react"
-import Link from "next/link"
-import { Breadcrumb } from "antd"
-import { HomeOutlined, AppstoreOutlined } from "@ant-design/icons"
-import { useTranslation } from "../../lib/i18n/i18nContext"
-import { useAuthStore } from "../../stores/authStore"
-import { destinationFor } from "../../features/auth/lib/destination"
+import { AppstoreOutlined } from "@ant-design/icons"
+import { PageBreadcrumb } from "./PageBreadcrumb"
 
 export interface PageHeroProps {
   title: string
@@ -22,29 +18,11 @@ export interface PageHeroProps {
  * palette classes — the band color is `--color-primary` from `tokens.css`, not a new color.
  */
 export function PageHero({ title, subtitle, icon: IconComponent, actions }: PageHeroProps) {
-  const { t } = useTranslation()
-  const user = useAuthStore((s) => s.user)
-  const homeHref = user ? destinationFor(user) : "/"
   const DisplayIcon = IconComponent ?? AppstoreOutlined
 
   return (
     <div className="flex w-full flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <Breadcrumb
-          items={[
-            {
-              title: (
-                <Link href={homeHref} className="flex items-center gap-1.5 text-text-muted hover:text-primary">
-                  <HomeOutlined aria-hidden />
-                  <span>{t("layout.breadcrumbHome", { fallback: "Trang chủ" })}</span>
-                </Link>
-              ),
-            },
-            { title: <span className="font-medium text-text">{title}</span> },
-          ]}
-        />
-        {actions}
-      </div>
+      <PageBreadcrumb title={title} actions={actions} />
 
       <div
         className="flex items-center gap-3 rounded-lg border px-4 py-3.5 sm:px-5"

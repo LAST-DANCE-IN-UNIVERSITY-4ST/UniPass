@@ -40,3 +40,9 @@ export interface TransitAccount {
   accountType: TransitAccountType
   status: TransitAccountStatus
 }
+
+/** `WalletPinStatusResponse.java` (UNI-75 Q8, Q9). */
+export interface WalletPinStatusDto {
+  pinSet: boolean
+  lockedUntil: string | null
+}

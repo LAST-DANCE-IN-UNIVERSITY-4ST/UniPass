@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -38,6 +39,15 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(FareScenarioSupport.TestBeans.class)
+// Every CommandLineRunner seed flag pinned false: a developer's own .env may default them to true for `unipass
+// start` (UNI-75), and @TestPropertySource always wins over an inherited OS environment variable (UNI-75 regression).
+@TestPropertySource(properties = {
+        "unipass.seed.wallet-demo.enabled=false",
+        "unipass.seed.ticket-demo.enabled=false",
+        "unipass.seed.network-demo.enabled=false",
+        "unipass.seed.clearing-demo.enabled=false",
+        "unipass.seed.entitlement-catalog.enabled=false"
+})
 abstract class FareScenarioSupport {
 
     protected static final String DATABASE = "unipass_fare_test";

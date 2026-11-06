@@ -69,6 +69,16 @@ public enum ErrorCode {
     DELIVERY_ADDRESS_REQUIRED(HttpStatus.BAD_REQUEST, "Giao tận nơi phải có địa chỉ"),
     INVALID_PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "Ảnh phải là JPEG hoặc PNG"),
 
+    // --- UNI-75: HỦY VÉ & PIN VÍ ---
+    PASSENGER_TICKET_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy vé"),
+    TICKET_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Vé không ở trạng thái được phép hủy"),
+    TICKET_ALLOCATION_LOCKED(HttpStatus.CONFLICT, "Vé đã vào vòng phân bổ doanh thu, không thể hủy"),
+    WALLET_PIN_NOT_SET(HttpStatus.CONFLICT, "Chưa thiết lập mã PIN cho ví, vui lòng thiết lập trước khi nạp tiền"),
+    WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
+    WALLET_PIN_LOCKED(HttpStatus.CONFLICT, "Mã PIN đã bị khóa tạm thời do nhập sai nhiều lần, vui lòng thử lại sau"),
+    CURRENT_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN hiện tại không đúng"),
+    PIN_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "Mã PIN phải gồm đúng 6 chữ số"),
+
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),

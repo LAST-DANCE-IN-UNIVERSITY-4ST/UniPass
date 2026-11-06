@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined, IdcardOutlined } from "@ant-design/icons"
-import { Alert, Button, Card, QRCode, Spin, Typography, message } from "antd"
+import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined, IdcardOutlined } from "@ant-design/icons"
+import { Alert, Button, Card, QRCode, Spin, Typography } from "antd"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -11,10 +11,33 @@ import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { FareMediumDto, QrCodeDto } from "../../../types/fareMedium"
 
-const QR_REFRESH_MS = 28_000
+const DEFAULT_QR_TTL_SECONDS = 30
 
 function formatVnd(amount: number): string {
   return `${amount.toLocaleString("vi-VN")} ₫`
+}
+
+function ttlSecondsFromQr(qr: QrCodeDto): number {
+  const issued = Date.parse(qr.issuedAt)
+  const expires = Date.parse(qr.expiresAt)
+  if (Number.isNaN(issued) || Number.isNaN(expires) || expires <= issued) {
+    return DEFAULT_QR_TTL_SECONDS
+  }
+  return Math.max(1, Math.round((expires - issued) / 1000))
+}
+
+function remainingSeconds(expiresAt: string): number {
+  const expires = Date.parse(expiresAt)
+  if (Number.isNaN(expires)) {
+    return 0
+  }
+  return Math.max(0, Math.ceil((expires - Date.now()) / 1000))
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
 }
 
 export function MyCardPanel() {
@@ -29,6 +52,9 @@ export function MyCardPanel() {
   const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
   const [balanceVisible, setBalanceVisible] = useState(false)
   const [balanceError, setBalanceError] = useState<string | null>(null)
+  const [copyFeedback, setCopyFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [ttlSeconds, setTtlSeconds] = useState(DEFAULT_QR_TTL_SECONDS)
+  const [secondsToRefresh, setSecondsToRefresh] = useState(DEFAULT_QR_TTL_SECONDS)
 
   const activeAppQr = useMemo(
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
@@ -106,10 +132,17 @@ export function MyCardPanel() {
   useEffect(() => {
     if (!activeMediumId) return
     let cancelled = false
+    const timers = { refresh: 0 }
     const refresh = async () => {
       try {
         const next = await fetchCurrentQr(activeMediumId)
-        if (!cancelled) setQr(next)
+        if (cancelled) return
+        setQr(next)
+        const ttl = ttlSecondsFromQr(next)
+        setTtlSeconds(ttl)
+        setSecondsToRefresh(remainingSeconds(next.expiresAt))
+        const msUntilRefresh = Date.parse(next.expiresAt) - Date.now() - 1000
+        timers.refresh = window.setTimeout(() => void refresh(), Math.max(0, msUntilRefresh))
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -121,10 +154,11 @@ export function MyCardPanel() {
       }
     }
     void refresh()
-    const timer = window.setInterval(() => void refresh(), QR_REFRESH_MS)
+    const ticker = window.setInterval(() => setSecondsToRefresh((s) => (s > 0 ? s - 1 : 0)), 1000)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      window.clearTimeout(timers.refresh)
+      window.clearInterval(ticker)
     }
   }, [activeMediumId, t])
 
@@ -182,7 +216,8 @@ export function MyCardPanel() {
       <PageHero
         title={t("card.title", { fallback: "Thẻ ảo & mã QR" })}
         subtitle={t("card.subtitle", {
-          fallback: "Mã QR đổi mỗi 30 giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
+          seconds: ttlSeconds,
+          fallback: "Mã QR đổi mỗi {{seconds}} giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
         })}
         icon={IdcardOutlined}
       />
@@ -216,18 +251,38 @@ export function MyCardPanel() {
               </Typography.Text>
               {qr && activeMediumId ? (
                 <>
-                  <QRCode key={activeMediumId} value={qr.qrCode} size={220} bordered={false} />
+                  <div
+                    className="rounded-2xl p-4"
+                    style={{ border: "2px dashed var(--color-primary-border)", backgroundColor: "var(--color-surface)" }}
+                  >
+                    <QRCode key={activeMediumId} value={qr.qrCode} size={220} bordered={false} />
+                  </div>
+                  <div
+                    className="flex items-center gap-2 rounded-full px-3 py-1"
+                    style={{ backgroundColor: "var(--color-primary-soft)", color: "var(--color-primary)" }}
+                  >
+                    <ClockCircleOutlined aria-hidden />
+                    <span className="font-mono text-lg font-bold tabular-nums">
+                      {formatCountdown(secondsToRefresh)}
+                    </span>
+                  </div>
                   <Typography.Text type="secondary" className="text-center text-xs">
-                    {t("card.qrHint", { fallback: "QR tự làm mới; hết hạn sau 30 giây." })}
+                    {t("card.qrHint", {
+                      seconds: ttlSeconds,
+                      fallback: "QR tự làm mới; hết hạn sau {{seconds}} giây.",
+                    })}
                   </Typography.Text>
+                  {copyFeedback ? (
+                    <Alert type={copyFeedback.type} showIcon title={copyFeedback.text} className="w-full max-w-xs" />
+                  ) : null}
                   <Button
                     type="default"
                     icon={<CopyOutlined />}
                     className="w-full max-w-xs"
                     onClick={() => {
                       void navigator.clipboard.writeText(qr.qrCode).then(
-                        () => message.success(t("card.copyQrOk", { fallback: "Đã sao chép mã QR." })),
-                        () => message.error(t("card.copyQrFail", { fallback: "Không sao chép được." })),
+                        () => setCopyFeedback({ type: "success", text: t("card.copyQrOk", { fallback: "Đã sao chép mã QR." }) }),
+                        () => setCopyFeedback({ type: "error", text: t("card.copyQrFail", { fallback: "Không sao chép được." }) }),
                       )
                     }}
                   >

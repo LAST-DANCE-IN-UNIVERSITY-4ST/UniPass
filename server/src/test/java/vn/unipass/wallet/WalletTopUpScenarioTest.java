@@ -58,7 +58,7 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
 
         // UNI-72 Q8: the Idempotency-Key now lives in tblIdempotencyKey, not on the payment row, so providerTxnId
         // is always null regardless of the key sent — it is no longer the place that tracks a retry.
-        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 100000}", "abc-123").andExpect(status().isOk());
+        topUp(loginAs(a), a.transitAccountId(), topUpBody(100000), "abc-123").andExpect(status().isOk());
 
         Map<String, Object> keyed = paymentRows(a.transitAccountId()).get(0);
         Map<String, Object> line = ledgerRows(a.transitAccountId()).get(0);
@@ -98,18 +98,18 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-26 T4 four simultaneous top-ups of 1,000 VND: no top-up is lost and the ledger matches (1.2)")
+    @DisplayName("UNI-26 T4 four simultaneous top-ups of 10,000 VND: no top-up is lost and the ledger matches (1.2)")
     void t4_simultaneousTopUpsLoseNothing() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
 
-        List<Integer> statuses = inParallel(4, () -> topUp(session, a.transitAccountId(), 1000).andReturn().getResponse().getStatus());
+        List<Integer> statuses = inParallel(4, () -> topUp(session, a.transitAccountId(), 10000).andReturn().getResponse().getStatus());
 
         assertThat(statuses).containsOnly(200);
         List<Map<String, Object>> lines = ledgerRows(a.transitAccountId());
         assertThat(lines).hasSize(4);
-        assertThat(lines).extracting(row -> row.get("balanceaftervnd")).containsExactly(1000L, 2000L, 3000L, 4000L);
-        assertThat(storedBalance(a.transitAccountId())).isEqualTo(4000L);
+        assertThat(lines).extracting(row -> row.get("balanceaftervnd")).containsExactly(10000L, 20000L, 30000L, 40000L);
+        assertThat(storedBalance(a.transitAccountId())).isEqualTo(40000L);
         assertThat(ledger.checkBalance(a.transitAccountId()).matches()).isTrue();
     }
 
@@ -138,7 +138,7 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
         Wallet a = newWallet("ACTIVE");
         setBalance(a.transitAccountId(), NEAR_LONG_MAX, 0);
 
-        topUp(loginAs(a), a.transitAccountId(), 100)
+        topUp(loginAs(a), a.transitAccountId(), 10000)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
@@ -258,7 +258,7 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     void t15_sameKeyReplaysInsteadOfDoubling() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
-        String json = "{\"amountVnd\": 10000}";
+        String json = topUpBody(10000);
 
         var first = topUp(session, a.transitAccountId(), json, "same-key").andExpect(status().isOk());
         var second = topUp(session, a.transitAccountId(), json, "same-key").andExpect(status().isOk());
@@ -275,8 +275,8 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
 
-        topUp(session, a.transitAccountId(), "{\"amountVnd\": 10000}", "same-key").andExpect(status().isOk());
-        topUp(session, a.transitAccountId(), "{\"amountVnd\": 20000}", "same-key")
+        topUp(session, a.transitAccountId(), topUpBody(10000), "same-key").andExpect(status().isOk());
+        topUp(session, a.transitAccountId(), topUpBody(20000), "same-key")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(ErrorCode.IDEMPOTENCY_CONFLICT.getMessage()));
 
@@ -290,9 +290,9 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
 
-        topUp(session, a.transitAccountId(), "{\"amountVnd\": 1000}", "k".repeat(71)).andExpect(status().isBadRequest());
+        topUp(session, a.transitAccountId(), topUpBody(10000), "k".repeat(71)).andExpect(status().isBadRequest());
         assertThat(ledgerRows(a.transitAccountId())).isEmpty();
-        topUp(session, a.transitAccountId(), "{\"amountVnd\": 1000}", "k".repeat(70)).andExpect(status().isOk());
+        topUp(session, a.transitAccountId(), topUpBody(10000), "k".repeat(70)).andExpect(status().isOk());
     }
 
     @Test
@@ -300,10 +300,10 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     void t16b_blankKeyRefused() throws Exception {
         Wallet a = newWallet("ACTIVE");
 
-        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 1000}", "")
+        topUp(loginAs(a), a.transitAccountId(), topUpBody(10000), "")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(ErrorCode.IDEMPOTENCY_KEY_INVALID.getMessage()));
-        topUp(loginAs(a), a.transitAccountId(), "{\"amountVnd\": 1000}", null)
+        topUp(loginAs(a), a.transitAccountId(), topUpBody(10000), null)
                 .andExpect(status().isBadRequest());
 
         assertThat(ledgerRows(a.transitAccountId())).isEmpty();
@@ -327,14 +327,19 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-26 T18 there is no minimum or maximum top-up: 1 VND and 5,000,000,000 VND both succeed (Q9)")
-    void t18_noLimits() throws Exception {
+    @DisplayName("UNI-75 Q10 top-up is bounded 10,000 to 20,000,000 VND and must be a multiple of 1,000, superseding UNI-26 T18's old 'no limit'")
+    void t18_amountIsBoundedAndMustBeAMultipleOf1000() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
 
-        topUp(session, a.transitAccountId(), 1).andExpect(status().isOk());
-        topUp(session, a.transitAccountId(), 5000000000L).andExpect(status().isOk());
+        topUp(session, a.transitAccountId(), 9000).andExpect(status().isBadRequest());
+        topUp(session, a.transitAccountId(), 10500).andExpect(status().isBadRequest());
+        topUp(session, a.transitAccountId(), 20000001).andExpect(status().isBadRequest());
+        assertThat(storedBalance(a.transitAccountId())).isNull();
 
-        assertThat(storedBalance(a.transitAccountId())).isEqualTo(5000000001L);
+        topUp(session, a.transitAccountId(), 10000).andExpect(status().isOk());
+        topUp(session, a.transitAccountId(), 20000000).andExpect(status().isOk());
+
+        assertThat(storedBalance(a.transitAccountId())).isEqualTo(20010000L);
     }
 }

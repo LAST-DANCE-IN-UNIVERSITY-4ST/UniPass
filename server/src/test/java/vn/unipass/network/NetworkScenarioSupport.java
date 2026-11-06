@@ -28,9 +28,14 @@ import vn.unipass.wallet.TestQrKeys;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(NetworkScenarioSupport.TestBeans.class)
+// The other seed flags pinned false: a developer's own .env may default them to true for `unipass start` (UNI-75),
+// and @TestPropertySource always wins over an inherited OS environment variable (UNI-75 regression).
 @TestPropertySource(properties = {
         "unipass.seed.network-demo.enabled=true",
-        "unipass.seed.wallet-demo.enabled=false"
+        "unipass.seed.wallet-demo.enabled=false",
+        "unipass.seed.ticket-demo.enabled=false",
+        "unipass.seed.clearing-demo.enabled=false",
+        "unipass.seed.entitlement-catalog.enabled=false"
 })
 public abstract class NetworkScenarioSupport {
 
@@ -64,6 +69,7 @@ public abstract class NetworkScenarioSupport {
         registry.add("unipass.fare-medium.qr-public-key", () -> TestQrKeys.PUBLIC_KEY);
         registry.add("unipass.fare-medium.token-pepper", () -> TestQrKeys.PEPPER);
         registry.add("unipass.fare-medium.qr-key-ref", () -> TestQrKeys.KEY_REF);
+        registry.add("unipass.fare-medium.qr-ttl-seconds", () -> "30");
         registry.add("unipass.ai-recommendation.service-url",
                 () -> envOr("AI_RECOMMENDATION_SERVICE_URL", "http://127.0.0.1:8000"));
         registry.add("unipass.ai-recommendation.timeout-ms", () -> envOr("AI_RECOMMENDATION_TIMEOUT_MS", "5000"));

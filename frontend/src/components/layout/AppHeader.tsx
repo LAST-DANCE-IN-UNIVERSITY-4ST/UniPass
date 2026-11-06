@@ -96,7 +96,14 @@ export function AppHeader({ collapsed = false, onToggleCollapse, onOpenDrawer }:
   const displayName = user?.fullName || user?.email || ""
 
   return (
-    <header className="sticky top-0 z-30 w-full h-16 sm:h-18 bg-primary-dark border-b border-surface/10 px-3 sm:px-6 flex items-center justify-between text-text-inverse">
+    <header
+      className="sticky top-0 z-30 w-full h-16 sm:h-18 relative overflow-hidden border-b border-surface/10 px-3 sm:px-6 flex items-center justify-between text-text-inverse"
+      style={{ background: "var(--gradient-hero)" }}
+    >
+      {/* Decorative wave, the same pattern as HeroBanner — ties the header into the rest of the "assets" look (UNI-75). */}
+      <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-3 w-full opacity-20" viewBox="0 0 400 12" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 8 Q 50 2 100 8 T 200 8 T 300 8 T 400 8 V12 H0 Z" fill="white" />
+      </svg>
       <div className="flex items-center gap-3 sm:gap-4">
         {/* Mobile menu button */}
         <Button

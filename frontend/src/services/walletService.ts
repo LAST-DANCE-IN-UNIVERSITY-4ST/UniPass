@@ -1,6 +1,6 @@
 import { apiRequest } from "../lib/api/apiClient"
 import type { PageResponse } from "../types/page"
-import type { LedgerEntryDto, WalletBalanceDto } from "../types/wallet"
+import type { LedgerEntryDto, WalletBalanceDto, WalletPinStatusDto } from "../types/wallet"
 
 /** Balance of one transit account the caller owns. Source: WalletController GET /wallets/{id}/balance. */
 export function getWalletBalance(transitAccountId: string): Promise<WalletBalanceDto> {
@@ -8,14 +8,36 @@ export function getWalletBalance(transitAccountId: string): Promise<WalletBalanc
 }
 
 /**
- * Adds a positive VND amount to the caller's own wallet. `idempotencyKey` is the caller's to generate and reuse on a
- * retry of the same attempt, same contract as `placeTicketOrder` (UNI-72 Q8 — the server now actually enforces it).
+ * Adds a positive VND amount to the caller's own wallet, with the wallet PIN (6 digits), MoMo-style. `idempotencyKey`
+ * is the caller's to generate and reuse on a retry of the same attempt, same contract as `placeTicketOrder` (UNI-72
+ * Q8). `pin` is required on every call (UNI-75 Q8, Q9).
  */
-export function topUpWallet(transitAccountId: string, amountVnd: number, idempotencyKey: string): Promise<WalletBalanceDto> {
+export function topUpWallet(
+  transitAccountId: string,
+  amountVnd: number,
+  pin: string,
+  idempotencyKey: string,
+): Promise<WalletBalanceDto> {
   return apiRequest<WalletBalanceDto>(`/wallets/${transitAccountId}/top-up`, {
     method: "POST",
-    body: { amountVnd },
+    body: { amountVnd, pin },
     headers: { "Idempotency-Key": idempotencyKey },
+  })
+}
+
+/** Whether the caller has set a wallet PIN yet, and any current lockout. Source: WalletPinController GET /wallets/{id}/pin. */
+export function getWalletPinStatus(transitAccountId: string): Promise<WalletPinStatusDto> {
+  return apiRequest<WalletPinStatusDto>(`/wallets/${transitAccountId}/pin`)
+}
+
+/**
+ * Sets the PIN the first time, or changes it (then `currentPin` is required). Source: WalletPinController
+ * POST /wallets/{id}/pin (UNI-75 Q8).
+ */
+export function setWalletPin(transitAccountId: string, newPin: string, currentPin?: string): Promise<WalletPinStatusDto> {
+  return apiRequest<WalletPinStatusDto>(`/wallets/${transitAccountId}/pin`, {
+    method: "POST",
+    body: { newPin, currentPin },
   })
 }
 

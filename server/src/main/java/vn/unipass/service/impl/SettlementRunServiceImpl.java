@@ -76,6 +76,7 @@ import vn.unipass.repository.UserRoleRepository;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.PassAllocation;
+import vn.unipass.service.PassAllocationService;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SettlementRunService;
 import vn.unipass.service.SystemLogService;
@@ -114,6 +115,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     EvidenceFileStore evidenceFileStore;
     ClearingProperties clearingProperties;
     PassAllocation passAllocation;
+    PassAllocationService passAllocationService;
     RideQuery rideQuery;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
@@ -167,6 +169,21 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         }
         log.info("[SettlementRunService.createMonthlyRun] Opened run {} ({})", run.getRunNo(), run.getSettlementRunId());
         systemLogService.log(SERVICE, "createMonthlyRun", "INFO", "Settlement run opened: " + run.getRunNo());
+        return detailOf(run);
+    }
+
+    // Runs the DTi allocation job for windows ending in this period so calculateRun can read them (08 §6 bước 3; UNI-32 Q3(1)).
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse runAllocationJob(UUID settlementRunId) {
+        UUID caller = currentUserService.currentUserId();
+        SettlementRun run = settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        log.info("[SettlementRunService.runAllocationJob] User {} runs allocation job for {} asOf={}",
+                caller, run.getRunNo(), run.getPeriodEnd());
+        passAllocationService.allocateDueWindows(run.getPeriodEnd());
+        systemLogService.log(SERVICE, "runAllocationJob", "INFO",
+                "Allocation job as of " + run.getPeriodEnd() + " for run " + run.getRunNo());
         return detailOf(run);
     }
 

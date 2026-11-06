@@ -57,6 +57,8 @@ Module: [00-module-thu.md](../specs/tuan-anh/00-module-thu.md).
 
 Không code trong phần này: ma trận ga, mô phỏng đổi giá, ca bán riêng, lịch sử gắn thẻ.
 
+Ngày 05/11/2026 (UNI-75), theo yêu cầu của người dùng, Tuấn Anh làm hộ hai việc ngoài phần Thu, không đổi chủ bảng: `GET /rides/mine` (lịch sử chuyến đi hành khách tự xem, đọc `tblRide` — bảng do **Bảo** sở hữu) và màn hình lập lịch/chọn bước chạy phân bổ `/settlement` (UI gọi API `SettlementRunController` có sẵn của **Kiên**, không thêm cron thật). Thêm nút hủy vé đã mua (`POST /passenger-tickets/{id}/cancel`, hoàn 100% qua `Payment`/`LedgerEntry` sẵn có) và PIN ví kiểu MoMo (bảng mới `tblWalletPin`, thuộc Thu). Chi tiết: `.vibe/UNI-75/SPECS.md` Q5–Q9.
+
 ## Bảo — Đo: ai đi, đi đâu, bao xa
 
 Hệ thống biết tuyến, điểm dừng, khách thuộc đối tượng nào. Khách quẹt lên thì giữ cước, quẹt xuống thì hoàn phần thừa. Mỗi chuyến cho ra số lần lên và cự ly mà DTi dùng.

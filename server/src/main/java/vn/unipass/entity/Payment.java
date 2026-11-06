@@ -47,10 +47,12 @@ public class Payment extends BaseEntity {
     @Column(name = "Method", nullable = false, length = 20)
     PaymentMethod method;
 
-    // char(2) in V08: the CHAR type code keeps schema validation (ddl-auto=validate) satisfied.
+    // varchar(3) since V28 (UNI-75): char(2) could never fit 'OUT' and, once widened, a fixed-length char also pads
+    // short values with a trailing space ('IN' -> 'IN '), breaking PaymentDirection.valueOf() on read. VARCHAR type
+    // code keeps schema validation (ddl-auto=validate) matching the real column.
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "Direction", nullable = false, length = 2)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "Direction", nullable = false, length = 3)
     PaymentDirection direction;
 
     @Column(name = "AmountVnd", nullable = false)

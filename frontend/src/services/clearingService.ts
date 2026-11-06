@@ -225,6 +225,13 @@ export async function createSettlementRun(request: CreateSettlementRunRequest): 
   return normalizeSettlementRunDetail(res)
 }
 
+export async function runSettlementAllocationJob(id: string): Promise<SettlementRunDetail> {
+  const res = await apiRequest<unknown>(`/settlement-runs/${id}/allocation-jobs`, {
+    method: "POST",
+  })
+  return normalizeSettlementRunDetail(res)
+}
+
 export async function calculateSettlementRun(id: string): Promise<SettlementRunDetail> {
   const res = await apiRequest<unknown>(`/settlement-runs/${id}/calculations`, {
     method: "POST",
@@ -237,6 +244,18 @@ export async function recalculateSettlementRun(id: string): Promise<SettlementRu
     method: "POST",
   })
   return normalizeSettlementRunDetail(res)
+}
+
+/** Runs the DTi allocation job, then calculates the DRAFT run. */
+export async function prepareAndCalculateSettlementRun(id: string): Promise<SettlementRunDetail> {
+  await runSettlementAllocationJob(id)
+  return calculateSettlementRun(id)
+}
+
+/** Runs the DTi allocation job, then recalculates the run into a new version. */
+export async function prepareAndRecalculateSettlementRun(id: string): Promise<SettlementRunDetail> {
+  await runSettlementAllocationJob(id)
+  return recalculateSettlementRun(id)
 }
 
 export async function submitSettlementRun(id: string): Promise<SettlementRunDetail> {

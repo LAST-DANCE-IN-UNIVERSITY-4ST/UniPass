@@ -127,6 +127,19 @@ public class RideJdbcRepository {
                 passengerTicketId, windowStart, windowEnd);
     }
 
+    /** Total rides of an account, for the "my ride history" page (UNI-75 Q7). */
+    public long countByAccount(UUID transitAccountId) {
+        Long count = jdbcTemplate.queryForObject("select count(*) from tblRide where TransitAccountId = ?", Long.class, transitAccountId);
+        return count == null ? 0 : count;
+    }
+
+    /** One page of an account's own rides, newest boarding first (UNI-75 Q7). */
+    public List<RideRecord> findByAccount(UUID transitAccountId, int limit, int offset) {
+        return jdbcTemplate.query(
+                "select " + SELECT_COLS + " from tblRide where TransitAccountId = ? order by BoardedAt desc limit ? offset ?",
+                MAPPER, transitAccountId, limit, offset);
+    }
+
     public List<RouteUsage> aggregateByAccount(UUID transitAccountId, LocalDate windowStart, LocalDate windowEnd) {
         return jdbcTemplate.query(
                 "select RouteId, OrganizationId, ModeId, count(*) as boardings, coalesce(sum(DistanceM), 0) as total_m "

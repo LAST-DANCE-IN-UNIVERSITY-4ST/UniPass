@@ -54,7 +54,16 @@ import vn.unipass.service.LedgerService;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(WalletScenarioSupport.TestBeans.class)
-@TestPropertySource(properties = "unipass.seed.wallet-demo.enabled=true")
+// Every other seed flag pinned false: a developer's own .env may default them to true for `unipass start`
+// (UNI-75), and @TestPropertySource always wins over an inherited OS environment variable, so this is the one place
+// that keeps this test class's result independent of whatever is sitting in the developer's .env.
+@TestPropertySource(properties = {
+        "unipass.seed.wallet-demo.enabled=true",
+        "unipass.seed.ticket-demo.enabled=false",
+        "unipass.seed.network-demo.enabled=false",
+        "unipass.seed.clearing-demo.enabled=false",
+        "unipass.seed.entitlement-catalog.enabled=false"
+})
 public abstract class WalletScenarioSupport {
 
     protected static final String DATABASE = "unipass_wallet_test";
@@ -63,6 +72,9 @@ public abstract class WalletScenarioSupport {
     // Example password of srs-01 §4 UP-IAM-28, hashed once because BCrypt is slow.
     protected static final String PASSWORD = "Abcdef1!";
     private static final String PASSWORD_HASH = new BCryptPasswordEncoder().encode(PASSWORD);
+    // Every test wallet's PIN (UNI-75 Q8), set automatically by newWallet() so topUp() needs no extra setup call.
+    protected static final String PIN = "123456";
+    private static final String PIN_HASH = new BCryptPasswordEncoder().encode(PIN);
 
     private static boolean databaseCreated;
 
@@ -108,6 +120,7 @@ public abstract class WalletScenarioSupport {
         registry.add("unipass.fare-medium.qr-public-key", () -> TestQrKeys.PUBLIC_KEY);
         registry.add("unipass.fare-medium.token-pepper", () -> TestQrKeys.PEPPER);
         registry.add("unipass.fare-medium.qr-key-ref", () -> TestQrKeys.KEY_REF);
+        registry.add("unipass.fare-medium.qr-ttl-seconds", () -> "30");
     }
 
     @BeforeEach
@@ -191,7 +204,15 @@ public abstract class WalletScenarioSupport {
                 passengerId, userId, email, userId, userId);
         db.update("insert into tblTransitAccount (TransitAccountId, PassengerId, AccountType, Status, OpenedAt, CreatedBy, UpdatedBy) "
                 + "values (?, ?, 'STORED_VALUE', ?, now(), ?, ?)", transitAccountId, passengerId, accountStatus, userId, userId);
+        setWalletPin(transitAccountId);
         return new Wallet(userId, email, passengerId, transitAccountId);
+    }
+
+    // The PIN every topUp() call sends (UNI-75 Q8); writes tblWalletPin directly, the same shortcut setBalance() takes.
+    protected void setWalletPin(UUID transitAccountId) {
+        admin().update("insert into tblWalletPin (TransitAccountId, PinHash, PinSetAt, FailedAttempts) values (?, ?, now(), 0) "
+                + "on conflict (TransitAccountId) do update set PinHash = excluded.PinHash, FailedAttempts = 0, LockedUntil = null",
+                transitAccountId, PIN_HASH);
     }
 
     // A passenger with no tblTransitAccount row at all, unlike newWallet() (UNI-38 Q6: no production code ever opened
@@ -281,7 +302,12 @@ public abstract class WalletScenarioSupport {
     }
 
     protected ResultActions topUp(Cookie session, UUID transitAccountId, long amountVnd) throws Exception {
-        return topUp(session, transitAccountId, "{\"amountVnd\": " + amountVnd + "}");
+        return topUp(session, transitAccountId, topUpBody(amountVnd));
+    }
+
+    // Body with the standard test PIN (UNI-75 Q8); a test that needs a different or missing pin builds its own JSON.
+    protected static String topUpBody(long amountVnd) {
+        return "{\"amountVnd\": " + amountVnd + ", \"pin\": \"" + PIN + "\"}";
     }
 
     protected ResultActions getBalance(Cookie session, UUID transitAccountId) throws Exception {

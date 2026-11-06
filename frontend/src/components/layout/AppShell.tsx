@@ -2,6 +2,7 @@
 
 import React, { useState, type ReactNode } from "react"
 import { Drawer, Layout } from "antd"
+import { AppFooter } from "./AppFooter"
 import { AppHeader } from "./AppHeader"
 import { SidebarNavigation } from "./SidebarNavigation"
 import { BottomNav } from "./BottomNav"
@@ -72,7 +73,7 @@ export function AppShell({ children }: AppShellProps) {
               maxWidth: "80vw",
             },
             header: {
-              backgroundColor: "var(--color-primary-dark)",
+              background: "var(--gradient-hero)",
               borderBottom: "1px solid var(--color-surface-muted)",
               color: "var(--color-text-inverse)",
             },
@@ -87,10 +88,11 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Content Container */}
         <Content
-          className={`flex-1 flex flex-col p-4 sm:p-6 md:p-8 min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-24 md:pb-8" : "pb-8"
+          className={`flex-1 flex flex-col min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-16 md:pb-0" : ""
             }`}
         >
-          {children}
+          <div className="flex-1 p-4 sm:p-6 md:p-8">{children}</div>
+          <AppFooter />
         </Content>
       </Layout>
 

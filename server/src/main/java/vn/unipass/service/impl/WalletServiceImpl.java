@@ -43,6 +43,7 @@ import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.IdempotencyService;
 import vn.unipass.service.LedgerService;
 import vn.unipass.service.SystemLogService;
+import vn.unipass.service.WalletPinService;
 import vn.unipass.service.WalletService;
 import vn.unipass.util.MoneyUtils;
 
@@ -61,6 +62,7 @@ public class WalletServiceImpl implements WalletService {
     CurrentUserService currentUserService;
     IdempotencyService idempotencyService;
     SystemLogService systemLogService;
+    WalletPinService walletPinService;
     WalletMapper walletMapper;
     LedgerEntryMapper ledgerEntryMapper;
     Clock clock;
@@ -98,15 +100,24 @@ public class WalletServiceImpl implements WalletService {
                 transitAccountId, request.getAmountVnd());
         UUID userId = currentUserService.currentUserId();
         long amount = MoneyUtils.requireValidVnd(request.getAmountVnd());
+        if (amount % 1_000 != 0) {
+            log.warn("[WalletService.topUp] Amount {} is not a multiple of 1,000 VND", amount);
+            throw new AppException(ErrorCode.INVALID_MONEY_AMOUNT);
+        }
         String fingerprint = transitAccountId + "|" + amount;
         IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.WALLET_TOPUP, userId, idempotencyKey,
                 fingerprint, HttpStatus.OK.value());
         return idempotencyService.execute(idempotency, WalletBalanceResponse.class,
-                () -> doTopUp(userId, transitAccountId, amount));
+                () -> doTopUp(userId, transitAccountId, amount, request.getPin()));
     }
 
     // A top-up is one payment line plus one TOPUP ledger line plus the new balance, all in this transaction (spec 1.1, 1.3).
-    private WalletBalanceResponse doTopUp(UUID userId, UUID transitAccountId, long amount) {
+    // Checked in order: ownership, account status, then the PIN — a suspended or closed account is refused its own way
+    // (WALLET_NOT_ACTIVE) before asking for a PIN that account may never have set up. The PIN check stays inside this
+    // supplier: a wrong PIN rolls the transaction (and the idempotency key row) back, so a retry with the same key runs
+    // this again instead of replaying a stored failure (UNI-75 Q8, Q9; IdempotencyServiceImpl "FAILED is never written
+    // here... if one is found the command runs again").
+    private WalletBalanceResponse doTopUp(UUID userId, UUID transitAccountId, long amount, String pin) {
         TransitAccount account = requireOwnedAccount(userId, transitAccountId, "topUp");
         if (account.getStatus() != TransitAccountStatus.ACTIVE) {
             log.warn("[WalletService.topUp] Account {} is {}, top-up refused", transitAccountId, account.getStatus());
@@ -114,6 +125,7 @@ public class WalletServiceImpl implements WalletService {
                     "Top-up refused, account " + transitAccountId + " is " + account.getStatus());
             throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
         }
+        walletPinService.verifyPin(transitAccountId, pin);
 
         // No payment gateway yet: the top-up is recorded as a payment that already succeeded (Q1 (a)).
         OffsetDateTime now = OffsetDateTime.now(clock);
