@@ -21,5 +21,11 @@ public class StatementDetailResponse {
 
     @Schema(description = "Attached dispute evidence files (srs-08 UP-CLR-29).")
     List<StatementEvidenceResponse> evidenceFiles;
+
+    @Schema(description = "Detailed settlement lines for this operator statement.")
+    List<SettlementLineResponse> lines;
+
+    @Schema(description = "Current progress of the run this statement belongs to, the same for every version of the statement.")
+    StatementProgressResponse progress;
 }
 

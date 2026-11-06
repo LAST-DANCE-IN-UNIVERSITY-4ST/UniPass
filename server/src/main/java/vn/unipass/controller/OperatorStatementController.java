@@ -126,12 +126,15 @@ public class OperatorStatementController {
     @GetMapping("/{operatorStatementId}/evidence/{evidenceId}/download")
     public ResponseEntity<Resource> downloadEvidence(
             @Parameter(description = "Operator Statement ID.") @PathVariable UUID operatorStatementId,
-            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId,
+            @Parameter(description = "Display inline in browser preview if true, attachment if false.")
+            @RequestParam(required = false, defaultValue = "false") boolean inline) {
         DownloadedEvidence evidence = operatorStatementService.downloadEvidence(operatorStatementId, evidenceId);
+        String dispositionType = inline ? "inline" : "attachment";
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(evidence.contentType()))
                 .contentLength(evidence.sizeBytes())
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + evidence.fileName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, dispositionType + "; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
     }
 

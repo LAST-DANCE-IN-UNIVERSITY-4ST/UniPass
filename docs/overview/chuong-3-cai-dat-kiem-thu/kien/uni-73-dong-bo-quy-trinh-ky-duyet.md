@@ -51,3 +51,16 @@ Số liệu và kịch bản lấy từ `.vibe/UNI-73/TEST.md`. Chạy ngày 04/
 Lần chạy đầu phát hiện một lỗi thật: người lập kỳ tải tệp quyết định nhận mã 403 thay vì 422 `MAKER_CANNOT_APPROVE`. Nguyên nhân là quyền của endpoint tải tệp hẹp hơn quyền của `approve` và `reject`. Đã sửa cho cùng quyền với hai endpoint đó. Các lỗi khác của lần chạy đầu thuộc môi trường chạy test (file migration cũ trong thư mục build, dữ liệu demo trong cơ sở dữ liệu dùng chung, phiên đăng nhập hết hạn khi tua đồng hồ trong test) và được xử lý trong cách chạy test.
 
 Chưa có ca riêng cho trigger khóa tệp đã gắn vào lượt duyệt và cho việc kế toán và hệ thống ghi cùng lúc (trả 409 `CONCURRENT_UPDATE`).
+
+### Bổ sung 05/11/2026: quyền đọc kỳ
+
+`GET /settlement-runs` và `GET /settlement-runs/{id}` đổi từ `SETTLEMENT:RUN` sang `SETTLEMENT:READ` (SPECS §7, B23–B28). Người lập, người duyệt, kiểm toán, `FINANCE_VIEWER` thấy kỳ đầy đủ. Kế toán nhà vận hành thấy đầu kỳ (không có tổng tiền, mã băm đầu vào, người lập, ghi chú; các trường này không có trong JSON), sao kê và dòng của đơn vị mình; danh sách chỉ gồm kỳ có sao kê của đơn vị mình, kỳ khác trả 404.
+
+| Hành vi | Ca | Kết quả |
+|---|---|---|
+| B27: người duyệt, kế toán vẫn 403 khi tạo, tính kỳ | T11 | Đạt |
+| B23, B24: người duyệt, kiểm toán, `FINANCE_VIEWER` đọc đầy đủ | T35 | Đạt |
+| B25, Q18: kế toán Transerco chỉ thấy đầu kỳ, một sao kê, hai dòng | T36 | Đạt |
+| B25, Q19: danh sách và kỳ nháp của kế toán | T37 | Đạt |
+
+Lần chạy (CSDL riêng `unipass_uni73`, `SEED_*_DEMO=false`): `SettlementRunScenarioTest` 38, `SettlementApprovalScenarioTest` 32, `OperatorStatementScenarioTest` 43, không lỗi.

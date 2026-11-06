@@ -3,8 +3,12 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -19,11 +23,14 @@ import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
+import vn.unipass.dto.response.clearing.SettlementLineResponse;
 import vn.unipass.dto.response.clearing.StatementDetailResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
+import vn.unipass.dto.response.clearing.StatementProgressResponse;
 import vn.unipass.dto.response.clearing.StatementRouteItemResponse;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
+import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
 import vn.unipass.entity.StatementEvidence;
 import vn.unipass.entity.UserAccount;
@@ -35,6 +42,8 @@ import vn.unipass.mapper.SettlementRunMapper;
 import vn.unipass.repository.OperatorStatementRepository;
 import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.PassAllocationJdbcRepository;
+import vn.unipass.repository.SettlementApprovalRepository;
+import vn.unipass.repository.SettlementLineRepository;
 import vn.unipass.repository.SettlementRunRepository;
 import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.service.CurrentUserService;
@@ -52,18 +61,21 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
     OperatorStatementRepository operatorStatementRepository;
     StatementEvidenceRepository statementEvidenceRepository;
     SettlementRunRepository settlementRunRepository;
+    SettlementApprovalRepository settlementApprovalRepository;
+    SettlementLineRepository settlementLineRepository;
     OrganizationRepository organizationRepository;
     PassAllocationJdbcRepository passAllocationJdbcRepository;
     EvidenceStorage evidenceStorage;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
+    SettlementLineEnricher settlementLineEnricher;
     ClearingProperties clearingProperties;
     TransactionTemplate transactionTemplate;
     EvidenceFileStore evidenceFileStore;
     Clock clock;
 
-    // Reads a statement with its route breakdown, evidence files and confirm deadline (srs-08 UP-CLR-19, 29, 30).
+    // Reads a statement with its route breakdown, evidence files, lines and confirm deadline (srs-08 UP-CLR-19, 29, 30; UNI-69).
     @Override
     @Transactional(readOnly = true)
     public StatementDetailResponse getStatement(UUID operatorStatementId) {
@@ -86,11 +98,53 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                 .map(settlementRunMapper::toEvidence)
                 .toList();
 
+        List<SettlementLine> rawLines = settlementLineRepository
+                .findBySettlementRunIdAndRunVersionAndOrganizationIdOrderBySettlementLineId(
+                        statement.getSettlementRunId(), statement.getRunVersion(), statement.getOrganizationId());
+
+        List<SettlementLineResponse> lineResponses = settlementLineEnricher.enrich(rawLines, organization);
+
         return StatementDetailResponse.builder()
                 .statement(statementResponse)
                 .routeItems(routeItems)
                 .evidenceFiles(evidenceResponses)
+                .lines(lineResponses)
+                .progress(buildProgress(run))
                 .build();
+    }
+
+    // The run's current progress for the statement screen: an operator accountant sees only the own statement and no approvals (UNI-78 Q1, Q2, Q9, Q10).
+    private StatementProgressResponse buildProgress(SettlementRun run) {
+        Integer operatorOrganizationId = operatorCallerOrganizationId();
+        List<OperatorStatement> statements = operatorStatementRepository
+                .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion()).stream()
+                .filter(s -> operatorOrganizationId == null || operatorOrganizationId.equals(s.getOrganizationId()))
+                .toList();
+        Map<Integer, Organization> organizations = organizationRepository
+                .findAllById(statements.stream().map(OperatorStatement::getOrganizationId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
+        List<StatementProgressResponse.ProgressStatement> progressStatements = statements.stream()
+                .map(s -> settlementRunMapper.toProgressStatement(s, organizations.get(s.getOrganizationId())))
+                .toList();
+        List<StatementProgressResponse.ProgressApproval> approvals = operatorOrganizationId != null
+                ? List.of()
+                : settlementApprovalRepository
+                        .findBySettlementRunIdAndRunVersionOrderByStepNoAscDecidedAtAsc(run.getSettlementRunId(), run.getRunVersion())
+                        .stream().map(settlementRunMapper::toProgressApproval).toList();
+        boolean hasSubsidy = run.getTotalSubsidyVnd() != null && run.getTotalSubsidyVnd() > 0;
+        return settlementRunMapper.toProgress(run, hasSubsidy, progressStatements, approvals);
+    }
+
+    // The caller's organization when the caller is a settlement party (an operator), otherwise null (UP-IAM-11).
+    private Integer operatorCallerOrganizationId() {
+        Integer callerOrg = currentUserService.currentOrganizationId();
+        if (callerOrg == null) {
+            return null;
+        }
+        return organizationRepository.findById(callerOrg)
+                .filter(org -> Boolean.TRUE.equals(org.getIsSettlementParty()))
+                .map(Organization::getOrganizationId)
+                .orElse(null);
     }
 
     @Override

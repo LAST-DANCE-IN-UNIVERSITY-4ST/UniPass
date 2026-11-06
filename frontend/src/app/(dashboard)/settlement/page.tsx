@@ -1,15 +1,11 @@
-"use client"
+import { SettlementScreen } from "../../../features/clearing/components/SettlementScreen"
 
-import { CalculatorOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+/**
+ * The shared layout waits for the session before it renders a page, so this page cannot show instantly; it opts out of
+ * instant-navigation validation (Next 16 `instant` route segment config, a Server Component export only).
+ */
+export const instant = false
 
 export default function SettlementPage() {
-  const { t } = useTranslation()
-  return (
-    <PagePlaceholder
-      title={t("nav.settlement", { fallback: "Chốt kỳ bù trừ" })}
-      icon={CalculatorOutlined}
-    />
-  )
+  return <SettlementScreen />
 }

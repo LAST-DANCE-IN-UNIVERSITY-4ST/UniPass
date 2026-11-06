@@ -1,5 +1,6 @@
 package vn.unipass.dto.response.clearing;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -10,7 +11,11 @@ import vn.unipass.enums.SettlementPeriodType;
 import vn.unipass.enums.SettlementRunStatus;
 import vn.unipass.enums.SettlementRunType;
 
-/** The header and totals of one settlement run. Source: docs/database/08-revenue-clearing.md §4.8; UNI-66 Q11. */
+/**
+ * The header and totals of one settlement run. Source: docs/database/08-revenue-clearing.md §4.8; UNI-66 Q11.
+ * Fields that are null are left out of the JSON: an operator accountant gets the header only (UNI-73 Q18).
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @Getter
 @Setter
 @Builder
@@ -42,7 +47,7 @@ public class SettlementRunSummaryResponse {
     @Schema(description = "DRAFT when created, CALCULATED after the calculation.", example = "CALCULATED")
     SettlementRunStatus status;
 
-    @Schema(description = "Sum of the statements' gross revenue, in VND, an integer.", example = "300000")
+    @Schema(description = "Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant.", example = "300000")
     Long totalGrossRevenueVnd;
 
     @Schema(description = "State subsidy, in VND, an integer. Always 0 in this release.", example = "0")

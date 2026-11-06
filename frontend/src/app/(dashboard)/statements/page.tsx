@@ -1,15 +1,20 @@
-"use client"
+import React, { Suspense } from "react"
+import { Spin } from "antd"
+import { StatementListScreen } from "../../../features/statements/components/StatementListScreen"
 
-import { FileTextOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+export const instant = false
 
 export default function StatementsPage() {
-  const { t } = useTranslation()
   return (
-    <PagePlaceholder
-      title={t("nav.statements", { fallback: "Sao kê đơn vị" })}
-      icon={FileTextOutlined}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-[50vh]">
+          <Spin size="large" />
+          <span className="text-xs text-text-muted mt-3">Đang tải bảng kê sao kê...</span>
+        </div>
+      }
+    >
+      <StatementListScreen />
+    </Suspense>
   )
 }

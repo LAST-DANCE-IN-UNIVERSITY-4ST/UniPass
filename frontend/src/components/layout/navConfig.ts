@@ -15,7 +15,7 @@ import {
   BulbOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons"
-import type { UserType } from "../../types/auth"
+import type { CurrentUser, UserType } from "../../types/auth"
 
 export interface NavItem {
   key: string
@@ -23,6 +23,10 @@ export interface NavItem {
   labelKey: string
   fallbackLabel: string
   icon: ComponentType<{ className?: string }>
+  /** Permission required to view/access the route */
+  permission?: string
+  /** Allowed roles (matched against CurrentUser.roles) */
+  roles?: readonly string[]
 }
 
 export const STAFF_NAV_ITEMS: readonly NavItem[] = [
@@ -39,6 +43,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.settlement",
     fallbackLabel: "Chốt kỳ bù trừ",
     icon: CalculatorOutlined,
+    permission: "SETTLEMENT:RUN",
+    roles: ["CLEARING_OPERATOR"],
   },
   {
     key: "statements",
@@ -46,6 +52,16 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.statements",
     fallbackLabel: "Sao kê đơn vị",
     icon: FileTextOutlined,
+    permission: "SETTLEMENT:READ",
+    roles: [
+      "OPERATOR_ACCOUNTANT",
+      "CLEARING_OPERATOR",
+      "CLEARING_APPROVER",
+      "REGULATOR_APPROVER",
+      "FINANCE_APPROVER",
+      "FINANCE_VIEWER",
+      "AUDITOR",
+    ],
   },
   {
     key: "approvals",
@@ -53,6 +69,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.approvals",
     fallbackLabel: "Duyệt bù trừ",
     icon: CheckCircleOutlined,
+    permission: "SETTLEMENT:APPROVE",
+    roles: ["CLEARING_APPROVER", "REGULATOR_APPROVER", "FINANCE_APPROVER"],
   },
   {
     key: "staff",
@@ -60,6 +78,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.staff",
     fallbackLabel: "Quản lý nhân viên",
     icon: TeamOutlined,
+    permission: "STAFF:READ",
+    roles: ["SYS_ADMIN", "ORG_ADMIN"],
   },
   {
     key: "gate",
@@ -67,6 +87,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.gate",
     fallbackLabel: "Cổng soát vé",
     icon: ScanOutlined,
+    permission: "GATE:TAP",
+    roles: ["OPERATOR_STAFF"],
   },
   {
     key: "fraud-alerts",
@@ -74,6 +96,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.fraudAlerts",
     fallbackLabel: "Cảnh báo gian lận",
     icon: AlertOutlined,
+    permission: "FRAUD:VIEW",
+    roles: ["CLEARING_APPROVER", "REGULATOR_APPROVER", "SUPPORT_AGENT", "AUDITOR"],
   },
   {
     key: "entitlement-review",
@@ -157,4 +181,70 @@ export function isAllowedRoute(pathname: string, userType: UserType): boolean {
     (item) => pathname === item.href || pathname.startsWith(item.href + "/")
   )
   return !isStaffOnly
+}
+
+export type NavUser = Pick<CurrentUser, "userType"> &
+  Partial<Pick<CurrentUser, "permissions" | "roles">>
+
+export function holds(user: NavUser, item: NavItem): boolean {
+  // If neither permission nor roles is specified, all users of this userType can see it
+  if (!item.permission && (!item.roles || item.roles.length === 0)) {
+    return true
+  }
+
+  // Check permission
+  if (item.permission && user.permissions && user.permissions.includes(item.permission)) {
+    return true
+  }
+
+  // Check roles
+  if (item.roles && user.roles && item.roles.some((r) => user.roles?.includes(r))) {
+    return true
+  }
+
+  return false
+}
+
+/** Menu items of the user type that the user's role and permissions reach. */
+export function getNavItemsForUser(user: NavUser): readonly NavItem[] {
+  return getNavItemsForUserType(user.userType).filter((item) => holds(user, item))
+}
+
+/** The `userType` rule of `isAllowedRoute`, then the permission and role of the page the path belongs to. */
+export function canAccessRoute(pathname: string, user: NavUser): boolean {
+  if (pathname.startsWith("/print/")) {
+    return (
+      user.userType === "STAFF" &&
+      holds(user, {
+        key: "print",
+        href: "/print",
+        labelKey: "nav.print",
+        fallbackLabel: "In",
+        icon: DashboardOutlined,
+        permission: "SETTLEMENT:READ",
+        roles: [
+          "CLEARING_OPERATOR",
+          "CLEARING_APPROVER",
+          "REGULATOR_APPROVER",
+          "FINANCE_APPROVER",
+          "OPERATOR_ACCOUNTANT",
+          "FINANCE_VIEWER",
+          "AUDITOR",
+        ],
+      })
+    )
+  }
+
+  if (!isAllowedRoute(pathname, user.userType)) {
+    return false
+  }
+
+  if (user.userType === "STAFF") {
+    const page = STAFF_NAV_ITEMS.find(
+      (item) => pathname === item.href || pathname.startsWith(item.href + "/")
+    )
+    return page === undefined || holds(user, page)
+  }
+
+  return true
 }

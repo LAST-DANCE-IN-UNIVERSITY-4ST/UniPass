@@ -17,7 +17,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiRequestOptions {
-  method?: "GET" | "POST" | "PATCH"
+  method?: "GET" | "POST" | "PATCH" | "DELETE"
   body?: unknown
   /** Extra headers, e.g. `Idempotency-Key` for a `POST` the caller may safely retry (UNI-38 Q4). */
   headers?: Record<string, string>
@@ -67,7 +67,8 @@ async function readEnvelope(response: Response): Promise<ApiEnvelope<unknown> | 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const { method = "GET", body, headers: extraHeaders } = options
   const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders }
-  if (body !== undefined) headers["Content-Type"] = "application/json"
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData
+  if (body !== undefined && !isFormData) headers["Content-Type"] = "application/json"
   if (method !== "GET") headers[CSRF_HEADER] = await ensureCsrfToken()
 
   let response: Response
@@ -76,7 +77,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? (body as BodyInit) : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, "")

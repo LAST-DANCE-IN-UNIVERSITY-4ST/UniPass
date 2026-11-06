@@ -54,3 +54,16 @@ Ghi chú về phạm vi: không có thư mục `docs/specs/backend`. Phần liê
 | Name | Kind (library / tool / agent repo) | URL | Asked the user | Decision |
 |---|---|---|---|---|
 | Spring `@Scheduled`, `@EnableScheduling` (có sẵn trong Spring Framework, không thêm thư viện) | tool | https://docs.spring.io/spring-framework/reference/integration/scheduling.html | Hỏi ở Q3 | Chờ trả lời |
+
+## Bổ sung 05/11/2026: quyền đọc kỳ quyết toán (mở lại UNI-73)
+
+Người dùng yêu cầu làm tiếp dưới mã UNI-73 (đã đóng ở approve 5). Trạng thái cổng trước khi ghi đè (thuộc UNI-69, khôi phục khi xong): `{"task":"UNI-69","vibe":".vibe/UNI-69","step":1,"approvedThrough":0,"awaitingApproval":true,"mode":"auto"}`.
+
+| At | Step | Event | Note |
+|---|---|---|---|
+| 2026-11-05 | 1 | reopened | Task bổ sung: `GET /settlement-runs`, `GET /settlement-runs/{id}` từ `SETTLEMENT:RUN` sang `SETTLEMENT:READ` có lọc `OWN_ORGANIZATION`. Căn cứ: UNI-66 Q11 (c) (31/10/2026) hoãn việc này "ở task sao kê", UNI-67, UNI-68 chưa làm. Đề xuất Q1, Q2 đã duyệt 05/11/2026. |
+| 2026-11-05 | 1 | spec-written | `SPECS.md` mục 7 có Q18, Q19 chờ Answer và `approve 1`. |
+| 2026-11-05 | 1 | approve 1 | Q18 = A, Q19 = B. |
+| 2026-11-05 | 2 | auto-advance | covered by approve 1 (`approvedThrough` 0 → 3). |
+| 2026-11-05 | 3 | implemented | Code, T11/T35–T37, docs xong; `docs/api` tạo lại (check đạt). Chuỗi `auto-review`, `auto-review-docs`, `auto-review-round2` chưa chạy cho phần bổ sung này (thay đổi nhỏ, chỉ đọc). Chờ `approve 4`. |
+| 2026-11-05 | 5 | approve 4 | Người dùng gửi `approve 4`. |

@@ -135,7 +135,7 @@ export default function ProfilePage() {
           bordered
           size="middle"
           className="rounded-xl overflow-hidden"
-          labelStyle={{ width: "240px", minWidth: "160px", fontWeight: 500 }}
+          styles={{ label: { width: "240px", minWidth: "160px", fontWeight: 500 } }}
         >
           <Descriptions.Item label={t("profile.fullName", { fallback: "Họ và tên" })}>
             <span className="font-semibold text-text">{user.fullName || "—"}</span>

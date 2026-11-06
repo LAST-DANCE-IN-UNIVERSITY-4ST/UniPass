@@ -94,3 +94,9 @@ Báo người khác, không sửa vì ngoài phạm vi của Kiên:
 - **Tuấn Anh**: `docker-compose.yml` (phần Docker Compose của Tuấn Anh) đã được thêm hai dòng `STATEMENT_AUTO_CONFIRM_DAYS` và `STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL` trong phần `environment` của `server`, theo yêu cầu của Kiên 04/11/2026, đã stage; báo Tuấn Anh; các tài liệu của Tuấn Anh (`docs/specs/tuan-anh/`, `docs/overview/**/tuan-anh/`, `docs/database/06`, `10`) nếu còn nhắc "Sở Xây dựng" thì tự đổi. Bảng `tblPassAllocation*` và công thức DTi không đổi.
 
 Chưa làm, ghi là thiết kế (không xây dựng): chữ ký số của người duyệt (tạm thời chưa làm), tách khoản tranh chấp, xác nhận nhanh khi tính lại, lịch làm việc cho hạn 5 ngày, dọn tệp chờ quyết định không bao giờ được gửi (Q17), thông báo gửi đi.
+
+## Bổ sung 05/11/2026: quyền đọc kỳ
+
+Commit đề xuất: `UNI-73: let SETTLEMENT:READ roles read settlement runs, scoped by organization for operator accountants`
+
+Tệp: xem `PLAN.md` mục bổ sung. Không biến môi trường mới, không migration. Kiểm thử: `TEST.md` mục bổ sung (113 ca đạt, 3 lớp). Việc cần làm sau: khôi phục cổng UNI-69 (`{"task":"UNI-69","vibe":".vibe/UNI-69","step":1,"approvedThrough":0,"awaitingApproval":true,"mode":"auto"}`).

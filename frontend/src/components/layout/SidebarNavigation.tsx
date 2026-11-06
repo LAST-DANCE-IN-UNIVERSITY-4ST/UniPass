@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { Tooltip } from "antd"
 import { useAuthStore } from "../../stores/authStore"
 import { useTranslation } from "../../lib/i18n/i18nContext"
-import { getNavItemsForUserType } from "./navConfig"
+import { getNavItemsForUser } from "./navConfig"
 
 export interface SidebarNavigationProps {
   collapsed?: boolean
@@ -24,7 +24,7 @@ export function SidebarNavigation({ collapsed = false, onItemClick }: SidebarNav
 
   if (!user) return null
 
-  const navItems = getNavItemsForUserType(user.userType)
+  const navItems = getNavItemsForUser(user)
 
   return (
     <nav aria-label="Sidebar navigation" className="flex flex-col gap-1.5 p-3 w-full">
