@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatusCode;
 public enum ErrorCode {
     SUCCESS(HttpStatus.OK, "Thành công"),
     UNCATEGORIZED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định"),
+    HTTP_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức HTTP không được hỗ trợ cho đường dẫn này"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Chưa đăng nhập hoặc phiên đã hết hạn"),
     UNAUTHORIZED(HttpStatus.FORBIDDEN, "Không có quyền thực hiện thao tác"),
     INVALID_KEY(HttpStatus.BAD_REQUEST, "Khóa định danh hoặc tham số dữ liệu không hợp lệ"),
@@ -112,6 +113,7 @@ public enum ErrorCode {
     SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Có phân bổ vé tuyến cố định, loại này chưa được quyết toán"),
     SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
     SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại"),
+    SETTLEMENT_ALLOCATION_JOB_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Job phân bổ doanh thu vé tháng thất bại"),
 
     // --- UNI-67: STATEMENTS & EVIDENCE ---
     STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),

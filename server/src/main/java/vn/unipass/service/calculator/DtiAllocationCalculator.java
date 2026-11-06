@@ -82,6 +82,12 @@ public final class DtiAllocationCalculator {
         for (long weight : weights) {
             sumWeight += weight;
         }
+        if (sumWeight == 0) {
+            if (total == 0) {
+                return new long[weights.length];
+            }
+            throw new IllegalArgumentException("Cannot split " + total + " VND over a zero-weight window");
+        }
         long[] base = new long[weights.length];
         long[] remainderNumerator = new long[weights.length];
         long allocated = 0;
