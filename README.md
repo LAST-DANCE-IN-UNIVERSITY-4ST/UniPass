@@ -120,6 +120,56 @@ Mở `http://localhost:3000`.
 
 Muốn tắt một cờ nào, sửa `.env` rồi chạy lại `bash scripts/unipass.sh start` (script build lại container khi `.env` đổi).
 
+### Xem nhật ký `SystemLogService` (`tblSystemLog`)
+
+Mỗi nghiệp vụ ghi **hai chỗ khác nhau**:
+
+| Chỗ | Là gì | Xem bằng |
+|---|---|---|
+| Console Spring (`@Slf4j`) | Log kỹ thuật lúc chạy: vào hàm, cảnh báo, lỗi | `docker compose logs server` |
+| `tblSystemLog` | Nhật ký nghiệp vụ `SystemLogService.log(...)` (Flyway V14): tên service, tên hàm, mức, nội dung | SQL vào Postgres, mục này |
+
+Không có màn hình / API đọc bảng này. Mở `psql` **trong** container Postgres (lấy user/db từ biến môi trường của container, không cần gõ mật khẩu):
+
+```powershell
+docker compose exec postgres sh -c "psql -U \"`$POSTGRES_USER\" -d \"`$POSTGRES_DB\""
+```
+
+Git Bash / WSL:
+
+```text
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Trong `psql`, các dòng mới nhất:
+
+```sql
+SELECT LogId, CreatedAt, ServiceName, MethodName, LogLevel, Message
+FROM tblSystemLog
+ORDER BY LogId DESC
+LIMIT 50;
+```
+
+Lọc theo một nghiệp vụ (ví dụ lập kỳ / job phân bổ / tính kỳ):
+
+```sql
+SELECT CreatedAt, ServiceName, MethodName, LogLevel, Message
+FROM tblSystemLog
+WHERE ServiceName IN ('SettlementRunService', 'PassAllocationService')
+ORDER BY LogId DESC
+LIMIT 50;
+```
+
+Một lệnh, không vào shell `psql` (PowerShell):
+
+```powershell
+docker compose exec postgres sh -c "psql -U \"`$POSTGRES_USER\" -d \"`$POSTGRES_DB\" -c \"SELECT LogId, CreatedAt, ServiceName, MethodName, LogLevel, left(Message, 120) AS Message FROM tblSystemLog ORDER BY LogId DESC LIMIT 30;\""
+```
+
+Cột: `LogId`, `ServiceName` (tên lớp service), `MethodName` (tên hàm), `LogLevel` (`INFO` / `WARN` / `ERROR`), `Message`, `CreatedAt` (timestamptz). Bảng **không** có user đăng nhập.
+
+DGUI: DBeaver / pgAdmin kết nối `127.0.0.1` cổng `POSTGRES_PORT` (mặc định 5432), database `POSTGRES_DB`, user `POSTGRES_USER` — giá trị lấy từ `.env`, không commit file đó.
+
 ### Sự cố thường gặp
 
 | Triệu chứng | Cách xử lý |

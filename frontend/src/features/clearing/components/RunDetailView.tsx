@@ -30,8 +30,8 @@ import { DisputesTab } from "./tab/DisputesTab"
 import { ApprovalsTab } from "./tab/ApprovalsTab"
 import { VersionsTab } from "./tab/VersionsTab"
 import {
-  calculateSettlementRun,
-  recalculateSettlementRun,
+  prepareAndCalculateSettlementRun,
+  prepareAndRecalculateSettlementRun,
   submitSettlementRun,
 } from "../../../services/clearingService"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
@@ -89,7 +89,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
   const handleCalculate = async () => {
     try {
       setActionLoading(true)
-      await calculateSettlementRun(run.settlementRunId)
+      await prepareAndCalculateSettlementRun(run.settlementRunId)
       message.success("Tính toán kỳ đối soát thành công")
       onReload()
     } catch (err) {
@@ -112,7 +112,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
       onOk: async () => {
         try {
           setActionLoading(true)
-          await recalculateSettlementRun(run.settlementRunId)
+          await prepareAndRecalculateSettlementRun(run.settlementRunId)
           message.success("Tính lại kỳ đối soát thành công. Đã tạo phiên bản V" + (run.runVersion + 1))
           onReload()
         } catch (err) {

@@ -21,6 +21,12 @@ public interface SettlementRunService {
     /** Opens the REGULAR monthly run of a month in DRAFT, version 1. Source: srs-08 UP-CLR-17, 23, 24; UNI-66 Q5, Q7. */
     SettlementRunDetailResponse createMonthlyRun(CreateSettlementRunRequest request);
 
+    /**
+     * Runs Tuấn Anh's DTi allocation job for windows ending on or before this run's PeriodEnd, so the later calculation
+     * can read them. Source: docs/database/08-revenue-clearing.md §6 bước 3; UNI-32 Q3(1).
+     */
+    SettlementRunDetailResponse runAllocationJob(UUID settlementRunId);
+
     /** Calculates a DRAFT run: lines, one statement per party, totals, input hash, allocations marked. Source: srs-08 §3.3; UNI-66 §2.1. */
     SettlementRunDetailResponse calculateRun(UUID settlementRunId);
 

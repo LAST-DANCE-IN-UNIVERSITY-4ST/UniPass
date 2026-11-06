@@ -66,6 +66,7 @@ public enum ResponseMessage {
 
     // --- QUYẾT TOÁN & PHÂN BỔ DOANH THU (CLEARING & SETTLEMENT) ---
     SETTLEMENT_CREATED_SUCCESS("Tạo đợt quyết toán thành công"),
+    SETTLEMENT_ALLOCATION_JOB_SUCCESS("Chạy job phân bổ doanh thu thành công"),
     SETTLEMENT_APPROVED_SUCCESS("Phê duyệt đợt quyết toán thành công"),
     SETTLEMENT_DETAIL_SUCCESS("Lấy chi tiết đợt quyết toán thành công"),
     SETTLEMENT_CALCULATED_SUCCESS("Tính kỳ quyết toán thành công"),
