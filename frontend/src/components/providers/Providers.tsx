@@ -2,7 +2,7 @@
 
 import React, { type ReactNode } from "react"
 import { StyleProvider } from "@ant-design/cssinjs"
-import { ConfigProvider } from "antd"
+import { ConfigProvider, App } from "antd"
 import enUS from "antd/locale/en_US"
 import viVN from "antd/locale/vi_VN"
 import { antdTheme } from "../../lib/theme/antd-theme"
@@ -14,7 +14,7 @@ function AntdConfig({ children }: { children: ReactNode }) {
   const { locale } = useTranslation()
   return (
     <ConfigProvider theme={antdTheme} locale={locale === "en" ? enUS : viVN}>
-      {children}
+      <App>{children}</App>
     </ConfigProvider>
   )
 }

@@ -392,6 +392,8 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 
 `org` = chỉ dữ liệu của tổ chức mình (`DataScope = OWN_ORGANIZATION`).
 
+**Bổ sung 2026-11-05 (UNI-73, quyền đọc kỳ):** `GET /settlement-runs` và `GET /settlement-runs/{id}` cần `SETTLEMENT:READ` (trước đó `SETTLEMENT:RUN`, UNI-66 Q11 (c) hoãn việc này). Người có phạm vi toàn bộ (người lập, hai người duyệt, `FINANCE_APPROVER`, kiểm toán, `FINANCE_VIEWER`) thấy kỳ đầy đủ. Kế toán nhà vận hành (`OWN_ORGANIZATION`) chỉ thấy đầu kỳ (số kỳ, tháng, trạng thái, phiên bản), sao kê và dòng của đơn vị mình; không có tổng tiền, mã băm đầu vào, người lập, ghi chú; danh sách chỉ gồm kỳ đã có sao kê của đơn vị mình, kỳ khác trả 404. Không đổi seed vai trò, không đổi bảng.
+
 **Bổ sung 2026-11-03 (UNI-100 REVIEW-2 R2):** `GATE:TAP` — `POST /taps` chỉ `OPERATOR_STAFF` (Q5 a). Seed `V25__gate_tap_permission.sql`. `FRAUD:VIEW` seed `V23`.
 
 Hai vai trò của Sở Tài chính không có cột ở bảng trên: `FINANCE_VIEWER` có `SETTLEMENT:READ` (UNI-13 Q76). `FINANCE_APPROVER` có `SETTLEMENT:READ` và `SETTLEMENT:APPROVE`, chỉ được tính ở cấp 2 khi kỳ có trợ giá; cấp duyệt lấy từ `tblApprovalPolicy` (domain 08 §4.11) **[Q93, Q100]**.

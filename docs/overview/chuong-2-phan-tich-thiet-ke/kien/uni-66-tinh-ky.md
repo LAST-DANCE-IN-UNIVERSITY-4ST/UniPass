@@ -41,7 +41,7 @@ Nguồn tham chiếu: `.vibe/UNI-66/SPECS.md`, `.vibe/UNI-66/PLAN.md`, `docs/dat
 
 - Tính kỳ là một giao dịch: lỗi ở bất kỳ bước nào thì kỳ vẫn ở `DRAFT` và không ghi gì (PLAN §2.1).
 - Kỳ được khóa (`select … for update`) trong lúc tính, nên hai lần tính cùng lúc không cùng qua được bước kiểm `DRAFT`. Hai lần tạo kỳ cùng tháng cùng lúc bị unique của V20 chặn, trả 409.
-- Mọi API cần quyền `SETTLEMENT:RUN`. Người duyệt và kế toán chưa xem được kỳ: việc này để task sao kê, khi có lọc theo tổ chức (Q11 (c)).
+- Mọi API cần quyền `SETTLEMENT:RUN`. Hai API đọc kỳ (`GET /settlement-runs`, `GET /settlement-runs/{id}`) đã chuyển sang `SETTLEMENT:READ` có lọc theo tổ chức ở UNI-73 (05/11/2026), thay cho Q11 (c).
 - Ghi `tblSystemLog` khi tạo và khi tính kỳ.
 
 ## 2.3. Phân tích

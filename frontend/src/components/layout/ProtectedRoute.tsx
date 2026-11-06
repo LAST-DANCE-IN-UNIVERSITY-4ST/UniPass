@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { Spin } from "antd"
 import { useAuthStore } from "../../stores/authStore"
 import { destinationFor } from "../../features/auth/lib/destination"
-import { isAllowedRoute } from "./navConfig"
+import { canAccessRoute } from "./navConfig"
 
 export interface ProtectedRouteProps {
   children: ReactNode
@@ -13,7 +13,7 @@ export interface ProtectedRouteProps {
 
 /**
  * Ensures user is authenticated, has satisfied password change requirements,
- * and is accessing routes allowed for their UserType (STAFF vs PASSENGER) (UNI-44 SPECS §1.5).
+ * and is accessing routes allowed for their UserType (STAFF vs PASSENGER) and roles/permissions.
  */
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const router = useRouter()
@@ -33,7 +33,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
       return
     }
     if (status === "authenticated" && user) {
-      if (!isAllowedRoute(pathname, user.userType)) {
+      if (!canAccessRoute(pathname, user)) {
         router.replace(destinationFor(user))
       }
     }
@@ -51,7 +51,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     )
   }
 
-  if (user && !isAllowedRoute(pathname, user.userType)) {
+  if (user && !canAccessRoute(pathname, user)) {
     return (
       <div className="flex flex-1 items-center justify-center min-h-dvh bg-page">
         <Spin size="large" />

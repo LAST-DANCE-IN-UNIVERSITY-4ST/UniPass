@@ -689,7 +689,7 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 
 **List settlement runs**
 
-Needs the SETTLEMENT:RUN permission. Runs with the latest period first. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).
+Needs the SETTLEMENT:READ permission. Runs with the latest period first. An operator accountant (own-organization scope) sees only runs that have a statement of the own organization, header only. Page starts at 0; size is 1 to 100, otherwise 400 (INVALID_KEY).
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -729,7 +729,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.items[].totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.items[].totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.items[].totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.items[].totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.items[].totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.items[].totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.page` | integer int32 |  |  |
@@ -795,7 +795,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
@@ -822,7 +822,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Read a settlement run**
 
-Needs the SETTLEMENT:RUN permission (other readers come with the statement task). Returns the run, and the statements and lines of its current version. Source: docs/database/08-revenue-clearing.md §4.8–§4.10.
+Needs the SETTLEMENT:READ permission. Returns the run, and the statements and lines of its current version. An operator accountant (own-organization scope) gets the header only, without totals, input hash, maker or notes, and only the statements and lines of the own organization; a run without a statement of the own organization is 404. Source: docs/database/08-revenue-clearing.md §4.8–§4.10; UNI-73 B23–B25.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -873,7 +873,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
@@ -1011,7 +1011,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
@@ -1092,7 +1092,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
@@ -1325,7 +1325,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
@@ -1413,7 +1413,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
@@ -1540,7 +1540,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
 | `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
 | `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
-| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. example `300000` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
 | `data.statements` | OperatorStatementResponse[] |  |  |

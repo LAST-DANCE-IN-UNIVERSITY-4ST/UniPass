@@ -24,7 +24,7 @@ Không thêm thư viện. Thêm một biến môi trường `SEED_CLEARING_DEMO`
 
 ### 3.2.2. Các API
 
-Tất cả cần quyền `SETTLEMENT:RUN`. Tiền là số nguyên VND. Tài liệu sinh từ code ở `docs/api/chia-duyet.md`.
+Mở kỳ và tính kỳ cần `SETTLEMENT:RUN`; hai API đọc cần `SETTLEMENT:READ` từ UNI-73 (05/11/2026). Tiền là số nguyên VND. Tài liệu sinh từ code ở `docs/api/chia-duyet.md`.
 
 | Phương thức, đường dẫn | Việc | Lỗi nghiệp vụ |
 |---|---|---|

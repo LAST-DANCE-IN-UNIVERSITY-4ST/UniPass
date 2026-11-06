@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,69 @@ public class PassAllocationJdbcRepository {
                     .amountVnd(rs.getLong("TotalAmount"))
                     .build();
         }, settlementRunId, organizationId);
+    }
+
+    public record AllocationTicketDetail(
+            UUID passAllocationId,
+            Integer routeId,
+            String routeCode,
+            String routeName,
+            String ticketNo,
+            String productCode,
+            String passengerName,
+            Integer boardingsCount,
+            Long totalDistanceM,
+            Short modeId,
+            Integer baseFareVndUsed,
+            Integer perKmVndUsed
+    ) {}
+
+    // Reads ticket numbers, product codes, passenger names, route codes, usage and unit fare rates for a batch of allocation windows (08 §4.3; UNI-69).
+    public Map<String, AllocationTicketDetail> findTicketDetailsForAllocations(Collection<UUID> passAllocationIds) {
+        if (passAllocationIds == null || passAllocationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, AllocationTicketDetail> details = new HashMap<>();
+        String sql = "select a.PassAllocationId, al.RouteId, r.RouteCode, r.RouteName, al.ModeId, "
+                + "t.TicketNo, p.ProductCode, psg.FullName as PassengerName, "
+                + "coalesce(al.BoardingsCount, 0) as BoardingsCount, "
+                + "coalesce(al.TotalDistanceM, 0) as TotalDistanceM, "
+                + "al.BaseFareVndUsed, al.PerKmVndUsed "
+                + "from tblPassAllocation a "
+                + "left join tblPassengerTicket t on t.PassengerTicketId = a.PassengerTicketId "
+                + "left join tblTicketProduct p on p.TicketProductId = t.TicketProductId "
+                + "left join tblPassenger psg on psg.PassengerId = t.PassengerId "
+                + "left join tblPassAllocationLine al on al.PassAllocationId = a.PassAllocationId "
+                + "left join tblRoute r on r.RouteId = al.RouteId "
+                + "where a.PassAllocationId = any(?)";
+        jdbcTemplate.query(connection -> {
+            PreparedStatement ps = connection.prepareStatement(sql);
+            Array ids = connection.createArrayOf("uuid", passAllocationIds.toArray());
+            ps.setArray(1, ids);
+            return ps;
+        }, rs -> {
+            UUID allocId = rs.getObject("PassAllocationId", UUID.class);
+            Integer routeId = rs.getObject("RouteId") != null ? rs.getInt("RouteId") : null;
+            String routeCode = rs.getString("RouteCode");
+            String routeName = rs.getString("RouteName");
+            Short modeId = rs.getObject("ModeId") != null ? rs.getShort("ModeId") : null;
+            String ticketNo = rs.getString("TicketNo");
+            String productCode = rs.getString("ProductCode");
+            String passengerName = rs.getString("PassengerName");
+            int boardings = rs.getInt("BoardingsCount");
+            long distanceM = rs.getLong("TotalDistanceM");
+            Integer baseFareVndUsed = rs.getObject("BaseFareVndUsed") != null ? rs.getInt("BaseFareVndUsed") : null;
+            Integer perKmVndUsed = rs.getObject("PerKmVndUsed") != null ? rs.getInt("PerKmVndUsed") : null;
+
+            AllocationTicketDetail detail = new AllocationTicketDetail(
+                    allocId, routeId, routeCode, routeName, ticketNo, productCode, passengerName, boardings, distanceM,
+                    modeId, baseFareVndUsed, perKmVndUsed);
+            details.put(allocId.toString(), detail);
+            if (routeId != null) {
+                details.put(allocId + "_" + routeId, detail);
+            }
+        });
+        return details;
     }
 
     private record WindowRows(AllocationBucket bucket, List<PassAllocationRouteLine> lines) {}

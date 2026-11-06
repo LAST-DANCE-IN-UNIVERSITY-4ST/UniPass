@@ -126,3 +126,7 @@ Bước 3: chú thích OpenAPI tiếng Anh cho 5 endpoint mới và các endpoin
 - Test cũ gọi `dispute` không tệp sẽ trả 400 theo luật mới. Sửa test theo spec, không đổi số mong đợi nào về tiền.
 - Migration V26 đổi dữ liệu đã seed (tên, mã tổ chức, mã nhân viên, email). Cần chạy trên CSDL có V17 đã áp dụng.
 - Không có `docs/specs/backend`; mọi chỗ ghi đường dẫn đó thay bằng `docs/specs/kien/`.
+
+## Bổ sung 05/11/2026: quyền đọc kỳ (SPECS §7)
+
+Tệp: `SettlementRunController` (hai `@PreAuthorize` READ, mô tả OpenAPI), `SettlementRunServiceImpl` (`operatorScopeOrganizationId`, `detailOfOrganization`, `getRun`, `listRuns`), `SettlementRunMapper.toHeader`, `SettlementRunSummaryResponse` (`@JsonInclude(NON_NULL)`), `SettlementRunRepository.findOfOrganization`, `SettlementLineRepository` (hàm theo tổ chức), `SettlementRunScenarioTest` (T11 đổi, T35–T37), docs: `01-iam-rbac.md`, `srs-08` (UP-CLR-35, Q119), `man-hinh-ky-duyet-sao-ke.md`, overview UNI-66 và UNI-73, `docs/api`. Không migration.
