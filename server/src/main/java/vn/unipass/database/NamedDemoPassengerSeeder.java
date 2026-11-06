@@ -123,6 +123,7 @@ public class NamedDemoPassengerSeeder implements CommandLineRunner {
         var existing = userAccountRepository.findByLoginIdentifier(login);
         if (existing.isPresent() || userAccountRepository.existsById(ACCOUNT_ID)) {
             UUID existingAccountId = existing.map(UserAccount::getUserAccountId).orElse(ACCOUNT_ID);
+            syncDemoLoginCredentials(existingAccountId, login);
             ensureExistingDemoPassenger(existingAccountId, login);
             return;
         }
@@ -197,6 +198,26 @@ public class NamedDemoPassengerSeeder implements CommandLineRunner {
         fareMediumService.activateCard(TRANSIT_ACCOUNT_ID, MediumType.APP_QR, null);
         log.info("[NamedDemoPassengerSeeder.run] Seeded demo passenger {} with wallet {} VND and APP_QR", login, balanceVnd);
         systemLogService.log("NamedDemoPassengerSeeder", "run", "INFO", "Demo passenger seeded: " + login);
+    }
+
+    /** Keeps demo login/password aligned with SEED_DEMO_PASSENGER_* when the fixed demo account already exists. */
+    private void syncDemoLoginCredentials(UUID userAccountId, String login) {
+        userAccountRepository.findById(userAccountId).ifPresent(account -> {
+            boolean changed = false;
+            if (!login.equalsIgnoreCase(account.getLoginIdentifier())) {
+                account.setLoginIdentifier(login);
+                changed = true;
+            }
+            if (password != null && !password.isBlank()) {
+                account.setPasswordHash(passwordEncoder.encode(password));
+                changed = true;
+            }
+            if (changed) {
+                account.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
+                userAccountRepository.save(account);
+                log.info("[NamedDemoPassengerSeeder.run] Synced demo credentials for {}", login);
+            }
+        });
     }
 
     /** Account already registered (e.g. via /register): attach APP_QR and top up to the configured balance when short. */
