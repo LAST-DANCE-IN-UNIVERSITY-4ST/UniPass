@@ -11,6 +11,7 @@ import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
 import vn.unipass.dto.response.clearing.SettlementTaskResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
+import vn.unipass.dto.response.clearing.StatementProgressResponse;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementApproval;
@@ -44,6 +45,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "organizationId", source = "statement.organizationId")
     @Mapping(target = "organizationCode", source = "organization.organizationCode")
     @Mapping(target = "organizationName", source = "organization.organizationName")
+    @Mapping(target = "settlementRunId", source = "statement.settlementRunId")
     @Mapping(target = "status", source = "statement.status")
     @Mapping(target = "confirmDeadlineAt", source = "confirmDeadlineAt")
     @Mapping(target = "autoConfirmed",
@@ -103,6 +105,25 @@ public interface SettlementRunMapper {
     // One approval log record of a run (08 §4.12, UNI-68). The files are added by the service (UNI-73).
     @Mapping(target = "evidenceFiles", ignore = true)
     SettlementApprovalResponse toApproval(SettlementApproval approval);
+
+    // One statement's answer state in the run progress (08 §4.10, UNI-78 Q8).
+    @Mapping(target = "organizationCode", source = "organization.organizationCode")
+    @Mapping(target = "organizationName", source = "organization.organizationName")
+    @Mapping(target = "status", source = "statement.status")
+    @Mapping(target = "confirmedAt", source = "statement.confirmedAt")
+    StatementProgressResponse.ProgressStatement toProgressStatement(OperatorStatement statement, Organization organization);
+
+    // One approval decision in the run progress (08 §4.12, UNI-78 Q8).
+    StatementProgressResponse.ProgressApproval toProgressApproval(SettlementApproval approval);
+
+    // The current progress of a run; hasSubsidy and both lists are decided by the service (08 §4.8, UNI-78 Q8 to Q10).
+    @Mapping(target = "runVersion", source = "run.runVersion")
+    @Mapping(target = "runStatus", source = "run.status")
+    @Mapping(target = "createdAt", source = "run.createdAt")
+    @Mapping(target = "calculatedAt", source = "run.calculatedAt")
+    StatementProgressResponse toProgress(SettlementRun run, boolean hasSubsidy,
+            List<StatementProgressResponse.ProgressStatement> statements,
+            List<StatementProgressResponse.ProgressApproval> approvals);
 
     // A task of the caller that concerns a whole run (UNI-73 B19). Statement fields and the auto-confirmed list stay empty.
     @Mapping(target = "settlementRunId", source = "run.settlementRunId")

@@ -6,7 +6,6 @@ import { Table, Button, Tag, Tooltip } from "antd"
 import type { TableColumnsType } from "antd"
 import {
   EyeOutlined,
-  DownloadOutlined,
   PlusOutlined,
 } from "@ant-design/icons"
 import type { SettlementRunSummary } from "../../../types/clearing"
@@ -19,7 +18,7 @@ interface SettlementRunTableProps {
   loading?: boolean
   canCreate?: boolean
   onCreateClick?: () => void
-  onExportClick?: () => void
+  printAction?: React.ReactNode
 }
 
 export function SettlementRunTable({
@@ -27,7 +26,7 @@ export function SettlementRunTable({
   loading = false,
   canCreate = true,
   onCreateClick,
-  onExportClick,
+  printAction,
 }: SettlementRunTableProps) {
   const { t } = useTranslation()
 
@@ -190,13 +189,7 @@ export function SettlementRunTable({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={onExportClick}
-            className="!border-border hover:!border-primary text-xs"
-          >
-            Xuất danh sách
-          </Button>
+          {printAction}
         </div>
       </div>
 

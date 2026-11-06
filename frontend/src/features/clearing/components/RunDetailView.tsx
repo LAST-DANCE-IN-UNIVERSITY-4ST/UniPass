@@ -7,7 +7,6 @@ import type { MenuProps } from "antd"
 import {
   CalendarOutlined,
   DownOutlined,
-  DownloadOutlined,
   CalculatorOutlined,
   ReloadOutlined,
   SendOutlined,
@@ -20,6 +19,8 @@ import {
 import type { SettlementRunDetail, OperatorStatementSummary } from "../../../types/clearing"
 import { formatPeriodMonth } from "../lib/clearingFormat"
 import { RunStatusTag } from "./RunStatusTag"
+import { PrintReportButton } from "./PrintReportButton"
+import { buildRunReportDoc } from "../lib/runReportDocs"
 import { RunKpiCards } from "./RunKpiCards"
 import { RunProgressSteps } from "./RunProgressSteps"
 import { OverviewTab } from "./tab/OverviewTab"
@@ -34,7 +35,6 @@ import {
   submitSettlementRun,
 } from "../../../services/clearingService"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
-import { exportToCsv } from "../lib/exportCsv"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
@@ -193,21 +193,6 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
     }
   }
 
-  const handleExportReport = () => {
-    const headers = ["Mục", "Giá trị"]
-    const rows = [
-      ["Mã kỳ", run.runNo],
-      ["Kỳ đối soát", formatPeriodMonth(run.periodStart)],
-      ["Phiên bản", `V${run.runVersion}`],
-      ["Trạng thái", run.status],
-      ["Tổng doanh thu", run.totalGrossRevenueVnd ?? 0],
-      ["Tổng phân bổ", run.totalNetPayableVnd ?? run.totalGrossRevenueVnd ?? 0],
-      ["Tổng trợ giá", run.totalSubsidyVnd ?? 0],
-      ["Khấu trừ / chênh lệch", run.totalDeductionVnd ?? 0],
-    ]
-    exportToCsv(`Bao_cao_ky_${run.runNo}_V${run.runVersion}`, headers, rows)
-  }
-
   const tabItems = [
     {
       key: "overview",
@@ -328,13 +313,11 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
 
         {/* Action buttons (Tải báo cáo & Thao tác) */}
         <div className="flex items-center gap-2.5">
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={handleExportReport}
-            className="!border-border hover:!border-primary !font-semibold text-xs"
-          >
-            {t("clearing.downloadReport", { fallback: "Tải báo cáo" })}
-          </Button>
+          <PrintReportButton
+            label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
+            fileName={`Bao_cao_ky_${run.runNo}_V${run.runVersion}`}
+            buildDefinition={(meta, tr) => buildRunReportDoc({ run, meta }, tr)}
+          />
 
           {isOperator && actionMenuItems.length > 0 && (
             <Dropdown

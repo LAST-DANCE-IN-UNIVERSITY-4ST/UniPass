@@ -1,5 +1,7 @@
 import { apiRequest } from "../lib/api/apiClient"
 import type {
+  ComparisonLineItem,
+  ComparisonOrgItem,
   CreateSettlementRunRequest,
   SettlementApproval,
   SettlementComparison,
@@ -280,7 +282,35 @@ export async function getSettlementComparisons(
   if (fromVersion !== undefined) searchParams.set("fromVersion", String(fromVersion))
   if (toVersion !== undefined) searchParams.set("toVersion", String(toVersion))
   const qs = searchParams.toString() ? `?${searchParams.toString()}` : ""
-  return apiRequest<SettlementComparison>(`/settlement-runs/${id}/comparisons${qs}`)
+  const raw = await apiRequest<
+    Omit<SettlementComparison, "organizations" | "lines"> & {
+      organizations?: (ComparisonOrgItem & { lines?: ComparisonLineItem[] })[]
+      lines?: ComparisonLineItem[]
+    }
+  >(`/settlement-runs/${id}/comparisons${qs}`)
+  return normalizeSettlementComparison(raw)
+}
+
+// The API nests the lines under each organization; the screens read one flat list and an organization name (UNI-78 Q14).
+function normalizeSettlementComparison(
+  raw: Omit<SettlementComparison, "organizations" | "lines"> & {
+    organizations?: (ComparisonOrgItem & { lines?: ComparisonLineItem[] })[]
+    lines?: ComparisonLineItem[]
+  }
+): SettlementComparison {
+  const organizations = (raw.organizations ?? []).map((org) => ({
+    organizationCode: org.organizationCode,
+    organizationName: org.organizationName || org.organizationCode || "",
+    fromTotalVnd: org.fromTotalVnd,
+    toTotalVnd: org.toTotalVnd,
+    deltaVnd: org.deltaVnd,
+  }))
+  const lines =
+    raw.lines ??
+    (raw.organizations ?? []).flatMap((org) =>
+      (org.lines ?? []).map((line) => ({ ...line, organizationCode: org.organizationCode }))
+    )
+  return { settlementRunId: raw.settlementRunId, fromVersion: raw.fromVersion, toVersion: raw.toVersion, organizations, lines }
 }
 
 export function normalizeStatementEvidence(raw: Record<string, unknown> | null | undefined): StatementEvidence {
