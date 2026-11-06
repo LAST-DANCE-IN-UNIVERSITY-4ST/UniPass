@@ -3,6 +3,7 @@ package vn.unipass.dto.request.wallet;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import lombok.*;
@@ -29,6 +30,7 @@ public class TopUpRequest {
     Long amountVnd;
 
     @Schema(description = "The wallet PIN, exactly 6 digits.", example = "123456", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "PIN_FORMAT_INVALID")
     @Pattern(regexp = "\\d{6}", message = "PIN_FORMAT_INVALID")
     String pin;
 }

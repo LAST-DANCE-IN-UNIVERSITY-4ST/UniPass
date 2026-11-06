@@ -1,6 +1,7 @@
 package vn.unipass.dto.request.wallet;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -18,6 +19,7 @@ public class SetWalletPinRequest {
     String currentPin;
 
     @Schema(description = "New PIN, exactly 6 digits.", example = "654321", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "PIN_FORMAT_INVALID")
     @Pattern(regexp = "\\d{6}", message = "PIN_FORMAT_INVALID")
     String newPin;
 }

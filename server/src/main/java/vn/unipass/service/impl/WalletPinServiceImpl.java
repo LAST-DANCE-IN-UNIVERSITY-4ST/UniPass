@@ -7,8 +7,10 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.request.wallet.SetWalletPinRequest;
 import vn.unipass.dto.response.wallet.WalletPinStatusResponse;
@@ -42,6 +44,11 @@ public class WalletPinServiceImpl implements WalletPinService {
     SystemLogService systemLogService;
     WalletPinMapper walletPinMapper;
     Clock clock;
+    // Self-injected through the Spring proxy so recordFailedAttempt's own @Transactional(REQUIRES_NEW) actually takes
+    // effect: a plain `this.recordFailedAttempt(...)` call would bypass the proxy and just join the caller's
+    // transaction, which a wrong PIN then rolls back along with the counter it was meant to keep (UNI-75 Q8).
+    // ObjectProvider defers the lookup past construction, so this bean does not depend on itself while being built.
+    ObjectProvider<WalletPinServiceImpl> self;
 
     // Sets or changes the PIN; a PIN already set must be confirmed with the current one (UNI-75 Q8).
     @Override
@@ -99,18 +106,7 @@ public class WalletPinServiceImpl implements WalletPinService {
         }
 
         if (!passwordEncoder.matches(pin, row.getPinHash())) {
-            short attempts = (short) (row.getFailedAttempts() + 1);
-            if (attempts >= MAX_FAILED_ATTEMPTS) {
-                row.setFailedAttempts((short) 0);
-                row.setLockedUntil(now.plusMinutes(LOCKOUT_MINUTES));
-                log.warn("[WalletPinService.verifyPin] Account {} locked for {} minutes after {} wrong PINs", transitAccountId,
-                        LOCKOUT_MINUTES, attempts);
-                systemLogService.log("WalletPinService", "verifyPin", "WARN",
-                        "Wallet PIN locked for account " + transitAccountId + " after " + attempts + " wrong attempts");
-            } else {
-                row.setFailedAttempts(attempts);
-            }
-            walletPinRepository.save(row);
+            self.getObject().recordFailedAttempt(transitAccountId, now);
             throw new AppException(ErrorCode.WALLET_PIN_INCORRECT);
         }
 
@@ -119,6 +115,27 @@ public class WalletPinServiceImpl implements WalletPinService {
             row.setLockedUntil(null);
             walletPinRepository.save(row);
         }
+    }
+
+    // Persists one more wrong attempt (or the lockout at the 5th) in its own transaction, independent of the caller's
+    // — which is about to throw and roll back — so the counter is not lost the moment it is needed (UNI-75 Q8). Must
+    // be public: only a call through the Spring proxy (self-injected above) actually opens a new transaction here.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordFailedAttempt(UUID transitAccountId, OffsetDateTime now) {
+        WalletPin row = walletPinRepository.findById(transitAccountId)
+                .orElseThrow(() -> new IllegalStateException("Wallet PIN row disappeared mid-verification: " + transitAccountId));
+        short attempts = (short) (row.getFailedAttempts() + 1);
+        if (attempts >= MAX_FAILED_ATTEMPTS) {
+            row.setFailedAttempts((short) 0);
+            row.setLockedUntil(now.plusMinutes(LOCKOUT_MINUTES));
+            log.warn("[WalletPinService.verifyPin] Account {} locked for {} minutes after {} wrong PINs", transitAccountId,
+                    LOCKOUT_MINUTES, attempts);
+            systemLogService.log("WalletPinService", "verifyPin", "WARN",
+                    "Wallet PIN locked for account " + transitAccountId + " after " + attempts + " wrong attempts");
+        } else {
+            row.setFailedAttempts(attempts);
+        }
+        walletPinRepository.save(row);
     }
 
     // 404 when the account does not exist, then 403 when the caller is not its owner (same order as WalletServiceImpl).

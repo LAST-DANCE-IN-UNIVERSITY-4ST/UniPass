@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { CheckCircleFilled, WalletOutlined } from "@ant-design/icons"
 import { Alert, Skeleton } from "antd"
 import { HeroBanner } from "../../../components/layout/HeroBanner"
-import { PageHero } from "../../../components/layout/PageHero"
+import { PageBreadcrumb } from "../../../components/layout/PageBreadcrumb"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
@@ -73,7 +73,7 @@ export function WalletPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHero title={t("wallet.title", { fallback: "Ví điện tử" })} icon={WalletOutlined} />
+      <PageBreadcrumb title={t("wallet.title", { fallback: "Ví điện tử" })} />
 
       <HeroBanner
         title={t("wallet.balanceLabel", { fallback: "Số dư khả dụng" })}

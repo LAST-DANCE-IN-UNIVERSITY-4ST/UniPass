@@ -40,7 +40,7 @@ Yêu cầu gốc của người dùng (giữ nguyên để đối chiếu):
 | Q11 | Thiết kế theo mẫu assets cần gradient + minh họa địa danh Hà Nội (Khuê Văn Các, Hồ Gươm, xe buýt...) mà repo chưa có file ảnh nào. Mình (AI) không vẽ được minh họa y hệt mẫu — có đồng ý dùng: (a) icon Ant Design / SVG hình học đơn giản thay minh họa chi tiết, giữ đúng bố cục/màu/gradient, hay (b) bạn tự cung cấp file SVG/PNG minh họa để chèn vào? | Giới hạn năng lực tạo ảnh của AI; `unipass-design-system` hiện chỉ có token phẳng                                                                                                                        | Đề xuất (a): giữ đúng bố cục, gradient, card, stepper, QR, bảng... như mẫu, thay phần minh họa chi tiết (tháp rùa, xe buýt vẽ tay) bằng icon/pattern hình học đơn giản cùng tông màu — vẫn "đẹp, chuyên nghiệp" nhưng khả thi                                                                                                                                                                            | theo đề xuất     |
 | Q12 | Phạm vi áp dụng thiết kế mới: toàn bộ 5 màn Thu đã làm ở UNI-72 (vé, thẻ/QR, ví, gợi ý vé, hồ sơ) hay chỉ các màn xuất hiện trong 7 ảnh mẫu (mua vé, ví, QR vé, lịch sử chuyến đi)?                                                                                                                                                                          | Mẫu không có ảnh cho "Hồ sơ cá nhân"/"Gợi ý vé"                                                                                                                                                          | Đề xuất: áp dụng style mới cho toàn bộ 5 màn + thêm "Lịch sử chuyến đi" (6 màn), để nhất quán toàn module Thu                                                                                                                                                                                                                                                                                            | theo đề xuất     |
 
-| Q13 | **Phát hiện lúc code (bước 4):** `tblPayment.Direction` là `char(2)` (V08) nhưng `CK_tblPayment_Direction` cho phép `'OUT'` (3 ký tự) — chưa bao giờ ghi được, vì trước UNI-75 không tính năng nào dùng `Direction=OUT`. Hoàn tiền hủy vé (Q1) là tính năng đầu tiên cần ghi `OUT`, lộ lỗi cột quá hẹp. Xử lý thế nào? | Cột `char(2)` không chứa nổi giá trị 3 ký tự mà chính ràng buộc đã khai từ V08 | Mở rộng `char(2)` → `char(3)` (migration mới, không đổi tên cột, không mất dữ liệu cũ) | Mở rộng cột lên char(3) |
+| Q13 | **Phát hiện lúc code (bước 4):** `tblPayment.Direction` là `char(2)` (V08) nhưng `CK_tblPayment_Direction` cho phép `'OUT'` (3 ký tự) — chưa bao giờ ghi được, vì trước UNI-75 không tính năng nào dùng `Direction=OUT`. Hoàn tiền hủy vé (Q1) là tính năng đầu tiên cần ghi `OUT`, lộ lỗi cột quá hẹp. Xử lý thế nào? | Cột `char(2)` không chứa nổi giá trị 3 ký tự mà chính ràng buộc đã khai từ V08 | Mở rộng `char(2)` → `varchar(3)` (migration mới, không đổi tên cột, không mất dữ liệu cũ; `varchar` chứ không phải `char` vì cột `char(n)` tự đệm khoảng trắng cho đủ độ dài, làm `PaymentDirection.valueOf()` ném lỗi khi đọc lại qua JPA — lộ ra lúc chạy test) | Mở rộng cột lên varchar(3) |
 
 ## 3. Ngoài phạm vi (nhắc lại, không đổi trừ khi Answer ở trên nói khác)
 
@@ -51,3 +51,62 @@ Yêu cầu gốc của người dùng (giữ nguyên để đối chiếu):
 ## 4. Việc cần làm sau khi có Answer
 
 Không viết `PLAN.md`/code cho tới khi mọi ô Answer ở mục 2 được điền và nhận `approve 1`.
+
+## 6. Đối chiếu spec
+
+Skill: `unipass-review`.
+
+Kết luận: `KHỚP SPEC` (vòng 1 `.vibe/UNI-75/REVIEW.md` kết luận `KHÔNG KHỚP` vì R1/R2; đã sửa cùng ngày 06/11/2026, 41/41 test chạy lại PASS. `auto-review-round2` (`.vibe/UNI-75/REVIEW-2.md`) xác nhận R1/R2 đã sửa — 2/3, tiêu chí 3 "Chưa đạt" vì phát hiện mới N1: `docs/specs/tuan-anh/srs-06-ban-ve.md` §5.2 chưa cập nhật theo cam kết của `PLAN.md`, mâu thuẫn với hành vi mã thật. Đã sửa N1 ngay sau đó cùng ngày: cập nhật §5.2 và thêm dòng quyết định Q1 vào `docs/database/06-ticket-sales.md` §7)
+
+| Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
+|---|---|---|---|---|
+| Q1 (hoàn 100% khi hủy, không duyệt) | `TicketOrderServiceImpl.cancelTicket/doCancelTicket` | T1, T5, T6 | Đạt (đọc tĩnh) | Đạt |
+| Q2 (chỉ vé `ISSUED` được hủy) | `TicketOrderServiceImpl.doCancelTicket` | T1, T2 | Đạt (đọc tĩnh) | Đạt |
+| Q3 (chặn vé đã vào phân bổ DTi) | `TicketOrderServiceImpl.doCancelTicket` | T3 | Đạt (đọc tĩnh) | Đạt |
+| Q4 (chỉ chủ tài khoản tự hủy) | `PassengerTicketController`, `doCancelTicket` (404 không lộ vé người khác) | T4 | Đạt (đọc tĩnh) | Đạt |
+| Q1 (chống hủy/hoàn đôi, scope `REFUND`) | `IdempotencyScope.REFUND`, `IdempotencyService.execute` | T5, T6 | Đạt (đọc tĩnh) | Đạt |
+| Q5 (chỉ thêm UI, không cron thật) | `SettlementJobsPanel.tsx` | S6, S7 | Đạt (đọc tĩnh, `approve ui`) | Đạt |
+| Q6 (route `/settlement` có sẵn, ẩn/hiện theo quyền) | `app/(dashboard)/settlement/page.tsx` | S6, S7 | Đạt (đọc tĩnh, `approve ui`) | Đạt |
+| Q7 (lịch sử chuyến đi, làm hộ Bảo) | `RideController`, `RideHistoryServiceImpl`, `RideHistoryMapper` | T16, T17, U2 | Đạt (đọc tĩnh) | Đạt |
+| Q8 (bảng `tblWalletPin`, 6 số, khóa 15 phút/5 lần sai) | `WalletPinServiceImpl`, `V27__wallet_pin.sql`, `WalletPinMapper` | T7, T8, T9, T10, T11, T18, T19, U1 | Đạt (đọc tĩnh) | Đạt (T11 xác nhận bộ đếm khóa thật sau khi vá lỗi `REQUIRES_NEW`; T18, T19 thêm sau vòng 1 để vá R1) |
+| Q9 (PIN chỉ áp nạp tiền) | `WalletServiceImpl.doTopUp` gọi `walletPinService.verifyPin` | T9, T12, S1, S2 | Đạt (đọc tĩnh) | Đạt |
+| Q10 (giới hạn 10.000–20.000.000đ, bội số 1.000) | `TopUpRequest` (`@Min/@Max`), `WalletServiceImpl.doTopUp` | T13, T14, T15 | Đạt (đọc tĩnh) | Đạt |
+| Q11 (hình học đơn giản thay minh họa chi tiết) | `HeroBanner.tsx`, `StepperNav.tsx` | S1, S3, S5, S6 | Đạt (đọc tĩnh) | Đạt (`approve ui`) |
+| Q12 (áp style mới cho 6 màn) | `WalletPanel`, `TicketsScreen`, `MyCardPanel`, `RecommendationCard`, `profile/page.tsx`, `RideHistoryList` | S1, S3, S4, S5 | Đạt (đọc tĩnh) | Đạt (`approve ui`) |
+| Q13 (`tblPayment.Direction` char(2)→varchar(3)) | `V28__payment_direction_width.sql`, `Payment.java` (`@JdbcTypeCode`) | T1 (ghi `Direction=OUT` lúc hoàn tiền) | Đạt (đọc tĩnh) | Đạt |
+| R1 (thiếu `@NotBlank` cho `pin`/`newPin`, 500 thay vì 400) | `TopUpRequest.java`, `SetWalletPinRequest.java` | T18, T19 | — (phát hiện ở bước 4, không có ở bước 3) | Đạt (vá ngay sau `auto-review` vòng 1, xem 6.2) |
+
+| Hạng mục | Bước 3 | Bước 4 |
+|---|---|---|
+| Quy ước | Đạt — layered đúng (`controller→service→repository`), mọi entity→DTO qua mapper (`WalletPinMapper`, `RideHistoryMapper` mới, `TicketOrderMapper.toTicketResponse` tái dùng), tiền là `long` xuyên suốt, PIN hash bằng `BCryptPasswordEncoder` có sẵn | Đạt — `./mvnw -q compile` sạch, `npx tsc --noEmit`/`npm run build` sạch |
+| Logic | Đạt (đọc tĩnh) | Đạt sau khi vá 3 lỗi lộ ra lúc chạy test thật (khóa PIN qua `REQUIRES_NEW` tự gọi không qua proxy; cờ seed demo lẫn giữa lớp test; `tblPayment.Direction` quá hẹp — xem `SESSION.md`), rồi vá tiếp R1 (Major, thiếu `@NotBlank`) và R2 (Minor, `TEST.md` T13/T15 ghi sai Input) do `auto-review` vòng 1 tìm thấy |
+| Ca trong TEST.md | Chưa chạy | Đạt hết sau khi vá R1 — T1–T19 (41/41 cùng `WalletPinScenarioTest`/`TicketCancelScenarioTest`/`RideHistoryScenarioTest`/`WalletTopUpScenarioTest`), S1–S7 (`approve ui`) |
+| Unit test | Chưa chạy | Đạt — U1 (`WalletPinMapperTest`), U2 (`RideHistoryMapperTest`), 4/4 |
+
+Ghi chú: Không có câu hỏi CRITICAL nào còn bỏ ngỏ ở bước 4 — `auto-review` vòng 1 xác nhận 13/13 câu ở mục 2 đã có Answer và các nhánh CRITICAL (hoàn tiền, khóa PIN, quyền sở hữu, chống hủy/nạp đôi) đều có mã + ca test chạy thật. R1 là lỗi triển khai thiếu validate (không phải quyết định nghiệp vụ mới), đã vá cùng ngày.
+
+**Cập nhật sau `auto-review` vòng 1 (`.vibe/UNI-75/REVIEW.md`, 2026-11-06):** Tìm được 1 Major xác nhận (R1) và 1 Minor xác nhận (R2), không có câu hỏi CRITICAL mới. R1: `TopUpRequest.pin` và `SetWalletPinRequest.newPin` chỉ có `@Pattern` (cho `null` đi qua theo hợp đồng Bean Validation), thiếu hẳn trường `pin`/`newPin` trong body làm `BCryptPasswordEncoder.matches/encode(null, ...)` ném `IllegalArgumentException` → HTTP 500 thay vì 400 `PIN_FORMAT_INVALID`. Đã vá: thêm `@NotBlank(message = "PIN_FORMAT_INVALID")` lên cả hai trường, thêm 2 ca hồi quy (`WalletPinScenarioTest.t13_missingPinOnTopUpRejectedAsBadRequest`, `t14_missingNewPinOnSetRejectedAsBadRequest`, ghi ở `TEST.md` T18/T19). R2: `TEST.md` T13/T15 ghi cột Input là 5.000đ/25.000.000đ nhưng ca thật (`WalletTopUpScenarioTest.t18_amountIsBoundedAndMustBeAMultipleOf1000`) dùng 9.000đ/20.000.001đ — đã sửa cột Input cho khớp số thật. Chạy lại `TicketCancelScenarioTest,WalletPinScenarioTest,RideHistoryScenarioTest,WalletTopUpScenarioTest` → 41/41 PASS. `docs/api` (`scripts/unipass.sh docs`) chạy lại sau khi thêm `@NotBlank`: `check=ok`, không có thay đổi nào tới schema `required` của `TopUpRequest`/`SetWalletPinRequest` (đã khai `requiredMode = Schema.RequiredMode.REQUIRED` tường minh từ trước, trước cả bản vá). 5 "Đề xuất bổ sung" của vòng 1 (G1–G5) không bắt buộc sửa trước `approve 4`, để người dùng quyết định. Tiếp theo: `auto-review-docs` (tài liệu này) rồi `auto-review-round2`.
+
+### 6.1 Câu hỏi cần xác nhận
+
+| # | Mức | Nghiệp vụ / mã | Căn cứ spec | Căn cứ mã | Câu hỏi | Trả lời |
+|---|---|---|---|---|---|---|
+
+Không có câu hỏi CRITICAL mới ở vòng 1 — `auto-review` xác nhận 13/13 câu ở mục 2 đã có Answer.
+
+### 6.2 Phát hiện
+
+| # | Mức | Trạng thái | Vị trí | Spec | Tình huống | Cách sửa |
+|---|---|---|---|---|---|---|
+| R1 | Major | Đã sửa | `TopUpRequest.java` (`pin`), `SetWalletPinRequest.java` (`newPin`) | SPECS Q4 gốc "bắt buộc mã PIN mỗi lần nạp"; `PLAN.md` §3 | `@Pattern` một mình cho `null` đi qua; thiếu trường `pin`/`newPin` trong body làm `BCryptPasswordEncoder.matches/encode(null, ...)` ném `IllegalArgumentException` → 500 `UNCATEGORIZED_EXCEPTION` thay vì 400 `PIN_FORMAT_INVALID`. Lặp lại y hệt ở cả hai DTO | Đã thêm `@NotBlank(message = "PIN_FORMAT_INVALID")` cùng `@Pattern` trên cả hai trường; thêm `WalletPinScenarioTest.t13_missingPinOnTopUpRejectedAsBadRequest` (T18), `t14_missingNewPinOnSetRejectedAsBadRequest` (T19); chạy lại 41/41 PASS |
+| R2 | Minor | Đã sửa | `TEST.md` T13, T15 | `TEST.md` tự mô tả đây là ca "chạy thật" | Cột Input ghi 5.000đ/25.000.000đ, khác số thật đã gửi trong `t18_amountIsBoundedAndMustBeAMultipleOf1000` (9.000đ/20.000.001đ) | Đã sửa cột Input của T13/T15 trong `TEST.md` khớp đúng số đã chạy |
+
+### 6.3 Đề xuất bổ sung
+
+| # | Thiếu gì | Spec im lặng ở | Đề xuất | Cỡ | Vừa P0 và 20/11 |
+|---|---|---|---|---|---|
+| G1 | Hủy vé khi `PricePaidVnd = 0` (vé `FREE`, ví dụ Vành đai 1): mã bỏ qua tạo `Payment`/`LedgerEntry` khi `amount == 0`, đúng vì `CK(AmountVnd > 0)` của `tblLedgerEntry`, nhưng không có ca T riêng xác nhận | `TEST.md` chỉ có T1 với `priceVnd=50000` | Thêm một ca kiểm tra hủy vé `FREE` (giá 0đ): 200, `Status=CANCELLED`, không tạo `Payment`/`LedgerEntry` nào | S | Có |
+| G2 | PIN sai dưới 2 request song song thật (2 tab/2 thiết bị) cho cùng tài khoản — `FailedAttempts` đọc-sửa-ghi không `@Version`/lock, có thể mất 1 lần đếm dưới tải đồng thời thật | `SPECS.md` Q8 chỉ mô tả ngưỡng khóa, không nói race hai request song song | Ghi nhận, không bắt sửa ngay: thêm `@Version` vào `tblWalletPin` hoặc `SELECT ... FOR UPDATE` khi tăng `FailedAttempts` | S | Có thể để sau 20/11 (rủi ro thấp) |
+| G3 | Hủy vé hoàn tiền xong, nếu `TransitAccountId` bị `SUSPENDED` ngay sau khi hoàn — không có cơ chế chặn hoàn vào ví không `ACTIVE` (khác `doTopUp` đã kiểm tra) | `SPECS.md` Q1-Q4 không nói tới trạng thái tài khoản lúc hủy | Thêm kiểm tra `TransitAccount.Status == ACTIVE` trước khi hoàn tiền trong `doCancelTicket` | S | Có |
+| G4 | `GET /rides/mine`, `POST/GET /wallets/{id}/pin` chưa có ca T xác nhận một tài khoản khác không đọc được dữ liệu của người khác (tương tự T4 đã làm cho hủy vé) | `TEST.md` không có ca ownership cho T16/T17 hay cho `GET/POST /wallets/{id}/pin` | Thêm 1 ca mỗi API: tài khoản B gọi bằng `transitAccountId` của A → 403/404 | S | Có |
+| G5 | Màn `/settlement` ẩn/hiện theo quyền ở client, nhưng không có ca S nào xác nhận API thật trả 403 khi gọi thẳng `POST /settlement-runs/{id}/calculations` không qua UI | `TEST.md` S7 chỉ kiểm tra UI ẩn, không kiểm tra API | Thêm 1 ca gọi thẳng API bằng tài khoản không có quyền, xác nhận 403 (có thể trích lại từ UNI-69/UNI-73) | S | Có |

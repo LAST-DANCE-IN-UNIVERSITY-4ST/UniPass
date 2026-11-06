@@ -224,6 +224,7 @@ Thu (Collect): the rider's own purchased tickets
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/passenger-tickets/mine` | List my purchased tickets |
+| POST | `/api/v1/passenger-tickets/{passengerTicketId}/cancel` | Cancel my own ticket and refund it |
 
 ### GET `/api/v1/passenger-tickets/mine`
 
@@ -264,6 +265,45 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
 | `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/passenger-tickets/{passengerTicketId}/cancel`
+
+**Cancel my own ticket and refund it**
+
+Cancels a ticket the logged-in passenger owns and refunds its PricePaidVnd to the wallet in full, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerTicketId (path)` | string uuid | yes | Ticket to cancel |
+| `Idempotency-Key (header)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The cancelled ticket, refunded. |
+| 400 | Missing or too-long Idempotency-Key (IDEMPOTENCY_KEY_INVALID). |
+| 404 | No such ticket, or it is not the caller's own (PASSENGER_TICKET_NOT_FOUND). |
+| 409 | The ticket is not ISSUED (TICKET_NOT_CANCELLABLE), its allocation already started (TICKET_ALLOCATION_LOCKED), or the idempotency key clashes (IDEMPOTENCY_CONFLICT). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PassengerTicketResponse |  |  |
+| `data.passengerTicketId` | string uuid |  |  |
+| `data.pricePaidVnd` | integer int64 |  | Price paid for this ticket in VND. example `250000` |
+| `data.productCode` | string |  |  |
+| `data.purchasedAt` | string date-time |  |  |
+| `data.riderClass` | enum (STANDARD, PRIORITY) |  |  |
+| `data.status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
+| `data.ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
 | `message` | string |  |  |
 
 ## PhysicalCardRequest
@@ -539,6 +579,8 @@ Thu (Collect): wallet balance and top-up.
 |---|---|---|
 | GET | `/api/v1/wallets/{transitAccountId}/balance` | Get a wallet balance |
 | GET | `/api/v1/wallets/{transitAccountId}/ledger` | Get my wallet statement |
+| GET | `/api/v1/wallets/{transitAccountId}/pin` | Get my wallet PIN status |
+| POST | `/api/v1/wallets/{transitAccountId}/pin` | Set or change my wallet PIN |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up` | Top up a wallet |
 
 ### GET `/api/v1/wallets/{transitAccountId}/balance`
@@ -622,6 +664,78 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.totalPages` | integer int32 |  |  |
 | `message` | string |  |  |
 
+### GET `/api/v1/wallets/{transitAccountId}/pin`
+
+**Get my wallet PIN status**
+
+Needs the WALLET:TOPUP permission. Only the owner of the account may read it. Returns whether a PIN has been set yet, and a lockout time if wrong attempts have locked it (UNI-75 Q8, Q9).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The PIN status. |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No such transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | WalletPinStatusResponse |  |  |
+| `data.lockedUntil` | string date-time |  | Set only while a lockout from wrong attempts is in effect |
+| `data.pinSet` | boolean |  | True once a PIN has been set at least once |
+| `message` | string |  |  |
+
+### POST `/api/v1/wallets/{transitAccountId}/pin`
+
+**Set or change my wallet PIN**
+
+Needs the WALLET:TOPUP permission. Sets the PIN the first time with newPin alone; changing an existing PIN also needs the correct currentPin. Only the owner of the account may call this (UNI-75 Q8).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `currentPin` | string |  | Current PIN, required only when one is already set. example `"123456"` |
+| `newPin` | string | yes | New PIN, exactly 6 digits. length >= 1. pattern `\d{6}`. example `"654321"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The PIN is now set. |
+| 400 | newPin is not exactly 6 digits (PIN_FORMAT_INVALID), or currentPin is wrong (CURRENT_PIN_INCORRECT). |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No such transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | WalletPinStatusResponse |  |  |
+| `data.lockedUntil` | string date-time |  | Set only while a lockout from wrong attempts is in effect |
+| `data.pinSet` | boolean |  | True once a PIN has been set at least once |
+| `message` | string |  |  |
+
 ### POST `/api/v1/wallets/{transitAccountId}/top-up`
 
 **Top up a wallet**
@@ -641,7 +755,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `amountVnd` | integer int64 | yes | Top-up amount in VND, a positive integer. >= 1. example `100000` |
+| `amountVnd` | integer int64 | yes | Top-up amount in VND: a multiple of 1,000, from 10,000 to 20,000,000. >= 10000. <= 20000000. example `100000` |
+| `pin` | string | yes | The wallet PIN, exactly 6 digits. length >= 1. pattern `\d{6}`. example `"123456"` |
 
 **Responses**
 

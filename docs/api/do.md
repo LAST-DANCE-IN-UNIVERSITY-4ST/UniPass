@@ -233,6 +233,61 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | object |  |  |
 | `message` | string |  |  |
 
+## Ride
+
+Đo (Measure): the logged-in passenger's own ride history.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/rides/mine` | List my ride history |
+
+### GET `/api/v1/rides/mine`
+
+**List my ride history**
+
+Returns the logged-in passenger's own rides, newest boarding first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /passenger-tickets/mine — no extra permission gate. Source: docs/database/07-afc-events-rides.md §4.3; UNI-75 Q7.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | One page of rides, empty when the account has none yet. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseRideHistoryResponse |  |  |
+| `data.items` | RideHistoryResponse[] |  |  |
+| `data.items[].alightedAt` | string date-time |  | When the passenger alighted; null while the ride is still open |
+| `data.items[].boardedAt` | string date-time |  | When the passenger boarded |
+| `data.items[].coverageType` | string |  | STORED_VALUE, TIME_PASS, SINGLE_TICKET, FREE_ENTITLEMENT or UNPAID |
+| `data.items[].destinationStopName` | string |  | Destination stop name, when known |
+| `data.items[].distanceM` | integer int32 |  | Distance of the ride in metres, when known |
+| `data.items[].fareAmountVnd` | integer int64 |  | Fare actually charged for this ride, in VND; null when not yet charged |
+| `data.items[].mode` | string |  | BUS, METRO or BRT |
+| `data.items[].originStopName` | string |  | Origin stop name, when known (BUS boarding may not record one) |
+| `data.items[].paymentClass` | string |  | ELECTRONIC or CASH |
+| `data.items[].rideId` | integer int64 |  | Ride identifier |
+| `data.items[].routeCode` | string |  | Route code, e.g. '07' |
+| `data.items[].routeName` | string |  | Route name |
+| `data.items[].status` | string |  | OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED or FARE_FAILED |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
 ## Tap
 
 Module Đo: gate tap-in and tap-out (UNI-100).

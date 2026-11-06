@@ -3,7 +3,7 @@
 import { ShoppingOutlined } from "@ant-design/icons"
 import { Tabs } from "antd"
 import { HeroBanner } from "../../../components/layout/HeroBanner"
-import { PageHero } from "../../../components/layout/PageHero"
+import { PageBreadcrumb } from "../../../components/layout/PageBreadcrumb"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { BuyTicketFlow } from "./BuyTicketFlow"
 import { MyTicketsList } from "./MyTicketsList"
@@ -14,7 +14,7 @@ export function TicketsScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHero title={t("ticket.buyTitle", { fallback: "Mua vé" })} icon={ShoppingOutlined} />
+      <PageBreadcrumb title={t("ticket.buyTitle", { fallback: "Mua vé" })} />
       <HeroBanner
         title={t("ticket.heroTitle", { fallback: "Mua vé phương tiện công cộng" })}
         subtitle={t("ticket.heroSubtitle", { fallback: "Một vé dùng chung xe buýt và metro, thanh toán ngay từ ví điện tử." })}
