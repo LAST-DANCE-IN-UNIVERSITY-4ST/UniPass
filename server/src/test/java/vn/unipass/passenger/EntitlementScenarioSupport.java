@@ -162,6 +162,7 @@ public abstract class EntitlementScenarioSupport {
         JdbcTemplate db = admin();
         db.update("delete from tblEntitlementEvidence");
         db.update("delete from tblPassengerEntitlement");
+        db.update("delete from tblPassengerIdentity");
         // Child rows before passenger (demo seed / prior tests may leave transit accounts).
         db.update("delete from tblLedgerEntry where TransitAccountId in ("
                 + "select TransitAccountId from tblTransitAccount where PassengerId in ("

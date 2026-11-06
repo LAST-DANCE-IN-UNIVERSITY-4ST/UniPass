@@ -107,8 +107,9 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         if (!Boolean.TRUE.equals(type.getRequiresEvidence()) || Boolean.TRUE.equals(type.getAutoDerivedFromDob())) {
             throw new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
         }
-        if (passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
-                passenger.getPassengerId(), type.getEntitlementTypeId(), "PENDING")) {
+        // One PENDING locks further submits (any entitlement type) until staff decides.
+        if (passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(
+                passenger.getPassengerId(), "PENDING")) {
             throw new AppException(ErrorCode.ENTITLEMENT_PENDING_EXISTS);
         }
         LocalDate today = LocalDate.now(clock);
@@ -117,6 +118,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 passenger.getPassengerId(), type.getEntitlementTypeId(), today)) {
             throw new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
+        // Prefer profile DOB; request DOB only fills when profile is empty.
         validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
         validateImage(evidenceFile);
 

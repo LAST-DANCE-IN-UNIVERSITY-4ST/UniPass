@@ -63,7 +63,9 @@ public class OpenApiConfig {
                         new Tag().name("Network").description("Đo (Measure): seeded routes, stops and AFC devices"),
                         new Tag().name("Tap").description("Đo (Measure): gate tap-in and tap-out"),
                         new Tag().name("Fraud").description("Đo (Measure): fraud alerts from tap rules"),
-                        new Tag().name("Passenger").description("Đo (Measure): passenger profile for entitlements")))
+                        new Tag().name("Passenger").description("Đo (Measure): passenger profile for entitlements"),
+                        new Tag().name("Identity").description("Đo (Measure): counter identity verification via ID photo"),
+                        new Tag().name("Entitlement").description("Đo (Measure): entitlement application and staff review")))
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME))
                 .components(new Components()
                         .addSchemas(ERROR_SCHEMA, errorBody)
@@ -129,7 +131,7 @@ public class OpenApiConfig {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
                 .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/afc-devices/**",
                         base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**",
-                        base + "/entitlement-types/**", base + "/entitlements/**")
+                        base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**")
                 .build();
     }
 

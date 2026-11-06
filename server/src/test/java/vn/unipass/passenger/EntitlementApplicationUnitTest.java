@@ -130,7 +130,7 @@ class EntitlementApplicationUnitTest {
                 .thenReturn(Optional.of(passenger(userId, PassengerVerificationLevel.COUNTER_VERIFIED, null)));
         when(entitlementTypeRepository.findByEntitlementCode("FREE_POOR"))
                 .thenReturn(Optional.of(evidenceType("FREE_POOR", (short) 2)));
-        when(passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(any(), anyShort(), eq("PENDING")))
+        when(passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(any(), eq("PENDING")))
                 .thenReturn(false);
         when(passengerEntitlementRepository.existsActiveApproved(any(), anyShort(), any())).thenReturn(false);
         MockMultipartFile pdf = new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1, 2, 3});
@@ -165,7 +165,7 @@ class EntitlementApplicationUnitTest {
         when(passengerRepository.findByUserAccountId(userId)).thenReturn(Optional.of(pax));
         when(entitlementTypeRepository.findByEntitlementCode("FREE_POOR"))
                 .thenReturn(Optional.of(evidenceType("FREE_POOR", (short) 3)));
-        when(passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(any(), anyShort(), eq("PENDING")))
+        when(passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(any(), eq("PENDING")))
                 .thenReturn(false);
         when(passengerEntitlementRepository.existsActiveApproved(any(), anyShort(), any())).thenReturn(false);
         when(passengerEntitlementRepository.saveAndFlush(any())).thenAnswer(inv -> {
@@ -195,7 +195,7 @@ class EntitlementApplicationUnitTest {
                 .thenReturn(Optional.of(passenger(userId, PassengerVerificationLevel.COUNTER_VERIFIED, LocalDate.of(1990, 1, 1))));
         when(entitlementTypeRepository.findByEntitlementCode("PRIORITY_STUDENT"))
                 .thenReturn(Optional.of(evidenceType("PRIORITY_STUDENT", (short) 4)));
-        when(passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(any(), anyShort(), eq("PENDING")))
+        when(passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(any(), eq("PENDING")))
                 .thenReturn(false);
         when(passengerEntitlementRepository.existsActiveApproved(any(), anyShort(), any())).thenReturn(true);
         assertThatThrownBy(() -> service.submitApplication(

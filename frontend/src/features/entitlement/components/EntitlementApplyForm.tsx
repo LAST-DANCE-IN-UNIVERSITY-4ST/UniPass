@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Alert, Button, Form, Input, Select, Upload, Typography } from "antd"
+import { useEffect, useMemo, useState } from "react"
+import { Alert, Button, Form, Input, Select, Tag, Upload, Typography } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
 import { InboxOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -24,7 +24,12 @@ type FormValues = {
   issuerReference?: string
 }
 
-export function EntitlementApplyForm() {
+type Props = {
+  /** When false, form stays locked until identity is COUNTER_VERIFIED / EKYC_ID (UNI-103 Q10 a). */
+  verificationUnlocked?: boolean
+}
+
+export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const [types, setTypes] = useState<EntitlementTypeDto[]>([])
@@ -33,6 +38,18 @@ export function EntitlementApplyForm() {
   const [saving, setSaving] = useState(false)
   const [fileList, setFileList] = useState<UploadFile[]>([])
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [updateOpen, setUpdateOpen] = useState(false)
+
+  const pendingRow = useMemo(
+    () => history.find((row) => row.approvalStatus === "PENDING") ?? null,
+    [history],
+  )
+  const approvedRow = useMemo(
+    () => history.find((row) => row.approvalStatus === "APPROVED") ?? null,
+    [history],
+  )
+  const showForm =
+    verificationUnlocked && !pendingRow && (!approvedRow || updateOpen)
 
   const entitlementCode = Form.useWatch("entitlementCode", form)
   const provinceCode = Form.useWatch("provinceCode", form)
@@ -100,9 +117,10 @@ export function EntitlementApplyForm() {
         issuerReference: values.issuerReference,
         file,
       })
-      setHistory((prev) => [created, ...prev])
+      setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
       form.resetFields()
       setFileList([])
+      setUpdateOpen(false)
       setMessage({
         type: "success",
         text: t("entitlement.submitSuccess", {
@@ -127,114 +145,190 @@ export function EntitlementApplyForm() {
       <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
         {t("entitlement.applyHint", {
           fallback:
-            "Chọn đối tượng ưu tiên/miễn phí, nhập thông tin liên hệ và tải một ảnh minh chứng. Cần xác thực CCCD hoặc quầy trước khi nộp.",
+            "Một đối tượng mỗi lần nộp. Nhập ngày sinh trên form này (dùng cho miễn giảm theo tuổi). Chỉ một hồ sơ chờ duyệt tại một thời điểm.",
         })}
       </Typography.Paragraph>
 
-      <Form
-        form={form}
-        layout="vertical"
-        onFinish={(v) => void onFinish(v)}
-        disabled={loading}
-        className="max-w-xl"
-      >
-        <Form.Item
-          name="entitlementCode"
-          label={t("entitlement.type", { fallback: "Đối tượng" })}
-          rules={[{ required: true, message: t("entitlement.typeRequired", { fallback: "Chọn đối tượng" }) }]}
-        >
-          <Select
-            placeholder={t("entitlement.typePlaceholder", { fallback: "Chọn đối tượng" })}
-            options={types.map((row) => ({
-              value: row.entitlementCode,
-              label: t(`entitlement.code.${row.entitlementCode}`, {
-                fallback: row.entitlementName,
+      {!verificationUnlocked ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("entitlement.lockedTitle", {
+            fallback: "Cần xác thực danh tính trước",
+          })}
+          description={t("entitlement.lockedHint", {
+            fallback: "Hoàn tất xác thực CCCD (phần phía trên) và chờ duyệt rồi mới nộp miễn giảm.",
+          })}
+        />
+      ) : null}
+
+      {verificationUnlocked && pendingRow ? (
+        <Alert
+          type="info"
+          showIcon
+          message={
+            <span className="inline-flex flex-wrap items-center gap-2">
+              {t("entitlement.pendingLockTitle", { fallback: "Đang chờ duyệt hồ sơ" })}
+              <Tag color="processing">PENDING</Tag>
+            </span>
+          }
+          description={t("entitlement.pendingLockHint", {
+            code: t(`entitlement.code.${pendingRow.entitlementCode}`, {
+              fallback: pendingRow.entitlementCode,
+            }),
+            fallback:
+              "Đối tượng: {{code}}. Form đã khóa — không nộp thêm cho đến khi được duyệt hoặc từ chối.",
+          })}
+        />
+      ) : null}
+
+      {verificationUnlocked && !pendingRow && approvedRow && !updateOpen ? (
+        <div className="space-y-3 rounded-md border border-border bg-surface-muted p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Typography.Text strong>
+              {t("entitlement.approvedTitle", { fallback: "Hồ sơ đã được duyệt" })}
+            </Typography.Text>
+            <Tag color="success">APPROVED</Tag>
+          </div>
+          <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
+            {t("entitlement.approvedHint", {
+              code: t(`entitlement.code.${approvedRow.entitlementCode}`, {
+                fallback: approvedRow.entitlementCode,
               }),
-            }))}
-            onChange={() => {
-              form.setFieldsValue({ provinceCode: undefined, universityId: undefined })
-            }}
-          />
-        </Form.Item>
+              fallback: "Đối tượng hiện tại: {{code}}. Bấm cập nhật nếu muốn đổi đối tượng hoặc minh chứng.",
+            })}
+          </Typography.Paragraph>
+          <Button type="default" onClick={() => setUpdateOpen(true)}>
+            {t("entitlement.updateAction", { fallback: "Cập nhật hồ sơ" })}
+          </Button>
+        </div>
+      ) : null}
 
-        {isStudent ? (
-          <>
-            <Form.Item
-              name="provinceCode"
-              label={t("entitlement.province", { fallback: "Tỉnh / thành phố" })}
-              rules={[{ required: true }]}
-            >
-              <Select
-                options={VN_UNIVERSITY_PROVINCES.map((p) => ({ value: p.code, label: p.name }))}
-                onChange={() => form.setFieldsValue({ universityId: undefined })}
-              />
-            </Form.Item>
-            <Form.Item
-              name="universityId"
-              label={t("entitlement.university", { fallback: "Trường đại học" })}
-              rules={[{ required: true }]}
-            >
-              <Select
-                disabled={!provinceCode}
-                options={universities.map((u) => ({ value: u.id, label: u.name }))}
-              />
-            </Form.Item>
-            <Form.Item
-              name="issuerReference"
-              label={t("entitlement.studentId", { fallback: "Mã sinh viên (tuỳ chọn)" })}
-            >
-              <Input maxLength={60} />
-            </Form.Item>
-          </>
-        ) : null}
-
-        <Form.Item
-          name="fullName"
-          label={t("entitlement.fullName", { fallback: "Họ và tên" })}
-          rules={[{ required: true }]}
+      {showForm ? (
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(v) => void onFinish(v)}
+          disabled={loading}
+          className="max-w-xl"
         >
-          <Input maxLength={150} />
-        </Form.Item>
-        <Form.Item
-          name="dateOfBirth"
-          label={t("entitlement.dateOfBirth", { fallback: "Ngày sinh" })}
-          rules={[{ required: true }]}
-        >
-          <Input type="date" />
-        </Form.Item>
-        <Form.Item
-          name="phoneNumber"
-          label={t("entitlement.phone", { fallback: "Số điện thoại liên hệ" })}
-          rules={[{ required: true }]}
-        >
-          <Input maxLength={20} />
-        </Form.Item>
-
-        <Form.Item label={t("entitlement.evidence", { fallback: "Ảnh minh chứng" })} required>
-          <Upload.Dragger
-            accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-            maxCount={1}
-            fileList={fileList}
-            beforeUpload={() => false}
-            onChange={({ fileList: next }) => setFileList(next.slice(-1))}
+          <Form.Item
+            name="entitlementCode"
+            label={t("entitlement.type", { fallback: "Đối tượng" })}
+            rules={[{ required: true, message: t("entitlement.typeRequired", { fallback: "Chọn đối tượng" }) }]}
           >
-            <p className="ant-upload-drag-icon">
-              <InboxOutlined />
-            </p>
-            <p className="ant-upload-text">
-              {t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB, một ảnh." })}
-            </p>
-          </Upload.Dragger>
-        </Form.Item>
+            <Select
+              placeholder={t("entitlement.typePlaceholder", { fallback: "Chọn đối tượng" })}
+              options={types.map((row) => ({
+                value: row.entitlementCode,
+                label: t(`entitlement.code.${row.entitlementCode}`, {
+                  fallback: row.entitlementName,
+                }),
+              }))}
+              onChange={() => {
+                form.setFieldsValue({ provinceCode: undefined, universityId: undefined })
+              }}
+            />
+          </Form.Item>
 
-        <Button type="primary" htmlType="submit" loading={saving}>
-          {t("entitlement.submit", { fallback: "Nộp hồ sơ" })}
-        </Button>
-      </Form>
+          {isStudent ? (
+            <>
+              <Form.Item
+                name="provinceCode"
+                label={t("entitlement.province", { fallback: "Tỉnh / thành phố" })}
+                rules={[{ required: true }]}
+              >
+                <Select
+                  options={VN_UNIVERSITY_PROVINCES.map((p) => ({ value: p.code, label: p.name }))}
+                  onChange={() => form.setFieldsValue({ universityId: undefined })}
+                />
+              </Form.Item>
+              <Form.Item
+                name="universityId"
+                label={t("entitlement.university", { fallback: "Trường đại học" })}
+                rules={[{ required: true }]}
+              >
+                <Select
+                  disabled={!provinceCode}
+                  options={universities.map((u) => ({ value: u.id, label: u.name }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="issuerReference"
+                label={t("entitlement.studentId", { fallback: "Mã sinh viên (tuỳ chọn)" })}
+              >
+                <Input maxLength={60} />
+              </Form.Item>
+            </>
+          ) : null}
+
+          <Form.Item
+            name="fullName"
+            label={t("entitlement.fullName", { fallback: "Họ và tên" })}
+            rules={[{ required: true }]}
+          >
+            <Input maxLength={150} />
+          </Form.Item>
+          <Form.Item
+            name="dateOfBirth"
+            label={t("entitlement.dateOfBirth", { fallback: "Ngày sinh" })}
+            rules={[{ required: true }]}
+            extra={t("entitlement.dobHint", {
+              fallback: "Dùng để cấp miễn giảm theo tuổi (≥60, dưới 6).",
+            })}
+          >
+            <Input type="date" />
+          </Form.Item>
+          <Form.Item
+            name="phoneNumber"
+            label={t("entitlement.phone", { fallback: "Số điện thoại liên hệ" })}
+            rules={[{ required: true }]}
+          >
+            <Input maxLength={20} />
+          </Form.Item>
+
+          <Form.Item label={t("entitlement.evidence", { fallback: "Ảnh minh chứng" })} required>
+            <Upload.Dragger
+              accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+              maxCount={1}
+              fileList={fileList}
+              beforeUpload={() => false}
+              onChange={({ fileList: next }) => setFileList(next.slice(-1))}
+            >
+              <p className="ant-upload-drag-icon">
+                <InboxOutlined />
+              </p>
+              <p className="ant-upload-text">
+                {t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB, một ảnh." })}
+              </p>
+            </Upload.Dragger>
+          </Form.Item>
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="primary" htmlType="submit" loading={saving}>
+              {approvedRow
+                ? t("entitlement.submitUpdate", { fallback: "Gửi cập nhật" })
+                : t("entitlement.submit", { fallback: "Nộp hồ sơ" })}
+            </Button>
+            {approvedRow && updateOpen ? (
+              <Button
+                type="default"
+                onClick={() => {
+                  setUpdateOpen(false)
+                  form.resetFields()
+                  setFileList([])
+                }}
+              >
+                {t("common.cancel", { fallback: "Hủy" })}
+              </Button>
+            ) : null}
+          </div>
+        </Form>
+      ) : null}
 
       {message ? <Alert type={message.type} showIcon message={message.text} /> : null}
 
-      {history.length > 0 ? (
+      {history.length > 0 && !pendingRow ? (
         <div className="space-y-2">
           <Typography.Text strong>
             {t("entitlement.history", { fallback: "Lịch sử hồ sơ của tôi" })}

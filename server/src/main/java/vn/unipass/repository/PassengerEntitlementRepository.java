@@ -35,6 +35,9 @@ public interface PassengerEntitlementRepository extends JpaRepository<PassengerE
     boolean existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
             UUID passengerId, Short entitlementTypeId, String approvalStatus);
 
+    /** Any PENDING application for this passenger (any entitlement type). */
+    boolean existsByPassengerIdAndApprovalStatus(UUID passengerId, String approvalStatus);
+
     /** Active APPROVED of one type on a date — UNI-102 R1 a / docs/database/03 §4.5. */
     @Query(
             value = """

@@ -5,10 +5,10 @@ import { VN_UNIVERSITY_PROVINCES } from "../../../src/features/entitlement/data/
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
 
-function renderForm() {
+function renderForm(verificationUnlocked = true) {
   return render(
     <I18nProvider>
-      <EntitlementApplyForm />
+      <EntitlementApplyForm verificationUnlocked={verificationUnlocked} />
     </I18nProvider>,
   )
 }
@@ -48,13 +48,14 @@ describe("EntitlementApplyForm", () => {
       ]),
       "GET /api/v1/passengers/me/entitlements": ok([]),
     })
-    renderForm()
+    renderForm(true)
     expect(await screen.findByText("Đối tượng")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Nộp hồ sơ" })).toBeTruthy()
     expect(screen.getByText("Ảnh minh chứng")).toBeTruthy()
+    expect(screen.getByText("Ngày sinh")).toBeTruthy()
   })
 
-  it("T11b shows history row when API returns prior application", async () => {
+  it("T11b PENDING hides submit form and shows lock alert", async () => {
     installFakeApi({
       "GET /api/v1/entitlement-types": ok([
         {
@@ -77,10 +78,39 @@ describe("EntitlementApplyForm", () => {
         },
       ]),
     })
-    renderForm()
+    renderForm(true)
     await waitFor(() => {
       expect(screen.getByText(/PENDING/)).toBeTruthy()
     })
-    expect(screen.getByText("Lịch sử hồ sơ của tôi")).toBeTruthy()
+    expect(screen.getByText("Đang chờ duyệt hồ sơ")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
+  })
+
+  it("shows update action when APPROVED and no PENDING", async () => {
+    installFakeApi({
+      "GET /api/v1/entitlement-types": ok([
+        {
+          entitlementTypeId: 2,
+          entitlementCode: "FREE_POOR",
+          entitlementName: "FREE_POOR",
+          entitlementClass: "FREE",
+          requiresEvidence: true,
+        },
+      ]),
+      "GET /api/v1/passengers/me/entitlements": ok([
+        {
+          passengerEntitlementId: "11111111-1111-4111-8111-111111111111",
+          passengerId: "22222222-2222-4222-8222-222222222222",
+          entitlementCode: "FREE_POOR",
+          entitlementClass: "FREE",
+          approvalStatus: "APPROVED",
+          validFrom: "2026-11-05",
+          sourceChannel: "APP",
+        },
+      ]),
+    })
+    renderForm(true)
+    expect(await screen.findByRole("button", { name: "Cập nhật hồ sơ" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
   })
 })

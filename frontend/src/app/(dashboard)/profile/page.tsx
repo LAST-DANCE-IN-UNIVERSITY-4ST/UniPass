@@ -31,17 +31,20 @@ import {
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { destinationFor } from "../../../features/auth/lib/destination"
-import { PassengerDobForm } from "../../../features/profile/components/PassengerDobForm"
 import { EntitlementApplyForm } from "../../../features/entitlement/components/EntitlementApplyForm"
+import { IdentityVerifySection } from "../../../features/identity/components/IdentityVerifySection"
 import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
+import type { PassengerIdentityStatusDto } from "../../../types/identity"
 
 export default function ProfilePage() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
+  const [identityStatus, setIdentityStatus] = React.useState<PassengerIdentityStatusDto | null>(null)
 
   if (!user) return null
 
   const isStaff = user.userType === "STAFF"
+  const entitlementUnlocked = Boolean(identityStatus?.verifiedEnoughForEntitlement)
   const homeHref = destinationFor(user)
   const displayName = user.fullName || user.email
 
@@ -196,15 +199,15 @@ export default function ProfilePage() {
           <Card
             title={
               <Space size={8}>
-                <UserOutlined className="text-primary text-base" />
+                <IdcardOutlined className="text-primary text-base" />
                 <span className="font-semibold text-text">
-                  {t("profile.dateOfBirth", { fallback: "Ngày sinh (miễn giảm)" })}
+                  {t("identity.applyTitle", { fallback: "Xác thực danh tính" })}
                 </span>
               </Space>
             }
             className="rounded-lg border-border bg-surface w-full"
           >
-            <PassengerDobForm />
+            <IdentityVerifySection onStatusChange={setIdentityStatus} />
           </Card>
           <Card
             title={
@@ -217,7 +220,7 @@ export default function ProfilePage() {
             }
             className="rounded-lg border-border bg-surface w-full"
           >
-            <EntitlementApplyForm />
+            <EntitlementApplyForm verificationUnlocked={entitlementUnlocked} />
           </Card>
         </>
       ) : null}

@@ -1,0 +1,192 @@
+package vn.unipass.service.impl;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.identity.IdentityReviewResponse;
+import vn.unipass.entity.Passenger;
+import vn.unipass.entity.PassengerIdentity;
+import vn.unipass.enums.IdentityReviewStatus;
+import vn.unipass.enums.IdentityVerifiedMethod;
+import vn.unipass.enums.PassengerVerificationLevel;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.PassengerIdentityMapper;
+import vn.unipass.repository.PassengerIdentityRepository;
+import vn.unipass.repository.PassengerRepository;
+import vn.unipass.repository.StaffRepository;
+import vn.unipass.service.IdentityReviewService;
+import vn.unipass.service.PhotoStorageService;
+import vn.unipass.service.SystemLogService;
+
+/**
+ * Approves or rejects PENDING identity rows and sets COUNTER_VERIFIED. Source: docs/database/03 §4.1–4.2; UNI-103 Q3, Q6, Q9.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class IdentityReviewServiceImpl implements IdentityReviewService {
+
+    PassengerIdentityRepository passengerIdentityRepository;
+    PassengerRepository passengerRepository;
+    StaffRepository staffRepository;
+    PhotoStorageService photoStorageService;
+    PassengerIdentityMapper passengerIdentityMapper;
+    SystemLogService systemLogService;
+    Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<IdentityReviewResponse> list(String reviewStatus) {
+        log.info("[IdentityReviewService.list] status={}", reviewStatus);
+        List<PassengerIdentity> rows;
+        if (reviewStatus == null || reviewStatus.isBlank()) {
+            rows = passengerIdentityRepository.findAllByOrderByCreatedAtDesc().stream()
+                    .filter(i -> i.getReviewStatus() != null)
+                    .toList();
+        } else {
+            IdentityReviewStatus status = parseStatus(reviewStatus);
+            rows = passengerIdentityRepository.findByReviewStatusOrderByCreatedAtDesc(status);
+        }
+        return rows.stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public IdentityReviewResponse get(Long passengerIdentityId) {
+        log.info("[IdentityReviewService.get] {}", passengerIdentityId);
+        return toResponse(requireIdentity(passengerIdentityId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadedEvidence downloadPhoto(Long passengerIdentityId) {
+        log.info("[IdentityReviewService.downloadPhoto] {}", passengerIdentityId);
+        PassengerIdentity identity = requireIdentity(passengerIdentityId);
+        if (identity.getPhotoStorageKey() == null || identity.getPhotoStorageKey().isBlank()) {
+            throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+        }
+        Resource resource = photoStorageService.loadAsResource(identity.getPhotoStorageKey());
+        String storageKey = identity.getPhotoStorageKey();
+        String fileName = "identity-" + identity.getPassengerIdentityId() + extensionOf(storageKey);
+        String contentType = contentTypeOf(storageKey);
+        long size = 0L;
+        try {
+            size = resource.contentLength();
+        } catch (Exception ignored) {
+            // optional
+        }
+        return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    @Override
+    @Transactional
+    public IdentityReviewResponse approve(Long passengerIdentityId, UUID reviewerUserAccountId) {
+        log.info("[IdentityReviewService.approve] {} by {}", passengerIdentityId, reviewerUserAccountId);
+        ensureStaff(reviewerUserAccountId);
+        PassengerIdentity identity = requireIdentity(passengerIdentityId);
+        if (identity.getReviewStatus() != IdentityReviewStatus.PENDING) {
+            throw new AppException(ErrorCode.IDENTITY_NOT_PENDING);
+        }
+        Passenger passenger = passengerRepository.findById(identity.getPassengerId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        identity.setReviewStatus(IdentityReviewStatus.APPROVED);
+        identity.setRejectReason(null);
+        identity.setVerifiedAt(now);
+        identity.setVerifiedMethod(IdentityVerifiedMethod.COUNTER_MANUAL);
+        identity.setVerifiedBy(reviewerUserAccountId);
+        identity.setUpdatedBy(reviewerUserAccountId);
+        passengerIdentityRepository.clearPrimaryForPassenger(passenger.getPassengerId());
+        identity.setPrimary(true);
+        passengerIdentityRepository.saveAndFlush(identity);
+
+        if (passenger.getVerificationLevel() != PassengerVerificationLevel.EKYC_ID) {
+            passenger.setVerificationLevel(PassengerVerificationLevel.COUNTER_VERIFIED);
+            passenger.setUpdatedBy(reviewerUserAccountId);
+            passengerRepository.saveAndFlush(passenger);
+        }
+
+        systemLogService.log("IdentityReviewService", "approve", "INFO",
+                "identity=" + passengerIdentityId + " passenger=" + passenger.getPassengerId());
+        log.info("[IdentityReviewService.approve] done {}", passengerIdentityId);
+        return toResponse(identity, passenger);
+    }
+
+    @Override
+    @Transactional
+    public IdentityReviewResponse reject(Long passengerIdentityId, UUID reviewerUserAccountId, String rejectReason) {
+        log.info("[IdentityReviewService.reject] {} by {}", passengerIdentityId, reviewerUserAccountId);
+        ensureStaff(reviewerUserAccountId);
+        if (rejectReason == null || rejectReason.isBlank() || rejectReason.length() > 300) {
+            throw new AppException(ErrorCode.IDENTITY_REJECT_REASON_REQUIRED);
+        }
+        PassengerIdentity identity = requireIdentity(passengerIdentityId);
+        if (identity.getReviewStatus() != IdentityReviewStatus.PENDING) {
+            throw new AppException(ErrorCode.IDENTITY_NOT_PENDING);
+        }
+        identity.setReviewStatus(IdentityReviewStatus.REJECTED);
+        identity.setRejectReason(rejectReason.strip());
+        identity.setUpdatedBy(reviewerUserAccountId);
+        passengerIdentityRepository.saveAndFlush(identity);
+
+        systemLogService.log("IdentityReviewService", "reject", "INFO", "identity=" + passengerIdentityId);
+        log.info("[IdentityReviewService.reject] done {}", passengerIdentityId);
+        return toResponse(identity);
+    }
+
+    private IdentityReviewResponse toResponse(PassengerIdentity identity) {
+        Passenger passenger = passengerRepository.findById(identity.getPassengerId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        return toResponse(identity, passenger);
+    }
+
+    private IdentityReviewResponse toResponse(PassengerIdentity identity, Passenger passenger) {
+        return passengerIdentityMapper.toReviewResponse(
+                identity, passenger.getFullName(), passenger.getVerificationLevel());
+    }
+
+    private PassengerIdentity requireIdentity(Long id) {
+        return passengerIdentityRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.IDENTITY_NOT_FOUND));
+    }
+
+    private void ensureStaff(UUID userAccountId) {
+        if (!staffRepository.existsById(userAccountId)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    private static IdentityReviewStatus parseStatus(String raw) {
+        try {
+            return IdentityReviewStatus.valueOf(raw.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    private static String extensionOf(String key) {
+        int dot = key.lastIndexOf('.');
+        return dot >= 0 ? key.substring(dot) : ".bin";
+    }
+
+    private static String contentTypeOf(String key) {
+        String lower = key.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) {
+            return "image/png";
+        }
+        return "image/jpeg";
+    }
+}

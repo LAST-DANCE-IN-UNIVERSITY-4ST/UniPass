@@ -14,6 +14,7 @@ import {
   UserOutlined,
   BulbOutlined,
   SafetyCertificateOutlined,
+  IdcardOutlined,
 } from "@ant-design/icons"
 import type { CurrentUser, UserType } from "../../types/auth"
 
@@ -105,6 +106,13 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.entitlementReview",
     fallbackLabel: "Duyệt miễn giảm",
     icon: SafetyCertificateOutlined,
+  },
+  {
+    key: "identity-review",
+    href: "/identity/review",
+    labelKey: "nav.identityReview",
+    fallbackLabel: "Duyệt danh tính",
+    icon: IdcardOutlined,
   },
 ]
 
