@@ -40,6 +40,7 @@ import vn.unipass.enums.TapType;
 import vn.unipass.enums.TransportMode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.repository.AccountBalanceJdbcRepository;
 import vn.unipass.repository.AfcDeviceRepository;
 import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.RideJdbcRepository;
@@ -80,6 +81,7 @@ public class TapServiceImpl implements TapService {
     AfcDeviceRepository afcDeviceRepository;
     PassengerEntitlementRepository passengerEntitlementRepository;
     TransitAccountRepository transitAccountRepository;
+    AccountBalanceJdbcRepository accountBalanceJdbcRepository;
     RideProperties rideProperties;
     SystemLogService systemLogService;
     Clock clock;
@@ -185,6 +187,7 @@ public class TapServiceImpl implements TapService {
         } catch (DataIntegrityViolationException ex) {
             throw new AppException(ErrorCode.TAP_ALREADY_IN);
         }
+        Long fareAmount = decision.fareAmountVnd();
         Long balance = null;
 
         if (decision.coverage() == CoverageType.STORED_VALUE) {
@@ -192,6 +195,7 @@ public class TapServiceImpl implements TapService {
                 FareHoldResult hold = rideWalletService.holdFare(new HoldFareCommand(
                         medium.transitAccountId(), rideId, businessDate, variant.getRouteVariantId(), seqNo, businessDate, mode));
                 balance = hold.balanceVnd();
+                fareAmount = hold.heldAmountVnd();
                 rideJdbcRepository.updateAfterTapIn(rideId, businessDate, hold.heldAmountVnd(), hold.fareRuleId(),
                         RideFareStatus.PENDING, null, decision.fareWeightMilli());
             } catch (AppException ex) {
@@ -200,10 +204,12 @@ public class TapServiceImpl implements TapService {
                 }
                 throw ex;
             }
+        } else {
+            balance = currentBalanceOrNull(medium.transitAccountId());
         }
 
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(rideId)
-                .rideStatus(RideStatus.OPEN).fareAmountVnd(decision.fareAmountVnd()).balanceVnd(balance).build();
+                .rideStatus(RideStatus.OPEN).fareAmountVnd(fareAmount).balanceVnd(balance).releasedAmountVnd(null).build();
     }
 
     private TapResponse tapOut(TapRequest request, LocalDate businessDate, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
@@ -231,6 +237,7 @@ public class TapServiceImpl implements TapService {
 
         Long released = null;
         long fareAmount = 0L;
+        Long balance = null;
         RideFareStatus fareStatus = open.fareStatus();
 
         if (open.coverageType() == CoverageType.STORED_VALUE) {
@@ -240,18 +247,30 @@ public class TapServiceImpl implements TapService {
                     open.fareRuleId()));
             released = release.releasedAmountVnd();
             fareAmount = heldVnd - released;
+            balance = release.balanceVnd();
             fareStatus = RideFareStatus.CHARGED;
         } else if (open.coverageType() == CoverageType.TIME_PASS) {
             fareStatus = RideFareStatus.COVERED_BY_PASS;
+            balance = currentBalanceOrNull(medium.transitAccountId());
         } else {
             fareAmount = open.fareAmountVnd() != null ? open.fareAmountVnd() : 0L;
+            balance = currentBalanceOrNull(medium.transitAccountId());
         }
 
         rideJdbcRepository.completeRide(open.rideId(), open.businessDate(), tapId, businessDate, alight.getStopId(), tappedAt,
                 distance, DistanceSource.TAP_PAIR.name(), released, fareAmount, weightMilli, RideStatus.COMPLETED, fareStatus);
 
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(open.rideId())
-                .rideStatus(RideStatus.COMPLETED).fareAmountVnd(fareAmount).build();
+                .rideStatus(RideStatus.COMPLETED).fareAmountVnd(fareAmount).balanceVnd(balance)
+                .releasedAmountVnd(released).build();
+    }
+
+    private Long currentBalanceOrNull(UUID transitAccountId) {
+        if (transitAccountId == null) {
+            return null;
+        }
+        var balance = accountBalanceJdbcRepository.findBalance(transitAccountId);
+        return balance.isPresent() ? balance.getAsLong() : null;
     }
 
     private CoverageDecision decideCoverage(Route route, String zone, LocalDate businessDate, UUID passengerId,
@@ -354,6 +373,7 @@ public class TapServiceImpl implements TapService {
     }
 
     private TapResponse toResponse(TapRecord tap, Optional<RideRecord> ride) {
+        Long balance = currentBalanceOrNull(tap.transitAccountId());
         return TapResponse.builder()
                 .allowed(tap.resultCode() == TapResultCode.ALLOW)
                 .resultCode(tap.resultCode())
@@ -362,6 +382,8 @@ public class TapServiceImpl implements TapService {
                 .rideId(ride.map(RideRecord::rideId).orElse(null))
                 .rideStatus(ride.map(RideRecord::status).orElse(null))
                 .fareAmountVnd(ride.map(RideRecord::fareAmountVnd).orElse(null))
+                .balanceVnd(balance)
+                .releasedAmountVnd(ride.map(RideRecord::releasedAmountVnd).orElse(null))
                 .build();
     }
 }

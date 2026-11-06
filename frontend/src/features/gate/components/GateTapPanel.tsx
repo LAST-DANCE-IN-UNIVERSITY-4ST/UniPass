@@ -150,14 +150,30 @@ export function GateTapPanel({ context, onTapResult }: GateTapPanelProps) {
                   {t("gate.rideId", { fallback: "Mã chuyến" })}: {lastResult.rideId}
                 </li>
               ) : null}
-              {lastResult.fareAmountVnd != null ? (
+              {lastResult.rideStatus === "OPEN" && lastResult.fareAmountVnd != null ? (
                 <li>
-                  {t("gate.fareAmount", { fallback: "Cước" })}: {lastResult.fareAmountVnd.toLocaleString("vi-VN")} ₫
+                  {t("gate.heldAmount", { fallback: "Đã giữ (đến cuối tuyến)" })}:{" "}
+                  {lastResult.fareAmountVnd.toLocaleString("vi-VN")} ₫
+                </li>
+              ) : null}
+              {lastResult.rideStatus === "COMPLETED" && lastResult.fareAmountVnd != null ? (
+                <li>
+                  {t("gate.tripFare", { fallback: "Phí chuyến" })}:{" "}
+                  {lastResult.fareAmountVnd.toLocaleString("vi-VN")} ₫
+                </li>
+              ) : null}
+              {lastResult.rideStatus === "COMPLETED" &&
+              lastResult.releasedAmountVnd != null &&
+              lastResult.releasedAmountVnd > 0 ? (
+                <li>
+                  {t("gate.releasedAmount", { fallback: "Đã hoàn (không đi hết tuyến)" })}:{" "}
+                  {lastResult.releasedAmountVnd.toLocaleString("vi-VN")} ₫
                 </li>
               ) : null}
               {lastResult.balanceVnd != null ? (
                 <li>
-                  {t("gate.balance", { fallback: "Số dư ví" })}: {lastResult.balanceVnd.toLocaleString("vi-VN")} ₫
+                  {t("gate.balance", { fallback: "Số dư ví" })}:{" "}
+                  {lastResult.balanceVnd.toLocaleString("vi-VN")} ₫
                 </li>
               ) : null}
             </ul>
