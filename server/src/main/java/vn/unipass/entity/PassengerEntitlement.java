@@ -2,12 +2,13 @@ package vn.unipass.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
 
-/** Approved benefit on a passenger. Source: docs/database/03-passenger-identity-entitlement.md §4.5. */
+/** Approved or pending benefit on a passenger. Source: docs/database/03-passenger-identity-entitlement.md §4.5. */
 @Getter
 @Setter
 @SuperBuilder
@@ -40,4 +41,19 @@ public class PassengerEntitlement extends BaseEntity {
 
     @Column(name = "SourceChannel", nullable = false, length = 15)
     String sourceChannel;
+
+    @Column(name = "IssuerName", length = 200)
+    String issuerName;
+
+    @Column(name = "IssuerReference", length = 60)
+    String issuerReference;
+
+    @Column(name = "ReviewedBy")
+    UUID reviewedBy;
+
+    @Column(name = "ReviewedAt")
+    OffsetDateTime reviewedAt;
+
+    @Column(name = "RejectReason", length = 300)
+    String rejectReason;
 }

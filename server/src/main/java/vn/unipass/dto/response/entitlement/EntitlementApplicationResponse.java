@@ -1,0 +1,57 @@
+package vn.unipass.dto.response.entitlement;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Schema(description = "Passenger entitlement application with evidence metadata (UNI-102).")
+public class EntitlementApplicationResponse {
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    UUID passengerEntitlementId;
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    UUID passengerId;
+
+    @Schema(description = "Passenger display name at review time")
+    String passengerFullName;
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "PRIORITY_STUDENT")
+    String entitlementCode;
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "PRIORITY")
+    String entitlementClass;
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "PENDING")
+    String approvalStatus;
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    LocalDate validFrom;
+
+    LocalDate validTo;
+
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "APP")
+    String sourceChannel;
+
+    String issuerName;
+
+    String issuerReference;
+
+    UUID reviewedBy;
+
+    OffsetDateTime reviewedAt;
+
+    String rejectReason;
+
+    List<EntitlementEvidenceResponse> evidenceFiles;
+}

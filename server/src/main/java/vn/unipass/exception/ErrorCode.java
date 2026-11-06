@@ -132,7 +132,32 @@ public enum ErrorCode {
     CONCURRENT_UPDATE(HttpStatus.CONFLICT, "Dữ liệu vừa được thay đổi bởi người hoặc hệ thống khác, vui lòng tải lại"),
 
     // --- AI ---
-    RECOMMENDATION_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy model gợi ý vé đang ACTIVE trong tblAiModelRegistry");
+    RECOMMENDATION_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy model gợi ý vé đang ACTIVE trong tblAiModelRegistry"),
+
+    // --- UNI-102: ENTITLEMENT APPLICATION ---
+    ENTITLEMENT_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy loại đối tượng ưu tiên/miễn phí"),
+    ENTITLEMENT_TYPE_NOT_APPLYABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Đối tượng này không đăng ký qua app (tự sinh theo tuổi hoặc không cần minh chứng)"),
+    ENTITLEMENT_VERIFICATION_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Cần xác thực CCCD (eKYC) hoặc quầy trước khi nộp hồ sơ miễn giảm"),
+    ENTITLEMENT_PENDING_EXISTS(HttpStatus.CONFLICT, "Đã có hồ sơ đang chờ duyệt cho đối tượng này"),
+    ENTITLEMENT_ACTIVE_EXISTS(HttpStatus.CONFLICT, "Đã có đối tượng này còn hiệu lực — không nộp hồ sơ mới cho đến khi hết hạn hoặc bị thu hồi"),
+    ENTITLEMENT_APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ miễn giảm"),
+    ENTITLEMENT_NOT_PENDING(HttpStatus.CONFLICT, "Hồ sơ không còn ở trạng thái chờ duyệt"),
+    ENTITLEMENT_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối là bắt buộc (tối đa 300 ký tự)"),
+    ENTITLEMENT_ISSUER_REQUIRED(HttpStatus.BAD_REQUEST, "Sinh viên phải chọn/nhập tên trường"),
+    ENTITLEMENT_EVIDENCE_IMAGE_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Minh chứng chỉ chấp nhận ảnh JPEG hoặc PNG"),
+    PHONE_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số điện thoại liên hệ là bắt buộc"),
+
+    // --- UNI-103: IDENTITY COUNTER VERIFICATION ---
+    IDENTITY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ xác thực danh tính"),
+    IDENTITY_PENDING_EXISTS(HttpStatus.CONFLICT, "Đã có hồ sơ xác thực đang chờ duyệt"),
+    IDENTITY_ALREADY_VERIFIED(HttpStatus.CONFLICT, "Danh tính đã được xác thực (eKYC hoặc quầy)"),
+    IDENTITY_NOT_PENDING(HttpStatus.CONFLICT, "Hồ sơ xác thực không còn ở trạng thái chờ duyệt"),
+    IDENTITY_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối là bắt buộc (tối đa 300 ký tự)"),
+    IDENTITY_PHOTO_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Ảnh giấy tờ phải là JPEG hoặc PNG, tối đa 5 MB"),
+    IDENTITY_ID_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số CCCD/CMND là bắt buộc"),
+    IDENTITY_ID_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "Số CCCD phải gồm 9 hoặc 12 chữ số"),
+    IDENTITY_TYPE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Demo chỉ chấp nhận loại giấy tờ CCCD"),
+    IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số giấy tờ đã gắn với hành khách khác");
 
     private final int code;
     private final String message;

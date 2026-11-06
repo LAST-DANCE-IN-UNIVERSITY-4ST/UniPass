@@ -1,0 +1,182 @@
+package vn.unipass.service.impl;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
+import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
+import vn.unipass.entity.EntitlementEvidence;
+import vn.unipass.entity.EntitlementType;
+import vn.unipass.entity.Passenger;
+import vn.unipass.entity.PassengerEntitlement;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
+import vn.unipass.mapper.PassengerEntitlementMapper;
+import vn.unipass.repository.EntitlementEvidenceRepository;
+import vn.unipass.repository.EntitlementTypeRepository;
+import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerRepository;
+import vn.unipass.repository.StaffRepository;
+import vn.unipass.service.EntitlementReviewService;
+import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.SystemLogService;
+
+/**
+ * Approves or rejects PENDING entitlement rows. Source: docs/database/03 §4.5; UNI-102 Q7–Q9.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class EntitlementReviewServiceImpl implements EntitlementReviewService {
+
+    PassengerEntitlementRepository passengerEntitlementRepository;
+    EntitlementEvidenceRepository entitlementEvidenceRepository;
+    EntitlementTypeRepository entitlementTypeRepository;
+    PassengerRepository passengerRepository;
+    StaffRepository staffRepository;
+    EvidenceStorage evidenceStorage;
+    PassengerEntitlementMapper passengerEntitlementMapper;
+    SystemLogService systemLogService;
+    Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EntitlementApplicationResponse> listApplications(String approvalStatus) {
+        log.info("[EntitlementReviewService.listApplications] status={}", approvalStatus);
+        List<PassengerEntitlement> rows = approvalStatus == null || approvalStatus.isBlank()
+                ? passengerEntitlementRepository.findAllByOrderByCreatedAtDesc()
+                : passengerEntitlementRepository.findByApprovalStatusOrderByCreatedAtDesc(approvalStatus.strip());
+        return rows.stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EntitlementApplicationResponse getApplication(UUID passengerEntitlementId) {
+        log.info("[EntitlementReviewService.getApplication] {}", passengerEntitlementId);
+        return toResponse(requireEntitlement(passengerEntitlementId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadedEvidence downloadEvidence(UUID passengerEntitlementId, Long evidenceId) {
+        log.info("[EntitlementReviewService.downloadEvidence] entitlement={} evidence={}", passengerEntitlementId, evidenceId);
+        requireEntitlement(passengerEntitlementId);
+        EntitlementEvidence evidence = entitlementEvidenceRepository
+                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
+        String fileName = evidence.getDocumentType() + extensionOf(evidence.getStorageKey());
+        String contentType = contentTypeOf(evidence.getStorageKey());
+        long size = 0L;
+        try {
+            size = resource.contentLength();
+        } catch (Exception ignored) {
+            // length optional for stream
+        }
+        return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    @Override
+    @Transactional
+    public EntitlementApplicationResponse approve(UUID passengerEntitlementId, UUID reviewerUserAccountId) {
+        log.info("[EntitlementReviewService.approve] {} by {}", passengerEntitlementId, reviewerUserAccountId);
+        ensureStaff(reviewerUserAccountId);
+        PassengerEntitlement entitlement = requireEntitlement(passengerEntitlementId);
+        if (!"PENDING".equals(entitlement.getApprovalStatus())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_NOT_PENDING);
+        }
+        EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        LocalDate today = LocalDate.now(clock);
+        entitlement.setApprovalStatus("APPROVED");
+        entitlement.setValidFrom(today);
+        if (type.getDefaultValidityMonths() != null) {
+            entitlement.setValidTo(today.plusMonths(type.getDefaultValidityMonths()));
+        } else {
+            entitlement.setValidTo(null);
+        }
+        entitlement.setReviewedBy(reviewerUserAccountId);
+        entitlement.setReviewedAt(OffsetDateTime.now(clock));
+        entitlement.setRejectReason(null);
+        entitlement.setUpdatedBy(reviewerUserAccountId);
+        passengerEntitlementRepository.saveAndFlush(entitlement);
+        systemLogService.log("EntitlementReviewService", "approve", "INFO",
+                "entitlement=" + passengerEntitlementId);
+        return toResponse(entitlement);
+    }
+
+    @Override
+    @Transactional
+    public EntitlementApplicationResponse reject(
+            UUID passengerEntitlementId, UUID reviewerUserAccountId, String rejectReason) {
+        log.info("[EntitlementReviewService.reject] {} by {}", passengerEntitlementId, reviewerUserAccountId);
+        ensureStaff(reviewerUserAccountId);
+        if (rejectReason == null || rejectReason.isBlank()) {
+            throw new AppException(ErrorCode.ENTITLEMENT_REJECT_REASON_REQUIRED);
+        }
+        PassengerEntitlement entitlement = requireEntitlement(passengerEntitlementId);
+        if (!"PENDING".equals(entitlement.getApprovalStatus())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_NOT_PENDING);
+        }
+        entitlement.setApprovalStatus("REJECTED");
+        entitlement.setRejectReason(rejectReason.strip());
+        entitlement.setReviewedBy(reviewerUserAccountId);
+        entitlement.setReviewedAt(OffsetDateTime.now(clock));
+        entitlement.setUpdatedBy(reviewerUserAccountId);
+        passengerEntitlementRepository.saveAndFlush(entitlement);
+        systemLogService.log("EntitlementReviewService", "reject", "INFO",
+                "entitlement=" + passengerEntitlementId);
+        return toResponse(entitlement);
+    }
+
+    private void ensureStaff(UUID userAccountId) {
+        if (!staffRepository.existsById(userAccountId)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    private PassengerEntitlement requireEntitlement(UUID id) {
+        return passengerEntitlementRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
+    }
+
+    private EntitlementApplicationResponse toResponse(PassengerEntitlement entitlement) {
+        EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        String passengerName = passengerRepository.findById(entitlement.getPassengerId())
+                .map(Passenger::getFullName)
+                .orElse("");
+        List<EntitlementEvidenceResponse> evidence = entitlementEvidenceRepository
+                .findByPassengerEntitlementIdOrderByEvidenceIdAsc(entitlement.getPassengerEntitlementId())
+                .stream()
+                .map(passengerEntitlementMapper::toEvidenceResponse)
+                .toList();
+        return passengerEntitlementMapper.toApplicationResponse(
+                entitlement, type.getEntitlementCode(), type.getEntitlementClass(), passengerName, evidence);
+    }
+
+    private static String extensionOf(String storageKey) {
+        int dot = storageKey.lastIndexOf('.');
+        return dot < 0 ? "" : storageKey.substring(dot).toLowerCase(Locale.ROOT);
+    }
+
+    private static String contentTypeOf(String storageKey) {
+        String ext = extensionOf(storageKey);
+        if (".png".equals(ext)) {
+            return "image/png";
+        }
+        return "image/jpeg";
+    }
+}

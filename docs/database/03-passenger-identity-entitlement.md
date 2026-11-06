@@ -114,8 +114,12 @@ Từ 22/10/2026 (UNI-11), hành khách đăng ký app bằng email. Hồ sơ m�
 | VerifiedMethod | varchar(15) | NULL | | `EKYC_CHIP_NFC`, `COUNTER_MANUAL` |
 | VerifiedBy | uuid | NULL | FK→tblUserAccount | Nhân viên (nếu quầy) |
 | IsPrimary | bool | NN | | |
+| PhotoStorageKey | varchar(300) | NULL | | Key ảnh giấy tờ trên `PhotoStorageService` / `PHYSICAL_CARD_UPLOAD_DIR` (UNI-103 Q1 a, Q2 b) |
+| PhotoSha256 | char(64) | NULL | | SHA-256 ảnh; chống chỉnh sửa |
+| ReviewStatus | varchar(10) | NULL | | `PENDING`, `APPROVED`, `REJECTED` — hàng đợi duyệt COUNTER (UNI-103 Q1 a, Q4 a); null = bản ghi không qua luồng app |
+| RejectReason | varchar(300) | NULL | | Bắt buộc khi `REJECTED` (UNI-103 Q6 a) |
 
-Ràng buộc: `UX (IdentityType, IdNumberHash)`; `UX (PassengerId) WHERE IsPrimary`. Mỗi lần đọc bản mã hóa ghi `tblAuditLog`.
+Ràng buộc: `UX (IdentityType, IdNumberHash)`; `UX (PassengerId) WHERE IsPrimary`; `UX (PassengerId) WHERE ReviewStatus = 'PENDING'` (tối đa một hàng chờ duyệt / passenger — UNI-103 Q6 a, V29); `CK ReviewStatus ∈ {PENDING, APPROVED, REJECTED}` khi không null. Mỗi lần đọc bản mã hóa ghi `tblAuditLog`.
 
 ### 4.3 `tblGuardianLink` — phân rã n–n Passenger ↔ Passenger (AC-FULL)
 
@@ -231,3 +235,11 @@ Gợi ý vé bằng AI (`tblTicketRecommendation`, domain 10) chỉ chạy khi c
 2. Ưu tiên sinh viên hết hạn theo năm học → job nhắc gia hạn 30 ngày trước; hết hạn thì vé tháng đang dùng **không bị thu hồi** (giá đã trả theo thời điểm mua); chỉ ảnh hưởng lần mua sau.
 3. Hành khách ẩn danh (vé lượt quầy, thẻ ngân hàng) không có bản ghi ở đây: `PassengerId` trong `tblPassengerTicket`/`tblRide` cho phép NULL. Khớp QĐ: vé lượt là vé không định danh.
 4. Dữ liệu PII chia 3 mức: **mã hóa cột** (số giấy tờ, SĐT), **hash** (tra cứu), **hiển thị che** (4 số cuối). `SUPPORT_AGENT` mặc định chỉ thấy che; xem đầy đủ cần quyền `PASSENGER:READ_PII` và ghi audit.
+
+## 7. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do (Answer) |
+|---|---|---|---|
+| 2026-11-05 | UNI-102 Q3 **b** | Đưa `tblEntitlementEvidence` vào phạm vi **code P0** (migration V27); giữ schema §4.6 | Admin và hành khách cần lịch sử minh chứng / lần duyệt, không chỉ một cột path trên entitlement |
+| 2026-11-06 | UNI-103 Q1 **a** | Thêm cột `PhotoStorageKey`, `PhotoSha256`, `ReviewStatus`, `RejectReason` trên `tblPassengerIdentity` (migration V28); không bảng hàng đợi mới | Human: tái dùng identity + ảnh + trạng thái duyệt; map `COUNTER_MANUAL` → `COUNTER_VERIFIED` |
+| 2026-11-06 | UNI-103 Q6 **a** / REVIEW F1 | Unique partial `UX_tblPassengerIdentity_Passenger_Pending` trên `(PassengerId) WHERE ReviewStatus = 'PENDING'` (migration V29) | Chặn đua hai POST tạo hai hàng PENDING cùng passenger |
