@@ -28,11 +28,13 @@ interface DisputeStatementModalProps {
   onFilesChanged?: () => void
 }
 
+const EMPTY_EVIDENCE_FILES: StatementEvidence[] = []
+
 export function DisputeStatementModal({
   visible,
   statementId,
   statementNo,
-  evidenceFiles: initialEvidenceFiles = [],
+  evidenceFiles: initialEvidenceFiles = EMPTY_EVIDENCE_FILES,
   onClose,
   onSuccess,
   onFilesChanged,
@@ -47,8 +49,11 @@ export function DisputeStatementModal({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    setFiles(initialEvidenceFiles)
-  }, [initialEvidenceFiles, visible])
+    if (visible) {
+      setFiles(initialEvidenceFiles || EMPTY_EVIDENCE_FILES)
+      setComment("")
+    }
+  }, [visible])
 
   const hasFiles = files.length > 0
   const isValid = comment.trim().length > 0 && hasFiles

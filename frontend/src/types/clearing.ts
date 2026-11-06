@@ -103,6 +103,18 @@ export interface StatementDetailResponse {
   routeItems: StatementRouteItem[]
   evidenceFiles: StatementEvidence[]
   lines?: SettlementLine[]
+  progress?: StatementProgress
+}
+
+// Current progress of the run a statement belongs to (UNI-78 Q8–Q10); the screen draws the steps from it.
+export interface StatementProgress {
+  runVersion: number
+  runStatus: SettlementRunStatus
+  createdAt?: string
+  calculatedAt?: string
+  hasSubsidy: boolean
+  statements: Pick<OperatorStatementSummary, "organizationCode" | "organizationName" | "status" | "confirmedAt">[]
+  approvals: Pick<SettlementApproval, "stepNo" | "decision" | "decidedAt">[]
 }
 
 export interface OperatorStatementSummary {
@@ -182,6 +194,7 @@ export interface ComparisonOrgItem {
 }
 
 export interface ComparisonLineItem {
+  organizationCode?: string
   routeId?: number
   routeCode?: string
   routeName?: string

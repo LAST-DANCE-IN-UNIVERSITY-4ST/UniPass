@@ -1,13 +1,12 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useMemo } from "react"
 import Link from "next/link"
 import { Button, Dropdown, Tabs, App } from "antd"
 import type { MenuProps } from "antd"
 import {
   CalendarOutlined,
   DownOutlined,
-  DownloadOutlined,
   CalculatorOutlined,
   ReloadOutlined,
   SendOutlined,
@@ -17,9 +16,11 @@ import {
   CheckCircleOutlined,
   HistoryOutlined,
 } from "@ant-design/icons"
-import type { SettlementRunDetail } from "../../../types/clearing"
+import type { SettlementRunDetail, OperatorStatementSummary } from "../../../types/clearing"
 import { formatPeriodMonth } from "../lib/clearingFormat"
 import { RunStatusTag } from "./RunStatusTag"
+import { PrintReportButton } from "./PrintReportButton"
+import { buildRunReportDoc } from "../lib/runReportDocs"
 import { RunKpiCards } from "./RunKpiCards"
 import { RunProgressSteps } from "./RunProgressSteps"
 import { OverviewTab } from "./tab/OverviewTab"
@@ -34,7 +35,6 @@ import {
   submitSettlementRun,
 } from "../../../services/clearingService"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
-import { exportToCsv } from "../lib/exportCsv"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
@@ -56,7 +56,14 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
     user?.roles?.includes("OPERATOR_ACCOUNTANT") && !user?.roles?.includes("CLEARING_OPERATOR")
   )
 
-  const statements = run.statements ?? []
+  const statements: OperatorStatementSummary[] = useMemo(() => {
+    const list = run.statements ?? []
+    if (run.runVersion) {
+      const v = list.filter((s) => !s.runVersion || s.runVersion === run.runVersion)
+      if (v.length > 0) return v
+    }
+    return list
+  }, [run.statements, run.runVersion])
   const isStatementConfirmed = (s: (typeof statements)[number]) => {
     const st = String(s.status || "").toUpperCase()
     return (
@@ -186,21 +193,6 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
     }
   }
 
-  const handleExportReport = () => {
-    const headers = ["Mục", "Giá trị"]
-    const rows = [
-      ["Mã kỳ", run.runNo],
-      ["Kỳ đối soát", formatPeriodMonth(run.periodStart)],
-      ["Phiên bản", `V${run.runVersion}`],
-      ["Trạng thái", run.status],
-      ["Tổng doanh thu", run.totalGrossRevenueVnd ?? 0],
-      ["Tổng phân bổ", run.totalNetPayableVnd ?? run.totalGrossRevenueVnd ?? 0],
-      ["Tổng trợ giá", run.totalSubsidyVnd ?? 0],
-      ["Khấu trừ / chênh lệch", run.totalDeductionVnd ?? 0],
-    ]
-    exportToCsv(`Bao_cao_ky_${run.runNo}_V${run.runVersion}`, headers, rows)
-  }
-
   const tabItems = [
     {
       key: "overview",
@@ -263,7 +255,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
       label: (
         <span className="flex items-center gap-1.5 font-bold">
           <CheckCircleOutlined />
-          <span>{t("clearing.tabApprovals", { fallback: "Phê duyệt" })}</span>
+          <span> {t("clearing.tabApprovals", { fallback: "Phê duyệt" })} ({run.approvals?.length ?? 0})</span>
         </span>
       ),
       children: <ApprovalsTab approvals={run.approvals} />,
@@ -302,7 +294,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
                 <h1 className="text-xl sm:text-2xl font-black text-text m-0">
                   Kỳ bù trừ tháng {formatPeriodMonth(run.periodStart, run.runNo) || "—"}
                 </h1>
-                <RunStatusTag status={run.status} disputedCount={0} />
+                <RunStatusTag status={run.status} disputedCount={disputedCount} />
               </div>
               <div className="text-xs text-text-muted mt-1 font-medium">
                 Phiên bản: <span className="font-bold text-text">V{run.runVersion ?? 1}</span> • Loại kỳ:{" "}
@@ -321,13 +313,11 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
 
         {/* Action buttons (Tải báo cáo & Thao tác) */}
         <div className="flex items-center gap-2.5">
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={handleExportReport}
-            className="!border-border hover:!border-primary !font-semibold text-xs"
-          >
-            {t("clearing.downloadReport", { fallback: "Tải báo cáo" })}
-          </Button>
+          <PrintReportButton
+            label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
+            fileName={`Bao_cao_ky_${run.runNo}_V${run.runVersion}`}
+            buildDefinition={(meta, tr) => buildRunReportDoc({ run, meta }, tr)}
+          />
 
           {isOperator && actionMenuItems.length > 0 && (
             <Dropdown

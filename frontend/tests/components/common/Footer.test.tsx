@@ -32,7 +32,7 @@ describe("Footer", () => {
 
     // Then — SPECS Q13 (phone 0123456789, email fmc@unipass.vn), Q19 (no address)
     expect(screen.getByRole("heading", { name: "Thông tin liên hệ" })).toBeTruthy()
-    expect(screen.getByText("Sở Xây dựng Hà Nội", { selector: "li" })).toBeTruthy()
+    expect(screen.getByText("Sở Giao thông Vận tải Hà Nội", { selector: "li" })).toBeTruthy()
     expect(screen.getByRole("link", { name: "0123456789" }).getAttribute("href")).toBe("tel:0123456789")
     expect(screen.getByRole("link", { name: "fmc@unipass.vn" }).getAttribute("href")).toBe("mailto:fmc@unipass.vn")
   })
@@ -43,7 +43,7 @@ describe("Footer", () => {
 
     // Then — SPECS Q14
     expect(screen.getByRole("link", { name: "Chính sách và quy định" }).getAttribute("href")).toBe("/policy")
-    const department = screen.getByRole("link", { name: "Sở Xây dựng Hà Nội" })
+    const department = screen.getByRole("link", { name: "Sở Giao thông Vận tải Hà Nội" })
     expect(department.getAttribute("href")).toBe("https://soxaydung.hanoi.gov.vn")
     expect(department.getAttribute("target")).toBe("_blank")
   })
@@ -69,6 +69,6 @@ describe("Footer", () => {
     renderFooter()
 
     // Then — SPECS Q17
-    expect(screen.getByText(/^© 2026 - Sở Xây dựng Hà Nội/)).toBeTruthy()
+    expect(screen.getByText(/^© 2026 - Sở Giao thông Vận tải Hà Nội/)).toBeTruthy()
   })
 })

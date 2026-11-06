@@ -57,14 +57,17 @@ export function StatementListScreen() {
         const allStatements: StatementRowItem[] = []
         for (const run of runs) {
           try {
-            const stList = await getSettlementStatements(run.settlementRunId)
-            for (const st of stList) {
-              allStatements.push({
-                ...st,
-                periodMonth: formatPeriodMonth(run.periodStart),
-                runNo: run.runNo,
-                settlementRunId: run.settlementRunId,
-              })
+            // Every version of the run, newest first, so an operator also reads the earlier statements (UNI-78 Q11)
+            for (let version = run.runVersion; version >= 1; version--) {
+              const stList = await getSettlementStatements(run.settlementRunId, version)
+              for (const st of stList) {
+                allStatements.push({
+                  ...st,
+                  periodMonth: formatPeriodMonth(run.periodStart),
+                  runNo: run.runNo,
+                  settlementRunId: run.settlementRunId,
+                })
+              }
             }
           } catch {
             // continue
@@ -87,18 +90,20 @@ export function StatementListScreen() {
 
   // KPI Metrics
   const metrics = useMemo(() => {
-    const pending = statements.filter(
+    // Replaced (SUPERSEDED) statements are history: they do not count in the totals (UNI-78 Q12)
+    const current = statements.filter((s) => s.status !== "SUPERSEDED")
+    const pending = current.filter(
       (s) => s.status === "DRAFT" && !s.confirmedAt
     ).length
-    const confirmed = statements.filter(
+    const confirmed = current.filter(
       (s) =>
         s.status === "CONFIRMED" ||
         s.status === "AUTO_CONFIRMED" ||
         s.status === "FINAL" ||
         Boolean(s.confirmedAt && s.status !== "DISPUTED" && s.status !== "SUPERSEDED")
     ).length
-    const disputed = statements.filter((s) => s.status === "DISPUTED").length
-    const totalRevenue = statements.reduce(
+    const disputed = current.filter((s) => s.status === "DISPUTED").length
+    const totalRevenue = current.reduce(
       (acc, s) => acc + (s.netPayableVnd ?? s.grossRevenueVnd ?? 0),
       0
     )

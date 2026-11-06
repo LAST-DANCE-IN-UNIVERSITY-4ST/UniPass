@@ -8,7 +8,7 @@ import {
   SlidersOutlined,
   FileDoneOutlined,
 } from "@ant-design/icons"
-import type { SettlementRunDetail } from "../../../types/clearing"
+import type { SettlementRunDetail, OperatorStatementSummary } from "../../../types/clearing"
 import { formatMoneyVnd } from "../lib/clearingFormat"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
@@ -18,7 +18,14 @@ interface RunKpiCardsProps {
 
 export function RunKpiCards({ run }: RunKpiCardsProps) {
   const { t } = useTranslation()
-  const statements = run.statements ?? []
+  const statements: OperatorStatementSummary[] = React.useMemo(() => {
+    const list = run.statements ?? []
+    if (run.runVersion) {
+      const v = list.filter((s) => !s.runVersion || s.runVersion === run.runVersion)
+      if (v.length > 0) return v
+    }
+    return list
+  }, [run.statements, run.runVersion])
   const sumGross = statements.reduce((acc, s) => acc + (s.grossRevenueVnd ?? 0), 0)
   const sumNet = statements.reduce((acc, s) => acc + (s.netPayableVnd ?? s.grossRevenueVnd ?? 0), 0)
   const sumSubsidy = statements.reduce((acc, s) => acc + (s.subsidyVnd ?? 0), 0)
