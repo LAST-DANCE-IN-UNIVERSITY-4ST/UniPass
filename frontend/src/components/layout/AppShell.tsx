@@ -2,6 +2,7 @@
 
 import React, { useState, type ReactNode } from "react"
 import { Drawer, Layout } from "antd"
+import { Footer } from "../common/Footer"
 import { AppHeader } from "./AppHeader"
 import { SidebarNavigation } from "./SidebarNavigation"
 import { BottomNav } from "./BottomNav"
@@ -48,8 +49,18 @@ export function AppShell({ children }: AppShellProps) {
           className="hidden lg:block !bg-primary-dark border-r border-surface/10 flex-shrink-0 select-none"
           style={{ backgroundColor: "var(--color-primary-dark)" }}
         >
-          <div className="sticky top-18 overflow-y-auto max-h-[calc(100dvh-4.5rem)] py-2">
+          <div className="sticky top-18 flex max-h-[calc(100dvh-4.5rem)] min-h-[calc(100dvh-4.5rem)] flex-col overflow-y-auto py-2">
             <SidebarNavigation collapsed={collapsed} />
+            {!collapsed ? (
+              <div className="mt-auto px-3 pb-3 pt-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/sidebar-vision.png?v=1"
+                  alt={t("layout.sidebarSlogan", { fallback: "Một tài khoản, một vé, xe buýt và metro Thủ đô" })}
+                  className="block w-full h-auto rounded-2xl"
+                />
+              </div>
+            ) : null}
           </div>
         </Sider>
 
@@ -72,7 +83,7 @@ export function AppShell({ children }: AppShellProps) {
               maxWidth: "80vw",
             },
             header: {
-              backgroundColor: "var(--color-primary-dark)",
+              background: "var(--gradient-hero)",
               borderBottom: "1px solid var(--color-surface-muted)",
               color: "var(--color-text-inverse)",
             },
@@ -87,10 +98,11 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Content Container */}
         <Content
-          className={`flex-1 flex flex-col p-4 sm:p-6 md:p-8 min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-24 md:pb-8" : "pb-8"
+          className={`flex min-w-0 flex-1 flex-col min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-16 md:pb-0" : ""
             }`}
         >
-          {children}
+          <div className="w-full min-w-0 flex-1 p-4 sm:p-6 md:p-8">{children}</div>
+          <Footer />
         </Content>
       </Layout>
 

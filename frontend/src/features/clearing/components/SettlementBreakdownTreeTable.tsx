@@ -731,7 +731,7 @@ export function SettlementBreakdownTreeTable({
     selectedTicketType !== "ALL"
 
   return (
-    <div className="bg-surface rounded-xl border border-border p-4 shadow-sm space-y-4">
+    <div className="min-w-0 max-w-full space-y-4 rounded-xl border border-border bg-surface p-4 shadow-sm">
       {/* Optional Custom Header or Title */}
       {(title || extraActions) && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
@@ -875,6 +875,7 @@ export function SettlementBreakdownTreeTable({
           className="py-12"
         />
       ) : (
+        <div className="w-full min-w-0 max-w-full">
         <Table<TreeTableDetailItem>
           columns={columns}
           dataSource={filteredTreeItems}
@@ -883,6 +884,8 @@ export function SettlementBreakdownTreeTable({
           size="middle"
           indentSize={28}
           defaultExpandAllRows
+          tableLayout="fixed"
+          scroll={{ x: 1720 }}
           rowClassName={(record) =>
             record.isParent
               ? "bg-slate-50/80 font-semibold hover:bg-blue-50/40 transition-colors"
@@ -933,6 +936,7 @@ export function SettlementBreakdownTreeTable({
             </Table.Summary>
           )}
         />
+        </div>
       )}
     </div>
   )

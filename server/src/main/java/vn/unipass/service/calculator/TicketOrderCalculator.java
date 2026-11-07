@@ -68,6 +68,11 @@ public final class TicketOrderCalculator {
         return ticketOrderId + "|" + method.name();
     }
 
+    /** The fingerprint of a cancel-ticket command: the ticket id alone (one ticket, one refund). Source: UNI-75 Q1. */
+    public static String cancelFingerprint(UUID passengerTicketId) {
+        return passengerTicketId.toString();
+    }
+
     /** NOT_REQUIRED when the product is not allocated, PENDING otherwise. Source: UNI-30 Q9 a; 06 §4.4. */
     public static AllocationStatus initialAllocationStatus(String allocationMethod) {
         return "NONE".equals(allocationMethod) ? AllocationStatus.NOT_REQUIRED : AllocationStatus.PENDING;

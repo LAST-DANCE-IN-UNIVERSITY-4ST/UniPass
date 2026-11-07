@@ -20,11 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.request.fare.FareQuoteRequest;
 import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.dto.response.fare.FareQuoteResponse;
+import vn.unipass.domain.ledger.LedgerBusinessDate;
+import vn.unipass.dto.response.ticket.MyTicketSuggestionResponse;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
 import vn.unipass.dto.response.ticket.TicketRecommendationResponse;
 import vn.unipass.entity.AiModelRegistry;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.entity.TicketRecommendation;
+import vn.unipass.entity.TransitAccount;
 import vn.unipass.entity.UserAccount;
 import vn.unipass.enums.FareRoundingMode;
 import vn.unipass.enums.PaymentClass;
@@ -36,6 +39,7 @@ import vn.unipass.mapper.TicketRecommendationMapper;
 import vn.unipass.repository.AiModelRegistryRepository;
 import vn.unipass.repository.TicketProductRepository;
 import vn.unipass.repository.TicketRecommendationRepository;
+import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.FareService;
 import vn.unipass.service.PassengerAccountService;
 import vn.unipass.service.RecommendationScoringClient;
@@ -67,6 +71,7 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
     TicketPriceService ticketPriceService;
     AiModelRegistryRepository aiModelRegistryRepository;
     TicketRecommendationRepository ticketRecommendationRepository;
+    TransitAccountRepository transitAccountRepository;
     RecommendationScoringClient recommendationScoringClient;
     PassengerAccountService passengerAccountService;
     TicketRecommendationMapper ticketRecommendationMapper;
@@ -81,54 +86,30 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
     public Optional<UUID> generateRecommendation(UUID transitAccountId, UUID passengerId, LocalDate asOf) {
         log.info("[TicketRecommendationService.generateRecommendation] account={}, passenger={}, asOf={}", transitAccountId,
                 passengerId, asOf);
-        LocalDate observationStart = asOf.minusDays(OBSERVATION_DAYS);
+        return persistIfCheaper(transitAccountId, passengerId, evaluate(transitAccountId, passengerId, asOf));
+    }
 
-        List<RouteUsage> usages = rideQuery().ridesOfAccountInWindow(transitAccountId, observationStart, asOf);
-        BaselineResult baseline = computeBaseline(usages, asOf);
-        CandidateResult candidates = computeCandidates(passengerId, asOf);
-
-        Map.Entry<String, Long> cheapest = TicketRecommendationCalculator.cheapestCandidate(candidates.scaledCosts());
-        long estimatedSaving = TicketRecommendationCalculator.estimatedSaving(baseline.baselineVnd(), cheapest.getValue());
-
-        if (estimatedSaving <= 0) {
-            log.info("[TicketRecommendationService.generateRecommendation] account={}: no product is cheaper, no row written",
-                    transitAccountId);
-            return Optional.empty();
+    // Opens Gợi ý vé: show the stored suggestion, or compare the last 30 days and store a row only when a pass is cheaper.
+    @Override
+    public MyTicketSuggestionResponse refreshMine() {
+        UUID transitAccountId = passengerAccountService.findMine().getTransitAccountId();
+        log.info("[TicketRecommendationService.refreshMine] account={}", transitAccountId);
+        Optional<TicketRecommendationResponse> current = findActive(transitAccountId);
+        if (current.isPresent()) {
+            return savedSuggestion(current.get());
         }
-
-        TicketProduct recommendedProduct = candidates.productByCode().get(cheapest.getKey());
-        TicketPriceQuote recommendedQuote = candidates.quoteByCode().get(cheapest.getKey());
-        double acceptanceProbability = recommendationScoringClient.predictAcceptanceProbability(estimatedSaving, baseline.ridesCount());
-        AiModelRegistry model = aiModelRegistryRepository.findByModelCodeAndStatus(MODEL_CODE, MODEL_STATUS_ACTIVE)
-                .orElseThrow(() -> new AppException(ErrorCode.RECOMMENDATION_MODEL_NOT_FOUND));
-
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        TicketRecommendation recommendation = TicketRecommendation.builder()
-                .recommendationId(UUID.randomUUID())
-                .transitAccountId(transitAccountId)
-                .passengerId(passengerId)
-                .model(model)
-                .observationStart(observationStart)
-                .observationEnd(asOf)
-                .baselineCostVnd(baseline.baselineVnd())
-                .candidateCosts(toJson(candidates.scaledCosts()))
-                .recommendedProductId(recommendedProduct.getTicketProductId())
-                .recommendedRiderClass(recommendedQuote.getRiderClass())
-                .estimatedSavingVnd(estimatedSaving)
-                .explanation(toJson(explanation(baseline, usages, acceptanceProbability, model)))
-                .status(TicketRecommendationStatus.ACTIVE)
-                .validUntil(now.plusDays(VALID_UNTIL_DAYS))
-                .generatedAt(now)
-                .createdBy(UserAccount.SYSTEM_ACCOUNT_ID)
-                .updatedBy(UserAccount.SYSTEM_ACCOUNT_ID)
-                .build();
-        ticketRecommendationRepository.save(recommendation);
-
-        systemLogService.log("TicketRecommendationService", "generateRecommendation", "INFO",
-                "Account=" + transitAccountId + ", recommended=" + cheapest.getKey() + ", saving=" + estimatedSaving + " VND");
-        log.info("[TicketRecommendationService.generateRecommendation] account={}: recommended {} , saving={} VND",
-                transitAccountId, cheapest.getKey(), estimatedSaving);
-        return Optional.of(recommendation.getRecommendationId());
+        UUID passengerId = transitAccountRepository.findById(transitAccountId)
+                .map(TransitAccount::getPassengerId)
+                .orElse(null);
+        LocalDate asOf = LocalDate.now(clock.withZone(LedgerBusinessDate.VIETNAM));
+        Evaluation evaluation = evaluate(transitAccountId, passengerId, asOf);
+        if (persistIfCheaper(transitAccountId, passengerId, evaluation).isPresent()) {
+            return savedSuggestion(findActive(transitAccountId).orElseThrow());
+        }
+        systemLogService.log("TicketRecommendationService", "refreshMine", "INFO",
+                "Account=" + transitAccountId + ", no cheaper product, baseline=" + evaluation.baseline().baselineVnd()
+                        + " VND, cheapest=" + evaluation.cheapest().getValue() + " VND");
+        return comparisonOnly(evaluation);
     }
 
     // The "xem gợi ý" screen (UNI-38 Q2): the caller's newest still-ACTIVE, not-expired recommendation, or none.
@@ -137,7 +118,10 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
     // and be rejected by PostgreSQL if this one were read-only. Each repository call keeps its own transaction instead.
     @Override
     public Optional<TicketRecommendationResponse> findActiveForMyAccount() {
-        UUID transitAccountId = passengerAccountService.findMine().getTransitAccountId();
+        return findActive(passengerAccountService.findMine().getTransitAccountId());
+    }
+
+    private Optional<TicketRecommendationResponse> findActive(UUID transitAccountId) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         return ticketRecommendationRepository
                 .findFirstByTransitAccountIdAndStatusAndValidUntilAfterOrderByGeneratedAtDesc(transitAccountId,
@@ -148,6 +132,91 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
                             .orElseThrow(() -> new AppException(ErrorCode.TICKET_PRODUCT_NOT_FOUND));
                     return ticketRecommendationMapper.toResponse(recommendation, productCode);
                 });
+    }
+
+    // One pass over completed rides and the three catalog prices (UP-AI-02). Does not write.
+    private Evaluation evaluate(UUID transitAccountId, UUID passengerId, LocalDate asOf) {
+        LocalDate observationStart = asOf.minusDays(OBSERVATION_DAYS);
+        List<RouteUsage> usages = rideQuery().ridesOfAccountInWindow(transitAccountId, observationStart, asOf);
+        BaselineResult baseline = computeBaseline(usages, asOf);
+        CandidateResult candidates = computeCandidates(passengerId, asOf);
+        Map.Entry<String, Long> cheapest = TicketRecommendationCalculator.cheapestCandidate(candidates.scaledCosts());
+        long estimatedSaving = TicketRecommendationCalculator.estimatedSaving(baseline.baselineVnd(), cheapest.getValue());
+        return new Evaluation(observationStart, usages, baseline, candidates, cheapest, estimatedSaving);
+    }
+
+    // Writes one ACTIVE row only when the cheapest pass beats paying per ride (UP-AI-02).
+    private Optional<UUID> persistIfCheaper(UUID transitAccountId, UUID passengerId, Evaluation evaluation) {
+        if (evaluation.estimatedSaving() <= 0) {
+            log.info("[TicketRecommendationService.generateRecommendation] account={}: no product is cheaper, no row written",
+                    transitAccountId);
+            return Optional.empty();
+        }
+        Map.Entry<String, Long> cheapest = evaluation.cheapest();
+        TicketProduct recommendedProduct = evaluation.candidates().productByCode().get(cheapest.getKey());
+        TicketPriceQuote recommendedQuote = evaluation.candidates().quoteByCode().get(cheapest.getKey());
+        double acceptanceProbability = recommendationScoringClient.predictAcceptanceProbability(
+                evaluation.estimatedSaving(), evaluation.baseline().ridesCount());
+        AiModelRegistry model = aiModelRegistryRepository.findByModelCodeAndStatus(MODEL_CODE, MODEL_STATUS_ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.RECOMMENDATION_MODEL_NOT_FOUND));
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        TicketRecommendation recommendation = TicketRecommendation.builder()
+                .recommendationId(UUID.randomUUID())
+                .transitAccountId(transitAccountId)
+                .passengerId(passengerId)
+                .model(model)
+                .observationStart(evaluation.observationStart())
+                .observationEnd(evaluation.observationStart().plusDays(OBSERVATION_DAYS))
+                .baselineCostVnd(evaluation.baseline().baselineVnd())
+                .candidateCosts(toJson(evaluation.candidates().scaledCosts()))
+                .recommendedProductId(recommendedProduct.getTicketProductId())
+                .recommendedRiderClass(recommendedQuote.getRiderClass())
+                .estimatedSavingVnd(evaluation.estimatedSaving())
+                .explanation(toJson(explanation(evaluation.baseline(), evaluation.usages(), acceptanceProbability, model)))
+                .status(TicketRecommendationStatus.ACTIVE)
+                .validUntil(now.plusDays(VALID_UNTIL_DAYS))
+                .generatedAt(now)
+                .createdBy(UserAccount.SYSTEM_ACCOUNT_ID)
+                .updatedBy(UserAccount.SYSTEM_ACCOUNT_ID)
+                .build();
+        ticketRecommendationRepository.save(recommendation);
+
+        systemLogService.log("TicketRecommendationService", "generateRecommendation", "INFO",
+                "Account=" + transitAccountId + ", recommended=" + cheapest.getKey() + ", saving=" + evaluation.estimatedSaving()
+                        + " VND");
+        log.info("[TicketRecommendationService.generateRecommendation] account={}: recommended {} , saving={} VND",
+                transitAccountId, cheapest.getKey(), evaluation.estimatedSaving());
+        return Optional.of(recommendation.getRecommendationId());
+    }
+
+    private MyTicketSuggestionResponse savedSuggestion(TicketRecommendationResponse response) {
+        return MyTicketSuggestionResponse.builder()
+                .suggested(true)
+                .recommendedProductCode(response.getRecommendedProductCode())
+                .recommendedRiderClass(response.getRecommendedRiderClass())
+                .baselineCostVnd(response.getBaselineCostVnd())
+                .cheapestScaledVnd(response.getBaselineCostVnd() - response.getEstimatedSavingVnd())
+                .estimatedSavingVnd(response.getEstimatedSavingVnd())
+                .validUntil(response.getValidUntil())
+                .generatedAt(response.getGeneratedAt())
+                .build();
+    }
+
+    private MyTicketSuggestionResponse comparisonOnly(Evaluation evaluation) {
+        TicketPriceQuote quote = evaluation.candidates().quoteByCode().get(evaluation.cheapest().getKey());
+        if (quote == null) {
+            throw new AppException(ErrorCode.TICKET_PRODUCT_NOT_FOUND);
+        }
+        return MyTicketSuggestionResponse.builder()
+                .suggested(false)
+                .recommendedProductCode(evaluation.cheapest().getKey())
+                .recommendedRiderClass(quote.getRiderClass())
+                .baselineCostVnd(evaluation.baseline().baselineVnd())
+                .cheapestScaledVnd(evaluation.cheapest().getValue())
+                .estimatedSavingVnd(0)
+                .ridesCount(evaluation.baseline().ridesCount())
+                .build();
     }
 
     // The real RideQuery of module Đo when it exists, else the default that refuses (UNI-37 Q1, same pattern as UNI-32).
@@ -220,6 +289,9 @@ public class TicketRecommendationServiceImpl implements TicketRecommendationServ
             throw new IllegalStateException("The recommendation cannot be written as JSON", e);
         }
     }
+
+    private record Evaluation(LocalDate observationStart, List<RouteUsage> usages, BaselineResult baseline,
+            CandidateResult candidates, Map.Entry<String, Long> cheapest, long estimatedSaving) {}
 
     private record BaselineResult(long baselineVnd, int ridesCount) {}
 

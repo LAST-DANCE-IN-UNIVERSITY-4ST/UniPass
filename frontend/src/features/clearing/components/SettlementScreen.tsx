@@ -16,8 +16,10 @@ import { PrintReportButton } from "./PrintReportButton"
 import { buildRunListReportDoc } from "../lib/runReportDocs"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
 import type { SettlementRunSummary, SettlementTaskItem } from "../../../types/clearing"
+import { CalculatorOutlined } from "@ant-design/icons"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { PageHero } from "../../../components/layout/PageHero"
 
 export function SettlementScreen() {
   const { t } = useTranslation()
@@ -126,31 +128,13 @@ export function SettlementScreen() {
 
   return (
     <div className="w-full space-y-4">
-      {/* Top Banner / Header theo form thiết kế Ảnh 1 */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-800 via-teal-700 to-emerald-900 text-white p-6 sm:p-8 shadow-md">
-        <div className="relative z-10 max-w-2xl">
-          <div className="text-xs font-semibold text-emerald-200 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <span>{t("nav.home", { fallback: "Trang chủ" })}</span>
-            <span>&gt;</span>
-            <span className="text-white">{t("nav.settlement", { fallback: "Kỳ bù trừ" })}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">
-            {t("clearing.settlementTitle", { fallback: "Chốt kỳ bù trừ" })}
-          </h1>
-          <p className="text-sm text-emerald-100 font-medium leading-relaxed m-0">
-            {t("clearing.settlementSubtitle", {
-              fallback: "Quản lý, tính toán và phê duyệt kỳ bù trừ doanh thu vé liên thông Bus – Metro",
-            })}
-          </p>
-        </div>
-
-        {/* Decorative background visual elements */}
-        <div className="absolute right-0 bottom-0 top-0 w-1/3 opacity-20 pointer-events-none flex items-center justify-end pr-8">
-          <svg className="w-64 h-64 text-white" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z" />
-          </svg>
-        </div>
-      </div>
+      <PageHero
+        icon={CalculatorOutlined}
+        title={t("clearing.settlementTitle", { fallback: "Chốt kỳ bù trừ" })}
+        subtitle={t("clearing.settlementSubtitle", {
+          fallback: "Quản lý, tính toán và phê duyệt kỳ bù trừ doanh thu vé liên thông xe buýt – metro",
+        })}
+      />
 
       {/* 5 Thẻ KPI việc cần xử lý */}
       <SettlementTaskList

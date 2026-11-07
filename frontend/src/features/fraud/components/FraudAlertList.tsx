@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Alert, Card, Spin, Table, Tag, Typography } from "antd"
+import { AlertOutlined } from "@ant-design/icons"
+import { Alert, Card, Spin, Table, Tag } from "antd"
 import type { TablePaginationConfig } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { listFraudAlerts } from "../../../services/fraudAlertService"
@@ -54,15 +56,12 @@ export function FraudAlertList() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-0">
-      <div>
-        <Typography.Title level={3} className="!mb-1 !text-text">
-          {t("fraud.title", { fallback: "Cảnh báo gian lận" })}
-        </Typography.Title>
-        <Typography.Paragraph type="secondary" className="!mb-0">
-          {t("fraud.subtitle", { fallback: "Danh sách tín hiệu từ quy tắc thời gian di chuyển bất khả thi." })}
-        </Typography.Paragraph>
-      </div>
+    <div className="flex w-full flex-col gap-4">
+      <PageHero
+        icon={AlertOutlined}
+        title={t("fraud.title", { fallback: "Cảnh báo gian lận" })}
+        subtitle={t("fraud.subtitle", { fallback: "Danh sách tín hiệu từ quy tắc thời gian di chuyển bất khả thi." })}
+      />
 
       {error ? <Alert type="error" showIcon message={error} /> : null}
 

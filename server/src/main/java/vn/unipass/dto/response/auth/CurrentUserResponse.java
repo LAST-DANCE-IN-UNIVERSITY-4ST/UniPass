@@ -26,6 +26,10 @@ public class CurrentUserResponse {
     String fullName;
     @Schema(description = "Organization of a staff member. Empty for a passenger.")
     Integer organizationId;
+    @Schema(description = "Organization code of a staff member (e.g. TRANSERCO, METRO). Empty for a passenger.")
+    String organizationCode;
+    @Schema(description = "Organization type of a staff member (e.g. BUS_OPERATOR, METRO_OPERATOR). Empty for a passenger.")
+    String organizationType;
     @Schema(description = "Role codes granted and valid now (srs-01 UP-IAM-04).", example = "[\"PASSENGER\"]")
     Set<String> roles;
     @Schema(description = "Permission codes of those roles (srs-01 UP-IAM-09).")

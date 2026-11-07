@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # UniPass dev helper: short commands for the server terminal (Ubuntu, WSL, Git Bash).
 #
-#   unipass            restart the server from scratch with the current .env; runs in the foreground, Ctrl+C stops it
-#   unipass stop       stop the server of this checkout
-#   unipass docs       start a temporary server, regenerate docs/api, check it, stop the temporary server
+#   unipass start      the one command: complete .env (node scripts/init-env.mjs), build and run the whole backend
+#                       (postgres, mailpit, ai, server) with Docker Compose, seeded, and print the URLs when ready
+#   unipass down       stop and remove the containers `unipass start` created
+#   unipass            restart the server from scratch with the current .env on the host (no Docker for the API); runs
+#                       in the foreground, Ctrl+C stops it
+#   unipass stop       stop the host server of this checkout
+#   unipass docs       start a temporary host server, regenerate docs/api, check it, stop the temporary server
 #   unipass test [X]   run the Maven tests with the current .env (X = class names, comma separated); prints a short summary
 #   unipass help
 #
@@ -23,7 +27,7 @@ say() { printf '[unipass] %s\n' "$*"; }
 die() { printf '[unipass] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,10p' "$SELF" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$SELF" | sed 's/^# \{0,1\}//'
 }
 
 # Loads .env into this process; stops early on the mistake that broke the tests before (a password cut short by the shell).
@@ -86,6 +90,40 @@ stop_server() {
   done
   # shellcheck disable=SC2086
   kill -9 $pids 2>/dev/null || true
+}
+
+# The one command: complete .env, then build and run the whole backend (postgres, mailpit, ai, server) with Docker
+# Compose, waiting for every service's own healthcheck. Port: UNIPASS_PORT, else SERVER_PORT of .env, else 8080; a
+# busy port moves on to 8088 and up. Seed flags default to true in a freshly generated .env (scripts/init-env.mjs),
+# so a first run seeds demo data; an existing .env keeps whatever it already has (init-env.mjs never overwrites).
+cmd_start() {
+  command -v node >/dev/null || die "Node.js is required for scripts/init-env.mjs"
+  command -v docker >/dev/null || die "docker is required"
+  say "completing .env (node scripts/init-env.mjs), nothing already set is changed ..."
+  node "$ROOT/scripts/init-env.mjs" "$ROOT"
+  load_env
+  local want="${UNIPASS_PORT:-${SERVER_PORT:-8080}}" port
+  if port_busy "$want"; then
+    port="$(free_port 8088)"
+    say "port $want is used by another program, using $port for the API"
+  else
+    port="$want"
+  fi
+  export SERVER_PORT="$port"
+  say "building and starting postgres, mailpit, ai and server (docker compose) ..."
+  (cd "$ROOT" && docker compose up -d --build --wait --wait-timeout 300 postgres mailpit ai server) \
+    || die "docker compose did not reach healthy; check: docker compose logs server"
+  say "ready:"
+  say "  API      http://localhost:$port$( [ -n "${API_BASE_PATH:-}" ] && printf '%s' "$API_BASE_PATH" )"
+  say "  Swagger  http://localhost:$port/swagger-ui.html"
+  say "  Mailpit  http://localhost:8025  (every OTP mail lands here)"
+  say "stop with: unipass down"
+}
+
+# Stops and removes the containers `unipass start` created. Named data (Postgres volume) is kept.
+cmd_down() {
+  command -v docker >/dev/null || die "docker is required"
+  (cd "$ROOT" && docker compose down) || die "docker compose down failed"
 }
 
 # Restarts the server from scratch in the foreground. Port: UNIPASS_PORT, else SERVER_PORT of .env, else 8080; a busy port moves on to 8088 and up.
@@ -167,6 +205,8 @@ cmd_test() {
 }
 
 case "${1:-run}" in
+  start) cmd_start ;;
+  down) cmd_down ;;
   run | restart) cmd_run ;;
   stop) stop_server ;;
   docs) cmd_docs ;;

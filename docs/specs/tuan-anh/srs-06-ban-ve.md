@@ -91,4 +91,6 @@ Mua hộ trẻ em cần bảng người giám hộ. Bảng đó để trên gi�
 
 ### 5.2 Ngoài phạm vi
 
-Ca thu ngân. Ngưỡng hoàn tiền cần hai người duyệt, vì MFA chưa code.
+Ca thu ngân.
+
+~~Ngưỡng hoàn tiền cần hai người duyệt, vì MFA chưa code.~~ **Đổi quyết định (UNI-75 Q1, 05/11/2026):** hành khách tự hủy vé `ISSUED` của mình (`POST /passenger-tickets/{id}/cancel`) được hoàn 100% `PricePaidVnd` ngay lập tức, không qua duyệt, không cần MFA — đơn giản hơn dòng cũ ở trên để kịp 20/11. Lý do và các lựa chọn đã cân nhắc: `docs/database/06-ticket-sales.md` §7 "Nhật ký thay đổi thiết kế"; chi tiết điều kiện được hủy: `.vibe/UNI-75/SPECS.md` Q1-Q4.

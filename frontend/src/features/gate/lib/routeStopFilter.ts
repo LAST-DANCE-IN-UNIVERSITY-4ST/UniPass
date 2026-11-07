@@ -1,10 +1,14 @@
-import type { RouteDto, StopDto } from "../../../types/network"
+import type { AfcDeviceDto } from "../../../types/network"
 
 /**
- * Demo catalog (UNI-59): bus routes only use BUS_STOP; metro uses METRO_STATION.
- * Full route-variant list is not exposed on GET /stops; this matches seeded data until a route-scoped API exists.
+ * Picks the AFC device hosted at a stop for the gate form.
+ * Source: UNI-104 SPECS Q3 a / Q4 a — ACTIVE only; if several, smallest deviceId.
  */
-export function stopsForRoute(route: RouteDto, allStops: StopDto[]): StopDto[] {
-  const stopKind = route.modeId === 2 ? "METRO_STATION" : "BUS_STOP"
-  return allStops.filter((s) => s.stopKind === stopKind)
+export function pickDeviceForStop(
+  devices: AfcDeviceDto[],
+  stopId: number,
+): AfcDeviceDto | undefined {
+  const matches = devices.filter((d) => d.stopId === stopId && d.status === "ACTIVE")
+  if (matches.length === 0) return undefined
+  return matches.reduce((best, d) => (d.deviceId < best.deviceId ? d : best))
 }

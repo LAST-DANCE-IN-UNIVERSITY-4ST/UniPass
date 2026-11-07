@@ -9,4 +9,6 @@ public interface AfcDeviceRepository extends JpaRepository<AfcDevice, Integer> {
     Optional<AfcDevice> findByDeviceSerial(String deviceSerial);
 
     boolean existsByDeviceSerial(String deviceSerial);
+
+    boolean existsByStopId(Integer stopId);
 }

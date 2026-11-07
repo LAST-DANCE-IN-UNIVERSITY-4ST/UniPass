@@ -44,8 +44,9 @@ const tapOk = {
   tapEventId: 101,
   rideId: 55,
   rideStatus: "OPEN",
-  fareAmountVnd: null,
+  fareAmountVnd: 9750,
   balanceVnd: 91600,
+  releasedAmountVnd: null,
 }
 
 function renderPanel(onTapResult?: (r: unknown, d: string) => void) {
@@ -90,6 +91,8 @@ describe("GateTapPanel", () => {
 
     await waitFor(() => expect(screen.getByText(/Mã chuyến/)).toBeTruthy())
     expect(screen.getByText(/55/)).toBeTruthy()
+    expect(screen.getByText(/Đã giữ \(đến cuối tuyến\)/)).toBeTruthy()
+    expect(screen.getByText(/91\.600/)).toBeTruthy()
     expect(onTapResult).toHaveBeenCalledWith(expect.objectContaining({ rideId: 55 }), "BOARD")
 
     const tapCalls = calls.filter((c) => c.url.includes("/taps") && c.method === "POST")
@@ -102,6 +105,29 @@ describe("GateTapPanel", () => {
       stopId: 2,
       direction: "BOARD",
     })
+  })
+
+  it("shows trip fare, release and balance after ALIGHT", async () => {
+    const alightOk = {
+      ...tapOk,
+      rideStatus: "COMPLETED",
+      fareAmountVnd: 5700,
+      balanceVnd: 494300,
+      releasedAmountVnd: 4050,
+    }
+    installFakeApi({ "POST /api/v1/taps": ok(alightOk) })
+    render(
+      <I18nProvider>
+        <GateTapPanel
+          context={{ ...context, direction: "ALIGHT" }}
+        />
+      </I18nProvider>,
+    )
+    fireEvent.click(await screen.findByRole("button", { name: "fake-scan" }))
+    await waitFor(() => expect(screen.getByText(/Phí chuyến/)).toBeTruthy())
+    expect(screen.getByText(/5\.700/)).toBeTruthy()
+    expect(screen.getByText(/Đã hoàn \(không đi hết tuyến\)/)).toBeTruthy()
+    expect(screen.getByText(/494\.300/)).toBeTruthy()
   })
 
   it("T5 camera error switches to paste mode", async () => {

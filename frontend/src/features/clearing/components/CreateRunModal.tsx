@@ -4,8 +4,12 @@ import React, { useState } from "react"
 import { Modal, DatePicker, App } from "antd"
 import { PlusCircleOutlined } from "@ant-design/icons"
 import dayjs, { type Dayjs } from "dayjs"
-import { createSettlementRun } from "../../../services/clearingService"
+import {
+  createSettlementRun,
+  prepareAndCalculateSettlementRun,
+} from "../../../services/clearingService"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
+import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 interface CreateRunModalProps {
   open: boolean
@@ -14,13 +18,14 @@ interface CreateRunModalProps {
 }
 
 export function CreateRunModal({ open, onClose, onSuccess }: CreateRunModalProps) {
+  const { t } = useTranslation()
   const { message } = App.useApp()
   const [selectedMonth, setSelectedMonth] = useState<Dayjs | null>(dayjs().subtract(1, "month"))
   const [submitting, setSubmitting] = useState(false)
 
   const handleSubmit = async () => {
     if (!selectedMonth) {
-      message.warning("Vui lòng chọn tháng đối soát")
+      message.warning(t("clearing.selectPeriodMonth", { fallback: "Vui lòng chọn tháng đối soát" }))
       return
     }
 
@@ -29,11 +34,28 @@ export function CreateRunModal({ open, onClose, onSuccess }: CreateRunModalProps
     try {
       setSubmitting(true)
       const res = await createSettlementRun({ periodMonth, runType: "REGULAR" })
-      message.success(`Mở kỳ đối soát ${periodMonth} thành công`)
+      try {
+        await prepareAndCalculateSettlementRun(res.settlementRunId)
+        message.success(
+          t("clearing.createAndCalculateSuccess", {
+            periodMonth,
+            fallback: `Đã mở kỳ ${periodMonth}, chạy job phân bổ và tính kỳ thành công`,
+          })
+        )
+      } catch (calcErr) {
+        message.warning(
+          extractErrorMessage(
+            calcErr,
+            t("clearing.createButCalculateFailed", {
+              fallback: "Đã mở kỳ nhưng job phân bổ / tính kỳ chưa xong. Mở chi tiết kỳ rồi bấm Tính kỳ.",
+            })
+          )
+        )
+      }
       onSuccess(res.settlementRunId)
       onClose()
     } catch (err) {
-      message.error(extractErrorMessage(err, "Không thể mở kỳ đối soát"))
+      message.error(extractErrorMessage(err, t("clearing.createRunFailed", { fallback: "Không thể mở kỳ đối soát" })))
     } finally {
       setSubmitting(false)
     }
@@ -70,8 +92,10 @@ export function CreateRunModal({ open, onClose, onSuccess }: CreateRunModalProps
           disabledDate={(current) => current && current > dayjs().endOf("month")}
         />
         <p className="text-xs text-text-muted mt-2 mb-0">
-          * Kỳ mới tạo sẽ ở trạng thái Bản nháp (DRAFT, Phiên bản 1). Sau khi tạo, người lập kỳ có thể bấm
-          &quot;Tính kỳ&quot; để tổng hợp số liệu bù trừ từ hệ thống.
+          {t("clearing.createRunHint", {
+            fallback:
+              "* Tạo kỳ sẽ chạy job phân bổ DTi (vé tháng hết cửa sổ) rồi tính kỳ: dòng vé lượt và phần vé thời gian vào sao kê.",
+          })}
         </p>
       </div>
     </Modal>

@@ -1,13 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Alert, Modal, Select, Spin } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
+import { useAuthStore } from "../../../stores/authStore"
 import { fetchRouteStopSequence, listRoutes } from "../../../services/networkCatalogService"
 import type { RouteDto } from "../../../types/network"
 import type { RouteStopSequenceDto } from "../../../types/routeDiagram"
 import { catalogOptionLabel } from "../lib/direction"
+import { routesForStaffOrg } from "../lib/routesForStaffOrg"
 import { RouteStopDiagramView } from "./RouteStopDiagramView"
 
 type RouteStopDiagramModalProps = {
@@ -18,7 +20,17 @@ type RouteStopDiagramModalProps = {
 
 export function RouteStopDiagramModal({ open, onClose, initialRouteId }: RouteStopDiagramModalProps) {
   const { t } = useTranslation()
-  const [routes, setRoutes] = useState<RouteDto[]>([])
+  const staffUser = useAuthStore((s) => s.user)
+  const [allRoutes, setAllRoutes] = useState<RouteDto[]>([])
+  const routes = useMemo(
+    () =>
+      routesForStaffOrg(allRoutes, {
+        organizationType: staffUser?.organizationType,
+        organizationCode: staffUser?.organizationCode,
+        email: staffUser?.email,
+      }),
+    [allRoutes, staffUser?.organizationType, staffUser?.organizationCode, staffUser?.email],
+  )
   const [routeId, setRouteId] = useState<number | undefined>(initialRouteId)
   const [sequence, setSequence] = useState<RouteStopSequenceDto | null>(null)
   const [loading, setLoading] = useState(false)
@@ -27,7 +39,7 @@ export function RouteStopDiagramModal({ open, onClose, initialRouteId }: RouteSt
   useEffect(() => {
     if (!open) return
     setRouteId(initialRouteId)
-    void listRoutes().then(setRoutes).catch(() => setRoutes([]))
+    void listRoutes().then(setAllRoutes).catch(() => setAllRoutes([]))
   }, [open, initialRouteId])
 
   useEffect(() => {

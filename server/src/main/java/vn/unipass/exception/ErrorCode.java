@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatusCode;
 public enum ErrorCode {
     SUCCESS(HttpStatus.OK, "Thành công"),
     UNCATEGORIZED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định"),
+    HTTP_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức HTTP không được hỗ trợ cho đường dẫn này"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Chưa đăng nhập hoặc phiên đã hết hạn"),
     UNAUTHORIZED(HttpStatus.FORBIDDEN, "Không có quyền thực hiện thao tác"),
     INVALID_KEY(HttpStatus.BAD_REQUEST, "Khóa định danh hoặc tham số dữ liệu không hợp lệ"),
@@ -69,6 +70,16 @@ public enum ErrorCode {
     DELIVERY_ADDRESS_REQUIRED(HttpStatus.BAD_REQUEST, "Giao tận nơi phải có địa chỉ"),
     INVALID_PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "Ảnh phải là JPEG hoặc PNG"),
 
+    // --- UNI-75: HỦY VÉ & PIN VÍ ---
+    PASSENGER_TICKET_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy vé"),
+    TICKET_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Vé không ở trạng thái được phép hủy"),
+    TICKET_ALLOCATION_LOCKED(HttpStatus.CONFLICT, "Vé đã vào vòng phân bổ doanh thu, không thể hủy"),
+    WALLET_PIN_NOT_SET(HttpStatus.CONFLICT, "Chưa thiết lập mã PIN cho ví, vui lòng thiết lập trước khi nạp tiền"),
+    WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
+    WALLET_PIN_LOCKED(HttpStatus.CONFLICT, "Mã PIN đã bị khóa tạm thời do nhập sai nhiều lần, vui lòng thử lại sau"),
+    CURRENT_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN hiện tại không đúng"),
+    PIN_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "Mã PIN phải gồm đúng 6 chữ số"),
+
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),
@@ -102,6 +113,7 @@ public enum ErrorCode {
     SETTLEMENT_ALLOCATION_BUCKET_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Có phân bổ vé tuyến cố định, loại này chưa được quyết toán"),
     SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
     SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại"),
+    SETTLEMENT_ALLOCATION_JOB_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Job phân bổ doanh thu vé tháng thất bại"),
 
     // --- UNI-67: STATEMENTS & EVIDENCE ---
     STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),

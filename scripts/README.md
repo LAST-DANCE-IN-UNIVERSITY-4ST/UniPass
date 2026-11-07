@@ -4,7 +4,7 @@ Các script hỗ trợ phát triển UniPass. Tất cả chạy **từ thư mụ
 
 | Script | Dùng để | Cần |
 |---|---|---|
-| [`unipass.sh`](#unipasssh) | Chạy lại server, sinh `docs/api`, chạy test bằng một lệnh ngắn | Bash (Ubuntu, WSL, Git Bash), Docker, Node 18+, file `.env` |
+| [`unipass.sh`](#unipasssh) | `unipass start`: chạy toàn bộ backend bằng Docker, `.env` tự hoàn thiện, seed sẵn. Cũng dùng để chạy lại server trên máy, sinh `docs/api`, chạy test | Bash (Ubuntu, WSL, Git Bash), Docker, Node 18+ |
 | [`export-openapi.mjs`](#export-openapimjs) | Xuất tài liệu API (`docs/api/`) từ server đang chạy | Node 18+, server đang chạy |
 | [`init-env.mjs`](#init-envmjs) | Tạo hoặc bổ sung file `.env` cho máy dev | Node 18+ (Docker nếu muốn dò cờ bảo mật) |
 | [`sync-claude-rules.mjs`](#sync-claude-rulesmjs) | Sinh `.claude/rules/*.md` từ `.cursor/rules/*.mdc` | Node 18+ |
@@ -33,9 +33,11 @@ Chạy từ thư mục gốc repo. Sau đó gõ `unipass` ở bất kỳ thư m�
 
 | Lệnh | Việc |
 |---|---|
-| `unipass` (hoặc `unipass restart`) | Chạy lại server từ đầu, chạy ở foreground. Ctrl+C để dừng |
-| `unipass stop` | Tắt server của checkout này |
-| `unipass docs` | Dựng server tạm, sinh và kiểm `docs/api`, rồi tự tắt server tạm |
+| `unipass start` | **Lệnh một-phát cho người mới**: hoàn thiện `.env`, build và chạy toàn bộ backend (`postgres`, `mailpit`, `ai`, `server`) bằng Docker Compose, chờ khỏe, in địa chỉ API/Swagger/Mailpit. Bật sẵn cờ seed nếu `.env` mới tạo |
+| `unipass down` | Dừng và xóa container mà `unipass start` tạo ra (giữ nguyên dữ liệu trong volume) |
+| `unipass` (hoặc `unipass restart`) | Chạy lại server **trên máy, không qua Docker**, ở foreground. Ctrl+C để dừng |
+| `unipass stop` | Tắt server trên máy của checkout này |
+| `unipass docs` | Dựng server tạm trên máy, sinh và kiểm `docs/api`, rồi tự tắt server tạm |
 | `unipass test [Lớp1,Lớp2]` | Chạy test bằng Maven, in tóm tắt ngắn |
 | `unipass help` | In hướng dẫn ngắn |
 
@@ -56,6 +58,15 @@ Ví dụ: `UNIPASS_PORT=8088 unipass`, `unipass test FareCalculatorTest,FareQuot
 2. **Bật hạ tầng.** Chạy `docker compose up -d postgres mailpit`, chờ Postgres báo healthy (tối đa khoảng 2 phút). Đặt `POSTGRES_HOST=localhost` và lấy `POSTGRES_PORT` thật từ Docker (ví dụ 5435), nên không phụ thuộc cổng trong `.env`.
 
 ### Từng lệnh
+
+**`unipass start`**
+- Chạy `node scripts/init-env.mjs` để hoàn thiện `.env` (không ghi đè giá trị đã có).
+- Chọn cổng: `UNIPASS_PORT`, nếu không có thì `SERVER_PORT` của `.env`, nếu không có thì 8080. Cổng bị chiếm thì tự chuyển sang cổng trống từ 8088 trở lên.
+- Chạy `docker compose up -d --build --wait postgres mailpit ai server`. `--wait` khiến lệnh tự đợi đến khi mỗi service báo khỏe (dựa vào `healthcheck` trong `docker-compose.yml`), không cần tự `curl`.
+- In địa chỉ API (kèm `API_BASE_PATH`), Swagger UI, Mailpit.
+- Không chạy ở foreground: trả lại terminal ngay sau khi mọi service khỏe. Xem log: `docker compose logs -f server`.
+
+**`unipass down`**: `docker compose down`. Dừng và xóa container, **giữ** volume Postgres. Muốn xóa luôn dữ liệu: `docker compose down -v`.
 
 **`unipass`**
 - Tắt mọi tiến trình Java chạy từ `server/target/classes` của checkout này (không đụng server của dự án khác).
@@ -144,9 +155,11 @@ node scripts/init-env.mjs [thư-mục]
 ### Xử lý
 
 1. Chưa có `.env`: sao chép từ `.env.example`.
-2. Với mỗi khóa trong danh sách cấu hình mà `.env` thiếu hoặc để trống:
-   - Khóa không bí mật: điền giá trị mặc định (ví dụ `POSTGRES_PORT=5432`, `SERVER_PORT=8080`, `API_BASE_PATH=/api/v1`, các thời hạn đăng nhập và OTP).
-   - Khóa bí mật (`POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`): sinh chuỗi ngẫu nhiên.
+2. Với mỗi khóa trong danh sách cấu hình mà `.env` thiếu hoặc để trống — đủ mọi biến `server/src/main/resources/application.properties` cần, không thiếu biến nào:
+   - Khóa không bí mật: điền giá trị mặc định (ví dụ `POSTGRES_PORT=5432`, `SERVER_PORT=8080`, `API_BASE_PATH=/api/v1`, các thời hạn đăng nhập và OTP, 5 cờ `SEED_*` = `true`, hạn mức bằng chứng tra soát và số ngày tự xác nhận sao kê theo đúng số đã khóa trong srs-08).
+   - Khóa bí mật (`POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, các khóa ký QR thẻ ảo...): sinh chuỗi ngẫu nhiên.
+   - `SEED_STAFF_PASSWORD`: sinh một mật khẩu ngẫu nhiên **đạt luật mật khẩu** (UP-IAM-28: 8-64 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt) — không còn phải tự đặt tay.
+   - `SUPABASE_URL`/`SUPABASE_KEY`/`SUPABASE_STORAGE_BUCKET`: điền giá trị giữ chỗ để server khởi động được; tải lên bằng chứng tra soát thật sẽ lỗi cho tới khi bạn thay bằng dự án Supabase thật.
 3. Chạy thử Docker một lần. Nếu máy dùng Docker snap/AppArmor từ chối `no-new-privileges` (lỗi `operation not permitted`), thêm `SERVER_NO_NEW_PRIVILEGES=false`.
 4. Thêm các khóa còn thiếu vào `.env.example` (khóa bí mật để trống), để bản clone mới thấy đủ danh sách.
 
@@ -160,7 +173,7 @@ In ra tên khóa, không in giá trị:
 ### Lưu ý
 
 - **Không ghi đè** giá trị đã có.
-- **`SEED_STAFF_PASSWORD` không được sinh tự động**, vì phải đạt luật mật khẩu (UP-IAM-28: 8 đến 64 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt). Bạn tự đặt trong `.env`. Giá trị có ký tự đặc biệt nên bọc trong dấu nháy đơn.
+- `SEED_STAFF_PASSWORD` giờ được sinh tự động và đạt luật mật khẩu (UP-IAM-28). Muốn đặt một giá trị dễ nhớ, tự sửa `.env` rồi bọc trong dấu nháy đơn nếu có ký tự đặc biệt — script sẽ không ghi đè giá trị bạn đã đặt.
 - Script có thể sửa `.env.example` khi thêm khóa mới. Đừng commit nhầm thay đổi đó chung với task khác nếu bạn không định thêm khóa.
 - Không commit `.env`.
 
@@ -304,8 +317,9 @@ Bảng ghi thành hai bước: chèn bảng rỗng cùng văn bản, rồi đọ
 
 | Tình huống | Lệnh |
 |---|---|
-| Mới clone, chưa có `.env` | `node scripts/init-env.mjs`, rồi tự đặt `SEED_STAFF_PASSWORD` |
-| Sửa `.env` hoặc code và muốn chạy lại server | `unipass` |
+| Mới clone, muốn chạy cả backend + dữ liệu demo | `unipass start` |
+| Sửa `.env` và muốn áp dụng lại (Docker) | `unipass start` (tự build lại container) |
+| Sửa code backend và muốn chạy lại server trên máy, không qua Docker | `unipass` |
 | Xong task có đổi API, cần cập nhật tài liệu | `unipass docs` |
 | Chạy test của một task | `unipass test TenLop1,TenLop2` |
 | Chạy cả bộ test trước khi commit | `unipass test` |

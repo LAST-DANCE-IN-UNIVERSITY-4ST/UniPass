@@ -19,6 +19,7 @@ import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import type { SettlementRunSummary, SettlementTaskItem } from "../../../types/clearing"
 import { RunStatusTag } from "../../clearing/components/RunStatusTag"
 import { SettlementTaskCardList } from "../../clearing/components/SettlementTaskCardList"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
@@ -241,26 +242,14 @@ export function ApprovalsListScreen() {
 
   return (
     <div className="w-full space-y-5">
-      {/* Hero Banner Header */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-900 via-teal-800 to-cyan-900 text-white p-6 shadow-md">
-        <div className="relative z-10">
-          <div className="text-xs font-semibold text-emerald-200 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <span>{t("nav.home", { fallback: "Trang chủ" })}</span>
-            <span>&gt;</span>
-            <span className="text-white">{t("nav.approvals", { fallback: "Duyệt bù trừ" })}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black m-0 tracking-tight text-white">
-            {t("clearing.approvalsTitle", { fallback: "Phê duyệt kỳ bù trừ doanh thu" })}
-          </h1>
-          <p className="text-xs sm:text-sm text-emerald-100 mt-1.5 max-w-2xl m-0 leading-relaxed">
-            {t("clearing.approvalsSubtitle", {
-              fallback:
-                "Dành cho Thẩm định Cấp 1 (Trung tâm QL&ĐH), Thẩm định Cấp 2 (Sở Giao thông Vận tải) và Sở Tài chính: kiểm tra tính toàn vẹn số liệu hash, đối soát phân bổ và phê duyệt hoặc từ chối kỳ.",
-            })}
-          </p>
-        </div>
-        <div className="absolute right-0 bottom-0 top-0 w-1/3 bg-white/5 skew-x-12 pointer-events-none" />
-      </div>
+      <PageHero
+        icon={SafetyCertificateOutlined}
+        title={t("clearing.approvalsTitle", { fallback: "Phê duyệt kỳ bù trừ doanh thu" })}
+        subtitle={t("clearing.approvalsSubtitle", {
+          fallback:
+            "Dành cho thẩm định cấp 1 (Trung tâm QL&ĐH), thẩm định cấp 2 (Sở Giao thông Vận tải) và Sở Tài chính: kiểm tra toàn vẹn số liệu, đối soát phân bổ và phê duyệt hoặc từ chối kỳ.",
+        })}
+      />
 
       {/* Task items waiting for approval (M1) */}
       <SettlementTaskCardList

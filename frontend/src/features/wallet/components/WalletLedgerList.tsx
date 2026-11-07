@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Alert, DatePicker, Descriptions, Drawer, Empty, Pagination, Skeleton, Tag } from "antd"
+import { Alert, DatePicker, Descriptions, Empty, Modal, Pagination, Skeleton, Tag } from "antd"
 import type { Dayjs } from "dayjs"
 import { FormPanel } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -129,12 +129,13 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
       )}
       </div>
 
-      <Drawer
+      <Modal
         title={t("wallet.detailTitle", { fallback: "Chi tiết giao dịch" })}
-        placement="bottom"
-        height="auto"
         open={detail != null}
-        onClose={() => setDetail(null)}
+        onCancel={() => setDetail(null)}
+        footer={null}
+        centered
+        destroyOnHidden
       >
         {detail ? (
           <Descriptions column={1} bordered size="small" styles={{ label: { width: "160px", fontWeight: 500 } }}>
@@ -168,7 +169,7 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
             </Descriptions.Item>
           </Descriptions>
         ) : null}
-      </Drawer>
+      </Modal>
     </FormPanel>
   )
 }

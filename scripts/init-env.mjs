@@ -48,16 +48,49 @@ const KEYS = [
   ["FARE_MEDIUM_QR_PUBLIC_KEY", "ed25519-public", "Matching public key (X.509, Base64); gates verify the QR with it"],
   ["FARE_MEDIUM_TOKEN_PEPPER", 32, "Secret that keys the HMAC of card UIDs and tokens"],
   ["FARE_MEDIUM_QR_KEY_REF", "v1", "Version label of the QR signing key, stored in tblFareMedium.KeyRef"],
+  ["FARE_MEDIUM_QR_TTL_SECONDS", "30", "Seconds a virtual-card QR stays valid (UNI-28 Q8; locked default 30)"],
   // Physical card requests (UNI-32 Q1): local folder for the three uploaded photos, and the pepper for the CCCD hash.
   ["PHYSICAL_CARD_UPLOAD_DIR", "./uploads/physical-card", "Local folder the three uploaded card photos are written to"],
   ["PHYSICAL_CARD_ID_NUMBER_PEPPER", 32, "Secret that keys the HMAC of CCCD numbers on physical card requests"],
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
   ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
   ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],
+  // Seed flags (CommandLineRunner, off unless true). Default true here so one command gets a fully seeded dev database.
+  ["SEED_NETWORK_DEMO", "true", "Seed demo routes, stops and AFC devices (UNI-59). Set to false to skip"],
+  ["SEED_WALLET_DEMO", "true", "Seed demo passengers and wallets (UNI-26). Set to false to skip"],
+  ["SEED_TICKET_DEMO", "true", "Seed 20 demo tickets for passenger pax02 (UNI-72). Set to false to skip"],
+  ["SEED_ENTITLEMENT_CATALOG", "true", "Seed the concession entitlement catalog. Set to false to skip"],
+  ["SEED_CLEARING_DEMO", "true", "Seed demo routes, tickets and allocations for the settlement run (UNI-66). Set to false to skip"],
+  // srs-01 UP-IAM-28: the password every seeded staff account gets. Auto-generated so the server never refuses to start
+  // over a missing value; change it by hand if you need a memorable one.
+  ["SEED_STAFF_PASSWORD", "strong-password", "Password of every seeded staff account (auto-generated, meets the 8-64 char/upper/lower/digit/special policy)"],
+  // Statement evidence storage (UNI-67, srs-08 UP-CLR-29, Q94b/c). @EnableConfigurationProperties binds these eagerly at
+  // startup (AppConfig.java), so a missing value here stops the whole server, not just evidence upload.
+  ["SUPABASE_URL", "http://localhost:54321", "Supabase Storage project URL. Placeholder: the server boots, but evidence upload fails until you set a real project"],
+  ["SUPABASE_KEY", "local-dev-placeholder-key", "Supabase service key. Placeholder: replace with a real key to actually upload evidence files"],
+  ["SUPABASE_STORAGE_BUCKET", "statement-evidence", "Supabase Storage bucket name for evidence files"],
+  ["EVIDENCE_MAX_FILE_SIZE_BYTES", "5242880", "Max evidence file size in bytes = 5 MB (locked figure, srs-08 UP-CLR-29)"],
+  ["EVIDENCE_MAX_FILES_PER_STATEMENT", "5", "Max evidence files per statement (locked figure, srs-08 UP-CLR-29)"],
+  // Clearing auto-confirm (UNI-73, srs-08 UP-CLR-30). Also bound eagerly at startup (ClearingProperties).
+  ["STATEMENT_AUTO_CONFIRM_DAYS", "5", "Days an unanswered DRAFT statement waits before it auto-confirms (locked figure, UP-CLR-30)"],
+  ["STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL", "1h", "How often the @Scheduled job scans for overdue statements"],
+  // Passenger phone PII (UNI-102 Q5 a): HMAC pepper and AES-256 key. Bound at startup via PhoneHasher / PhoneEncryptor.
+  ["PASSENGER_PHONE_PEPPER", 32, "Secret that keys the HMAC of passenger phone numbers"],
+  ["PASSENGER_PHONE_AES_KEY", "aes-256-base64", "AES-256 key (Base64 of 32 raw bytes) for passenger phone encryption"],
 ];
 // The two Ed25519 keys are generated together, so a half-filled pair is an error, never a silent overwrite.
 const ED25519 = new Set(["ed25519-private", "ed25519-public"]);
-// SEED_STAFF_PASSWORD is not generated: it must pass UP-IAM-28, which a random hex string does not. Set it by hand.
+// A spec that must be generated rather than written as literal text.
+const GENERATED_SPECS = new Set(["ed25519-private", "ed25519-public", "strong-password", "aes-256-base64"]);
+
+// 2 upper, 2 lower, 2 digits, 2 special, then padded to 20 characters with random base64url text, shuffled —
+// always passes PasswordValidator (srs-01 UP-IAM-28) however the characters land.
+function randomStrongPassword() {
+  const pick = (chars, n) => Array.from({ length: n }, () => chars[randomBytes(1)[0] % chars.length]).join("");
+  const core = pick("ABCDEFGHJKLMNPQRSTUVWXYZ", 2) + pick("abcdefghijkmnpqrstuvwxyz", 2) + pick("23456789", 2) + pick("!@#$%^&*-_", 2);
+  const padding = randomBytes(10).toString("base64url").slice(0, 10);
+  return (core + padding).split("").sort(() => randomBytes(1)[0] - 128).join("");
+}
 
 // True when this Docker host cannot exec any process under no-new-privileges. False when it can, or when Docker is unavailable.
 function dockerBlocksNoNewPrivileges() {
@@ -114,8 +147,16 @@ if (pairSet.length === 0) {
 
 for (const [key, spec, comment] of KEYS) {
   if (have.get(key)) continue;
-  const secret = typeof spec === "number" || spec === "ed25519-private";
-  const value = ED25519.has(spec) ? pair[spec] : secret ? randomBytes(spec).toString("hex") : spec;
+  const secret = typeof spec === "number" || GENERATED_SPECS.has(spec);
+  const value = ED25519.has(spec)
+    ? pair[spec]
+    : spec === "strong-password"
+      ? randomStrongPassword()
+      : spec === "aes-256-base64"
+        ? randomBytes(32).toString("base64")
+        : secret
+          ? randomBytes(spec).toString("hex")
+          : spec;
   envText = upsert(envText, key, value, comment);
   (secret ? generated : added).push(key);
 }
@@ -131,7 +172,7 @@ const inExample = parse(example);
 const addedToExample = [];
 for (const [key, spec, comment] of KEYS) {
   if (inExample.has(key)) continue;
-  exampleText = upsert(exampleText, key, typeof spec === "number" || ED25519.has(spec) ? "" : spec, comment);
+  exampleText = upsert(exampleText, key, typeof spec === "number" || GENERATED_SPECS.has(spec) ? "" : spec, comment);
   addedToExample.push(key);
 }
 if (addedToExample.length) writeFileSync(EXAMPLE, exampleText);

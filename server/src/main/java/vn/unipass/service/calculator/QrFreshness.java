@@ -13,8 +13,13 @@ public final class QrFreshness {
 
     /** Throws QR_CODE_EXPIRED when the QR is 30 seconds old or older, or was issued in the future (no clock tolerance). */
     public static void requireFresh(long issuedAtEpochSeconds, long nowEpochSeconds) {
+        requireFresh(issuedAtEpochSeconds, nowEpochSeconds, VALID_SECONDS);
+    }
+
+    /** Same rule with a caller-supplied life in seconds (`FARE_MEDIUM_QR_TTL_SECONDS`, default 30). */
+    public static void requireFresh(long issuedAtEpochSeconds, long nowEpochSeconds, long validSeconds) {
         long age = nowEpochSeconds - issuedAtEpochSeconds;
-        if (age < 0 || age >= VALID_SECONDS) {
+        if (age < 0 || age >= validSeconds) {
             throw new AppException(ErrorCode.QR_CODE_EXPIRED);
         }
     }

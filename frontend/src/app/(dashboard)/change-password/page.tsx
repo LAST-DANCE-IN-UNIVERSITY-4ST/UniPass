@@ -2,18 +2,11 @@
 
 import React from "react"
 import Link from "next/link"
-import {
-  Breadcrumb,
-  Button,
-  Card,
-  Col,
-  Row,
-  Space,
-} from "antd"
+import { Button, Card, Col, Row, Space } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import {
   ArrowLeftOutlined,
   CheckCircleFilled,
-  HomeOutlined,
   KeyOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons"
@@ -33,55 +26,26 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="space-y-6 w-full">
-      {/* 1. Breadcrumb navigation */}
-      <Breadcrumb
-        items={[
-          {
-            title: (
-              <Link href="/dashboard" className="flex items-center gap-1.5 text-text-muted hover:text-primary">
-                <HomeOutlined />
-                <span>{t("nav.dashboard", { fallback: "Tổng quan" })}</span>
-              </Link>
-            ),
-          },
-          {
-            title: (
-              <span className="flex items-center gap-1 text-text font-medium">
-                <span>{t("auth.changePassword.title", { fallback: "Đổi mật khẩu" })}</span>
-              </span>
-            ),
-          },
-        ]}
-      />
-
-      {/* 2. Main Full-Width Settings Card */}
-      <Card
-        className="rounded-2xl shadow-card border-border w-full bg-surface"
-        title={
-          <Space size={10} align="center">
-            <KeyOutlined className="text-primary text-lg" />
-            <span className="text-base sm:text-lg font-bold text-text">
-              {t("auth.changePassword.title", { fallback: "Đổi mật khẩu" })}
-            </span>
-          </Space>
-        }
-        extra={
+      <PageHero
+        icon={KeyOutlined}
+        title={t("auth.changePassword.title", { fallback: "Đổi mật khẩu" })}
+        subtitle={t("profile.changePasswordDesc", {
+          fallback: "Cập nhật mật khẩu định kỳ để tăng cường an toàn thông tin tài khoản",
+        })}
+        actions={
           <Link href="/profile">
             <Button icon={<ArrowLeftOutlined />}>
               {t("profile.backToProfile", { fallback: "Quay lại hồ sơ" })}
             </Button>
           </Link>
         }
-      >
+      />
+
+      <Card className="rounded-2xl shadow-card border-border w-full bg-surface">
         <Row gutter={[40, 24]}>
           {/* Left Column: Change Password Form */}
           <Col xs={24} lg={13} xl={12}>
             <div className="space-y-4">
-              <p className="text-xs sm:text-sm text-text-muted m-0">
-                {t("profile.changePasswordDesc", {
-                  fallback: "Cập nhật mật khẩu định kỳ để tăng cường an toàn thông tin tài khoản",
-                })}
-              </p>
               <ChangePasswordForm inAppShell />
             </div>
           </Col>

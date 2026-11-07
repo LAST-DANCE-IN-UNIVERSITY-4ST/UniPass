@@ -8,6 +8,7 @@ import {
   SearchOutlined,
   ReloadOutlined,
   EyeOutlined,
+  FileTextOutlined,
   ClockCircleOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
@@ -23,6 +24,7 @@ import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import type { OperatorStatementSummary, SettlementTaskItem } from "../../../types/clearing"
 import { StatementStatusTag } from "./StatementStatusTag"
 import { SettlementTaskCardList } from "../../clearing/components/SettlementTaskCardList"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 interface StatementRowItem extends OperatorStatementSummary {
@@ -238,28 +240,14 @@ export function StatementListScreen() {
 
   return (
     <div className="w-full space-y-5">
-      {/* Hero Banner Header */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white p-6 shadow-md">
-        <div className="relative z-10">
-          <div className="text-xs font-semibold text-emerald-200 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <span>{t("nav.home", { fallback: "Trang chủ" })}</span>
-            <span>&gt;</span>
-            <span className="text-white">{t("nav.statements", { fallback: "Sao kê đơn vị" })}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black m-0 tracking-tight text-white">
-            {t("clearing.statementsTitle", { fallback: "Bảng kê sao kê đơn vị vận hành" })}
-          </h1>
-          <p className="text-xs sm:text-sm text-emerald-100 mt-1.5 max-w-2xl m-0 leading-relaxed">
-            {t("clearing.statementsSubtitle", {
-              fallback:
-                "Dành cho kế toán nhà vận hành Bus & Metro: đối soát cự ly, số lượt lên, xác nhận phân bổ doanh thu hoặc gửi khiếu nại kèm hồ sơ bằng chứng.",
-            })}
-          </p>
-        </div>
-
-        {/* Decorative background shape */}
-        <div className="absolute right-0 bottom-0 top-0 w-1/3 bg-white/5 skew-x-12 pointer-events-none" />
-      </div>
+      <PageHero
+        icon={FileTextOutlined}
+        title={t("clearing.statementsTitle", { fallback: "Bảng kê sao kê đơn vị vận hành" })}
+        subtitle={t("clearing.statementsSubtitle", {
+          fallback:
+            "Dành cho kế toán nhà vận hành xe buýt và metro: đối soát cự ly, số lượt lên, xác nhận phân bổ doanh thu hoặc gửi khiếu nại kèm hồ sơ bằng chứng.",
+        })}
+      />
 
       {/* Pending Statement Tasks (M1) */}
       <SettlementTaskCardList

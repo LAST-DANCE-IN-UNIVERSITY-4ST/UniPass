@@ -9,6 +9,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.domain.clearing.SingleRideFare;
 import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.repository.RideJdbcRepository;
 import vn.unipass.service.RideQuery;
@@ -42,5 +43,15 @@ public class RideQueryImpl implements RideQuery {
         systemLogService.log("RideQuery", "ridesOfAccountInWindow", "INFO",
                 "account=" + transitAccountId + " routes=" + usages.size());
         return usages;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SingleRideFare> singleRideFares(LocalDate from, LocalDate to) {
+        log.info("[RideQuery.singleRideFares] {}..{}", from, to);
+        List<SingleRideFare> fares = rideJdbcRepository.aggregateSingleRideFares(from, to);
+        systemLogService.log("RideQuery", "singleRideFares", "INFO",
+                from + ".." + to + " groups=" + fares.size());
+        return fares;
     }
 }

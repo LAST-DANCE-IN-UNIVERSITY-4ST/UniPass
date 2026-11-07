@@ -4,7 +4,7 @@ import lombok.Builder;
 import vn.unipass.enums.RideStatus;
 import vn.unipass.enums.TapResultCode;
 
-/** Gate tap result. Source: srs-07; UNI-100. */
+/** Gate tap result. Source: srs-07; UNI-100. Staff screen: balance after hold/release; fare = charged trip fare. */
 @Builder
 public record TapResponse(
         boolean allowed,
@@ -13,6 +13,10 @@ public record TapResponse(
         Long tapEventId,
         Long rideId,
         RideStatus rideStatus,
+        /** On BOARD (wallet): held amount through end of route. On ALIGHT: actual trip fare after release. */
         Long fareAmountVnd,
-        Long balanceVnd) {
+        /** Wallet balance after this tap (after hold on BOARD, after release on ALIGHT). */
+        Long balanceVnd,
+        /** On ALIGHT wallet: amount returned when alighting short of the held terminal fare; null/0 if none. */
+        Long releasedAmountVnd) {
 }

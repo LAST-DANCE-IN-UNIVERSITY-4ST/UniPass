@@ -30,6 +30,7 @@ import vn.unipass.dto.request.auth.ResetPasswordRequest;
 import vn.unipass.dto.response.auth.CurrentUserResponse;
 import vn.unipass.dto.response.auth.LoginResponse;
 import vn.unipass.entity.MfaFactor;
+import vn.unipass.entity.Organization;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.Role;
 import vn.unipass.entity.Staff;
@@ -45,6 +46,7 @@ import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.UserMapper;
 import vn.unipass.repository.MfaFactorRepository;
+import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.RoleRepository;
 import vn.unipass.repository.StaffRepository;
@@ -69,6 +71,7 @@ public class AuthServiceImpl implements AuthService {
     UserAccountRepository userAccountRepository;
     MfaFactorRepository mfaFactorRepository;
     StaffRepository staffRepository;
+    OrganizationRepository organizationRepository;
     PassengerRepository passengerRepository;
     RoleRepository roleRepository;
     UserRoleRepository userRoleRepository;
@@ -476,14 +479,21 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         String fullName = null;
         Integer organizationId = null;
+        String organizationCode = null;
+        String organizationType = null;
         if (account.getUserType() == UserType.STAFF) {
             Optional<Staff> staff = staffRepository.findById(userId);
             fullName = staff.map(Staff::getFullName).orElse(null);
             organizationId = staff.map(Staff::getOrganizationId).orElse(null);
+            if (organizationId != null) {
+                Optional<Organization> org = organizationRepository.findById(organizationId);
+                organizationCode = org.map(Organization::getOrganizationCode).orElse(null);
+                organizationType = org.map(Organization::getOrganizationType).orElse(null);
+            }
         } else if (account.getUserType() == UserType.PASSENGER) {
             fullName = passengerRepository.findByUserAccountId(userId).map(Passenger::getFullName).orElse(null);
         }
-        return userMapper.toCurrentUserResponse(account, fullName, organizationId,
+        return userMapper.toCurrentUserResponse(account, fullName, organizationId, organizationCode, organizationType,
                 access.roleCodes(), access.permissionCodes());
     }
 

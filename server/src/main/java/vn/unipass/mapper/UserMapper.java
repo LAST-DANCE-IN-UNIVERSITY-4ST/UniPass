@@ -16,8 +16,10 @@ public interface UserMapper {
     @Mapping(target = "mustChangePassword", source = "account.mustChangePassword")
     @Mapping(target = "fullName", source = "fullName")
     @Mapping(target = "organizationId", source = "organizationId")
+    @Mapping(target = "organizationCode", source = "organizationCode")
+    @Mapping(target = "organizationType", source = "organizationType")
     @Mapping(target = "roles", source = "roles")
     @Mapping(target = "permissions", source = "permissions")
     CurrentUserResponse toCurrentUserResponse(UserAccount account, String fullName, Integer organizationId,
-            Set<String> roles, Set<String> permissions);
+            String organizationCode, String organizationType, Set<String> roles, Set<String> permissions);
 }

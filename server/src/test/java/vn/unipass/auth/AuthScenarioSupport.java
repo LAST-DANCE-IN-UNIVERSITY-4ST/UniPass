@@ -31,6 +31,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -46,6 +47,17 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(AuthScenarioSupport.TestBeans.class)
+// Every CommandLineRunner seed flag pinned false by default: a developer's own .env may default them to true for
+// `unipass start` (UNI-75), and @TestPropertySource always wins over an inherited OS environment variable, so this
+// is what keeps every subclass's result independent of whatever is sitting in the developer's .env. A subclass that
+// actually wants one on repeats it in its own @TestPropertySource, which then wins for that key (UNI-75 regression).
+@TestPropertySource(properties = {
+        "unipass.seed.wallet-demo.enabled=false",
+        "unipass.seed.ticket-demo.enabled=false",
+        "unipass.seed.network-demo.enabled=false",
+        "unipass.seed.clearing-demo.enabled=false",
+        "unipass.seed.entitlement-catalog.enabled=false"
+})
 public abstract class AuthScenarioSupport {
 
     protected static final String DATABASE = "unipass_auth_test";

@@ -2,14 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { NodeIndexOutlined } from "@ant-design/icons"
-import { Alert, Button, Card, Form, Segmented, Select, Spin, Steps, Typography } from "antd"
+import { Alert, Button, Card, Form, Input, Select, Spin, Steps, Typography } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
-import { listDevices, listRoutes, listStops } from "../../../services/networkCatalogService"
+import { useAuthStore } from "../../../stores/authStore"
+import { fetchRouteStopSequence, listDevices, listRoutes } from "../../../services/networkCatalogService"
 import type { TapResponseDto } from "../../../types/tap"
-import type { AfcDeviceDto, GateDirection, RouteDto, StopDto } from "../../../types/network"
+import type { AfcDeviceDto, GateDirection, RouteDto } from "../../../types/network"
+import type { RouteStopOnRouteDto } from "../../../types/routeDiagram"
 import { catalogOptionLabel, directionLabelKey } from "../lib/direction"
-import { stopsForRoute } from "../lib/routeStopFilter"
+import { pickDeviceForStop } from "../lib/routeStopFilter"
+import { routesForStaffOrg } from "../lib/routesForStaffOrg"
 import { GateTapPanel } from "./GateTapPanel"
 import { RouteStopDiagramModal } from "./RouteStopDiagramModal"
 
@@ -20,23 +24,34 @@ type GateContextValues = {
   deviceId?: number
 }
 
-type GateWorkMode = "trip" | "single"
-
 /**
- * Staff gate: network context + tap. Trip mode walks tap-in then tap-out (demo §4, 07 §4.4).
+ * Staff gate: route-scoped stops, auto AFC device, trip board→alight only.
+ * Source: UNI-104 SPECS Q1 b–Q6 a; demo §4 / module Đo §6.
  */
 export function GateContextForm() {
   const { t } = useTranslation()
+  const staffUser = useAuthStore((s) => s.user)
   const [form] = Form.useForm<GateContextValues>()
   const watched = Form.useWatch([], form) as GateContextValues | undefined
 
-  const [routes, setRoutes] = useState<RouteDto[]>([])
-  const [stops, setStops] = useState<StopDto[]>([])
+  const [allRoutes, setAllRoutes] = useState<RouteDto[]>([])
   const [devices, setDevices] = useState<AfcDeviceDto[]>([])
+  const [routeStops, setRouteStops] = useState<RouteStopOnRouteDto[]>([])
   const [loading, setLoading] = useState(true)
+  const [sequenceLoading, setSequenceLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [sequenceError, setSequenceError] = useState<string | null>(null)
 
-  const [workMode, setWorkMode] = useState<GateWorkMode>("trip")
+  const routes = useMemo(
+    () =>
+      routesForStaffOrg(allRoutes, {
+        organizationType: staffUser?.organizationType,
+        organizationCode: staffUser?.organizationCode,
+        email: staffUser?.email,
+      }),
+    [allRoutes, staffUser?.organizationType, staffUser?.organizationCode, staffUser?.email],
+  )
+
   const [tripStep, setTripStep] = useState<0 | 1>(0)
   const [boardStopId, setBoardStopId] = useState<number | null>(null)
   const [diagramOpen, setDiagramOpen] = useState(false)
@@ -47,10 +62,9 @@ export function GateContextForm() {
       setLoading(true)
       setLoadError(null)
       try {
-        const [r, s, d] = await Promise.all([listRoutes(), listStops(), listDevices()])
+        const [r, d] = await Promise.all([listRoutes(), listDevices()])
         if (cancelled) return
-        setRoutes(r)
-        setStops(s)
+        setAllRoutes(r)
         setDevices(d)
       } catch (err) {
         if (cancelled) return
@@ -72,46 +86,74 @@ export function GateContextForm() {
   const resetTrip = useCallback(() => {
     setTripStep(0)
     setBoardStopId(null)
-    form.setFieldsValue({ stopId: undefined, direction: "BOARD" })
+    form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
   }, [form])
 
   const routeId = watched?.routeId
-  useEffect(() => {
-    form.setFieldsValue({ stopId: undefined })
+  const stopId = watched?.stopId
+  const selectedDirection: GateDirection = tripStep === 0 ? "BOARD" : "ALIGHT"
+
+  /** Clears stop/device and trip when the staff picks another route (UNI-104 Q6 a). */
+  const handleRouteChange = () => {
+    form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
     setTripStep(0)
     setBoardStopId(null)
-  }, [routeId, form])
+    setSequenceError(null)
+    setRouteStops([])
+    setSequenceLoading(true)
+  }
+
+  /** Fills hidden deviceId when a stop is chosen (UNI-104 Q3 a / Q4 a). */
+  const handleStopChange = (nextStopId: number) => {
+    const device = pickDeviceForStop(devices, nextStopId)
+    form.setFieldsValue({ deviceId: device?.deviceId })
+  }
 
   useEffect(() => {
-    if (workMode === "trip") {
-      form.setFieldValue("direction", tripStep === 0 ? "BOARD" : "ALIGHT")
+    if (routeId == null) return
+    let cancelled = false
+    void fetchRouteStopSequence(routeId)
+      .then((seq) => {
+        if (cancelled) return
+        setRouteStops(seq.stops)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setRouteStops([])
+        setSequenceError(
+          t("gate.sequenceLoadError", {
+            fallback: "Không tải được danh sách điểm của tuyến.",
+          }),
+        )
+      })
+      .finally(() => {
+        if (!cancelled) setSequenceLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [workMode, tripStep, form])
+  }, [routeId, t])
 
   const selectedRoute = useMemo(
     () => routes.find((r) => r.routeId === routeId),
     [routes, routeId],
   )
-  const stopsForSelectedRoute = useMemo(
-    () => (selectedRoute ? stopsForRoute(selectedRoute, stops) : []),
-    [selectedRoute, stops],
-  )
   const selectedStop = useMemo(
-    () => stopsForSelectedRoute.find((s) => s.stopId === watched?.stopId),
-    [stopsForSelectedRoute, watched?.stopId],
+    () => routeStops.find((s) => s.stopId === stopId),
+    [routeStops, stopId],
   )
-  const selectedDevice = useMemo(
-    () => devices.find((d) => d.deviceId === watched?.deviceId),
-    [devices, watched?.deviceId],
-  )
-  const selectedDirection = watched?.direction
+  const selectedDevice = useMemo(() => {
+    if (stopId == null) return undefined
+    return pickDeviceForStop(devices, stopId)
+  }, [devices, stopId])
+
+  const deviceMissing = stopId != null && selectedDevice === undefined
 
   const boardStop = useMemo(
-    () => (boardStopId != null ? stops.find((s) => s.stopId === boardStopId) : undefined),
-    [boardStopId, stops],
+    () => (boardStopId != null ? routeStops.find((s) => s.stopId === boardStopId) : undefined),
+    [boardStopId, routeStops],
   )
 
-  const directionLocked = workMode === "trip"
   const directionOptions = useMemo(
     () =>
       (["BOARD", "ALIGHT"] as const).map((d) => ({
@@ -131,14 +173,14 @@ export function GateContextForm() {
 
   const onTapResult = useCallback(
     (result: TapResponseDto, direction: GateDirection) => {
-      if (workMode !== "trip" || !result.allowed || direction !== "BOARD") return
-      const stopId = form.getFieldValue("stopId") as number | undefined
-      if (stopId == null) return
-      setBoardStopId(stopId)
+      if (!result.allowed || direction !== "BOARD") return
+      const boardedStopId = form.getFieldValue("stopId") as number | undefined
+      if (boardedStopId == null) return
+      setBoardStopId(boardedStopId)
       setTripStep(1)
-      form.setFieldsValue({ stopId: undefined, direction: "ALIGHT" })
+      form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "ALIGHT" })
     },
-    [workMode, form],
+    [form],
   )
 
   const tripSteps = [
@@ -156,56 +198,42 @@ export function GateContextForm() {
     },
   ]
 
+  const deviceDisplay =
+    selectedDevice !== undefined
+      ? `${selectedDevice.deviceSerial} (${selectedDevice.deviceType})`
+      : ""
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-3 py-4 sm:px-0">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Typography.Title level={3} className="!mb-0 !text-text">
-            {t("gate.title", { fallback: "Cổng soát vé" })}
-          </Typography.Title>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <PageHero
+        icon={NodeIndexOutlined}
+        title={t("gate.title", { fallback: "Cổng soát vé" })}
+        subtitle={t("gate.subtitle", {
+          fallback:
+            "Quẹt lên rồi quẹt xuống trên cùng tuyến để ghép OD và tính cước. Điểm dừng theo tuyến; thiết bị AFC gắn theo điểm.",
+        })}
+        actions={
           <Button icon={<NodeIndexOutlined />} onClick={() => setDiagramOpen(true)}>
             {t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
           </Button>
-        </div>
-        <Typography.Paragraph type="secondary" className="!mb-0 mt-2">
-          {t("gate.subtitle", {
-            fallback:
-              "Mỗi lần quẹt = một chiều tại một điểm. Chế độ chuyến: quẹt lên rồi quẹt xuống để ghép OD và tính cước.",
-          })}
-        </Typography.Paragraph>
-      </div>
-
-      {loadError ? <Alert type="error" showIcon message={loadError} /> : null}
-
-      <Segmented
-        block
-        value={workMode}
-        onChange={(v) => {
-          const mode = v as GateWorkMode
-          setWorkMode(mode)
-          resetTrip()
-          if (mode === "single") {
-            form.setFieldValue("direction", undefined)
-          }
-        }}
-        options={[
-          {
-            value: "trip",
-            label: t("gate.modeTrip", { fallback: "Chuyến (lên → xuống)" }),
-          },
-          {
-            value: "single",
-            label: t("gate.modeSingle", { fallback: "Một lần quẹt" }),
-          },
-        ]}
-        aria-label={t("gate.workMode", { fallback: "Cách quẹt" })}
+        }
       />
 
-      {workMode === "trip" ? (
-        <Steps current={tripStep} size="small" items={tripSteps} className="!px-0" />
+      {loadError ? <Alert type="error" showIcon message={loadError} /> : null}
+      {sequenceError ? <Alert type="error" showIcon message={sequenceError} /> : null}
+      {!loading && !loadError && routes.length === 0 ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("gate.noRoutesForOrg", {
+            fallback: "Tài khoản của bạn không có tuyến phù hợp trên cổng (bus/BRT hoặc metro).",
+          })}
+        />
       ) : null}
 
-      {workMode === "trip" && tripStep === 1 && boardStop ? (
+      <Steps current={tripStep} size="small" items={tripSteps} className="!px-0" />
+
+      {tripStep === 1 && boardStop ? (
         <Alert
           type="info"
           showIcon
@@ -221,7 +249,10 @@ export function GateContextForm() {
         />
       ) : null}
 
-      <Spin spinning={loading} tip={t("gate.loadingCatalog", { fallback: "Đang tải danh mục mạng..." })}>
+      <Spin
+        spinning={loading || sequenceLoading}
+        tip={t("gate.loadingCatalog", { fallback: "Đang tải danh mục mạng..." })}
+      >
         <Card className="shadow-card border-border">
           <Form form={form} layout="vertical" requiredMark={false} className="grid gap-0 sm:grid-cols-2 sm:gap-x-4">
             <Form.Item
@@ -238,6 +269,7 @@ export function GateContextForm() {
                   value: r.routeId,
                   label: catalogOptionLabel(r.routeCode, r.routeName),
                 }))}
+                onChange={handleRouteChange}
                 aria-label={t("gate.route", { fallback: "Tuyến" })}
               />
             </Form.Item>
@@ -245,7 +277,7 @@ export function GateContextForm() {
             <Form.Item
               name="stopId"
               label={
-                workMode === "trip" && tripStep === 1
+                tripStep === 1
                   ? t("gate.stopAlight", { fallback: "Điểm xuống / ga xuống" })
                   : t("gate.stop", { fallback: "Điểm dừng / ga" })
               }
@@ -260,48 +292,59 @@ export function GateContextForm() {
                     ? t("gate.stopPlaceholder", { fallback: "Chọn điểm" })
                     : t("gate.stopNeedRoute", { fallback: "Chọn tuyến trước" })
                 }
-                options={stopsForSelectedRoute.map((s) => ({
+                disabled={selectedRoute === undefined}
+                options={routeStops.map((s) => ({
                   value: s.stopId,
                   label: `${catalogOptionLabel(s.stopCode, s.stopName)} (${s.zoneCode})`,
                 }))}
+                onChange={handleStopChange}
                 aria-label={t("gate.stop", { fallback: "Điểm dừng / ga" })}
               />
             </Form.Item>
 
-            <Form.Item
-              name="direction"
-              label={t("gate.direction", { fallback: "Chiều" })}
-              className="sm:col-span-1"
-              rules={[{ required: true }]}
-            >
+            <Form.Item label={t("gate.direction", { fallback: "Chiều" })} className="sm:col-span-1">
               <Select
-                disabled={directionLocked}
+                disabled
+                value={selectedDirection}
                 placeholder={t("gate.directionPlaceholder", { fallback: "Chọn chiều" })}
                 options={directionOptions}
                 aria-label={t("gate.direction", { fallback: "Chiều" })}
               />
             </Form.Item>
 
+            <Form.Item name="deviceId" hidden>
+              <Input type="hidden" />
+            </Form.Item>
+
             <Form.Item
-              name="deviceId"
               label={t("gate.device", { fallback: "Thiết bị AFC" })}
               className="sm:col-span-2 sm:max-w-md"
-              rules={[{ required: true }]}
+              extra={t("gate.deviceAutoHint", {
+                fallback: "Tự gắn theo điểm dừng đã chọn — không chọn tay.",
+              })}
             >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder={t("gate.devicePlaceholder", { fallback: "Chọn thiết bị" })}
-                options={devices.map((d) => ({
-                  value: d.deviceId,
-                  label: `${d.deviceSerial} (${d.deviceType})`,
-                }))}
+              <Input
+                readOnly
+                value={deviceDisplay}
+                placeholder={t("gate.deviceAutoPlaceholder", {
+                  fallback: "Chọn điểm dừng để gắn thiết bị",
+                })}
                 aria-label={t("gate.device", { fallback: "Thiết bị AFC" })}
               />
             </Form.Item>
           </Form>
         </Card>
       </Spin>
+
+      {deviceMissing ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("gate.deviceMissing", {
+            fallback: "Điểm này chưa có thiết bị AFC.",
+          })}
+        />
+      ) : null}
 
       <Card size="small" className="border-border bg-page" title={t("gate.summary", { fallback: "Ngữ cảnh lần quẹt này" })}>
         {complete && selectedRoute && selectedStop && selectedDevice && selectedDirection ? (

@@ -1,8 +1,8 @@
 "use client"
 
-import { Alert, Button, Tag } from "antd"
+import { useState } from "react"
+import { Alert, Button, Descriptions, Modal, Tag } from "antd"
 import Link from "next/link"
-import { FormPanel, FormPanelActions, FormPanelRow, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { productLabel } from "../lib/productLabel"
 import type { PayTicketOrderResult, TicketOrder } from "../../../types/ticket"
@@ -36,76 +36,114 @@ export function OrderSummary({
 }: OrderSummaryProps) {
   const { t } = useTranslation()
   const line = order.lines[0]
+  const [invoiceOpen, setInvoiceOpen] = useState(true)
 
   if (payResult) {
     const ticket = payResult.tickets[0]
+    const paidOrder = payResult.order
     return (
-      <FormPanel>
-        <FormPanelTitle>{t("ticket.paymentSuccessTitle", { fallback: "Mua vé thành công" })}</FormPanelTitle>
-        {ticket && (
-          <>
-            <FormPanelRow label={t("ticket.ticketNoLabel", { fallback: "Mã vé" })}>
-              <span className="font-mono font-semibold">{ticket.ticketNo}</span>
-            </FormPanelRow>
-            <FormPanelRow label={t("ticket.pricePaidLabel", { fallback: "Đã thanh toán" })} last>
-              <span className="font-semibold" style={{ color: "var(--color-primary)" }}>
-                {ticket.pricePaidVnd.toLocaleString("vi-VN")}đ
-              </span>
-            </FormPanelRow>
-          </>
-        )}
-        <FormPanelActions>
-          <Button type="primary" onClick={onBuyAnother} className="w-full sm:w-auto sm:px-10">
-            {t("ticket.buyAnother", { fallback: "Mua vé khác" })}
-          </Button>
-        </FormPanelActions>
-      </FormPanel>
+      <>
+        <div className="flex flex-col gap-5">
+          <h2 className="m-0 text-base font-bold text-text sm:text-lg">
+            {t("ticket.paymentSuccessTitle", { fallback: "Mua vé thành công" })}
+          </h2>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button onClick={() => setInvoiceOpen(true)}>{t("ticket.viewDetail", { fallback: "Xem chi tiết" })}</Button>
+            <Button type="primary" onClick={onBuyAnother} className="h-12 flex-1 rounded-full font-semibold sm:flex-none sm:px-8">
+              {t("ticket.buyAnother", { fallback: "Mua vé khác" })}
+            </Button>
+          </div>
+        </div>
+        <Modal
+          title={t("ticket.invoiceTitle", { fallback: "Chi tiết hóa đơn" })}
+          open={invoiceOpen}
+          onCancel={() => setInvoiceOpen(false)}
+          footer={
+            <Button type="primary" onClick={onBuyAnother}>
+              {t("ticket.buyAnother", { fallback: "Mua vé khác" })}
+            </Button>
+          }
+          centered
+          destroyOnHidden
+        >
+          {ticket ? (
+            <Descriptions column={1} bordered size="small" styles={{ label: { width: "160px", fontWeight: 500 } }}>
+              <Descriptions.Item label={t("ticket.orderNoLabel", { fallback: "Mã đơn hàng" })}>
+                <span className="font-mono font-semibold">{paidOrder.orderNo}</span>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("ticket.ticketNoLabel", { fallback: "Mã vé" })}>
+                <span className="font-mono font-semibold">{ticket.ticketNo}</span>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("ticket.chooseProduct", { fallback: "Loại vé" })}>
+                {productLabel(t, ticket.productCode)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("ticket.riderClassLabel", { fallback: "Đối tượng" })}>
+                {t(RIDER_CLASS_LABEL[ticket.riderClass]?.key ?? "", {
+                  fallback: RIDER_CLASS_LABEL[ticket.riderClass]?.fallback ?? ticket.riderClass,
+                })}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("ticket.pricePaidLabel", { fallback: "Đã thanh toán" })}>
+                <span className="font-semibold text-primary">{ticket.pricePaidVnd.toLocaleString("vi-VN")}đ</span>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("ticket.purchasedAtLabel", { fallback: "Ngày mua" })}>
+                {new Date(ticket.purchasedAt).toLocaleString("vi-VN")}
+              </Descriptions.Item>
+            </Descriptions>
+          ) : null}
+        </Modal>
+      </>
     )
   }
 
   return (
-    <FormPanel>
-      <FormPanelTitle>{t("ticket.orderSummaryTitle", { fallback: "Xác nhận đơn hàng" })}</FormPanelTitle>
+    <div className="flex flex-col gap-5">
+      <h2 className="m-0 text-base font-bold text-text sm:text-lg">
+        {t("ticket.orderSummaryTitle", { fallback: "Xác nhận đơn hàng" })}
+      </h2>
 
-      {line && (
-        <FormPanelRow label={t("ticket.chooseProduct", { fallback: "Loại vé" })}>
-          <span className="flex items-center justify-end gap-2 font-medium">
-            {productLabel(t, line.productCode)}
-            <Tag color="success" className="m-0">
-              {t(RIDER_CLASS_LABEL[line.riderClass]?.key ?? "", { fallback: RIDER_CLASS_LABEL[line.riderClass]?.fallback ?? line.riderClass })}
-            </Tag>
-          </span>
-        </FormPanelRow>
-      )}
-      <FormPanelRow label={t("ticket.priceLabel", { fallback: "Số tiền cần trả" })} last>
-        <span className="text-lg font-bold" style={{ color: "var(--color-primary)" }}>
-          {order.totalAmountVnd.toLocaleString("vi-VN")}đ
-        </span>
-      </FormPanelRow>
-
-      {errorMessage && (
-        <div className="px-4 pt-3 sm:px-5">
-          <Alert
-            type="error"
-            showIcon
-            title={isInsufficientBalance ? t("ticket.insufficientBalance", { fallback: errorMessage }) : errorMessage}
-            action={
-              isInsufficientBalance ? (
-                <Link href="/wallet" className="font-medium" style={{ color: "var(--color-primary)" }}>
-                  {t("ticket.goToWallet", { fallback: "Nạp tiền vào ví" })}
-                </Link>
-              ) : undefined
-            }
-          />
+      {line ? (
+        <div className="flex flex-col gap-3 rounded-xl border-2 border-primary bg-primary-soft p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-text-muted">{t("ticket.chooseProduct", { fallback: "Loại vé" })}</span>
+            <span className="flex items-center gap-2 font-semibold text-text">
+              {productLabel(t, line.productCode)}
+              <Tag color="success" className="m-0">
+                {t(RIDER_CLASS_LABEL[line.riderClass]?.key ?? "", {
+                  fallback: RIDER_CLASS_LABEL[line.riderClass]?.fallback ?? line.riderClass,
+                })}
+              </Tag>
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-text-muted">{t("ticket.priceLabel", { fallback: "Số tiền cần trả" })}</span>
+            <span className="text-lg font-bold text-primary">{order.totalAmountVnd.toLocaleString("vi-VN")}đ</span>
+          </div>
         </div>
-      )}
+      ) : null}
 
-      <FormPanelActions>
-        <Button onClick={onChangeSelection}>{t("ticket.changeSelection", { fallback: "Chọn lại" })}</Button>
-        <Button type="primary" loading={paying} onClick={onPay} className="flex-1">
+      {errorMessage ? (
+        <Alert
+          type="error"
+          showIcon
+          title={isInsufficientBalance ? t("ticket.insufficientBalance", { fallback: errorMessage }) : errorMessage}
+          action={
+            isInsufficientBalance ? (
+              <Link href="/wallet" className="font-medium text-primary">
+                {t("ticket.goToWallet", { fallback: "Nạp tiền vào ví" })}
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Button onClick={onChangeSelection} className="h-12 rounded-full px-6">
+          {t("ticket.changeSelection", { fallback: "Chọn lại" })}
+        </Button>
+        <Button type="primary" size="large" loading={paying} onClick={onPay} className="h-12 flex-1 rounded-full font-semibold">
           {t("ticket.payWithWallet", { fallback: "Thanh toán bằng ví" })}
         </Button>
-      </FormPanelActions>
-    </FormPanel>
+      </div>
+    </div>
   )
 }

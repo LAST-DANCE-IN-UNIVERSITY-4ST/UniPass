@@ -6,6 +6,7 @@ import Link from "next/link"
 import { FloatButton } from "antd"
 import { MailOutlined, PhoneOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../lib/i18n/i18nContext"
+import { ScenicArt } from "../layout/ScenicArt"
 
 /** Contact details given by the product owner (UNI-49 SPECS Q13); not translated. */
 const CONTACT_PHONE = "0123456789"
@@ -31,21 +32,24 @@ const LEGAL_DOCUMENT_KEYS: readonly string[] = ["qd3316", "qd3553", "nq07", "qd5
 
 const LINK_CLASS = "text-text-inverse/85 hover:text-text-inverse hover:underline"
 
-/** Column heading shared by the three text columns. */
 function ColumnTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="text-sm font-bold uppercase tracking-wide text-text-inverse mt-0 mb-3">{children}</h2>
 }
 
 /**
- * Site footer for public pages: logo, contact, links, applicable documents, copyright and a back-to-top button
- * (UNI-49 SPECS Q13–Q18). Same green as the header; reusable on any page that needs it.
+ * Site footer: logo, contact, links, applicable documents, copyright.
+ * Pattern only — no photograph.
  */
 export function Footer() {
   const { t } = useTranslation()
 
   return (
-    <footer className="w-full bg-primary-dark text-text-inverse pb-[env(safe-area-inset-bottom)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+    <footer
+      className="relative w-full overflow-hidden text-text-inverse pb-[env(safe-area-inset-bottom)]"
+      style={{ background: "var(--gradient-hero)" }}
+    >
+      <ScenicArt variant="footer" />
+      <div className="relative z-10 mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div className="flex flex-col items-start gap-3">
           <div className="flex items-center gap-3">
             <Image
@@ -53,18 +57,18 @@ export function Footer() {
               alt={t("auth.banner.logoAlt", { fallback: "Biểu trưng Trung tâm Quản lý và Điều hành giao thông Thành phố" })}
               width={56}
               height={56}
-              className="w-14 h-14 shrink-0"
+              className="h-14 w-14 shrink-0"
             />
             <span className="text-xl font-extrabold tracking-wide">UniPass</span>
           </div>
-          <p className="m-0 text-text-inverse/80 leading-relaxed">
+          <p className="m-0 leading-relaxed text-text-inverse/80">
             {t("footer.tagline", { fallback: "Hệ thống vé liên thông xe buýt – metro Hà Nội" })}
           </p>
         </div>
 
         <div>
           <ColumnTitle>{t("footer.contact.title", { fallback: "Thông tin liên hệ" })}</ColumnTitle>
-          <ul className="list-none m-0 p-0 space-y-2 text-text-inverse/85 leading-relaxed">
+          <ul className="m-0 list-none space-y-2 p-0 leading-relaxed text-text-inverse/85">
             <li>{t("footer.contact.department", { fallback: "Sở Giao thông Vận tải Hà Nội" })}</li>
             <li>{t("footer.contact.center", { fallback: "Trung tâm Quản lý và Điều hành giao thông Thành phố" })}</li>
             <li className="flex items-center gap-2">
@@ -90,7 +94,7 @@ export function Footer() {
 
         <nav aria-label={t("footer.links.title", { fallback: "Liên kết" })}>
           <ColumnTitle>{t("footer.links.title", { fallback: "Liên kết" })}</ColumnTitle>
-          <ul className="list-none m-0 p-0 space-y-2">
+          <ul className="m-0 list-none space-y-2 p-0">
             {SITE_LINKS.map((link) => (
               <li key={link.key}>
                 {link.external ? (
@@ -109,10 +113,9 @@ export function Footer() {
 
         <div>
           <ColumnTitle>{t("footer.legal.title", { fallback: "Văn bản áp dụng" })}</ColumnTitle>
-          <ul className="list-none m-0 p-0 space-y-2">
+          <ul className="m-0 list-none space-y-2 p-0">
             {LEGAL_DOCUMENT_KEYS.map((key) => (
               <li key={key}>
-                {/* A plain anchor: on /policy itself the browser fires `hashchange`, which opens the Rules tab. */}
                 <a href="/policy#rules" className={LINK_CLASS}>
                   {t(`footer.legal.${key}`)}
                 </a>
@@ -122,14 +125,14 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-text-inverse/20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 text-center text-xs text-text-inverse/80">
+      <div className="relative z-10 border-t border-text-inverse/20">
+        <div className="mx-auto max-w-6xl px-4 py-3 text-center text-xs text-text-inverse/80 sm:px-6">
           <p className="m-0 font-medium">
             {t("footer.copyright", {
               fallback: "© 2026 - Sở Giao thông Vận tải Hà Nội • Trung tâm Quản lý và Điều hành giao thông thành phố Hà Nội",
             })}
           </p>
-          <p className="mt-0.5 mb-0">{t("footer.version", { fallback: "Phiên bản 1.0.0" })}</p>
+          <p className="mb-0 mt-0.5">{t("footer.version", { fallback: "Phiên bản 1.0.0" })}</p>
         </div>
       </div>
 

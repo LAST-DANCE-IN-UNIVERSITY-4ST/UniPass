@@ -38,7 +38,8 @@ public class EntitlementCatalogSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (entitlementTypeRepository.count() > 0) {
             ensureMissingEvidenceTypes();
-            log.info("[EntitlementCatalogSeeder.run] Catalog already present; ensured evidence types");
+            ensureImpossibleTravelFraudModel();
+            log.info("[EntitlementCatalogSeeder.run] Catalog already present; ensured evidence types and fraud model");
             return;
         }
         Integer legalDocId = jdbcTemplate.queryForObject(
@@ -53,17 +54,24 @@ public class EntitlementCatalogSeeder implements ApplicationRunner {
         insertType("FREE_MERIT", "FREE", false, null, null, true, null, legalDocId, system);
         insertType("PRIORITY_IZ_WORKER", "PRIORITY", false, null, null, true, null, legalDocId, system);
 
-        Boolean fraudExists = jdbcTemplate.queryForObject(
-                "select exists(select 1 from tblAiModelRegistry where ModelCode = 'IMPOSSIBLE_TRAVEL_RULE')", Boolean.class);
-        if (!Boolean.TRUE.equals(fraudExists)) {
-            jdbcTemplate.update(
-                    "insert into tblAiModelRegistry (ModelId, ModelCode, ModelVersion, ModelPurpose, Algorithm, Status, "
-                            + "ActivatedAt, CreatedBy, UpdatedBy) values (2, 'IMPOSSIBLE_TRAVEL_RULE', '1.0.0', 'FRAUD', "
-                            + "'RULE', 'ACTIVE', now(), ?, ?)",
-                    system, system);
-        }
+        ensureImpossibleTravelFraudModel();
         log.info("[EntitlementCatalogSeeder.run] Seeded entitlement types and fraud model");
         systemLogService.log("EntitlementCatalogSeeder", "run", "INFO", "Entitlement catalog seeded");
+    }
+
+    /** Idempotent: tap ALIGHT/BOARD needs ACTIVE IMPOSSIBLE_TRAVEL_RULE (srs-10b UP-AI-03). */
+    private void ensureImpossibleTravelFraudModel() {
+        Boolean fraudExists = jdbcTemplate.queryForObject(
+                "select exists(select 1 from tblAiModelRegistry where ModelCode = 'IMPOSSIBLE_TRAVEL_RULE')", Boolean.class);
+        if (Boolean.TRUE.equals(fraudExists)) {
+            return;
+        }
+        UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
+        jdbcTemplate.update(
+                "insert into tblAiModelRegistry (ModelId, ModelCode, ModelVersion, ModelPurpose, Algorithm, Status, "
+                        + "ActivatedAt, CreatedBy, UpdatedBy) values (2, 'IMPOSSIBLE_TRAVEL_RULE', '1.0.0', 'FRAUD', "
+                        + "'RULE', 'ACTIVE', now(), ?, ?)",
+                system, system);
     }
 
     /** Idempotent add of UNI-102 evidence types and student validity months when catalog already exists. */

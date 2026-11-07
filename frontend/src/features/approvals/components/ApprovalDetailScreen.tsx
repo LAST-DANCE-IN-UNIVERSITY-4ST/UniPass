@@ -28,6 +28,7 @@ import {
   resolveRouteDisplayName,
 } from "../../clearing/lib/clearingFormat"
 import type { SettlementRunDetail } from "../../../types/clearing"
+import { PageHero } from "../../../components/layout/PageHero"
 import { RunStatusTag } from "../../clearing/components/RunStatusTag"
 import { RunKpiCards } from "../../clearing/components/RunKpiCards"
 import { RunProgressSteps } from "../../clearing/components/RunProgressSteps"
@@ -311,40 +312,25 @@ export function ApprovalDetailScreen() {
   ]
 
   return (
-    <div className="w-full space-y-4">
-      {/* Breadcrumb & Top Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-text-muted mb-1 flex items-center gap-1.5">
-            <Link href="/approvals" className="text-text-muted hover:text-primary">
-              Duyệt bù trừ
-            </Link>
-            <span>&gt;</span>
-            <span className="text-text font-bold">Hồ sơ thẩm định</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center flex-shrink-0">
-              <AuditOutlined className="text-xl" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-black text-text m-0">
-                  Thẩm định kỳ tháng {formatPeriodMonth(run.periodStart)}
-                </h1>
-                <RunStatusTag status={run.status} disputedCount={disputedCount} />
-              </div>
-              <div className="text-xs text-text-muted mt-1 font-medium">
-                Mã kỳ: <span className="font-bold text-text">{run.runNo}</span> • Phiên bản:{" "}
-                <span className="font-bold text-text">V{run.runVersion}</span> • Loại kỳ:{" "}
-                <span className="font-bold text-text">
-                  {run.hasSubsidy || (run.totalSubsidyVnd ?? 0) > 0 ? "Có trợ giá (Q93)" : "Không trợ giá"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
+    <div className="w-full min-w-0 space-y-4">
+      <PageHero
+        icon={AuditOutlined}
+        breadcrumbTitle={t("clearing.approvalDetailCrumb", { fallback: "Hồ sơ thẩm định" })}
+        title={t("clearing.approvalMonthTitle", {
+          period: formatPeriodMonth(run.periodStart),
+          fallback: "Thẩm định kỳ tháng {{period}}",
+        })}
+        subtitle={t("clearing.runDetailMeta", {
+          version: run.runVersion,
+          kind:
+            run.hasSubsidy || (run.totalSubsidyVnd ?? 0) > 0
+              ? t("clearing.withSubsidy", { fallback: "Có trợ giá" })
+              : t("clearing.withoutSubsidy", { fallback: "Không trợ giá" }),
+          runNo: run.runNo,
+          fallback: "Phiên bản V{{version}} · {{kind}} · Mã kỳ {{runNo}}",
+        })}
+        badge={<RunStatusTag status={run.status} disputedCount={disputedCount} />}
+        actions={
         <div className="flex items-center gap-2.5">
           <PrintReportButton
             label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
@@ -373,7 +359,8 @@ export function ApprovalDetailScreen() {
             </>
           )}
         </div>
-      </div>
+        }
+      />
 
       {/* Decision Callout Banner */}
       {approvalDecisionInfo.canDecide ? (
@@ -481,12 +468,12 @@ export function ApprovalDetailScreen() {
       />
 
       {/* Audit Tabs */}
-      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+      <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-4 shadow-sm">
         <Tabs
           activeKey={activeTab}
           onChange={(k) => setActiveTab(k)}
           items={tabItems}
-          className="[&_.ant-tabs-nav]:mb-4 [&_.ant-tabs-tab-active_.ant-tabs-tab-btn]:!text-primary"
+          className="min-w-0 [&_.ant-tabs-nav]:mb-4 [&_.ant-tabs-content-holder]:min-w-0 [&_.ant-tabs-tabpane]:min-w-0 [&_.ant-tabs-tab-active_.ant-tabs-tab-btn]:!text-primary"
         />
       </div>
 

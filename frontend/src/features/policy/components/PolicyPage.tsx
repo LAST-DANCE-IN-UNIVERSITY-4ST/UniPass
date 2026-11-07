@@ -103,7 +103,7 @@ export function PolicyPage() {
 
   return (
     <div className="min-h-dvh w-full flex flex-col bg-page">
-      <header className="bg-primary-dark text-text-inverse pt-[env(safe-area-inset-top)]">
+      <header className="text-text-inverse pt-[env(safe-area-inset-top)]" style={{ background: "var(--gradient-hero)" }}>
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 py-3">
           <div className="flex items-center gap-3 min-w-0">
             <Image
