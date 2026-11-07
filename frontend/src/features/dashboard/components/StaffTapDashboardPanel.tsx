@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -8,9 +8,12 @@ import {
   ClockCircleOutlined,
   FireOutlined,
   RiseOutlined,
+  SearchOutlined,
   StopOutlined,
 } from "@ant-design/icons"
-import { Alert, Card, Col, Empty, Row, Select, Spin, Statistic, Tag } from "antd"
+import { Alert, Button, Card, Col, DatePicker, Empty, Row, Segmented, Space, Spin, Statistic, Tag } from "antd"
+import type { Dayjs } from "dayjs"
+import dayjs from "dayjs"
 import {
   Area,
   AreaChart,
@@ -31,36 +34,66 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { getStaffTapStats } from "../../../services/dashboardService"
 import type { StaffTapDashboard } from "../../../types/dashboard"
 
+const { RangePicker } = DatePicker
+
 const CHART_GREEN = "#07965f"
 const CHART_BLUE = "#1686d9"
 const CHART_AMBER = "#d97706"
 const CHART_TEAL = "#0d9488"
 const MODE_COLORS = [CHART_GREEN, CHART_BLUE, CHART_AMBER, CHART_TEAL, "#64748b"]
 
+type PresetKey = "today" | "7" | "14" | "30" | "month" | "custom"
+
 function formatDayLabel(iso: string) {
   const d = new Date(`${iso}T00:00:00`)
   return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })
 }
 
+function formatRangeLabel(from: string, to: string) {
+  return `${formatDayLabel(from)} – ${formatDayLabel(to)}`
+}
+
+function rangeForPreset(preset: Exclude<PresetKey, "custom">): [Dayjs, Dayjs] {
+  const today = dayjs().startOf("day")
+  switch (preset) {
+    case "today":
+      return [today, today]
+    case "7":
+      return [today.subtract(6, "day"), today]
+    case "14":
+      return [today.subtract(13, "day"), today]
+    case "30":
+      return [today.subtract(29, "day"), today]
+    case "month":
+      return [today.startOf("month"), today]
+    default:
+      return [today.subtract(13, "day"), today]
+  }
+}
+
 export function StaffTapDashboardPanel() {
   const { t } = useTranslation()
-  const [days, setDays] = useState(14)
+  const [preset, setPreset] = useState<PresetKey>("14")
+  const [draftRange, setDraftRange] = useState<[Dayjs, Dayjs] | null>(() => rangeForPreset("14"))
+  const [appliedFrom, setAppliedFrom] = useState(() => rangeForPreset("14")[0].format("YYYY-MM-DD"))
+  const [appliedTo, setAppliedTo] = useState(() => rangeForPreset("14")[1].format("YYYY-MM-DD"))
   const [data, setData] = useState<StaffTapDashboard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [forbidden, setForbidden] = useState(false)
+  const [filterError, setFilterError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    const load = async () => {
+  const loadStats = useCallback(
+    async (from: string, to: string) => {
       setLoading(true)
       setError(null)
       setForbidden(false)
       try {
-        const next = await getStaffTapStats(days)
-        if (!cancelled) setData(next)
+        const next = await getStaffTapStats({ from, to })
+        setData(next)
+        setAppliedFrom(next.fromDate ?? from)
+        setAppliedTo(next.toDate ?? to)
       } catch (err) {
-        if (cancelled) return
         if (err instanceof ApiError && err.status === 403) {
           setForbidden(true)
           setData(null)
@@ -72,14 +105,49 @@ export function StaffTapDashboardPanel() {
             : t("dashboard.statsLoadError", { fallback: "Không tải được thống kê quẹt thẻ." }),
         )
       } finally {
-        if (!cancelled) setLoading(false)
+        setLoading(false)
       }
+    },
+    [t],
+  )
+
+  useEffect(() => {
+    void loadStats(appliedFrom, appliedTo)
+    // initial load only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const applyRange = (from: Dayjs, to: Dayjs) => {
+    if (to.isBefore(from, "day")) {
+      setFilterError(t("dashboard.filterInvalidRange", { fallback: "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." }))
+      return
     }
-    void load()
-    return () => {
-      cancelled = true
+    if (to.diff(from, "day") + 1 > 90) {
+      setFilterError(t("dashboard.filterMaxDays", { fallback: "Khoảng lọc tối đa 90 ngày." }))
+      return
     }
-  }, [days, t])
+    if (to.isAfter(dayjs(), "day")) {
+      setFilterError(t("dashboard.filterFuture", { fallback: "Không chọn ngày trong tương lai." }))
+      return
+    }
+    setFilterError(null)
+    const fromIso = from.format("YYYY-MM-DD")
+    const toIso = to.format("YYYY-MM-DD")
+    setAppliedFrom(fromIso)
+    setAppliedTo(toIso)
+    void loadStats(fromIso, toIso)
+  }
+
+  const onPresetChange = (value: string | number) => {
+    const key = String(value) as PresetKey
+    setPreset(key)
+    if (key === "custom") {
+      return
+    }
+    const next = rangeForPreset(key)
+    setDraftRange(next)
+    applyRange(next[0], next[1])
+  }
 
   const dailyChart = useMemo(
     () =>
@@ -117,13 +185,17 @@ export function StaffTapDashboardPanel() {
     [data],
   )
 
+  const periodLabel = data
+    ? formatRangeLabel(data.fromDate ?? appliedFrom, data.toDate ?? appliedTo)
+    : formatRangeLabel(appliedFrom, appliedTo)
+
   if (forbidden) {
     return null
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="m-0 text-sm font-bold text-text">
@@ -149,17 +221,63 @@ export function StaffTapDashboardPanel() {
                   })}
           </p>
         </div>
-        <Select
-          value={days}
-          onChange={setDays}
-          className="min-w-[9rem]"
-          options={[
-            { value: 7, label: t("dashboard.days7", { fallback: "7 ngày" }) },
-            { value: 14, label: t("dashboard.days14", { fallback: "14 ngày" }) },
-            { value: 30, label: t("dashboard.days30", { fallback: "30 ngày" }) },
-          ]}
-        />
       </div>
+
+      <Card className="border-border shadow-sm" size="small">
+        <div className="flex flex-col gap-3">
+          <div className="text-xs font-semibold text-text">
+            {t("dashboard.filterTitle", { fallback: "Bộ lọc thời gian cho biểu đồ" })}
+          </div>
+          <Segmented
+            value={preset}
+            onChange={onPresetChange}
+            options={[
+              { value: "today", label: t("dashboard.presetToday", { fallback: "Hôm nay" }) },
+              { value: "7", label: t("dashboard.days7", { fallback: "7 ngày" }) },
+              { value: "14", label: t("dashboard.days14", { fallback: "14 ngày" }) },
+              { value: "30", label: t("dashboard.days30", { fallback: "30 ngày" }) },
+              { value: "month", label: t("dashboard.presetMonth", { fallback: "Tháng này" }) },
+              { value: "custom", label: t("dashboard.presetCustom", { fallback: "Tùy chọn" }) },
+            ]}
+          />
+          <Space wrap size="middle" className="w-full">
+            <RangePicker
+              value={draftRange}
+              allowClear={false}
+              format="DD/MM/YYYY"
+              disabledDate={(current) => Boolean(current && current.isAfter(dayjs(), "day"))}
+              onChange={(values) => {
+                setPreset("custom")
+                if (values?.[0] && values?.[1]) {
+                  setDraftRange([values[0].startOf("day"), values[1].startOf("day")])
+                }
+              }}
+              className="min-w-[260px]"
+            />
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              loading={loading}
+              onClick={() => {
+                if (!draftRange?.[0] || !draftRange?.[1]) {
+                  setFilterError(t("dashboard.filterRequired", { fallback: "Chọn khoảng ngày để xem biểu đồ." }))
+                  return
+                }
+                applyRange(draftRange[0], draftRange[1])
+              }}
+            >
+              {t("dashboard.filterApply", { fallback: "Áp dụng" })}
+            </Button>
+            <Tag className="!m-0">
+              {t("dashboard.filterApplied", {
+                range: periodLabel,
+                fallback: "Đang xem: {{range}}",
+              })}
+            </Tag>
+          </Space>
+          {filterError ? <Alert type="warning" showIcon message={filterError} /> : null}
+        </div>
+      </Card>
 
       {error ? <Alert type="error" showIcon message={error} /> : null}
 
@@ -174,7 +292,7 @@ export function StaffTapDashboardPanel() {
               <Col xs={12} sm={8} lg={4}>
                 <Card className="border-border shadow-sm" size="small">
                   <Statistic
-                    title={t("dashboard.kpiTapIn", { fallback: "Tap-in hôm nay" })}
+                    title={t("dashboard.kpiTapInPeriod", { fallback: "Tap-in trong kỳ" })}
                     value={data.today.tapIn}
                     prefix={<ArrowDownOutlined className="text-emerald-600" />}
                     valueStyle={{ color: CHART_GREEN, fontSize: 22 }}
@@ -184,7 +302,7 @@ export function StaffTapDashboardPanel() {
               <Col xs={12} sm={8} lg={4}>
                 <Card className="border-border shadow-sm" size="small">
                   <Statistic
-                    title={t("dashboard.kpiTapOut", { fallback: "Tap-out hôm nay" })}
+                    title={t("dashboard.kpiTapOutPeriod", { fallback: "Tap-out trong kỳ" })}
                     value={data.today.tapOut}
                     prefix={<ArrowUpOutlined className="text-sky-600" />}
                     valueStyle={{ color: CHART_BLUE, fontSize: 22 }}
@@ -194,7 +312,7 @@ export function StaffTapDashboardPanel() {
               <Col xs={12} sm={8} lg={4}>
                 <Card className="border-border shadow-sm" size="small">
                   <Statistic
-                    title={t("dashboard.kpiOpen", { fallback: "Chuyến đang mở" })}
+                    title={t("dashboard.kpiOpenPeriod", { fallback: "Chuyến đang mở" })}
                     value={data.today.ridesOpen}
                     prefix={<RiseOutlined className="text-amber-600" />}
                     valueStyle={{ color: CHART_AMBER, fontSize: 22 }}
@@ -204,7 +322,7 @@ export function StaffTapDashboardPanel() {
               <Col xs={12} sm={8} lg={4}>
                 <Card className="border-border shadow-sm" size="small">
                   <Statistic
-                    title={t("dashboard.kpiCompleted", { fallback: "Chuyến hoàn tất" })}
+                    title={t("dashboard.kpiCompletedPeriod", { fallback: "Chuyến hoàn tất" })}
                     value={data.today.ridesCompleted}
                     valueStyle={{ fontSize: 22 }}
                   />
@@ -213,7 +331,7 @@ export function StaffTapDashboardPanel() {
               <Col xs={12} sm={8} lg={4}>
                 <Card className="border-border shadow-sm" size="small">
                   <Statistic
-                    title={t("dashboard.kpiDenied", { fallback: "Từ chối quẹt" })}
+                    title={t("dashboard.kpiDeniedPeriod", { fallback: "Từ chối quẹt" })}
                     value={data.today.tapDenied}
                     prefix={<StopOutlined className="text-rose-500" />}
                     valueStyle={{ color: "#e11d48", fontSize: 22 }}
@@ -223,7 +341,7 @@ export function StaffTapDashboardPanel() {
               <Col xs={12} sm={8} lg={4}>
                 <Card className="border-border shadow-sm" size="small">
                   <Statistic
-                    title={t("dashboard.kpiRides", { fallback: "Tổng chuyến hôm nay" })}
+                    title={t("dashboard.kpiRidesPeriod", { fallback: "Tổng chuyến trong kỳ" })}
                     value={data.today.ridesTotal}
                     valueStyle={{ fontSize: 22 }}
                   />
@@ -239,9 +357,7 @@ export function StaffTapDashboardPanel() {
                     {t("dashboard.highlightBusiestDay", { fallback: "Ngày đông nhất" })}
                   </div>
                   <div className="text-lg font-bold text-text">
-                    {data.highlights.busiestDay
-                      ? formatDayLabel(data.highlights.busiestDay)
-                      : "—"}
+                    {data.highlights.busiestDay ? formatDayLabel(data.highlights.busiestDay) : "—"}
                   </div>
                   <div className="text-xs text-text-muted">
                     {t("dashboard.highlightRides", {
@@ -257,9 +373,7 @@ export function StaffTapDashboardPanel() {
                     <BarChartOutlined className="text-emerald-600" />
                     {t("dashboard.highlightBusiestRoute", { fallback: "Tuyến đi nhiều nhất" })}
                   </div>
-                  <div className="text-lg font-bold text-text">
-                    {data.highlights.busiestRouteCode ?? "—"}
-                  </div>
+                  <div className="text-lg font-bold text-text">{data.highlights.busiestRouteCode ?? "—"}</div>
                   <div className="truncate text-xs text-text-muted">
                     {data.highlights.busiestRouteName ?? ""}
                     {data.highlights.busiestRouteRides > 0
@@ -272,7 +386,7 @@ export function StaffTapDashboardPanel() {
                 <Card className="h-full border-border shadow-sm" size="small">
                   <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-text-muted">
                     <ClockCircleOutlined className="text-sky-600" />
-                    {t("dashboard.highlightPeakHour", { fallback: "Giờ cao điểm hôm nay" })}
+                    {t("dashboard.highlightPeakHourPeriod", { fallback: "Giờ cao điểm trong kỳ" })}
                   </div>
                   <div className="text-lg font-bold text-text">
                     {data.highlights.peakHour != null
@@ -294,13 +408,16 @@ export function StaffTapDashboardPanel() {
                 <Card
                   className="border-border shadow-sm"
                   size="small"
-                  title={t("dashboard.chartDaily", {
-                    days: data.days,
-                    fallback: "Tap-in / tap-out {{days}} ngày gần nhất",
+                  title={t("dashboard.chartDailyRange", {
+                    range: periodLabel,
+                    fallback: "Tap-in / tap-out · {{range}}",
                   })}
                 >
                   {dailyChart.every((d) => d.tapIn === 0 && d.tapOut === 0 && d.rides === 0) ? (
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dashboard.statsEmpty", { fallback: "Chưa có dữ liệu quẹt thẻ." })} />
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={t("dashboard.statsEmpty", { fallback: "Chưa có dữ liệu quẹt thẻ." })}
+                    />
                   ) : (
                     <div className="h-72 w-full">
                       <ResponsiveContainer width="100%" height="100%">
@@ -355,7 +472,10 @@ export function StaffTapDashboardPanel() {
                 <Card
                   className="border-border shadow-sm"
                   size="small"
-                  title={t("dashboard.chartHourly", { fallback: "Phân bố quẹt theo giờ (hôm nay)" })}
+                  title={t("dashboard.chartHourlyRange", {
+                    range: periodLabel,
+                    fallback: "Phân bố quẹt theo giờ · {{range}}",
+                  })}
                 >
                   <div className="h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -382,9 +502,9 @@ export function StaffTapDashboardPanel() {
                 <Card
                   className="border-border shadow-sm"
                   size="small"
-                  title={t("dashboard.chartTopRoutes", {
-                    days: data.days,
-                    fallback: "Top tuyến theo số chuyến ({{days}} ngày)",
+                  title={t("dashboard.chartTopRoutesRange", {
+                    range: periodLabel,
+                    fallback: "Top tuyến theo số chuyến · {{range}}",
                   })}
                 >
                   {routeChart.length === 0 ? (
@@ -403,7 +523,9 @@ export function StaffTapDashboardPanel() {
                           <Tooltip
                             formatter={(value) => [value, t("dashboard.seriesRides", { fallback: "Chuyến" })]}
                             labelFormatter={(_, payload) => {
-                              const row = payload?.[0]?.payload as { routeName?: string; routeCode?: string } | undefined
+                              const row = payload?.[0]?.payload as
+                                | { routeName?: string; routeCode?: string }
+                                | undefined
                               return row ? `${row.routeCode} — ${row.routeName}` : ""
                             }}
                           />
@@ -418,9 +540,9 @@ export function StaffTapDashboardPanel() {
                 <Card
                   className="border-border shadow-sm"
                   size="small"
-                  title={t("dashboard.chartByMode", {
-                    days: data.days,
-                    fallback: "Tỷ lệ chuyến theo loại hình ({{days}} ngày)",
+                  title={t("dashboard.chartByModeRange", {
+                    range: periodLabel,
+                    fallback: "Tỷ lệ chuyến theo loại hình · {{range}}",
                   })}
                 >
                   {modeChart.length === 0 || modeChart.every((m) => m.value === 0) ? (

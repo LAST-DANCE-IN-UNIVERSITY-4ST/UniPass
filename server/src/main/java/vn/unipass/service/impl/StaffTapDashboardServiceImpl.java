@@ -2,6 +2,7 @@ package vn.unipass.service.impl;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import lombok.AccessLevel;
@@ -18,6 +19,8 @@ import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.ModePoint;
 import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.RoutePoint;
 import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.TodayKpi;
 import vn.unipass.entity.Organization;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
 import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.StaffTapDashboardJdbcRepository;
 import vn.unipass.service.CurrentUserService;
@@ -37,6 +40,7 @@ public class StaffTapDashboardServiceImpl implements StaffTapDashboardService {
 
     private static final ZoneId HANOI = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int DEFAULT_DAYS = 14;
+    private static final int MAX_DAYS = 90;
     private static final int TOP_ROUTES = 8;
     /** Seed ModeId: BUS=1, METRO=2 (V18__fare_catalog_seed). */
     private static final short MODE_BUS = 1;
@@ -49,19 +53,30 @@ public class StaffTapDashboardServiceImpl implements StaffTapDashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    public StaffTapDashboardResponse load(int days) {
-        int window = days < 7 ? DEFAULT_DAYS : Math.min(days, 30);
-        LocalDate asOf = LocalDate.now(HANOI);
-        LocalDate from = asOf.minusDays(window - 1L);
+    public StaffTapDashboardResponse load(LocalDate fromInclusive, LocalDate toInclusive) {
+        LocalDate today = LocalDate.now(HANOI);
+        LocalDate to = toInclusive == null ? today : toInclusive;
+        if (to.isAfter(today)) {
+            to = today;
+        }
+        LocalDate from = fromInclusive == null ? to.minusDays(DEFAULT_DAYS - 1L) : fromInclusive;
+        if (from.isAfter(to)) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        long span = ChronoUnit.DAYS.between(from, to) + 1;
+        if (span > MAX_DAYS) {
+            from = to.minusDays(MAX_DAYS - 1L);
+            span = MAX_DAYS;
+        }
 
         DashboardScope scope = resolveScope();
         Short modeId = scope.modeId();
 
-        TodayKpi today = repository.loadTodayKpi(asOf, modeId);
-        List<DailyPoint> daily = repository.loadDaily(from, asOf, modeId);
-        List<RoutePoint> topRoutes = repository.loadTopRoutes(from, asOf, TOP_ROUTES, modeId);
-        List<HourPoint> hourly = repository.loadHourlyTaps(asOf, modeId);
-        List<ModePoint> byMode = repository.loadByMode(from, asOf, modeId);
+        TodayKpi period = repository.loadPeriodKpi(from, to, modeId);
+        List<DailyPoint> daily = repository.loadDaily(from, to, modeId);
+        List<RoutePoint> topRoutes = repository.loadTopRoutes(from, to, TOP_ROUTES, modeId);
+        List<HourPoint> hourly = repository.loadHourlyTaps(from, to, modeId);
+        List<ModePoint> byMode = repository.loadByMode(from, to, modeId);
 
         DailyPoint busiestDay = daily.stream()
                 .max(Comparator.comparingLong(DailyPoint::getRides)
@@ -84,18 +99,20 @@ public class StaffTapDashboardServiceImpl implements StaffTapDashboardService {
                 .peakHourTaps(peakHour == null ? 0 : peakHour.getTapCount())
                 .build();
 
-        log.info("[StaffTapDashboardService.load] asOf={} days={} scope={} tapInToday={}",
-                asOf, window, scope.scopeCode(), today.getTapIn());
+        log.info("[StaffTapDashboardService.load] from={} to={} days={} scope={} tapIn={}",
+                from, to, span, scope.scopeCode(), period.getTapIn());
         systemLogService.log("StaffTapDashboardService", "load", "INFO",
-                "asOf=" + asOf + " days=" + window + " scope=" + scope.scopeCode());
+                "from=" + from + " to=" + to + " scope=" + scope.scopeCode());
 
         return StaffTapDashboardResponse.builder()
-                .asOfDate(asOf)
-                .days(window)
+                .asOfDate(to)
+                .fromDate(from)
+                .toDate(to)
+                .days((int) span)
                 .scopeCode(scope.scopeCode())
                 .scopeLabel(scope.scopeLabel())
                 .organizationCode(scope.organizationCode())
-                .today(today)
+                .today(period)
                 .daily(daily)
                 .topRoutes(topRoutes)
                 .hourly(hourly)
