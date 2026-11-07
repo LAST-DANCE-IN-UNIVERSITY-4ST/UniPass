@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Alert, Button, Input, Select, Space, Table, Typography, message } from "antd"
+import { Alert, App, Button, Input, Select, Space, Table, Typography } from "antd"
 import type { ColumnsType } from "antd/es/table"
 import { EvidenceImageModal } from "../../../components/review/EvidenceImageModal"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
@@ -17,6 +17,7 @@ import type { IdentityReviewDto } from "../../../types/identity"
 
 export function IdentityReviewPanel() {
   const { t } = useTranslation()
+  const { message: toast } = App.useApp()
   const [statusFilter, setStatusFilter] = useState<string>("PENDING")
   const [rows, setRows] = useState<IdentityReviewDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -74,7 +75,7 @@ export function IdentityReviewPanel() {
     setActingId(row.passengerIdentityId)
     try {
       await approveIdentity(row.passengerIdentityId)
-      message.success(
+      toast.success(
         t("identity.approveSuccess", {
           name: passengerLabel(row),
           fallback: "Đã duyệt xác thực danh tính cho KH {{name}}.",
@@ -82,7 +83,7 @@ export function IdentityReviewPanel() {
       )
       await reload()
     } catch (err) {
-      message.error(
+      toast.error(
         err instanceof ApiError ? err.message : t("identity.approveError", { fallback: "Duyệt thất bại." }),
       )
     } finally {
@@ -94,13 +95,13 @@ export function IdentityReviewPanel() {
     const id = row.passengerIdentityId
     const reason = (rejectReasons[id] ?? "").trim()
     if (!reason) {
-      message.error(t("identity.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
+      toast.error(t("identity.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
       return
     }
     setActingId(id)
     try {
       await rejectIdentity(id, reason)
-      message.success(
+      toast.success(
         t("identity.rejectSuccess", {
           name: passengerLabel(row),
           fallback: "Đã từ chối xác thực danh tính của KH {{name}}.",
@@ -108,7 +109,7 @@ export function IdentityReviewPanel() {
       )
       await reload()
     } catch (err) {
-      message.error(
+      toast.error(
         err instanceof ApiError ? err.message : t("identity.rejectError", { fallback: "Từ chối thất bại." }),
       )
     } finally {
