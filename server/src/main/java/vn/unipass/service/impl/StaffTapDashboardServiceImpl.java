@@ -1,0 +1,134 @@
+package vn.unipass.service.impl;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.DailyPoint;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.Highlights;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.HourPoint;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.ModePoint;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.RoutePoint;
+import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse.TodayKpi;
+import vn.unipass.entity.Organization;
+import vn.unipass.repository.OrganizationRepository;
+import vn.unipass.repository.StaffTapDashboardJdbcRepository;
+import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.StaffTapDashboardService;
+import vn.unipass.service.SystemLogService;
+
+/**
+ * Aggregates tap/ride facts for staff overview.
+ * BUS_OPERATOR / TRANSERCO → BUS only; METRO_OPERATOR / METRO → METRO only; other orgs → whole network.
+ * Source: docs/database/07-afc-events-rides.md; docs/database/01-iam-rbac.md DataScope OWN_ORGANIZATION.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class StaffTapDashboardServiceImpl implements StaffTapDashboardService {
+
+    private static final ZoneId HANOI = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final int DEFAULT_DAYS = 14;
+    private static final int TOP_ROUTES = 8;
+    /** Seed ModeId: BUS=1, METRO=2 (V18__fare_catalog_seed). */
+    private static final short MODE_BUS = 1;
+    private static final short MODE_METRO = 2;
+
+    StaffTapDashboardJdbcRepository repository;
+    OrganizationRepository organizationRepository;
+    CurrentUserService currentUserService;
+    SystemLogService systemLogService;
+
+    @Override
+    @Transactional(readOnly = true)
+    public StaffTapDashboardResponse load(int days) {
+        int window = days < 7 ? DEFAULT_DAYS : Math.min(days, 30);
+        LocalDate asOf = LocalDate.now(HANOI);
+        LocalDate from = asOf.minusDays(window - 1L);
+
+        DashboardScope scope = resolveScope();
+        Short modeId = scope.modeId();
+
+        TodayKpi today = repository.loadTodayKpi(asOf, modeId);
+        List<DailyPoint> daily = repository.loadDaily(from, asOf, modeId);
+        List<RoutePoint> topRoutes = repository.loadTopRoutes(from, asOf, TOP_ROUTES, modeId);
+        List<HourPoint> hourly = repository.loadHourlyTaps(asOf, modeId);
+        List<ModePoint> byMode = repository.loadByMode(from, asOf, modeId);
+
+        DailyPoint busiestDay = daily.stream()
+                .max(Comparator.comparingLong(DailyPoint::getRides)
+                        .thenComparing(DailyPoint::getDate))
+                .orElse(null);
+        RoutePoint busiestRoute = topRoutes.isEmpty() ? null : topRoutes.getFirst();
+        HourPoint peakHour = hourly.stream()
+                .max(Comparator.comparingLong(HourPoint::getTapCount)
+                        .thenComparingInt(HourPoint::getHour))
+                .filter(h -> h.getTapCount() > 0)
+                .orElse(null);
+
+        Highlights highlights = Highlights.builder()
+                .busiestDay(busiestDay == null || busiestDay.getRides() == 0 ? null : busiestDay.getDate())
+                .busiestDayRides(busiestDay == null ? 0 : busiestDay.getRides())
+                .busiestRouteCode(busiestRoute == null ? null : busiestRoute.getRouteCode())
+                .busiestRouteName(busiestRoute == null ? null : busiestRoute.getRouteName())
+                .busiestRouteRides(busiestRoute == null ? 0 : busiestRoute.getRideCount())
+                .peakHour(peakHour == null ? null : peakHour.getHour())
+                .peakHourTaps(peakHour == null ? 0 : peakHour.getTapCount())
+                .build();
+
+        log.info("[StaffTapDashboardService.load] asOf={} days={} scope={} tapInToday={}",
+                asOf, window, scope.scopeCode(), today.getTapIn());
+        systemLogService.log("StaffTapDashboardService", "load", "INFO",
+                "asOf=" + asOf + " days=" + window + " scope=" + scope.scopeCode());
+
+        return StaffTapDashboardResponse.builder()
+                .asOfDate(asOf)
+                .days(window)
+                .scopeCode(scope.scopeCode())
+                .scopeLabel(scope.scopeLabel())
+                .organizationCode(scope.organizationCode())
+                .today(today)
+                .daily(daily)
+                .topRoutes(topRoutes)
+                .hourly(hourly)
+                .byMode(byMode)
+                .highlights(highlights)
+                .build();
+    }
+
+    private DashboardScope resolveScope() {
+        Integer organizationId = currentUserService.currentOrganizationId();
+        if (organizationId == null) {
+            return DashboardScope.all();
+        }
+        return organizationRepository.findById(organizationId)
+                .map(this::scopeForOrganization)
+                .orElseGet(DashboardScope::all);
+    }
+
+    private DashboardScope scopeForOrganization(Organization org) {
+        String type = org.getOrganizationType() == null ? "" : org.getOrganizationType();
+        String code = org.getOrganizationCode() == null ? "" : org.getOrganizationCode();
+        if ("BUS_OPERATOR".equals(type) || "TRANSERCO".equalsIgnoreCase(code)) {
+            return new DashboardScope("BUS", "Xe buýt (" + code + ")", code, MODE_BUS);
+        }
+        if ("METRO_OPERATOR".equals(type) || "METRO".equalsIgnoreCase(code)) {
+            return new DashboardScope("METRO", "Metro (" + code + ")", code, MODE_METRO);
+        }
+        return DashboardScope.all();
+    }
+
+    private record DashboardScope(String scopeCode, String scopeLabel, String organizationCode, Short modeId) {
+        static DashboardScope all() {
+            return new DashboardScope("ALL", "Toàn mạng", null, null);
+        }
+    }
+}

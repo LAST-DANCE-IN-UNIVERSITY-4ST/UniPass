@@ -40,6 +40,7 @@ public enum ResponseMessage {
     TAP_IN_SUCCESS("Quẹt thẻ vào ga / lên xe thành công"),
     TAP_OUT_SUCCESS("Quẹt thẻ ra ga / xuống xe thành công"),
     LIST_FRAUD_ALERTS_SUCCESS("Lấy danh sách cảnh báo gian lận thành công"),
+    STAFF_TAP_DASHBOARD_SUCCESS("Lấy thống kê quẹt thẻ / chuyến đi thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
