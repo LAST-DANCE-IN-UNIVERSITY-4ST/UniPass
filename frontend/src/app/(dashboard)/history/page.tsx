@@ -9,7 +9,13 @@ export default function HistoryPage() {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-4">
-      <PageHero title={t("nav.history", { fallback: "Lịch sử chuyến đi" })} icon={HistoryOutlined} />
+      <PageHero
+        title={t("nav.history", { fallback: "Lịch sử chuyến đi" })}
+        subtitle={t("ride.subtitle", {
+          fallback: "Danh sách tuyến đã đi. Bấm Xem chi tiết để xem giờ lên, giờ xuống và cước.",
+        })}
+        icon={HistoryOutlined}
+      />
       <RideHistoryList />
     </div>
   )

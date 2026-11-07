@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.ride.RidePlace;
 import vn.unipass.domain.ride.RideRecord;
 import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.enums.CoverageType;
@@ -108,6 +109,26 @@ public class RideJdbcRepository {
         return jdbcTemplate.query(
                 "select " + SELECT_COLS + " from tblRide where FareMediumId = ? and Status = 'OPEN' order by RideId desc limit 1",
                 MAPPER, fareMediumId).stream().findFirst();
+    }
+
+    // Route and stop names for every ride of one account, so a wallet line can name the trip without a second fare.
+    public List<RidePlace> findPlacesByAccount(UUID transitAccountId) {
+        return jdbcTemplate.query(
+                "select r.RideId, r.BusinessDate, r.Status, rt.RouteName, "
+                        + "bs.StopName as BoardingStopName, ds.StopName as AlightingStopName "
+                        + "from tblRide r "
+                        + "join tblRoute rt on rt.RouteId = r.RouteId "
+                        + "left join tblStop bs on bs.StopId = r.OriginStopId "
+                        + "left join tblStop ds on ds.StopId = r.DestinationStopId "
+                        + "where r.TransitAccountId = ?",
+                (rs, rowNum) -> new RidePlace(
+                        rs.getLong("RideId"),
+                        rs.getObject("BusinessDate", LocalDate.class),
+                        RideStatus.valueOf(rs.getString("Status")),
+                        rs.getString("RouteName"),
+                        rs.getString("BoardingStopName"),
+                        rs.getString("AlightingStopName")),
+                transitAccountId);
     }
 
     public Optional<RideRecord> findById(long rideId, LocalDate businessDate) {

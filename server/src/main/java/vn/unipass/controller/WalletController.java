@@ -22,6 +22,8 @@ import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.wallet.LedgerEntryResponse;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
+import vn.unipass.enums.LedgerEntryType;
+import vn.unipass.security.TopUpReceiptMailer;
 import vn.unipass.service.WalletService;
 
 @Tag(name = "Wallet", description = "Thu (Collect): wallet balance and top-up.")
@@ -32,6 +34,7 @@ import vn.unipass.service.WalletService;
 public class WalletController {
 
     WalletService walletService;
+    TopUpReceiptMailer topUpReceiptMailer;
 
     @Operation(summary = "Get a wallet balance",
             description = "Returns the balance and overdraft limit of one transit account. Only the owner of the account may read it "
@@ -50,7 +53,9 @@ public class WalletController {
             description = "Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the "
                     + "balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and "
                     + "the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the "
-                    + "same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). Source: "
+                    + "same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). "
+                    + "After the money is stored, the first call mails a receipt to the caller's login email. A mail failure does not undo the top-up, "
+                    + "and a repeat of the same key does not send a second mail. Source: "
                     + "docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The new balance and the ledger line the top-up wrote."),
@@ -69,13 +74,20 @@ public class WalletController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody TopUpRequest request) {
         IdempotentResult<WalletBalanceResponse> result = walletService.topUp(transitAccountId, request, idempotencyKey);
+        if (!result.replayed()) {
+            TopUpReceiptMailer.ReceiptDelivery delivery = topUpReceiptMailer.deliver(result.body());
+            result.body().setPayerName(delivery.payerName());
+            result.body().setReceiptEmail(delivery.email());
+            result.body().setReceiptEmailed(delivery.sent());
+        }
         return ApiResponse.success(ResponseMessage.TOPUP_WALLET_SUCCESS, result.body());
     }
 
     @Operation(summary = "Get my wallet statement",
-            description = "Returns the owner's own ledger lines, newest PostedAt first, paged, optionally bounded by from/to on PostedAt. "
-                    + "Only the owner of the account may read it. No internal source id (ride, order or payment) is exposed, only the entry type, "
-                    + "direction, amount and balance after. Source: docs/database/05-account-wallet.md §4.5; UNI-72 Q7.")
+            description = "Returns the owner's own statement, newest first, paged, optionally bounded by from/to on PostedAt and by one entry type. "
+                    + "With no entry type, a fare hold and its release on the same ride are one card: held, released, and held minus released. "
+                    + "A chosen entry type returns those lines on their own. Each ride line names the route and the stops. No internal source id is exposed. "
+                    + "Source: docs/database/05-account-wallet.md §4.5 and §6; UNI-72 Q7.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "One page of the statement."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller does not own this transit account (UNAUTHORIZED)."),
@@ -88,9 +100,11 @@ public class WalletController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @Parameter(description = "Only lines posted at or before this instant.")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @Parameter(description = "Only this entry type. Omit it to fold each hold and its release into one card.")
+            @RequestParam(required = false) LedgerEntryType entryType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(ResponseMessage.GET_WALLET_LEDGER_SUCCESS,
-                walletService.getLedger(transitAccountId, from, to, page, size));
+                walletService.getLedger(transitAccountId, from, to, entryType, page, size));
     }
 }

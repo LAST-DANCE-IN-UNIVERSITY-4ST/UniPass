@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- Top-up receipt mailed by TopUpReceiptMailer. Placeholders are filled and HTML-escaped by TopUpReceiptTemplate. -->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{subject}}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f6f9f8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f9f8;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background-color:#ffffff; border:1px solid #e4ebe8; border-radius:8px; border-collapse:separate; overflow:hidden; font-family:'Segoe UI', Arial, Helvetica, sans-serif; color:#233b3b;">
+        <tr>
+          <td style="background-color:#006b45; padding:24px 32px;">
+            <div style="font-size:24px; font-weight:700; line-height:30px; color:#ffffff;">UniPass</div>
+            <div style="font-size:13px; line-height:20px; color:#ccebd9;">Vé liên thông giao thông công cộng Hà Nội</div>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:28px 32px 8px 32px;">
+            <div style="font-size:16px; font-weight:700; line-height:24px; color:#159957;">Giao dịch thành công</div>
+            <div style="margin-top:8px; font-size:32px; font-weight:700; line-height:40px; color:#006b45;">{{amount}}</div>
+            <div style="margin-top:4px; font-size:13px; line-height:20px; color:#718582;">{{paidAt}}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:8px 32px 8px 32px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #e4ebe8;">
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Mã giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{code}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Loại giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{type}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Người chuyển</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{payer}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Tài khoản ví</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{account}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Nội dung</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{content}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Phí giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{fee}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Kênh giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{channel}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Số dư sau giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:700; color:#006b45; border-bottom:1px solid #e4ebe8;">{{balance}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582;">Đang tạm giữ</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600;">{{openHold}}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#f2f6f5; border-top:1px solid #e4ebe8; padding:20px 32px; font-size:12px; line-height:18px; color:#718582;">
+            <p style="margin:0 0 4px 0;">Đây là email tự động, vui lòng không trả lời.</p>
+            <p style="margin:0;">© 2026 UniPass</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

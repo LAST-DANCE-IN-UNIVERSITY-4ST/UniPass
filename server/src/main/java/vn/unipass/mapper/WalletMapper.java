@@ -14,5 +14,10 @@ public interface WalletMapper {
     @Mapping(target = "overdraftLimitVnd", source = "balance.overdraftLimitVnd")
     @Mapping(target = "updatedAt", source = "balance.updatedAt")
     @Mapping(target = "ledgerEntryId", source = "ledgerEntryId")
+    @Mapping(target = "openHoldVnd", ignore = true)
+    @Mapping(target = "postedAmountVnd", ignore = true)
+    @Mapping(target = "payerName", ignore = true)
+    @Mapping(target = "receiptEmail", ignore = true)
+    @Mapping(target = "receiptEmailed", ignore = true)
     WalletBalanceResponse toBalanceResponse(AccountBalance balance, Long ledgerEntryId);
 }

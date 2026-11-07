@@ -78,6 +78,30 @@ public class LedgerEntryJdbcRepository {
         return count == null ? 0L : count;
     }
 
+    // Every line of this account in [from, to], newest PostedAt first, optionally one entry type. A null bound is open.
+    public List<LedgerEntryRecord> listForStatement(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
+            LedgerEntryType entryType) {
+        StringBuilder sql = new StringBuilder("select " + COLUMNS + " from tblLedgerEntry where TransitAccountId = ?");
+        List<Object> args = dateRangeArgs(transitAccountId, from, to, sql);
+        if (entryType != null) {
+            sql.append(" and EntryType = ?");
+            args.add(entryType.name());
+        }
+        sql.append(" order by PostedAt desc, LedgerEntryId desc");
+        return jdbcTemplate.query(sql.toString(), MAPPER, args.toArray());
+    }
+
+    // Sum of holds on rides that are still open. A closed ride, including a missed tap-out, is not included.
+    public long sumOpenHoldVnd(UUID transitAccountId) {
+        BigDecimal sum = jdbcTemplate.queryForObject(
+                "select coalesce(sum(e.AmountVnd), 0) from tblLedgerEntry e "
+                        + "join tblRide r on r.RideId = e.RideId and r.BusinessDate = e.RideBusinessDate "
+                        + "where e.TransitAccountId = ? and e.EntryType = 'FARE_HOLD' and r.Status = 'OPEN' "
+                        + "and not exists (select 1 from tblLedgerEntry rev where rev.ReversalOfLedgerEntryId = e.LedgerEntryId)",
+                BigDecimal.class, transitAccountId);
+        return sum == null ? 0L : sum.longValueExact();
+    }
+
     // One page of this account's statement, newest PostedAt first; a null bound is open. Source: UNI-72 Q7.
     public List<LedgerEntryRecord> listByAccount(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
             int limit, int offset) {

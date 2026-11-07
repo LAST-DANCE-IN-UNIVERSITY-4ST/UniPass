@@ -37,6 +37,7 @@ import vn.unipass.mapper.WalletMapper;
 import vn.unipass.repository.AccountBalanceRepository;
 import vn.unipass.repository.LedgerEntryJdbcRepository;
 import vn.unipass.repository.PaymentRepository;
+import vn.unipass.repository.RideJdbcRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
 import vn.unipass.service.CurrentUserService;
@@ -57,6 +58,7 @@ public class WalletServiceImpl implements WalletService {
     TransitAccountRepository transitAccountRepository;
     PaymentRepository paymentRepository;
     LedgerEntryJdbcRepository ledgerEntryJdbcRepository;
+    RideJdbcRepository rideJdbcRepository;
     LedgerService ledgerService;
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
@@ -82,12 +84,16 @@ public class WalletServiceImpl implements WalletService {
                     return new AppException(ErrorCode.WALLET_NOT_FOUND);
                 });
 
-        log.info("[WalletService.getBalance] Found balance: {} VND for transitAccountId: {}",
-                balance.getBalanceVnd(), transitAccountId);
+        long openHoldVnd = ledgerEntryJdbcRepository.sumOpenHoldVnd(transitAccountId);
+        log.info("[WalletService.getBalance] Found balance: {} VND, open hold: {} VND for transitAccountId: {}",
+                balance.getBalanceVnd(), openHoldVnd, transitAccountId);
         systemLogService.log("WalletService", "getBalance", "INFO",
-                "Retrieved balance: " + balance.getBalanceVnd() + " VND for account: " + transitAccountId);
+                "Retrieved balance: " + balance.getBalanceVnd() + " VND, openHold: " + openHoldVnd
+                        + " VND for account: " + transitAccountId);
 
-        return walletMapper.toBalanceResponse(balance, null);
+        WalletBalanceResponse response = walletMapper.toBalanceResponse(balance, null);
+        response.setOpenHoldVnd(openHoldVnd);
+        return response;
     }
 
     // Runs the top-up once per Idempotency-Key: a repeat with the same key and amount replays the first result instead of
@@ -155,7 +161,10 @@ public class WalletServiceImpl implements WalletService {
 
         AccountBalance balance = accountBalanceRepository.findById(transitAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
-        return walletMapper.toBalanceResponse(balance, entry.ledgerEntryId());
+        WalletBalanceResponse response = walletMapper.toBalanceResponse(balance, entry.ledgerEntryId());
+        response.setOpenHoldVnd(ledgerEntryJdbcRepository.sumOpenHoldVnd(transitAccountId));
+        response.setPostedAmountVnd(entry.amountVnd());
+        return response;
     }
 
     private static final int MAX_LEDGER_PAGE_SIZE = 100;
@@ -163,28 +172,29 @@ public class WalletServiceImpl implements WalletService {
     // The caller's own statement, newest PostedAt first, optionally bounded by [from, to] (UNI-72 Q7).
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<LedgerEntryResponse> getLedger(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to, int page,
-            int size) {
+    public PageResponse<LedgerEntryResponse> getLedger(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
+            LedgerEntryType entryType, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_LEDGER_PAGE_SIZE);
-        log.info("[WalletService.getLedger] account={}, from={}, to={}, page={}, size={}", transitAccountId, from, to, safePage,
-                safeSize);
+        log.info("[WalletService.getLedger] account={}, from={}, to={}, entryType={}, page={}, size={}", transitAccountId, from,
+                to, entryType, safePage, safeSize);
         UUID userId = currentUserService.currentUserId();
         requireOwnedAccount(userId, transitAccountId, "getLedger");
 
-        long total = ledgerEntryJdbcRepository.countByAccount(transitAccountId, from, to);
-        List<LedgerEntryResponse> items = ledgerEntryJdbcRepository
-                .listByAccount(transitAccountId, from, to, safeSize, safePage * safeSize).stream()
-                .map(ledgerEntryMapper::toResponse)
-                .toList();
+        List<LedgerEntryRecord> lines = ledgerEntryJdbcRepository.listForStatement(transitAccountId, from, to, entryType);
+        List<LedgerEntryResponse> presented = WalletStatementComposer.present(lines,
+                rideJdbcRepository.findPlacesByAccount(transitAccountId), ledgerEntryMapper, entryType == null);
+        int fromIndex = Math.min(safePage * safeSize, presented.size());
+        int toIndex = Math.min(fromIndex + safeSize, presented.size());
+        List<LedgerEntryResponse> items = List.copyOf(presented.subList(fromIndex, toIndex));
 
         systemLogService.log("WalletService", "getLedger", "INFO",
-                "Listed " + items.size() + " of " + total + " ledger lines for account: " + transitAccountId);
+                "Listed " + items.size() + " of " + presented.size() + " statement lines for account: " + transitAccountId);
         return PageResponse.<LedgerEntryResponse>builder()
                 .page(safePage)
                 .size(safeSize)
-                .totalElements(total)
-                .totalPages((int) Math.ceil(total / (double) safeSize))
+                .totalElements(presented.size())
+                .totalPages((int) Math.ceil(presented.size() / (double) safeSize))
                 .items(items)
                 .build();
     }
