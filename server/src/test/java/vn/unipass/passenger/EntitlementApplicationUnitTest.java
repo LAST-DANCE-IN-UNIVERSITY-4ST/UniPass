@@ -62,6 +62,8 @@ class EntitlementApplicationUnitTest {
     @Mock
     EvidenceFileStore evidenceFileStore;
     @Mock
+    vn.unipass.service.EvidenceStorage evidenceStorage;
+    @Mock
     PassengerEntitlementMapper passengerEntitlementMapper;
     @Mock
     SystemLogService systemLogService;
@@ -83,6 +85,7 @@ class EntitlementApplicationUnitTest {
                 passengerEntitlementRepository,
                 entitlementEvidenceRepository,
                 evidenceFileStore,
+                evidenceStorage,
                 passengerEntitlementMapper,
                 phoneHasher,
                 phoneEncryptor,

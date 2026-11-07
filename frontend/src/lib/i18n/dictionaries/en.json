@@ -12,7 +12,8 @@
     "notFound": "The page you asked for was not found.",
     "accountPage": "Change password or log out",
     "backToLogin": "Back to login",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "imageLoadError": "Could not load the image. Try again later."
   },
   "nav": {
     "home": "Home",
@@ -121,6 +122,7 @@
     "permRideReadOwn": "View own rides",
     "permRideRead": "View rides (system-wide)",
     "permEntitlementReview": "Review concession applications",
+    "permIdentityReview": "Review identity verification",
     "permSettlementRun": "Run settlement",
     "permSettlementRead": "View settlement",
     "permStatementConfirm": "Confirm statement",
@@ -621,7 +623,22 @@
     "stepChoose": "Choose a ticket type",
     "stepConfirm": "Confirm & pay",
     "heroTitle": "Buy an intermodal ticket",
-    "heroSubtitle": "Day, week or month tickets shared across bus and metro. Pay from the e-wallet."
+    "heroSubtitle": "Day, week or month tickets shared across bus and metro. Pay from the e-wallet.",
+    "routesTab": "Routes & map",
+    "routeExplorerTitle": "Find routes & stops",
+    "routeExplorerHint": "Five suggested routes. Type a code or name to find others, then open the stop diagram and map.",
+    "routeSuggestionsLabel": "Suggestions ({{count}} routes) — type to find more",
+    "routeSearchPlaceholder": "Search by route code or name…",
+    "routeSearchEmpty": "No routes match your search.",
+    "routeLoadError": "Could not load routes.",
+    "routeDetailTitle": "Route details",
+    "routeDetailLoadError": "Could not load route details.",
+    "routeTotalDistance": "Total distance",
+    "routeStopCount": "Stops",
+    "routeEta": "Estimated time",
+    "routeEtaUnit": "min",
+    "routeModeBus": "Bus",
+    "routeModeMetro": "Metro"
   },
   "wallet": {
     "title": "E-wallet",
@@ -728,6 +745,7 @@
     "phone": "Contact phone",
     "evidence": "Proof image",
     "evidenceHint": "JPEG or PNG, max 5 MB, one image.",
+    "pickEvidence": "Choose image",
     "fileRequired": "Choose one proof image (JPEG/PNG).",
     "submit": "Submit application",
     "submitSuccess": "Submitted. Status is pending review.",
@@ -746,13 +764,14 @@
     "reject": "Reject",
     "rejectReason": "Rejection reason",
     "rejectReasonRequired": "Enter a rejection reason.",
-    "approveSuccess": "Application approved.",
+    "approveSuccess": "Approved evidence for passenger {{name}}.",
     "approveError": "Approve failed.",
-    "rejectSuccess": "Application rejected.",
+    "rejectSuccess": "Rejected evidence for passenger {{name}}.",
     "rejectError": "Reject failed.",
+    "passengerFallback": "unknown name",
     "filterAll": "All",
     "forbiddenTitle": "No review permission",
-    "forbiddenDesc": "Requires ENTITLEMENT:REVIEW (SYS_ADMIN or SUPPORT_AGENT).",
+    "forbiddenDesc": "Only the SUPPORT_AGENT account (FMC customer care) may review concession evidence.",
     "code": {
       "PRIORITY_STUDENT": "Student",
       "FREE_POOR": "Poor household",
@@ -1126,12 +1145,13 @@
     "reject": "Reject",
     "rejectReason": "Rejection reason",
     "rejectReasonRequired": "Enter a rejection reason.",
-    "approveSuccess": "Identity verification approved.",
+    "approveSuccess": "Approved identity verification for passenger {{name}}.",
     "approveError": "Approve failed.",
-    "rejectSuccess": "Identity verification rejected.",
+    "rejectSuccess": "Rejected identity verification for passenger {{name}}.",
     "rejectError": "Reject failed.",
+    "passengerFallback": "unknown name",
     "filterAll": "All",
     "forbiddenTitle": "No review permission",
-    "forbiddenDesc": "Requires ENTITLEMENT:REVIEW (SYS_ADMIN or SUPPORT_AGENT)."
+    "forbiddenDesc": "Only counter/gate staff (OPERATOR_STAFF) may review identity verification."
   }
 }

@@ -1,8 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Alert, Button, Input, Select, Space, Table, Typography } from "antd"
+import { Alert, Button, Input, Select, Space, Table, Typography, message } from "antd"
 import type { ColumnsType } from "antd/es/table"
+import { EvidenceImageModal } from "../../../components/review/EvidenceImageModal"
+import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import {
@@ -21,6 +23,8 @@ export function IdentityReviewPanel() {
   const [actingId, setActingId] = useState<number | null>(null)
   const [rejectReasons, setRejectReasons] = useState<Record<number, string>>({})
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewTitle, setPreviewTitle] = useState("")
 
   const reload = useCallback(async () => {
     setMessage(null)
@@ -63,54 +67,60 @@ export function IdentityReviewPanel() {
     }
   }, [statusFilter, t])
 
-  const onApprove = async (id: number) => {
-    setActingId(id)
+  const passengerLabel = (row: IdentityReviewDto) =>
+    row.passengerFullName?.trim() || t("identity.passengerFallback", { fallback: "không rõ tên" })
+
+  const onApprove = async (row: IdentityReviewDto) => {
+    setActingId(row.passengerIdentityId)
     try {
-      await approveIdentity(id)
-      setMessage({
-        type: "success",
-        text: t("identity.approveSuccess", { fallback: "Đã duyệt xác thực danh tính." }),
-      })
+      await approveIdentity(row.passengerIdentityId)
+      message.success(
+        t("identity.approveSuccess", {
+          name: passengerLabel(row),
+          fallback: "Đã duyệt xác thực danh tính cho KH {{name}}.",
+        }),
+      )
       await reload()
     } catch (err) {
-      setMessage({
-        type: "error",
-        text: err instanceof ApiError ? err.message : t("identity.approveError", { fallback: "Duyệt thất bại." }),
-      })
+      message.error(
+        err instanceof ApiError ? err.message : t("identity.approveError", { fallback: "Duyệt thất bại." }),
+      )
     } finally {
       setActingId(null)
     }
   }
 
-  const onReject = async (id: number) => {
+  const onReject = async (row: IdentityReviewDto) => {
+    const id = row.passengerIdentityId
     const reason = (rejectReasons[id] ?? "").trim()
     if (!reason) {
-      setMessage({
-        type: "error",
-        text: t("identity.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }),
-      })
+      message.error(t("identity.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
       return
     }
     setActingId(id)
     try {
       await rejectIdentity(id, reason)
-      setMessage({
-        type: "success",
-        text: t("identity.rejectSuccess", { fallback: "Đã từ chối hồ sơ xác thực." }),
-      })
+      message.success(
+        t("identity.rejectSuccess", {
+          name: passengerLabel(row),
+          fallback: "Đã từ chối xác thực danh tính của KH {{name}}.",
+        }),
+      )
       await reload()
     } catch (err) {
-      setMessage({
-        type: "error",
-        text: err instanceof ApiError ? err.message : t("identity.rejectError", { fallback: "Từ chối thất bại." }),
-      })
+      message.error(
+        err instanceof ApiError ? err.message : t("identity.rejectError", { fallback: "Từ chối thất bại." }),
+      )
     } finally {
       setActingId(null)
     }
   }
 
-  const openPhoto = (id: number) => {
-    window.open(identityPhotoDownloadUrl(id), "_blank", "noopener,noreferrer")
+  const openPhoto = (row: IdentityReviewDto) => {
+    setPreviewTitle(
+      `${row.passengerFullName ?? ""} — ····${row.idNumberLast4}`,
+    )
+    setPreviewUrl(identityPhotoDownloadUrl(row.passengerIdentityId))
   }
 
   const columns: ColumnsType<IdentityReviewDto> = [
@@ -128,6 +138,7 @@ export function IdentityReviewPanel() {
       title: t("identity.status", { fallback: "Trạng thái" }),
       dataIndex: "reviewStatus",
       key: "status",
+      render: (status: string) => <ReviewStatusTag status={status} />,
     },
     {
       title: t("identity.actions", { fallback: "Thao tác" }),
@@ -135,7 +146,7 @@ export function IdentityReviewPanel() {
       render: (_, row) => (
         <Space direction="vertical" size="small" className="w-full min-w-[220px]">
           {row.hasPhoto ? (
-            <Button size="small" onClick={() => openPhoto(row.passengerIdentityId)}>
+            <Button size="small" onClick={() => openPhoto(row)}>
               {t("identity.viewPhoto", { fallback: "Xem ảnh" })}
             </Button>
           ) : null}
@@ -154,7 +165,7 @@ export function IdentityReviewPanel() {
                   type="primary"
                   size="small"
                   loading={actingId === row.passengerIdentityId}
-                  onClick={() => void onApprove(row.passengerIdentityId)}
+                  onClick={() => void onApprove(row)}
                 >
                   {t("identity.approve", { fallback: "Duyệt" })}
                 </Button>
@@ -162,7 +173,7 @@ export function IdentityReviewPanel() {
                   danger
                   size="small"
                   loading={actingId === row.passengerIdentityId}
-                  onClick={() => void onReject(row.passengerIdentityId)}
+                  onClick={() => void onReject(row)}
                 >
                   {t("identity.reject", { fallback: "Từ chối" })}
                 </Button>
@@ -208,6 +219,15 @@ export function IdentityReviewPanel() {
         dataSource={rows}
         pagination={{ pageSize: 10 }}
         scroll={{ x: true }}
+      />
+      <EvidenceImageModal
+        open={Boolean(previewUrl)}
+        imageUrl={previewUrl}
+        title={previewTitle || t("identity.viewPhoto", { fallback: "Xem ảnh" })}
+        onClose={() => {
+          setPreviewUrl(null)
+          setPreviewTitle("")
+        }}
       />
     </div>
   )

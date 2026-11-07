@@ -5,16 +5,21 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
 import vn.unipass.service.CurrentUserService;
@@ -50,6 +55,25 @@ public class PassengerEntitlementController {
     public ApiResponse<List<EntitlementApplicationResponse>> listMine() {
         return ApiResponse.success(ResponseMessage.ENTITLEMENT_LIST_SUCCESS,
                 passengerEntitlementApplicationService.listMyApplications(currentUserService.currentUserId()));
+    }
+
+    @Operation(summary = "Download my entitlement evidence image",
+            description = "Caller must own the application. Returns JPEG/PNG bytes.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Image bytes."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not the owner (UNAUTHORIZED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Missing application or evidence.")
+    })
+    @GetMapping("/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download")
+    public ResponseEntity<Resource> downloadMine(
+            @PathVariable UUID passengerEntitlementId, @PathVariable Long evidenceId) {
+        DownloadedEvidence evidence = passengerEntitlementApplicationService.downloadMyEvidence(
+                currentUserService.currentUserId(), passengerEntitlementId, evidenceId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(evidence.contentType()))
+                .contentLength(evidence.sizeBytes())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + evidence.fileName() + "\"")
+                .body(evidence.resource());
     }
 
     @Operation(summary = "Submit an entitlement application with one proof image",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Alert, Button, Form, Input, Tag, Typography, Upload } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
 import { InboxOutlined, IdcardOutlined } from "@ant-design/icons"
+import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getMyIdentityStatus, submitIdentityVerification } from "../../../services/identityService"
@@ -135,7 +136,12 @@ export function IdentityVerifySection({ onStatusChange }: Props) {
           type="info"
           showIcon
           icon={<IdcardOutlined />}
-          message={t("identity.pendingTitle", { fallback: "Đang chờ duyệt" })}
+          message={
+            <span className="inline-flex flex-wrap items-center gap-2 font-semibold">
+              {t("identity.pendingTitle", { fallback: "Đang chờ duyệt" })}
+              <ReviewStatusTag status="PENDING" />
+            </span>
+          }
           description={
             status?.idNumberLast4
               ? `${t("identity.last4", { fallback: "CCCD ····" })}${status.idNumberLast4}`
@@ -148,7 +154,12 @@ export function IdentityVerifySection({ onStatusChange }: Props) {
         <Alert
           type="warning"
           showIcon
-          message={t("identity.rejectedTitle", { fallback: "Hồ sơ bị từ chối — nộp lại" })}
+          message={
+            <span className="inline-flex flex-wrap items-center gap-2 font-semibold">
+              {t("identity.rejectedTitle", { fallback: "Hồ sơ bị từ chối — nộp lại" })}
+              <ReviewStatusTag status="REJECTED" />
+            </span>
+          }
           description={status?.rejectReason ?? undefined}
         />
       ) : null}

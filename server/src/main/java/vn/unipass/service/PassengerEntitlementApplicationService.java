@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
 
@@ -25,4 +26,7 @@ public interface PassengerEntitlementApplicationService {
             String issuerName,
             String issuerReference,
             MultipartFile evidenceFile);
+
+    /** Own evidence only — ownership checked against the caller's passenger profile. */
+    DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);
 }

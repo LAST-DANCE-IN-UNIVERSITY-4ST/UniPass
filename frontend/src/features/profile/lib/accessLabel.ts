@@ -23,6 +23,7 @@ const PERMISSION_LABEL: Record<string, { key: string; fallback: string }> = {
   "RIDE:READ_OWN": { key: "profile.permRideReadOwn", fallback: "Xem chuyến đi của mình" },
   "RIDE:READ": { key: "profile.permRideRead", fallback: "Xem chuyến đi (toàn hệ thống)" },
   "ENTITLEMENT:REVIEW": { key: "profile.permEntitlementReview", fallback: "Duyệt hồ sơ ưu đãi" },
+  "IDENTITY:REVIEW": { key: "profile.permIdentityReview", fallback: "Duyệt xác thực danh tính" },
   "SETTLEMENT:RUN": { key: "profile.permSettlementRun", fallback: "Lập kỳ bù trừ" },
   "SETTLEMENT:READ": { key: "profile.permSettlementRead", fallback: "Xem bù trừ" },
   "STATEMENT:CONFIRM": { key: "profile.permStatementConfirm", fallback: "Xác nhận sao kê" },

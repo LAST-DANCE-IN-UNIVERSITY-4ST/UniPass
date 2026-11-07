@@ -1,8 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Alert, Button, Card, Input, Select, Space, Table, Typography } from "antd"
+import { Alert, Button, Card, Input, Select, Space, Table, Typography, message } from "antd"
 import type { ColumnsType } from "antd/es/table"
+import { EvidenceImageModal } from "../../../components/review/EvidenceImageModal"
+import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError, apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
 import {
@@ -20,6 +22,8 @@ export function EntitlementReviewPanel() {
   const [actingId, setActingId] = useState<string | null>(null)
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({})
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewTitle, setPreviewTitle] = useState("")
 
   const reload = useCallback(async () => {
     setMessage(null)
@@ -62,47 +66,50 @@ export function EntitlementReviewPanel() {
     }
   }, [statusFilter, t])
 
-  const onApprove = async (id: string) => {
-    setActingId(id)
+  const passengerLabel = (row: EntitlementApplicationDto) =>
+    row.passengerFullName?.trim() || t("entitlement.passengerFallback", { fallback: "không rõ tên" })
+
+  const onApprove = async (row: EntitlementApplicationDto) => {
+    setActingId(row.passengerEntitlementId)
     try {
-      await approveEntitlement(id)
-      setMessage({
-        type: "success",
-        text: t("entitlement.approveSuccess", { fallback: "Đã duyệt hồ sơ." }),
-      })
+      await approveEntitlement(row.passengerEntitlementId)
+      message.success(
+        t("entitlement.approveSuccess", {
+          name: passengerLabel(row),
+          fallback: "Đã duyệt minh chứng cho KH {{name}}.",
+        }),
+      )
       await reload()
     } catch (err) {
-      setMessage({
-        type: "error",
-        text: err instanceof ApiError ? err.message : t("entitlement.approveError", { fallback: "Duyệt thất bại." }),
-      })
+      message.error(
+        err instanceof ApiError ? err.message : t("entitlement.approveError", { fallback: "Duyệt thất bại." }),
+      )
     } finally {
       setActingId(null)
     }
   }
 
-  const onReject = async (id: string) => {
+  const onReject = async (row: EntitlementApplicationDto) => {
+    const id = row.passengerEntitlementId
     const reason = (rejectReasons[id] ?? "").trim()
     if (!reason) {
-      setMessage({
-        type: "error",
-        text: t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }),
-      })
+      message.error(t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
       return
     }
     setActingId(id)
     try {
       await rejectEntitlement(id, reason)
-      setMessage({
-        type: "success",
-        text: t("entitlement.rejectSuccess", { fallback: "Đã từ chối hồ sơ." }),
-      })
+      message.success(
+        t("entitlement.rejectSuccess", {
+          name: passengerLabel(row),
+          fallback: "Đã từ chối minh chứng của KH {{name}}.",
+        }),
+      )
       await reload()
     } catch (err) {
-      setMessage({
-        type: "error",
-        text: err instanceof ApiError ? err.message : t("entitlement.rejectError", { fallback: "Từ chối thất bại." }),
-      })
+      message.error(
+        err instanceof ApiError ? err.message : t("entitlement.rejectError", { fallback: "Từ chối thất bại." }),
+      )
     } finally {
       setActingId(null)
     }
@@ -112,10 +119,13 @@ export function EntitlementReviewPanel() {
     const evidence = row.evidenceFiles?.[0]
     if (!evidence) return
     await ensureCsrfToken()
-    window.open(
+    setPreviewTitle(
+      `${row.passengerFullName ?? ""} — ${t(`entitlement.code.${row.entitlementCode}`, {
+        fallback: row.entitlementCode,
+      })}`,
+    )
+    setPreviewUrl(
       `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${evidence.evidenceId}/download`,
-      "_blank",
-      "noopener,noreferrer"
     )
   }
 
@@ -135,6 +145,7 @@ export function EntitlementReviewPanel() {
       title: t("entitlement.status", { fallback: "Trạng thái" }),
       dataIndex: "approvalStatus",
       key: "status",
+      render: (status: string) => <ReviewStatusTag status={status} />,
     },
     {
       title: t("entitlement.issuer", { fallback: "Nơi cấp / trường" }),
@@ -155,7 +166,7 @@ export function EntitlementReviewPanel() {
                 type="primary"
                 size="small"
                 loading={actingId === row.passengerEntitlementId}
-                onClick={() => void onApprove(row.passengerEntitlementId)}
+                onClick={() => void onApprove(row)}
               >
                 {t("entitlement.approve", { fallback: "Duyệt" })}
               </Button>
@@ -174,7 +185,7 @@ export function EntitlementReviewPanel() {
                 danger
                 size="small"
                 loading={actingId === row.passengerEntitlementId}
-                onClick={() => void onReject(row.passengerEntitlementId)}
+                onClick={() => void onReject(row)}
               >
                 {t("entitlement.reject", { fallback: "Từ chối" })}
               </Button>
@@ -214,6 +225,15 @@ export function EntitlementReviewPanel() {
           scroll={{ x: true }}
         />
       </Card>
+      <EvidenceImageModal
+        open={Boolean(previewUrl)}
+        imageUrl={previewUrl}
+        title={previewTitle || t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+        onClose={() => {
+          setPreviewUrl(null)
+          setPreviewTitle("")
+        }}
+      />
     </div>
   )
 }

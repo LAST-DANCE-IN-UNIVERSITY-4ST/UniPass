@@ -106,6 +106,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.entitlementReview",
     fallbackLabel: "Duyệt miễn giảm",
     icon: SafetyCertificateOutlined,
+    permission: "ENTITLEMENT:REVIEW",
+    roles: ["SUPPORT_AGENT"],
   },
   {
     key: "identity-review",
@@ -113,6 +115,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.identityReview",
     fallbackLabel: "Duyệt danh tính",
     icon: IdcardOutlined,
+    permission: "IDENTITY:REVIEW",
+    roles: ["OPERATOR_STAFF"],
   },
 ]
 
