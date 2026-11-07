@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Alert, Button, Card, Input, Select, Space, Table, Typography, message } from "antd"
+import { Alert, App, Button, Card, Input, Select, Space, Table, Typography } from "antd"
 import type { ColumnsType } from "antd/es/table"
 import { EvidenceImageModal } from "../../../components/review/EvidenceImageModal"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
@@ -16,6 +16,7 @@ import type { EntitlementApplicationDto } from "../../../types/entitlement"
 
 export function EntitlementReviewPanel() {
   const { t } = useTranslation()
+  const { message: toast } = App.useApp()
   const [statusFilter, setStatusFilter] = useState<string>("PENDING")
   const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -73,7 +74,7 @@ export function EntitlementReviewPanel() {
     setActingId(row.passengerEntitlementId)
     try {
       await approveEntitlement(row.passengerEntitlementId)
-      message.success(
+      toast.success(
         t("entitlement.approveSuccess", {
           name: passengerLabel(row),
           fallback: "Đã duyệt minh chứng cho KH {{name}}.",
@@ -81,7 +82,7 @@ export function EntitlementReviewPanel() {
       )
       await reload()
     } catch (err) {
-      message.error(
+      toast.error(
         err instanceof ApiError ? err.message : t("entitlement.approveError", { fallback: "Duyệt thất bại." }),
       )
     } finally {
@@ -93,13 +94,13 @@ export function EntitlementReviewPanel() {
     const id = row.passengerEntitlementId
     const reason = (rejectReasons[id] ?? "").trim()
     if (!reason) {
-      message.error(t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
+      toast.error(t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
       return
     }
     setActingId(id)
     try {
       await rejectEntitlement(id, reason)
-      message.success(
+      toast.success(
         t("entitlement.rejectSuccess", {
           name: passengerLabel(row),
           fallback: "Đã từ chối minh chứng của KH {{name}}.",
@@ -107,7 +108,7 @@ export function EntitlementReviewPanel() {
       )
       await reload()
     } catch (err) {
-      message.error(
+      toast.error(
         err instanceof ApiError ? err.message : t("entitlement.rejectError", { fallback: "Từ chối thất bại." }),
       )
     } finally {

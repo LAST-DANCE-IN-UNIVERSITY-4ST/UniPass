@@ -132,7 +132,8 @@ public class OpenApiConfig {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
                 .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/afc-devices/**",
                         base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**", base + "/rides/**",
-                        base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**")
+                        base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**",
+                        base + "/dashboard/**")
                 .build();
     }
 
