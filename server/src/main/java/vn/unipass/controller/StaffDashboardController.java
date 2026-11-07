@@ -2,9 +2,11 @@ package vn.unipass.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,14 +28,16 @@ public class StaffDashboardController {
 
     @Operation(
             summary = "Staff tap & ride stats",
-            description = "Today KPIs, daily series, top routes, hourly taps, mode split. "
+            description = "Period KPIs, daily series, top routes, hourly taps, mode split. "
+                    + "Pass from+to (ISO date) to filter charts; default last 14 days ending today. "
                     + "Requires RIDE:READ or GATE:TAP.")
     @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/tap-stats")
     public ApiResponse<StaffTapDashboardResponse> tapStats(
-            @RequestParam(defaultValue = "14") int days) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ApiResponse.success(
                 ResponseMessage.STAFF_TAP_DASHBOARD_SUCCESS,
-                staffTapDashboardService.load(days));
+                staffTapDashboardService.load(from, to));
     }
 }

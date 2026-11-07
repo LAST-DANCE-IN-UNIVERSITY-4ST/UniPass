@@ -14,10 +14,16 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StaffTapDashboardResponse {
 
-    @Schema(description = "Business date used for 'today' KPIs (Asia/Ho_Chi_Minh).")
+    @Schema(description = "End of the selected range (same as toDate).")
     LocalDate asOfDate;
 
-    @Schema(description = "Number of trailing days in the daily series.")
+    @Schema(description = "Inclusive start of the selected range.")
+    LocalDate fromDate;
+
+    @Schema(description = "Inclusive end of the selected range.")
+    LocalDate toDate;
+
+    @Schema(description = "Number of calendar days in the selected range.")
     int days;
 
     @Schema(description = "ALL = whole network; BUS / METRO = scoped to the staff organization mode.")

@@ -44,6 +44,8 @@ export type StaffTapHighlights = {
 
 export type StaffTapDashboard = {
   asOfDate: string
+  fromDate: string
+  toDate: string
   days: number
   /** ALL = whole network; BUS / METRO = scoped to operator staff org. */
   scopeCode: "ALL" | "BUS" | "METRO" | string

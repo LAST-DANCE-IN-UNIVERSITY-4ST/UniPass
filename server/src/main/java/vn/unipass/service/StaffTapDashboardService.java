@@ -1,12 +1,14 @@
 package vn.unipass.service;
 
+import java.time.LocalDate;
 import vn.unipass.dto.response.dashboard.StaffTapDashboardResponse;
 
 /** Builds the staff tap/ride dashboard payload. */
 public interface StaffTapDashboardService {
 
     /**
-     * @param days trailing calendar days including today (clamped 7..30)
+     * @param fromInclusive start business date (nullable → default window ending today)
+     * @param toInclusive end business date (nullable → today Asia/Ho_Chi_Minh)
      */
-    StaffTapDashboardResponse load(int days);
+    StaffTapDashboardResponse load(LocalDate fromInclusive, LocalDate toInclusive);
 }

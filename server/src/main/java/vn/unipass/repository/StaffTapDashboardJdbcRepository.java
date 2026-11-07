@@ -25,61 +25,61 @@ public class StaffTapDashboardJdbcRepository {
 
     JdbcTemplate jdbcTemplate;
 
-    public TodayKpi loadTodayKpi(LocalDate asOf, Short modeId) {
+    public TodayKpi loadPeriodKpi(LocalDate fromInclusive, LocalDate toInclusive, Short modeId) {
         Long tapIn = jdbcTemplate.queryForObject(
                 """
                 select count(*) from tblTapEvent t
-                where t.BusinessDate = ? and t.TapType = 'IN' and t.ResultCode = 'ALLOW'
+                where t.BusinessDate between ? and ? and t.TapType = 'IN' and t.ResultCode = 'ALLOW'
                   and (cast(? as smallint) is null or exists (
                     select 1 from tblRouteVariant rv
                     join tblRoute rt on rt.RouteId = rv.RouteId
                     where rv.RouteVariantId = t.RouteVariantId and rt.ModeId = cast(? as smallint)
                   ))
                 """,
-                Long.class, asOf, modeId, modeId);
+                Long.class, fromInclusive, toInclusive, modeId, modeId);
         Long tapOut = jdbcTemplate.queryForObject(
                 """
                 select count(*) from tblTapEvent t
-                where t.BusinessDate = ? and t.TapType = 'OUT' and t.ResultCode = 'ALLOW'
+                where t.BusinessDate between ? and ? and t.TapType = 'OUT' and t.ResultCode = 'ALLOW'
                   and (cast(? as smallint) is null or exists (
                     select 1 from tblRouteVariant rv
                     join tblRoute rt on rt.RouteId = rv.RouteId
                     where rv.RouteVariantId = t.RouteVariantId and rt.ModeId = cast(? as smallint)
                   ))
                 """,
-                Long.class, asOf, modeId, modeId);
+                Long.class, fromInclusive, toInclusive, modeId, modeId);
         Long tapDenied = jdbcTemplate.queryForObject(
                 """
                 select count(*) from tblTapEvent t
-                where t.BusinessDate = ? and t.ResultCode <> 'ALLOW'
+                where t.BusinessDate between ? and ? and t.ResultCode <> 'ALLOW'
                   and (cast(? as smallint) is null or exists (
                     select 1 from tblRouteVariant rv
                     join tblRoute rt on rt.RouteId = rv.RouteId
                     where rv.RouteVariantId = t.RouteVariantId and rt.ModeId = cast(? as smallint)
                   ))
                 """,
-                Long.class, asOf, modeId, modeId);
+                Long.class, fromInclusive, toInclusive, modeId, modeId);
         Long open = jdbcTemplate.queryForObject(
                 """
                 select count(*) from tblRide
-                where BusinessDate = ? and Status = 'OPEN'
+                where BusinessDate between ? and ? and Status = 'OPEN'
                   and (cast(? as smallint) is null or ModeId = cast(? as smallint))
                 """,
-                Long.class, asOf, modeId, modeId);
+                Long.class, fromInclusive, toInclusive, modeId, modeId);
         Long completed = jdbcTemplate.queryForObject(
                 """
                 select count(*) from tblRide
-                where BusinessDate = ? and Status in ('COMPLETED', 'EXIT_INFERRED')
+                where BusinessDate between ? and ? and Status in ('COMPLETED', 'EXIT_INFERRED')
                   and (cast(? as smallint) is null or ModeId = cast(? as smallint))
                 """,
-                Long.class, asOf, modeId, modeId);
+                Long.class, fromInclusive, toInclusive, modeId, modeId);
         Long total = jdbcTemplate.queryForObject(
                 """
                 select count(*) from tblRide
-                where BusinessDate = ?
+                where BusinessDate between ? and ?
                   and (cast(? as smallint) is null or ModeId = cast(? as smallint))
                 """,
-                Long.class, asOf, modeId, modeId);
+                Long.class, fromInclusive, toInclusive, modeId, modeId);
         return TodayKpi.builder()
                 .tapIn(nz(tapIn))
                 .tapOut(nz(tapOut))
@@ -157,7 +157,7 @@ public class StaffTapDashboardJdbcRepository {
                 fromInclusive, toInclusive, modeId, modeId, limit);
     }
 
-    public List<HourPoint> loadHourlyTaps(LocalDate asOf, Short modeId) {
+    public List<HourPoint> loadHourlyTaps(LocalDate fromInclusive, LocalDate toInclusive, Short modeId) {
         return jdbcTemplate.query(
                 """
                 with hours as (
@@ -167,7 +167,8 @@ public class StaffTapDashboardJdbcRepository {
                   select extract(hour from t.TappedAt at time zone 'Asia/Ho_Chi_Minh')::int as h,
                          count(*) as tap_count
                   from tblTapEvent t
-                  where t.BusinessDate = ? and t.ResultCode = 'ALLOW' and t.TapType in ('IN', 'OUT')
+                  where t.BusinessDate between ? and ?
+                    and t.ResultCode = 'ALLOW' and t.TapType in ('IN', 'OUT')
                     and (cast(? as smallint) is null or exists (
                       select 1 from tblRouteVariant rv
                       join tblRoute rt on rt.RouteId = rv.RouteId
@@ -184,7 +185,7 @@ public class StaffTapDashboardJdbcRepository {
                         .hour(rs.getInt("hour"))
                         .tapCount(rs.getLong("tap_count"))
                         .build(),
-                asOf, modeId, modeId);
+                fromInclusive, toInclusive, modeId, modeId);
     }
 
     public List<ModePoint> loadByMode(LocalDate fromInclusive, LocalDate toInclusive, Short modeId) {
