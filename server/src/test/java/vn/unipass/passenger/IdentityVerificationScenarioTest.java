@@ -69,7 +69,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
 
     private UUID sysAdminId() {
         return admin().queryForObject(
-                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.sys-admin@%'", UUID.class);
+                "select UserAccountId from tblUserAccount where LoginIdentifier like 'metro.operator-staff@%'", UUID.class);
     }
 
     @Test

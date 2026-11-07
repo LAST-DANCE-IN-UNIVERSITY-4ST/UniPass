@@ -118,7 +118,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
     }
 
     @Test
-    @DisplayName("T5 SYS_ADMIN approve PENDING → APPROVED ValidTo = today+12m for STUDENT")
+    @DisplayName("T5 SUPPORT_AGENT approve PENDING → APPROVED ValidTo = today+12m for STUDENT")
     void T5() throws Exception {
         Pax pax = newPassenger("COUNTER_VERIFIED");
         EntitlementApplicationResponse created = applicationService.submitApplication(
@@ -130,9 +130,9 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "Đại học Công nghệ — ĐHQGHN",
                 null,
                 pngFile());
-        // Approve qua service (không login staff — OTP mail cần MailHog; quyền SYS_ADMIN lấy từ seed).
+        // Approve qua service (không login staff — OTP mail cần MailHog; quyền SUPPORT_AGENT lấy từ seed).
         UUID staffId = admin().queryForObject(
-                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.sys-admin@%'", UUID.class);
+                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         EntitlementApplicationResponse approved = reviewService.approve(created.getPassengerEntitlementId(), staffId);
         assertThat(approved.getApprovalStatus()).isEqualTo("APPROVED");
         assertThat(approved.getReviewedBy()).isEqualTo(staffId);
@@ -154,7 +154,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 null,
                 pngFile());
         UUID staffId = admin().queryForObject(
-                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.sys-admin@%'", UUID.class);
+                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
         assertThat(entitlementService.hasValidPriorityEntitlement(pax.passengerId(), LocalDate.now(clock))).isTrue();
     }
@@ -194,7 +194,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 null,
                 pngFile());
         UUID staffId = admin().queryForObject(
-                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.sys-admin@%'", UUID.class);
+                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         try {
             reviewService.reject(created.getPassengerEntitlementId(), staffId, "  ");
             throw new AssertionError("expected AppException");
@@ -260,7 +260,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 null,
                 pngFile());
         UUID staffId = admin().queryForObject(
-                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.sys-admin@%'", UUID.class);
+                "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
         try {
             applicationService.submitApplication(

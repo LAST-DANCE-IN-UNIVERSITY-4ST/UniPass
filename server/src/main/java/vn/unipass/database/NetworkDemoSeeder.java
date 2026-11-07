@@ -65,8 +65,150 @@ public class NetworkDemoSeeder implements ApplicationRunner {
         } else {
             log.info("[NetworkDemoSeeder.run] Network demo already seeded, ensuring AFC devices for every stop");
         }
+        // Idempotent: reach 5 bus + 5 metro demo lines (6–9 stops each) without touching locked BUS_01 / METRO_2A figures.
+        ensureExtraDemoLines(system);
         ensureDeviceOnEveryStop(system);
     }
+
+    /**
+     * Adds BUS_03..05 and METRO_2B / 3A / 3B / N01 when missing so the catalog has 5 bus + 5 metro for passenger search.
+     */
+    private void ensureExtraDemoLines(UUID system) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate validTo = today.plusMonths(6);
+        Organization transerco = organizationRepository.findByOrganizationCode("TRANSERCO")
+                .orElseThrow(() -> new IllegalStateException("Missing organization TRANSERCO"));
+        Organization metroOrg = organizationRepository.findByOrganizationCode("METRO")
+                .orElseThrow(() -> new IllegalStateException("Missing organization METRO"));
+        int transercoId = transerco.getOrganizationId();
+        int metroId = metroOrg.getOrganizationId();
+
+        seedBusLineIfMissing("BUS_03", "Buýt 03 Long Biên–Mỹ Đình", transercoId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("BUS_03_S01", "Long Biên", "OUTSIDE", 21.0438, 105.8522, 0),
+                        new StopSpec("BUS_03_S02", "Hàng Đậu", "RING1", 21.0401, 105.8475, 1200),
+                        new StopSpec("BUS_03_S03", "Cửa Nam", "RING1", 21.0289, 105.8412, 2800),
+                        new StopSpec("BUS_03_S04", "Kim Mã", "OUTSIDE", 21.0331, 105.8235, 4500),
+                        new StopSpec("BUS_03_S05", "Láng Hạ", "OUTSIDE", 21.0202, 105.8118, 6200),
+                        new StopSpec("BUS_03_S06", "Thành Công", "OUTSIDE", 21.0165, 105.8150, 7400),
+                        new StopSpec("BUS_03_S07", "Mỹ Đình", "OUTSIDE", 21.0284, 105.7660, 11000),
+                });
+        seedBusLineIfMissing("BUS_04", "Buýt 04 Giáp Bát–Nhổn", transercoId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("BUS_04_S01", "Giáp Bát", "OUTSIDE", 20.9980, 105.8410, 0),
+                        new StopSpec("BUS_04_S02", "Định Công", "OUTSIDE", 20.9905, 105.8350, 1800),
+                        new StopSpec("BUS_04_S03", "Thanh Xuân", "OUTSIDE", 20.9958, 105.8155, 3600),
+                        new StopSpec("BUS_04_S04", "Nguyễn Trãi", "OUTSIDE", 21.0012, 105.8050, 5200),
+                        new StopSpec("BUS_04_S05", "Hà Đông", "OUTSIDE", 20.9710, 105.7770, 8500),
+                        new StopSpec("BUS_04_S06", "La Khê", "OUTSIDE", 20.9655, 105.7602, 10200),
+                        new StopSpec("BUS_04_S07", "An Khánh", "OUTSIDE", 20.9580, 105.7480, 12100),
+                        new StopSpec("BUS_04_S08", "Nhổn", "OUTSIDE", 21.0530, 105.7350, 15800),
+                });
+        seedBusLineIfMissing("BUS_05", "Buýt 05 Cầu Giấy–Bát Tràng", transercoId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("BUS_05_S01", "Cầu Giấy", "OUTSIDE", 21.0365, 105.7945, 0),
+                        new StopSpec("BUS_05_S02", "Xuân Thủy", "OUTSIDE", 21.0388, 105.7850, 1500),
+                        new StopSpec("BUS_05_S03", "Mai Dịch", "OUTSIDE", 21.0402, 105.7755, 2800),
+                        new StopSpec("BUS_05_S04", "Phạm Văn Đồng", "OUTSIDE", 21.0550, 105.7858, 4500),
+                        new StopSpec("BUS_05_S05", "Cổ Nhuế", "OUTSIDE", 21.0680, 105.7800, 6200),
+                        new StopSpec("BUS_05_S06", "Đông Anh", "OUTSIDE", 21.1450, 105.8450, 14500),
+                        new StopSpec("BUS_05_S07", "Gia Lâm", "OUTSIDE", 21.0480, 105.8900, 17800),
+                        new StopSpec("BUS_05_S08", "Bát Tràng", "OUTSIDE", 21.0005, 105.9155, 20500),
+                        new StopSpec("BUS_05_S09", "Bát Tràng chợ gốm", "OUTSIDE", 20.9950, 105.9180, 21200),
+                });
+
+        seedMetroLineIfMissing("METRO_2B", "Metro demo 2B Nam Thăng Long–Trần Hưng Đạo", metroId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("METRO_2B_G01", "Nam Thăng Long", "OUTSIDE", 21.0780, 105.8000, 0),
+                        new StopSpec("METRO_2B_G02", "Ngoại Giao Đoàn", "OUTSIDE", 21.0650, 105.8050, 1600),
+                        new StopSpec("METRO_2B_G03", "Cầu Giấy", "OUTSIDE", 21.0365, 105.7945, 4200),
+                        new StopSpec("METRO_2B_G04", "Kim Mã", "OUTSIDE", 21.0331, 105.8235, 6100),
+                        new StopSpec("METRO_2B_G05", "Cát Linh", "OUTSIDE", 21.0400, 105.8400, 7800),
+                        new StopSpec("METRO_2B_G06", "Văn Miếu", "RING1", 21.0285, 105.8355, 9200),
+                        new StopSpec("METRO_2B_G07", "Trần Hưng Đạo", "RING1", 21.0240, 105.8500, 10800),
+                });
+        seedMetroLineIfMissing("METRO_3A", "Metro demo 3A Nhổn–Ga Hà Nội", metroId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("METRO_3A_G01", "Nhổn", "OUTSIDE", 21.0530, 105.7350, 0),
+                        new StopSpec("METRO_3A_G02", "Minh Khai", "OUTSIDE", 21.0480, 105.7500, 2200),
+                        new StopSpec("METRO_3A_G03", "Phú Diễn", "OUTSIDE", 21.0450, 105.7650, 4100),
+                        new StopSpec("METRO_3A_G04", "Cầu Diễn", "OUTSIDE", 21.0420, 105.7780, 5800),
+                        new StopSpec("METRO_3A_G05", "Lê Đức Thọ", "OUTSIDE", 21.0380, 105.7880, 7200),
+                        new StopSpec("METRO_3A_G06", "Đại học Quốc gia", "OUTSIDE", 21.0385, 105.7820, 8500),
+                        new StopSpec("METRO_3A_G07", "Chùa Hà", "OUTSIDE", 21.0360, 105.8000, 9800),
+                        new StopSpec("METRO_3A_G08", "Ga Hà Nội", "RING1", 21.0245, 105.8412, 12500),
+                });
+        seedMetroLineIfMissing("METRO_3B", "Metro demo 3B Yên Sở–Hoàng Mai", metroId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("METRO_3B_G01", "Yên Sở", "OUTSIDE", 20.9650, 105.8600, 0),
+                        new StopSpec("METRO_3B_G02", "Vĩnh Hưng", "OUTSIDE", 20.9750, 105.8700, 1900),
+                        new StopSpec("METRO_3B_G03", "Thanh Trì", "OUTSIDE", 20.9850, 105.8550, 3500),
+                        new StopSpec("METRO_3B_G04", "Giáp Bát", "OUTSIDE", 20.9980, 105.8410, 5200),
+                        new StopSpec("METRO_3B_G05", "Kim Đồng", "OUTSIDE", 21.0050, 105.8450, 6400),
+                        new StopSpec("METRO_3B_G06", "Hoàng Mai", "OUTSIDE", 20.9830, 105.8555, 8100),
+                });
+        seedMetroLineIfMissing("METRO_N01", "Metro demo N01 Gia Lâm–Đông Anh", metroId, today, validTo, system,
+                new StopSpec[] {
+                        new StopSpec("METRO_N01_G01", "Gia Lâm", "OUTSIDE", 21.0480, 105.8900, 0),
+                        new StopSpec("METRO_N01_G02", "Đức Giang", "OUTSIDE", 21.0600, 105.8950, 2100),
+                        new StopSpec("METRO_N01_G03", "Thượng Thanh", "OUTSIDE", 21.0750, 105.8880, 3900),
+                        new StopSpec("METRO_N01_G04", "Việt Hưng", "OUTSIDE", 21.0900, 105.8800, 5600),
+                        new StopSpec("METRO_N01_G05", "Cổ Loa", "OUTSIDE", 21.1150, 105.8700, 8200),
+                        new StopSpec("METRO_N01_G06", "Đông Anh", "OUTSIDE", 21.1450, 105.8450, 11200),
+                        new StopSpec("METRO_N01_G07", "Tiên Dương", "OUTSIDE", 21.1600, 105.8350, 12800),
+                        new StopSpec("METRO_N01_G08", "Vân Trì", "OUTSIDE", 21.1750, 105.8250, 14500),
+                        new StopSpec("METRO_N01_G09", "Nội Bài kết nối", "OUTSIDE", 21.2140, 105.8030, 17800),
+                });
+        log.info("[NetworkDemoSeeder.ensureExtraDemoLines] Ensured extra bus/metro demo lines");
+    }
+
+    private void seedBusLineIfMissing(String routeCode, String routeName, int orgId, LocalDate today, LocalDate validTo,
+            UUID system, StopSpec[] stops) {
+        if (routeRepository.existsByRouteCode(routeCode)) {
+            return;
+        }
+        Route route = saveRoute(routeCode, routeName, MODE_BUS, "BUS_CITY", true, today, system);
+        routeOperatorRepository.save(operator(route.getRouteId(), orgId, today, validTo, system));
+        int totalM = stops[stops.length - 1].cumulativeM();
+        RouteVariant variant = saveVariant(route.getRouteId(), "OUT", routeName + " chiều đi", (short) 1, totalM, today,
+                system);
+        for (int i = 0; i < stops.length; i++) {
+            StopSpec spec = stops[i];
+            Stop stop = saveStopIfMissing(spec.code(), spec.name(), "BUS_STOP", spec.zone(), spec.lat(), spec.lon(),
+                    system);
+            link(variant.getRouteVariantId(), (short) (i + 1), stop.getStopId(), spec.cumulativeM(),
+                    i == stops.length - 1, system);
+        }
+        log.info("[NetworkDemoSeeder.seedBusLineIfMissing] Seeded {}", routeCode);
+    }
+
+    private void seedMetroLineIfMissing(String routeCode, String routeName, int orgId, LocalDate today, LocalDate validTo,
+            UUID system, StopSpec[] stops) {
+        if (routeRepository.existsByRouteCode(routeCode)) {
+            return;
+        }
+        Route route = saveRoute(routeCode, routeName, MODE_METRO, "METRO_LINE", false, today, system);
+        routeOperatorRepository.save(operator(route.getRouteId(), orgId, today, validTo, system));
+        int totalM = stops[stops.length - 1].cumulativeM();
+        RouteVariant variant = saveVariant(route.getRouteId(), "OUT", routeName + " chiều đi", (short) 1, totalM, today,
+                system);
+        for (int i = 0; i < stops.length; i++) {
+            StopSpec spec = stops[i];
+            Stop stop = saveStopIfMissing(spec.code(), spec.name(), "METRO_STATION", spec.zone(), spec.lat(), spec.lon(),
+                    system);
+            link(variant.getRouteVariantId(), (short) (i + 1), stop.getStopId(), spec.cumulativeM(),
+                    i == stops.length - 1, system);
+        }
+        log.info("[NetworkDemoSeeder.seedMetroLineIfMissing] Seeded {}", routeCode);
+    }
+
+    private Stop saveStopIfMissing(String code, String name, String kind, String zone, double lat, double lon,
+            UUID system) {
+        return stopRepository.findByStopCode(code).orElseGet(() -> saveStop(code, name, kind, zone, lat, lon, system));
+    }
+
+    private record StopSpec(String code, String name, String zone, double lat, double lon, int cumulativeM) {}
+
 
     private void seedNetwork(UUID system) {
         log.info("[NetworkDemoSeeder.run] Seeding expanded network demo for /gate");

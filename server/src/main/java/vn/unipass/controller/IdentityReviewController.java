@@ -33,11 +33,11 @@ public class IdentityReviewController {
     CurrentUserService currentUserService;
 
     @Operation(summary = "List identity reviews",
-            description = "Needs ENTITLEMENT:REVIEW (reuse per UNI-103 Q3 a). Optional reviewStatus filter.")
+            description = "Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Review list.")
     })
-    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PreAuthorize("hasAuthority('IDENTITY:REVIEW')")
     @GetMapping
     public ApiResponse<List<IdentityReviewResponse>> list(
             @Parameter(description = "Optional ReviewStatus filter.") @RequestParam(required = false) String reviewStatus) {
@@ -50,7 +50,7 @@ public class IdentityReviewController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Review detail."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Not found (IDENTITY_NOT_FOUND).")
     })
-    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PreAuthorize("hasAuthority('IDENTITY:REVIEW')")
     @GetMapping("/{passengerIdentityId}")
     public ApiResponse<IdentityReviewResponse> get(@PathVariable Long passengerIdentityId) {
         return ApiResponse.success(ResponseMessage.IDENTITY_DETAIL_SUCCESS, identityReviewService.get(passengerIdentityId));
@@ -62,7 +62,7 @@ public class IdentityReviewController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Image bytes."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Photo missing (EVIDENCE_NOT_FOUND).")
     })
-    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PreAuthorize("hasAuthority('IDENTITY:REVIEW')")
     @GetMapping("/{passengerIdentityId}/photo/download")
     public ResponseEntity<Resource> download(@PathVariable Long passengerIdentityId) {
         DownloadedEvidence evidence = identityReviewService.downloadPhoto(passengerIdentityId);
@@ -79,7 +79,7 @@ public class IdentityReviewController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Approved."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (IDENTITY_NOT_PENDING).")
     })
-    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PreAuthorize("hasAuthority('IDENTITY:REVIEW')")
     @PostMapping("/{passengerIdentityId}/approve")
     public ApiResponse<IdentityReviewResponse> approve(@PathVariable Long passengerIdentityId) {
         return ApiResponse.success(ResponseMessage.IDENTITY_APPROVE_SUCCESS,
@@ -93,7 +93,7 @@ public class IdentityReviewController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing reason (IDENTITY_REJECT_REASON_REQUIRED)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (IDENTITY_NOT_PENDING).")
     })
-    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @PreAuthorize("hasAuthority('IDENTITY:REVIEW')")
     @PostMapping("/{passengerIdentityId}/reject")
     public ApiResponse<IdentityReviewResponse> reject(
             @PathVariable Long passengerIdentityId, @Valid @RequestBody RejectIdentityRequest request) {

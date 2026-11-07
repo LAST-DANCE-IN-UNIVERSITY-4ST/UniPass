@@ -10,7 +10,7 @@ import { useTranslation } from "../../../../lib/i18n/i18nContext"
 export default function IdentityReviewPage() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const canReview = Boolean(user?.permissions?.includes("ENTITLEMENT:REVIEW"))
+  const canReview = Boolean(user?.permissions?.includes("IDENTITY:REVIEW"))
 
   if (!user) return null
 
@@ -20,7 +20,7 @@ export default function IdentityReviewPage() {
         status="403"
         title={t("identity.forbiddenTitle", { fallback: "Không có quyền duyệt" })}
         subTitle={t("identity.forbiddenDesc", {
-          fallback: "Cần quyền ENTITLEMENT:REVIEW (SYS_ADMIN hoặc SUPPORT_AGENT).",
+          fallback: "Chỉ nhân viên quầy/ga (OPERATOR_STAFF) được duyệt xác thực danh tính.",
         })}
       />
     )

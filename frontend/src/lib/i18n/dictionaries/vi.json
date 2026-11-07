@@ -12,7 +12,8 @@
     "notFound": "Không tìm thấy trang yêu cầu.",
     "accountPage": "Đổi mật khẩu hoặc đăng xuất",
     "backToLogin": "Quay lại đăng nhập",
-    "refresh": "Tải lại"
+    "refresh": "Tải lại",
+    "imageLoadError": "Không tải được ảnh. Thử lại sau."
   },
   "nav": {
     "home": "Trang chủ",
@@ -121,6 +122,7 @@
     "permRideReadOwn": "Xem chuyến đi của mình",
     "permRideRead": "Xem chuyến đi (toàn hệ thống)",
     "permEntitlementReview": "Duyệt hồ sơ ưu đãi",
+    "permIdentityReview": "Duyệt xác thực danh tính",
     "permSettlementRun": "Lập kỳ bù trừ",
     "permSettlementRead": "Xem bù trừ",
     "permStatementConfirm": "Xác nhận sao kê",
@@ -621,7 +623,22 @@
     "stepChoose": "Chọn loại vé",
     "stepConfirm": "Xác nhận & thanh toán",
     "heroTitle": "Mua vé liên thông",
-    "heroSubtitle": "Vé ngày, tuần hoặc tháng dùng chung xe buýt và metro. Thanh toán từ ví điện tử."
+    "heroSubtitle": "Vé ngày, tuần hoặc tháng dùng chung xe buýt và metro. Thanh toán từ ví điện tử.",
+    "routesTab": "Tuyến & bản đồ",
+    "routeExplorerTitle": "Tra cứu tuyến & điểm dừng",
+    "routeExplorerHint": "Gợi ý 5 tuyến phổ biến. Gõ mã hoặc tên để tìm các tuyến khác, rồi mở sơ đồ điểm dừng và bản đồ.",
+    "routeSuggestionsLabel": "Gợi ý ({{count}} tuyến) — gõ để tìm thêm",
+    "routeSearchPlaceholder": "Tìm theo mã hoặc tên tuyến…",
+    "routeSearchEmpty": "Không có tuyến khớp từ khóa.",
+    "routeLoadError": "Không tải được danh sách tuyến.",
+    "routeDetailTitle": "Chi tiết tuyến",
+    "routeDetailLoadError": "Không tải được chi tiết tuyến.",
+    "routeTotalDistance": "Tổng quãng đường",
+    "routeStopCount": "Số điểm dừng",
+    "routeEta": "Thời gian ước tính",
+    "routeEtaUnit": "phút",
+    "routeModeBus": "Xe buýt",
+    "routeModeMetro": "Metro"
   },
   "wallet": {
     "title": "Ví điện tử",
@@ -728,6 +745,7 @@
     "phone": "Số điện thoại liên hệ",
     "evidence": "Ảnh minh chứng",
     "evidenceHint": "JPEG hoặc PNG, tối đa 5 MB, một ảnh.",
+    "pickEvidence": "Chọn ảnh",
     "fileRequired": "Cần chọn một ảnh minh chứng (JPEG/PNG).",
     "submit": "Nộp hồ sơ",
     "submitSuccess": "Đã nộp hồ sơ. Trạng thái chờ duyệt.",
@@ -746,13 +764,14 @@
     "reject": "Từ chối",
     "rejectReason": "Lý do từ chối",
     "rejectReasonRequired": "Nhập lý do từ chối.",
-    "approveSuccess": "Đã duyệt hồ sơ.",
+    "approveSuccess": "Đã duyệt minh chứng cho KH {{name}}.",
     "approveError": "Duyệt thất bại.",
-    "rejectSuccess": "Đã từ chối hồ sơ.",
+    "rejectSuccess": "Đã từ chối minh chứng của KH {{name}}.",
     "rejectError": "Từ chối thất bại.",
+    "passengerFallback": "không rõ tên",
     "filterAll": "Tất cả",
     "forbiddenTitle": "Không có quyền duyệt",
-    "forbiddenDesc": "Cần quyền ENTITLEMENT:REVIEW (SYS_ADMIN hoặc SUPPORT_AGENT).",
+    "forbiddenDesc": "Chỉ tài khoản SUPPORT_AGENT (FMC chăm sóc KH) được duyệt minh chứng miễn giảm.",
     "code": {
       "PRIORITY_STUDENT": "Sinh viên / học sinh",
       "FREE_POOR": "Hộ nghèo",
@@ -1126,12 +1145,13 @@
     "reject": "Từ chối",
     "rejectReason": "Lý do từ chối",
     "rejectReasonRequired": "Nhập lý do từ chối.",
-    "approveSuccess": "Đã duyệt xác thực danh tính.",
+    "approveSuccess": "Đã duyệt xác thực danh tính cho KH {{name}}.",
     "approveError": "Duyệt thất bại.",
-    "rejectSuccess": "Đã từ chối hồ sơ xác thực.",
+    "rejectSuccess": "Đã từ chối xác thực danh tính của KH {{name}}.",
     "rejectError": "Từ chối thất bại.",
+    "passengerFallback": "không rõ tên",
     "filterAll": "Tất cả",
     "forbiddenTitle": "Không có quyền duyệt",
-    "forbiddenDesc": "Cần quyền ENTITLEMENT:REVIEW (SYS_ADMIN hoặc SUPPORT_AGENT)."
+    "forbiddenDesc": "Chỉ nhân viên quầy/ga (OPERATOR_STAFF) được duyệt xác thực danh tính."
   }
 }

@@ -12,9 +12,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
@@ -32,6 +34,7 @@ import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.security.PhoneEncryptor;
 import vn.unipass.security.PhoneHasher;
+import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.PassengerEntitlementApplicationService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.EvidenceValidator;
@@ -59,6 +62,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     PassengerEntitlementRepository passengerEntitlementRepository;
     EntitlementEvidenceRepository entitlementEvidenceRepository;
     EvidenceFileStore evidenceFileStore;
+    EvidenceStorage evidenceStorage;
     PassengerEntitlementMapper passengerEntitlementMapper;
     PhoneHasher phoneHasher;
     PhoneEncryptor phoneEncryptor;
@@ -156,6 +160,33 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         return toResponse(entitlement, passenger.getFullName());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
+        log.info("[PassengerEntitlementApplicationService.downloadMyEvidence] user={} entitlement={} evidence={}",
+                userAccountId, passengerEntitlementId, evidenceId);
+        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerEntitlement entitlement = passengerEntitlementRepository.findById(passengerEntitlementId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
+        if (!passenger.getPassengerId().equals(entitlement.getPassengerId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        EntitlementEvidence evidence = entitlementEvidenceRepository
+                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
+        String fileName = evidence.getDocumentType() + extensionOf(evidence.getStorageKey());
+        String contentType = contentTypeOf(evidence.getStorageKey());
+        long size = 0L;
+        try {
+            size = resource.contentLength();
+        } catch (Exception ignored) {
+            // length optional for stream
+        }
+        return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
     private void assertVerifiedEnough(Passenger passenger) {
         PassengerVerificationLevel level = passenger.getVerificationLevel();
         if (level != PassengerVerificationLevel.EKYC_ID && level != PassengerVerificationLevel.COUNTER_VERIFIED) {
@@ -222,5 +253,18 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static String extensionOf(String storageKey) {
+        int dot = storageKey.lastIndexOf('.');
+        return dot < 0 ? "" : storageKey.substring(dot).toLowerCase(Locale.ROOT);
+    }
+
+    private static String contentTypeOf(String storageKey) {
+        String ext = extensionOf(storageKey);
+        if (".png".equals(ext)) {
+            return "image/png";
+        }
+        return "image/jpeg";
     }
 }

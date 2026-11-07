@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Alert, Button, Form, Input, Select, Tag, Upload, Typography } from "antd"
+import { Alert, Button, Form, Input, Modal, Select, Upload, Typography } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
-import { InboxOutlined } from "@ant-design/icons"
+import { EyeOutlined, UploadOutlined } from "@ant-design/icons"
+import { EvidenceImageModal } from "../../../components/review/EvidenceImageModal"
+import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { ApiError } from "../../../lib/api/apiClient"
+import { ApiError, apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
 import {
   listEntitlementTypes,
   listMyEntitlements,
@@ -39,6 +41,10 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
   const [fileList, setFileList] = useState<UploadFile[]>([])
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [updateOpen, setUpdateOpen] = useState(false)
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null)
+  const [localPreviewTitle, setLocalPreviewTitle] = useState("")
+  const [remotePreviewUrl, setRemotePreviewUrl] = useState<string | null>(null)
+  const [remotePreviewTitle, setRemotePreviewTitle] = useState("")
 
   const pendingRow = useMemo(
     () => history.find((row) => row.approvalStatus === "PENDING") ?? null,
@@ -84,6 +90,32 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
       cancelled = true
     }
   }, [t])
+
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(localPreviewUrl)
+    }
+  }, [localPreviewUrl])
+
+  const openLocalPreview = () => {
+    const file = fileList[0]?.originFileObj
+    if (!file) return
+    if (localPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(localPreviewUrl)
+    setLocalPreviewTitle(file.name)
+    setLocalPreviewUrl(URL.createObjectURL(file))
+  }
+
+  const openStoredEvidence = async (row: EntitlementApplicationDto) => {
+    const evidence = row.evidenceFiles?.[0]
+    if (!evidence) return
+    await ensureCsrfToken()
+    setRemotePreviewTitle(
+      t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode }),
+    )
+    setRemotePreviewUrl(
+      `${apiBasePath()}/passengers/me/entitlements/${row.passengerEntitlementId}/evidence/${evidence.evidenceId}/download`,
+    )
+  }
 
   const onFinish = async (values: FormValues) => {
     const file = fileList[0]?.originFileObj
@@ -169,16 +201,27 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
           message={
             <span className="inline-flex flex-wrap items-center gap-2">
               {t("entitlement.pendingLockTitle", { fallback: "Đang chờ duyệt hồ sơ" })}
-              <Tag color="processing">PENDING</Tag>
+              <ReviewStatusTag status="PENDING" />
             </span>
           }
-          description={t("entitlement.pendingLockHint", {
-            code: t(`entitlement.code.${pendingRow.entitlementCode}`, {
-              fallback: pendingRow.entitlementCode,
-            }),
-            fallback:
-              "Đối tượng: {{code}}. Form đã khóa — không nộp thêm cho đến khi được duyệt hoặc từ chối.",
-          })}
+          description={
+            <div className="space-y-2">
+              <div>
+                {t("entitlement.pendingLockHint", {
+                  code: t(`entitlement.code.${pendingRow.entitlementCode}`, {
+                    fallback: pendingRow.entitlementCode,
+                  }),
+                  fallback:
+                    "Đối tượng: {{code}}. Form đã khóa — không nộp thêm cho đến khi được duyệt hoặc từ chối.",
+                })}
+              </div>
+              {pendingRow.evidenceFiles?.[0] ? (
+                <Button size="small" icon={<EyeOutlined />} onClick={() => void openStoredEvidence(pendingRow)}>
+                  {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+                </Button>
+              ) : null}
+            </div>
+          }
         />
       ) : null}
 
@@ -188,7 +231,7 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
             <Typography.Text strong>
               {t("entitlement.approvedTitle", { fallback: "Hồ sơ đã được duyệt" })}
             </Typography.Text>
-            <Tag color="success">APPROVED</Tag>
+            <ReviewStatusTag status="APPROVED" />
           </div>
           <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
             {t("entitlement.approvedHint", {
@@ -198,9 +241,16 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
               fallback: "Đối tượng hiện tại: {{code}}. Bấm cập nhật nếu muốn đổi đối tượng hoặc minh chứng.",
             })}
           </Typography.Paragraph>
-          <Button type="default" onClick={() => setUpdateOpen(true)}>
-            {t("entitlement.updateAction", { fallback: "Cập nhật hồ sơ" })}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {approvedRow.evidenceFiles?.[0] ? (
+              <Button icon={<EyeOutlined />} onClick={() => void openStoredEvidence(approvedRow)}>
+                {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+              </Button>
+            ) : null}
+            <Button type="default" onClick={() => setUpdateOpen(true)}>
+              {t("entitlement.updateAction", { fallback: "Cập nhật hồ sơ" })}
+            </Button>
+          </div>
         </div>
       ) : null}
 
@@ -287,21 +337,33 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
             <Input maxLength={20} />
           </Form.Item>
 
-          <Form.Item label={t("entitlement.evidence", { fallback: "Ảnh minh chứng" })} required>
-            <Upload.Dragger
-              accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-              maxCount={1}
-              fileList={fileList}
-              beforeUpload={() => false}
-              onChange={({ fileList: next }) => setFileList(next.slice(-1))}
-            >
-              <p className="ant-upload-drag-icon">
-                <InboxOutlined />
-              </p>
-              <p className="ant-upload-text">
-                {t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB, một ảnh." })}
-              </p>
-            </Upload.Dragger>
+          <Form.Item
+            label={t("entitlement.evidence", { fallback: "Ảnh minh chứng" })}
+            required
+            extra={t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB, một ảnh." })}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Upload
+                accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                maxCount={1}
+                fileList={fileList}
+                beforeUpload={() => false}
+                onChange={({ fileList: next }) => setFileList(next.slice(-1))}
+                showUploadList={{ showRemoveIcon: true }}
+              >
+                <Button icon={<UploadOutlined />} size="small">
+                  {t("entitlement.pickEvidence", { fallback: "Chọn ảnh" })}
+                </Button>
+              </Upload>
+              <Button
+                size="small"
+                icon={<EyeOutlined />}
+                disabled={!fileList[0]?.originFileObj}
+                onClick={openLocalPreview}
+              >
+                {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+              </Button>
+            </div>
           </Form.Item>
 
           <div className="flex flex-wrap gap-2">
@@ -333,17 +395,58 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
           <Typography.Text strong>
             {t("entitlement.history", { fallback: "Lịch sử hồ sơ của tôi" })}
           </Typography.Text>
-          <ul className="list-disc pl-5 text-sm text-text space-y-1">
+          <ul className="list-none space-y-2 p-0 text-sm text-text">
             {history.map((row) => (
-              <li key={row.passengerEntitlementId}>
-                {t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode })} —{" "}
-                {row.approvalStatus}
-                {row.rejectReason ? ` (${row.rejectReason})` : ""}
+              <li
+                key={row.passengerEntitlementId}
+                className="flex flex-wrap items-center gap-2 rounded border border-border px-3 py-2"
+              >
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode })}
+                  <ReviewStatusTag status={row.approvalStatus} />
+                  {row.rejectReason ? (
+                    <span className="text-text-muted">({row.rejectReason})</span>
+                  ) : null}
+                </span>
+                {row.evidenceFiles?.[0] ? (
+                  <Button size="small" icon={<EyeOutlined />} onClick={() => void openStoredEvidence(row)}>
+                    {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>
         </div>
       ) : null}
+
+      <Modal
+        open={Boolean(localPreviewUrl)}
+        title={localPreviewTitle || t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+        footer={null}
+        onCancel={() => {
+          if (localPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(localPreviewUrl)
+          setLocalPreviewUrl(null)
+        }}
+        width={640}
+      >
+        {localPreviewUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={localPreviewUrl}
+            alt={localPreviewTitle}
+            className="max-h-[70vh] w-full object-contain"
+          />
+        ) : null}
+      </Modal>
+      <EvidenceImageModal
+        open={Boolean(remotePreviewUrl)}
+        imageUrl={remotePreviewUrl}
+        title={remotePreviewTitle || t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+        onClose={() => {
+          setRemotePreviewUrl(null)
+          setRemotePreviewTitle("")
+        }}
+      />
     </div>
   )
 }

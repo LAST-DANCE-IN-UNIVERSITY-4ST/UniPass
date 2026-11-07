@@ -20,7 +20,7 @@ export default function EntitlementReviewPage() {
         status="403"
         title={t("entitlement.forbiddenTitle", { fallback: "Không có quyền duyệt" })}
         subTitle={t("entitlement.forbiddenDesc", {
-          fallback: "Cần quyền ENTITLEMENT:REVIEW (SYS_ADMIN hoặc SUPPORT_AGENT).",
+          fallback: "Chỉ tài khoản SUPPORT_AGENT (FMC chăm sóc KH) được duyệt minh chứng miễn giảm.",
         })}
       />
     )
