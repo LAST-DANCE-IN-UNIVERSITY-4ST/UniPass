@@ -64,3 +64,16 @@ export interface TicketRecommendation {
   validUntil: string
   generatedAt: string
 }
+
+/** `MyTicketSuggestionResponse.java`. Amounts are computed on the server when the passenger opens Gợi ý vé. */
+export interface TicketSuggestion {
+  suggested: boolean
+  recommendedProductCode: string
+  recommendedRiderClass: RiderClass
+  baselineCostVnd: number
+  cheapestScaledVnd: number
+  estimatedSavingVnd: number
+  ridesCount: number
+  validUntil?: string
+  generatedAt?: string
+}

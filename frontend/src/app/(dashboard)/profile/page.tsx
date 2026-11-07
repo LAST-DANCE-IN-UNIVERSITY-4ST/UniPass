@@ -2,22 +2,12 @@
 
 import React from "react"
 import Link from "next/link"
-import {
-  Avatar,
-  Breadcrumb,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Row,
-  Space,
-  Tag,
-} from "antd"
+import { Avatar, Button, Card, Col, Descriptions, Row, Space, Tag } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import {
   ApartmentOutlined,
   CheckCircleFilled,
   HistoryOutlined,
-  HomeOutlined,
   IdcardOutlined,
   KeyOutlined,
   LockOutlined,
@@ -30,7 +20,6 @@ import {
 } from "@ant-design/icons"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { destinationFor } from "../../../features/auth/lib/destination"
 import { EntitlementApplyForm } from "../../../features/entitlement/components/EntitlementApplyForm"
 import { IdentityVerifySection } from "../../../features/identity/components/IdentityVerifySection"
 import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
@@ -45,31 +34,14 @@ export default function ProfilePage() {
 
   const isStaff = user.userType === "STAFF"
   const entitlementUnlocked = Boolean(identityStatus?.verifiedEnoughForEntitlement)
-  const homeHref = destinationFor(user)
   const displayName = user.fullName || user.email
 
   return (
     <div className="space-y-6 w-full">
-      {/* 1. Breadcrumb navigation */}
-      <Breadcrumb
-        items={[
-          {
-            title: (
-              <Link href={homeHref} className="flex items-center gap-1.5 text-text-muted hover:text-primary">
-                <HomeOutlined />
-                <span>{t("nav.dashboard", { fallback: "Tổng quan" })}</span>
-              </Link>
-            ),
-          },
-          {
-            title: (
-              <span className="flex items-center gap-1 text-text font-medium">
-                <UserOutlined />
-                <span>{t("nav.profile", { fallback: "Hồ sơ cá nhân" })}</span>
-              </span>
-            ),
-          },
-        ]}
+      <PageHero
+        icon={UserOutlined}
+        title={t("nav.profile", { fallback: "Hồ sơ cá nhân" })}
+        subtitle={displayName}
       />
 
       {/* 2. Profile Summary Banner Card */}
@@ -85,9 +57,9 @@ export default function ProfilePage() {
             </Avatar>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-text m-0">
+                <p className="text-xl sm:text-2xl font-bold text-text m-0">
                   {displayName}
-                </h1>
+                </p>
                 <Tag
                   color={isStaff ? "blue" : "cyan"}
                   className="font-medium uppercase text-xs"

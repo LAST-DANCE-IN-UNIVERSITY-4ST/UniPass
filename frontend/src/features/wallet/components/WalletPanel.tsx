@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { CheckCircleFilled, WalletOutlined } from "@ant-design/icons"
 import { Alert, Skeleton } from "antd"
-import { HeroBanner } from "../../../components/layout/HeroBanner"
-import { PageBreadcrumb } from "../../../components/layout/PageBreadcrumb"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
@@ -73,17 +72,16 @@ export function WalletPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageBreadcrumb title={t("wallet.title", { fallback: "Ví điện tử" })} />
-
-      <HeroBanner
-        title={t("wallet.balanceLabel", { fallback: "Số dư khả dụng" })}
+      <PageHero
+        title={t("wallet.title", { fallback: "Ví điện tử" })}
         value={balanceVnd != null ? `${balanceVnd.toLocaleString("vi-VN")}đ` : "—"}
-        subtitle={t("wallet.subtitle", { fallback: "Xem số dư, nạp tiền và lịch sử giao dịch của ví." })}
+        subtitle={t("wallet.subtitle", {
+          fallback:
+            "Nạp tiền, thanh toán vé và theo dõi sổ cái ví. Số dư là số nguyên đồng do hệ thống trả về.",
+        })}
         icon={WalletOutlined}
         badge={
-          <span
-            className="inline-flex items-center gap-1 rounded-full bg-surface/18 px-2.5 py-0.5 text-xs font-medium text-text-inverse"
-          >
+          <span className="inline-flex items-center gap-1 rounded-full bg-surface/20 px-2.5 py-0.5 text-xs font-medium text-text-inverse">
             <CheckCircleFilled aria-hidden />
             {t("wallet.accountVerified", { fallback: "Tài khoản đã xác thực" })}
           </span>

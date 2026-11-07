@@ -1,25 +1,18 @@
 "use client"
 
-import { ShoppingOutlined } from "@ant-design/icons"
 import { Tabs } from "antd"
-import { HeroBanner } from "../../../components/layout/HeroBanner"
-import { PageBreadcrumb } from "../../../components/layout/PageBreadcrumb"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { BuyTicketFlow } from "./BuyTicketFlow"
 import { MyTicketsList } from "./MyTicketsList"
+import { TicketHero } from "./TicketHero"
 
 /** Hero + 2 tabs: buy a ticket, and the rider's own purchased tickets (UNI-72 Q1, Q9/Q10; UNI-75 Q11, Q12). */
 export function TicketsScreen() {
   const { t } = useTranslation()
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageBreadcrumb title={t("ticket.buyTitle", { fallback: "Mua vé" })} />
-      <HeroBanner
-        title={t("ticket.heroTitle", { fallback: "Mua vé phương tiện công cộng" })}
-        subtitle={t("ticket.heroSubtitle", { fallback: "Một vé dùng chung xe buýt và metro, thanh toán ngay từ ví điện tử." })}
-        icon={ShoppingOutlined}
-      />
+    <div className="flex flex-col gap-5">
+      <TicketHero />
       <Tabs
         defaultActiveKey="buy"
         items={[

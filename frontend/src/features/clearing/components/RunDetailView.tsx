@@ -1,8 +1,8 @@
 "use client"
 
 import React, { useState, useMemo } from "react"
-import Link from "next/link"
 import { Button, Dropdown, Tabs, App } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import type { MenuProps } from "antd"
 import {
   CalendarOutlined,
@@ -273,46 +273,26 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
   ]
 
   return (
-    <div className="w-full space-y-4">
-      {/* Breadcrumb & Top bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-text-muted mb-1 flex items-center gap-1.5">
-            <Link href="/settlement" className="text-text-muted hover:text-primary">
-              Chốt kỳ bù trừ
-            </Link>
-            <span>&gt;</span>
-            <span className="text-text font-bold">Chi tiết kỳ bù trừ</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-primary border border-emerald-200 flex items-center justify-center flex-shrink-0">
-              <CalendarOutlined className="text-xl" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-black text-text m-0">
-                  Kỳ bù trừ tháng {formatPeriodMonth(run.periodStart, run.runNo) || "—"}
-                </h1>
-                <RunStatusTag status={run.status} disputedCount={disputedCount} />
-              </div>
-              <div className="text-xs text-text-muted mt-1 font-medium">
-                Phiên bản: <span className="font-bold text-text">V{run.runVersion ?? 1}</span> • Loại kỳ:{" "}
-                <span className="font-bold text-text">
-                  {run.hasSubsidy || (run.totalSubsidyVnd ?? 0) > 0 ? "Có trợ giá (Q93)" : "Không trợ giá"}
-                </span>
-                {run.runNo && (
-                  <>
-                    {" "}• Mã kỳ: <span className="font-bold text-text">{run.runNo}</span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Action buttons (Tải báo cáo & Thao tác) */}
-        <div className="flex items-center gap-2.5">
+    <div className="w-full min-w-0 space-y-4">
+      <PageHero
+        icon={CalendarOutlined}
+        breadcrumbTitle={t("clearing.runDetailCrumb", { fallback: "Chi tiết kỳ bù trừ" })}
+        title={t("clearing.runMonthTitle", {
+          period: formatPeriodMonth(run.periodStart, run.runNo) || "—",
+          fallback: "Kỳ bù trừ tháng {{period}}",
+        })}
+        subtitle={t("clearing.runDetailMeta", {
+          version: run.runVersion ?? 1,
+          kind:
+            run.hasSubsidy || (run.totalSubsidyVnd ?? 0) > 0
+              ? t("clearing.withSubsidy", { fallback: "Có trợ giá" })
+              : t("clearing.withoutSubsidy", { fallback: "Không trợ giá" }),
+          runNo: run.runNo ?? "—",
+          fallback: "Phiên bản V{{version}} · {{kind}} · Mã kỳ {{runNo}}",
+        })}
+        badge={<RunStatusTag status={run.status} disputedCount={disputedCount} />}
+        actions={
+          <div className="flex items-center gap-2.5">
           <PrintReportButton
             label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
             fileName={`Bao_cao_ky_${run.runNo}_V${run.runVersion}`}
@@ -336,8 +316,9 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
               </Button>
             </Dropdown>
           )}
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {/* 5 Thẻ KPI tổng quan (Ẩn đối với kế toán nhà vận hành theo Spec §3) */}
       {!isAccountant && <RunKpiCards run={run} />}
@@ -346,12 +327,12 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
       <RunProgressSteps run={run} approvals={run.approvals} />
 
       {/* 6 Tabs */}
-      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+      <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-4 shadow-sm">
         <Tabs
           activeKey={activeTab}
           onChange={(k) => setActiveTab(k)}
           items={tabItems}
-          className="[&_.ant-tabs-nav]:mb-4 [&_.ant-tabs-tab-active_.ant-tabs-tab-btn]:!text-primary"
+          className="min-w-0 [&_.ant-tabs-nav]:mb-4 [&_.ant-tabs-content-holder]:min-w-0 [&_.ant-tabs-tabpane]:min-w-0 [&_.ant-tabs-tab-active_.ant-tabs-tab-btn]:!text-primary"
         />
       </div>
     </div>

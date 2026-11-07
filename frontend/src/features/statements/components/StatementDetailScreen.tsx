@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
+import { PageHero } from "../../../components/layout/PageHero"
 import { Button, Spin, Alert } from "antd"
 import {
   ArrowLeftOutlined,
@@ -159,43 +160,20 @@ export function StatementDetailScreen() {
   const totalNet = statement.netPayableVnd ?? statement.grossRevenueVnd
 
   return (
-    <div className="w-full space-y-4">
-      {/* Breadcrumb & Top Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-text-muted mb-1 flex items-center gap-1.5">
-            <Link href="/statements" className="text-text-muted hover:text-primary">
-              Sao kê đơn vị
-            </Link>
-            <span>&gt;</span>
-            <span className="text-text font-bold">Chi tiết sao kê</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center flex-shrink-0">
-              <FileTextOutlined className="text-xl" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-black text-text m-0">
-                  {statement.statementNo}
-                </h1>
-                <StatementStatusTag
-                  status={statement.status}
-                  autoConfirmed={statement.autoConfirmed}
-                />
-              </div>
-              <div className="text-xs text-text-muted mt-1 font-medium">
-                Đơn vị:{" "}
-                <span className="font-bold text-text">
-                  {statement.organizationName || statement.organizationCode}
-                </span>{" "}
-                • Phiên bản: <span className="font-bold text-text">V{statement.runVersion}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
+    <div className="w-full min-w-0 space-y-4">
+      <PageHero
+        icon={FileTextOutlined}
+        breadcrumbTitle={t("clearing.statementDetailCrumb", { fallback: "Chi tiết sao kê" })}
+        title={statement.statementNo}
+        subtitle={t("clearing.statementDetailMeta", {
+          org: statement.organizationName || statement.organizationCode,
+          version: statement.runVersion,
+          fallback: "Đơn vị {{org}} · Phiên bản V{{version}}",
+        })}
+        badge={
+          <StatementStatusTag status={statement.status} autoConfirmed={statement.autoConfirmed} />
+        }
+        actions={
         <div className="flex items-center gap-2.5">
           {statement.runVersion >= 2 && statement.settlementRunId && (
             <Button
@@ -244,7 +222,8 @@ export function StatementDetailScreen() {
             </>
           )}
         </div>
-      </div>
+        }
+      />
 
       {/* Countdown / Deadline Banner */}
       <StatementCountdown

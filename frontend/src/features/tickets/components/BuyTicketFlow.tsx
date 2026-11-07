@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { Alert, Spin } from "antd"
 import { useEffect, useMemo, useState } from "react"
 import { StepperNav } from "../../../components/layout/StepperNav"
@@ -10,6 +11,25 @@ import type { PayTicketOrderResult, TicketOrder } from "../../../types/ticket"
 import { ticketErrorCode, ticketErrorMessage } from "../lib/ticketErrorMessage"
 import { OrderSummary } from "./OrderSummary"
 import { ProductPicker, type ProductCode } from "./ProductPicker"
+
+function TicketFlowCard({
+  steps,
+  current,
+  children,
+}: {
+  steps: { label: string }[]
+  current: number
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+      <div className="border-b border-border px-5 py-4 sm:px-7">
+        <StepperNav steps={steps} current={current} />
+      </div>
+      <div className="px-5 py-5 sm:px-7 sm:py-6">{children}</div>
+    </div>
+  )
+}
 
 type Step = { name: "loadingAccount" } | { name: "picking"; transitAccountId: string } | { name: "accountError" }
 
@@ -90,20 +110,18 @@ export function BuyTicketFlow() {
 
   if (!order) {
     return (
-      <div className="flex flex-col gap-4">
-        <StepperNav steps={steps} current={0} />
+      <TicketFlowCard steps={steps} current={0}>
         {errorMessage && <Alert type="error" showIcon message={errorMessage} className="mb-4" />}
         <ProductPicker
           loading={placing}
           onContinue={(productCode, idempotencyKey) => continueToOrder(step.transitAccountId, productCode, idempotencyKey)}
         />
-      </div>
+      </TicketFlowCard>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <StepperNav steps={steps} current={payResult ? 2 : 1} />
+    <TicketFlowCard steps={steps} current={payResult ? 2 : 1}>
       <OrderSummary
         order={order}
         paying={paying}
@@ -114,6 +132,6 @@ export function BuyTicketFlow() {
         onChangeSelection={reset}
         onBuyAnother={reset}
       />
-    </div>
+    </TicketFlowCard>
   )
 }

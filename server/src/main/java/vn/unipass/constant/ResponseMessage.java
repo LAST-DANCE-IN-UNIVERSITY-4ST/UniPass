@@ -58,6 +58,7 @@ public enum ResponseMessage {
     PAY_TICKET_ORDER_SUCCESS("Thanh toán đơn mua vé và phát hành vé thành công"),
     SUBMIT_PHYSICAL_CARD_REQUEST_SUCCESS("Nộp hồ sơ xin thẻ cứng thành công"),
     GET_TICKET_RECOMMENDATION_SUCCESS("Lấy gợi ý vé của tôi thành công"),
+    REFRESH_TICKET_RECOMMENDATION_SUCCESS("Tính gợi ý vé của tôi thành công"),
     LIST_PASSENGER_TICKETS_SUCCESS("Lấy danh sách vé đã mua của tôi thành công"),
     TICKET_CANCELLED_SUCCESS("Hủy vé và hoàn tiền thành công"),
     WALLET_PIN_SET_SUCCESS("Thiết lập mã PIN ví thành công"),

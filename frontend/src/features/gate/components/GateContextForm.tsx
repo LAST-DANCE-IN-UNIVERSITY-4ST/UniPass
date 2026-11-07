@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { NodeIndexOutlined } from "@ant-design/icons"
 import { Alert, Button, Card, Form, Input, Select, Spin, Steps, Typography } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useAuthStore } from "../../../stores/authStore"
@@ -203,23 +204,20 @@ export function GateContextForm() {
       : ""
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-3 py-4 sm:px-0">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Typography.Title level={3} className="!mb-0 !text-text">
-            {t("gate.title", { fallback: "Cổng soát vé" })}
-          </Typography.Title>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <PageHero
+        icon={NodeIndexOutlined}
+        title={t("gate.title", { fallback: "Cổng soát vé" })}
+        subtitle={t("gate.subtitle", {
+          fallback:
+            "Quẹt lên rồi quẹt xuống trên cùng tuyến để ghép OD và tính cước. Điểm dừng theo tuyến; thiết bị AFC gắn theo điểm.",
+        })}
+        actions={
           <Button icon={<NodeIndexOutlined />} onClick={() => setDiagramOpen(true)}>
             {t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
           </Button>
-        </div>
-        <Typography.Paragraph type="secondary" className="!mb-0 mt-2">
-          {t("gate.subtitle", {
-            fallback:
-              "Quẹt lên rồi quẹt xuống trên cùng tuyến để ghép OD và tính cước. Điểm dừng theo tuyến; thiết bị AFC gắn theo điểm.",
-          })}
-        </Typography.Paragraph>
-      </div>
+        }
+      />
 
       {loadError ? <Alert type="error" showIcon message={loadError} /> : null}
       {sequenceError ? <Alert type="error" showIcon message={sequenceError} /> : null}

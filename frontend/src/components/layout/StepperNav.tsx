@@ -21,27 +21,33 @@ export function StepperNav({ steps, current }: StepperNavProps) {
       {steps.map((step, index) => {
         const done = index < current
         const active = index === current
-        const dotColor = done || active ? "var(--color-primary)" : "var(--color-border)"
+        const filled = done || active
         const textColor = active ? "var(--color-text)" : "var(--color-text-muted)"
         return (
           <li key={step.label} className="flex flex-1 items-center last:flex-none">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
                 style={{
-                  backgroundColor: done ? "var(--color-primary)" : "var(--color-surface)",
-                  border: `2px solid ${dotColor}`,
-                  color: done ? "var(--color-text-inverse)" : textColor,
+                  backgroundColor: filled ? "var(--color-primary)" : "var(--color-surface-muted)",
+                  border: filled ? "2px solid var(--color-primary)" : "2px solid var(--color-border)",
+                  color: filled ? "var(--color-text-inverse)" : "var(--color-text-muted)",
                 }}
               >
                 {done ? "✓" : index + 1}
               </span>
-              <span className="whitespace-nowrap text-sm font-medium" style={{ color: textColor }}>
+              <span
+                className="whitespace-nowrap text-sm"
+                style={{ color: textColor, fontWeight: active ? 700 : 500 }}
+              >
                 {step.label}
               </span>
             </div>
             {index < steps.length - 1 ? (
-              <span className="mx-3 h-px flex-1" style={{ backgroundColor: done ? "var(--color-primary)" : "var(--color-border)" }} />
+              <span
+                className="mx-4 h-px flex-1"
+                style={{ backgroundColor: done ? "var(--color-primary)" : "var(--color-border)" }}
+              />
             ) : null}
           </li>
         )

@@ -3,6 +3,7 @@ package vn.unipass.service;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
+import vn.unipass.dto.response.ticket.MyTicketSuggestionResponse;
 import vn.unipass.dto.response.ticket.TicketRecommendationResponse;
 
 public interface TicketRecommendationService {
@@ -20,4 +21,11 @@ public interface TicketRecommendationService {
      * ACTIVE and not past ValidUntil, or empty when there is none. Read only, never writes anything.
      */
     Optional<TicketRecommendationResponse> findActiveForMyAccount();
+
+    /**
+     * The "Gợi ý vé" screen (UNI-38): returns the passenger's current suggestion, or computes one from the last 30 days
+     * of completed rides. A row is written only when a pass is strictly cheaper (UP-AI-02). Otherwise the comparison
+     * is returned and nothing is stored.
+     */
+    MyTicketSuggestionResponse refreshMine();
 }

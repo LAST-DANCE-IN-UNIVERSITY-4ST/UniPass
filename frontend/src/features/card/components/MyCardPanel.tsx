@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined, IdcardOutlined } from "@ant-design/icons"
+import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined, QrcodeOutlined } from "@ant-design/icons"
 import { Alert, Button, Card, QRCode, Spin, Typography } from "antd"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -212,27 +212,32 @@ export function MyCardPanel() {
     ) : null
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-3 py-4 sm:px-0">
+    <div className="flex w-full flex-col gap-5">
       <PageHero
-        title={t("card.title", { fallback: "Thẻ ảo & mã QR" })}
+        title={t("card.title", { fallback: "Thẻ ảo và mã QR" })}
         subtitle={t("card.subtitle", {
           seconds: ttlSeconds,
-          fallback: "Mã QR đổi mỗi {{seconds}} giây. Dùng tại cổng soát vé (nhân viên quẹt hộ).",
+          fallback: "QR đổi mỗi {{seconds}} giây. Đưa màn hình ra camera cổng để quẹt lên hoặc quẹt xuống.",
         })}
-        icon={IdcardOutlined}
+        icon={QrcodeOutlined}
+        chips={[
+          t("card.chipRotate", { fallback: "Đổi mã liên tục" }),
+          t("card.chipGate", { fallback: "Đưa ra cổng" }),
+          t("card.chipSafe", { fallback: "An toàn" }),
+        ]}
       />
 
       {error ? <Alert type="error" showIcon message={error} /> : null}
       {balanceError ? <Alert type="warning" showIcon message={balanceError} /> : null}
 
       <Spin spinning={loading}>
-        <Card className="border-border shadow-card">
+        <Card className="mx-auto w-full max-w-lg rounded-2xl border-border shadow-card">
           {!activeAppQr ? (
             <div className="flex flex-col items-center gap-3 text-center">
               {balanceRow}
               <Typography.Text type="secondary">
                 {transitAccountId
-                  ? t("card.noAppQr", { fallback: "Chưa có thẻ ảo ACTIVE. Kích hoạt để nhận QR." })
+                  ? t("card.noAppQr", { fallback: "Chưa có thẻ ảo đang dùng. Kích hoạt để nhận mã QR." })
                   : t("card.noAccount", {
                       fallback: "Chưa có tài khoản liên thông. Nạp ví hoặc mua vé trước.",
                     })}

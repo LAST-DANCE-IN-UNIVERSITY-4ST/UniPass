@@ -21,6 +21,7 @@ import { useTranslation } from "../../lib/i18n/i18nContext"
 import { logout } from "../../services/authService"
 import { LanguageSwitcher } from "../LanguageSwitcher"
 import { destinationFor } from "../../features/auth/lib/destination"
+import { ScenicArt } from "./ScenicArt"
 
 export interface AppHeaderProps {
   collapsed?: boolean
@@ -97,14 +98,11 @@ export function AppHeader({ collapsed = false, onToggleCollapse, onOpenDrawer }:
 
   return (
     <header
-      className="sticky top-0 z-30 w-full h-16 sm:h-18 relative overflow-hidden border-b border-surface/10 px-3 sm:px-6 flex items-center justify-between text-text-inverse"
+      className="sticky top-0 z-30 flex h-16 w-full items-center justify-between overflow-hidden border-b border-surface/10 px-3 text-text-inverse sm:h-[4.5rem] sm:px-6"
       style={{ background: "var(--gradient-hero)" }}
     >
-      {/* Decorative wave, the same pattern as HeroBanner — ties the header into the rest of the "assets" look (UNI-75). */}
-      <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-3 w-full opacity-20" viewBox="0 0 400 12" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 8 Q 50 2 100 8 T 200 8 T 300 8 T 400 8 V12 H0 Z" fill="white" />
-      </svg>
-      <div className="flex items-center gap-3 sm:gap-4">
+      <ScenicArt variant="header" />
+      <div className="relative z-10 flex items-center gap-3 sm:gap-4">
         {/* Mobile menu button */}
         <Button
           shape="circle"
@@ -135,30 +133,29 @@ export function AppHeader({ collapsed = false, onToggleCollapse, onOpenDrawer }:
           }
         />
 
-        {/* Logo and Brand */}
-        <Link href={homeHref} className="flex items-center gap-2.5 sm:gap-3 text-text-inverse">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 relative flex-shrink-0">
+        <Link href={homeHref} className="flex items-center gap-2.5 text-text-inverse sm:gap-3">
+          <div className="relative h-8 w-8 shrink-0 sm:h-9 sm:w-9">
             <Image
               src="/images/fmc-logo.svg"
               alt="FMC Logo"
               width={36}
               height={36}
-              className="w-full h-full object-contain"
+              className="h-full w-full object-contain"
               priority
             />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-base sm:text-lg leading-tight tracking-wide">
+            <span className="text-base font-bold leading-tight tracking-wide sm:text-lg">
               {t("layout.brandTitle", { fallback: "UniPass" })}
             </span>
-            <span className="text-[10px] sm:text-xs text-text-inverse/70 hidden sm:inline leading-tight">
-              {t("layout.brandSubtitle", { fallback: "Hệ thống Vé điện tử Liên thông Hà Nội" })}
+            <span className="hidden text-[10px] leading-tight text-text-inverse/70 sm:inline sm:text-xs">
+              {t("layout.brandSubtitle", { fallback: "Hệ thống vé liên thông xe buýt – metro Hà Nội" })}
             </span>
           </div>
         </Link>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="relative z-10 flex items-center gap-2 sm:gap-3">
         {/* Language Switcher pill */}
         <LanguageSwitcher variant="header" />
 

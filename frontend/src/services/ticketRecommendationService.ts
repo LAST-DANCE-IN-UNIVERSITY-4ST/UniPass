@@ -1,22 +1,24 @@
 import { apiRequest } from "../lib/api/apiClient"
-import type { TicketRecommendation } from "../types/ticket"
+import type { TicketSuggestion } from "../types/ticket"
 
-/** Narrows `data` of `GET /ticket-recommendations/mine`; `null` means no active recommendation (UNI-38 Q2). */
-function toTicketRecommendation(data: unknown): TicketRecommendation | null {
-  if (data === null || data === undefined) return null
-  const recommendation = data as Partial<TicketRecommendation>
+/** Narrows `data` of `POST /ticket-recommendations/mine`. Amounts stay the integers the API returned. */
+function toTicketSuggestion(data: unknown): TicketSuggestion | null {
+  if (data === null || data === undefined || typeof data !== "object") return null
+  const suggestion = data as Partial<TicketSuggestion>
   if (
-    typeof recommendation !== "object" ||
-    typeof recommendation.recommendedProductCode !== "string" ||
-    typeof recommendation.estimatedSavingVnd !== "number" ||
-    typeof recommendation.validUntil !== "string"
+    typeof suggestion.suggested !== "boolean" ||
+    typeof suggestion.recommendedProductCode !== "string" ||
+    typeof suggestion.baselineCostVnd !== "number" ||
+    typeof suggestion.cheapestScaledVnd !== "number" ||
+    typeof suggestion.estimatedSavingVnd !== "number" ||
+    typeof suggestion.ridesCount !== "number"
   ) {
     return null
   }
-  return recommendation as TicketRecommendation
+  return suggestion as TicketSuggestion
 }
 
-/** My current ticket-saving suggestion, or null when there is none (read only; the amount is never computed here). */
-export async function fetchMyActiveRecommendation(): Promise<TicketRecommendation | null> {
-  return toTicketRecommendation(await apiRequest<unknown>("/ticket-recommendations/mine"))
+/** Opens Gợi ý vé: the server compares the last 30 days and returns either a cheaper pass or the comparison. */
+export async function refreshMySuggestion(): Promise<TicketSuggestion | null> {
+  return toTicketSuggestion(await apiRequest<unknown>("/ticket-recommendations/mine", { method: "POST" }))
 }
