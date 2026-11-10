@@ -95,6 +95,7 @@ public enum ResponseMessage {
     ENTITLEMENT_SUBMIT_SUCCESS("Nộp hồ sơ miễn giảm thành công"),
     ENTITLEMENT_APPROVE_SUCCESS("Duyệt hồ sơ miễn giảm thành công"),
     ENTITLEMENT_REJECT_SUCCESS("Từ chối hồ sơ miễn giảm thành công"),
+    ENTITLEMENT_OCR_SUCCESS("Đọc thông tin minh chứng thành công"),
     IDENTITY_STATUS_SUCCESS("Lấy trạng thái xác thực danh tính thành công"),
     IDENTITY_SUBMIT_SUCCESS("Nộp hồ sơ xác thực danh tính thành công"),
     IDENTITY_LIST_SUCCESS("Lấy danh sách hồ sơ xác thực thành công"),

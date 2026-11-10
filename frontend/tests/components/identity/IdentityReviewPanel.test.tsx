@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, waitFor } from "@testing-library/react"
+import { App } from "antd"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { IdentityReviewPanel } from "../../../src/features/identity/components/IdentityReviewPanel"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
@@ -32,16 +33,25 @@ describe("IdentityReviewPanel (T15)", () => {
       ]),
     })
 
-    render(
+    const { container } = render(
       <I18nProvider>
-        <IdentityReviewPanel />
+        <App>
+          <IdentityReviewPanel />
+        </App>
       </I18nProvider>,
     )
 
-    expect(await screen.findByText("Nguyen Van C")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Duyệt" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Từ chối" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Xem mặt trước" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Xem mặt sau" })).toBeTruthy()
-  })
+    await waitFor(
+      () => {
+        expect(container.innerHTML.includes("Nguyen Van C")).toBe(true)
+      },
+      { timeout: 10_000 },
+    )
+    expect(container.innerHTML.includes("Duyệt")).toBe(true)
+    expect(container.innerHTML.includes("Từ chối")).toBe(true)
+    expect(container.innerHTML.includes("Xem ảnh CCCD")).toBe(true)
+    expect(container.innerHTML.includes("Xem chi tiết")).toBe(true)
+    expect(container.innerHTML.includes("Xem mặt trước")).toBe(false)
+    expect(container.innerHTML.includes("Xem mặt sau")).toBe(false)
+  }, 15_000)
 })

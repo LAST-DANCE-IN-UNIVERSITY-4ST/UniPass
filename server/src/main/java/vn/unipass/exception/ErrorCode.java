@@ -156,7 +156,7 @@ public enum ErrorCode {
     ENTITLEMENT_APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ miễn giảm"),
     ENTITLEMENT_NOT_PENDING(HttpStatus.CONFLICT, "Hồ sơ không còn ở trạng thái chờ duyệt"),
     ENTITLEMENT_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối là bắt buộc (tối đa 300 ký tự)"),
-    ENTITLEMENT_ISSUER_REQUIRED(HttpStatus.BAD_REQUEST, "Sinh viên phải chọn/nhập tên trường"),
+    ENTITLEMENT_ISSUER_REQUIRED(HttpStatus.BAD_REQUEST, "Cần nhập nơi cấp / trường / đơn vị cấp minh chứng"),
     ENTITLEMENT_EVIDENCE_IMAGE_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Minh chứng chỉ chấp nhận ảnh JPEG hoặc PNG"),
     PHONE_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số điện thoại liên hệ là bắt buộc"),
 

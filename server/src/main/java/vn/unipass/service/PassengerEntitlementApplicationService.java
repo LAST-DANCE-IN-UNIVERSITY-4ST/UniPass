@@ -17,7 +17,10 @@ public interface PassengerEntitlementApplicationService {
 
     List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId);
 
-    /** Submit with CCCD front and back evidence images. */
+    /**
+     * Submit with proof image(s) for the entitlement type (student card, poor-household cert, …).
+     * {@code photoExtra} is optional (second page for FREE_POOR).
+     */
     EntitlementApplicationResponse submitApplication(
             UUID userAccountId,
             String entitlementCode,
@@ -26,8 +29,9 @@ public interface PassengerEntitlementApplicationService {
             String phoneNumber,
             String issuerName,
             String issuerReference,
-            MultipartFile photoFront,
-            MultipartFile photoBack);
+            String documentExpiry,
+            MultipartFile photoEvidence,
+            MultipartFile photoExtra);
 
     /** Own evidence only — ownership checked against the caller's passenger profile. */
     DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);

@@ -1,5 +1,9 @@
 import { apiBasePath, apiFormRequest, apiRequest, ensureCsrfToken } from "../lib/api/apiClient"
-import type { EntitlementApplicationDto, EntitlementTypeDto } from "../types/entitlement"
+import type {
+  EntitlementApplicationDto,
+  EntitlementOcrDto,
+  EntitlementTypeDto,
+} from "../types/entitlement"
 
 export function listEntitlementTypes(): Promise<EntitlementTypeDto[]> {
   return apiRequest<EntitlementTypeDto[]>("/entitlement-types")
@@ -16,8 +20,9 @@ export type SubmitEntitlementInput = {
   phoneNumber: string
   issuerName?: string
   issuerReference?: string
-  photoFront: File
-  photoBack: File
+  documentExpiry?: string
+  photoEvidence: File
+  photoExtra?: File
 }
 
 export function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
@@ -28,9 +33,23 @@ export function submitEntitlementApplication(input: SubmitEntitlementInput): Pro
   form.append("phoneNumber", input.phoneNumber)
   if (input.issuerName) form.append("issuerName", input.issuerName)
   if (input.issuerReference) form.append("issuerReference", input.issuerReference)
-  form.append("photoFront", input.photoFront)
-  form.append("photoBack", input.photoBack)
+  if (input.documentExpiry) form.append("documentExpiry", input.documentExpiry)
+  form.append("photoEvidence", input.photoEvidence)
+  if (input.photoExtra) form.append("photoExtra", input.photoExtra)
   return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
+}
+
+/** OCR proof image(s); fills type-specific form fields. Requires GEMINI_API_KEY on server. */
+export function ocrEntitlementEvidence(input: {
+  entitlementCode: string
+  photoEvidence: File
+  photoExtra?: File
+}): Promise<EntitlementOcrDto> {
+  const form = new FormData()
+  form.append("entitlementCode", input.entitlementCode)
+  form.append("photoEvidence", input.photoEvidence)
+  if (input.photoExtra) form.append("photoExtra", input.photoExtra)
+  return apiFormRequest<EntitlementOcrDto>("/passengers/me/entitlements/ocr", form)
 }
 
 export function listReviewEntitlements(approvalStatus?: string): Promise<EntitlementApplicationDto[]> {
@@ -56,7 +75,7 @@ export function rejectEntitlement(id: string, rejectReason: string): Promise<Ent
 /** Absolute URL for evidence download (cookie session). */
 export async function entitlementEvidenceDownloadUrl(
   passengerEntitlementId: string,
-  evidenceId: number
+  evidenceId: number,
 ): Promise<string> {
   await ensureCsrfToken()
   return `${apiBasePath()}/entitlements/${passengerEntitlementId}/evidence/${evidenceId}/download`

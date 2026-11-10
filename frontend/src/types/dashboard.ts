@@ -47,10 +47,12 @@ export type StaffTapDashboard = {
   fromDate: string
   toDate: string
   days: number
-  /** ALL = whole network; BUS / METRO = scoped to operator staff org. */
+  /** ALL = whole network; BUS / METRO = mode filter or operator lock. */
   scopeCode: "ALL" | "BUS" | "METRO" | string
   scopeLabel: string
   organizationCode: string | null
+  /** FMC / non-operator: show mode filter. Operator staff: locked to bus or metro. */
+  modeFilterAllowed: boolean
   today: StaffTapTodayKpi
   daily: StaffTapDailyPoint[]
   topRoutes: StaffTapRoutePoint[]

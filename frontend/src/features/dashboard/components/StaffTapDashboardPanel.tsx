@@ -31,8 +31,21 @@ import {
 } from "recharts"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
-import { getStaffTapStats } from "../../../services/dashboardService"
+import { useAuthStore } from "../../../stores/authStore"
+import { resolveGateNetwork } from "../../gate/lib/routesForStaffOrg"
+import { getStaffTapStats, type StaffTapModeFilter } from "../../../services/dashboardService"
 import type { StaffTapDashboard } from "../../../types/dashboard"
+
+function initialModeForUser(user: {
+  organizationType?: string | null
+  organizationCode?: string | null
+  email?: string | null
+} | null): StaffTapModeFilter {
+  const network = resolveGateNetwork(user)
+  if (network === "BUS") return "BUS"
+  if (network === "METRO") return "METRO"
+  return "ALL"
+}
 
 const { RangePicker } = DatePicker
 
@@ -73,7 +86,10 @@ function rangeForPreset(preset: Exclude<PresetKey, "custom">): [Dayjs, Dayjs] {
 
 export function StaffTapDashboardPanel() {
   const { t } = useTranslation()
+  const user = useAuthStore((s) => s.user)
   const [preset, setPreset] = useState<PresetKey>("14")
+  const [modeFilter, setModeFilter] = useState<StaffTapModeFilter>(() => initialModeForUser(user))
+  const [modeFilterAllowed, setModeFilterAllowed] = useState(() => initialModeForUser(user) === "ALL")
   const [draftRange, setDraftRange] = useState<[Dayjs, Dayjs] | null>(() => rangeForPreset("14"))
   const [appliedFrom, setAppliedFrom] = useState(() => rangeForPreset("14")[0].format("YYYY-MM-DD"))
   const [appliedTo, setAppliedTo] = useState(() => rangeForPreset("14")[1].format("YYYY-MM-DD"))
@@ -84,13 +100,17 @@ export function StaffTapDashboardPanel() {
   const [filterError, setFilterError] = useState<string | null>(null)
 
   const loadStats = useCallback(
-    async (from: string, to: string) => {
+    async (from: string, to: string, mode: StaffTapModeFilter) => {
       setLoading(true)
       setError(null)
       setForbidden(false)
       try {
-        const next = await getStaffTapStats({ from, to })
+        const next = await getStaffTapStats({ from, to, mode })
         setData(next)
+        setModeFilterAllowed(Boolean(next.modeFilterAllowed))
+        if (!next.modeFilterAllowed && (next.scopeCode === "BUS" || next.scopeCode === "METRO")) {
+          setModeFilter(next.scopeCode)
+        }
         setAppliedFrom(next.fromDate ?? from)
         setAppliedTo(next.toDate ?? to)
       } catch (err) {
@@ -112,12 +132,12 @@ export function StaffTapDashboardPanel() {
   )
 
   useEffect(() => {
-    void loadStats(appliedFrom, appliedTo)
+    void loadStats(appliedFrom, appliedTo, modeFilter)
     // initial load only
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const applyRange = (from: Dayjs, to: Dayjs) => {
+  const applyRange = (from: Dayjs, to: Dayjs, mode: StaffTapModeFilter = modeFilter) => {
     if (to.isBefore(from, "day")) {
       setFilterError(t("dashboard.filterInvalidRange", { fallback: "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." }))
       return
@@ -135,7 +155,14 @@ export function StaffTapDashboardPanel() {
     const toIso = to.format("YYYY-MM-DD")
     setAppliedFrom(fromIso)
     setAppliedTo(toIso)
-    void loadStats(fromIso, toIso)
+    void loadStats(fromIso, toIso, mode)
+  }
+
+  const onModeChange = (value: string | number) => {
+    const next = String(value) as StaffTapModeFilter
+    setModeFilter(next)
+    const range = draftRange ?? rangeForPreset(preset === "custom" ? "14" : preset)
+    applyRange(range[0], range[1], next)
   }
 
   const onPresetChange = (value: string | number) => {
@@ -208,16 +235,16 @@ export function StaffTapDashboardPanel() {
             ) : null}
           </div>
           <p className="m-0 mt-1 text-xs text-text-muted">
-            {data?.scopeCode === "BUS"
+            {data?.scopeCode === "BUS" || (!modeFilterAllowed && modeFilter === "BUS")
               ? t("dashboard.statsSubtitleBus", {
                   fallback: "Chỉ số liệu xe buýt (tổ chức của bạn). Không gồm metro.",
                 })
-              : data?.scopeCode === "METRO"
+              : data?.scopeCode === "METRO" || (!modeFilterAllowed && modeFilter === "METRO")
                 ? t("dashboard.statsSubtitleMetro", {
                     fallback: "Chỉ số liệu metro (tổ chức của bạn). Không gồm xe buýt.",
                   })
                 : t("dashboard.statsSubtitle", {
-                    fallback: "Tap-in / tap-out, chuyến mở, tuyến và khung giờ đông khách (toàn mạng).",
+                    fallback: "Tap-in / tap-out, chuyến mở, tuyến và khung giờ đông khách (bus + metro).",
                   })}
           </p>
         </div>
@@ -225,6 +252,22 @@ export function StaffTapDashboardPanel() {
 
       <Card className="border-border shadow-sm" size="small">
         <div className="flex flex-col gap-3">
+          {modeFilterAllowed ? (
+            <>
+              <div className="text-xs font-semibold text-text">
+                {t("dashboard.filterModeTitle", { fallback: "Loại phương tiện" })}
+              </div>
+              <Segmented
+                value={modeFilter}
+                onChange={onModeChange}
+                options={[
+                  { value: "ALL", label: t("dashboard.modeAll", { fallback: "Cả hai" }) },
+                  { value: "BUS", label: t("dashboard.modeBus", { fallback: "Xe buýt" }) },
+                  { value: "METRO", label: t("dashboard.modeMetro", { fallback: "Metro" }) },
+                ]}
+              />
+            </>
+          ) : null}
           <div className="text-xs font-semibold text-text">
             {t("dashboard.filterTitle", { fallback: "Bộ lọc thời gian cho biểu đồ" })}
           </div>

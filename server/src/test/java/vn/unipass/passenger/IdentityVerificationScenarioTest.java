@@ -120,8 +120,11 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
                     "Nguyen Van A",
                     java.time.LocalDate.of(1990, 1, 1),
                     "0901234567",
+                    "UBND phường A",
                     null,
-                    null, pngFile(), pngFile());
+                    null,
+                    pngFile(),
+                    pngFile());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
@@ -157,8 +160,11 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
                 "Nguyen Van B",
                 java.time.LocalDate.of(1988, 2, 2),
                 "0912345678",
+                "UBND phường B",
                 null,
-                null, pngFile(), pngFile());
+                null,
+                pngFile(),
+                pngFile());
         assertThat(created.getApprovalStatus()).isEqualTo("PENDING");
     }
 

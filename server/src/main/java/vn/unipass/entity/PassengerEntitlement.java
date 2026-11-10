@@ -48,6 +48,10 @@ public class PassengerEntitlement extends BaseEntity {
     @Column(name = "IssuerReference", length = 60)
     String issuerReference;
 
+    /** Hạn in trên giấy tờ minh chứng (thẻ SV, giấy xác nhận…). Khác ValidTo (hạn ưu đãi hệ thống). */
+    @Column(name = "DocumentExpiry", length = 80)
+    String documentExpiry;
+
     @Column(name = "ReviewedBy")
     UUID reviewedBy;
 

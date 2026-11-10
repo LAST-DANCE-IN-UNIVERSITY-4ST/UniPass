@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Alert, Button, Form, Input, Progress, Tag, Typography, Upload } from "antd"
+import { Alert, Button, Form, Input, Progress, Spin, Tag, Typography, Upload } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
 import { DeleteOutlined, InboxOutlined, IdcardOutlined, ReloadOutlined } from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
@@ -342,7 +342,9 @@ export function IdentityVerifySection({ onStatusChange }: Props) {
 
   const pending = status?.reviewStatus === "PENDING"
   const rejected = status?.reviewStatus === "REJECTED"
+  const formLocked = loading || pending || saving || ocrLoading
   const uploadLocked = pending || ocrLoading || saving
+  const ocrTip = t("identity.ocrRunning", { fallback: "Đang đọc thông tin trên CCCD…" })
 
   return (
     <div className="space-y-4">
@@ -386,86 +388,88 @@ export function IdentityVerifySection({ onStatusChange }: Props) {
         />
       ) : null}
 
-      <Form
-        form={form}
-        layout="vertical"
-        onFinish={(v) => void onFinish(v)}
-        disabled={loading || pending || saving}
-        className="max-w-xl"
-      >
-        <CccdPhotoField
-          label={t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
-          hint={t("identity.photoFrontHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt trước." })}
-          fileList={frontList}
-          disabled={uploadLocked}
-          replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
-          removeLabel={t("common.delete", { fallback: "Xóa" })}
-          onChange={(next) => {
-            ocrKeyRef.current = ""
-            setFrontList(next)
-          }}
-        />
-        <CccdPhotoField
-          label={t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
-          hint={t("identity.photoBackHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt sau." })}
-          fileList={backList}
-          disabled={uploadLocked}
-          replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
-          removeLabel={t("common.delete", { fallback: "Xóa" })}
-          onChange={(next) => {
-            ocrKeyRef.current = ""
-            setBackList(next)
-          }}
-        />
-
-        {ocrLoading || ocrProgress > 0 ? (
-          <div className="space-y-1 pb-2">
-            <Typography.Text type="secondary" className="text-sm">
-              {t("identity.ocrRunning", { fallback: "Đang đọc thông tin trên CCCD…" })}
-            </Typography.Text>
-            <Progress percent={ocrProgress} status={ocrLoading ? "active" : "success"} size="small" />
+      <Spin
+        spinning={ocrLoading}
+        tip={
+          <div className="flex w-56 flex-col gap-2 text-left">
+            <span>{ocrTip}</span>
+            <Progress percent={ocrProgress} status="active" size="small" />
           </div>
-        ) : null}
-
-        <Form.Item
-          name="idNumber"
-          label={t("identity.idNumber", { fallback: "Số CCCD" })}
-          rules={[{ required: true, message: t("identity.idNumberRequired", { fallback: "Nhập số CCCD" }) }]}
+        }
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(v) => void onFinish(v)}
+          disabled={formLocked}
+          aria-busy={ocrLoading}
+          className="max-w-xl"
         >
-          <Input maxLength={12} placeholder="012345678901" disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="fullName" label={t("identity.fullName", { fallback: "Họ và tên" })}>
-          <Input maxLength={150} disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="dateOfBirth" label={t("identity.dateOfBirth", { fallback: "Ngày sinh" })}>
-          <Input placeholder="dd/MM/yyyy" disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="sex" label={t("identity.sex", { fallback: "Giới tính" })}>
-          <Input disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="nationality" label={t("identity.nationality", { fallback: "Quốc tịch" })}>
-          <Input disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="placeOfOrigin" label={t("identity.placeOfOrigin", { fallback: "Quê quán" })}>
-          <Input disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="placeOfResidence" label={t("identity.placeOfResidence", { fallback: "Thường trú" })}>
-          <Input.TextArea rows={2} disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="issueDate" label={t("identity.issueDate", { fallback: "Ngày cấp" })}>
-          <Input disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="expiryDate" label={t("identity.expiryDate", { fallback: "Có giá trị đến" })}>
-          <Input disabled={ocrLoading} />
-        </Form.Item>
-        <Form.Item name="features" label={t("identity.features", { fallback: "Đặc điểm nhận dạng" })}>
-          <Input.TextArea rows={2} disabled={ocrLoading} />
-        </Form.Item>
+          <CccdPhotoField
+            label={t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
+            hint={t("identity.photoFrontHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt trước." })}
+            fileList={frontList}
+            disabled={uploadLocked}
+            replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
+            removeLabel={t("common.delete", { fallback: "Xóa" })}
+            onChange={(next) => {
+              ocrKeyRef.current = ""
+              setFrontList(next)
+            }}
+          />
+          <CccdPhotoField
+            label={t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
+            hint={t("identity.photoBackHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt sau." })}
+            fileList={backList}
+            disabled={uploadLocked}
+            replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
+            removeLabel={t("common.delete", { fallback: "Xóa" })}
+            onChange={(next) => {
+              ocrKeyRef.current = ""
+              setBackList(next)
+            }}
+          />
 
-        <Button type="primary" htmlType="submit" loading={saving} disabled={pending || ocrLoading}>
-          {t("identity.submit", { fallback: "Gửi xác thực" })}
-        </Button>
-      </Form>
+          <Form.Item
+            name="idNumber"
+            label={t("identity.idNumber", { fallback: "Số CCCD" })}
+            rules={[{ required: true, message: t("identity.idNumberRequired", { fallback: "Nhập số CCCD" }) }]}
+          >
+            <Input maxLength={12} placeholder="012345678901" />
+          </Form.Item>
+          <Form.Item name="fullName" label={t("identity.fullName", { fallback: "Họ và tên" })}>
+            <Input maxLength={150} />
+          </Form.Item>
+          <Form.Item name="dateOfBirth" label={t("identity.dateOfBirth", { fallback: "Ngày sinh" })}>
+            <Input placeholder="dd/MM/yyyy" />
+          </Form.Item>
+          <Form.Item name="sex" label={t("identity.sex", { fallback: "Giới tính" })}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="nationality" label={t("identity.nationality", { fallback: "Quốc tịch" })}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="placeOfOrigin" label={t("identity.placeOfOrigin", { fallback: "Quê quán" })}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="placeOfResidence" label={t("identity.placeOfResidence", { fallback: "Thường trú" })}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item name="issueDate" label={t("identity.issueDate", { fallback: "Ngày cấp" })}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="expiryDate" label={t("identity.expiryDate", { fallback: "Có giá trị đến" })}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="features" label={t("identity.features", { fallback: "Đặc điểm nhận dạng" })}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+
+          <Button type="primary" htmlType="submit" loading={saving} disabled={pending || ocrLoading}>
+            {t("identity.submit", { fallback: "Gửi xác thực" })}
+          </Button>
+        </Form>
+      </Spin>
 
       {message ? <Alert type={message.type} showIcon message={message.text} /> : null}
     </div>

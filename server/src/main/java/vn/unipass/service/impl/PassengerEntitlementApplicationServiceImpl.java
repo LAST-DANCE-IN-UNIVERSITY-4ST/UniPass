@@ -39,8 +39,8 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.EvidenceValidator;
 
 /**
- * Submits app entitlement applications with CCCD front and back images.
- * Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q1, Q5, Q6, Q10.
+ * Submits app entitlement applications with type-specific proof images.
+ * Source: docs/database/03 §4.1, §4.5, §4.6; LOCAL-ENT-01.
  */
 @Slf4j
 @Service
@@ -50,8 +50,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
     private static final int MAX_AGE_YEARS = 120;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
-    private static final String DOCUMENT_TYPE_CCCD_FRONT = "CCCD_FRONT";
-    private static final String DOCUMENT_TYPE_CCCD_BACK = "CCCD_BACK";
+
 
     EntitlementTypeRepository entitlementTypeRepository;
     PassengerRepository passengerRepository;
@@ -97,8 +96,9 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             String phoneNumber,
             String issuerName,
             String issuerReference,
-            MultipartFile photoFront,
-            MultipartFile photoBack) {
+            String documentExpiry,
+            MultipartFile photoEvidence,
+            MultipartFile photoExtra) {
         log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {}", userAccountId, entitlementCode);
         Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -106,6 +106,10 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         EntitlementType type = entitlementTypeRepository.findByEntitlementCode(entitlementCode)
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
         if (!Boolean.TRUE.equals(type.getRequiresEvidence()) || Boolean.TRUE.equals(type.getAutoDerivedFromDob())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
+        }
+        String documentType = GeminiEntitlementOcrServiceImpl.DOCUMENT_TYPES.get(type.getEntitlementCode());
+        if (documentType == null) {
             throw new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
         }
         // One PENDING locks further submits (any entitlement type) until staff decides.
@@ -119,10 +123,15 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 passenger.getPassengerId(), type.getEntitlementTypeId(), today)) {
             throw new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
-        // Prefer profile DOB; request DOB only fills when profile is empty.
         validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
-        validateImage(photoFront);
-        validateImage(photoBack);
+        validateImage(photoEvidence);
+        boolean allowExtra = "FREE_POOR".equals(type.getEntitlementCode());
+        if (photoExtra != null && !photoExtra.isEmpty()) {
+            if (!allowExtra) {
+                throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
+            }
+            validateImage(photoExtra);
+        }
 
         applyPassengerContact(passenger, fullName, dateOfBirth, phoneNumber, userAccountId);
         passengerRepository.save(passenger);
@@ -135,6 +144,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 .sourceChannel("APP")
                 .issuerName(blankToNull(issuerName))
                 .issuerReference(blankToNull(issuerReference))
+                .documentExpiry(clip(blankToNull(documentExpiry), 80))
                 .createdBy(userAccountId)
                 .updatedBy(userAccountId)
                 .build();
@@ -142,22 +152,24 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
         String prefix = "entitlements/" + entitlement.getPassengerEntitlementId() + "/";
         OffsetDateTime uploadedAt = OffsetDateTime.now(clock);
-        EvidenceFileStore.StoredFile frontStored = evidenceFileStore.validateAndStore(photoFront, 0, prefix);
-        EvidenceFileStore.StoredFile backStored = evidenceFileStore.validateAndStore(photoBack, 1, prefix);
+        EvidenceFileStore.StoredFile primaryStored = evidenceFileStore.validateAndStore(photoEvidence, 0, prefix);
         entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
                 .passengerEntitlementId(entitlement.getPassengerEntitlementId())
-                .documentType(DOCUMENT_TYPE_CCCD_FRONT)
-                .storageKey(frontStored.storageKey())
-                .sha256(frontStored.sha256())
+                .documentType(documentType)
+                .storageKey(primaryStored.storageKey())
+                .sha256(primaryStored.sha256())
                 .uploadedAt(uploadedAt)
                 .build());
-        entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
-                .passengerEntitlementId(entitlement.getPassengerEntitlementId())
-                .documentType(DOCUMENT_TYPE_CCCD_BACK)
-                .storageKey(backStored.storageKey())
-                .sha256(backStored.sha256())
-                .uploadedAt(uploadedAt)
-                .build());
+        if (photoExtra != null && !photoExtra.isEmpty()) {
+            EvidenceFileStore.StoredFile extraStored = evidenceFileStore.validateAndStore(photoExtra, 1, prefix);
+            entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
+                    .passengerEntitlementId(entitlement.getPassengerEntitlementId())
+                    .documentType(documentType + "_EXTRA")
+                    .storageKey(extraStored.storageKey())
+                    .sha256(extraStored.sha256())
+                    .uploadedAt(uploadedAt)
+                    .build());
+        }
 
         systemLogService.log("PassengerEntitlementApplicationService", "submitApplication", "INFO",
                 "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);
@@ -214,9 +226,17 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         if (!dateOfBirth.isBefore(today) || dateOfBirth.isBefore(today.minusYears(MAX_AGE_YEARS))) {
             throw new AppException(ErrorCode.DATE_OF_BIRTH_INVALID);
         }
-        if ("PRIORITY_STUDENT".equals(entitlementCode) && (issuerName == null || issuerName.isBlank())) {
+        if (requiresIssuerName(entitlementCode) && (issuerName == null || issuerName.isBlank())) {
             throw new AppException(ErrorCode.ENTITLEMENT_ISSUER_REQUIRED);
         }
+    }
+
+    private static boolean requiresIssuerName(String entitlementCode) {
+        return "PRIORITY_STUDENT".equals(entitlementCode)
+                || "FREE_POOR".equals(entitlementCode)
+                || "FREE_DISABLED".equals(entitlementCode)
+                || "FREE_MERIT".equals(entitlementCode)
+                || "PRIORITY_IZ_WORKER".equals(entitlementCode);
     }
 
     private void validateImage(MultipartFile evidenceFile) {
@@ -258,6 +278,13 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static String clip(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static String extensionOf(String storageKey) {

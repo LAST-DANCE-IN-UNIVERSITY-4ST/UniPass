@@ -1,17 +1,11 @@
 "use client"
 
 import React, { useMemo, useState } from "react"
-import Link from "next/link"
 import { Tabs, Tag } from "antd"
 import type { TabsProps } from "antd"
 import {
-  AppstoreOutlined,
-  CalculatorOutlined,
-  CheckCircleOutlined,
-  FileTextOutlined,
-  ArrowRightOutlined,
-  HomeOutlined,
   BarChartOutlined,
+  HomeOutlined,
   UnorderedListOutlined,
 } from "@ant-design/icons"
 import { useAuthStore } from "../../../stores/authStore"
@@ -64,112 +58,12 @@ function roleCopy(t: Translate, roles: readonly string[] = []) {
   }
 }
 
-function RoleShortcutsPanel({
-  t,
-  isOperator,
-  isApprover,
-}: {
-  t: Translate
-  isOperator: boolean
-  isApprover: boolean
-}) {
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {isOperator && (
-        <Link
-          href="/settlement"
-          className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-sm transition-all hover:border-primary hover:shadow-md"
-        >
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <CalculatorOutlined className="text-lg" />
-              </div>
-              <ArrowRightOutlined className="text-xs text-text-muted transition-colors group-hover:text-primary" />
-            </div>
-            <div className="text-sm font-bold text-text transition-colors group-hover:text-primary">
-              {t("dashboard.shortcutSettlement", { fallback: "Chốt kỳ bù trừ" })}
-            </div>
-            <div className="mt-1 text-xs leading-relaxed text-text-muted">
-              {t("dashboard.shortcutSettlementDesc", {
-                fallback: "Lập kỳ bù trừ tháng, phân bổ doanh thu DTi và theo dõi tiến trình 6 bước chốt sổ.",
-              })}
-            </div>
-          </div>
-          <div className="mt-3 pt-2 text-[11px] font-semibold text-primary">
-            {t("dashboard.shortcutSettlementCta", { fallback: "Truy cập màn hình kỳ bù trừ →" })}
-          </div>
-        </Link>
-      )}
-
-      <Link
-        href="/statements"
-        className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-sm transition-all hover:border-primary hover:shadow-md"
-      >
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <FileTextOutlined className="text-lg" />
-            </div>
-            <ArrowRightOutlined className="text-xs text-text-muted transition-colors group-hover:text-primary" />
-          </div>
-          <div className="text-sm font-bold text-text transition-colors group-hover:text-primary">
-            {t("dashboard.shortcutStatements", { fallback: "Sao kê đơn vị vận hành" })}
-          </div>
-          <div className="mt-1 text-xs leading-relaxed text-text-muted">
-            {t("dashboard.shortcutStatementsDesc", {
-              fallback: "Chi tiết sản lượng lượt lên, cự ly km theo tuyến và xác nhận hoặc gửi khiếu nại đối soát.",
-            })}
-          </div>
-        </div>
-        <div className="mt-3 pt-2 text-[11px] font-semibold text-primary">
-          {t("dashboard.shortcutStatementsCta", { fallback: "Truy cập bảng kê sao kê →" })}
-        </div>
-      </Link>
-
-      {isApprover && (
-        <Link
-          href="/approvals"
-          className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-sm transition-all hover:border-primary hover:shadow-md"
-        >
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
-                <CheckCircleOutlined className="text-lg" />
-              </div>
-              <ArrowRightOutlined className="text-xs text-text-muted transition-colors group-hover:text-primary" />
-            </div>
-            <div className="text-sm font-bold text-text transition-colors group-hover:text-primary">
-              {t("dashboard.shortcutApprovals", { fallback: "Duyệt bù trừ hai cấp" })}
-            </div>
-            <div className="mt-1 text-xs leading-relaxed text-text-muted">
-              {t("dashboard.shortcutApprovalsDesc", {
-                fallback: "Thẩm định tính toàn vẹn SHA-256 hash và phê duyệt hoặc từ chối kỳ đối soát.",
-              })}
-            </div>
-          </div>
-          <div className="mt-3 pt-2 text-[11px] font-semibold text-primary">
-            {t("dashboard.shortcutApprovalsCta", { fallback: "Truy cập hồ sơ thẩm định →" })}
-          </div>
-        </Link>
-      )}
-    </div>
-  )
-}
-
 export default function DashboardPage() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
   const roleBadge = roleCopy(t, user?.roles)
   const displayName = user?.fullName || user?.email || t("dashboard.roleStaff", { fallback: "Cán bộ hệ thống" })
   const [activeTab, setActiveTab] = useState("stats")
-
-  const isOperator = Boolean(user?.roles?.includes("CLEARING_OPERATOR"))
-  const isApprover = Boolean(
-    user?.roles?.includes("CLEARING_APPROVER") ||
-      user?.roles?.includes("REGULATOR_APPROVER") ||
-      user?.roles?.includes("FINANCE_APPROVER"),
-  )
 
   const tabItems: TabsProps["items"] = useMemo(
     () => [
@@ -201,27 +95,8 @@ export default function DashboardPage() {
           </div>
         ),
       },
-      {
-        key: "shortcuts",
-        label: (
-          <span className="inline-flex items-center gap-1.5">
-            <AppstoreOutlined />
-            {t("dashboard.tabShortcuts", { fallback: "Lối tắt" })}
-          </span>
-        ),
-        children: (
-          <div className="space-y-3 pt-2">
-            <p className="m-0 text-xs text-text-muted">
-              {t("dashboard.shortcutsHint", {
-                fallback: "Các lối tắt nghiệp vụ phù hợp với vai trò đăng nhập hiện tại.",
-              })}
-            </p>
-            <RoleShortcutsPanel t={t} isOperator={isOperator} isApprover={isApprover} />
-          </div>
-        ),
-      },
     ],
-    [t, isOperator, isApprover],
+    [t],
   )
 
   return (

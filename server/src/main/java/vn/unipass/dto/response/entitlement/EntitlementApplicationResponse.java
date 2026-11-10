@@ -47,6 +47,9 @@ public class EntitlementApplicationResponse {
 
     String issuerReference;
 
+    @Schema(description = "Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo.")
+    String documentExpiry;
+
     UUID reviewedBy;
 
     OffsetDateTime reviewedAt;

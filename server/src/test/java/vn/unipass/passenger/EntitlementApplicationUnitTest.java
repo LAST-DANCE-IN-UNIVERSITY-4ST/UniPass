@@ -99,7 +99,7 @@ class EntitlementApplicationUnitTest {
         UUID userId = UUID.randomUUID();
         when(passengerRepository.findByUserAccountId(userId)).thenReturn(Optional.of(passenger(userId, PassengerVerificationLevel.EMAIL_OTP, null)));
         assertThatThrownBy(() -> service.submitApplication(
-                        userId, "PRIORITY_STUDENT", "A", LocalDate.of(2000, 1, 1), "0901", "School", null, png(), png()))
+                        userId, "PRIORITY_STUDENT", "A", LocalDate.of(2000, 1, 1), "0901", "School", null, null, png(), null))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
@@ -119,7 +119,7 @@ class EntitlementApplicationUnitTest {
                 .build();
         when(entitlementTypeRepository.findByEntitlementCode("FREE_ELDERLY")).thenReturn(Optional.of(elderly));
         assertThatThrownBy(() -> service.submitApplication(
-                        userId, "FREE_ELDERLY", "A", LocalDate.of(1960, 1, 1), "0901", null, null, png(), png()))
+                        userId, "FREE_ELDERLY", "A", LocalDate.of(1960, 1, 1), "0901", null, null, null, png(), null))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
@@ -138,7 +138,7 @@ class EntitlementApplicationUnitTest {
         when(passengerEntitlementRepository.existsActiveApproved(any(), anyShort(), any())).thenReturn(false);
         MockMultipartFile pdf = new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1, 2, 3});
         assertThatThrownBy(() -> service.submitApplication(
-                        userId, "FREE_POOR", "A", LocalDate.of(1990, 1, 1), "0901", null, null, pdf, png()))
+                        userId, "FREE_POOR", "A", LocalDate.of(1990, 1, 1), "0901", "UBND phường A", null, null, pdf, png()))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
@@ -184,7 +184,8 @@ class EntitlementApplicationUnitTest {
         when(passengerEntitlementMapper.toApplicationResponse(any(), any(), any(), any(), any()))
                 .thenReturn(EntitlementApplicationResponse.builder().approvalStatus("PENDING").build());
 
-        service.submitApplication(userId, "FREE_POOR", "New Name", LocalDate.of(2000, 2, 2), "0901111222", null, null, png(), png());
+        service.submitApplication(
+                userId, "FREE_POOR", "New Name", LocalDate.of(2000, 2, 2), "0901111222", "UBND phường A", null, null, png(), png());
 
         assertThat(pax.getDateOfBirth()).isEqualTo(locked);
         assertThat(pax.getFullName()).isEqualTo("New Name");
@@ -202,7 +203,7 @@ class EntitlementApplicationUnitTest {
                 .thenReturn(false);
         when(passengerEntitlementRepository.existsActiveApproved(any(), anyShort(), any())).thenReturn(true);
         assertThatThrownBy(() -> service.submitApplication(
-                        userId, "PRIORITY_STUDENT", "A", LocalDate.of(2000, 1, 1), "0901", "School", null, png(), png()))
+                        userId, "PRIORITY_STUDENT", "A", LocalDate.of(2000, 1, 1), "0901", "School", null, null, png(), null))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
