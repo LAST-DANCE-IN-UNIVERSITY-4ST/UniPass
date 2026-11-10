@@ -6,12 +6,20 @@
 do $$
 begin
     if not exists (select 1 from pg_roles where rolname = 'unipass_app') then
-        create role unipass_app login nosuperuser nocreatedb nocreaterole;
+        begin
+            create role unipass_app login nosuperuser nocreatedb nocreaterole;
+        exception when duplicate_object or insufficient_privilege then
+            null;
+        end;
     end if;
+
+    begin
+        alter role unipass_app nosuperuser nocreatedb nocreaterole;
+    exception when insufficient_privilege then
+        null;
+    end;
 end
 $$;
-
-alter role unipass_app nosuperuser nocreatedb nocreaterole;
 
 grant usage on schema public to unipass_app;
 grant select, insert, update, delete on all tables in schema public to unipass_app;

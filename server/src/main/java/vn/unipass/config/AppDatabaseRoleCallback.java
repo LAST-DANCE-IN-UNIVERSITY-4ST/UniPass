@@ -37,14 +37,29 @@ public class AppDatabaseRoleCallback implements Callback {
                     DO $$
                     BEGIN
                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'unipass_app') THEN
-                        CREATE ROLE unipass_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                        BEGIN
+                          CREATE ROLE unipass_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                        EXCEPTION WHEN duplicate_object OR insufficient_privilege THEN
+                          NULL;
+                        END;
                       END IF;
                     END
                     $$
                     """);
-            statement.execute(
-                    "ALTER ROLE unipass_app NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD " + quoteLiteral(password));
+            try {
+                statement.execute(
+                        "ALTER ROLE unipass_app WITH PASSWORD " + quoteLiteral(password));
+            } catch (SQLException exception) {
+                // On cloud managed databases (Render, Supabase, Neon), altering role attributes
+                // or passwords might require superuser if not owner.
+                if (!"42501".equals(exception.getSQLState())) {
+                    throw exception;
+                }
+            }
         } catch (SQLException exception) {
+            if ("42501".equals(exception.getSQLState())) {
+                return;
+            }
             throw new IllegalStateException("Could not prepare the application database role", exception);
         }
     }
