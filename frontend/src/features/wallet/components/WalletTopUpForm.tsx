@@ -6,7 +6,9 @@ import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getWalletPinStatus, topUpWallet } from "../../../services/walletService"
+import type { WalletBalanceDto } from "../../../types/wallet"
 import { WalletPinSetupForm } from "./WalletPinSetupForm"
+import { TopUpReceipt } from "./TopUpReceipt"
 
 export interface WalletTopUpFormProps {
   transitAccountId: string
@@ -27,7 +29,8 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const [submitting, setSubmitting] = useState(false)
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
+  const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
   const [settingUpPin, setSettingUpPin] = useState(false)
@@ -72,8 +75,9 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
     setSubmitting(true)
     setPinError(null)
     try {
-      await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
-      setFeedback({ type: "success", text: t("wallet.topUpSuccess", { fallback: "Nạp tiền thành công" }) })
+      const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
+      setReceipt(posted)
+      setFeedback(null)
       attemptRef.current = null
       setPendingAmount(null)
       pinForm.resetFields()
@@ -129,7 +133,7 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
     <FormPanel>
       <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
-        {feedback ? <Alert type={feedback.type} showIcon title={feedback.text} className="mb-3" /> : null}
+        {feedback ? <Alert type="error" showIcon title={feedback.text} className="mb-3" /> : null}
         <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
           <Form.Item<FormValues>
             name="amountVnd"
@@ -210,6 +214,7 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
           </Button>
         </Form>
       </Modal>
+      {receipt ? <TopUpReceipt posted={receipt} onClose={() => setReceipt(null)} /> : null}
     </FormPanel>
   )
 }

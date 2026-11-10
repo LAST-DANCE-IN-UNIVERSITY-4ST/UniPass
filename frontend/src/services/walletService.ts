@@ -1,6 +1,6 @@
 import { apiRequest } from "../lib/api/apiClient"
 import type { PageResponse } from "../types/page"
-import type { LedgerEntryDto, WalletBalanceDto, WalletPinStatusDto } from "../types/wallet"
+import type { LedgerEntryDto, LedgerEntryType, WalletBalanceDto, WalletPinStatusDto } from "../types/wallet"
 
 /** Balance of one transit account the caller owns. Source: WalletController GET /wallets/{id}/balance. */
 export function getWalletBalance(transitAccountId: string): Promise<WalletBalanceDto> {
@@ -48,6 +48,8 @@ export interface LedgerQuery {
   from?: string
   /** ISO-8601 instant, inclusive. */
   to?: string
+  /** Omit to fold each hold and its release into one card. */
+  entryType?: LedgerEntryType
 }
 
 /** The caller's own statement, newest first, paged. Source: WalletController GET /wallets/{id}/ledger (UNI-72 Q7). */
@@ -57,5 +59,6 @@ export function getWalletLedger(transitAccountId: string, query: LedgerQuery = {
   params.set("size", String(query.size ?? 20))
   if (query.from) params.set("from", query.from)
   if (query.to) params.set("to", query.to)
+  if (query.entryType) params.set("entryType", query.entryType)
   return apiRequest<PageResponse<LedgerEntryDto>>(`/wallets/${transitAccountId}/ledger?${params.toString()}`)
 }

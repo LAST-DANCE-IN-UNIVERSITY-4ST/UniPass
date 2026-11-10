@@ -1,9 +1,20 @@
 export type WalletBalanceDto = {
   transitAccountId: string
+  /** Ledger balance. A bus hold is already deducted from this number. */
   balanceVnd: number
+  /** Sum of holds on rides the passenger has not tapped out of. Already excluded from balanceVnd. */
+  openHoldVnd: number | null
+  /** Amount the top-up posted. Empty when the call only reads the balance. */
+  postedAmountVnd: number | null
   overdraftLimitVnd: number
   updatedAt: string
   ledgerEntryId: number | null
+  /** Name printed on the top-up receipt. Empty when the call only reads the balance. */
+  payerName?: string | null
+  /** Address the receipt mail used. Empty when no mail was attempted. */
+  receiptEmail?: string | null
+  /** True when the mail server accepted the receipt. Empty on a balance read or a repeated top-up. */
+  receiptEmailed?: boolean | null
 }
 
 /** `LedgerEntryType` in `LedgerEntry.java`; the statement line's own source table never reaches the client. */
@@ -20,6 +31,12 @@ export type LedgerEntryType =
 
 export type LedgerDirection = "CR" | "DR"
 
+/** LINE is one ledger row. TRIP is the hold and the release of one ride. */
+export type LedgerCardKind = "LINE" | "TRIP"
+
+/** Which sentence the screen shows. The text lives in the dictionaries, not in a fare formula. */
+export type LedgerSummaryCode = "HOLD_OPEN" | "HOLD_KEPT" | "RELEASE" | "CHARGE" | "TICKET" | "TRIP"
+
 /** `LedgerEntryResponse.java` (UNI-72 Q7). */
 export type LedgerEntryDto = {
   ledgerEntryId: number
@@ -29,6 +46,14 @@ export type LedgerEntryDto = {
   direction: LedgerDirection
   amountVnd: number
   balanceAfterVnd: number
+  cardKind: LedgerCardKind | null
+  summaryCode: LedgerSummaryCode | null
+  routeName: string | null
+  boardingStopName: string | null
+  alightingStopName: string | null
+  heldVnd: number | null
+  releasedVnd: number | null
+  paidVnd: number | null
 }
 
 /** `TransitAccountResponse.java` (UNI-38). */

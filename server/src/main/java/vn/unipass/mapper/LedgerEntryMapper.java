@@ -16,5 +16,13 @@ public interface LedgerEntryMapper {
     @Mapping(target = "direction", source = "direction")
     @Mapping(target = "amountVnd", source = "amountVnd")
     @Mapping(target = "balanceAfterVnd", source = "balanceAfterVnd")
+    @Mapping(target = "cardKind", ignore = true)
+    @Mapping(target = "summaryCode", ignore = true)
+    @Mapping(target = "routeName", ignore = true)
+    @Mapping(target = "boardingStopName", ignore = true)
+    @Mapping(target = "alightingStopName", ignore = true)
+    @Mapping(target = "heldVnd", ignore = true)
+    @Mapping(target = "releasedVnd", ignore = true)
+    @Mapping(target = "paidVnd", ignore = true)
     LedgerEntryResponse toResponse(LedgerEntryRecord record);
 }
