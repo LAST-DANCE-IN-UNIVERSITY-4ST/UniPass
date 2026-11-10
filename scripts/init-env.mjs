@@ -53,6 +53,16 @@ const KEYS = [
   // Physical card requests (UNI-32 Q1): local folder for the three uploaded photos, and the pepper for the CCCD hash.
   ["PHYSICAL_CARD_UPLOAD_DIR", "./uploads/physical-card", "Local folder the three uploaded card photos are written to"],
   ["PHYSICAL_CARD_ID_NUMBER_PEPPER", 32, "Secret that keys the HMAC of CCCD numbers on physical card requests"],
+  // VNPay Sandbox (UNI-79 Q10, Q23). Placeholders keep the server bootable; register a sandbox merchant at VNPay and replace
+  // VNPAY_TMN_CODE and VNPAY_HASH_SECRET by hand, then set VNPAY_ENABLED=true. The script never prints a value.
+  ["VNPAY_ENABLED", "false", "true turns on top-up through the VNPay Sandbox; false refuses top-up requests"],
+  ["VNPAY_TMN_CODE", "REPLACE_WITH_VNPAY_TMN_CODE", "vnp_TmnCode issued by VNPay for the sandbox merchant. Placeholder: replace with the real code"],
+  ["VNPAY_HASH_SECRET", "REPLACE_WITH_VNPAY_HASH_SECRET", "vnp_HashSecret issued by VNPay (HMAC-SHA512 key). Placeholder: replace with the real secret"],
+  ["VNPAY_PAY_URL", "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html", "VNPay Sandbox payment page"],
+  ["VNPAY_API_URL", "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction", "VNPay Sandbox QueryDr and refund API"],
+  ["VNPAY_RETURN_URL", "http://localhost:3000/wallet/topup-result", "Frontend page the browser returns to after paying"],
+  ["VNPAY_EXPIRE_MINUTES", "15", "Minutes a top-up request stays open (UNI-79 Q12)"],
+  ["PAYMENT_DIRECT_TOPUP_ENABLED", "false", "true keeps the old top-up that credits the wallet without a gateway (dev and automated runs only, UNI-79 Q22)"],
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
   ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
   ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],

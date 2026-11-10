@@ -8,6 +8,7 @@ import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { listMyRides } from "../../../services/rideService"
 import type { RideHistory } from "../../../types/ride"
+import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
 
 const PAGE_SIZE = 10
 
@@ -276,6 +277,32 @@ function RideDetailModal({
   )
 }
 
+// The stops of one ride that can be drawn: the boarding and the alighting stop, only when their coordinates are known.
+function rideMapStops(ride: RideHistory, t: Translate): RouteMapStop[] {
+  const stops: RouteMapStop[] = []
+  if (ride.originLatitude != null && ride.originLongitude != null) {
+    stops.push({
+      id: "board",
+      code: ride.originStopCode ?? "",
+      name: ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" }),
+      latitude: ride.originLatitude,
+      longitude: ride.originLongitude,
+      kind: "board",
+    })
+  }
+  if (ride.destinationLatitude != null && ride.destinationLongitude != null) {
+    stops.push({
+      id: "alight",
+      code: ride.destinationStopCode ?? "",
+      name: ride.destinationStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" }),
+      latitude: ride.destinationLatitude,
+      longitude: ride.destinationLongitude,
+      kind: "alight",
+    })
+  }
+  return stops
+}
+
 function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Translate }) {
   const boardedClock = formatClock(ride.boardedAt, tag)
   const boardedDay = formatDay(ride.boardedAt, tag)
@@ -283,6 +310,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
   const alightedDay = ride.alightedAt ? formatDay(ride.alightedAt, tag) : null
   const fare = fareLabel(ride, tag)
   const onBoard = durationLabel(ride.boardedAt, ride.alightedAt, t)
+  const mapStops = rideMapStops(ride, t)
 
   return (
     <article className={`overflow-hidden rounded-lg border border-border border-l-4 bg-surface p-4 ${MODE_ACCENT[ride.mode]}`}>
@@ -358,6 +386,17 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
           value={t(`ride.coverageType.${ride.coverageType}`, { fallback: ride.coverageType })}
         />
       </dl>
+
+      {mapStops.length > 0 ? (
+        <div className="mt-3">
+          <RouteMap
+            stops={mapStops}
+            mode={ride.mode === "METRO" ? "metro" : "bus"}
+            drawLine={false}
+            ariaLabel={t("ride.mapAria", { fallback: "Bản đồ điểm lên và điểm xuống của chuyến đi" })}
+          />
+        </div>
+      ) : null}
     </article>
   )
 }

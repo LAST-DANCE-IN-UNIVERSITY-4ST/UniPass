@@ -1,5 +1,9 @@
 package vn.unipass.database;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -10,6 +14,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.entity.*;
@@ -21,6 +26,9 @@ import vn.unipass.service.SystemLogService;
  * Locked distances kept: bus 6 km at BUS_S02; metro G01→G02 = 700 m, G01→G12 = 12_500 m.
  * Every seeded stop gets one ACTIVE AFC device (gate / bus validator).
  * Runs when unipass.seed.network-demo.enabled=true (SEED_NETWORK_DEMO). Source: UNI-59 / UNI-100 gate.
+ * UNI-79 (Q18, Q24 to Q26): after the demo lines exist, {@code applyRealNetwork} gives Metro 2A, Metro 3.1 and BRT 01 their
+ * real station names, codes and OpenStreetMap coordinates from {@code seed/hanoi-real-network.json}, on a fresh or an
+ * already seeded database. Locked distances stay: metro 2A G01→G02 = 700 m, G01→G12 = 12,500 m.
  */
 @Component
 @Order(40)
@@ -67,6 +75,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
         }
         // Idempotent: reach 5 bus + 5 metro demo lines (6–9 stops each) without touching locked BUS_01 / METRO_2A figures.
         ensureExtraDemoLines(system);
+        applyRealNetwork(system);
         ensureDeviceOnEveryStop(system);
     }
 
@@ -309,6 +318,85 @@ public class NetworkDemoSeeder implements ApplicationRunner {
 
         log.info("[NetworkDemoSeeder.run] Seeded 5 routes and stops; devices filled by ensureDeviceOnEveryStop");
         systemLogService.log("NetworkDemoSeeder", "run", "INFO", "Expanded network demo seeded for /gate");
+    }
+
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    // Reads the real-network file and applies each line; safe to run again (UNI-79 Q18).
+    private void applyRealNetwork(UUID system) {
+        JsonNode root;
+        try (InputStream in = new ClassPathResource("seed/hanoi-real-network.json").getInputStream()) {
+            root = JSON.readTree(in);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Cannot read seed/hanoi-real-network.json", ex);
+        }
+        for (JsonNode line : root.path("lines")) {
+            applyRealLine(line, system);
+        }
+    }
+
+    // One line: station names, codes and coordinates are updated in place (same StopId), missing stations are created, and
+    // the stop order of each direction is rebuilt when it differs. Cumulative distances come from the file (UNI-79 Q26).
+    private void applyRealLine(JsonNode line, UUID system) {
+        String routeCode = line.path("routeCode").asText();
+        Route route = routeRepository.findByRouteCode(routeCode).orElse(null);
+        if (route == null) {
+            log.info("[NetworkDemoSeeder.applyRealLine] Route {} is not seeded, skipped", routeCode);
+            return;
+        }
+        route.setRouteName(line.path("routeName").asText());
+        routeRepository.save(route);
+
+        String kind = line.path("kind").asText();
+        List<Stop> stops = new java.util.ArrayList<>();
+        List<Integer> cumulative = new java.util.ArrayList<>();
+        for (JsonNode node : line.path("stops")) {
+            String code = node.path("code").asText();
+            Stop stop = stopRepository.findByStopCode(code).orElse(null);
+            if (stop == null && node.hasNonNull("legacyCode")) {
+                stop = stopRepository.findByStopCode(node.path("legacyCode").asText()).orElse(null);
+            }
+            if (stop == null) {
+                stop = saveStop(code, node.path("name").asText(), kind, "OUTSIDE", node.path("latitude").asDouble(),
+                        node.path("longitude").asDouble(), system);
+            }
+            stop.setStopCode(code);
+            stop.setStopName(node.path("name").asText());
+            stop.setLatitude(BigDecimal.valueOf(node.path("latitude").asDouble()));
+            stop.setLongitude(BigDecimal.valueOf(node.path("longitude").asDouble()));
+            stops.add(stopRepository.save(stop));
+            cumulative.add(node.path("cumulativeM").asInt());
+        }
+        int total = cumulative.get(cumulative.size() - 1);
+
+        for (RouteVariant variant : routeVariantRepository.findByRouteId(route.getRouteId())) {
+            boolean back = "IN".equals(variant.getDirectionCode());
+            List<RouteVariantStop> existing = routeVariantStopRepository
+                    .findByRouteVariantIdOrderBySeqNoAsc(variant.getRouteVariantId());
+            boolean same = existing.size() == stops.size();
+            for (int i = 0; same && i < stops.size(); i++) {
+                int at = back ? stops.size() - 1 - i : i;
+                same = existing.get(i).getStopId().equals(stops.get(at).getStopId())
+                        && existing.get(i).getCumulativeDistanceM() == (back ? total - cumulative.get(at) : cumulative.get(at));
+            }
+            variant.setVariantName(route.getRouteName() + (back ? " chiều về" : " chiều đi"));
+            variant.setTotalDistanceM(total);
+            routeVariantRepository.save(variant);
+            if (same) {
+                continue;
+            }
+            routeVariantStopRepository.deleteAll(existing);
+            routeVariantStopRepository.flush();
+            for (int i = 0; i < stops.size(); i++) {
+                int at = back ? stops.size() - 1 - i : i;
+                link(variant.getRouteVariantId(), (short) (i + 1), stops.get(at).getStopId(),
+                        back ? total - cumulative.get(at) : cumulative.get(at), i == stops.size() - 1, system);
+            }
+        }
+        log.info("[NetworkDemoSeeder.applyRealLine] Applied {} real stations to {}", stops.size(), routeCode);
+        systemLogService.log("NetworkDemoSeeder", "applyRealLine", "INFO",
+                "Applied " + stops.size() + " real stations to " + routeCode);
     }
 
     /**

@@ -5,14 +5,11 @@ import { Alert, Button, Form, Input, InputNumber, Modal, Skeleton } from "antd"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
-import { getWalletPinStatus, topUpWallet } from "../../../services/walletService"
-import type { WalletBalanceDto } from "../../../types/wallet"
+import { createTopUpRequest, getWalletPinStatus } from "../../../services/walletService"
 import { WalletPinSetupForm } from "./WalletPinSetupForm"
-import { TopUpReceipt } from "./TopUpReceipt"
 
 export interface WalletTopUpFormProps {
   transitAccountId: string
-  onTopUp: () => void
 }
 
 type FormValues = { amountVnd: number }
@@ -22,15 +19,16 @@ const MAX_AMOUNT_VND = 20_000_000
 const AMOUNT_STEP_VND = 1_000
 
 /**
- * Amount in, confirm with the wallet PIN, done — MoMo-style (UNI-75 Q8, Q9). Feedback is an inline Alert, not antd's
- * static `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
+ * Amount in, confirm with the wallet PIN, then the browser goes to the payment gateway (UNI-79 Q11). The wallet is credited
+ * only after the gateway confirms; the result page shows the outcome. Feedback is an inline Alert, not antd's static
+ * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
-export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormProps) {
+export function WalletTopUpForm({ transitAccountId }: WalletTopUpFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
-  const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
+  const [redirecting, setRedirecting] = useState(false)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
   const [settingUpPin, setSettingUpPin] = useState(false)
@@ -75,14 +73,13 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
     setSubmitting(true)
     setPinError(null)
     try {
-      const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
-      setReceipt(posted)
-      setFeedback(null)
+      const request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
+      if (!request.paymentUrl) {
+        throw new Error("Missing payment address")
+      }
       attemptRef.current = null
-      setPendingAmount(null)
-      pinForm.resetFields()
-      form.resetFields()
-      onTopUp()
+      setRedirecting(true)
+      window.location.assign(request.paymentUrl)
     } catch (err) {
       setPinError(err instanceof ApiError && err.message ? err.message : t("wallet.topUpError", { fallback: "Nạp tiền thất bại, vui lòng thử lại" }))
     } finally {
@@ -133,6 +130,22 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
     <FormPanel>
       <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
+        <Alert
+          type="info"
+          showIcon
+          title={t("wallet.sandboxNotice", {
+            fallback: "SANDBOX: giao dịch thử nghiệm qua cổng VNPay, tiền giả lập, không phải tiền thật.",
+          })}
+          className="mb-3"
+        />
+        {redirecting ? (
+          <Alert
+            type="success"
+            showIcon
+            title={t("wallet.redirecting", { fallback: "Đang chuyển sang cổng thanh toán..." })}
+            className="mb-3"
+          />
+        ) : null}
         {feedback ? <Alert type="error" showIcon title={feedback.text} className="mb-3" /> : null}
         <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
           <Form.Item<FormValues>
@@ -214,7 +227,6 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
           </Button>
         </Form>
       </Modal>
-      {receipt ? <TopUpReceipt posted={receipt} onClose={() => setReceipt(null)} /> : null}
     </FormPanel>
   )
 }

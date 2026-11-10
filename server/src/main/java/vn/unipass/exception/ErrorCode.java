@@ -76,6 +76,11 @@ public enum ErrorCode {
     TICKET_ALLOCATION_LOCKED(HttpStatus.CONFLICT, "Vé đã vào vòng phân bổ doanh thu, không thể hủy"),
     WALLET_PIN_NOT_SET(HttpStatus.CONFLICT, "Chưa thiết lập mã PIN cho ví, vui lòng thiết lập trước khi nạp tiền"),
     WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
+    // --- NẠP VÍ QUA CỔNG THANH TOÁN (UNI-79) ---
+    PAYMENT_GATEWAY_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "Cổng thanh toán đang tắt hoặc chưa được cấu hình"),
+    DIRECT_TOPUP_DISABLED(HttpStatus.FORBIDDEN, "Nạp ví trực tiếp không còn bật, hãy nạp qua cổng thanh toán"),
+    TOPUP_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu nạp tiền"),
+    PAYMENT_SIGNATURE_INVALID(HttpStatus.BAD_REQUEST, "Chữ ký của cổng thanh toán không hợp lệ"),
     WALLET_PIN_LOCKED(HttpStatus.CONFLICT, "Mã PIN đã bị khóa tạm thời do nhập sai nhiều lần, vui lòng thử lại sau"),
     CURRENT_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN hiện tại không đúng"),
     PIN_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "Mã PIN phải gồm đúng 6 chữ số"),

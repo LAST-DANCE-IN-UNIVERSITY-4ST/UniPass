@@ -23,7 +23,7 @@ Use this during `.vibe/<jira-key>/` steps 1 to 5. It does not approve a gate and
 - Layered: Controller -> Service / ServiceImpl -> Repository -> Entity. DTOs in `dto.request` / `dto.response`, mapped by MapStruct in `mapper/` (mandatory; no hand-written `toResponse` or entity-copying `.builder()` in a service). See `unipass-spring-boot` for multi-source mapping.
 - Controllers return `ApiResponse<T>` with a standard HTTP `code` and a `ResponseMessage` enum message. `GlobalExceptionHandler` turns `AppException(ErrorCode)` into the same envelope.
 - Every service method logs with `@Slf4j` and records audit events to `tblSystemLog`.
-- Configuration comes from `.env`. No hardcoded values or fallbacks.
+- Configuration comes from `.env`. No hardcoded values or fallbacks. A new variable is added in the same change to `.env.example` and to the `KEYS` list in `scripts/init-env.mjs`. Do not edit `.env`.
 - Docs are generated only after code and tests pass in Step 4 Verify.
 
 ## Ask before a clearing formula

@@ -617,10 +617,13 @@
     "diagramVariant": "Variant {{code}} — cumulative distance from origin (m).",
     "diagramSeq": "Seq {{n}}",
     "diagramTerminal": "Terminal",
-    "diagramMap": "Schematic map (demo)",
-    "diagramMapAria": "Schematic map of stops on the route",
+    "diagramMap": "Map of the stops",
+    "diagramMapAria": "Map of the stops on the route",
     "diagramModeBus": "Bus",
-    "diagramModeMetro": "Metro"
+    "diagramModeMetro": "Metro",
+    "mapBoard": "Boarding stop",
+    "mapAlight": "Alighting stop",
+    "mapNoCoordinates": "No coordinates to draw the map yet."
   },
   "card": {
     "title": "Virtual card and QR",
@@ -854,7 +857,21 @@
       "setupHint": "A 6-digit PIN confirms every wallet top-up, like other e-wallets.",
       "setupNow": "Set up a PIN now",
       "setupTitle": "Set up wallet PIN"
-    }
+    },
+    "sandboxNotice": "SANDBOX: test payment through the VNPay gateway, simulated money, not real money.",
+    "redirecting": "Redirecting to the payment gateway...",
+    "result": {
+      "missingData": "This address carries no payment data.",
+      "loadError": "Could not read the payment result",
+      "backToWallet": "Back to my wallet",
+      "success": "Topped up {{amount}} to the wallet",
+      "pending": "Waiting for the payment gateway to confirm",
+      "cancelled": "You cancelled the payment, the wallet was not credited",
+      "failed": "The payment did not succeed, the wallet was not credited",
+      "pendingHint": "If you already paid, the balance updates as soon as the gateway confirms. You can check again in My wallet.",
+      "viewReceipt": "View receipt"
+    },
+    "receiptSandbox": "SANDBOX · SIMULATED MONEY"
   },
   "recommendation": {
     "title": "Ticket suggestion",
@@ -922,7 +939,8 @@
       "SINGLE_TICKET": "Single ride",
       "FREE_ENTITLEMENT": "Free entitlement",
       "UNPAID": "Unpaid"
-    }
+    },
+    "mapAria": "Map of the boarding and alighting stops of the ride"
   },
   "entitlement": {
     "applyTitle": "Concession / priority",
@@ -1050,10 +1068,7 @@
     "createRunSubmit": "Create run",
     "periodMonthLabel": "Settlement month (YYYY-MM)",
     "runDetail": "Settlement run detail",
-    "runMonthTitle": "Settlement run {{month}}",
     "version": "Version",
-    "withSubsidy": "With subsidy (Q93)",
-    "withoutSubsidy": "No subsidy",
     "statusDisputed": "Disputed",
     "statusApproved": "Approved",
     "statusLevel1": "Level-1 approved",
@@ -1144,11 +1159,9 @@
     "stepLevel1": "Level 1 Approval",
     "stepLevel2": "Level 2 Approval",
     "stepFinalize": "Finalize",
-    "statusCalculated": "Calculated",
     "statusUncalculated": "Not Calculated",
     "statusSubmitted": "Submitted",
     "statusUnsubmitted": "Pending Submission",
-    "statusApproved": "Approved",
     "statusUnapproved": "Pending Approval",
     "statusFinalized": "Finalized",
     "statusUnfinalized": "Pending Finalize",

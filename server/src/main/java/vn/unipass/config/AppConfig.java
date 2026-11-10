@@ -25,7 +25,9 @@ import org.springframework.web.client.RestTemplate;
         PassengerPiiProperties.class,
         AiRecommendationProperties.class,
         GeminiOcrProperties.class,
-        RideProperties.class
+        RideProperties.class,
+        VnPayProperties.class,
+        PaymentProperties.class
 })
 public class AppConfig {
 
@@ -61,6 +63,15 @@ public class AppConfig {
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
                 .withConnectTimeout(timeout)
                 .withReadTimeout(timeout);
+        return new RestTemplate(ClientHttpRequestFactories.get(settings));
+    }
+
+    // Dedicated timeouts so a slow VNPay QueryDr never holds a request thread for long (UNI-79).
+    @Bean
+    public RestTemplate vnPayRestTemplate() {
+        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
+                .withConnectTimeout(Duration.ofSeconds(5))
+                .withReadTimeout(Duration.ofSeconds(10));
         return new RestTemplate(ClientHttpRequestFactories.get(settings));
     }
 

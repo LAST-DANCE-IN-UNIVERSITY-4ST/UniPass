@@ -63,7 +63,10 @@ public class SecurityConfig {
             "/physical-card-requests/**",
             "/routes/**",
             "/stops/**",
-            "/afc-devices/**"
+            "/afc-devices/**",
+            // VNPay calls these without a session; both are protected by the HMAC signature (UNI-79 Q23).
+            "/payments/vnpay/return",
+            "/payments/vnpay/ipn"
     };
 
     static String[] PUBLIC_TOOLING = {

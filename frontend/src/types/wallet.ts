@@ -71,3 +71,21 @@ export interface WalletPinStatusDto {
   pinSet: boolean
   lockedUntil: string | null
 }
+
+/** `PaymentStatus.java`: a gateway top-up stays PENDING until the gateway confirms it (UNI-79 Q11). */
+export type PaymentStatus = "PENDING" | "AUTHORIZED" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "REFUNDED"
+
+/** `TopUpRequestResponse.java`: one top-up that goes through the payment gateway. */
+export type TopUpRequestDto = {
+  paymentId: string
+  transitAccountId: string
+  amountVnd: number
+  status: PaymentStatus
+  /** The signed gateway page to send the browser to. Only set when the request is created. */
+  paymentUrl?: string | null
+  /** When the request stops being payable. */
+  expiresAt: string
+  createdAt: string
+  /** True when the gateway is a sandbox, so the screen must say the money is simulated. */
+  sandbox: boolean
+}

@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.config.PaymentProperties;
 import vn.unipass.domain.idempotency.IdempotencyRequest;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
@@ -68,6 +69,7 @@ public class WalletServiceImpl implements WalletService {
     WalletMapper walletMapper;
     LedgerEntryMapper ledgerEntryMapper;
     Clock clock;
+    PaymentProperties paymentProperties;
 
     // Only the owner reads the balance of an account (UNI-26 Q2 (a), Q10).
     @Override
@@ -104,6 +106,11 @@ public class WalletServiceImpl implements WalletService {
     public IdempotentResult<WalletBalanceResponse> topUp(UUID transitAccountId, TopUpRequest request, String idempotencyKey) {
         log.info("[WalletService.topUp] Initiating top-up for account: {}, requested amount: {} VND",
                 transitAccountId, request.getAmountVnd());
+        // The direct top-up credits the wallet with no gateway, so it is off unless the env switch is on (UNI-79 Q22 = B).
+        if (!paymentProperties.directTopUpEnabled()) {
+            log.warn("[WalletService.topUp] Direct top-up is disabled, use the payment gateway");
+            throw new AppException(ErrorCode.DIRECT_TOPUP_DISABLED);
+        }
         UUID userId = currentUserService.currentUserId();
         long amount = MoneyUtils.requireValidVnd(request.getAmountVnd());
         if (amount % 1_000 != 0) {

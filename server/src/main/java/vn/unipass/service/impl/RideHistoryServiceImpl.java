@@ -55,20 +55,27 @@ public class RideHistoryServiceImpl implements RideHistoryService {
 
         Map<Integer, Route> routes = routeRepository.findAllById(rides.stream().map(RideRecord::routeId).distinct().toList())
                 .stream().collect(Collectors.toMap(Route::getRouteId, Function.identity()));
-        Map<Integer, String> stopNames = stopRepository
+        Map<Integer, Stop> stopsById = stopRepository
                 .findAllById(rides.stream()
                         .flatMap(ride -> Stream.of(ride.originStopId(), ride.destinationStopId()))
                         .filter(Objects::nonNull)
                         .distinct()
                         .toList())
-                .stream().collect(Collectors.toMap(Stop::getStopId, Stop::getStopName));
+                .stream().collect(Collectors.toMap(Stop::getStopId, Function.identity()));
 
         List<RideHistoryResponse> items = rides.stream()
                 .map(ride -> {
                     Route route = routes.get(ride.routeId());
+                    Stop origin = stopsById.get(ride.originStopId());
+                    Stop destination = stopsById.get(ride.destinationStopId());
                     return rideHistoryMapper.toResponse(ride, route == null ? null : route.getRouteCode(),
-                            route == null ? null : route.getRouteName(), stopNames.get(ride.originStopId()),
-                            stopNames.get(ride.destinationStopId()));
+                            route == null ? null : route.getRouteName(),
+                            origin == null ? null : origin.getStopName(), origin == null ? null : origin.getStopCode(),
+                            origin == null ? null : origin.getLatitude(), origin == null ? null : origin.getLongitude(),
+                            destination == null ? null : destination.getStopName(),
+                            destination == null ? null : destination.getStopCode(),
+                            destination == null ? null : destination.getLatitude(),
+                            destination == null ? null : destination.getLongitude());
                 })
                 .toList();
 

@@ -617,10 +617,13 @@
     "diagramVariant": "Biến thể {{code}} — cự ly tích lũy từ gốc tuyến (m).",
     "diagramSeq": "STT {{n}}",
     "diagramTerminal": "Cuối tuyến",
-    "diagramMap": "Sơ đồ vị trí (demo)",
-    "diagramMapAria": "Sơ đồ vị trí các trạm trên tuyến",
+    "diagramMap": "Bản đồ vị trí các trạm",
+    "diagramMapAria": "Bản đồ vị trí các trạm trên tuyến",
     "diagramModeBus": "Buýt",
-    "diagramModeMetro": "Metro"
+    "diagramModeMetro": "Metro",
+    "mapBoard": "Điểm lên",
+    "mapAlight": "Điểm xuống",
+    "mapNoCoordinates": "Chưa có toạ độ để vẽ bản đồ."
   },
   "card": {
     "title": "Thẻ ảo và mã QR",
@@ -854,7 +857,21 @@
       "setupHint": "Mã PIN 6 số dùng để xác nhận mỗi lần nạp tiền vào ví, giống các ví điện tử khác.",
       "setupNow": "Thiết lập mã PIN ngay",
       "setupTitle": "Thiết lập mã PIN ví"
-    }
+    },
+    "sandboxNotice": "SANDBOX: giao dịch thử nghiệm qua cổng VNPay, tiền giả lập, không phải tiền thật.",
+    "redirecting": "Đang chuyển sang cổng thanh toán...",
+    "result": {
+      "missingData": "Không có dữ liệu thanh toán trên đường dẫn này.",
+      "loadError": "Không đọc được kết quả thanh toán",
+      "backToWallet": "Về ví của tôi",
+      "success": "Nạp {{amount}} vào ví thành công",
+      "pending": "Đang chờ cổng thanh toán xác nhận",
+      "cancelled": "Bạn đã huỷ thanh toán, ví chưa được cộng tiền",
+      "failed": "Thanh toán không thành công, ví chưa được cộng tiền",
+      "pendingHint": "Nếu bạn đã thanh toán, số dư sẽ được cập nhật ngay khi cổng xác nhận. Có thể xem lại trong Ví của tôi.",
+      "viewReceipt": "Xem biên lai"
+    },
+    "receiptSandbox": "SANDBOX · TIỀN GIẢ LẬP"
   },
   "recommendation": {
     "title": "Gợi ý vé",
@@ -922,7 +939,8 @@
       "SINGLE_TICKET": "Vé lượt",
       "FREE_ENTITLEMENT": "Miễn phí",
       "UNPAID": "Chưa thanh toán"
-    }
+    },
+    "mapAria": "Bản đồ điểm lên và điểm xuống của chuyến đi"
   },
   "entitlement": {
     "applyTitle": "Miễn giảm / ưu tiên",
@@ -1050,10 +1068,7 @@
     "createRunSubmit": "Tạo kỳ mới",
     "periodMonthLabel": "Tháng đối soát (YYYY-MM)",
     "runDetail": "Chi tiết kỳ bù trừ",
-    "runMonthTitle": "Kỳ bù trừ tháng {{month}}",
     "version": "Phiên bản",
-    "withSubsidy": "Có trợ giá (Q93)",
-    "withoutSubsidy": "Không trợ giá",
     "statusDisputed": "Có tranh chấp",
     "statusApproved": "Đã phê duyệt",
     "statusLevel1": "Đã duyệt cấp 1",
@@ -1144,11 +1159,9 @@
     "stepLevel1": "Duyệt cấp 1",
     "stepLevel2": "Duyệt cấp 2",
     "stepFinalize": "Chốt kỳ",
-    "statusCalculated": "Đã tính",
     "statusUncalculated": "Chưa tính",
     "statusSubmitted": "Đã trình duyệt",
     "statusUnsubmitted": "Chưa trình duyệt",
-    "statusApproved": "Đã duyệt",
     "statusUnapproved": "Chưa duyệt",
     "statusFinalized": "Đã chốt số",
     "statusUnfinalized": "Chưa chốt",

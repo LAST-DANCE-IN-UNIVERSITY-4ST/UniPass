@@ -45,6 +45,9 @@ public enum ResponseMessage {
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
     TOPUP_WALLET_SUCCESS("Nạp tiền vào ví điện tử thành công"),
+    CREATE_TOPUP_REQUEST_SUCCESS("Tạo yêu cầu nạp tiền thành công, chuyển sang cổng thanh toán"),
+    GET_TOPUP_REQUEST_SUCCESS("Lấy trạng thái yêu cầu nạp tiền thành công"),
+    CONFIRM_TOPUP_RETURN_SUCCESS("Đã ghi nhận kết quả thanh toán từ cổng"),
     GET_WALLET_LEDGER_SUCCESS("Lấy sao kê ví điện tử thành công"),
     DEBIT_WALLET_SUCCESS("Trừ tiền ví điện tử thành công"),
     CARD_ISSUANCE_SUCCESS("Phát hành thẻ thành công"),

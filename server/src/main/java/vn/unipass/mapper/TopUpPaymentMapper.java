@@ -1,0 +1,16 @@
+package vn.unipass.mapper;
+
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import vn.unipass.dto.response.wallet.TopUpRequestResponse;
+import vn.unipass.entity.Payment;
+
+@Mapper(componentModel = "spring")
+public interface TopUpPaymentMapper {
+
+    // A payment line as a top-up request: provider fields stay internal; expiry and the signed URL are set by the service.
+    @Mapping(target = "paymentUrl", ignore = true)
+    @Mapping(target = "expiresAt", ignore = true)
+    @Mapping(target = "sandbox", ignore = true)
+    TopUpRequestResponse toResponse(Payment payment);
+}

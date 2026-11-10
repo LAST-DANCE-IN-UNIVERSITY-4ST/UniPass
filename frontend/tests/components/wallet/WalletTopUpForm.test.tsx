@@ -1,11 +1,20 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { WalletTopUpForm } from "../../../src/features/wallet/components/WalletTopUpForm"
-import { formatVnd } from "../../../src/features/wallet/lib/ledgerLabel"
 import { fail, installFakeApi, ok, setCsrfCookie, typeOtp, type RecordedCall } from "../../support/fakeApi"
 
 const ACCOUNT_ID = "acc-1"
-const BALANCE = { transitAccountId: ACCOUNT_ID, balanceVnd: 150000, overdraftLimitVnd: 0, updatedAt: "2026-11-05T00:00:00Z", ledgerEntryId: 9 }
+// The gateway request the server returns (UNI-79 Q11): PENDING with the signed address; the wallet is not credited yet.
+const TOPUP_REQUEST = {
+  paymentId: "pay-1",
+  transitAccountId: ACCOUNT_ID,
+  amountVnd: 50000,
+  status: "PENDING",
+  paymentUrl: "about:blank#gateway",
+  expiresAt: "2026-11-10T00:15:00Z",
+  createdAt: "2026-11-10T00:00:00Z",
+  sandbox: true,
+}
 const PIN_SET = { pinSet: true, lockedUntil: null }
 const PIN = "135790"
 
@@ -23,7 +32,7 @@ function latest<T extends HTMLElement>(elements: T[]): T {
 
 /** The top-up calls recorded so far; recomputed fresh on every read, never a stale snapshot. */
 function topUpCallsOf(calls: RecordedCall[]): RecordedCall[] {
-  return calls.filter((c) => c.url.endsWith("/top-up"))
+  return calls.filter((c) => c.url.endsWith("/top-up-requests"))
 }
 
 async function submitAmountAndPin(amount: string, pin = PIN) {
@@ -44,9 +53,9 @@ describe("WalletTopUpForm", () => {
     setCsrfCookie()
     const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up`]: ok(BALANCE),
+      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: ok(TOPUP_REQUEST),
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     await submitAmountAndPin("50000")
@@ -61,9 +70,9 @@ describe("WalletTopUpForm", () => {
     setCsrfCookie()
     const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up`]: [fail(400, "Mã PIN không đúng"), ok(BALANCE)],
+      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: [fail(400, "Mã PIN không đúng"), ok(TOPUP_REQUEST)],
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     await submitAmountAndPin("50000")
@@ -78,13 +87,13 @@ describe("WalletTopUpForm", () => {
     expect(second.headers["Idempotency-Key"]).toEqual(first.headers["Idempotency-Key"])
   })
 
-  it("a different amount after a successful top-up uses a different Idempotency-Key", async () => {
+  it("a different amount after a failed attempt uses a different Idempotency-Key", async () => {
     setCsrfCookie()
     const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up`]: [ok(BALANCE), ok(BALANCE)],
+      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: [fail(400, "Mã PIN không đúng"), ok(TOPUP_REQUEST)],
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     await submitAmountAndPin("50000")
@@ -102,7 +111,7 @@ describe("WalletTopUpForm", () => {
   it("refuses an amount that is not a multiple of 1,000 VND before calling the API", async () => {
     setCsrfCookie()
     const calls = installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     fillAmount("10500")
@@ -112,55 +121,27 @@ describe("WalletTopUpForm", () => {
     expect(topUpCallsOf(calls)).toHaveLength(0)
   })
 
-  it("the receipt shows the posted amount and the new balance from the response, not a sum made in the browser", async () => {
+  it("says the money is simulated and does not credit the wallet or open a receipt itself (UNI-79 Q11, Q13)", async () => {
     setCsrfCookie()
-    installFakeApi({
+    const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up`]: ok({
-        ...BALANCE,
-        postedAmountVnd: 50_000,
-        balanceVnd: 150_000,
-        openHoldVnd: 0,
-        payerName: "Nguyễn Thị Lan",
-        receiptEmail: "lan@wallet.test",
-        receiptEmailed: true,
-      }),
+      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: ok(TOPUP_REQUEST),
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
+    expect(screen.getByText(/SANDBOX: giao dịch thử nghiệm/)).toBeTruthy()
     await submitAmountAndPin("50000")
+    await waitFor(() => expect(topUpCallsOf(calls)).toHaveLength(1))
 
-    const added = formatVnd(50_000)
-    const balance = formatVnd(150_000)
-    expect(await screen.findByText("Giao dịch thành công")).toBeTruthy()
-    expect(screen.getByText(`Đã nạp ${added}. Số dư mới ${balance}.`)).toBeTruthy()
-    expect(screen.getByText("Miễn phí")).toBeTruthy()
-    expect(screen.getByText("Nguyễn Thị Lan")).toBeTruthy()
-    expect(screen.getByText("Đã gửi biên lai tới lan@wallet.test.")).toBeTruthy()
-    expect(screen.queryByText(formatVnd(200_000))).toBeNull()
-  })
-
-  it("when the response has no posted amount, the receipt shows only the new balance", async () => {
-    setCsrfCookie()
-    installFakeApi({
-      [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up`]: ok({ ...BALANCE, postedAmountVnd: null, balanceVnd: 150_000 }),
-    })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
-    await screen.findByPlaceholderText("Nhập số tiền cần nạp")
-
-    await submitAmountAndPin("50000")
-
-    expect(await screen.findByText(`Số dư mới ${formatVnd(150_000)}.`)).toBeTruthy()
-    expect(screen.queryByText(/Đã nạp/)).toBeNull()
-    expect(screen.queryByText(/Đã gửi biên lai/)).toBeNull()
+    expect(screen.queryByText("Giao dịch thành công")).toBeNull()
+    expect(calls.some((c) => c.url.endsWith("/top-up"))).toBe(false)
   })
 
   it("prompts to set up a PIN first when none is set yet, instead of showing the amount form", async () => {
     setCsrfCookie()
     installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok({ pinSet: false, lockedUntil: null }) })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} onTopUp={vi.fn()} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
 
     await screen.findByText("Bạn cần thiết lập mã PIN trước khi nạp tiền")
     expect(screen.queryByPlaceholderText("Nhập số tiền cần nạp")).toBeNull()
