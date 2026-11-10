@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:logs": "node scripts/dev-logs.cjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

@@ -18,6 +18,8 @@ import vn.unipass.dto.request.wallet.SetWalletPinRequest;
 import vn.unipass.dto.request.wallet.TopUpRequest;
 import vn.unipass.enums.PaymentMethod;
 import vn.unipass.enums.UserType;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
 import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.security.AuthenticatedUser;
 import vn.unipass.service.SystemLogService;
@@ -86,15 +88,17 @@ public class TicketDemoSeeder implements CommandLineRunner {
         ORDERS.forEach(line -> { for (int i = 0; i < line.count(); i++) productCodes.add(line.productCode()); });
 
         asPax02(pax02AccountId, () -> {
-            topUpPax02(transitAccountId);
+            if (!creditPax02(transitAccountId)) {
+                return;
+            }
             for (int i = 0; i < productCodes.size(); i++) {
                 placeAndPayOneTicket(transitAccountId, productCodes.get(i), i);
             }
+            log.info("[TicketDemoSeeder.run] Done: top-up {} VND + {} ticket orders for pax02", TOP_UP_VND,
+                    productCodes.size());
+            systemLogService.log("TicketDemoSeeder", "run", "INFO",
+                    "Seeded top-up " + TOP_UP_VND + " VND and " + productCodes.size() + " ticket orders for pax02");
         });
-
-        log.info("[TicketDemoSeeder.run] Done: top-up {} VND + {} ticket orders for pax02", TOP_UP_VND, productCodes.size());
-        systemLogService.log("TicketDemoSeeder", "run", "INFO",
-                "Seeded top-up " + TOP_UP_VND + " VND and " + productCodes.size() + " ticket orders for pax02");
     }
 
     // Runs action with pax02 as the logged-in principal, the same shape WalletController/TicketOrderController see
@@ -113,12 +117,25 @@ public class TicketDemoSeeder implements CommandLineRunner {
     // Same amount, same key, every run: a rerun replays the first result instead of adding the money twice (UNI-72 Q8).
     // Sets the demo PIN first (idempotent: setting the same PIN again just keeps it) so the top-up passes
     // WalletPinService.verifyPin the same way a real passenger's would (UNI-75 Q8, Q9).
-    private void topUpPax02(UUID transitAccountId) {
+    // Returns false when direct top-up is switched off (UNI-79 Q22). The public top-up then refuses, and that refusal
+    // must not abort the whole process: a CommandLineRunner exception stops the server. Demo tickets stay unseeded
+    // until PAYMENT_DIRECT_TOPUP_ENABLED=true.
+    private boolean creditPax02(UUID transitAccountId) {
         // currentPin is ignored on the first call (no row yet) and matches on every later one, since both calls use
         // the same DEMO_PIN — keeps this idempotent across reruns without first checking whether a PIN exists.
         walletPinService.setPin(transitAccountId, SetWalletPinRequest.builder().currentPin(DEMO_PIN).newPin(DEMO_PIN).build());
         TopUpRequest request = TopUpRequest.builder().amountVnd(TOP_UP_VND).pin(DEMO_PIN).build();
-        walletService.topUp(transitAccountId, request, "seed-UNI-72-topup-pax02");
+        try {
+            walletService.topUp(transitAccountId, request, "seed-UNI-72-topup-pax02");
+            return true;
+        } catch (AppException ex) {
+            if (ex.getErrorCode() != ErrorCode.DIRECT_TOPUP_DISABLED) {
+                throw ex;
+            }
+            log.warn("[TicketDemoSeeder.run] Direct top-up is off, demo tickets were not seeded. "
+                    + "Set PAYMENT_DIRECT_TOPUP_ENABLED=true to seed them");
+            return false;
+        }
     }
 
     // One order, one line, paid at once — same deterministic keys every run (UNI-72 Q3, Q4).

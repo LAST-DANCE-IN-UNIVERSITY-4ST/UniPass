@@ -6,11 +6,15 @@ import { Alert, Button, Form, Input, InputNumber, Modal, Skeleton } from "antd"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
-import { createTopUpRequest, getWalletPinStatus } from "../../../services/walletService"
+import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../services/walletService"
+import type { WalletBalanceDto } from "../../../types/wallet"
+import { TopUpReceipt } from "./TopUpReceipt"
 import { WalletPinSetupForm } from "./WalletPinSetupForm"
 
 export interface WalletTopUpFormProps {
   transitAccountId: string
+  /** Called after a direct credit (no gateway). The panel refreshes the balance and the statement. */
+  onCredited?: (posted: WalletBalanceDto) => void
 }
 
 type FormValues = { amountVnd: number }
@@ -24,12 +28,13 @@ const AMOUNT_STEP_VND = 1_000
  * only after the gateway confirms; the result page shows the outcome. Feedback is an inline Alert, not antd's static
  * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
-export function WalletTopUpForm({ transitAccountId }: WalletTopUpFormProps) {
+export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
   const [redirecting, setRedirecting] = useState(false)
+  const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
   const [settingUpPin, setSettingUpPin] = useState(false)
@@ -74,7 +79,20 @@ export function WalletTopUpForm({ transitAccountId }: WalletTopUpFormProps) {
     setSubmitting(true)
     setPinError(null)
     try {
-      const request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
+      let request: Awaited<ReturnType<typeof createTopUpRequest>> | null = null
+      try {
+        request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
+      } catch (gatewayErr) {
+        // 503: the gateway is off (no VNPay merchant yet). The direct credit is the demo path (UNI-79 Q22 = B).
+        if (!(gatewayErr instanceof ApiError) || gatewayErr.status !== 503) throw gatewayErr
+        const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
+        attemptRef.current = null
+        setPendingAmount(null)
+        pinForm.resetFields()
+        setReceipt(posted)
+        onCredited?.(posted)
+        return
+      }
       if (!request.paymentUrl) {
         throw new Error("Missing payment address")
       }
@@ -135,7 +153,8 @@ export function WalletTopUpForm({ transitAccountId }: WalletTopUpFormProps) {
           type="info"
           showIcon
           title={t("wallet.sandboxNotice", {
-            fallback: "SANDBOX: giao dịch thử nghiệm qua cổng VNPay, tiền giả lập, không phải tiền thật.",
+            fallback:
+              "SANDBOX: tiền giả lập. Có mã VNPay thì chuyển sang cổng; chưa có mã thì hệ thống cộng ví ngay sau PIN.",
           })}
           className="mb-3"
         />
@@ -228,6 +247,13 @@ export function WalletTopUpForm({ transitAccountId }: WalletTopUpFormProps) {
           </Button>
         </Form>
       </Modal>
+      {receipt ? (
+        <TopUpReceipt
+          posted={receipt}
+          sandbox
+          onClose={() => setReceipt(null)}
+        />
+      ) : null}
     </FormPanel>
   )
 }

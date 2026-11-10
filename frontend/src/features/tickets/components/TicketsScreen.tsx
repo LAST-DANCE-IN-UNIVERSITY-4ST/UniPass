@@ -4,6 +4,7 @@ import { Tabs } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { BuyTicketFlow } from "./BuyTicketFlow"
 import { MyTicketsList } from "./MyTicketsList"
+import { PublishedTimetable } from "../../timetable/components/PublishedTimetable"
 import { RouteExplorer } from "./RouteExplorer"
 import { TicketHero } from "./TicketHero"
 
@@ -15,15 +16,20 @@ export function TicketsScreen() {
     <div className="flex flex-col gap-5">
       <TicketHero />
       <Tabs
-        defaultActiveKey="buy"
+        defaultActiveKey="timetable"
         items={[
-          { key: "buy", label: t("ticket.buyTab", { fallback: "Mua vé" }), children: <BuyTicketFlow /> },
-          { key: "mine", label: t("ticket.myTicketsTab", { fallback: "Vé đã mua" }), children: <MyTicketsList /> },
+          {
+            key: "timetable",
+            label: t("ticket.timetableTab", { fallback: "Tìm chuyến" }),
+            children: <PublishedTimetable showHero={false} />,
+          },
           {
             key: "routes",
             label: t("ticket.routesTab", { fallback: "Tuyến & bản đồ" }),
             children: <RouteExplorer />,
           },
+          { key: "buy", label: t("ticket.buyTab", { fallback: "Mua vé" }), children: <BuyTicketFlow /> },
+          { key: "mine", label: t("ticket.myTicketsTab", { fallback: "Vé đã mua" }), children: <MyTicketsList /> },
         ]}
       />
     </div>

@@ -46,6 +46,9 @@ export interface PassengerTicket {
   pricePaidVnd: number
   status: PassengerTicketStatus
   purchasedAt: string
+  /** Empty until the first tap. The server sets both; the screen does not add days. */
+  validFrom?: string | null
+  validTo?: string | null
 }
 
 /** `PayTicketOrderResponse.java`. */

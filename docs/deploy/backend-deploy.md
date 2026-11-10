@@ -58,7 +58,7 @@ Cả hai nền tảng đều không phải production: dùng cho demo, đồ án
 
 ## 5. VNPay Sandbox khi đã có URL công khai
 
-Nguồn: [tài liệu VNPay Sandbox](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
+Nguồn: [tài liệu VNPay Sandbox](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html). Các bước đăng ký merchant, điền `.env` và thanh toán thử trên máy local: [vnpay-sandbox.md](vnpay-sandbox.md).
 
 - `VNPAY_RETURN_URL` = `https://<tên-miền-web>/wallet/topup-result` (trang frontend, đã có ở UNI-79).
 - Đăng ký **IPN URL** trong cấu hình merchant của VNPay: `https://<tên-miền-hoặc-backend>/<API_BASE_PATH>/payments/vnpay/ipn` (công khai, SSL, không cần phiên). Không có IPN thì hệ thống vẫn xác nhận bằng cách hỏi VNPay (QueryDr) khi khách quay về.

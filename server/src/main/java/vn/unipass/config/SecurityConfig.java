@@ -63,6 +63,10 @@ public class SecurityConfig {
             "/physical-card-requests/**",
             "/routes/**",
             "/stops/**",
+            "/timetables",
+            "/timetables/**",
+            "/metro-timetables",
+            "/metro-timetables/**",
             "/afc-devices/**",
             // VNPay calls these without a session; both are protected by the HMAC signature (UNI-79 Q23).
             "/payments/vnpay/return",

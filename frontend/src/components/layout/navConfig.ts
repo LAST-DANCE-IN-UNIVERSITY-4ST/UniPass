@@ -156,7 +156,7 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     key: "recommendations",
     href: "/recommendations",
     labelKey: "nav.recommendations",
-    fallbackLabel: "Gợi ý vé",
+    fallbackLabel: "Gợi ý đường đi",
     icon: BulbOutlined,
   },
   {

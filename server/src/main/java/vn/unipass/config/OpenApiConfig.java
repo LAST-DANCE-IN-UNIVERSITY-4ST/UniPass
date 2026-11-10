@@ -130,7 +130,8 @@ public class OpenApiConfig {
     @Bean
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
-                .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/afc-devices/**",
+                .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/timetables/**",
+                        base + "/metro-timetables/**", base + "/afc-devices/**",
                         base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**", base + "/rides/**",
                         base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**",
                         base + "/dashboard/**")
@@ -142,6 +143,6 @@ public class OpenApiConfig {
     public GroupedOpenApi clearingGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("3-chia-duyet").displayName("Clearing (Chia & Duyệt)")
                 .pathsToMatch(base + "/auth/**", base + "/settlement-runs/**", base + "/operator-statements/**",
-                        base + "/settlement-tasks/**").build();
+                        base + "/settlement-tasks/**", base + "/system-logs/**").build();
     }
 }

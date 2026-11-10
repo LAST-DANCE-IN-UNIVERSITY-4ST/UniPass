@@ -115,8 +115,8 @@ public class ClearingDemoSeeder implements CommandLineRunner {
             return;
         }
         Map<String, Integer> routeIds = Map.of(
-                BUS_ROUTE_CODE, ensureRoute(BUS_ROUTE_CODE, "Tuyến buýt tạm (demo bù trừ)", BUS, "BUS_CITY"),
-                METRO_ROUTE_CODE, ensureRoute(METRO_ROUTE_CODE, "Tuyến metro tạm (demo bù trừ)", METRO, "METRO_LINE"));
+                BUS_ROUTE_CODE, ensureRoute(BUS_ROUTE_CODE, "Tuyến buýt đối soát", BUS, "BUS_CITY"),
+                METRO_ROUTE_CODE, ensureRoute(METRO_ROUTE_CODE, "Tuyến metro đối soát", METRO, "METRO_LINE"));
         createHolder();
         int productId = jdbcTemplate.queryForObject("select TicketProductId from tblTicketProduct where ProductCode = 'MULTI_MONTH'",
                 Integer.class);
@@ -138,7 +138,7 @@ public class ClearingDemoSeeder implements CommandLineRunner {
     private void createHolder() {
         UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
         jdbcTemplate.update("insert into tblPassenger (PassengerId, FullName, VerificationLevel, Status, PreferredLanguage, "
-                + "CreatedBy, UpdatedBy) values (?, 'Hành khách demo bù trừ', 'NONE', 'ACTIVE', 'vi', ?, ?)",
+                + "CreatedBy, UpdatedBy) values (?, 'Hành khách đối soát', 'NONE', 'ACTIVE', 'vi', ?, ?)",
                 passengerId(), system, system);
         jdbcTemplate.update("insert into tblTransitAccount (TransitAccountId, PassengerId, AccountType, Status, OpenedAt, "
                 + "CreatedBy, UpdatedBy) values (?, ?, 'STORED_VALUE', 'ACTIVE', ?, ?, ?)",

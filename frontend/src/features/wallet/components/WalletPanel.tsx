@@ -20,7 +20,7 @@ export function WalletPanel() {
   const [openHoldVnd, setOpenHoldVnd] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [refreshToken] = useState(0)
+  const [refreshToken, setRefreshToken] = useState(0)
 
   const loadBalance = useCallback(
     async (accountId: string) => {
@@ -101,7 +101,14 @@ export function WalletPanel() {
 
       {transitAccountId ? (
         <>
-          <WalletTopUpForm transitAccountId={transitAccountId} />
+          <WalletTopUpForm
+            transitAccountId={transitAccountId}
+            onCredited={(posted) => {
+              setBalanceVnd(posted.balanceVnd)
+              setOpenHoldVnd(posted.openHoldVnd ?? 0)
+              setRefreshToken((n) => n + 1)
+            }}
+          />
           <WalletLedgerList transitAccountId={transitAccountId} refreshToken={refreshToken} />
         </>
       ) : null}

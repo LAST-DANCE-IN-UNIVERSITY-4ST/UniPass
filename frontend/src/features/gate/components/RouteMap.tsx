@@ -25,11 +25,11 @@ export type RouteMapProps = {
   ariaLabel: string
 }
 
-const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-/** Shown on the map and required by OpenStreetMap for its tiles and data (ODbL). */
-const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
-/** Above this many stops only the terminals and the ride's own stops carry a permanent label. */
-const MAX_LABELLED_STOPS = 14
+// tile.openstreetmap.org refuses the connection from this network, and CARTO paints "API KEY REQUIRED"
+// without a key. OpenStreetMap France serves the same OSM data, with Vietnamese names, and needs no key.
+const TILE_URL = "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"
+const TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.fr/" target="_blank" rel="noreferrer">OpenStreetMap France</a> | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
 
 function cssColor(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -61,23 +61,22 @@ export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapPr
     void import("leaflet").then((leaflet) => {
       if (disposed || !holder.current) return
       const L = leaflet.default ?? leaflet
-      const lineColor = cssColor(mode === "bus" ? "--color-bus" : "--color-metro", "currentColor")
+      // Amber bus markers disappear on the light street map. Bus uses the info blue; metro stays green.
+      const lineColor = cssColor(mode === "bus" ? "--color-info" : "--color-metro", "currentColor")
       const surface = cssColor("--color-surface", "white")
       const boardColor = cssColor("--color-info", lineColor)
       const alightColor = cssColor("--color-danger", lineColor)
 
       const map = L.map(holder.current, { scrollWheelZoom: false, zoomControl: true })
-      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map)
+      L.tileLayer(TILE_URL, { subdomains: "abc", maxZoom: 20, attribution: TILE_ATTRIBUTION }).addTo(map)
 
       if (drawLine && usable.length > 1) {
-        L.polyline(
-          usable.map((s) => [s.latitude, s.longitude] as [number, number]),
-          { color: lineColor, weight: 5, opacity: 0.9, lineJoin: "round", lineCap: "round" },
-        ).addTo(map)
+        const latlngs = usable.map((s) => [s.latitude, s.longitude] as [number, number])
+        L.polyline(latlngs, { color: surface, weight: 10, opacity: 1, lineJoin: "round", lineCap: "round" }).addTo(map)
+        L.polyline(latlngs, { color: lineColor, weight: 5, opacity: 1, lineJoin: "round", lineCap: "round" }).addTo(map)
       }
 
-      const labelAll = usable.length <= MAX_LABELLED_STOPS
-      usable.forEach((s, index) => {
+      usable.forEach((s) => {
         const special = s.kind === "terminal" || s.kind === "board" || s.kind === "alight"
         const ring = s.kind === "board" ? boardColor : s.kind === "alight" ? alightColor : lineColor
         const size = special ? 20 : 14
@@ -86,7 +85,7 @@ export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapPr
           className: "",
           iconSize: [size, size],
           iconAnchor: [size / 2, size / 2],
-          html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${fill};border:3px solid ${ring};box-shadow:0 0 0 2px ${surface}"></span>`,
+          html: `<span style="display:block;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:9999px;background:${fill};border:3px solid ${surface};box-shadow:0 0 0 3px ${ring}"></span>`,
         })
         const marker = L.marker([s.latitude, s.longitude], { icon, title: s.name, keyboard: true }).addTo(map)
         const role =
@@ -102,17 +101,21 @@ export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapPr
             (role ? `<br/><em>${escapeHtml(role)}</em>` : "") +
             (s.detail ? `<br/><small>${escapeHtml(s.detail)}</small>` : ""),
         )
-        if (labelAll || special) {
-          marker.bindTooltip(escapeHtml(s.name), {
-            permanent: true,
-            direction: index % 2 === 0 ? "top" : "bottom",
-            offset: [0, index % 2 === 0 ? -size / 2 : size / 2],
-          })
-        }
+        marker.bindTooltip(escapeHtml(s.name), {
+          permanent: special,
+          direction: "top",
+          offset: [0, -size / 2],
+          opacity: 0.95,
+        })
       })
 
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 })
-      cleanup = () => map.remove()
+      // The diagram sits in a modal that is still sizing itself when Leaflet first measures the box.
+      const refreshSize = window.setTimeout(() => map.invalidateSize(), 200)
+      cleanup = () => {
+        window.clearTimeout(refreshSize)
+        map.remove()
+      }
     })
 
     return () => {
@@ -135,8 +138,7 @@ export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapPr
       ref={holder}
       role="img"
       aria-label={ariaLabel}
-      className="h-[320px] w-full overflow-hidden rounded-xl border border-border sm:h-[420px]"
-      style={{ isolation: "isolate" }}
+      className="z-0 h-[320px] w-full overflow-hidden rounded-xl border border-border sm:h-[420px]"
     />
   )
 }

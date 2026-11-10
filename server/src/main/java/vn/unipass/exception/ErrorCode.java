@@ -178,7 +178,12 @@ public enum ErrorCode {
     IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số giấy tờ đã gắn với hành khách khác"),
     IDENTITY_OCR_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Chưa cấu hình GEMINI_API_KEY để đọc CCCD"),
     IDENTITY_OCR_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Không đọc được thông tin trên ảnh CCCD"),
-    IDENTITY_OCR_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ OCR CCCD tạm thời không khả dụng");
+    IDENTITY_OCR_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ OCR CCCD tạm thời không khả dụng"),
+
+    // Published terminal timetable. Display only; not used by the fare formula.
+    TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy biểu đồ giờ xuất bến của tuyến này"),
+    METRO_TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giờ tàu đã công bố của ga này"),
+    METRO_DAY_TYPE_INVALID(HttpStatus.BAD_REQUEST, "Loại ngày phải là weekday hoặc weekend");
 
     private final int code;
     private final String message;

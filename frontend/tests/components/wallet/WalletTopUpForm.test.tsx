@@ -130,7 +130,7 @@ describe("WalletTopUpForm", () => {
     render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
-    expect(screen.getByText(/SANDBOX: giao dịch thử nghiệm/)).toBeTruthy()
+    expect(screen.getByText(/SANDBOX: tiền giả lập/)).toBeTruthy()
     await submitAmountAndPin("50000")
     await waitFor(() => expect(topUpCallsOf(calls)).toHaveLength(1))
 

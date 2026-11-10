@@ -105,7 +105,12 @@ public enum ResponseMessage {
     IDENTITY_DETAIL_SUCCESS("Lấy chi tiết hồ sơ xác thực thành công"),
     IDENTITY_APPROVE_SUCCESS("Duyệt xác thực danh tính thành công"),
     IDENTITY_REJECT_SUCCESS("Từ chối xác thực danh tính thành công"),
-    IDENTITY_OCR_SUCCESS("Đọc thông tin CCCD thành công");
+    IDENTITY_OCR_SUCCESS("Đọc thông tin CCCD thành công"),
+    LIST_SYSTEM_LOGS_SUCCESS("Lấy nhật ký hệ thống thành công"),
+    LIST_TIMETABLES_SUCCESS("Lấy danh sách giờ xuất bến thành công"),
+    TIMETABLE_DETAIL_SUCCESS("Lấy giờ xuất bến của tuyến thành công"),
+    LIST_METRO_TIMETABLES_SUCCESS("Lấy danh sách giờ tàu đã công bố thành công"),
+    METRO_STATION_TIMETABLE_SUCCESS("Lấy giờ tàu tại ga thành công");
 
     private final String message;
 

@@ -42,7 +42,7 @@ export function RouteStopDiagramView({ sequence }: RouteStopDiagramViewProps) {
         </Typography.Text>
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            bus ? "bg-warning-soft text-text" : "bg-primary-soft text-primary-dark"
+            bus ? "bg-info-soft text-info" : "bg-primary-soft text-primary-dark"
           }`}
         >
           {bus
@@ -61,7 +61,7 @@ export function RouteStopDiagramView({ sequence }: RouteStopDiagramViewProps) {
                     +{formatDistanceMetres(stop.segmentDistanceM)}
                   </span>
                   <span
-                    className={`mt-2 h-1 w-full min-w-[2.5rem] rounded-full ${bus ? "bg-bus" : "bg-metro"}`}
+                    className={`mt-2 h-1 w-full min-w-[2.5rem] rounded-full ${bus ? "bg-info" : "bg-metro"}`}
                     aria-hidden
                   />
                 </div>
@@ -71,10 +71,10 @@ export function RouteStopDiagramView({ sequence }: RouteStopDiagramViewProps) {
                   className={`relative flex h-4 w-4 items-center justify-center rounded-full border-[3px] ${
                     stop.terminal
                       ? bus
-                        ? "border-bus bg-bus"
+                        ? "border-info bg-info"
                         : "border-metro bg-metro"
                       : bus
-                        ? "border-bus bg-surface"
+                        ? "border-info bg-surface"
                         : "border-metro bg-surface"
                   }`}
                   title={catalogOptionLabel(stop.stopCode, stop.stopName)}
@@ -103,13 +103,29 @@ export function RouteStopDiagramView({ sequence }: RouteStopDiagramViewProps) {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-        <div className="flex items-center justify-between border-b border-border bg-surface-muted px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted px-4 py-2.5">
           <Typography.Text className="text-sm font-semibold text-text">
             {t("gate.diagramMap", { fallback: "Bản đồ vị trí các trạm" })}
           </Typography.Text>
-          <Typography.Text className="text-xs text-text-muted">
-            {catalogOptionLabel(sequence.routeCode, sequence.routeName)}
-          </Typography.Text>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`inline-block h-1.5 w-6 rounded-full ${bus ? "bg-info" : "bg-metro"}`} aria-hidden />
+              {bus
+                ? t("gate.mapLegendBus", { fallback: "Tuyến buýt" })
+                : t("gate.mapLegendMetro", { fallback: "Tuyến metro" })}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={`inline-block h-3 w-3 rounded-full border-2 bg-surface ${bus ? "border-info" : "border-metro"}`}
+                aria-hidden
+              />
+              {t("gate.mapLegendStop", { fallback: "Trạm" })}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`inline-block h-3 w-3 rounded-full ${bus ? "bg-info" : "bg-metro"}`} aria-hidden />
+              {t("gate.mapLegendTerminal", { fallback: "Đầu / cuối" })}
+            </span>
+          </div>
         </div>
         <div className="p-3 sm:p-4">
           <RouteMap

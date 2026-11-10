@@ -118,7 +118,7 @@ describe("SidebarNavigation", () => {
     expect(screen.getByText("Thẻ của tôi & QR")).toBeDefined()
     expect(screen.getByText("Ví điện tử")).toBeDefined()
     expect(screen.getByText("Lịch sử chuyến đi")).toBeDefined()
-    expect(screen.getByText("Gợi ý vé")).toBeDefined()
+    expect(screen.getByText("Gợi ý đường đi")).toBeDefined()
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
 
     // Does not render staff items
