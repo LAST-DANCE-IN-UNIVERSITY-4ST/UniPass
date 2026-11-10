@@ -1,0 +1,139 @@
+# Render Blueprint for UniPass
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: unipass-db
+    databaseName: unipass
+    user: unipass
+    region: singapore
+    plan: free
+
+services:
+  # 1. Main Spring Boot Backend (Core Service)
+  - type: web
+    name: unipass-server
+    runtime: docker
+    region: singapore
+    plan: free
+    rootDir: server
+    dockerfilePath: Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: 8080
+      - key: PORT
+        value: 8080
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:+UseSerialGC -Xmx350m -Xms128m"
+      # Kết nối tự động với Render PostgreSQL nội bộ
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: unipass-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: unipass-db
+          property: port
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: unipass-db
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: unipass-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: unipass-db
+          property: password
+      - key: POSTGRES_APP_USER
+        fromDatabase:
+          name: unipass-db
+          property: user
+      - key: POSTGRES_APP_PASSWORD
+        fromDatabase:
+          name: unipass-db
+          property: password
+      # Cấu hình API & Session
+      - key: API_BASE_PATH
+        value: /api/v1
+      - key: AUTH_STAFF_SESSION_IDLE_TIMEOUT
+        value: 30m
+      - key: AUTH_STAFF_SESSION_MAX_LIFETIME
+        value: 8h
+      - key: AUTH_PASSENGER_SESSION_MAX_LIFETIME
+        value: 30d
+      - key: AUTH_OTP_TTL
+        value: 3m
+      - key: AUTH_OTP_MAX_FAILED_ATTEMPTS
+        value: 5
+      - key: AUTH_OTP_RESEND_INTERVAL
+        value: 60s
+      - key: AUTH_OTP_SEND_WINDOW
+        value: 15m
+      - key: AUTH_OTP_MAX_SENDS_PER_WINDOW
+        value: 5
+      - key: AUTH_LOGIN_MAX_FAILED_ATTEMPTS
+        value: 5
+      - key: AUTH_LOGIN_LOCK_DURATION
+        value: 15m
+      - key: AUTH_PASSENGER_PENDING_REUSE_AFTER
+        value: 24h
+      - key: SEED_STAFF_EMAIL_DOMAIN
+        value: unipass.local
+      - key: SEED_STAFF_PASSWORD
+        value: "Admin@UniPass2026!"
+      - key: SEED_WALLET_DEMO
+        value: "true"
+      - key: SEED_NETWORK_DEMO
+        value: "true"
+      - key: SEED_CLEARING_DEMO
+        value: "false"
+      - key: SEED_ENTITLEMENT_CATALOG
+        value: "false"
+      - key: FARE_MEDIUM_QR_KEY_REF
+        value: v1
+      - key: FARE_MEDIUM_QR_TTL_SECONDS
+        value: 300
+      - key: PHYSICAL_CARD_UPLOAD_DIR
+        value: /tmp/uploads/physical-card
+      - key: PHYSICAL_CARD_ID_NUMBER_PEPPER
+        value: 11111111111111111111111111111111
+      - key: STATEMENT_AUTO_CONFIRM_DAYS
+        value: 5
+      - key: STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL
+        value: PT5M
+      - key: AI_RECOMMENDATION_TIMEOUT_MS
+        value: 2000
+      - key: AI_RECOMMENDATION_SERVICE_URL
+        value: http://localhost:8000
+      - key: MAIL_HOST
+        value: localhost
+      - key: MAIL_PORT
+        value: 1025
+      - key: MAIL_FROM
+        value: no-reply@unipass.local
+      - key: CORS_ALLOWED_ORIGINS
+        value: "http://localhost:3000"
+      - key: SUPABASE_URL
+        value: "https://gtmgkctrnqjamnfuhudv.supabase.co"
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: evidence
+      - key: EVIDENCE_MAX_FILE_SIZE_BYTES
+        value: 5242880
+      - key: EVIDENCE_MAX_FILES_PER_STATEMENT
+        value: 5
+      # Các secret mã hóa QR và số điện thoại
+      - key: FARE_MEDIUM_QR_SIGNING_KEY
+        sync: false
+      - key: FARE_MEDIUM_QR_PUBLIC_KEY
+        sync: false
+      - key: FARE_MEDIUM_TOKEN_PEPPER
+        sync: false
+      - key: PASSENGER_PHONE_PEPPER
+        sync: false
+      - key: PASSENGER_PHONE_AES_KEY
+        sync: false
+
