@@ -21,8 +21,10 @@ import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
+import vn.unipass.dto.response.entitlement.EntitlementOcrResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
 import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.EntitlementOcrService;
 import vn.unipass.service.PassengerEntitlementApplicationService;
 
 @Tag(name = "Entitlement", description = "Đo (Measure): passenger entitlement applications and catalog (UNI-102).")
@@ -32,6 +34,7 @@ import vn.unipass.service.PassengerEntitlementApplicationService;
 public class PassengerEntitlementController {
 
     PassengerEntitlementApplicationService passengerEntitlementApplicationService;
+    EntitlementOcrService entitlementOcrService;
     CurrentUserService currentUserService;
 
     @Operation(summary = "List entitlement types that need evidence",
@@ -76,10 +79,29 @@ public class PassengerEntitlementController {
                 .body(evidence.resource());
     }
 
-    @Operation(summary = "Submit an entitlement application with one proof image",
+    @Operation(summary = "OCR entitlement proof image(s)",
+            description = "Gemini multimodal parse into form fields for the given entitlementCode. Optional second image for FREE_POOR. "
+                    + "Requires GEMINI_API_KEY. AI never writes money amounts.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Structured OCR fields."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "OCR failed or bad image."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "OCR not configured or unavailable.")
+    })
+    @PostMapping(value = "/passengers/me/entitlements/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<EntitlementOcrResponse> ocr(
+            @Parameter(description = "EntitlementCode from the catalog.") @RequestParam String entitlementCode,
+            @Parameter(description = "Primary proof JPEG/PNG.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
+            @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
+                    MultipartFile photoExtra) {
+        return ApiResponse.success(
+                ResponseMessage.ENTITLEMENT_OCR_SUCCESS,
+                entitlementOcrService.extract(entitlementCode, photoEvidence, photoExtra));
+    }
+
+    @Operation(summary = "Submit an entitlement application with proof image(s)",
             description = "Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. "
-                    + "One PENDING of any type blocks a new submit. One JPEG/PNG max 5 MB. "
-                    + "Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.")
+                    + "One PENDING of any type blocks a new submit. Primary JPEG/PNG proof max 5 MB; optional photoExtra for FREE_POOR. "
+                    + "DocumentType follows 03 §4.6 (STUDENT_CARD, POOR_HOUSEHOLD_CERT, …). Source: LOCAL-ENT-01.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "PENDING application created."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Passenger or type missing."),
@@ -93,9 +115,14 @@ public class PassengerEntitlementController {
             @Parameter(description = "Full name.") @RequestParam String fullName,
             @Parameter(description = "Date of birth (ISO).") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateOfBirth,
             @Parameter(description = "Contact phone.") @RequestParam String phoneNumber,
-            @Parameter(description = "School or issuer name (required for PRIORITY_STUDENT).") @RequestParam(required = false) String issuerName,
-            @Parameter(description = "Student id or reference.") @RequestParam(required = false) String issuerReference,
-            @Parameter(description = "JPEG or PNG proof image.") @RequestParam("file") MultipartFile file) {
+            @Parameter(description = "School / UBND / company name.") @RequestParam(required = false) String issuerName,
+            @Parameter(description = "Student id, certificate number, or employee code.") @RequestParam(required = false)
+                    String issuerReference,
+            @Parameter(description = "Expiry printed on the proof (student card / worker confirm / …).")
+                    @RequestParam(required = false) String documentExpiry,
+            @Parameter(description = "Primary proof JPEG/PNG.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
+            @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
+                    MultipartFile photoExtra) {
         EntitlementApplicationResponse data = passengerEntitlementApplicationService.submitApplication(
                 currentUserService.currentUserId(),
                 entitlementCode,
@@ -104,7 +131,9 @@ public class PassengerEntitlementController {
                 phoneNumber,
                 issuerName,
                 issuerReference,
-                file);
+                documentExpiry,
+                photoEvidence,
+                photoExtra);
         return ApiResponse.<EntitlementApplicationResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message(ResponseMessage.ENTITLEMENT_SUBMIT_SUCCESS.getMessage())

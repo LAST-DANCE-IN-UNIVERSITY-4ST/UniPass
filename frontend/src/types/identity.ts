@@ -17,6 +17,21 @@ export type PassengerIdentityStatusDto = {
   rejectReason?: string | null
 }
 
+export type CccdOcrDto = {
+  idNumber?: string | null
+  fullName?: string | null
+  dateOfBirth?: string | null
+  sex?: string | null
+  nationality?: string | null
+  placeOfOrigin?: string | null
+  placeOfResidence?: string | null
+  issueDate?: string | null
+  expiryDate?: string | null
+  features?: string | null
+  documentTypeFront?: string | null
+  documentTypeBack?: string | null
+}
+
 export type IdentityReviewDto = {
   passengerIdentityId: number
   passengerId: string
@@ -26,7 +41,8 @@ export type IdentityReviewDto = {
   idNumberLast4: string
   reviewStatus: IdentityReviewStatus
   rejectReason?: string | null
-  hasPhoto: boolean
+  hasPhotoFront: boolean
+  hasPhotoBack: boolean
   verifiedAt?: string | null
   verifiedMethod?: string | null
   createdAt?: string | null

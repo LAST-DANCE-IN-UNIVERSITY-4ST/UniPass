@@ -24,7 +24,13 @@ public interface PassengerIdentityMapper {
 
     @Mapping(target = "passengerFullName", source = "passengerFullName")
     @Mapping(target = "verificationLevel", source = "verificationLevel")
-    @Mapping(target = "hasPhoto", expression = "java(identity.getPhotoStorageKey() != null && !identity.getPhotoStorageKey().isBlank())")
+    @Mapping(
+            target = "hasPhotoFront",
+            expression = "java(identity.getPhotoStorageKey() != null && !identity.getPhotoStorageKey().isBlank())")
+    @Mapping(
+            target = "hasPhotoBack",
+            expression =
+                    "java(identity.getPhotoBackStorageKey() != null && !identity.getPhotoBackStorageKey().isBlank())")
     @Mapping(target = "createdAt", source = "identity.createdAt")
     IdentityReviewResponse toReviewResponse(
             PassengerIdentity identity, String passengerFullName, PassengerVerificationLevel verificationLevel);

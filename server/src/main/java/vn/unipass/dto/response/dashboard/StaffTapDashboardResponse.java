@@ -26,14 +26,17 @@ public class StaffTapDashboardResponse {
     @Schema(description = "Number of calendar days in the selected range.")
     int days;
 
-    @Schema(description = "ALL = whole network; BUS / METRO = scoped to the staff organization mode.")
+    @Schema(description = "ALL = bus + metro; BUS; METRO.")
     String scopeCode;
 
-    @Schema(description = "Human label for the scope, e.g. Xe buýt (TRANSERCO).")
+    @Schema(description = "Human label for the scope, e.g. Xe buýt (TRANSERCO) / Metro / Toàn mạng.")
     String scopeLabel;
 
-    @Schema(description = "Staff organization code when scoped, else null.")
+    @Schema(description = "Staff organization code when operator-scoped, else null.")
     String organizationCode;
+
+    @Schema(description = "True for FMC / non-operator accounts: UI may offer ALL|BUS|METRO filter. False locks to operator mode.")
+    boolean modeFilterAllowed;
 
     TodayKpi today;
     List<DailyPoint> daily;

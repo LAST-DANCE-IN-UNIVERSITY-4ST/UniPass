@@ -38,7 +38,7 @@ describe("SidebarNavigation", () => {
     expect(screen.getByText("Duyệt bù trừ")).toBeDefined()
     expect(screen.getByText("Quản lý nhân viên")).toBeDefined()
     expect(screen.getByText("Cổng soát vé")).toBeDefined()
-    expect(screen.getByText("Cảnh báo gian lận")).toBeDefined()
+    expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
 
     // Does not render passenger items
     expect(screen.queryByText("Vé của tôi")).toBeNull()
@@ -80,7 +80,7 @@ describe("SidebarNavigation", () => {
     expect(screen.getByText("Tổng quan")).toBeDefined()
     expect(screen.getByText("Sao kê đơn vị")).toBeDefined()
     expect(screen.getByText("Duyệt bù trừ")).toBeDefined()
-    expect(screen.getByText("Cảnh báo gian lận")).toBeDefined()
+    expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
 
     expect(screen.queryByText("Chốt kỳ bù trừ")).toBeNull()
     expect(screen.queryByText("Quản lý nhân viên")).toBeNull()

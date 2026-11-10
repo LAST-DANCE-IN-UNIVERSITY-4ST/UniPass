@@ -31,7 +31,8 @@ import vn.unipass.service.PhotoStorageService;
 import vn.unipass.service.SystemLogService;
 
 /**
- * Passenger uploads CCCD photo for counter verification. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
+ * Passenger uploads CCCD front and back photos for counter verification.
+ * Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
  */
 @Slf4j
 @Service
@@ -63,7 +64,8 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
 
     @Override
     @Transactional
-    public PassengerIdentityStatusResponse submit(UUID userAccountId, String idNumber, MultipartFile photo) {
+    public PassengerIdentityStatusResponse submit(
+            UUID userAccountId, String idNumber, MultipartFile photoFront, MultipartFile photoBack) {
         log.info("[PassengerIdentityApplicationService.submit] user={}", userAccountId);
         Passenger passenger = requirePassenger(userAccountId);
         if (isVerifiedEnough(passenger.getVerificationLevel())) {
@@ -74,7 +76,8 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             throw new AppException(ErrorCode.IDENTITY_PENDING_EXISTS);
         }
         String normalizedId = normalizeIdNumber(idNumber);
-        validatePhoto(photo);
+        validatePhoto(photoFront);
+        validatePhoto(photoBack);
         byte[] idHash = idNumberHasher.hash(normalizedId);
         var existingByHash = passengerIdentityRepository.findByIdentityTypeAndIdNumberHash(IdentityType.CCCD, idHash);
         if (existingByHash.isPresent()) {
@@ -87,16 +90,20 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             }
         }
 
-        String storageKey = photoStorageService.store(photo);
-        String sha256 = sha256Of(photo);
+        String frontKey = photoStorageService.store(photoFront);
+        String frontSha = sha256Of(photoFront);
+        String backKey = photoStorageService.store(photoBack);
+        String backSha = sha256Of(photoBack);
 
         PassengerIdentity identity;
         if (existingByHash.isPresent() && existingByHash.get().getReviewStatus() == IdentityReviewStatus.REJECTED) {
             identity = existingByHash.get();
             identity.setIdNumberEnc(idNumberEncryptor.encrypt(normalizedId));
             identity.setIdNumberLast4(last4(normalizedId));
-            identity.setPhotoStorageKey(storageKey);
-            identity.setPhotoSha256(sha256);
+            identity.setPhotoStorageKey(frontKey);
+            identity.setPhotoSha256(frontSha);
+            identity.setPhotoBackStorageKey(backKey);
+            identity.setPhotoBackSha256(backSha);
             identity.setReviewStatus(IdentityReviewStatus.PENDING);
             identity.setRejectReason(null);
             identity.setVerifiedAt(null);
@@ -111,8 +118,10 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
                     .idNumberEnc(idNumberEncryptor.encrypt(normalizedId))
                     .idNumberLast4(last4(normalizedId))
                     .isPrimary(false)
-                    .photoStorageKey(storageKey)
-                    .photoSha256(sha256)
+                    .photoStorageKey(frontKey)
+                    .photoSha256(frontSha)
+                    .photoBackStorageKey(backKey)
+                    .photoBackSha256(backSha)
                     .reviewStatus(IdentityReviewStatus.PENDING)
                     .createdBy(userAccountId)
                     .updatedBy(userAccountId)

@@ -24,6 +24,7 @@ import org.springframework.web.client.RestTemplate;
         PhysicalCardProperties.class,
         PassengerPiiProperties.class,
         AiRecommendationProperties.class,
+        GeminiOcrProperties.class,
         RideProperties.class
 })
 public class AppConfig {
@@ -46,6 +47,16 @@ public class AppConfig {
     // Short, dedicated timeout so a stalled AI scorer never holds up the recommendation job (ADR-0003 "Sửa đổi 2026-11-02").
     @Bean
     public RestTemplate aiRecommendationRestTemplate(AiRecommendationProperties properties) {
+        Duration timeout = Duration.ofMillis(properties.timeoutMs());
+        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
+                .withConnectTimeout(timeout)
+                .withReadTimeout(timeout);
+        return new RestTemplate(ClientHttpRequestFactories.get(settings));
+    }
+
+    /** Timeout for Gemini CCCD OCR (upload base64 images + generateContent). */
+    @Bean
+    public RestTemplate geminiOcrRestTemplate(GeminiOcrProperties properties) {
         Duration timeout = Duration.ofMillis(properties.timeoutMs());
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
                 .withConnectTimeout(timeout)

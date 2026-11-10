@@ -10,5 +10,8 @@ public interface StaffTapDashboardService {
      * @param fromInclusive start business date (nullable → default window ending today)
      * @param toInclusive end business date (nullable → today Asia/Ho_Chi_Minh)
      */
-    StaffTapDashboardResponse load(LocalDate fromInclusive, LocalDate toInclusive);
+    /**
+     * @param modeFilter optional {@code ALL} | {@code BUS} | {@code METRO}; blank/null → ALL (bus + metro).
+     */
+    StaffTapDashboardResponse load(LocalDate fromInclusive, LocalDate toInclusive, String modeFilter);
 }

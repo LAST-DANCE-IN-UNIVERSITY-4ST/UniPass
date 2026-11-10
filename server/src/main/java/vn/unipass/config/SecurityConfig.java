@@ -107,10 +107,18 @@ public class SecurityConfig {
     }
 
     // Only the web origins in CORS_ALLOWED_ORIGINS may send the session cookie (UNI-13 Q73).
+    // "*" must use allowedOriginPatterns — allowedOrigins + allowCredentials throws 500
+    // (IllegalArgumentException) on every CORS request, e.g. multipart OCR uploads.
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration corsConfiguration = new CorsConfiguration();
-        corsConfiguration.setAllowedOrigins(authProperties.corsAllowedOrigins());
+        List<String> origins = authProperties.corsAllowedOrigins();
+        boolean wildcard = origins.stream().anyMatch(o -> o != null && o.strip().equals("*"));
+        if (wildcard) {
+            corsConfiguration.setAllowedOriginPatterns(List.of("*"));
+        } else {
+            corsConfiguration.setAllowedOrigins(origins);
+        }
         corsConfiguration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         corsConfiguration.setAllowedHeaders(List.of("*"));
         corsConfiguration.setAllowCredentials(true);

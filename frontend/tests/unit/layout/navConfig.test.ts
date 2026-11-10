@@ -79,37 +79,38 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/fraud-alerts", user)).toBe(false)
     })
 
-    it("U6 CLEARING_APPROVER (Người duyệt bước 1) sees only dashboard, statements, approvals, fraud-alerts", () => {
+    it("U6 CLEARING_APPROVER (Người duyệt bước 1) sees only dashboard, statements, approvals", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["CLEARING_APPROVER"],
         permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals", "/fraud-alerts"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals"])
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)
       expect(canAccessRoute("/statements", user)).toBe(true)
       expect(canAccessRoute("/approvals", user)).toBe(true)
-      expect(canAccessRoute("/fraud-alerts", user)).toBe(true)
+      expect(canAccessRoute("/fraud-alerts", user)).toBe(false)
       expect(canAccessRoute("/settlement", user)).toBe(false)
       expect(canAccessRoute("/settlement/some-run-id", user)).toBe(false)
       expect(canAccessRoute("/staff", user)).toBe(false)
       expect(canAccessRoute("/gate", user)).toBe(false)
     })
 
-    it("U7 REGULATOR_APPROVER (Người duyệt bước 2) sees only dashboard, statements, approvals, fraud-alerts", () => {
+    it("U7 REGULATOR_APPROVER (Người duyệt bước 2) sees only dashboard, statements, approvals", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["REGULATOR_APPROVER"],
         permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals", "/fraud-alerts"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals"])
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)
       expect(canAccessRoute("/statements", user)).toBe(true)
       expect(canAccessRoute("/approvals", user)).toBe(true)
+      expect(canAccessRoute("/fraud-alerts", user)).toBe(false)
       expect(canAccessRoute("/settlement", user)).toBe(false)
       expect(canAccessRoute("/staff", user)).toBe(false)
     })

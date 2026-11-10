@@ -64,8 +64,10 @@ public class IdentityReviewController {
     })
     @PreAuthorize("hasAuthority('IDENTITY:REVIEW')")
     @GetMapping("/{passengerIdentityId}/photo/download")
-    public ResponseEntity<Resource> download(@PathVariable Long passengerIdentityId) {
-        DownloadedEvidence evidence = identityReviewService.downloadPhoto(passengerIdentityId);
+    public ResponseEntity<Resource> download(
+            @PathVariable Long passengerIdentityId,
+            @Parameter(description = "front or back") @RequestParam(defaultValue = "front") String side) {
+        DownloadedEvidence evidence = identityReviewService.downloadPhoto(passengerIdentityId, side);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(evidence.contentType()))
                 .contentLength(evidence.sizeBytes())

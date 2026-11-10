@@ -71,15 +71,16 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public DownloadedEvidence downloadPhoto(Long passengerIdentityId) {
-        log.info("[IdentityReviewService.downloadPhoto] {}", passengerIdentityId);
+    public DownloadedEvidence downloadPhoto(Long passengerIdentityId, String side) {
+        log.info("[IdentityReviewService.downloadPhoto] {} side={}", passengerIdentityId, side);
         PassengerIdentity identity = requireIdentity(passengerIdentityId);
-        if (identity.getPhotoStorageKey() == null || identity.getPhotoStorageKey().isBlank()) {
+        String storageKey = resolvePhotoKey(identity, side);
+        if (storageKey == null || storageKey.isBlank()) {
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
         }
-        Resource resource = photoStorageService.loadAsResource(identity.getPhotoStorageKey());
-        String storageKey = identity.getPhotoStorageKey();
-        String fileName = "identity-" + identity.getPassengerIdentityId() + extensionOf(storageKey);
+        Resource resource = photoStorageService.loadAsResource(storageKey);
+        String sideLabel = isBackSide(side) ? "back" : "front";
+        String fileName = "identity-" + identity.getPassengerIdentityId() + "-" + sideLabel + extensionOf(storageKey);
         String contentType = contentTypeOf(storageKey);
         long size = 0L;
         try {
@@ -88,6 +89,20 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
             // optional
         }
         return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    private static String resolvePhotoKey(PassengerIdentity identity, String side) {
+        if (isBackSide(side)) {
+            return identity.getPhotoBackStorageKey();
+        }
+        return identity.getPhotoStorageKey();
+    }
+
+    private static boolean isBackSide(String side) {
+        if (side == null || side.isBlank()) {
+            return false;
+        }
+        return "back".equalsIgnoreCase(side.strip());
     }
 
     @Override

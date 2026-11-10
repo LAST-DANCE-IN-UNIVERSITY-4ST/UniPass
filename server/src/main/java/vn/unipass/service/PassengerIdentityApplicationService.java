@@ -9,5 +9,7 @@ public interface PassengerIdentityApplicationService {
 
     PassengerIdentityStatusResponse getMyStatus(UUID userAccountId);
 
-    PassengerIdentityStatusResponse submit(UUID userAccountId, String idNumber, MultipartFile photo);
+    /** Submit CCCD front and back photos for counter verification. */
+    PassengerIdentityStatusResponse submit(
+            UUID userAccountId, String idNumber, MultipartFile photoFront, MultipartFile photoBack);
 }

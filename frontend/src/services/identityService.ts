@@ -1,15 +1,28 @@
 import { apiFormRequest, apiRequest, apiBasePath } from "../lib/api/apiClient"
-import type { IdentityReviewDto, PassengerIdentityStatusDto } from "../types/identity"
+import type { CccdOcrDto, IdentityReviewDto, PassengerIdentityStatusDto } from "../types/identity"
 
 export function getMyIdentityStatus() {
   return apiRequest<PassengerIdentityStatusDto>("/passengers/me/identity")
 }
 
-export function submitIdentityVerification(input: { idNumber: string; file: File }) {
+export function submitIdentityVerification(input: {
+  idNumber: string
+  photoFront: File
+  photoBack: File
+}) {
   const form = new FormData()
   form.append("idNumber", input.idNumber)
-  form.append("photo", input.file)
+  form.append("photoFront", input.photoFront)
+  form.append("photoBack", input.photoBack)
   return apiFormRequest<PassengerIdentityStatusDto>("/passengers/me/identity", form)
+}
+
+/** OCR CCCD front+back; fills form fields. Requires FPT_AI_API_KEY on server. */
+export function ocrCccdPhotos(input: { photoFront: File; photoBack: File }) {
+  const form = new FormData()
+  form.append("photoFront", input.photoFront)
+  form.append("photoBack", input.photoBack)
+  return apiFormRequest<CccdOcrDto>("/passengers/me/identity/ocr", form)
 }
 
 export function listIdentityReviews(reviewStatus?: string) {
@@ -28,6 +41,7 @@ export function rejectIdentity(passengerIdentityId: number, rejectReason: string
   })
 }
 
-export function identityPhotoDownloadUrl(passengerIdentityId: number) {
-  return `${apiBasePath()}/identities/${passengerIdentityId}/photo/download`
+/** side: front | back */
+export function identityPhotoDownloadUrl(passengerIdentityId: number, side: "front" | "back" = "front") {
+  return `${apiBasePath()}/identities/${passengerIdentityId}/photo/download?side=${side}`
 }
