@@ -30,7 +30,10 @@ describe("EntitlementReviewPanel", () => {
           validFrom: "2026-11-05",
           sourceChannel: "APP",
           issuerName: "Đại học Bách khoa Hà Nội",
-          evidenceFiles: [{ evidenceId: 1, documentType: "STUDENT_CARD", sha256: "ab", uploadedAt: "2026-11-05T00:00:00Z" }],
+          evidenceFiles: [
+            { evidenceId: 1, documentType: "CCCD_FRONT", sha256: "ab", uploadedAt: "2026-11-05T00:00:00Z" },
+            { evidenceId: 2, documentType: "CCCD_BACK", sha256: "cd", uploadedAt: "2026-11-05T00:00:00Z" },
+          ],
         },
       ]),
     })
@@ -42,7 +45,8 @@ describe("EntitlementReviewPanel", () => {
     expect(await screen.findByText("Nguyen Van A")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Duyệt" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Từ chối" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Xem ảnh" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Xem mặt trước" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Xem mặt sau" })).toBeTruthy()
     await waitFor(() => expect(screen.getByText("Sinh viên / học sinh")).toBeTruthy(), { timeout: 10_000 })
   }, 15_000)
 })

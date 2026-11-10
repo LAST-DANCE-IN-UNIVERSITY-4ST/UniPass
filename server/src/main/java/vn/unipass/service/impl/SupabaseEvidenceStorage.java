@@ -49,9 +49,10 @@ public class SupabaseEvidenceStorage implements EvidenceStorage {
                     ? contentType
                     : "application/octet-stream";
 
+            // CCCD photos can be multi-MB; 30s was timing out on slow links (HttpTimeoutException → 500).
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .timeout(Duration.ofSeconds(30))
+                    .timeout(Duration.ofSeconds(120))
                     .header("apikey", supabaseProperties.key())
                     .header("Authorization", "Bearer " + supabaseProperties.key())
                     .header("Content-Type", mediaType)
@@ -68,15 +69,18 @@ public class SupabaseEvidenceStorage implements EvidenceStorage {
             } else {
                 log.error("[SupabaseEvidenceStorage.store] Failed to store {}: HTTP {} - {}",
                         normalizedKey, statusCode, response.body());
-                throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+                throw new AppException(ErrorCode.EVIDENCE_STORAGE_UNAVAILABLE);
             }
+        } catch (java.net.http.HttpTimeoutException e) {
+            log.error("[SupabaseEvidenceStorage.store] Timeout storing file {} ({} bytes)", key, sizeBytes, e);
+            throw new AppException(ErrorCode.EVIDENCE_STORAGE_UNAVAILABLE);
         } catch (IOException e) {
             log.error("[SupabaseEvidenceStorage.store] I/O error storing file {}", key, e);
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.EVIDENCE_STORAGE_UNAVAILABLE);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             log.error("[SupabaseEvidenceStorage.store] Thread interrupted while storing file {}", key, e);
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.EVIDENCE_STORAGE_UNAVAILABLE);
         }
     }
 

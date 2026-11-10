@@ -16,7 +16,8 @@ export type SubmitEntitlementInput = {
   phoneNumber: string
   issuerName?: string
   issuerReference?: string
-  file: File
+  photoFront: File
+  photoBack: File
 }
 
 export function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
@@ -27,7 +28,8 @@ export function submitEntitlementApplication(input: SubmitEntitlementInput): Pro
   form.append("phoneNumber", input.phoneNumber)
   if (input.issuerName) form.append("issuerName", input.issuerName)
   if (input.issuerReference) form.append("issuerReference", input.issuerReference)
-  form.append("file", input.file)
+  form.append("photoFront", input.photoFront)
+  form.append("photoBack", input.photoBack)
   return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 

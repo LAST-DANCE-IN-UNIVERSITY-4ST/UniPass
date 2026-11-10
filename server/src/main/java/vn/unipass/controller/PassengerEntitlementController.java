@@ -78,8 +78,8 @@ public class PassengerEntitlementController {
 
     @Operation(summary = "Submit an entitlement application with one proof image",
             description = "Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. "
-                    + "One PENDING of any type blocks a new submit. One JPEG/PNG max 5 MB. "
-                    + "Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.")
+                    + "One PENDING of any type blocks a new submit. Two JPEG/PNG CCCD images (front + back), each max 5 MB. "
+                    + "Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "PENDING application created."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Passenger or type missing."),
@@ -95,7 +95,8 @@ public class PassengerEntitlementController {
             @Parameter(description = "Contact phone.") @RequestParam String phoneNumber,
             @Parameter(description = "School or issuer name (required for PRIORITY_STUDENT).") @RequestParam(required = false) String issuerName,
             @Parameter(description = "Student id or reference.") @RequestParam(required = false) String issuerReference,
-            @Parameter(description = "JPEG or PNG proof image.") @RequestParam("file") MultipartFile file) {
+            @Parameter(description = "CCCD front JPEG/PNG.") @RequestParam("photoFront") MultipartFile photoFront,
+            @Parameter(description = "CCCD back JPEG/PNG.") @RequestParam("photoBack") MultipartFile photoBack) {
         EntitlementApplicationResponse data = passengerEntitlementApplicationService.submitApplication(
                 currentUserService.currentUserId(),
                 entitlementCode,
@@ -104,7 +105,8 @@ public class PassengerEntitlementController {
                 phoneNumber,
                 issuerName,
                 issuerReference,
-                file);
+                photoFront,
+                photoBack);
         return ApiResponse.<EntitlementApplicationResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message(ResponseMessage.ENTITLEMENT_SUBMIT_SUCCESS.getMessage())

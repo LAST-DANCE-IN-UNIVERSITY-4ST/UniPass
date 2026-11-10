@@ -26,7 +26,8 @@ describe("IdentityReviewPanel (T15)", () => {
           identityType: "CCCD",
           idNumberLast4: "8901",
           reviewStatus: "PENDING",
-          hasPhoto: true,
+          hasPhotoFront: true,
+          hasPhotoBack: true,
         },
       ]),
     })
@@ -40,6 +41,7 @@ describe("IdentityReviewPanel (T15)", () => {
     expect(await screen.findByText("Nguyen Van C")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Duyệt" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Từ chối" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Xem ảnh" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Xem mặt trước" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Xem mặt sau" })).toBeTruthy()
   })
 })

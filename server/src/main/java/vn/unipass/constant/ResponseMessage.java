@@ -100,7 +100,8 @@ public enum ResponseMessage {
     IDENTITY_LIST_SUCCESS("Lấy danh sách hồ sơ xác thực thành công"),
     IDENTITY_DETAIL_SUCCESS("Lấy chi tiết hồ sơ xác thực thành công"),
     IDENTITY_APPROVE_SUCCESS("Duyệt xác thực danh tính thành công"),
-    IDENTITY_REJECT_SUCCESS("Từ chối xác thực danh tính thành công");
+    IDENTITY_REJECT_SUCCESS("Từ chối xác thực danh tính thành công"),
+    IDENTITY_OCR_SUCCESS("Đọc thông tin CCCD thành công");
 
     private final String message;
 

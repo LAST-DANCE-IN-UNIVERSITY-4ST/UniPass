@@ -12,7 +12,8 @@ public interface IdentityReviewService {
 
     IdentityReviewResponse get(Long passengerIdentityId);
 
-    DownloadedEvidence downloadPhoto(Long passengerIdentityId);
+    /** side is {@code front} or {@code back}. */
+    DownloadedEvidence downloadPhoto(Long passengerIdentityId, String side);
 
     IdentityReviewResponse approve(Long passengerIdentityId, UUID reviewerUserAccountId);
 

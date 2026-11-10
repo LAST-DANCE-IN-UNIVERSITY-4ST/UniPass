@@ -60,7 +60,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                     "0901234567",
                     "Đại học Bách khoa Hà Nội",
                     null,
-                    pngFile());
+                    pngFile(), pngFile());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
@@ -79,10 +79,10 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0912345678",
                 "Đại học Kinh tế Quốc dân",
                 "SV001",
-                pngFile());
+                pngFile(), pngFile());
         assertThat(created.getApprovalStatus()).isEqualTo("PENDING");
         assertThat(created.getSourceChannel()).isEqualTo("APP");
-        assertThat(created.getEvidenceFiles()).hasSize(1);
+        assertThat(created.getEvidenceFiles()).hasSize(2);
         assertThat(created.getIssuerName()).isEqualTo("Đại học Kinh tế Quốc dân");
         String fullName = admin().queryForObject(
                 "select FullName from tblPassenger where PassengerId = ?", String.class, pax.passengerId());
@@ -110,7 +110,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                     "0923456789",
                     null,
                     null,
-                    empty);
+                    empty, pngFile());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.EVIDENCE_FILE_EMPTY);
@@ -129,7 +129,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0934567890",
                 "Đại học Công nghệ — ĐHQGHN",
                 null,
-                pngFile());
+                pngFile(), pngFile());
         // Approve qua service (không login staff — OTP mail cần MailHog; quyền SUPPORT_AGENT lấy từ seed).
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
@@ -152,7 +152,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0945678901",
                 "Đại học Bách khoa Hà Nội",
                 null,
-                pngFile());
+                pngFile(), pngFile());
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
@@ -171,7 +171,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0956789012",
                 null,
                 null,
-                pngFile());
+                pngFile(), pngFile());
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         EntitlementApplicationResponse rejected =
@@ -192,7 +192,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0967890123",
                 null,
                 null,
-                pngFile());
+                pngFile(), pngFile());
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         try {
@@ -215,7 +215,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0978901234",
                 null,
                 null,
-                pngFile());
+                pngFile(), pngFile());
         Long evidenceId = created.getEvidenceFiles().get(0).getEvidenceId();
         var downloaded = reviewService.downloadEvidence(created.getPassengerEntitlementId(), evidenceId);
         assertThat(downloaded.resource()).isNotNull();
@@ -234,7 +234,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0989012345",
                 null,
                 null,
-                pngFile());
+                pngFile(), pngFile());
         Cookie session = loginAs(pax.email());
         String token = UUID.randomUUID().toString();
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/entitlements/" + created.getPassengerEntitlementId() + "/approve")
@@ -258,7 +258,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0990123456",
                 "Đại học Công nghệ — ĐHQGHN",
                 null,
-                pngFile());
+                pngFile(), pngFile());
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
@@ -271,7 +271,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                     "0990123456",
                     "Đại học Công nghệ — ĐHQGHN",
                     null,
-                    pngFile());
+                    pngFile(), pngFile());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);

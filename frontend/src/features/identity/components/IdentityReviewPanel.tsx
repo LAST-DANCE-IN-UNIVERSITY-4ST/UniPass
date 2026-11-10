@@ -117,11 +117,13 @@ export function IdentityReviewPanel() {
     }
   }
 
-  const openPhoto = (row: IdentityReviewDto) => {
-    setPreviewTitle(
-      `${row.passengerFullName ?? ""} — ····${row.idNumberLast4}`,
-    )
-    setPreviewUrl(identityPhotoDownloadUrl(row.passengerIdentityId))
+  const openPhoto = (row: IdentityReviewDto, side: "front" | "back") => {
+    const sideLabel =
+      side === "front"
+        ? t("identity.photoFront", { fallback: "Mặt trước" })
+        : t("identity.photoBack", { fallback: "Mặt sau" })
+    setPreviewTitle(`${row.passengerFullName ?? ""} — ····${row.idNumberLast4} (${sideLabel})`)
+    setPreviewUrl(identityPhotoDownloadUrl(row.passengerIdentityId, side))
   }
 
   const columns: ColumnsType<IdentityReviewDto> = [
@@ -146,11 +148,18 @@ export function IdentityReviewPanel() {
       key: "actions",
       render: (_, row) => (
         <Space direction="vertical" size="small" className="w-full min-w-[220px]">
-          {row.hasPhoto ? (
-            <Button size="small" onClick={() => openPhoto(row)}>
-              {t("identity.viewPhoto", { fallback: "Xem ảnh" })}
-            </Button>
-          ) : null}
+          <Space wrap size="small">
+            {row.hasPhotoFront ? (
+              <Button size="small" onClick={() => openPhoto(row, "front")}>
+                {t("identity.viewPhotoFront", { fallback: "Xem mặt trước" })}
+              </Button>
+            ) : null}
+            {row.hasPhotoBack ? (
+              <Button size="small" onClick={() => openPhoto(row, "back")}>
+                {t("identity.viewPhotoBack", { fallback: "Xem mặt sau" })}
+              </Button>
+            ) : null}
+          </Space>
           {row.reviewStatus === "PENDING" ? (
             <>
               <Input.TextArea
@@ -195,7 +204,7 @@ export function IdentityReviewPanel() {
     <div className="space-y-4">
       <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
         {t("identity.reviewHint", {
-          fallback: "Xem ảnh CCCD và duyệt hoặc từ chối. Duyệt sẽ gán COUNTER_VERIFIED.",
+          fallback: "Xem ảnh CCCD mặt trước/sau và duyệt hoặc từ chối. Duyệt sẽ gán COUNTER_VERIFIED.",
         })}
       </Typography.Paragraph>
       <Select

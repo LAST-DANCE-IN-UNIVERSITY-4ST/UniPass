@@ -38,7 +38,8 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
   const [history, setHistory] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [fileList, setFileList] = useState<UploadFile[]>([])
+  const [frontList, setFrontList] = useState<UploadFile[]>([])
+  const [backList, setBackList] = useState<UploadFile[]>([])
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [updateOpen, setUpdateOpen] = useState(false)
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null)
@@ -97,20 +98,37 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
     }
   }, [localPreviewUrl])
 
-  const openLocalPreview = () => {
-    const file = fileList[0]?.originFileObj
+  const pickEvidence = (row: EntitlementApplicationDto, side: "front" | "back") => {
+    const files = row.evidenceFiles ?? []
+    const wanted = side === "front" ? "CCCD_FRONT" : "CCCD_BACK"
+    const byType = files.find((f) => f.documentType === wanted)
+    if (byType) return byType
+    if (side === "front") return files[0]
+    return files[1]
+  }
+
+  const openLocalPreview = (side: "front" | "back") => {
+    const file = (side === "front" ? frontList : backList)[0]?.originFileObj
     if (!file) return
     if (localPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(localPreviewUrl)
-    setLocalPreviewTitle(file.name)
+    const sideLabel =
+      side === "front"
+        ? t("entitlement.photoFront", { fallback: "Mặt trước" })
+        : t("entitlement.photoBack", { fallback: "Mặt sau" })
+    setLocalPreviewTitle(`${sideLabel} — ${file.name}`)
     setLocalPreviewUrl(URL.createObjectURL(file))
   }
 
-  const openStoredEvidence = async (row: EntitlementApplicationDto) => {
-    const evidence = row.evidenceFiles?.[0]
+  const openStoredEvidence = async (row: EntitlementApplicationDto, side: "front" | "back") => {
+    const evidence = pickEvidence(row, side)
     if (!evidence) return
     await ensureCsrfToken()
+    const sideLabel =
+      side === "front"
+        ? t("entitlement.photoFront", { fallback: "Mặt trước" })
+        : t("entitlement.photoBack", { fallback: "Mặt sau" })
     setRemotePreviewTitle(
-      t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode }),
+      `${t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode })} (${sideLabel})`,
     )
     setRemotePreviewUrl(
       `${apiBasePath()}/passengers/me/entitlements/${row.passengerEntitlementId}/evidence/${evidence.evidenceId}/download`,
@@ -118,11 +136,14 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
   }
 
   const onFinish = async (values: FormValues) => {
-    const file = fileList[0]?.originFileObj
-    if (!file) {
+    const photoFront = frontList[0]?.originFileObj
+    const photoBack = backList[0]?.originFileObj
+    if (!photoFront || !photoBack) {
       setMessage({
         type: "error",
-        text: t("entitlement.fileRequired", { fallback: "Cần chọn một ảnh minh chứng (JPEG/PNG)." }),
+        text: t("entitlement.fileRequired", {
+          fallback: "Cần chọn đủ ảnh CCCD mặt trước và mặt sau (JPEG/PNG).",
+        }),
       })
       return
     }
@@ -147,11 +168,13 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
         phoneNumber: values.phoneNumber,
         issuerName,
         issuerReference: values.issuerReference,
-        file,
+        photoFront,
+        photoBack,
       })
       setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
       form.resetFields()
-      setFileList([])
+      setFrontList([])
+      setBackList([])
       setUpdateOpen(false)
       setMessage({
         type: "success",
@@ -215,11 +238,26 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
                     "Đối tượng: {{code}}. Form đã khóa — không nộp thêm cho đến khi được duyệt hoặc từ chối.",
                 })}
               </div>
-              {pendingRow.evidenceFiles?.[0] ? (
-                <Button size="small" icon={<EyeOutlined />} onClick={() => void openStoredEvidence(pendingRow)}>
-                  {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
-                </Button>
-              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {pickEvidence(pendingRow, "front") ? (
+                  <Button
+                    size="small"
+                    icon={<EyeOutlined />}
+                    onClick={() => void openStoredEvidence(pendingRow, "front")}
+                  >
+                    {t("entitlement.viewPhotoFront", { fallback: "Xem mặt trước" })}
+                  </Button>
+                ) : null}
+                {pickEvidence(pendingRow, "back") ? (
+                  <Button
+                    size="small"
+                    icon={<EyeOutlined />}
+                    onClick={() => void openStoredEvidence(pendingRow, "back")}
+                  >
+                    {t("entitlement.viewPhotoBack", { fallback: "Xem mặt sau" })}
+                  </Button>
+                ) : null}
+              </div>
             </div>
           }
         />
@@ -242,9 +280,14 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
             })}
           </Typography.Paragraph>
           <div className="flex flex-wrap items-center gap-2">
-            {approvedRow.evidenceFiles?.[0] ? (
-              <Button icon={<EyeOutlined />} onClick={() => void openStoredEvidence(approvedRow)}>
-                {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+            {pickEvidence(approvedRow, "front") ? (
+              <Button icon={<EyeOutlined />} onClick={() => void openStoredEvidence(approvedRow, "front")}>
+                {t("entitlement.viewPhotoFront", { fallback: "Xem mặt trước" })}
+              </Button>
+            ) : null}
+            {pickEvidence(approvedRow, "back") ? (
+              <Button icon={<EyeOutlined />} onClick={() => void openStoredEvidence(approvedRow, "back")}>
+                {t("entitlement.viewPhotoBack", { fallback: "Xem mặt sau" })}
               </Button>
             ) : null}
             <Button type="default" onClick={() => setUpdateOpen(true)}>
@@ -338,30 +381,57 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
           </Form.Item>
 
           <Form.Item
-            label={t("entitlement.evidence", { fallback: "Ảnh minh chứng" })}
+            label={t("entitlement.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
             required
-            extra={t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB, một ảnh." })}
+            extra={t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB." })}
           >
             <div className="flex flex-wrap items-center gap-2">
               <Upload
                 accept="image/jpeg,image/png,.jpg,.jpeg,.png"
                 maxCount={1}
-                fileList={fileList}
+                fileList={frontList}
                 beforeUpload={() => false}
-                onChange={({ fileList: next }) => setFileList(next.slice(-1))}
+                onChange={({ fileList: next }) => setFrontList(next.slice(-1))}
                 showUploadList={{ showRemoveIcon: true }}
               >
                 <Button icon={<UploadOutlined />} size="small">
-                  {t("entitlement.pickEvidence", { fallback: "Chọn ảnh" })}
+                  {t("entitlement.pickPhotoFront", { fallback: "Chọn mặt trước" })}
                 </Button>
               </Upload>
               <Button
                 size="small"
                 icon={<EyeOutlined />}
-                disabled={!fileList[0]?.originFileObj}
-                onClick={openLocalPreview}
+                disabled={!frontList[0]?.originFileObj}
+                onClick={() => openLocalPreview("front")}
               >
-                {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+                {t("entitlement.viewPhotoFront", { fallback: "Xem mặt trước" })}
+              </Button>
+            </div>
+          </Form.Item>
+          <Form.Item
+            label={t("entitlement.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
+            required
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Upload
+                accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                maxCount={1}
+                fileList={backList}
+                beforeUpload={() => false}
+                onChange={({ fileList: next }) => setBackList(next.slice(-1))}
+                showUploadList={{ showRemoveIcon: true }}
+              >
+                <Button icon={<UploadOutlined />} size="small">
+                  {t("entitlement.pickPhotoBack", { fallback: "Chọn mặt sau" })}
+                </Button>
+              </Upload>
+              <Button
+                size="small"
+                icon={<EyeOutlined />}
+                disabled={!backList[0]?.originFileObj}
+                onClick={() => openLocalPreview("back")}
+              >
+                {t("entitlement.viewPhotoBack", { fallback: "Xem mặt sau" })}
               </Button>
             </div>
           </Form.Item>
@@ -378,7 +448,8 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
                 onClick={() => {
                   setUpdateOpen(false)
                   form.resetFields()
-                  setFileList([])
+                  setFrontList([])
+                  setBackList([])
                 }}
               >
                 {t("common.cancel", { fallback: "Hủy" })}
@@ -408,9 +479,22 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
                     <span className="text-text-muted">({row.rejectReason})</span>
                   ) : null}
                 </span>
-                {row.evidenceFiles?.[0] ? (
-                  <Button size="small" icon={<EyeOutlined />} onClick={() => void openStoredEvidence(row)}>
-                    {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
+                {pickEvidence(row, "front") ? (
+                  <Button
+                    size="small"
+                    icon={<EyeOutlined />}
+                    onClick={() => void openStoredEvidence(row, "front")}
+                  >
+                    {t("entitlement.viewPhotoFront", { fallback: "Xem mặt trước" })}
+                  </Button>
+                ) : null}
+                {pickEvidence(row, "back") ? (
+                  <Button
+                    size="small"
+                    icon={<EyeOutlined />}
+                    onClick={() => void openStoredEvidence(row, "back")}
+                  >
+                    {t("entitlement.viewPhotoBack", { fallback: "Xem mặt sau" })}
                   </Button>
                 ) : null}
               </li>

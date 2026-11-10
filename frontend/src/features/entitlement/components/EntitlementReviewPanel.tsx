@@ -116,14 +116,27 @@ export function EntitlementReviewPanel() {
     }
   }
 
-  const openEvidence = async (row: EntitlementApplicationDto) => {
-    const evidence = row.evidenceFiles?.[0]
+  const pickEvidence = (row: EntitlementApplicationDto, side: "front" | "back") => {
+    const files = row.evidenceFiles ?? []
+    const wanted = side === "front" ? "CCCD_FRONT" : "CCCD_BACK"
+    const byType = files.find((f) => f.documentType === wanted)
+    if (byType) return byType
+    if (side === "front") return files[0]
+    return files[1]
+  }
+
+  const openEvidence = async (row: EntitlementApplicationDto, side: "front" | "back") => {
+    const evidence = pickEvidence(row, side)
     if (!evidence) return
     await ensureCsrfToken()
+    const sideLabel =
+      side === "front"
+        ? t("entitlement.photoFront", { fallback: "Mặt trước" })
+        : t("entitlement.photoBack", { fallback: "Mặt sau" })
     setPreviewTitle(
       `${row.passengerFullName ?? ""} — ${t(`entitlement.code.${row.entitlementCode}`, {
         fallback: row.entitlementCode,
-      })}`,
+      })} (${sideLabel})`,
     )
     setPreviewUrl(
       `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${evidence.evidenceId}/download`,
@@ -158,9 +171,18 @@ export function EntitlementReviewPanel() {
       key: "actions",
       render: (_, row) => (
         <Space direction="vertical" size="small" className="w-full max-w-xs">
-          <Button size="small" onClick={() => void openEvidence(row)}>
-            {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
-          </Button>
+          <Space wrap size="small">
+            {pickEvidence(row, "front") ? (
+              <Button size="small" onClick={() => void openEvidence(row, "front")}>
+                {t("entitlement.viewPhotoFront", { fallback: "Xem mặt trước" })}
+              </Button>
+            ) : null}
+            {pickEvidence(row, "back") ? (
+              <Button size="small" onClick={() => void openEvidence(row, "back")}>
+                {t("entitlement.viewPhotoBack", { fallback: "Xem mặt sau" })}
+              </Button>
+            ) : null}
+          </Space>
           {row.approvalStatus === "PENDING" ? (
             <>
               <Button

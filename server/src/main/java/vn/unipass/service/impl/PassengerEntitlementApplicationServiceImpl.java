@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -40,7 +39,8 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.EvidenceValidator;
 
 /**
- * Submits app entitlement applications with one image. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q1, Q5, Q6, Q10.
+ * Submits app entitlement applications with CCCD front and back images.
+ * Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q1, Q5, Q6, Q10.
  */
 @Slf4j
 @Service
@@ -50,12 +50,8 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
     private static final int MAX_AGE_YEARS = 120;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
-    private static final Map<String, String> DOCUMENT_TYPE_BY_CODE = Map.of(
-            "PRIORITY_STUDENT", "STUDENT_CARD",
-            "FREE_POOR", "POOR_CERT",
-            "FREE_DISABLED", "DISABILITY_CERT",
-            "FREE_MERIT", "MERIT_CERT",
-            "PRIORITY_IZ_WORKER", "WORKER_CONFIRM");
+    private static final String DOCUMENT_TYPE_CCCD_FRONT = "CCCD_FRONT";
+    private static final String DOCUMENT_TYPE_CCCD_BACK = "CCCD_BACK";
 
     EntitlementTypeRepository entitlementTypeRepository;
     PassengerRepository passengerRepository;
@@ -101,7 +97,8 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             String phoneNumber,
             String issuerName,
             String issuerReference,
-            MultipartFile evidenceFile) {
+            MultipartFile photoFront,
+            MultipartFile photoBack) {
         log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {}", userAccountId, entitlementCode);
         Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -124,7 +121,8 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         }
         // Prefer profile DOB; request DOB only fills when profile is empty.
         validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
-        validateImage(evidenceFile);
+        validateImage(photoFront);
+        validateImage(photoBack);
 
         applyPassengerContact(passenger, fullName, dateOfBirth, phoneNumber, userAccountId);
         passengerRepository.save(passenger);
@@ -142,17 +140,24 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 .build();
         entitlement = passengerEntitlementRepository.saveAndFlush(entitlement);
 
-        EvidenceFileStore.StoredFile stored = evidenceFileStore.validateAndStore(
-                evidenceFile, 0, "entitlements/" + entitlement.getPassengerEntitlementId() + "/");
-        String documentType = DOCUMENT_TYPE_BY_CODE.getOrDefault(type.getEntitlementCode(), "OTHER");
-        EntitlementEvidence evidence = EntitlementEvidence.builder()
+        String prefix = "entitlements/" + entitlement.getPassengerEntitlementId() + "/";
+        OffsetDateTime uploadedAt = OffsetDateTime.now(clock);
+        EvidenceFileStore.StoredFile frontStored = evidenceFileStore.validateAndStore(photoFront, 0, prefix);
+        EvidenceFileStore.StoredFile backStored = evidenceFileStore.validateAndStore(photoBack, 1, prefix);
+        entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
                 .passengerEntitlementId(entitlement.getPassengerEntitlementId())
-                .documentType(documentType)
-                .storageKey(stored.storageKey())
-                .sha256(stored.sha256())
-                .uploadedAt(OffsetDateTime.now(clock))
-                .build();
-        entitlementEvidenceRepository.saveAndFlush(evidence);
+                .documentType(DOCUMENT_TYPE_CCCD_FRONT)
+                .storageKey(frontStored.storageKey())
+                .sha256(frontStored.sha256())
+                .uploadedAt(uploadedAt)
+                .build());
+        entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
+                .passengerEntitlementId(entitlement.getPassengerEntitlementId())
+                .documentType(DOCUMENT_TYPE_CCCD_BACK)
+                .storageKey(backStored.storageKey())
+                .sha256(backStored.sha256())
+                .uploadedAt(uploadedAt)
+                .build());
 
         systemLogService.log("PassengerEntitlementApplicationService", "submitApplication", "INFO",
                 "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);

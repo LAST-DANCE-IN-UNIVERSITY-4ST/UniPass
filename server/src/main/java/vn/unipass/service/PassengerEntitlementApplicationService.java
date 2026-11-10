@@ -17,6 +17,7 @@ public interface PassengerEntitlementApplicationService {
 
     List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId);
 
+    /** Submit with CCCD front and back evidence images. */
     EntitlementApplicationResponse submitApplication(
             UUID userAccountId,
             String entitlementCode,
@@ -25,7 +26,8 @@ public interface PassengerEntitlementApplicationService {
             String phoneNumber,
             String issuerName,
             String issuerReference,
-            MultipartFile evidenceFile);
+            MultipartFile photoFront,
+            MultipartFile photoBack);
 
     /** Own evidence only — ownership checked against the caller's passenger profile. */
     DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);

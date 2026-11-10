@@ -123,7 +123,7 @@ class IdentityVerificationUnitTest {
                         .idNumberLast4("8901")
                         .build());
 
-        PassengerIdentityStatusResponse status = applicationService.submit(userId, CCCD, png());
+        PassengerIdentityStatusResponse status = applicationService.submit(userId, CCCD, png(), png());
         assertThat(status.getReviewStatus()).isEqualTo(IdentityReviewStatus.PENDING);
         assertThat(status.getVerificationLevel()).isEqualTo(PassengerVerificationLevel.EMAIL_OTP);
         verify(passengerRepository, never()).save(any());
@@ -210,7 +210,7 @@ class IdentityVerificationUnitTest {
         when(passengerRepository.findByUserAccountId(userId)).thenReturn(Optional.of(pax));
         when(passengerIdentityRepository.existsByPassengerIdAndReviewStatus(pax.getPassengerId(), IdentityReviewStatus.PENDING))
                 .thenReturn(true);
-        assertThatThrownBy(() -> applicationService.submit(userId, CCCD, png()))
+        assertThatThrownBy(() -> applicationService.submit(userId, CCCD, png(), png()))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.IDENTITY_PENDING_EXISTS);
@@ -226,7 +226,7 @@ class IdentityVerificationUnitTest {
                         any(UUID.class), eq(IdentityReviewStatus.PENDING)))
                 .thenReturn(false);
         MockMultipartFile pdf = new MockMultipartFile("photo", "x.pdf", "application/pdf", new byte[] {1});
-        assertThatThrownBy(() -> applicationService.submit(userId, CCCD, pdf))
+        assertThatThrownBy(() -> applicationService.submit(userId, CCCD, pdf, png()))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.IDENTITY_PHOTO_INVALID);
@@ -257,7 +257,7 @@ class IdentityVerificationUnitTest {
                         eq(false)))
                 .thenReturn(PassengerIdentityStatusResponse.builder().build());
 
-        applicationService.submit(userId, CCCD, png());
+        applicationService.submit(userId, CCCD, png(), png());
         assertThat(captor.getValue().getIdentityType()).isEqualTo(IdentityType.CCCD);
         assertThat(ErrorCode.IDENTITY_TYPE_NOT_ALLOWED).isNotNull();
     }

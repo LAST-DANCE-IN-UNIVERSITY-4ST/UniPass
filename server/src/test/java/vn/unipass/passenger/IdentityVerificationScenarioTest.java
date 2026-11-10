@@ -77,7 +77,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T1() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse status =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         assertThat(status.getReviewStatus()).isEqualTo(IdentityReviewStatus.PENDING);
         assertThat(status.getVerificationLevel()).isEqualTo(PassengerVerificationLevel.EMAIL_OTP);
         assertThat(status.getIdNumberLast4()).isEqualTo("8901");
@@ -86,6 +86,11 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
                 String.class,
                 status.getPassengerIdentityId());
         assertThat(photoKey).isNotBlank();
+        String photoBackKey = admin().queryForObject(
+                "select PhotoBackStorageKey from tblPassengerIdentity where PassengerIdentityId = ?",
+                String.class,
+                status.getPassengerIdentityId());
+        assertThat(photoBackKey).isNotBlank();
         String level = admin().queryForObject(
                 "select VerificationLevel from tblPassenger where PassengerId = ?", String.class, pax.passengerId());
         assertThat(level).isEqualTo("EMAIL_OTP");
@@ -95,9 +100,9 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     @DisplayName("T2 second submit while PENDING → IDENTITY_PENDING_EXISTS")
     void T2() {
         Pax pax = newPassenger("EMAIL_OTP");
-        identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+        identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         try {
-            identityApplicationService.submit(pax.userId(), CCCD_ALT, identityPng());
+            identityApplicationService.submit(pax.userId(), CCCD_ALT, identityPng(), identityPng());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.IDENTITY_PENDING_EXISTS);
@@ -116,8 +121,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
                     java.time.LocalDate.of(1990, 1, 1),
                     "0901234567",
                     null,
-                    null,
-                    pngFile());
+                    null, pngFile(), pngFile());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
@@ -129,7 +133,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T4() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         IdentityReviewResponse approved =
                 identityReviewService.approve(submitted.getPassengerIdentityId(), sysAdminId());
         assertThat(approved.getReviewStatus()).isEqualTo(IdentityReviewStatus.APPROVED);
@@ -145,7 +149,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T5() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         identityReviewService.approve(submitted.getPassengerIdentityId(), sysAdminId());
         EntitlementApplicationResponse created = entitlementApplicationService.submitApplication(
                 pax.userId(),
@@ -154,8 +158,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
                 java.time.LocalDate.of(1988, 2, 2),
                 "0912345678",
                 null,
-                null,
-                pngFile());
+                null, pngFile(), pngFile());
         assertThat(created.getApprovalStatus()).isEqualTo("PENDING");
     }
 
@@ -164,7 +167,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T6() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         IdentityReviewResponse rejected = identityReviewService.reject(
                 submitted.getPassengerIdentityId(), sysAdminId(), "Ảnh mờ");
         assertThat(rejected.getReviewStatus()).isEqualTo(IdentityReviewStatus.REJECTED);
@@ -179,10 +182,10 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T7() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         identityReviewService.reject(submitted.getPassengerIdentityId(), sysAdminId(), "Ảnh mờ");
         PassengerIdentityStatusResponse again =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         assertThat(again.getReviewStatus()).isEqualTo(IdentityReviewStatus.PENDING);
         assertThat(again.getPassengerIdentityId()).isEqualTo(submitted.getPassengerIdentityId());
     }
@@ -192,7 +195,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T8() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         try {
             identityReviewService.reject(submitted.getPassengerIdentityId(), sysAdminId(), "  ");
             throw new AssertionError("expected AppException");
@@ -206,7 +209,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T9() {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
         identityReviewService.approve(submitted.getPassengerIdentityId(), sysAdminId());
         try {
             identityReviewService.approve(submitted.getPassengerIdentityId(), sysAdminId());
@@ -232,7 +235,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
         Pax pax = newPassenger("EMAIL_OTP");
         MockMultipartFile pdf = new MockMultipartFile("photo", "x.pdf", "application/pdf", new byte[] {1, 2, 3});
         try {
-            identityApplicationService.submit(pax.userId(), CCCD, pdf);
+            identityApplicationService.submit(pax.userId(), CCCD, pdf, identityPng());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.IDENTITY_PHOTO_INVALID);
@@ -244,8 +247,8 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
     void T12() throws Exception {
         Pax pax = newPassenger("EMAIL_OTP");
         PassengerIdentityStatusResponse submitted =
-                identityApplicationService.submit(pax.userId(), CCCD, identityPng());
-        DownloadedEvidence downloaded = identityReviewService.downloadPhoto(submitted.getPassengerIdentityId());
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
+        DownloadedEvidence downloaded = identityReviewService.downloadPhoto(submitted.getPassengerIdentityId(), "front");
         assertThat(downloaded.resource()).isNotNull();
         assertThat(downloaded.contentType()).isIn("image/png", "image/jpeg");
         Resource resource = downloaded.resource();
@@ -258,7 +261,7 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
         Pax pax = newPassenger("EKYC_ID");
         // Force a PENDING row despite already verified: insert via service would block — use JDBC then approve
         try {
-            identityApplicationService.submit(pax.userId(), CCCD, identityPng());
+            identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
             throw new AssertionError("expected IDENTITY_ALREADY_VERIFIED");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.IDENTITY_ALREADY_VERIFIED);

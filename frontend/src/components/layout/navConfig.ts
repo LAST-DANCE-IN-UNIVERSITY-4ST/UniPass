@@ -28,6 +28,8 @@ export interface NavItem {
   permission?: string
   /** Allowed roles (matched against CurrentUser.roles) */
   roles?: readonly string[]
+  /** When true, omit from the sidebar and block direct URL access */
+  hidden?: boolean
 }
 
 export const STAFF_NAV_ITEMS: readonly NavItem[] = [
@@ -99,6 +101,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     icon: AlertOutlined,
     permission: "FRAUD:VIEW",
     roles: ["CLEARING_APPROVER", "REGULATOR_APPROVER", "SUPPORT_AGENT", "AUDITOR"],
+    hidden: true,
   },
   {
     key: "entitlement-review",
@@ -219,7 +222,9 @@ export function holds(user: NavUser, item: NavItem): boolean {
 
 /** Menu items of the user type that the user's role and permissions reach. */
 export function getNavItemsForUser(user: NavUser): readonly NavItem[] {
-  return getNavItemsForUserType(user.userType).filter((item) => holds(user, item))
+  return getNavItemsForUserType(user.userType).filter(
+    (item) => !item.hidden && holds(user, item)
+  )
 }
 
 /** The `userType` rule of `isAllowedRoute`, then the permission and role of the page the path belongs to. */
@@ -255,7 +260,13 @@ export function canAccessRoute(pathname: string, user: NavUser): boolean {
     const page = STAFF_NAV_ITEMS.find(
       (item) => pathname === item.href || pathname.startsWith(item.href + "/")
     )
-    return page === undefined || holds(user, page)
+    if (page === undefined) {
+      return true
+    }
+    if (page.hidden) {
+      return false
+    }
+    return holds(user, page)
   }
 
   return true

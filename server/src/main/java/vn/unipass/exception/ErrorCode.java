@@ -125,6 +125,7 @@ public enum ErrorCode {
     EVIDENCE_FILE_TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Loại tệp không được hỗ trợ, chỉ chấp nhận PDF, DOCX, XLSX, CSV, PNG, JPG"),
     EVIDENCE_FILE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "Mỗi lần chỉ được đính kèm tối đa 5 tệp bằng chứng"),
     EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tệp bằng chứng"),
+    EVIDENCE_STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Không lưu được ảnh (kho lưu trữ quá chậm hoặc không phản hồi). Thử ảnh nhỏ hơn hoặc thử lại."),
     EVIDENCE_LOCKED_AFTER_DISPUTE(HttpStatus.CONFLICT, "Không thể xóa hoặc thay đổi tệp bằng chứng sau khi đã gửi quyết định"),
 
     // --- UNI-68: APPROVALS ---
@@ -169,7 +170,10 @@ public enum ErrorCode {
     IDENTITY_ID_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số CCCD/CMND là bắt buộc"),
     IDENTITY_ID_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "Số CCCD phải gồm 9 hoặc 12 chữ số"),
     IDENTITY_TYPE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Demo chỉ chấp nhận loại giấy tờ CCCD"),
-    IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số giấy tờ đã gắn với hành khách khác");
+    IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số giấy tờ đã gắn với hành khách khác"),
+    IDENTITY_OCR_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Chưa cấu hình GEMINI_API_KEY để đọc CCCD"),
+    IDENTITY_OCR_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Không đọc được thông tin trên ảnh CCCD"),
+    IDENTITY_OCR_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ OCR CCCD tạm thời không khả dụng");
 
     private final int code;
     private final String message;
