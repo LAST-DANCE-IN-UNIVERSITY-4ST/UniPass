@@ -11,6 +11,7 @@ import {
 } from "@ant-design/icons"
 import { Button } from "antd"
 import { useMemo, useState } from "react"
+import { generateUUID } from "../../../lib/util/uuid"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { PRODUCT_CODES as ALL_PRODUCT_CODES, productHint, productLabel } from "../lib/productLabel"
 
@@ -35,7 +36,7 @@ export interface ProductPickerProps {
 export function ProductPicker({ loading, onContinue }: ProductPickerProps) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<ProductCode>("MULTI_MONTH")
-  const idempotencyKey = useMemo(() => `${selected}-${crypto.randomUUID()}`, [selected])
+  const idempotencyKey = useMemo(() => `${selected}-${generateUUID()}`, [selected])
 
   return (
     <div className="flex flex-col gap-5">
