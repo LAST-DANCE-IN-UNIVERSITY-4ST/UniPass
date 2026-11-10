@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { generateUUID } from "../../../lib/util/uuid"
 import { Alert, Button, Form, Input, InputNumber, Modal, Skeleton } from "antd"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -70,7 +71,7 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
   const confirmPin = async (values: { pin: string }) => {
     if (pendingAmount == null) return
     const attempt = attemptRef.current
-    const idempotencyKey = attempt?.amountVnd === pendingAmount ? attempt.key : crypto.randomUUID()
+    const idempotencyKey = attempt?.amountVnd === pendingAmount ? attempt.key : generateUUID()
     attemptRef.current = { amountVnd: pendingAmount, key: idempotencyKey }
     setSubmitting(true)
     setPinError(null)

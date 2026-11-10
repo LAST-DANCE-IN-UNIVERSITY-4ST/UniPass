@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { generateUUID } from "../../../lib/util/uuid"
 import { IdcardOutlined } from "@ant-design/icons"
 import { Alert, Button, Empty, Pagination, Popconfirm, Skeleton, Tag } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -38,7 +39,7 @@ export function MyTicketsList() {
   const onCancel = async (passengerTicketId: string) => {
     let key = cancelKeysRef.current.get(passengerTicketId)
     if (!key) {
-      key = crypto.randomUUID()
+      key = generateUUID()
       cancelKeysRef.current.set(passengerTicketId, key)
     }
     setCancellingId(passengerTicketId)
