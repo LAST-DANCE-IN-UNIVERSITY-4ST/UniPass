@@ -833,6 +833,8 @@
     "topUpButton": "Top up",
     "topUpSuccess": "Top-up successful",
     "topUpError": "Top-up failed, please try again",
+    "gatewayPageMissing": "ZaloPay did not return a payment page. The wallet was not credited.",
+    "zalopayClosed": "The ZaloPay payment was not completed. The wallet was not credited.",
     "ledgerTitle": "Transaction history",
     "ledgerEmpty": "No transactions yet",
     "filterFrom": "From",
@@ -883,7 +885,7 @@
       "setupNow": "Set up a PIN now",
       "setupTitle": "Set up wallet PIN"
     },
-    "sandboxNotice": "SANDBOX: simulated money. With a VNPay code the browser goes to the gateway; without one the wallet is credited right after the PIN.",
+    "sandboxNotice": "SANDBOX: simulated money through ZaloPay. On a computer, ZaloPay shows a QR code for the ZaloPay Sandbox app to scan. Opened inside that app, the app shows its own payment screen.",
     "redirecting": "Redirecting to the payment gateway...",
     "result": {
       "missingData": "This address carries no payment data.",

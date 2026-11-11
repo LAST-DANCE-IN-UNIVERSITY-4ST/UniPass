@@ -5,14 +5,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.net.URI;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -30,57 +26,52 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import vn.unipass.service.VnPayGatewayClient.QueryResult;
+import vn.unipass.service.ZaloPayGatewayClient.QueryResult;
 
 /**
- * UNI-79 TEST.md T1 to T14: a wallet top-up through the VNPay gateway on a real PostgreSQL. The VNPay signature is computed
- * here with the JDK directly, so the test does not rely on VnPaySigner to judge VnPaySigner. QueryDr is a fake.
- * Expected amounts come from the TEST.md rows: 100,000 VND is vnp_Amount 10000000 (VNPay multiplies by 100).
+ * UNI-79 TEST.md T1 to T14: a wallet top-up through the ZaloPay gateway on a real PostgreSQL. The callback MAC is
+ * computed here with the JDK, so the test does not rely on ZaloPaySigner. The query is a fake. Amounts stay in VND.
  */
-@Import(VnPayTopUpScenarioTest.GatewayBeans.class)
+@Import(ZaloPayTopUpScenarioTest.GatewayBeans.class)
 @TestPropertySource(properties = {
         "unipass.payment.direct-top-up-enabled=false",
-        "unipass.vnpay.enabled=true",
-        "unipass.vnpay.tmn-code=TESTTMN",
-        "unipass.vnpay.hash-secret=test-secret-not-real"
+        "unipass.zalopay.enabled=true",
+        "unipass.zalopay.app-id=553",
+        "unipass.zalopay.key1=test-key1-not-real",
+        "unipass.zalopay.key2=test-key2-not-real",
+        "unipass.zalopay.create-url=https://sb-openapi.zalopay.vn/v2/create",
+        "unipass.zalopay.query-url=https://sb-openapi.zalopay.vn/v2/query",
+        "unipass.zalopay.redirect-url=http://localhost:3000/wallet/topup-result",
+        "unipass.zalopay.callback-url=http://localhost:8080/api/v1/payments/zalopay/callback",
+        "unipass.zalopay.expire-minutes=15"
 })
-class VnPayTopUpScenarioTest extends WalletScenarioSupport {
+class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
 
-    private static final String SECRET = "test-secret-not-real";
+    private static final String KEY2 = "test-key2-not-real";
 
     @TestConfiguration
     static class GatewayBeans {
         @Bean
         @Primary
-        FakeVnPayGatewayClient fakeVnPayGatewayClient() {
-            return new FakeVnPayGatewayClient();
+        FakeZaloPayGatewayClient fakeZaloPayGatewayClient() {
+            return new FakeZaloPayGatewayClient();
         }
     }
 
     @Autowired
-    FakeVnPayGatewayClient gateway;
+    FakeZaloPayGatewayClient gateway;
 
     @BeforeEach
     void resetGateway() {
         gateway.next = QueryResult.unavailable();
     }
 
-    // The gateway's own signing rule, written out independently: sorted name=encodedValue pairs, HMAC-SHA512, lower hex.
-    private static String sign(Map<String, String> params) throws Exception {
-        StringBuilder data = new StringBuilder();
-        for (Map.Entry<String, String> e : new TreeMap<>(params).entrySet()) {
-            if (e.getValue() == null || e.getValue().isEmpty()) {
-                continue;
-            }
-            if (data.length() > 0) {
-                data.append('&');
-            }
-            data.append(e.getKey()).append('=').append(URLEncoder.encode(e.getValue(), StandardCharsets.US_ASCII));
-        }
-        Mac mac = Mac.getInstance("HmacSHA512");
-        mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+    // HMAC-SHA256 of the raw callback data with key2, written out here so it does not call ZaloPaySigner.
+    private static String mac(String data) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(KEY2.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         StringBuilder hex = new StringBuilder();
-        for (byte b : mac.doFinal(data.toString().getBytes(StandardCharsets.UTF_8))) {
+        for (byte b : mac.doFinal(data.getBytes(StandardCharsets.UTF_8))) {
             hex.append(String.format("%02x", b));
         }
         return hex.toString();
@@ -99,41 +90,30 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
         return mvc.perform(request);
     }
 
-    private record Created(String paymentId, String txnRef, String paymentUrl) {}
+    private record Created(String paymentId, String txnRef, String paymentUrl, boolean sandbox) {}
 
     private Created create(Cookie session, UUID account, long amountVnd) throws Exception {
         ResultActions result = requestTopUp(session, account, topUpBody(amountVnd), UUID.randomUUID().toString())
                 .andExpect(status().isOk());
         String paymentId = body(result).at("/data/paymentId").asText();
         String url = body(result).at("/data/paymentUrl").asText();
-        String txnRef = null;
-        for (String pair : URI.create(url).getRawQuery().split("&")) {
-            if (pair.startsWith("vnp_TxnRef=")) {
-                txnRef = pair.substring("vnp_TxnRef=".length());
-            }
-        }
-        return new Created(paymentId, txnRef, url);
+        boolean sandbox = body(result).at("/data/sandbox").asBoolean();
+        return new Created(paymentId, gateway.lastAppTransId, url, sandbox);
     }
 
-    private Map<String, String> callback(Created c, long vnpAmount, String responseCode, String transactionStatus) throws Exception {
-        Map<String, String> params = new HashMap<>();
-        params.put("vnp_TxnRef", c.txnRef());
-        params.put("vnp_Amount", Long.toString(vnpAmount));
-        params.put("vnp_ResponseCode", responseCode);
-        params.put("vnp_TransactionStatus", transactionStatus);
-        params.put("vnp_TmnCode", "TESTTMN");
-        params.put("vnp_SecureHash", sign(params));
-        return params;
+    private String callbackBody(Created c, long amountVnd) throws Exception {
+        String data = "{\"app_id\":553,\"app_trans_id\":\"" + c.txnRef() + "\",\"amount\":" + amountVnd + "}";
+        return "{\"data\":" + jsonString(data) + ",\"mac\":\"" + mac(data) + "\",\"type\":1}";
     }
 
-    private ResultActions get(String path, Map<String, String> params) throws Exception {
-        var request = MockMvcRequestBuilders.get(path);
-        params.forEach(request::param);
-        return mvc.perform(request);
+    private static String jsonString(String raw) {
+        return "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
-    private ResultActions ipn(Map<String, String> params) throws Exception {
-        return get("/api/v1/payments/vnpay/ipn", params);
+    private ResultActions callback(Created c, long amountVnd) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.post("/api/v1/payments/zalopay/callback")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(callbackBody(c, amountVnd)));
     }
 
     private long balanceOf(UUID account) {
@@ -150,7 +130,7 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-79 T1 a request for 100,000 VND is PENDING, carries vnp_Amount 10000000, and does not touch the balance")
+    @DisplayName("UNI-79 T1 a request for 100,000 VND is PENDING, sends amount 100000, and does not touch the balance")
     void t1_requestIsPendingAndNothingIsCredited() throws Exception {
         Wallet a = newWallet("ACTIVE");
 
@@ -159,9 +139,12 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
         assertThat(paymentStatus(c.paymentId())).isEqualTo("PENDING");
         Map<String, Object> row = admin().queryForMap("select * from tblPayment where PaymentId = ?", UUID.fromString(c.paymentId()));
         assertThat(row.get("method")).isEqualTo("PAYMENT_GATEWAY");
-        assertThat(row.get("providercode")).isEqualTo("VNPAY");
+        assertThat(row.get("providercode")).isEqualTo("ZALOPAY");
         assertThat(row.get("purpose")).isEqualTo("WALLET_TOPUP");
-        assertThat(c.paymentUrl()).contains("vnp_Amount=10000000");
+        assertThat(gateway.lastAmount).isEqualTo("100000");
+        assertThat(gateway.lastExpireSeconds).isEqualTo("960");
+        assertThat(c.sandbox()).isTrue();
+        assertThat(c.paymentUrl()).contains("app_trans_id=" + c.txnRef());
         assertThat(balanceOf(a.transitAccountId())).isZero();
         assertThat(topUpLines(a.transitAccountId())).isZero();
     }
@@ -189,12 +172,12 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-79 T4 a valid IPN credits the wallet once: RspCode 00, SUCCEEDED, balance +100,000, one TOPUP line")
-    void t4_validIpnCredits() throws Exception {
+    @DisplayName("UNI-79 T4 a valid callback credits the wallet once: return_code 1, SUCCEEDED, balance +100,000, one TOPUP line")
+    void t4_validCallbackCredits() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
 
-        ipn(callback(c, 10_000_000, "00", "00")).andExpect(jsonPath("$.RspCode").value("00"));
+        callback(c, 100_000).andExpect(jsonPath("$.return_code").value(1));
 
         assertThat(paymentStatus(c.paymentId())).isEqualTo("SUCCEEDED");
         assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
@@ -202,80 +185,85 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-79 T5 the same IPN again answers 02 and does not credit twice")
-    void t5_repeatedIpnDoesNotCreditTwice() throws Exception {
+    @DisplayName("UNI-79 T5 the same callback again answers return_code 2 and does not credit twice")
+    void t5_repeatedCallbackDoesNotCreditTwice() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
-        Map<String, String> params = callback(c, 10_000_000, "00", "00");
-        ipn(params).andExpect(jsonPath("$.RspCode").value("00"));
+        callback(c, 100_000).andExpect(jsonPath("$.return_code").value(1));
 
-        ipn(params).andExpect(jsonPath("$.RspCode").value("02"));
+        callback(c, 100_000).andExpect(jsonPath("$.return_code").value(2));
 
         assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
         assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("UNI-79 T6 an IPN with a wrong signature answers 97 and changes nothing")
+    @DisplayName("UNI-79 T6 a callback with a wrong mac answers return_code -1 and changes nothing")
     void t6_badSignatureIsRejected() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
-        Map<String, String> params = callback(c, 10_000_000, "00", "00");
-        params.put("vnp_SecureHash", "0".repeat(128));
+        String data = "{\"app_trans_id\":\"" + c.txnRef() + "\",\"amount\":100000}";
 
-        ipn(params).andExpect(jsonPath("$.RspCode").value("97"));
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/payments/zalopay/callback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":" + jsonString(data) + ",\"mac\":\"00\",\"type\":1}"))
+                .andExpect(jsonPath("$.return_code").value(-1));
 
         assertThat(paymentStatus(c.paymentId())).isEqualTo("PENDING");
         assertThat(balanceOf(a.transitAccountId())).isZero();
     }
 
     @Test
-    @DisplayName("UNI-79 T7 a correctly signed IPN with a different amount answers 04 and credits nothing")
+    @DisplayName("UNI-79 T7 a correctly signed callback with a different amount answers return_code -1 and credits nothing")
     void t7_amountMismatchIsRejected() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
 
-        ipn(callback(c, 5_000_000, "00", "00")).andExpect(jsonPath("$.RspCode").value("04"));
+        callback(c, 50_000).andExpect(jsonPath("$.return_code").value(-1));
 
         assertThat(paymentStatus(c.paymentId())).isEqualTo("PENDING");
         assertThat(balanceOf(a.transitAccountId())).isZero();
     }
 
     @Test
-    @DisplayName("UNI-79 T8 an IPN with response code 24 (customer cancelled) ends the request CANCELLED, balance unchanged")
-    void t8_cancelledByCustomer() throws Exception {
+    @DisplayName("UNI-79 T8 a query with return_code 2 ends the request FAILED, balance unchanged")
+    void t8_gatewayReportsFailure() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(2, 100_000L);
 
-        ipn(callback(c, 10_000_000, "24", "02")).andExpect(jsonPath("$.RspCode").value("00"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("FAILED"));
 
-        assertThat(paymentStatus(c.paymentId())).isEqualTo("CANCELLED");
         assertThat(balanceOf(a.transitAccountId())).isZero();
     }
 
     @Test
-    @DisplayName("UNI-79 T9 with no IPN, the Return URL plus a successful QueryDr credits once, and a second Return adds nothing")
-    void t9_returnWithQueryDrCredits() throws Exception {
+    @DisplayName("UNI-79 T9 the return page plus a paid query credits once, and a second return adds nothing")
+    void t9_returnWithQueryCredits() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
-        gateway.next = new QueryResult(true, "00", 10_000_000L);
-        Map<String, String> params = callback(c, 10_000_000, "00", "00");
+        gateway.next = new QueryResult(1, 100_000L);
 
-        get("/api/v1/payments/vnpay/return", params).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("SUCCEEDED"));
-        get("/api/v1/payments/vnpay/return", params).andExpect(status().isOk());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("SUCCEEDED"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk());
 
         assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
         assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("UNI-79 T10 a Return URL that claims success but QueryDr says not finished leaves the request PENDING")
-    void t10_returnIsNotTrustedWithoutQueryDr() throws Exception {
+    @DisplayName("UNI-79 T10 a return while the query says the order is still processing leaves the request PENDING")
+    void t10_returnIsNotTrustedWhileProcessing() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
-        gateway.next = new QueryResult(true, "01", 10_000_000L);
+        gateway.next = new QueryResult(3, 100_000L);
 
-        get("/api/v1/payments/vnpay/return", callback(c, 10_000_000, "00", "00")).andExpect(jsonPath("$.data.status").value("PENDING"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(jsonPath("$.data.status").value("PENDING"));
 
         assertThat(balanceOf(a.transitAccountId())).isZero();
     }
@@ -286,7 +274,7 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
         Wallet a = newWallet("ACTIVE");
         Cookie session = loginAs(a);
         Created c = create(session, a.transitAccountId(), 100_000);
-        gateway.next = new QueryResult(true, "01", 10_000_000L);
+        gateway.next = new QueryResult(3, 100_000L);
         clock.advance(Duration.ofMinutes(16));
 
         mvc.perform(MockMvcRequestBuilders.get(API + "/" + a.transitAccountId() + "/top-up-requests/" + c.paymentId()).cookie(session))
@@ -330,5 +318,59 @@ class VnPayTopUpScenarioTest extends WalletScenarioSupport {
 
         assertThat(second).isEqualTo(first);
         assertThat(admin().queryForObject("select count(*) from tblPayment where TransitAccountId = ?", Integer.class, a.transitAccountId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UNI-79 T22 a callback whose app_id is not this merchant is rejected and the request stays PENDING")
+    void t22_wrongAppIdIsRejected() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        String data = "{\"app_id\":1,\"app_trans_id\":\"" + c.txnRef() + "\",\"amount\":100000}";
+
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/payments/zalopay/callback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":" + jsonString(data) + ",\"mac\":\"" + mac(data) + "\",\"type\":1}"))
+                .andExpect(jsonPath("$.return_code").value(-1));
+
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("PENDING");
+        assertThat(balanceOf(a.transitAccountId())).isZero();
+    }
+
+    @Test
+    @DisplayName("UNI-79 T23 a valid callback after the request was closed FAILED still credits once")
+    void t23_callbackAfterExpiryCredits() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        Created c = create(session, a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(3, 100_000L);
+        clock.advance(Duration.ofMinutes(16));
+        mvc.perform(MockMvcRequestBuilders.get(API + "/" + a.transitAccountId() + "/top-up-requests/" + c.paymentId()).cookie(session))
+                .andExpect(jsonPath("$.data.status").value("FAILED"));
+
+        callback(c, 100_000).andExpect(jsonPath("$.return_code").value(1));
+        callback(c, 100_000).andExpect(jsonPath("$.return_code").value(2));
+
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("SUCCEEDED");
+        assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
+        assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UNI-79 T24 a later paid query credits a request that an earlier query had closed as FAILED")
+    void t24_paidQueryAfterFailureCredits() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(2, 100_000L);
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(jsonPath("$.data.status").value("FAILED"));
+
+        gateway.next = new QueryResult(1, 100_000L);
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(jsonPath("$.data.status").value("SUCCEEDED"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(jsonPath("$.data.status").value("SUCCEEDED"));
+
+        assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
+        assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
     }
 }

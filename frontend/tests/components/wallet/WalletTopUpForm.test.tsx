@@ -121,7 +121,7 @@ describe("WalletTopUpForm", () => {
     expect(topUpCallsOf(calls)).toHaveLength(0)
   })
 
-  it("says the money is simulated and does not credit the wallet or open a receipt itself (UNI-79 Q11, Q13)", async () => {
+  it("says the money is simulated only after the server marks this order as sandbox (UNI-79 Q11, Q13)", async () => {
     setCsrfCookie()
     const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
@@ -130,12 +130,28 @@ describe("WalletTopUpForm", () => {
     render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
-    expect(screen.getByText(/SANDBOX: tiền giả lập/)).toBeTruthy()
+    expect(screen.queryByText(/SANDBOX: tiền giả lập/)).toBeNull()
     await submitAmountAndPin("50000")
     await waitFor(() => expect(topUpCallsOf(calls)).toHaveLength(1))
+    expect(await screen.findByText(/SANDBOX: tiền giả lập/)).toBeTruthy()
 
     expect(screen.queryByText("Giao dịch thành công")).toBeNull()
     expect(calls.some((c) => c.url.endsWith("/top-up"))).toBe(false)
+  })
+
+  it("does not say the money is simulated when the server says this order is not sandbox", async () => {
+    setCsrfCookie()
+    const calls = installFakeApi({
+      [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
+      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: ok({ ...TOPUP_REQUEST, sandbox: false }),
+    })
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
+    await screen.findByPlaceholderText("Nhập số tiền cần nạp")
+
+    await submitAmountAndPin("50000")
+    await waitFor(() => expect(topUpCallsOf(calls)).toHaveLength(1))
+
+    expect(screen.queryByText(/SANDBOX: tiền giả lập/)).toBeNull()
   })
 
   it("prompts to set up a PIN first when none is set yet, instead of showing the amount form", async () => {

@@ -66,7 +66,16 @@ Chủ task: anhnt9 (task riêng). Phần 1 chạm màn hình của Kiên (Chia &
 - **Q1 nguyên nhân gốc tìm được**: trong `frontend/src/lib/i18n/dictionaries/vi.json` (và `en.json`), nhóm `clearing` khai khoá `runMonthTitle` **hai lần** (dòng 950 dùng `{{period}}`, dòng 973 dùng `{{month}}`). JSON giữ khoá sau, còn `RunDetailView.tsx:280` truyền tham số `period`, nên `{{month}}` không được thay và tiêu đề hiện chuỗi giữ chỗ thay vì `10/2026`. Khoá `withSubsidy` cũng trùng. Cách sửa dự kiến: bỏ khoá trùng, thống nhất `{{period}}` (không đổi hàm định dạng).
 - **Q9 đọc là**: viết tài liệu hướng dẫn deploy cho Render và Oracle VM, không deploy thật và không thêm tệp cấu hình/CI trong task này. Nếu hiểu sai, sửa Answer.
 - **Q11 chưa phải câu trả lời**: ô này chứa yêu cầu nghiên cứu (luồng app vé tàu/định danh/QR, pháp lý VN, chuẩn quốc tế, cổng thanh toán, kiến trúc bảo mật, hệ thống tham khảo; "không tự ý đổi code trước khi xong báo cáo nghiên cứu"), không nói luồng nạp mới có đúng như đề xuất hay không. Chưa có luồng nạp chốt nên chưa viết PLAN cho phần 3.
-- **Q10 = B (VNPay Sandbox thật) mâu thuẫn một phần với Q8/Q9**: IPN phải là URL SSL công khai (nguồn VNPay), mà task này không deploy thật. Chạy trên máy cục bộ chỉ nhận được Return URL, và VNPay quy định Return URL không được cập nhật đơn.
+- **Q10 = B (VNPay Sandbox thật) mâu thuẫn một phần với Q8/Q9**: IPN phải là URL SSL công khai (nguồn VNPay), mà task này không deploy thật. Chạy trên máy cục bộ chỉ nhận được Return URL, và VNPay quy định Return URL không được cập nhật đơn. Từ 2026-11-11, Answer Q29 thay cổng này bằng ZaloPay Sandbox.
+
+## 1d. Answer bổ sung (2026-11-11)
+
+Người dùng yêu cầu đổi cổng và sửa theo review. Lời trong ô Answer là lời người dùng, không diễn giải thêm.
+
+| # | Câu hỏi | Answer |
+|---|---|---|
+| Q29 | Đổi cổng nạp ví sang ZaloPay, không dùng VNPay nữa? | đổi sang sử dụng zalopay đi nhé … chỉnh lại cái sandbox không dùng vnpay nữa |
+| Q30 | Callback hợp lệ đến sau khi đơn đã FAILED thì xử lý thế nào? Có chặn nhầm cổng thật không? | Callback có MAC hợp lệ và số tiền khớp thì phải cộng ví kể cả khi đơn đang FAILED do hết hạn. Gửi expire_duration_seconds khi tạo đơn, đặt lớn hơn cửa sổ 15 phút của mình một chút. Callback kiểm app_id. Host khác sb-openapi.zalopay.vn thì từ chối chạy, trừ khi có cờ production rõ ràng. Form và biên lai lấy nhãn từ request.sandbox do backend trả, không để cố định. |
 
 ## 1c. Nhiệm vụ 4 (người dùng thêm 10/11/2026): làm lại bản đồ chuyến đi cho thật
 

@@ -31,7 +31,7 @@ class TopUpPaymentMapperTest {
                 .method(PaymentMethod.PAYMENT_GATEWAY)
                 .status(PaymentStatus.PENDING)
                 .amountVnd(100_000L)
-                .providerCode("VNPAY")
+                .providerCode("ZALOPAY")
                 .providerTxnId("abc123")
                 .createdAt(createdAt)
                 .build();

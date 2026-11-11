@@ -36,7 +36,7 @@ export function TopUpResultPanel() {
     const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
     const run = async () => {
-      if (!searchParams.get("vnp_TxnRef")) {
+      if (!searchParams.get("app_trans_id")) {
         setError(t("wallet.result.missingData", { fallback: "Không có dữ liệu thanh toán trên đường dẫn này." }))
         return
       }
@@ -113,7 +113,7 @@ export function TopUpResultPanel() {
             type="info"
             showIcon
             title={t("wallet.sandboxNotice", {
-              fallback: "SANDBOX: giao dịch thử nghiệm qua cổng VNPay, tiền giả lập, không phải tiền thật.",
+              fallback: "SANDBOX: giao dịch thử nghiệm qua cổng ZaloPay, tiền giả lập, không phải tiền thật.",
             })}
             className="mb-3"
           />

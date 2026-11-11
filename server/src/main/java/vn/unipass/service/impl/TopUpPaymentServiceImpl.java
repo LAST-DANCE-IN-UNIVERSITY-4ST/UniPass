@@ -1,11 +1,13 @@
 package vn.unipass.service.impl;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -15,13 +17,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import vn.unipass.config.VnPayProperties;
+import vn.unipass.config.ZaloPayProperties;
 import vn.unipass.domain.idempotency.IdempotencyRequest;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
 import vn.unipass.domain.ledger.LedgerSource;
+import vn.unipass.dto.request.payment.ZaloPayCallbackRequest;
 import vn.unipass.dto.request.wallet.CreateTopUpRequest;
-import vn.unipass.dto.response.payment.VnPayIpnResponse;
+import vn.unipass.dto.response.payment.ZaloPayCallbackResponse;
 import vn.unipass.dto.response.wallet.TopUpRequestResponse;
 import vn.unipass.entity.Payment;
 import vn.unipass.entity.TransitAccount;
@@ -45,10 +48,12 @@ import vn.unipass.service.IdempotencyService;
 import vn.unipass.service.LedgerService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TopUpPaymentService;
-import vn.unipass.service.VnPayGatewayClient;
-import vn.unipass.service.VnPayGatewayClient.QueryResult;
+import vn.unipass.service.ZaloPayGatewayClient;
+import vn.unipass.service.ZaloPayGatewayClient.CreatedOrder;
+import vn.unipass.service.ZaloPayGatewayClient.QueryResult;
 import vn.unipass.service.WalletPinService;
-import vn.unipass.service.calculator.VnPaySigner;
+import vn.unipass.service.calculator.ZaloPayEndpoints;
+import vn.unipass.service.calculator.ZaloPaySigner;
 import vn.unipass.util.MoneyUtils;
 
 @Service
@@ -57,12 +62,14 @@ import vn.unipass.util.MoneyUtils;
 @Slf4j
 public class TopUpPaymentServiceImpl implements TopUpPaymentService {
 
-    static final String PROVIDER = "VNPAY";
+    static final String PROVIDER = "ZALOPAY";
+    static final String APP_USER = "unipass";
     static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
-    static final DateTimeFormatter VNP_DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    static final DateTimeFormatter APP_TRANS_DAY = DateTimeFormatter.ofPattern("yyMMdd");
+    static final ObjectMapper JSON = new ObjectMapper();
 
-    /** What the gateway said about one payment, reduced to what the wallet needs to decide. */
-    enum Outcome { SUCCESS, CANCELLED, FAILED, UNKNOWN }
+    /** What ZaloPay said about one payment, reduced to what the wallet needs to decide. */
+    enum Outcome { SUCCESS, FAILED, UNKNOWN }
 
     TransitAccountRepository transitAccountRepository;
     PaymentRepository paymentRepository;
@@ -73,13 +80,12 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     LedgerService ledgerService;
     SystemLogService systemLogService;
     TopUpPaymentMapper topUpPaymentMapper;
-    VnPayProperties properties;
-    VnPayGatewayClient gatewayClient;
+    ZaloPayProperties properties;
+    ZaloPayGatewayClient gatewayClient;
     TransactionTemplate transactionTemplate;
     Clock clock;
 
-    // One request to top up through the gateway. Same checks as the direct top-up (owner, ACTIVE wallet, PIN, amount),
-    // then a PENDING payment and the signed URL. A wrong PIN rolls the key back so a retry runs again (UNI-75 Q9).
+    // One request to top up through ZaloPay. Same checks as the direct top-up, then a PENDING payment and order_url.
     @Override
     @Transactional
     public IdempotentResult<TopUpRequestResponse> createTopUp(UUID transitAccountId, CreateTopUpRequest request,
@@ -96,10 +102,10 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.WALLET_TOPUP, userId, idempotencyKey,
                 "GATEWAY|" + transitAccountId + "|" + amount, HttpStatus.OK.value());
         return idempotencyService.execute(idempotency, TopUpRequestResponse.class,
-                () -> doCreate(userId, transitAccountId, amount, request.getPin(), clientIp));
+                () -> doCreate(userId, transitAccountId, amount, request.getPin()));
     }
 
-    private TopUpRequestResponse doCreate(UUID userId, UUID transitAccountId, long amount, String pin, String clientIp) {
+    private TopUpRequestResponse doCreate(UUID userId, UUID transitAccountId, long amount, String pin) {
         TransitAccount account = requireOwnedAccount(userId, transitAccountId, "createTopUp");
         if (account.getStatus() != TransitAccountStatus.ACTIVE) {
             log.warn("[TopUpPaymentService.createTopUp] Account {} is {}, request refused", transitAccountId, account.getStatus());
@@ -108,7 +114,6 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         walletPinService.verifyPin(transitAccountId, pin);
 
         UUID paymentId = UUID.randomUUID();
-        String txnRef = paymentId.toString().replace("-", "");
         Payment payment = paymentRepository.saveAndFlush(Payment.builder()
                 .paymentId(paymentId)
                 .transitAccountId(transitAccountId)
@@ -118,30 +123,52 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
                 .status(PaymentStatus.PENDING)
                 .amountVnd(amount)
                 .providerCode(PROVIDER)
-                .providerTxnId(txnRef)
+                .providerTxnId("pending-" + paymentId)
                 .createdBy(userId)
                 .updatedBy(userId)
                 .build());
 
         OffsetDateTime createdAt = payment.getCreatedAt();
-        OffsetDateTime expiresAt = createdAt.plusMinutes(properties.expireMinutes());
-        Map<String, String> params = new TreeMap<>();
-        params.put("vnp_Version", "2.1.0");
-        params.put("vnp_Command", "pay");
-        params.put("vnp_TmnCode", properties.tmnCode());
-        params.put("vnp_Amount", Long.toString(VnPaySigner.toVnpAmount(amount)));
-        params.put("vnp_CreateDate", VNP_DATE.format(createdAt.atZoneSameInstant(VIETNAM)));
-        params.put("vnp_ExpireDate", VNP_DATE.format(expiresAt.atZoneSameInstant(VIETNAM)));
-        params.put("vnp_CurrCode", "VND");
-        params.put("vnp_IpAddr", clientIp == null || clientIp.isBlank() ? "127.0.0.1" : clientIp);
-        params.put("vnp_Locale", "vn");
-        params.put("vnp_OrderInfo", "Nap vi UniPass " + txnRef.substring(0, 8));
-        params.put("vnp_OrderType", "other");
-        params.put("vnp_ReturnUrl", properties.returnUrl());
-        params.put("vnp_TxnRef", txnRef);
+        String appTransId = APP_TRANS_DAY.format(createdAt.atZoneSameInstant(VIETNAM)) + "_"
+                + paymentId.toString().replace("-", "");
+        String appTime = Long.toString(createdAt.toInstant().toEpochMilli());
+        String amountText = Long.toString(amount);
+        String embedData = "{\"redirecturl\":\"" + properties.redirectUrl() + "?app_trans_id=" + appTransId + "\"}";
+        String item = "[]";
+        String mac = ZaloPaySigner.createMac(properties.key1(), properties.appId(), appTransId, APP_USER, amountText,
+                appTime, embedData, item);
+
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("app_id", Long.parseLong(properties.appId()));
+        fields.put("app_user", APP_USER);
+        fields.put("app_trans_id", appTransId);
+        fields.put("app_time", createdAt.toInstant().toEpochMilli());
+        fields.put("amount", amount);
+        fields.put("item", item);
+        fields.put("embed_data", embedData);
+        fields.put("description", "UniPass nap vi " + appTransId);
+        // Website flow. bank_code is not part of the MAC. Source: overview, "bank_code phải là zalopayapp".
+        fields.put("bank_code", "zalopayapp");
+        fields.put("mac", mac);
+        // Not part of the MAC. One minute past our window (overview: 300 to 2,592,000 seconds).
+        fields.put("expire_duration_seconds", ZaloPayEndpoints.orderLifetimeSeconds(properties.expireMinutes()));
+        if (properties.callbackUrl() != null && !properties.callbackUrl().isBlank()) {
+            fields.put("callback_url", properties.callbackUrl());
+        }
+
+        CreatedOrder order = gatewayClient.createOrder(fields);
+        if (!order.accepted()) {
+            log.warn("[TopUpPaymentService.createTopUp] ZaloPay rejected order {}", appTransId);
+            throw new AppException(ErrorCode.PAYMENT_ORDER_REJECTED);
+        }
+        payment.setProviderTxnId(appTransId);
+        paymentRepository.save(payment);
 
         TopUpRequestResponse response = present(payment);
-        response.setPaymentUrl(properties.payUrl() + "?" + VnPaySigner.signedQuery(params, properties.hashSecret()));
+        response.setPaymentUrl(order.orderUrl());
+        response.setZpTransToken(order.zpTransToken());
+        response.setAppId(order.appId());
+        response.setAppTransId(appTransId);
         systemLogService.log("TopUpPaymentService", "createTopUp", "INFO",
                 "Top-up request " + paymentId + " for account " + transitAccountId + ", " + amount + " VND, PENDING");
         return response;
@@ -156,115 +183,144 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         Payment payment = paymentRepository.findById(paymentId)
                 .filter(p -> transitAccountId.equals(p.getTransitAccountId()) && isGatewayTopUp(p))
                 .orElseThrow(() -> new AppException(ErrorCode.TOPUP_REQUEST_NOT_FOUND));
-        return present(refreshFromGateway(payment, clientIp));
+        return present(refreshFromGateway(payment));
     }
 
-    // Return URL: the signature proves the parameters came from VNPay, but the result is taken from QueryDr (Q23, D1).
+    // The redirect only names the order. The result comes from the query API.
     @Override
-    public TopUpRequestResponse confirmFromReturn(Map<String, String> params, String clientIp) {
-        log.info("[TopUpPaymentService.confirmFromReturn] Browser returned from the gateway");
+    public TopUpRequestResponse confirmFromReturn(String appTransId, String clientIp) {
+        log.info("[TopUpPaymentService.confirmFromReturn] Browser returned for app_trans_id: {}", appTransId);
         requireGatewayEnabled();
-        if (!VnPaySigner.verify(params, properties.hashSecret())) {
-            log.warn("[TopUpPaymentService.confirmFromReturn] Signature check failed");
-            systemLogService.log("TopUpPaymentService", "confirmFromReturn", "WARN", "Return URL signature invalid");
-            throw new AppException(ErrorCode.PAYMENT_SIGNATURE_INVALID);
-        }
-        Payment payment = paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, params.get("vnp_TxnRef"))
+        Payment payment = paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, appTransId)
                 .filter(this::isGatewayTopUp)
                 .orElseThrow(() -> new AppException(ErrorCode.TOPUP_REQUEST_NOT_FOUND));
-        return present(refreshFromGateway(payment, clientIp));
+        return present(refreshFromGateway(payment));
     }
 
-    // IPN: follows the order VNPay documents (signature, order exists, amount, still pending) and answers with its codes.
+    // Callback is sent only after ZaloPay has collected the money. return_code 2 means we already credited it.
+    // A request already marked FAILED (expired, or an earlier query said unpaid) is still credited once when this
+    // callback is valid: ZaloPay will not call again after return_code 2.
     @Override
-    public VnPayIpnResponse confirmFromIpn(Map<String, String> params) {
-        log.info("[TopUpPaymentService.confirmFromIpn] IPN received");
-        if (!properties.enabled()) {
-            return new VnPayIpnResponse("99", "Gateway is disabled");
+    public ZaloPayCallbackResponse confirmFromCallback(ZaloPayCallbackRequest callback) {
+        log.info("[TopUpPaymentService.confirmFromCallback] Callback received");
+        if (!properties.configured()) {
+            return new ZaloPayCallbackResponse(-1, "Gateway is disabled");
         }
-        if (!VnPaySigner.verify(params, properties.hashSecret())) {
-            log.warn("[TopUpPaymentService.confirmFromIpn] Signature check failed");
-            systemLogService.log("TopUpPaymentService", "confirmFromIpn", "WARN", "IPN signature invalid");
-            return new VnPayIpnResponse("97", "Invalid signature");
+        if (callback == null || !ZaloPaySigner.callbackValid(properties.key2(), callback.data(), callback.mac())) {
+            log.warn("[TopUpPaymentService.confirmFromCallback] Signature check failed");
+            systemLogService.log("TopUpPaymentService", "confirmFromCallback", "WARN", "Callback signature invalid");
+            return new ZaloPayCallbackResponse(-1, "Invalid signature");
         }
-        Payment payment = paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, params.get("vnp_TxnRef"))
+        JsonNode data;
+        try {
+            data = JSON.readTree(callback.data());
+        } catch (Exception ex) {
+            return new ZaloPayCallbackResponse(-1, "Invalid data");
+        }
+        if (!appIdMatches(data)) {
+            log.warn("[TopUpPaymentService.confirmFromCallback] app_id does not match this merchant");
+            systemLogService.log("TopUpPaymentService", "confirmFromCallback", "WARN", "Callback app_id mismatch");
+            return new ZaloPayCallbackResponse(-1, "Invalid app_id");
+        }
+        String appTransId = data.path("app_trans_id").asText("");
+        long amount = data.path("amount").asLong(-1L);
+        Payment payment = paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, appTransId)
                 .filter(this::isGatewayTopUp).orElse(null);
         if (payment == null) {
-            return new VnPayIpnResponse("01", "Order not found");
+            return new ZaloPayCallbackResponse(-1, "Order not found");
         }
-        long vnpAmount = parseLong(params.get("vnp_Amount"));
-        if (vnpAmount != VnPaySigner.toVnpAmount(payment.getAmountVnd())) {
-            log.warn("[TopUpPaymentService.confirmFromIpn] Amount mismatch for payment {}: gateway {}, order {}",
-                    payment.getPaymentId(), vnpAmount, VnPaySigner.toVnpAmount(payment.getAmountVnd()));
-            systemLogService.log("TopUpPaymentService", "confirmFromIpn", "WARN",
-                    "IPN amount mismatch for payment " + payment.getPaymentId());
-            return new VnPayIpnResponse("04", "Invalid amount");
+        int code = acceptCollectedPayment(payment.getPaymentId(), amount);
+        if (code == -1) {
+            log.warn("[TopUpPaymentService.confirmFromCallback] Amount mismatch for payment {}: gateway {}, order {}",
+                    payment.getPaymentId(), amount, payment.getAmountVnd());
+            systemLogService.log("TopUpPaymentService", "confirmFromCallback", "WARN",
+                    "Callback amount mismatch for payment " + payment.getPaymentId());
+            return new ZaloPayCallbackResponse(-1, "Invalid amount");
         }
-        if (payment.getStatus() != PaymentStatus.PENDING) {
-            return new VnPayIpnResponse("02", "Order already confirmed");
-        }
-        String responseCode = params.get("vnp_ResponseCode");
-        String transactionStatus = params.get("vnp_TransactionStatus");
-        Outcome outcome;
-        if ("00".equals(responseCode) && "00".equals(transactionStatus)) {
-            outcome = Outcome.SUCCESS;
-        } else if ("24".equals(responseCode)) {
-            outcome = Outcome.CANCELLED;
-        } else {
-            outcome = Outcome.FAILED;
-        }
-        applyOutcome(payment.getPaymentId(), outcome, vnpAmount);
-        return new VnPayIpnResponse("00", "Confirm Success");
+        return code == 1
+                ? new ZaloPayCallbackResponse(1, "success")
+                : new ZaloPayCallbackResponse(2, "Order already confirmed");
     }
 
-    // Asks VNPay about a still-PENDING payment (when the gateway is on) and applies the answer; others are returned as they are.
-    private Payment refreshFromGateway(Payment payment, String clientIp) {
-        if (payment.getStatus() != PaymentStatus.PENDING) {
+    private boolean appIdMatches(JsonNode data) {
+        try {
+            return data.path("app_id").asLong(-1L) == Long.parseLong(properties.appId());
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+    }
+
+    // Asks ZaloPay about a PENDING payment, and about a FAILED one in case the money arrived after we closed it.
+    // return_code 1 paid, 2 failed, 3 still open. A FAILED row is left closed unless the query says it was paid.
+    private Payment refreshFromGateway(Payment payment) {
+        if (payment.getStatus() != PaymentStatus.PENDING && payment.getStatus() != PaymentStatus.FAILED) {
             return payment;
         }
-        QueryResult result = properties.enabled()
-                ? gatewayClient.queryTransaction(payment.getProviderTxnId(), payment.getCreatedAt(), clientIp)
+        QueryResult result = properties.configured()
+                ? gatewayClient.queryOrder(payment.getProviderTxnId())
                 : QueryResult.unavailable();
-        Outcome outcome = Outcome.UNKNOWN;
-        if (result.lookupOk()) {
-            outcome = switch (result.transactionStatus()) {
-                case "00" -> Outcome.SUCCESS;
-                case "02", "04", "07" -> Outcome.FAILED;
-                default -> Outcome.UNKNOWN;
-            };
+        Outcome outcome = switch (result.returnCode()) {
+            case 1 -> Outcome.SUCCESS;
+            case 2 -> Outcome.FAILED;
+            default -> Outcome.UNKNOWN;
+        };
+        if (payment.getStatus() == PaymentStatus.FAILED && outcome != Outcome.SUCCESS) {
+            return payment;
         }
-        return applyOutcome(payment.getPaymentId(), outcome, result.vnpAmount());
+        return applyOutcome(payment.getPaymentId(), outcome, result.amountVnd());
     }
 
-    // The only place a payment leaves PENDING. It runs under a row lock, so an IPN and a Return call cannot both credit the
-    // wallet, and a payment that is no longer PENDING is returned unchanged (idempotent, Q12).
-    private Payment applyOutcome(UUID paymentId, Outcome outcome, long vnpAmount) {
+    // return_code 1 credited now, 2 already credited, -1 amount does not match and nothing changed.
+    private int acceptCollectedPayment(UUID paymentId, long gatewayAmount) {
+        Integer code = transactionTemplate.execute(status -> {
+            Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                    .orElseThrow(() -> new AppException(ErrorCode.TOPUP_REQUEST_NOT_FOUND));
+            return creditIfCollected(payment, gatewayAmount);
+        });
+        return code == null ? -1 : code;
+    }
+
+    // The only place a payment leaves PENDING for a non-payment. A row lock stops two callers crediting twice.
+    private Payment applyOutcome(UUID paymentId, Outcome outcome, long gatewayAmount) {
         return transactionTemplate.execute(status -> {
             Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                     .orElseThrow(() -> new AppException(ErrorCode.TOPUP_REQUEST_NOT_FOUND));
+            if (outcome == Outcome.SUCCESS) {
+                creditIfCollected(payment, gatewayAmount);
+                return payment;
+            }
             if (payment.getStatus() != PaymentStatus.PENDING) {
                 return payment;
             }
-            switch (outcome) {
-                case SUCCESS -> {
-                    if (vnpAmount != VnPaySigner.toVnpAmount(payment.getAmountVnd())) {
-                        log.warn("[TopUpPaymentService.applyOutcome] Amount mismatch for payment {}, not credited", paymentId);
-                        systemLogService.log("TopUpPaymentService", "applyOutcome", "WARN",
-                                "Gateway amount differs from the order, payment " + paymentId + " not credited");
-                        return payment;
-                    }
-                    credit(payment);
-                }
-                case CANCELLED -> finish(payment, PaymentStatus.CANCELLED);
-                case FAILED -> finish(payment, PaymentStatus.FAILED);
-                case UNKNOWN -> {
-                    if (isExpired(payment)) {
-                        finish(payment, PaymentStatus.FAILED);
-                    }
-                }
+            if (outcome == Outcome.FAILED || (outcome == Outcome.UNKNOWN && isExpired(payment))) {
+                finish(payment, PaymentStatus.FAILED);
             }
             return payment;
         });
+    }
+
+    // 1 credited, 2 already credited, -1 amount mismatch and the row is unchanged.
+    private int creditIfCollected(Payment payment, long gatewayAmount) {
+        if (payment.getStatus() == PaymentStatus.SUCCEEDED) {
+            return 2;
+        }
+        if (payment.getStatus() != PaymentStatus.PENDING && payment.getStatus() != PaymentStatus.FAILED) {
+            return 2;
+        }
+        if (gatewayAmount != payment.getAmountVnd()) {
+            log.warn("[TopUpPaymentService.applyOutcome] Amount mismatch for payment {}, not credited", payment.getPaymentId());
+            systemLogService.log("TopUpPaymentService", "applyOutcome", "WARN",
+                    "Gateway amount differs from the order, payment " + payment.getPaymentId() + " not credited");
+            return -1;
+        }
+        if (payment.getStatus() == PaymentStatus.FAILED) {
+            log.warn("[TopUpPaymentService.credit] Payment {} was FAILED; the gateway confirmed collection, crediting once",
+                    payment.getPaymentId());
+            systemLogService.log("TopUpPaymentService", "credit", "WARN",
+                    "Crediting a FAILED top-up after the gateway confirmed collection, payment " + payment.getPaymentId());
+        }
+        credit(payment);
+        return 1;
     }
 
     // The gateway confirmed the money: one TOPUP ledger line and the payment SUCCEEDED, in the caller's transaction.
@@ -305,22 +361,14 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     private TopUpRequestResponse present(Payment payment) {
         TopUpRequestResponse response = topUpPaymentMapper.toResponse(payment);
         response.setExpiresAt(payment.getCreatedAt().plusMinutes(properties.expireMinutes()));
-        response.setSandbox(properties.payUrl() != null && properties.payUrl().contains("sandbox"));
+        response.setSandbox(properties.sandbox());
         return response;
     }
 
     private void requireGatewayEnabled() {
-        if (!properties.enabled()) {
+        if (!properties.configured()) {
             log.warn("[TopUpPaymentService] The payment gateway is disabled");
             throw new AppException(ErrorCode.PAYMENT_GATEWAY_DISABLED);
-        }
-    }
-
-    private static long parseLong(String value) {
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException ex) {
-            return -1L;
         }
     }
 

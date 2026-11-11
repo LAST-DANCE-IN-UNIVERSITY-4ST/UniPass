@@ -7,6 +7,7 @@ import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../services/walletService"
+import { payOrderInZaloPay, shouldPayInsideZaloPay, ZaloPayPayCancelled } from "../lib/zalopayBridge"
 import type { WalletBalanceDto } from "../../../types/wallet"
 import { TopUpReceipt } from "./TopUpReceipt"
 import { WalletPinSetupForm } from "./WalletPinSetupForm"
@@ -35,6 +36,8 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
   const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
   const [redirecting, setRedirecting] = useState(false)
   const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
+  /** Set from the create-order response. The screen says the money is simulated only when the server says so. */
+  const [simulatedMoney, setSimulatedMoney] = useState(false)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
   const [settingUpPin, setSettingUpPin] = useState(false)
@@ -83,24 +86,44 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
       try {
         request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
       } catch (gatewayErr) {
-        // 503: the gateway is off (no VNPay merchant yet). The direct credit is the demo path (UNI-79 Q22 = B).
+        // 503: the ZaloPay gateway is off. The direct credit is the demo path (UNI-79 Q22 = B).
         if (!(gatewayErr instanceof ApiError) || gatewayErr.status !== 503) throw gatewayErr
         const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
         attemptRef.current = null
+        setSimulatedMoney(false)
         setPendingAmount(null)
         pinForm.resetFields()
         setReceipt(posted)
         onCredited?.(posted)
         return
       }
-      if (!request.paymentUrl) {
-        throw new Error("Missing payment address")
-      }
       attemptRef.current = null
+      setSimulatedMoney(request.sandbox)
+      if (shouldPayInsideZaloPay(navigator.userAgent, request.zpTransToken) && request.appId && request.appTransId) {
+        setRedirecting(true)
+        await payOrderInZaloPay(request.appId, request.zpTransToken ?? "")
+        window.location.assign(`/wallet/topup-result?app_trans_id=${encodeURIComponent(request.appTransId)}`)
+        return
+      }
+      if (!request.paymentUrl || !/^https?:\/\//.test(request.paymentUrl)) {
+        throw new Error(t("wallet.gatewayPageMissing", {
+          fallback: "Cổng ZaloPay không trả về trang thanh toán. Ví chưa được cộng tiền.",
+        }))
+      }
       setRedirecting(true)
       window.location.assign(request.paymentUrl)
     } catch (err) {
-      setPinError(err instanceof ApiError && err.message ? err.message : t("wallet.topUpError", { fallback: "Nạp tiền thất bại, vui lòng thử lại" }))
+      setRedirecting(false)
+      const closed = err instanceof ZaloPayPayCancelled
+      setPinError(
+        closed
+          ? t("wallet.zalopayClosed", { fallback: "Thanh toán trên ZaloPay chưa hoàn tất, ví chưa được cộng tiền." })
+          : err instanceof ApiError && err.message
+            ? err.message
+            : err instanceof Error && err.message
+              ? err.message
+              : t("wallet.topUpError", { fallback: "Nạp tiền thất bại, vui lòng thử lại" }),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -149,15 +172,17 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
     <FormPanel>
       <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
-        <Alert
-          type="info"
-          showIcon
-          title={t("wallet.sandboxNotice", {
-            fallback:
-              "SANDBOX: tiền giả lập. Có mã VNPay thì chuyển sang cổng; chưa có mã thì hệ thống cộng ví ngay sau PIN.",
-          })}
-          className="mb-3"
-        />
+        {simulatedMoney ? (
+          <Alert
+            type="info"
+            showIcon
+            title={t("wallet.sandboxNotice", {
+              fallback:
+                "SANDBOX: tiền giả lập qua cổng ZaloPay. Trên máy tính, trang ZaloPay hiện mã QR để app ZaloPay Sandbox quét. Mở UniPass trong app đó thì app tự hiện màn thanh toán.",
+            })}
+            className="mb-3"
+          />
+        ) : null}
         {redirecting ? (
           <Alert
             type="success"
@@ -250,7 +275,7 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
       {receipt ? (
         <TopUpReceipt
           posted={receipt}
-          sandbox
+          sandbox={simulatedMoney}
           onClose={() => setReceipt(null)}
         />
       ) : null}

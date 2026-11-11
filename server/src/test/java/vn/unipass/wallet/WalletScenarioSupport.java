@@ -64,15 +64,17 @@ import vn.unipass.service.LedgerService;
         "unipass.seed.clearing-demo.enabled=false",
         "unipass.seed.entitlement-catalog.enabled=false",
         // UNI-79: these tests use the direct top-up as a fixture, so it is on here; the gateway keys are inert placeholders
-        // (gateway off) that keep the context independent of the developer's .env. VnPayTopUpScenarioTest overrides them.
+        // (gateway off) that keep the context independent of the developer's .env. ZaloPayTopUpScenarioTest overrides them.
         "unipass.payment.direct-top-up-enabled=true",
-        "unipass.vnpay.enabled=false",
-        "unipass.vnpay.tmn-code=unused",
-        "unipass.vnpay.hash-secret=unused",
-        "unipass.vnpay.pay-url=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
-        "unipass.vnpay.api-url=http://localhost:9/unused",
-        "unipass.vnpay.return-url=http://localhost:3000/wallet/topup-result",
-        "unipass.vnpay.expire-minutes=15"
+        "unipass.zalopay.enabled=false",
+        "unipass.zalopay.app-id=553",
+        "unipass.zalopay.key1=unused",
+        "unipass.zalopay.key2=unused",
+        "unipass.zalopay.create-url=https://sb-openapi.zalopay.vn/v2/create",
+        "unipass.zalopay.query-url=http://localhost:9/unused",
+        "unipass.zalopay.redirect-url=http://localhost:3000/wallet/topup-result",
+        "unipass.zalopay.callback-url=",
+        "unipass.zalopay.expire-minutes=15"
 })
 public abstract class WalletScenarioSupport {
 

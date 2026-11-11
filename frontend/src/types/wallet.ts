@@ -83,6 +83,12 @@ export type TopUpRequestDto = {
   status: PaymentStatus
   /** The signed gateway page to send the browser to. Only set when the request is created. */
   paymentUrl?: string | null
+  /** Token for `ZaloPay.payOrder` when the page is open inside the ZaloPay app. */
+  zpTransToken?: string | null
+  /** ZaloPay app id passed with the token. */
+  appId?: number | null
+  /** Sent back on the result page so the server can ask ZaloPay about this order. */
+  appTransId?: string | null
   /** When the request stops being payable. */
   expiresAt: string
   createdAt: string

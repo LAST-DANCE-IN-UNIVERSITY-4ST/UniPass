@@ -69,13 +69,16 @@ services:
       FARE_MEDIUM_QR_TTL_SECONDS: ${FARE_MEDIUM_QR_TTL_SECONDS:-30}
       PHYSICAL_CARD_UPLOAD_DIR: ${PHYSICAL_CARD_UPLOAD_DIR}
       PHYSICAL_CARD_ID_NUMBER_PEPPER: ${PHYSICAL_CARD_ID_NUMBER_PEPPER}
-      VNPAY_ENABLED: ${VNPAY_ENABLED:-false}
-      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
-      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
-      VNPAY_PAY_URL: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
-      VNPAY_API_URL: ${VNPAY_API_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
-      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:3000/wallet/topup-result}
-      VNPAY_EXPIRE_MINUTES: ${VNPAY_EXPIRE_MINUTES:-15}
+      ZALOPAY_ENABLED: ${ZALOPAY_ENABLED:-false}
+      ZALOPAY_APP_ID: ${ZALOPAY_APP_ID:-}
+      ZALOPAY_KEY1: ${ZALOPAY_KEY1:-}
+      ZALOPAY_KEY2: ${ZALOPAY_KEY2:-}
+      ZALOPAY_CREATE_URL: ${ZALOPAY_CREATE_URL:-https://sb-openapi.zalopay.vn/v2/create}
+      ZALOPAY_QUERY_URL: ${ZALOPAY_QUERY_URL:-https://sb-openapi.zalopay.vn/v2/query}
+      ZALOPAY_REDIRECT_URL: ${ZALOPAY_REDIRECT_URL:-http://localhost:3000/wallet/topup-result}
+      ZALOPAY_CALLBACK_URL: ${ZALOPAY_CALLBACK_URL:-}
+      ZALOPAY_EXPIRE_MINUTES: ${ZALOPAY_EXPIRE_MINUTES:-15}
+      ZALOPAY_ALLOW_PRODUCTION: ${ZALOPAY_ALLOW_PRODUCTION:-false}
       PAYMENT_DIRECT_TOPUP_ENABLED: ${PAYMENT_DIRECT_TOPUP_ENABLED:-false}
       SUPABASE_URL: ${SUPABASE_URL}
       SUPABASE_KEY: ${SUPABASE_KEY}
@@ -84,7 +87,7 @@ services:
       EVIDENCE_MAX_FILES_PER_STATEMENT: ${EVIDENCE_MAX_FILES_PER_STATEMENT}
       STATEMENT_AUTO_CONFIRM_DAYS: ${STATEMENT_AUTO_CONFIRM_DAYS}
       STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL: ${STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL}
-      AI_RECOMMENDATION_SERVICE_URL: http://ai:8000
+      AI_RECOMMENDATION_SERVICE_URL: ${AI_RECOMMENDATION_SERVICE_URL}
       AI_RECOMMENDATION_TIMEOUT_MS: ${AI_RECOMMENDATION_TIMEOUT_MS}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_OCR_MODEL: ${GEMINI_OCR_MODEL:-gemini-3.5-flash-lite}
@@ -97,8 +100,6 @@ services:
       postgres:
         condition: service_healthy
       mailpit:
-        condition: service_started
-      ai:
         condition: service_started
     read_only: true
     tmpfs:
@@ -125,15 +126,6 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
-
-  # ADR-0003 "Sửa đổi 2026-11-02" (UNI-37): the one FastAPI exception, scores ticket recommendations only.
-  # No Postgres connection — this service cannot reach any money table even if it tried (UP-AI-05).
-  ai:
-    build:
-      context: ./api
-      dockerfile: Dockerfile
-    image: unipass-ai:local
-    stop_grace_period: 10s
 
   # Log viewer: the same Next.js app, started with NEXT_PUBLIC_APP_MODE=logview so it only serves /logs.
   # Published on 3010. The browser calls /api/v1 on this origin; Next proxies to the API.

@@ -27,6 +27,12 @@ public class TopUpRequestResponse {
     @Schema(description = "The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read.",
             nullable = true)
     String paymentUrl;
+    @Schema(description = "Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read.", nullable = true)
+    String zpTransToken;
+    @Schema(description = "ZaloPay app id passed to payOrder. 0 when only the status is read.")
+    int appId;
+    @Schema(description = "ZaloPay app_trans_id. The result page sends it back so the server can query the order.", nullable = true)
+    String appTransId;
     @Schema(description = "When the request stops being payable (15 minutes after creation).")
     OffsetDateTime expiresAt;
     @Schema(description = "When the request was created.")

@@ -68,9 +68,9 @@ public class SecurityConfig {
             "/metro-timetables",
             "/metro-timetables/**",
             "/afc-devices/**",
-            // VNPay calls these without a session; both are protected by the HMAC signature (UNI-79 Q23).
-            "/payments/vnpay/return",
-            "/payments/vnpay/ipn"
+            // ZaloPay calls these without a session. The callback is checked with key2 (UNI-79).
+            "/payments/zalopay/return",
+            "/payments/zalopay/callback"
     };
 
     static String[] PUBLIC_TOOLING = {
@@ -92,7 +92,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, @Value("${api.base-path}") String apiBasePath) throws Exception {
         http.csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                        .ignoringRequestMatchers(apiBasePath + "/payments/zalopay/callback"))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // An anonymous request must not create a session row (tblUserSession holds logged-in users only).

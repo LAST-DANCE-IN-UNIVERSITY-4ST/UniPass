@@ -26,7 +26,7 @@ import org.springframework.web.client.RestTemplate;
         AiRecommendationProperties.class,
         GeminiOcrProperties.class,
         RideProperties.class,
-        VnPayProperties.class,
+        ZaloPayProperties.class,
         PaymentProperties.class
 })
 public class AppConfig {
@@ -66,9 +66,9 @@ public class AppConfig {
         return new RestTemplate(ClientHttpRequestFactories.get(settings));
     }
 
-    // Dedicated timeouts so a slow VNPay QueryDr never holds a request thread for long (UNI-79).
+    // Dedicated timeouts so a slow ZaloPay call never holds a request thread for long (UNI-79).
     @Bean
-    public RestTemplate vnPayRestTemplate() {
+    public RestTemplate zaloPayRestTemplate() {
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
                 .withConnectTimeout(Duration.ofSeconds(5))
                 .withReadTimeout(Duration.ofSeconds(10));

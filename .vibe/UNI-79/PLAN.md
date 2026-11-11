@@ -73,11 +73,11 @@ Chỉ viết tài liệu, không deploy, không thêm `render.yaml`/CI (Q9).
 
 ## Tài liệu và kiểm thử
 
-- Overview (bước 4, `unipass-overview-docs`): `docs/overview/chuong-1-co-so/tuan-anh/uni-79-nap-vi-vnpay.md`, `docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-79-nap-vi-vnpay.md`, `docs/overview/chuong-3-cai-dat-kiem-thu/tuan-anh/uni-79-nap-vi-vnpay.md`; phần bản đồ: cùng bộ ba trang `uni-79-ban-do-chuyen-di.md` dưới thư mục `bao/`.
+- Overview (bước 4, `unipass-overview-docs`): `docs/overview/chuong-1-co-so/tuan-anh/uni-79-nap-vi-zalopay.md`, `docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-79-nap-vi-zalopay.md`, `docs/overview/chuong-3-cai-dat-kiem-thu/tuan-anh/uni-79-nap-vi-zalopay.md`; phần bản đồ: cùng bộ ba trang `uni-79-ban-do-chuyen-di.md` dưới thư mục `bao/`.
 - API docs (`unipass-api-docs`): endpoint mới ở C (tag "Thu"), trường mới ở D4 (tag "Đo"); `Schema` tiếng Anh; sau bước 4 chạy `bash scripts/unipass.sh docs` đến `check=ok`.
-- Kịch bản (backend): `server/src/test/java/vn/unipass/wallet/VnPayTopUpScenarioTest.java` (mới), `.../wallet/RideHistoryScenarioTest.java` (thêm ca), `.../network/NetworkDemoSeederTest.java` (thêm ca).
-- Đơn vị: `server/src/test/java/vn/unipass/service/VnPaySignerTest.java`, `.../mapper/TopUpPaymentMapperTest.java`; frontend `frontend/tests/features/clearing/clearingFormat.spec.ts`, `frontend/tests/features/gate/mapGeometry.spec.ts` (đúng quy ước đặt tên trong `frontend/tests/`, kiểm lại ở bước 3).
-- Lệnh backend: `bash scripts/unipass.sh test VnPayTopUpScenarioTest,RideHistoryScenarioTest,NetworkDemoSeederTest,VnPaySignerTest,TopUpPaymentMapperTest,WalletTopUpScenarioTest`. Frontend: `npx tsc --noEmit` (màn hình), sau `approve ui`: `npx eslint`, `node scripts/check-i18n.mjs`, `node scripts/check-design-tokens.mjs`, `npx vitest run`, `npm run build`.
+- Kịch bản (backend): `server/src/test/java/vn/unipass/wallet/ZaloPayTopUpScenarioTest.java`, `.../wallet/RideHistoryScenarioTest.java` (thêm ca), `.../network/NetworkDemoSeederTest.java` (thêm ca).
+- Đơn vị: `server/src/test/java/vn/unipass/service/ZaloPaySignerTest.java`, `server/src/test/java/vn/unipass/service/ZaloPayEndpointsTest.java`, `.../mapper/TopUpPaymentMapperTest.java`; frontend `frontend/tests/features/clearing/clearingFormat.spec.ts`, `frontend/tests/features/gate/mapGeometry.spec.ts` (đúng quy ước đặt tên trong `frontend/tests/`, kiểm lại ở bước 3).
+- Lệnh backend: `bash scripts/unipass.sh test ZaloPayTopUpScenarioTest,RideHistoryScenarioTest,NetworkDemoSeederTest,ZaloPaySignerTest,ZaloPayEndpointsTest,ZaloPayOrderLinkTest,TopUpPaymentMapperTest,WalletTopUpScenarioTest`. Frontend: `npx tsc --noEmit` (màn hình), sau `approve ui`: `npx eslint`, `node scripts/check-i18n.mjs`, `node scripts/check-design-tokens.mjs`, `npx vitest run`, `npm run build`.
 - Số khoá: Metro 2A ga 1→2 = 8.595 và ga 1→12 = 18.625 (`TEST.md` T15): chạy lại các ca có sẵn của Tuấn Anh sau khi đổi dữ liệu, không tính lại.
 
 ## Mapper

@@ -14,7 +14,7 @@ Nguồn: `docker-compose.yml`, `server/Dockerfile`, `frontend/next.config.ts`, `
 | Thư điện tử | Mailpit trong compose (SMTP dev) | Đăng nhập nhân viên có OTP qua mail, đăng ký hành khách cũng vậy. Ngoài compose cần một máy chủ SMTP thật; Render không có sẵn SMTP. |
 | `ai` (FastAPI chấm điểm gợi ý vé) | Python | Tuỳ chọn: khi không gọi được, hệ thống dùng xác suất trung tính (`AI_RECOMMENDATION_TIMEOUT_MS`). |
 | Lưu tệp bằng chứng | Supabase Storage (ngoài) | `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_STORAGE_BUCKET`. Không có thì chỉ tính năng tải bằng chứng lỗi. |
-| Cổng thanh toán | VNPay Sandbox | Cần URL công khai cho IPN (mục 5). |
+| Cổng thanh toán | ZaloPay Sandbox | Callback cần URL HTTPS khi lên tên miền (mục 5). Máy local xác nhận bằng query khi khách quay về. |
 
 ## 2. So sánh
 
@@ -40,7 +40,7 @@ Cả hai nền tảng đều không phải production: dùng cho demo, đồ án
 
 1. Tạo VM Ubuntu (shape Ampere A1 Flex hoặc AMD micro theo hạn mức hiện có), gắn IP công khai. Mở trong Security List chỉ cổng 22 (SSH) và 80/443 (web). **Không** mở 5432, 8025, 1025.
 2. Cài Docker Engine và Docker Compose plugin theo tài liệu Docker cho Ubuntu.
-3. `git clone` kho mã. Chạy `node scripts/init-env.mjs` để tạo `.env` (script sinh bí mật ngẫu nhiên, chỉ in tên khoá). Bổ sung bằng tay các khoá bên thứ ba: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` (đăng ký VNPay Sandbox), SMTP thật nếu không dùng Mailpit, Supabase nếu cần. **Không** dán giá trị vào chat hay commit `.env`.
+3. `git clone` kho mã. Chạy `node scripts/init-env.mjs` để tạo `.env` (script sinh bí mật ngẫu nhiên, chỉ in tên khoá). Sandbox ZaloPay công khai đã có trong `.env.example` (`ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`). Bổ sung SMTP thật nếu không dùng Mailpit, Supabase nếu cần. **Không** dán giá trị vào chat hay commit `.env`.
 4. Đặt `CORS_ALLOWED_ORIGINS` theo tên miền web thật, `SEED_NETWORK_DEMO=true` nếu muốn dữ liệu demo (gồm ga thật của UNI-79), `PAYMENT_DIRECT_TOPUP_ENABLED=false`.
 5. `docker compose up -d --build`; xem `docker compose ps` và nhật ký `server` tới khi `readiness` lên `UP`.
 6. HTTPS: đặt một reverse proxy trước web (cổng 80/443) và cấp chứng chỉ (Let's Encrypt). Công cụ này (Caddy hay nginx+certbot) **chưa nằm trong danh sách đã duyệt** của `docs/agent/orchestrator.md`: cần duyệt trước khi dùng.
@@ -56,13 +56,13 @@ Cả hai nền tảng đều không phải production: dùng cho demo, đồ án
 5. Dịch vụ miễn phí ngủ sau 15 phút: mở trang và gọi API trước buổi demo ~2 phút để "làm nóng". Dùng công cụ ping ngoài để giữ thức là thêm công cụ chưa duyệt.
 6. Ổ đĩa tạm: ảnh thẻ vật lý lưu ở `PHYSICAL_CARD_UPLOAD_DIR` sẽ mất khi dịch vụ ngủ; chỉ dùng cho demo.
 
-## 5. VNPay Sandbox khi đã có URL công khai
+## 5. ZaloPay Sandbox khi đã có URL công khai
 
-Nguồn: [tài liệu VNPay Sandbox](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html). Các bước đăng ký merchant, điền `.env` và thanh toán thử trên máy local: [vnpay-sandbox.md](vnpay-sandbox.md).
+Nguồn: [ZaloPay API v2](https://developer.zalopay.vn/v2/general/overview.html). Các bước trên máy local: [zalopay-sandbox.md](zalopay-sandbox.md).
 
-- `VNPAY_RETURN_URL` = `https://<tên-miền-web>/wallet/topup-result` (trang frontend, đã có ở UNI-79).
-- Đăng ký **IPN URL** trong cấu hình merchant của VNPay: `https://<tên-miền-hoặc-backend>/<API_BASE_PATH>/payments/vnpay/ipn` (công khai, SSL, không cần phiên). Không có IPN thì hệ thống vẫn xác nhận bằng cách hỏi VNPay (QueryDr) khi khách quay về.
-- Đặt `VNPAY_ENABLED=true` chỉ sau khi hai khoá `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` đã điền thật. Mọi giao dịch là **tiền giả lập**; màn nạp và biên lai có nhãn SANDBOX.
+- `ZALOPAY_REDIRECT_URL` = `https://<tên-miền-web>/wallet/topup-result`.
+- `ZALOPAY_CALLBACK_URL` = `https://<tên-miền-api>/<API_BASE_PATH>/payments/zalopay/callback` (HTTPS, cổng 443). Không có callback thì hệ thống vẫn xác nhận bằng `v2/query` khi khách quay về.
+- `ZALOPAY_ENABLED=true` cùng `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`. Bộ sandbox công khai nằm trong FAQ của ZaloPay và trong `.env.example`. Mọi giao dịch sandbox là **tiền giả lập**; màn nạp có nhãn SANDBOX.
 
 ## 6. Biến môi trường (chỉ tên)
 
@@ -77,13 +77,13 @@ Nhóm và ý nghĩa; danh sách đầy đủ và giá trị mặc định cho de
 | Thẻ, mã QR | `FARE_MEDIUM_QR_SIGNING_KEY`, `FARE_MEDIUM_QR_PUBLIC_KEY`, `FARE_MEDIUM_TOKEN_PEPPER`, `FARE_MEDIUM_QR_KEY_REF`, `PHYSICAL_CARD_UPLOAD_DIR`, `PHYSICAL_CARD_ID_NUMBER_PEPPER` |
 | Dữ liệu demo | `SEED_NETWORK_DEMO`, `SEED_WALLET_DEMO`, `SEED_TICKET_DEMO`, `SEED_ENTITLEMENT_CATALOG`, `SEED_CLEARING_DEMO`, `SEED_STAFF_EMAIL_DOMAIN`, `SEED_STAFF_PASSWORD` |
 | Lưu tệp | `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_STORAGE_BUCKET` |
-| Thanh toán | `VNPAY_ENABLED`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_PAY_URL`, `VNPAY_API_URL`, `VNPAY_RETURN_URL`, `VNPAY_EXPIRE_MINUTES`, `PAYMENT_DIRECT_TOPUP_ENABLED` |
+| Thanh toán | `ZALOPAY_ENABLED`, `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`, `ZALOPAY_CREATE_URL`, `ZALOPAY_QUERY_URL`, `ZALOPAY_REDIRECT_URL`, `ZALOPAY_CALLBACK_URL`, `ZALOPAY_EXPIRE_MINUTES`, `PAYMENT_DIRECT_TOPUP_ENABLED` |
 | Frontend | `API_URL`, `NEXT_PUBLIC_API_BASE_PATH` |
 
 ## 7. Danh sách kiểm sau khi deploy
 
 1. `readiness` của backend báo `UP`; đăng nhập nhân viên và hành khách được (OTP nhận được).
-2. Mở `/wallet`, nạp thử 10.000 qua VNPay Sandbox, thấy trang kết quả và số dư chỉ tăng sau khi xác nhận.
+2. Mở `/wallet`, nạp thử 10.000 qua ZaloPay Sandbox, thấy trang kết quả và số dư chỉ tăng sau khi xác nhận.
 3. Mở chi tiết một tuyến metro: bản đồ OpenStreetMap hiện đúng vị trí ga (cần mạng ra ngoài tới `tile.openstreetmap.org`).
 4. Không cổng nào ngoài 22/80/443 mở ra Internet; `.env` không nằm trong kho mã.
 

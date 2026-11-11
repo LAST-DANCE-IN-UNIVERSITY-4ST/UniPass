@@ -37,11 +37,11 @@ export function getTopUpRequest(transitAccountId: string, paymentId: string): Pr
 }
 
 /**
- * The browser came back from the gateway: sends the query string VNPay added so the server can check the signature and
- * ask the gateway for the result. Source: VnPayCallbackController GET /payments/vnpay/return.
+ * The browser came back from ZaloPay. The page sends app_trans_id; the server asks ZaloPay for the result.
+ * Source: ZaloPayCallbackController GET /payments/zalopay/return.
  */
 export function confirmGatewayReturn(queryString: string): Promise<TopUpRequestDto> {
-  return apiRequest<TopUpRequestDto>(`/payments/vnpay/return?${queryString}`)
+  return apiRequest<TopUpRequestDto>(`/payments/zalopay/return?${queryString}`)
 }
 
 /**

@@ -833,6 +833,8 @@
     "topUpButton": "Nạp tiền",
     "topUpSuccess": "Nạp tiền thành công",
     "topUpError": "Nạp tiền thất bại, vui lòng thử lại",
+    "gatewayPageMissing": "Cổng ZaloPay không trả về trang thanh toán. Ví chưa được cộng tiền.",
+    "zalopayClosed": "Thanh toán trên ZaloPay chưa hoàn tất, ví chưa được cộng tiền.",
     "ledgerTitle": "Lịch sử giao dịch",
     "ledgerEmpty": "Chưa có giao dịch nào",
     "filterFrom": "Từ ngày",
@@ -883,7 +885,7 @@
       "setupNow": "Thiết lập mã PIN ngay",
       "setupTitle": "Thiết lập mã PIN ví"
     },
-    "sandboxNotice": "SANDBOX: tiền giả lập. Có mã VNPay thì chuyển sang cổng; chưa có mã thì hệ thống cộng ví ngay sau PIN.",
+    "sandboxNotice": "SANDBOX: tiền giả lập qua cổng ZaloPay. Trên máy tính, trang ZaloPay hiện mã QR để app ZaloPay Sandbox quét. Mở UniPass trong app đó thì app tự hiện màn thanh toán.",
     "redirecting": "Đang chuyển sang cổng thanh toán...",
     "result": {
       "missingData": "Không có dữ liệu thanh toán trên đường dẫn này.",

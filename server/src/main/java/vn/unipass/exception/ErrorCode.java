@@ -78,6 +78,7 @@ public enum ErrorCode {
     WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
     // --- NẠP VÍ QUA CỔNG THANH TOÁN (UNI-79) ---
     PAYMENT_GATEWAY_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "Cổng thanh toán đang tắt hoặc chưa được cấu hình"),
+    PAYMENT_ORDER_REJECTED(HttpStatus.BAD_GATEWAY, "Cổng ZaloPay không tạo được đơn nạp"),
     DIRECT_TOPUP_DISABLED(HttpStatus.FORBIDDEN, "Nạp ví trực tiếp không còn bật, hãy nạp qua cổng thanh toán"),
     TOPUP_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu nạp tiền"),
     PAYMENT_SIGNATURE_INVALID(HttpStatus.BAD_REQUEST, "Chữ ký của cổng thanh toán không hợp lệ"),
