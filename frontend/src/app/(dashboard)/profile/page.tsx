@@ -20,20 +20,16 @@ import {
 } from "@ant-design/icons"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { EntitlementApplyForm } from "../../../features/entitlement/components/EntitlementApplyForm"
-import { IdentityVerifySection } from "../../../features/identity/components/IdentityVerifySection"
+import { PassengerVerifyWizard } from "../../../features/profile/components/PassengerVerifyWizard"
 import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
-import type { PassengerIdentityStatusDto } from "../../../types/identity"
 
 export default function ProfilePage() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const [identityStatus, setIdentityStatus] = React.useState<PassengerIdentityStatusDto | null>(null)
 
   if (!user) return null
 
   const isStaff = user.userType === "STAFF"
-  const entitlementUnlocked = Boolean(identityStatus?.verifiedEnoughForEntitlement)
   const displayName = user.fullName || user.email
 
   return (
@@ -166,36 +162,7 @@ export default function ProfilePage() {
         </Descriptions>
       </Card>
 
-      {!isStaff ? (
-        <>
-          <Card
-            title={
-              <Space size={8}>
-                <IdcardOutlined className="text-primary text-base" />
-                <span className="font-semibold text-text">
-                  {t("identity.applyTitle", { fallback: "Xác thực danh tính" })}
-                </span>
-              </Space>
-            }
-            className="rounded-lg border-border bg-surface w-full"
-          >
-            <IdentityVerifySection onStatusChange={setIdentityStatus} />
-          </Card>
-          <Card
-            title={
-              <Space size={8}>
-                <SafetyCertificateOutlined className="text-primary text-base" />
-                <span className="font-semibold text-text">
-                  {t("entitlement.applyTitle", { fallback: "Cập nhật miễn giảm" })}
-                </span>
-              </Space>
-            }
-            className="rounded-lg border-border bg-surface w-full"
-          >
-            <EntitlementApplyForm verificationUnlocked={entitlementUnlocked} />
-          </Card>
-        </>
-      ) : null}
+      {!isStaff ? <PassengerVerifyWizard /> : null}
 
       {/* 4. Bottom Grid: Shortcuts & Security / Support */}
       <Row gutter={[24, 24]}>

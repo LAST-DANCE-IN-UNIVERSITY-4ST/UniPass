@@ -1,8 +1,25 @@
 import { apiFormRequest, apiRequest, apiBasePath } from "../lib/api/apiClient"
-import type { CccdOcrDto, IdentityReviewDto, PassengerIdentityStatusDto } from "../types/identity"
+import type {
+  CccdOcrDto,
+  IdentityReviewDto,
+  PassengerIdentityApplicationDto,
+  PassengerIdentityStatusDto,
+} from "../types/identity"
 
 export function getMyIdentityStatus() {
   return apiRequest<PassengerIdentityStatusDto>("/passengers/me/identity")
+}
+
+export function listMyIdentities() {
+  return apiRequest<PassengerIdentityApplicationDto[]>("/passengers/me/identity/history")
+}
+
+/** Absolute URL for the caller's own CCCD photo (cookie session). */
+export function myIdentityPhotoDownloadUrl(
+  passengerIdentityId: number,
+  side: "front" | "back" = "front",
+) {
+  return `${apiBasePath()}/passengers/me/identity/${passengerIdentityId}/photo/download?side=${side}`
 }
 
 export function submitIdentityVerification(input: {
@@ -41,7 +58,7 @@ export function rejectIdentity(passengerIdentityId: number, rejectReason: string
   })
 }
 
-/** side: front | back */
+/** Staff review download. side: front | back */
 export function identityPhotoDownloadUrl(passengerIdentityId: number, side: "front" | "back" = "front") {
   return `${apiBasePath()}/identities/${passengerIdentityId}/photo/download?side=${side}`
 }

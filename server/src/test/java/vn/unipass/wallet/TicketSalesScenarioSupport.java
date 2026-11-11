@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -46,7 +47,9 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
     static class SalesBeans {
 
         // The stand-in for module Đo (03-giao-dien-module.md §3): confirms only the passengers a test has listed.
+        // @Primary so ObjectProvider<EntitlementService> does not see entitlementServiceImpl + fake together.
         @Bean
+        @Primary
         EntitlementService fakeEntitlementService() {
             return (passengerId, onDate) -> PRIORITY_PASSENGERS.contains(passengerId);
         }

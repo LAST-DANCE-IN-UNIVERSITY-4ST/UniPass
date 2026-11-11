@@ -17,6 +17,20 @@ export type PassengerIdentityStatusDto = {
   rejectReason?: string | null
 }
 
+/** One row from GET /passengers/me/identity/history */
+export type PassengerIdentityApplicationDto = {
+  passengerIdentityId: number
+  identityType: string
+  idNumberLast4: string
+  reviewStatus: IdentityReviewStatus
+  rejectReason?: string | null
+  hasPhotoFront: boolean
+  hasPhotoBack: boolean
+  verifiedAt?: string | null
+  verifiedMethod?: string | null
+  createdAt?: string | null
+}
+
 export type CccdOcrDto = {
   idNumber?: string | null
   fullName?: string | null
