@@ -45,13 +45,11 @@ export function LanguageSwitcher({ variant = "default" }: LanguageSwitcherProps)
           shape="round"
           type="text"
           aria-label={t("common.chooseLanguage", { fallback: "Choose language" })}
-          className="!bg-surface/15 hover:!bg-surface/25 !text-text-inverse flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 border-0 cursor-pointer"
+          className="!bg-surface/15 hover:!bg-surface/25 !text-text-inverse flex h-9 items-center gap-1 border-0 px-2 cursor-pointer sm:h-10 sm:gap-1.5 sm:px-3.5"
           icon={<GlobalOutlined className="!text-text-inverse text-sm" aria-hidden />}
         >
-          <span className="font-semibold text-text-inverse text-xs sm:text-sm">
-            {locale.toUpperCase()}
-          </span>
-          <DownOutlined className="text-[10px] sm:text-xs !text-text-inverse/80 ml-0.5" aria-hidden />
+          <span className="text-xs font-semibold text-text-inverse sm:text-sm">{locale.toUpperCase()}</span>
+          <DownOutlined className="hidden text-[10px] !text-text-inverse/80 sm:inline sm:text-xs" aria-hidden />
         </Button>
       ) : (
         <button

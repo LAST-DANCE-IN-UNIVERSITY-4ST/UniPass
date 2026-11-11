@@ -1,19 +1,23 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons"
-import { Alert, Button, Card, QRCode, Spin, Typography } from "antd"
+import { Alert, App, Button, Card, QRCode, Spin, Typography } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { formatDateTime } from "../../clearing/lib/clearingFormat"
+import { buildPassengerTapInItems } from "../../gate/lib/buildTapBannerItems"
+import { TapResultBanner } from "../../gate/components/TapResultBanner"
 import { pickQrTicket } from "../lib/pickQrTicket"
 import { productLabel, ticketStatusLabel, ticketStatusNote } from "../../tickets/lib/productLabel"
 import { formatCountdown as formatTicketCountdown } from "../../tickets/lib/ticketGrouping"
 import { activateAppQr, fetchCurrentQr, listMyFareMedia } from "../../../services/fareMediumService"
+import { listMyRides } from "../../../services/rideService"
 import { listMyTickets } from "../../../services/ticketOrderService"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { FareMediumDto, QrCodeDto } from "../../../types/fareMedium"
+import type { RideHistory } from "../../../types/ride"
 import type { PassengerTicket } from "../../../types/ticket"
 
 const DEFAULT_QR_TTL_SECONDS = 30
@@ -49,6 +53,7 @@ function formatCountdown(totalSeconds: number): string {
 /** The virtual card: QR that rotates, and the ticket in use, or the wallet balance when the rider holds no ticket (UNI-80 Q5). */
 export function MyCardPanel() {
   const { t } = useTranslation()
+  const { message: toast } = App.useApp()
   const [cards, setCards] = useState<FareMediumDto[]>([])
   const [ownedTransitAccountId, setOwnedTransitAccountId] = useState<string | null>(null)
   const [qr, setQr] = useState<QrCodeDto | null>(null)
@@ -65,6 +70,10 @@ export function MyCardPanel() {
   const [copyFeedback, setCopyFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [ttlSeconds, setTtlSeconds] = useState(DEFAULT_QR_TTL_SECONDS)
   const [secondsToRefresh, setSecondsToRefresh] = useState(DEFAULT_QR_TTL_SECONDS)
+  const [tapInRide, setTapInRide] = useState<RideHistory | null>(null)
+  const seenOpenRideIdRef = useRef<number | null>(null)
+  const primedOpenRidesRef = useRef(false)
+  const hideBannerTimerRef = useRef(0)
 
   const activeAppQr = useMemo(
     () => cards.find((c) => c.mediumType === "APP_QR" && c.status === "ACTIVE"),
@@ -207,6 +216,54 @@ export function MyCardPanel() {
     return () => window.clearInterval(ticker)
   }, [])
 
+  // Poll open rides while the QR is shown so a successful AFC tap-in surfaces on this screen.
+  useEffect(() => {
+    if (!activeMediumId || !transitAccountId) {
+      primedOpenRidesRef.current = false
+      seenOpenRideIdRef.current = null
+      return
+    }
+    let cancelled = false
+
+    const poll = async () => {
+      try {
+        const page = await listMyRides(0, 8)
+        if (cancelled) return
+        const openRide = page.items.find((r) => r.status === "OPEN") ?? null
+        if (!primedOpenRidesRef.current) {
+          primedOpenRidesRef.current = true
+          seenOpenRideIdRef.current = openRide?.rideId ?? null
+          return
+        }
+        if (openRide == null) {
+          seenOpenRideIdRef.current = null
+          return
+        }
+        if (openRide.rideId === seenOpenRideIdRef.current) return
+        seenOpenRideIdRef.current = openRide.rideId
+        setTapInRide(openRide)
+        toast.success(t("card.tapInToast", { fallback: "Tap-in thành công" }), 1)
+        if (hideBannerTimerRef.current) window.clearTimeout(hideBannerTimerRef.current)
+        hideBannerTimerRef.current = window.setTimeout(() => setTapInRide(null), 8_000)
+        void getWalletBalance(transitAccountId)
+          .then((wallet) => {
+            if (!cancelled) setBalanceVnd(wallet.balanceVnd)
+          })
+          .catch(() => undefined)
+      } catch {
+        // Keep QR usable if history is briefly unavailable.
+      }
+    }
+
+    void poll()
+    const timer = window.setInterval(() => void poll(), 2_500)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      if (hideBannerTimerRef.current) window.clearTimeout(hideBannerTimerRef.current)
+    }
+  }, [activeMediumId, transitAccountId, t, toast])
+
   const onActivate = async () => {
     if (!transitAccountId) return
     setActivating(true)
@@ -293,17 +350,29 @@ export function MyCardPanel() {
   const fareRow = passRow ?? balanceRow
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div className="flex w-full flex-col gap-3 sm:gap-5">
       {error ? <Alert type="error" showIcon message={error} /> : null}
       {ticketError ? <Alert type="warning" showIcon message={ticketError} /> : null}
       {!pass && balanceError ? <Alert type="warning" showIcon message={balanceError} /> : null}
 
+      {tapInRide ? (
+        <TapResultBanner
+          tone="success"
+          title={t("card.tapInTitle", { fallback: "Tap-in thành công" })}
+          subtitle={t("card.tapInSubtitle", {
+            fallback: "Chuyến đang mở — đưa QR ra cổng khi xuống xe để tap-out.",
+          })}
+          items={buildPassengerTapInItems(t, tapInRide)}
+          onDismiss={() => setTapInRide(null)}
+        />
+      ) : null}
+
       <Spin spinning={loading}>
-        <Card className="mx-auto w-full max-w-lg rounded-2xl border-border shadow-card">
+        <Card className="mx-auto w-full max-w-lg rounded-xl border-border shadow-card sm:rounded-2xl [&_.ant-card-body]:p-3 sm:[&_.ant-card-body]:p-6">
           {!activeAppQr ? (
             <div className="flex flex-col items-center gap-3 text-center">
               {fareRow}
-              <Typography.Text type="secondary">
+              <Typography.Text type="secondary" className="text-sm">
                 {transitAccountId
                   ? t("card.noAppQr", { fallback: "Chưa có thẻ ảo đang dùng. Kích hoạt để nhận mã QR." })
                   : t("card.noAccount", {
@@ -311,24 +380,24 @@ export function MyCardPanel() {
                     })}
               </Typography.Text>
               {transitAccountId ? (
-                <Button type="primary" loading={activating} onClick={() => void onActivate()}>
+                <Button type="primary" block className="max-w-xs" loading={activating} onClick={() => void onActivate()}>
                   {t("card.activate", { fallback: "Kích hoạt thẻ ảo" })}
                 </Button>
               ) : null}
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-4">
+            <div className="flex flex-col items-center gap-3 sm:gap-4">
               {fareRow}
-              <Typography.Text>
+              <Typography.Text className="text-sm">
                 {t("card.tokenLast4", { fallback: "Thẻ" })} •••• {activeAppQr.tokenLast4}
               </Typography.Text>
               {qr && activeMediumId ? (
                 <>
                   <div
-                    className="rounded-2xl p-4"
+                    className="rounded-xl p-3 sm:rounded-2xl sm:p-4"
                     style={{ border: "2px dashed var(--color-primary-border)", backgroundColor: "var(--color-surface)" }}
                   >
-                    <QRCode key={activeMediumId} value={qr.qrCode} size={220} bordered={false} />
+                    <QRCode key={activeMediumId} value={qr.qrCode} size={200} bordered={false} />
                   </div>
                   <div
                     className="flex items-center gap-2 rounded-full px-3 py-1"

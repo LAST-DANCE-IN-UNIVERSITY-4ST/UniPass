@@ -29,7 +29,7 @@ export function PassengerHome() {
   const { t } = useTranslation()
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="flex w-full flex-col gap-3 sm:gap-4">
       <PageHero
         compact
         title={t("home.title", { fallback: "Trang chủ" })}
@@ -37,19 +37,22 @@ export function PassengerHome() {
         icon={HomeOutlined}
         hideBreadcrumb
       />
-      <nav aria-label={t("home.actionsLabel", { fallback: "Việc hay làm" })} className="mx-auto grid w-full max-w-lg grid-cols-3 gap-3">
+      <nav
+        aria-label={t("home.actionsLabel", { fallback: "Việc hay làm" })}
+        className="grid w-full grid-cols-3 gap-2 sm:mx-auto sm:max-w-lg sm:gap-3"
+      >
         {QUICK_ACTIONS.map((action) => {
           const Icon = action.icon
           return (
             <Link
               key={action.key}
               href={action.href}
-              className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 py-3 text-center text-sm font-semibold text-text shadow-card transition-colors hover:border-primary hover:text-primary"
+              className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface px-1.5 py-2.5 text-center text-xs font-semibold text-text shadow-card transition-colors hover:border-primary hover:text-primary sm:min-h-[4.5rem] sm:px-2 sm:py-3 sm:text-sm"
             >
-              <span aria-hidden className="text-xl text-primary">
+              <span aria-hidden className="text-lg text-primary sm:text-xl">
                 <Icon />
               </span>
-              {t(action.labelKey, { fallback: action.fallback })}
+              <span className="leading-tight">{t(action.labelKey, { fallback: action.fallback })}</span>
             </Link>
           )
         })}

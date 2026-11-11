@@ -43,10 +43,17 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
     private static final String PROMPT = """
-            You are reading a Vietnamese citizen ID card (CCCD / Căn cước công dân).
-            Image 1 is the FRONT side. Image 2 is the BACK side.
-            Extract all visible fields and return ONLY one JSON object (no markdown) with keys:
-            idNumber, fullName, dateOfBirth, sex, nationality, placeOfOrigin, placeOfResidence, issueDate, expiryDate, features.
+            You classify and read a Vietnamese citizen ID card (CCCD / Căn cước công dân / Căn cước).
+            Image 1 is the FRONT slot. Image 2 is the BACK slot.
+
+            First classify EACH image independently as exactly one of: FRONT, BACK, NOT_CCCD.
+            FRONT = holder portrait plus personal data (Họ và tên, Số định danh/CCCD, Quê quán, Thường trú, ...).
+            BACK = reverse of the card (Đặc điểm nhận dạng, Ngày cấp, Có giá trị đến, chip/MRZ area; no holder portrait as main content).
+            NOT_CCCD = anything else (selfie, passport, driver license, student card, screenshot UI, blank, unreadable, wrong document).
+
+            Only when image1Side is FRONT AND image2Side is BACK, extract the fields.
+            Return ONLY one JSON object (no markdown) with keys:
+            image1Side, image2Side, idNumber, fullName, dateOfBirth, sex, nationality, placeOfOrigin, placeOfResidence, issueDate, expiryDate, features.
             Use null for missing fields. Keep Vietnamese diacritics. Dates as printed (often dd/MM/yyyy).
             idNumber is 9 or 12 digits. placeOfOrigin = Quê quán. placeOfResidence = Nơi thường trú.
             features = Đặc điểm nhận dạng from the back. issueDate = Ngày cấp from the back.
@@ -80,6 +87,9 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
             JsonNode root = objectMapper.readTree(responseBody == null ? "{}" : responseBody);
             String text = extractModelText(root);
             JsonNode fields = parseJsonObject(text);
+            String image1Side = normalizeSide(text(fields, "image1Side"));
+            String image2Side = normalizeSide(text(fields, "image2Side"));
+            assertExpectedCccdSides(image1Side, image2Side);
             CccdOcrResponse result = CccdOcrResponse.builder()
                     .idNumber(text(fields, "idNumber"))
                     .fullName(text(fields, "fullName"))
@@ -91,12 +101,12 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
                     .issueDate(text(fields, "issueDate"))
                     .expiryDate(text(fields, "expiryDate"))
                     .features(text(fields, "features"))
-                    .documentTypeFront("gemini_front")
-                    .documentTypeBack("gemini_back")
+                    .documentTypeFront(image1Side)
+                    .documentTypeBack(image2Side)
                     .build();
 
             systemLogService.log("CccdOcrService", "extract", "INFO",
-                    "gemini ocr ok idLast4="
+                    "gemini ocr ok sides=" + image1Side + "/" + image2Side + " idLast4="
                             + (result.getIdNumber() != null && result.getIdNumber().length() >= 4
                                     ? result.getIdNumber().substring(result.getIdNumber().length() - 4)
                                     : "?"));
@@ -278,6 +288,35 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
             return null;
         }
         return s.strip();
+    }
+
+    /** Accepts FRONT / BACK / NOT_CCCD; rejects swapped sides, duplicates, and non-CCCD images. */
+    static void assertExpectedCccdSides(String image1Side, String image2Side) {
+        if (image1Side == null || image2Side == null
+                || "NOT_CCCD".equals(image1Side)
+                || "NOT_CCCD".equals(image2Side)) {
+            throw new AppException(ErrorCode.IDENTITY_OCR_NOT_CCCD);
+        }
+        if (!"FRONT".equals(image1Side) || !"BACK".equals(image2Side)) {
+            throw new AppException(ErrorCode.IDENTITY_OCR_WRONG_SIDE);
+        }
+    }
+
+    private static String normalizeSide(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String side = raw.strip().toUpperCase(Locale.ROOT);
+        if (side.contains("NOT") || side.contains("OTHER") || side.contains("UNKNOWN")) {
+            return "NOT_CCCD";
+        }
+        if (side.contains("FRONT") || side.equals("MAT_TRUOC") || side.equals("MẶT_TRƯỚC")) {
+            return "FRONT";
+        }
+        if (side.contains("BACK") || side.equals("MAT_SAU") || side.equals("MẶT_SAU") || side.contains("REVERSE")) {
+            return "BACK";
+        }
+        return "NOT_CCCD";
     }
 
     private void validatePhoto(MultipartFile photo) {

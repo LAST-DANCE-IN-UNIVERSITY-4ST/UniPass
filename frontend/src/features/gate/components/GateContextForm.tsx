@@ -12,10 +12,12 @@ import type { TapResponseDto } from "../../../types/tap"
 import type { AfcDeviceDto, GateDirection, RouteDto } from "../../../types/network"
 import type { RouteStopOnRouteDto } from "../../../types/routeDiagram"
 import { catalogOptionLabel, directionLabelKey } from "../lib/direction"
+import { buildGateTapBannerItems } from "../lib/buildTapBannerItems"
 import { pickDeviceForStop } from "../lib/routeStopFilter"
 import { routesForStaffOrg } from "../lib/routesForStaffOrg"
-import { GateTapPanel } from "./GateTapPanel"
+import { GateTapPanel, type GateTapContextLabels } from "./GateTapPanel"
 import { RouteStopDiagramModal } from "./RouteStopDiagramModal"
+import { TapResultBanner } from "./TapResultBanner"
 
 type GateContextValues = {
   routeId?: number
@@ -55,6 +57,11 @@ export function GateContextForm() {
   const [tripStep, setTripStep] = useState<0 | 1>(0)
   const [boardStopId, setBoardStopId] = useState<number | null>(null)
   const [diagramOpen, setDiagramOpen] = useState(false)
+  const [tapBanner, setTapBanner] = useState<{
+    result: TapResponseDto
+    direction: GateDirection
+    labels: GateTapContextLabels | null
+  } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -171,8 +178,9 @@ export function GateContextForm() {
     selectedDevice !== undefined &&
     selectedDirection !== undefined
 
-  const onTapResult = useCallback(
-    (result: TapResponseDto, direction: GateDirection) => {
+  const onTapFeedback = useCallback(
+    (result: TapResponseDto, direction: GateDirection, labels: GateTapContextLabels | null) => {
+      setTapBanner({ result, direction, labels })
       if (!result.allowed || direction !== "BOARD") return
       const boardedStopId = form.getFieldValue("stopId") as number | undefined
       if (boardedStopId == null) return
@@ -182,6 +190,16 @@ export function GateContextForm() {
     },
     [form],
   )
+
+  const tapContextLabels: GateTapContextLabels | null = useMemo(() => {
+    if (!selectedRoute || !selectedStop || !selectedDevice) return null
+    return {
+      routeLabel: catalogOptionLabel(selectedRoute.routeCode, selectedRoute.routeName),
+      stopLabel: catalogOptionLabel(selectedStop.stopCode, selectedStop.stopName),
+      deviceLabel: `${selectedDevice.deviceSerial} (${selectedDevice.deviceType})`,
+      mode: selectedRoute.modeId === 2 ? "METRO" : "BUS",
+    }
+  }, [selectedRoute, selectedStop, selectedDevice])
 
   const tripSteps = [
     {
@@ -218,6 +236,26 @@ export function GateContextForm() {
           </Button>
         }
       />
+
+      {tapBanner ? (
+        <TapResultBanner
+          tone={tapBanner.result.allowed ? "success" : "warning"}
+          title={
+            tapBanner.result.allowed
+              ? t("gate.tapSuccess", { fallback: "Quẹt thành công" })
+              : t("gate.tapDenied", { fallback: "Quẹt bị từ chối" })
+          }
+          subtitle={
+            tapBanner.result.denyReason?.trim()
+              ? tapBanner.result.denyReason
+              : tapBanner.direction === "BOARD"
+                ? t("gate.tapSuccessBoardHint", { fallback: "Tap-in đã ghi nhận — chuyển sang bước quẹt xuống khi sẵn sàng." })
+                : t("gate.tapSuccessAlightHint", { fallback: "Tap-out đã ghi nhận — cước đã được chốt theo OD." })
+          }
+          items={buildGateTapBannerItems(t, tapBanner.result, tapBanner.direction, tapBanner.labels)}
+          onDismiss={() => setTapBanner(null)}
+        />
+      ) : null}
 
       {loadError ? <Alert type="error" showIcon message={loadError} /> : null}
       {sequenceError ? <Alert type="error" showIcon message={sequenceError} /> : null}
@@ -386,7 +424,8 @@ export function GateContextForm() {
               }
             : null
         }
-        onTapResult={onTapResult}
+        contextLabels={tapContextLabels}
+        onTapFeedback={onTapFeedback}
       />
 
       <RouteStopDiagramModal
