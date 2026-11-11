@@ -18,11 +18,16 @@ export default defineConfig({
   ],
   use: {
     // localhost (not 127.0.0.1): Next 16 blocks cross-origin HMR/dev from 127.0.0.1 by default.
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
+    // Next may bind 3001 when 3000 is taken (another app). Override with PLAYWRIGHT_BASE_URL.
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3001",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     locale: "vi-VN",
     viewport: { width: 1920, height: 1080 },
+    // Slow motions when headed so you can watch clicks (npm run test:e2e:headed).
+    launchOptions: process.env.PW_HEADED_SLOW
+      ? { slowMo: Number(process.env.PW_HEADED_SLOW) || 400 }
+      : undefined,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Prefer an already-running `npm run dev` (and real API when the T-row needs it).

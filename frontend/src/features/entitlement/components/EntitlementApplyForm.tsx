@@ -1,13 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Alert, Button, Form, Input, Progress, Select, Spin, Upload, Typography } from "antd"
+import { Alert, Button, Card, Form, Input, Progress, Select, Spin, Upload } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
-import { EyeOutlined, UploadOutlined } from "@ant-design/icons"
-import { EvidenceImageModal, type EvidenceImageItem } from "../../../components/review/EvidenceImageModal"
+import { UploadOutlined } from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { ApiError, apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
+import { ApiError } from "../../../lib/api/apiClient"
 import {
   listEntitlementTypes,
   listMyEntitlements,
@@ -39,6 +38,10 @@ type FormValues = {
 type Props = {
   /** When false, form stays locked until identity is COUNTER_VERIFIED / EKYC_ID (UNI-103 Q10 a). */
   verificationUnlocked?: boolean
+  /** Notifies parent (e.g. profile progress) when the passenger's entitlement list changes. */
+  onApplicationsChange?: (rows: EntitlementApplicationDto[]) => void
+  /** Parent opens the update form (after confirm modal); bumps to re-open. */
+  openUpdateRequestKey?: number
 }
 
 function evidenceLabelKey(code: string | undefined): { key: string; fallback: string } {
@@ -73,7 +76,11 @@ function toHtmlDate(raw: string | null | undefined): string | undefined {
   return undefined
 }
 
-export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
+export function EntitlementApplyForm({
+  verificationUnlocked = false,
+  onApplicationsChange,
+  openUpdateRequestKey = 0,
+}: Props) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const [types, setTypes] = useState<EntitlementTypeDto[]>([])
@@ -86,8 +93,6 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
   const [extraList, setExtraList] = useState<UploadFile[]>([])
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null)
   const [updateOpen, setUpdateOpen] = useState(false)
-  const [previewImages, setPreviewImages] = useState<EvidenceImageItem[] | null>(null)
-  const [previewTitle, setPreviewTitle] = useState("")
   const ocrKeyRef = useRef("")
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -100,6 +105,16 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
     [history],
   )
   const showForm = verificationUnlocked && !pendingRow && (!approvedRow || updateOpen)
+
+  useEffect(() => {
+    onApplicationsChange?.(history)
+  }, [history, onApplicationsChange])
+
+  useEffect(() => {
+    if (openUpdateRequestKey > 0) {
+      setUpdateOpen(true)
+    }
+  }, [openUpdateRequestKey])
 
   const entitlementCode = Form.useWatch("entitlementCode", form)
   const isStudent = entitlementCode === "PRIORITY_STUDENT"
@@ -215,24 +230,6 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
     void runOcr(entitlementCode, primary, extra)
   }, [evidenceList, extraList, entitlementCode, showForm, isPoor, runOcr])
 
-  const openStoredEvidence = async (row: EntitlementApplicationDto) => {
-    const files = row.evidenceFiles ?? []
-    if (files.length === 0) return
-    await ensureCsrfToken()
-    setPreviewTitle(
-      `${t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode })} — ${t(
-        "entitlement.viewEvidence",
-        { fallback: "Xem minh chứng" },
-      )}`,
-    )
-    setPreviewImages(
-      files.map((f, i) => ({
-        url: `${apiBasePath()}/passengers/me/entitlements/${row.passengerEntitlementId}/evidence/${f.evidenceId}/download`,
-        label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1}`,
-      })),
-    )
-  }
-
   const onFinish = async (values: FormValues) => {
     const photoEvidence = evidenceList[0]?.originFileObj
     if (!photoEvidence) {
@@ -307,15 +304,15 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
     }
   }
 
-  return (
-    <div className="space-y-4">
-      <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
-        {t("entitlement.applyHint", {
-          fallback:
-            "Chọn đối tượng, tải ảnh minh chứng — hệ thống đọc và điền thông tin. Kiểm tra rồi nộp. Chỉ một hồ sơ chờ duyệt tại một thời điểm.",
-        })}
-      </Typography.Paragraph>
+  // Hide the empty white card when already approved and user hasn't opened "Cập nhật hồ sơ".
+  const hasVisibleContent =
+    !verificationUnlocked || Boolean(pendingRow) || showForm || Boolean(message)
 
+  if (!hasVisibleContent) return null
+
+  return (
+    <Card className="rounded-lg border-border bg-surface w-full">
+      <div className="space-y-4">
       {!verificationUnlocked ? (
         <Alert
           type="warning"
@@ -350,43 +347,9 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
                     "Đối tượng: {{code}}. Form đã khóa — không nộp thêm cho đến khi được duyệt hoặc từ chối.",
                 })}
               </div>
-              {(pendingRow.evidenceFiles?.length ?? 0) > 0 ? (
-                <Button size="small" icon={<EyeOutlined />} onClick={() => void openStoredEvidence(pendingRow)}>
-                  {t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-                </Button>
-              ) : null}
             </div>
           }
         />
-      ) : null}
-
-      {verificationUnlocked && !pendingRow && approvedRow && !updateOpen ? (
-        <div className="space-y-3 rounded-md border border-border bg-surface-muted p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Typography.Text strong>
-              {t("entitlement.approvedTitle", { fallback: "Hồ sơ đã được duyệt" })}
-            </Typography.Text>
-            <ReviewStatusTag status="APPROVED" />
-          </div>
-          <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
-            {t("entitlement.approvedHint", {
-              code: t(`entitlement.code.${approvedRow.entitlementCode}`, {
-                fallback: approvedRow.entitlementCode,
-              }),
-              fallback: "Đối tượng hiện tại: {{code}}. Bấm cập nhật nếu muốn đổi đối tượng hoặc minh chứng.",
-            })}
-          </Typography.Paragraph>
-          <div className="flex flex-wrap items-center gap-2">
-            {(approvedRow.evidenceFiles?.length ?? 0) > 0 ? (
-              <Button icon={<EyeOutlined />} onClick={() => void openStoredEvidence(approvedRow)}>
-                {t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-              </Button>
-            ) : null}
-            <Button type="default" onClick={() => setUpdateOpen(true)}>
-              {t("entitlement.updateAction", { fallback: "Cập nhật hồ sơ" })}
-            </Button>
-          </div>
-        </div>
       ) : null}
 
       {showForm ? (
@@ -687,47 +650,7 @@ export function EntitlementApplyForm({ verificationUnlocked = false }: Props) {
       ) : null}
 
       {message ? <Alert type={message.type} showIcon message={message.text} /> : null}
-
-      {history.length > 0 && !pendingRow ? (
-        <div className="space-y-2">
-          <Typography.Text strong>
-            {t("entitlement.history", { fallback: "Lịch sử hồ sơ của tôi" })}
-          </Typography.Text>
-          <ul className="list-none space-y-2 p-0 text-sm text-text">
-            {history.map((row) => (
-              <li
-                key={row.passengerEntitlementId}
-                className="flex flex-wrap items-center gap-2 rounded border border-border px-3 py-2"
-              >
-                <span className="inline-flex flex-wrap items-center gap-2">
-                  {t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode })}
-                  <ReviewStatusTag status={row.approvalStatus} />
-                  {row.rejectReason ? (
-                    <span className="text-text-muted">({row.rejectReason})</span>
-                  ) : null}
-                </span>
-                {(row.evidenceFiles?.length ?? 0) > 0 ? (
-                  <Button size="small" icon={<EyeOutlined />} onClick={() => void openStoredEvidence(row)}>
-                    {t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {previewImages?.length ? (
-        <EvidenceImageModal
-          open
-          images={previewImages}
-          title={previewTitle || t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-          onClose={() => {
-            setPreviewImages(null)
-            setPreviewTitle("")
-          }}
-        />
-      ) : null}
-    </div>
+      </div>
+    </Card>
   )
 }

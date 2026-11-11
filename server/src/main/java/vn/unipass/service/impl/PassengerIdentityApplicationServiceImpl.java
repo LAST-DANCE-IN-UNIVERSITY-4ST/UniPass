@@ -3,6 +3,7 @@ package vn.unipass.service.impl;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -10,9 +11,12 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.identity.PassengerIdentityApplicationResponse;
 import vn.unipass.dto.response.identity.PassengerIdentityStatusResponse;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerIdentity;
@@ -60,6 +64,50 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
                 .findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
                 .orElse(null);
         return toStatus(passenger, latest);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PassengerIdentityApplicationResponse> listMyApplications(UUID userAccountId) {
+        log.info("[PassengerIdentityApplicationService.listMyApplications] user={}", userAccountId);
+        Passenger passenger = requirePassenger(userAccountId);
+        return passengerIdentityRepository
+                .findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .stream()
+                .map(passengerIdentityMapper::toApplicationResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadedEvidence downloadMyPhoto(UUID userAccountId, Long passengerIdentityId, String side) {
+        log.info(
+                "[PassengerIdentityApplicationService.downloadMyPhoto] user={} identity={} side={}",
+                userAccountId,
+                passengerIdentityId,
+                side);
+        Passenger passenger = requirePassenger(userAccountId);
+        PassengerIdentity identity = passengerIdentityRepository
+                .findById(passengerIdentityId)
+                .orElseThrow(() -> new AppException(ErrorCode.IDENTITY_NOT_FOUND));
+        if (!passenger.getPassengerId().equals(identity.getPassengerId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        String storageKey = resolvePhotoKey(identity, side);
+        if (storageKey == null || storageKey.isBlank()) {
+            throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+        }
+        Resource resource = photoStorageService.loadAsResource(storageKey);
+        String sideLabel = isBackSide(side) ? "back" : "front";
+        String fileName = "identity-" + identity.getPassengerIdentityId() + "-" + sideLabel + extensionOf(storageKey);
+        String contentType = contentTypeOf(storageKey);
+        long size = 0L;
+        try {
+            size = resource.contentLength();
+        } catch (Exception ignored) {
+            // optional
+        }
+        return new DownloadedEvidence(resource, fileName, contentType, size);
     }
 
     @Override
@@ -190,5 +238,38 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         } catch (NoSuchAlgorithmException | java.io.IOException e) {
             throw new IllegalStateException("Could not hash identity photo", e);
         }
+    }
+
+    private static String resolvePhotoKey(PassengerIdentity identity, String side) {
+        if (isBackSide(side)) {
+            return identity.getPhotoBackStorageKey();
+        }
+        return identity.getPhotoStorageKey();
+    }
+
+    private static boolean isBackSide(String side) {
+        if (side == null || side.isBlank()) {
+            return false;
+        }
+        return "back".equalsIgnoreCase(side.strip());
+    }
+
+    private static String extensionOf(String storageKey) {
+        int dot = storageKey.lastIndexOf('.');
+        if (dot < 0 || dot == storageKey.length() - 1) {
+            return ".bin";
+        }
+        return storageKey.substring(dot);
+    }
+
+    private static String contentTypeOf(String storageKey) {
+        String lower = storageKey.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) {
+            return "image/png";
+        }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        return "application/octet-stream";
     }
 }
