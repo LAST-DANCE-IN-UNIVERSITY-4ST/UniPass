@@ -143,6 +143,6 @@ public class OpenApiConfig {
     public GroupedOpenApi clearingGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("3-chia-duyet").displayName("Clearing (Chia & Duyệt)")
                 .pathsToMatch(base + "/auth/**", base + "/settlement-runs/**", base + "/operator-statements/**",
-                        base + "/settlement-tasks/**", base + "/system-logs/**").build();
+                        base + "/settlement-tasks/**", base + "/system-logs/**", base + "/notifications/**").build();
     }
 }

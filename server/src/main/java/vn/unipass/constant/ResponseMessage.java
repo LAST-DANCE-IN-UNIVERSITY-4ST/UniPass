@@ -110,7 +110,15 @@ public enum ResponseMessage {
     LIST_TIMETABLES_SUCCESS("Lấy danh sách giờ xuất bến thành công"),
     TIMETABLE_DETAIL_SUCCESS("Lấy giờ xuất bến của tuyến thành công"),
     LIST_METRO_TIMETABLES_SUCCESS("Lấy danh sách giờ tàu đã công bố thành công"),
-    METRO_STATION_TIMETABLE_SUCCESS("Lấy giờ tàu tại ga thành công");
+    METRO_STATION_TIMETABLE_SUCCESS("Lấy giờ tàu tại ga thành công"),
+
+    // --- UNI-81: NOTIFICATION ---
+    NOTIFICATION_LIST_SUCCESS("Lấy danh sách thông báo thành công"),
+    NOTIFICATION_UNREAD_COUNT_SUCCESS("Lấy số thông báo chưa đọc thành công"),
+    NOTIFICATION_READ_SUCCESS("Đánh dấu đã đọc thành công"),
+    NOTIFICATION_READ_ALL_SUCCESS("Đánh dấu tất cả đã đọc thành công"),
+    NOTIFICATION_PREFERENCE_LIST_SUCCESS("Lấy cài đặt thông báo thành công"),
+    NOTIFICATION_PREFERENCE_UPDATE_SUCCESS("Cập nhật cài đặt thông báo thành công");
 
     private final String message;
 

@@ -4,7 +4,7 @@ import React, { useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Avatar, Button, Dropdown, Tooltip, message } from "antd"
+import { Avatar, Button, Dropdown, message } from "antd"
 import type { MenuProps } from "antd"
 import {
   MenuFoldOutlined,
@@ -14,13 +14,13 @@ import {
   LogoutOutlined,
   UserOutlined,
   DownOutlined,
-  BellOutlined,
 } from "@ant-design/icons"
 import { useAuthStore } from "../../stores/authStore"
 import { useTranslation } from "../../lib/i18n/i18nContext"
 import { logout } from "../../services/authService"
 import { LanguageSwitcher } from "../LanguageSwitcher"
 import { destinationFor } from "../../features/auth/lib/destination"
+import { NotificationBell } from "../../features/notifications/components/NotificationBell"
 import { ScenicArt } from "./ScenicArt"
 
 export interface AppHeaderProps {
@@ -31,7 +31,7 @@ export interface AppHeaderProps {
 
 /**
  * Top application header following the green government theme (unipass-design-system §4).
- * Uses Ant Design components (Button, Avatar, Dropdown, Tooltip) for header items with pill-shaped controls.
+ * Uses Ant Design components (Button, Avatar, Dropdown) for header items with pill-shaped controls.
  */
 export function AppHeader({ collapsed = false, onToggleCollapse, onOpenDrawer }: AppHeaderProps) {
   const router = useRouter()
@@ -159,16 +159,8 @@ export function AppHeader({ collapsed = false, onToggleCollapse, onOpenDrawer }:
         {/* Language Switcher pill */}
         <LanguageSwitcher variant="header" />
 
-        {/* Notifications button */}
-        <Tooltip title={t("layout.notifications", { fallback: "Thông báo" })}>
-          <Button
-            shape="circle"
-            type="text"
-            className="!bg-surface/15 hover:!bg-surface/25 !text-text-inverse flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 border-0 cursor-pointer"
-            icon={<BellOutlined className="!text-text-inverse text-base" aria-hidden />}
-            aria-label={t("layout.notifications", { fallback: "Thông báo" })}
-          />
-        </Tooltip>
+        {/* Notifications: unread count and the 10 newest (UNI-81 Q16 (a)) */}
+        <NotificationBell />
 
         {/* User Account pill */}
         {user && (

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
 import vn.unipass.entity.EntitlementEvidence;
 import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
@@ -30,6 +34,7 @@ import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
 import vn.unipass.service.EntitlementReviewService;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
 
 /**
@@ -50,6 +55,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     PassengerEntitlementMapper passengerEntitlementMapper;
     SystemLogService systemLogService;
     Clock clock;
+    NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -112,6 +118,12 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         entitlement.setRejectReason(null);
         entitlement.setUpdatedBy(reviewerUserAccountId);
         passengerEntitlementRepository.saveAndFlush(entitlement);
+        // Tells the passenger the review result (UNI-81 Q5, B15).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, entitlement.getPassengerId(),
+                Map.of("entitlementName", type.getEntitlementName(), "result", "duyệt",
+                        "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()), "reasonLine", "",
+                        "detailLine", validityLine(entitlement)), Map.of(),
+                Map.of("passengerEntitlementId", passengerEntitlementId.toString())));
         systemLogService.log("EntitlementReviewService", "approve", "INFO",
                 "entitlement=" + passengerEntitlementId);
         return toResponse(entitlement);
@@ -136,9 +148,26 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         entitlement.setReviewedAt(OffsetDateTime.now(clock));
         entitlement.setUpdatedBy(reviewerUserAccountId);
         passengerEntitlementRepository.saveAndFlush(entitlement);
+        // Tells the passenger the review result and the reason (UNI-81 Q5, B15).
+        String entitlementName = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
+                .map(EntitlementType::getEntitlementName).orElse("");
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, entitlement.getPassengerId(),
+                Map.of("entitlementName", entitlementName, "result", "từ chối",
+                        "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()),
+                        "reasonLine", " Lý do: " + rejectReason.strip() + ".",
+                        "detailLine", " Vui lòng kiểm tra lý do và nộp lại hồ sơ."), Map.of(),
+                Map.of("passengerEntitlementId", passengerEntitlementId.toString())));
         systemLogService.log("EntitlementReviewService", "reject", "INFO",
                 "entitlement=" + passengerEntitlementId);
         return toResponse(entitlement);
+    }
+
+    // The validity of an approved entitlement as a sentence; no end date means it does not expire (DefaultValidityMonths empty).
+    private static String validityLine(PassengerEntitlement entitlement) {
+        String from = NotificationFormats.date(entitlement.getValidFrom());
+        return entitlement.getValidTo() == null
+                ? " Ưu đãi có hiệu lực từ " + from + ", không giới hạn thời hạn."
+                : " Ưu đãi có hiệu lực từ " + from + " đến " + NotificationFormats.date(entitlement.getValidTo()) + ".";
     }
 
     private void ensureStaff(UUID userAccountId) {

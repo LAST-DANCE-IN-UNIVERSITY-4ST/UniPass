@@ -17,6 +17,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.unipass.dto.response.ticket.TicketActivationResult;
 import vn.unipass.entity.PassengerTicket;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.entity.UserAccount;
 import vn.unipass.enums.PassengerTicketStatus;
@@ -25,6 +27,9 @@ import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.TicketLifecycleMapper;
 import vn.unipass.repository.PassengerTicketRepository;
 import vn.unipass.repository.TicketProductRepository;
+import vn.unipass.repository.TransitAccountRepository;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TicketLifecycle;
 import vn.unipass.service.calculator.TicketLifecycleCalculator;
@@ -47,6 +52,8 @@ public class TicketLifecycleServiceImpl implements TicketLifecycle {
     TicketLifecycleMapper ticketLifecycleMapper;
     SystemLogService systemLogService;
     PlatformTransactionManager transactionManager;
+    TransitAccountRepository transitAccountRepository;
+    NotificationPublisher notificationPublisher;
 
     // Only usable for ISSUED (not tapped yet) or ACTIVE still within its window; a past-due ACTIVE ticket is expired here (Q2 b, Q3).
     @Override
@@ -106,6 +113,12 @@ public class TicketLifecycleServiceImpl implements TicketLifecycle {
         ticket.setStatus(PassengerTicketStatus.ACTIVE);
         ticket.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
         passengerTicketRepository.save(ticket);
+        // Tells the ticket holder the pass is active; an account with no passenger has no one to tell (UNI-81 Q20 A).
+        transitAccountRepository.findById(transitAccountId).map(account -> account.getPassengerId()).ifPresent(passengerId ->
+                notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_ACTIVATED, passengerId,
+                        Map.of("productName", product.getProductCode(), "activatedAt", NotificationFormats.dateTime(at),
+                                "validTo", NotificationFormats.dateTime(validTo)),
+                        Map.of(), Map.of("passengerTicketId", ticket.getPassengerTicketId().toString()))));
         systemLogService.log("TicketLifecycle", "activateOnFirstTap", "INFO",
                 "Ticket " + ticket.getPassengerTicketId() + " activated at " + at + ", ValidTo " + validTo);
         log.info("[TicketLifecycle.activateOnFirstTap] Ticket {} activated, ValidTo {}", ticket.getPassengerTicketId(), validTo);

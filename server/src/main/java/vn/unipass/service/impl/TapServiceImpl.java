@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -29,6 +30,7 @@ import vn.unipass.dto.response.wallet.FareReleaseResult;
 import vn.unipass.entity.Route;
 import vn.unipass.entity.RouteVariant;
 import vn.unipass.entity.RouteVariantStop;
+import vn.unipass.entity.Stop;
 import vn.unipass.entity.TransitAccount;
 import vn.unipass.enums.CoverageType;
 import vn.unipass.enums.DistanceSource;
@@ -48,12 +50,18 @@ import vn.unipass.repository.RouteRepository;
 import vn.unipass.repository.RouteVariantRepository;
 import vn.unipass.repository.RouteVariantStopRepository;
 import vn.unipass.repository.TapEventJdbcRepository;
+import vn.unipass.repository.StopRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.FareMediumService;
 import vn.unipass.service.FareService;
 import vn.unipass.service.FraudTravelAlertService;
 import vn.unipass.service.NetworkQuery;
 import vn.unipass.service.RideWalletService;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
+import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TapService;
 import vn.unipass.service.TicketLifecycle;
@@ -81,10 +89,12 @@ public class TapServiceImpl implements TapService {
     AfcDeviceRepository afcDeviceRepository;
     PassengerEntitlementRepository passengerEntitlementRepository;
     TransitAccountRepository transitAccountRepository;
+    StopRepository stopRepository;
     AccountBalanceJdbcRepository accountBalanceJdbcRepository;
     RideProperties rideProperties;
     SystemLogService systemLogService;
     Clock clock;
+    NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional
@@ -268,9 +278,38 @@ public class TapServiceImpl implements TapService {
         rideJdbcRepository.completeRide(open.rideId(), open.businessDate(), tapId, businessDate, alight.getStopId(), tappedAt,
                 distance, DistanceSource.TAP_PAIR.name(), released, fareAmount, weightMilli, RideStatus.COMPLETED, fareStatus);
 
+        if (open.coverageType() == CoverageType.STORED_VALUE) {
+            notifyRideCharged(medium.transitAccountId(), fareAmount, released, balance, route, origin.getStopId(), alight.getStopId(),
+                    open.boardedAt(), tappedAt, distance, open.rideId());
+        }
+
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(open.rideId())
                 .rideStatus(RideStatus.COMPLETED).fareAmountVnd(fareAmount).balanceVnd(balance)
                 .releasedAmountVnd(released).build();
+    }
+
+    // Tells the wallet owner what the ride cost: the fare already written on the ride (hold minus release), never recomputed.
+    // A ride that charged nothing is not announced. Source: UNI-81 Q18; CLAUDE.md "Electronic bus" hold and release.
+    private void notifyRideCharged(UUID transitAccountId, long fareAmountVnd, Long releasedVnd, Long balanceVnd, Route route,
+            Integer boardStopId, Integer alightStopId, OffsetDateTime boardedAt, OffsetDateTime alightedAt, int distanceMetres,
+            long rideId) {
+        if (transitAccountId == null || fareAmountVnd <= 0) {
+            return;
+        }
+        transitAccountRepository.findById(transitAccountId).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
+                notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.RIDE_CHARGED, passengerId,
+                        Map.of("routeName", route.getRouteName(), "boardStop", stopName(boardStopId), "boardedAt", NotificationFormats.dateTime(boardedAt),
+                                "alightStop", stopName(alightStopId), "alightedAt", NotificationFormats.dateTime(alightedAt),
+                                "distanceKm", NotificationFormats.kilometres(distanceMetres),
+                                "refundLine", releasedVnd != null && releasedVnd > 0
+                                        ? " Đã hoàn lại " + NotificationRenderer.formatMoney(releasedVnd) + " phần tạm giữ dư." : "",
+                                "balanceLine", balanceVnd != null ? " Số dư còn lại: " + NotificationRenderer.formatMoney(balanceVnd) + "." : ""),
+                        Map.of("amount", fareAmountVnd), Map.of("rideId", rideId))));
+    }
+
+    // The stop name for a notification text; the id when the stop row is gone.
+    private String stopName(Integer stopId) {
+        return stopRepository.findById(stopId).map(Stop::getStopName).orElse("điểm dừng " + stopId);
     }
 
     private Long currentBalanceOrNull(UUID transitAccountId) {

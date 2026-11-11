@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -79,11 +80,18 @@ import vn.unipass.service.PassAllocation;
 import vn.unipass.service.PassAllocationService;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SettlementRunService;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.NotificationRecipientResolver;
+import vn.unipass.service.SettlementNotifier;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.SettlementApprovalCalculator;
 import vn.unipass.service.calculator.SettlementCalculator;
 import vn.unipass.service.calculator.SettlementVersionComparator;
 import vn.unipass.service.calculator.StatementDeadlineCalculator;
+import vn.unipass.service.calculator.NotificationFormats;
+import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.calculator.SettlementNumbers;
 
 @Slf4j
@@ -122,6 +130,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     SettlementRunMapper settlementRunMapper;
     SettlementLineEnricher settlementLineEnricher;
     Clock clock;
+    SettlementNotifier settlementNotifier;
 
     // Opens the REGULAR monthly run of a past or current month in DRAFT, version 1 (UP-CLR-17, 23, 24; Q5, Q7).
     @Override
@@ -231,6 +240,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
         passAllocation.markIncluded(settlementRunId, calculation.acceptedAllocationIds());
+        settlementNotifier.calculated(run, calculation.statements());
 
         log.info("[SettlementRunService.calculateRun] Run {} calculated: {} lines, {} statements, {} windows, {} rides",
                 run.getRunNo(), calculation.lines().size(), calculation.statements().size(),
@@ -338,6 +348,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
         passAllocation.markIncluded(settlementRunId, calculation.acceptedAllocationIds());
+        settlementNotifier.calculated(run, calculation.statements());
 
         log.info("[SettlementRunService.recalculateRun] Run {} recalculated to version {}: {} lines, {} statements",
                 run.getRunNo(), newVersion, calculation.lines().size(), calculation.statements().size());
@@ -509,6 +520,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
+        settlementNotifier.submitted(run);
         log.info("[SettlementRunService.submitRun] Run {} submitted for approval", run.getRunNo());
         systemLogService.log(SERVICE, "submitRun", "INFO", "Settlement run submitted: " + run.getRunNo());
         return detailOf(run);
@@ -626,6 +638,13 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
+        // Tells every other party who signed and where the run stands (UNI-81; the user: every approval step is notified).
+        SettlementNotifier.ApprovalOutcome outcome = run.getStatus() == SettlementRunStatus.APPROVED
+                ? SettlementNotifier.ApprovalOutcome.FINAL
+                : currentStep == 1 && run.getStatus() == SettlementRunStatus.LEVEL_1_APPROVED
+                        ? SettlementNotifier.ApprovalOutcome.LEVEL_ONE_DONE : SettlementNotifier.ApprovalOutcome.STEP_PARTIAL;
+        settlementNotifier.approvalSigned(run, caller, staff.getFullName(), org.getOrganizationName(), currentStep, comment, outcome);
+
         systemLogService.log(SERVICE, "approveRun", "INFO",
                 "Settlement run " + run.getRunNo() + " approved (step " + currentStep + ", status now " + run.getStatus() + ")");
         return detailOf(run);
@@ -728,6 +747,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
+        settlementNotifier.rejected(run, caller, "bởi " + staff.getFullName() + " (" + org.getOrganizationName() + ", cấp "
+                + matchedPolicy.getStepNo() + ")", reason);
         log.info("[SettlementRunService.rejectRun] Run {} rejected: {}", run.getRunNo(), reason);
         systemLogService.log(SERVICE, "rejectRun", "INFO",
                 "Settlement run " + run.getRunNo() + " rejected by " + caller + ": " + reason);

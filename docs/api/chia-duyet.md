@@ -318,6 +318,242 @@ Authentication: none (public)
 |---|---|
 | 400 | Weak password, or a wrong, expired or missing code (PASSWORD_POLICY_VIOLATION, OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE). |
 
+## Notification
+
+Chia & Duyệt: live signal that the caller has a new notification (UNI-80 Q14).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/notifications` | List my in-app notifications |
+| GET | `/api/v1/notifications/preferences` | Get my notification settings |
+| PATCH | `/api/v1/notifications/preferences/{channel}` | Change one notification channel |
+| POST | `/api/v1/notifications/read-all` | Mark all my notifications read |
+| GET | `/api/v1/notifications/stream` | Open the notification stream |
+| GET | `/api/v1/notifications/unread-count` | Count my unread notifications |
+| POST | `/api/v1/notifications/{notificationId}/read` | Mark one notification read |
+
+### GET `/api/v1/notifications`
+
+**List my in-app notifications**
+
+Any logged-in account sees only its own notifications, newest first. unreadOnly keeps the unread ones. Source: UNI-80 Q15, Q16 (b).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page (query)` | integer int32 |  | Zero-based page |
+| `size (query)` | integer int32 |  | Page size, at most 100 |
+| `unreadOnly (query)` | boolean |  | True to return only unread notifications |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | A page of notifications. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseNotificationResponse |  |  |
+| `data.items` | NotificationResponse[] |  |  |
+| `data.items[].body` | string |  | Rendered body. example `"Ví của bạn vừa được nạp 100.000đ."` |
+| `data.items[].channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the notification arrived on. example `"IN_APP"` |
+| `data.items[].createdAt` | string date-time |  | When the notification was created |
+| `data.items[].notificationId` | integer int64 |  | Notification id. example `1042` |
+| `data.items[].payload` | string |  | JSON text with the event code and ids for a deep link. example `{"code":"WALLET_TOPUP"}` |
+| `data.items[].readAt` | string date-time |  | When it was marked read; absent while unread |
+| `data.items[].status` | enum (PENDING, SENT, FAILED, READ) |  | SENT means unread, READ means the person opened it. example `"SENT"` |
+| `data.items[].title` | string |  | Rendered title. example `"Nạp ví thành công"` |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/notifications/preferences`
+
+**Get my notification settings**
+
+Passenger only. Shows the EMAIL switch and quiet hours; a passenger who never saved a setting is on. Source: UNI-80 Q10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Settings per configurable channel. |
+| 401 | Not logged in. |
+| 403 | Staff account (NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | NotificationPreferenceResponse[] |  |  |
+| `data[].channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the setting applies to. example `"EMAIL"` |
+| `data[].enabled` | boolean |  | True when the channel is on. A passenger with no saved row is on. example `true` |
+| `data[].quietHoursEnd` | string |  | Quiet hours end (Vietnam time). example `"06:00:00"` |
+| `data[].quietHoursStart` | string |  | Quiet hours start (Vietnam time); EMAIL waits until the end of the window. example `"22:00:00"` |
+| `message` | string |  |  |
+
+### PATCH `/api/v1/notifications/preferences/{channel}`
+
+**Change one notification channel**
+
+Passenger only. Only EMAIL can be changed; IN_APP always arrives. Quiet hours need both times or neither. Source: UNI-80 Q10 (2), (3).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `channel (path)` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) | yes | Channel to change; only EMAIL is accepted |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `enabled` | boolean | yes | True to receive the channel, false to turn it off. example `true` |
+| `quietHoursEnd` | string |  | Quiet hours end, HH:mm:ss, Vietnam time. example `"06:00:00"` |
+| `quietHoursStart` | string |  | Quiet hours start, HH:mm:ss, Vietnam time. Empty together with quietHoursEnd for no quiet hours. example `"22:00:00"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The saved setting. |
+| 400 | Only one quiet-hour time was given (INVALID_KEY). |
+| 401 | Not logged in. |
+| 403 | Staff account (NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY). |
+| 422 | Channel cannot be configured (NOTIFICATION_CHANNEL_NOT_CONFIGURABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | NotificationPreferenceResponse |  |  |
+| `data.channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the setting applies to. example `"EMAIL"` |
+| `data.enabled` | boolean |  | True when the channel is on. A passenger with no saved row is on. example `true` |
+| `data.quietHoursEnd` | string |  | Quiet hours end (Vietnam time). example `"06:00:00"` |
+| `data.quietHoursStart` | string |  | Quiet hours start (Vietnam time); EMAIL waits until the end of the window. example `"22:00:00"` |
+| `message` | string |  |  |
+
+### POST `/api/v1/notifications/read-all`
+
+**Mark all my notifications read**
+
+Returns how many were unread. Source: UNI-80 Q15.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Number of notifications changed. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/notifications/stream`
+
+**Open the notification stream**
+
+Server-sent events. Sends event 'notification' when the caller has a new notification, and a heartbeat comment so idle connections stay open. Uses the login session cookie; the stream ends when the session ends. Source: UNI-80 Q14.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | text/event-stream. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `timeout` | integer,null int64 |  |  |
+
+### GET `/api/v1/notifications/unread-count`
+
+**Count my unread notifications**
+
+Number shown on the bell. Source: UNI-80 Q16 (a).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Unread count. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | UnreadCountResponse |  |  |
+| `data.unread` | integer int64 |  | Unread in-app notifications. example `3` |
+| `message` | string |  |  |
+
+### POST `/api/v1/notifications/{notificationId}/read`
+
+**Mark one notification read**
+
+Only the owner can mark it; another person's id answers 404. Source: UNI-80 Q15.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `notificationId (path)` | integer int64 | yes | NotificationId |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The notification, now READ. |
+| 401 | Not logged in. |
+| 404 | Not found (NOTIFICATION_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | NotificationResponse |  |  |
+| `data.body` | string |  | Rendered body. example `"Ví của bạn vừa được nạp 100.000đ."` |
+| `data.channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the notification arrived on. example `"IN_APP"` |
+| `data.createdAt` | string date-time |  | When the notification was created |
+| `data.notificationId` | integer int64 |  | Notification id. example `1042` |
+| `data.payload` | string |  | JSON text with the event code and ids for a deep link. example `{"code":"WALLET_TOPUP"}` |
+| `data.readAt` | string date-time |  | When it was marked read; absent while unread |
+| `data.status` | enum (PENDING, SENT, FAILED, READ) |  | SENT means unread, READ means the person opened it. example `"SENT"` |
+| `data.title` | string |  | Rendered title. example `"Nạp ví thành công"` |
+| `message` | string |  |  |
+
 ## OperatorStatement
 
 Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence.
