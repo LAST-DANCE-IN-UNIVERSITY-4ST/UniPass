@@ -118,7 +118,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         if (account.getUserType() == UserType.STAFF) {
-            return startStaffOtp(account);
+            return authProperties.staffLoginOtpEnabled()
+                    ? startStaffOtp(account)
+                    : startStaffSessionWithoutOtp(account, httpRequest, httpResponse);
         }
         return startPassengerSession(account, httpRequest, httpResponse);
     }
@@ -138,6 +140,10 @@ public class AuthServiceImpl implements AuthService {
         rejectIfLocked(account, now, "verifyLoginOtp");
         rejectIfStaffNotActive(account);
 
+        if (!authProperties.staffLoginOtpEnabled()) {
+            log.warn("[AuthService.verifyLoginOtp] Staff OTP login is off, no code to verify for: {}", email);
+            throw new AppException(ErrorCode.OTP_NOT_AVAILABLE);
+        }
         MfaFactor factor = emailFactor(account);
         OtpVerification.Result result = otpService.verify(factor, request.getCode(), OtpPurpose.LOGIN);
         switch (result) {
@@ -169,6 +175,10 @@ public class AuthServiceImpl implements AuthService {
     public void resendLoginOtp(EmailRequest request) {
         String email = EmailAddress.of(request.getEmail()).value();
         log.info("[AuthService.resendLoginOtp] Resend requested for: {}", email);
+        if (!authProperties.staffLoginOtpEnabled()) {
+            log.info("[AuthService.resendLoginOtp] Staff OTP login is off, nothing sent");
+            return;
+        }
         Optional<MfaFactor> factor = userAccountRepository.findByLoginIdentifier(email)
                 .filter(found -> found.getUserType() == UserType.STAFF)
                 .filter(found -> found.getStatus() == UserAccountStatus.ACTIVE)
@@ -454,6 +464,18 @@ public class AuthServiceImpl implements AuthService {
         throwIfSendRefused(otpService.issueAndSend(emailFactor(account), OtpPurpose.LOGIN));
         log.info("[AuthService.login] LOGIN code sent to staff: {}", account.getUserAccountId());
         return LoginResponse.builder().otpRequired(true).build();
+    }
+
+    // Demo mode (AUTH_STAFF_LOGIN_OTP_ENABLED=false): staff after the right password get the session at once; lock,
+    // active-state and must-change-password rules stay as with OTP; IsVerified is untouched (UNI-76 Q5, Q9).
+    private LoginResponse startStaffSessionWithoutOtp(UserAccount account, HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        rejectIfStaffNotActive(account);
+        recordSuccessfulLogin(account);
+        userSessionService.startSession(account, httpRequest, httpResponse);
+        log.info("[AuthService.login] Staff logged in without OTP: {}", account.getUserAccountId());
+        systemLogService.log("AuthService", "login", "INFO", "Staff logged in without OTP: " + account.getUserAccountId());
+        return LoginResponse.builder().otpRequired(false).user(describe(account)).build();
     }
 
     // Passenger after the right password: account states are told apart only now (Q68), then the session starts (UP-IAM-24).

@@ -36,7 +36,7 @@ class TopUpReceiptMailerTest {
 
     private static AuthProperties properties() {
         return new AuthProperties(
-                Duration.ofMinutes(30), Duration.ofHours(8), Duration.ofDays(30),
+                Duration.ofMinutes(30), Duration.ofHours(8), Duration.ofDays(30), true,
                 Duration.ofMinutes(3), 5, Duration.ofSeconds(60), Duration.ofMinutes(15), 5,
                 5, Duration.ofMinutes(15), Duration.ofHours(24),
                 List.of("http://localhost:3000"), "no-reply@unipass.test");

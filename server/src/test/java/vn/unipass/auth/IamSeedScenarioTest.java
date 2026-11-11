@@ -177,6 +177,13 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
+    @DisplayName("T85 a missing AUTH_STAFF_LOGIN_OTP_ENABLED stops the application (UNI-76 Q2a)")
+    void t85_missingStaffOtpFlagStopsStartup() {
+        assertThatThrownBy(() -> startup("--unipass.auth.staff-login-otp-enabled="))
+                .hasStackTraceContaining("staffLoginOtpEnabled");
+    }
+
+    @Test
     @DisplayName("T14 a missing or weak SEED_STAFF_PASSWORD stops the application (Q77 (3))")
     void t14_badSeedPasswordStopsStartup() {
         assertThatThrownBy(() -> startup("--unipass.seed.staff-password="))

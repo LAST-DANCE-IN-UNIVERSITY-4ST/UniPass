@@ -30,6 +30,7 @@ const KEYS = [
   ["AUTH_STAFF_SESSION_IDLE_TIMEOUT", "30m", "Staff session idle timeout"],
   ["AUTH_STAFF_SESSION_MAX_LIFETIME", "8h", "Staff session maximum age"],
   ["AUTH_PASSENGER_SESSION_MAX_LIFETIME", "30d", "Passenger session maximum age"],
+  ["AUTH_STAFF_LOGIN_OTP_ENABLED", "true", "Staff need an email OTP to log in (false = demo only)"],
   ["AUTH_OTP_TTL", "3m", "OTP lifetime"],
   ["AUTH_OTP_MAX_FAILED_ATTEMPTS", "5", "Wrong codes before an OTP is void"],
   ["AUTH_OTP_RESEND_INTERVAL", "60s", "Minimum time between two OTP mails"],

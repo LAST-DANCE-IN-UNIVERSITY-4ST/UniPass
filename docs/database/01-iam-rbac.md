@@ -415,4 +415,5 @@ Người gán ghi vào `tblUserRole.GrantedBy`. P0 seed 11 vai trò ở bảng t
   - Nhân viên: không thao tác 30 phút thì hết phiên, tối đa 8 giờ, một phiên cùng lúc; đóng trình duyệt là mất phiên.
   - Hành khách: phiên sống 30 ngày.
 - Đăng xuất thu hồi phiên ở máy chủ ngay. Câu này thay Q21, Q24, Q25 của ngày 17/10.
+- **Chế độ demo (UNI-76, 11/11/2026):** biến `AUTH_STAFF_LOGIN_OTP_ENABLED` trong `.env`. `true` là chế độ chuẩn, đúng như trên. `false` chỉ để trình diễn: đúng mật khẩu thì nhân viên có phiên ngay, không gửi OTP, `IsVerified` giữ nguyên, khóa tài khoản sau 5 lần sai mật khẩu và ép đổi mật khẩu vẫn áp dụng. Server cảnh báo `WARN` khi khởi động với `false`. Đăng ký và quên mật khẩu vẫn cần OTP. Thiếu biến thì server không khởi động. Không đổi bảng hay cột.
 - Mọi OTP (đăng ký, đăng nhập nhân viên, quên mật khẩu) đều 6 chữ số, lưu bản băm trên `tblMfaFactor` cùng mục đích (§4.5), hạn 3 phút, sai 5 lần thì hủy **[Q23, Q54]**.
