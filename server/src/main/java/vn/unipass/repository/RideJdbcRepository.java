@@ -88,6 +88,22 @@ public class RideJdbcRepository {
                 fareAmountVnd, fareWeightMilli, status.name(), fareStatus.name(), fareStatus.name(), rideId, businessDate);
     }
 
+    /**
+     * Closes an OPEN ride when the passenger boards again without tap-out: charge through end of route, no release.
+     * Source: docs/database/07-afc-events-rides.md §6 (missed alight / EXIT_INFERRED).
+     */
+    public void closeAsExitInferred(long rideId, LocalDate businessDate, Integer destinationStopId,
+            OffsetDateTime alightedAt, int distanceM, Long fareAmountVnd, Long fareWeightMilli, RideFareStatus fareStatus) {
+        jdbcTemplate.update(
+                "update tblRide set DestinationStopId = ?, AlightedAt = ?, DistanceM = ?, DistanceSource = 'TERMINAL_DEFAULT', "
+                        + "ExitInferred = true, ReleasedAmountVnd = 0, FareAmountVnd = ?, FareWeightMilli = ?, "
+                        + "Status = 'EXIT_INFERRED', FareStatus = ?, MatchedAt = now(), "
+                        + "ChargedAt = case when ? = 'CHARGED' then now() else ChargedAt end "
+                        + "where RideId = ? and BusinessDate = ? and Status = 'OPEN'",
+                destinationStopId, alightedAt, distanceM, fareAmountVnd, fareWeightMilli, fareStatus.name(),
+                fareStatus.name(), rideId, businessDate);
+    }
+
     public void updateAfterTapIn(long rideId, LocalDate businessDate, Long heldAmountVnd, Integer fareRuleId,
             RideFareStatus fareStatus, Long fareAmountVnd, Long fareWeightMilli) {
         jdbcTemplate.update(
@@ -110,6 +126,14 @@ public class RideJdbcRepository {
     public Optional<RideRecord> findOpenByFareMedium(UUID fareMediumId) {
         return jdbcTemplate.query(
                 "select " + SELECT_COLS + " from tblRide where FareMediumId = ? and Status = 'OPEN' order by RideId desc limit 1",
+                MAPPER, fareMediumId).stream().findFirst();
+    }
+
+    /** Latest closed ride for ALIGHT idempotent replay (no second tap-out row). */
+    public Optional<RideRecord> findLatestClosedByFareMedium(UUID fareMediumId) {
+        return jdbcTemplate.query(
+                "select " + SELECT_COLS + " from tblRide where FareMediumId = ? "
+                        + "and Status in ('COMPLETED', 'EXIT_INFERRED') order by coalesce(AlightedAt, BoardedAt) desc, RideId desc limit 1",
                 MAPPER, fareMediumId).stream().findFirst();
     }
 

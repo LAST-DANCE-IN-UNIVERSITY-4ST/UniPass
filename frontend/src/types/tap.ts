@@ -13,6 +13,8 @@ export type TapResponseDto = {
   balanceVnd: number | null
   /** ALIGHT wallet: surplus returned when not riding to terminal. */
   releasedAmountVnd: number | null
+  /** BOARD: previous OPEN ride on this medium was closed as EXIT_INFERRED; clear that route's pending alight UI. */
+  closedMissedRouteId?: number | null
 }
 
 export type TapRequestDto = {

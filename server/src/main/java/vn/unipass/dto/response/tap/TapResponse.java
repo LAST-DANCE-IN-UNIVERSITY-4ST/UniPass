@@ -18,5 +18,10 @@ public record TapResponse(
         /** Wallet balance after this tap (after hold on BOARD, after release on ALIGHT). */
         Long balanceVnd,
         /** On ALIGHT wallet: amount returned when alighting short of the held terminal fare; null/0 if none. */
-        Long releasedAmountVnd) {
+        Long releasedAmountVnd,
+        /**
+         * On BOARD: route of a previous OPEN ride closed as EXIT_INFERRED (missed tap-out / full terminal fare).
+         * Staff UI clears that route's pending "quét xuống" state.
+         */
+        Integer closedMissedRouteId) {
 }
