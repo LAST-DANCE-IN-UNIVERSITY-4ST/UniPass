@@ -51,6 +51,8 @@ public interface TicketOrderMapper {
     @Mapping(target = "riderClass", source = "ticket.riderClassApplied")
     @Mapping(target = "pricePaidVnd", source = "ticket.pricePaidVnd")
     @Mapping(target = "purchasedAt", source = "ticket.purchasedAt")
+    @Mapping(target = "validFrom", source = "ticket.validFrom")
+    @Mapping(target = "validTo", source = "ticket.validTo")
     PassengerTicketResponse toTicketResponse(PassengerTicket ticket, @Context Map<Integer, String> codes);
 
     // The payment row written for an order. Source: 06 §4.5.

@@ -8,6 +8,7 @@ import { fetchRouteStopSequence } from "../../../services/networkCatalogService"
 import type { RouteStopSequenceDto } from "../../../types/routeDiagram"
 import { RouteStopDiagramView } from "../../gate/components/RouteStopDiagramView"
 import { formatDistanceMetres } from "../../gate/lib/formatDistance"
+import { PublishedTimesPanel } from "../../timetable/components/PublishedTimesPanel"
 
 type RouteDetailModalProps = {
   open: boolean
@@ -116,6 +117,7 @@ export function RouteDetailModal({ open, routeId, onClose }: RouteDetailModalPro
         ) : null}
 
         {sequence ? <RouteStopDiagramView sequence={sequence} /> : null}
+        {sequence ? <PublishedTimesPanel routeCode={sequence.routeCode} /> : null}
       </Spin>
     </Modal>
   )

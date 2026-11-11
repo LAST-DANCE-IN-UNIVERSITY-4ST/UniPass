@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { productLabel } from "../lib/productLabel"
 import type { PayTicketOrderResult, TicketOrder } from "../../../types/ticket"
+import { formatDateTime } from "../../clearing/lib/clearingFormat"
 
 export interface OrderSummaryProps {
   order: TicketOrder
@@ -36,7 +37,7 @@ export function OrderSummary({
 }: OrderSummaryProps) {
   const { t } = useTranslation()
   const line = order.lines[0]
-  const [invoiceOpen, setInvoiceOpen] = useState(true)
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
 
   if (payResult) {
     const ticket = payResult.tickets[0]
@@ -44,9 +45,29 @@ export function OrderSummary({
     return (
       <>
         <div className="flex flex-col gap-5">
-          <h2 className="m-0 text-base font-bold text-text sm:text-lg">
-            {t("ticket.paymentSuccessTitle", { fallback: "Mua vé thành công" })}
-          </h2>
+          {ticket ? (
+            <article className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+              <header className="bg-primary px-5 py-5 text-text-inverse">
+                <p className="m-0 text-xs font-semibold">{t("ticket.paymentSuccessTitle", { fallback: "Mua vé thành công" })}</p>
+                <p className="m-0 mt-2 text-4xl font-bold tabular-nums leading-none">{ticket.pricePaidVnd.toLocaleString("vi-VN")}đ</p>
+                <p className="m-0 mt-2 text-sm">{productLabel(t, ticket.productCode)}</p>
+              </header>
+              <dl className="m-0 grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
+                <div className="bg-surface px-5 py-3">
+                  <dt className="text-xs text-text-muted">{t("ticket.ticketNoLabel", { fallback: "Mã vé" })}</dt>
+                  <dd className="m-0 mt-0.5 font-mono text-sm font-bold text-text">{ticket.ticketNo}</dd>
+                </div>
+                <div className="bg-surface px-5 py-3">
+                  <dt className="text-xs text-text-muted">{t("ticket.orderNoLabel", { fallback: "Mã đơn hàng" })}</dt>
+                  <dd className="m-0 mt-0.5 font-mono text-sm font-bold text-text">{paidOrder.orderNo}</dd>
+                </div>
+              </dl>
+            </article>
+          ) : (
+            <h2 className="m-0 text-base font-bold text-text sm:text-lg">
+              {t("ticket.paymentSuccessTitle", { fallback: "Mua vé thành công" })}
+            </h2>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button onClick={() => setInvoiceOpen(true)}>{t("ticket.viewDetail", { fallback: "Xem chi tiết" })}</Button>
             <Button type="primary" onClick={onBuyAnother} className="h-12 flex-1 rounded-full font-semibold sm:flex-none sm:px-8">
@@ -86,7 +107,7 @@ export function OrderSummary({
                 <span className="font-semibold text-primary">{ticket.pricePaidVnd.toLocaleString("vi-VN")}đ</span>
               </Descriptions.Item>
               <Descriptions.Item label={t("ticket.purchasedAtLabel", { fallback: "Ngày mua" })}>
-                {new Date(ticket.purchasedAt).toLocaleString("vi-VN")}
+                {formatDateTime(ticket.purchasedAt)}
               </Descriptions.Item>
             </Descriptions>
           ) : null}
@@ -102,23 +123,24 @@ export function OrderSummary({
       </h2>
 
       {line ? (
-        <div className="flex flex-col gap-3 rounded-xl border-2 border-primary bg-primary-soft p-4">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-text-muted">{t("ticket.chooseProduct", { fallback: "Loại vé" })}</span>
-            <span className="flex items-center gap-2 font-semibold text-text">
-              {productLabel(t, line.productCode)}
-              <Tag color="success" className="m-0">
-                {t(RIDER_CLASS_LABEL[line.riderClass]?.key ?? "", {
-                  fallback: RIDER_CLASS_LABEL[line.riderClass]?.fallback ?? line.riderClass,
-                })}
-              </Tag>
-            </span>
+        <article className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+          <header className="bg-primary px-5 py-5 text-text-inverse">
+            <p className="m-0 text-xs font-semibold">{t("ticket.passScope", { fallback: "Buýt + Metro" })}</p>
+            <p className="m-0 mt-2 text-4xl font-bold tabular-nums leading-none">{order.totalAmountVnd.toLocaleString("vi-VN")}đ</p>
+            <p className="m-0 mt-2 text-sm">{t("ticket.priceLabel", { fallback: "Số tiền cần trả" })}</p>
+          </header>
+          <div className="flex items-center justify-between gap-3 border-t border-dashed border-border px-5 py-4">
+            <div>
+              <p className="m-0 text-xs text-text-muted">{t("ticket.chooseProduct", { fallback: "Loại vé" })}</p>
+              <p className="m-0 mt-0.5 text-base font-bold text-text">{productLabel(t, line.productCode)}</p>
+            </div>
+            <Tag color="success" className="m-0">
+              {t(RIDER_CLASS_LABEL[line.riderClass]?.key ?? "", {
+                fallback: RIDER_CLASS_LABEL[line.riderClass]?.fallback ?? line.riderClass,
+              })}
+            </Tag>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-text-muted">{t("ticket.priceLabel", { fallback: "Số tiền cần trả" })}</span>
-            <span className="text-lg font-bold text-primary">{order.totalAmountVnd.toLocaleString("vi-VN")}đ</span>
-          </div>
-        </div>
+        </article>
       ) : null}
 
       {errorMessage ? (

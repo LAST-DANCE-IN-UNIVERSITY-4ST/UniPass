@@ -8,7 +8,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }))
 
 describe("SessionGate", () => {
-  it("T19a a logged-in passenger opening a guest page goes to /tickets and does not see it", async () => {
+  it("T19a a logged-in passenger opening a guest page goes to /home and does not see it", async () => {
     // Given
     useAuthStore.getState().signedIn(aUser({ userType: "PASSENGER" }))
 
@@ -16,7 +16,7 @@ describe("SessionGate", () => {
     render(<SessionGate mode="guest"><p>login form</p></SessionGate>)
 
     // Then — SPECS §1.4 mục 16–17 (Q15 (3))
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/tickets"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
     expect(screen.queryByText("login form")).toBeNull()
   })
 

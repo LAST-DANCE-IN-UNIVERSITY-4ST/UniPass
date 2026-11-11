@@ -667,8 +667,8 @@ export function SettlementBreakdownTreeTable({
             {record.baseFareVnd && (
               <div className="text-[10px] text-text-muted">
                 {t("clearing.gateOpenFare", { fallback: "Mở cửa" })}{" "}
-                {record.baseFareVnd.toLocaleString("vi-VN")}đ •{" "}
-                {record.perKmFareVnd?.toLocaleString("vi-VN")}đ/km
+                {formatMoneyVnd(record.baseFareVnd)} •{" "}
+                {formatMoneyVnd(record.perKmFareVnd)}/km
               </div>
             )}
           </div>

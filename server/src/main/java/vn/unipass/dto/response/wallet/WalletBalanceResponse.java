@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import vn.unipass.enums.TopUpChannel;
 
 @Getter
 @Setter
@@ -34,4 +35,6 @@ public class WalletBalanceResponse {
     String receiptEmail;
     @Schema(description = "True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key.", nullable = true)
     Boolean receiptEmailed;
+    @Schema(description = "How a top-up reaches the wallet now: GATEWAY_SANDBOX (simulated money), GATEWAY_LIVE, DIRECT_DEMO (credited at once, demo only) or NONE. Only filled when the call reads the balance.", nullable = true)
+    TopUpChannel topUpChannel;
 }

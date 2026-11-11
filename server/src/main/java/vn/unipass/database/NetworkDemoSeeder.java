@@ -1,5 +1,9 @@
 package vn.unipass.database;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -10,6 +14,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.entity.*;
@@ -21,6 +26,9 @@ import vn.unipass.service.SystemLogService;
  * Locked distances kept: bus 6 km at BUS_S02; metro G01→G02 = 700 m, G01→G12 = 12_500 m.
  * Every seeded stop gets one ACTIVE AFC device (gate / bus validator).
  * Runs when unipass.seed.network-demo.enabled=true (SEED_NETWORK_DEMO). Source: UNI-59 / UNI-100 gate.
+ * UNI-79 (Q18, Q24 to Q26): after the demo lines exist, {@code applyRealNetwork} gives Metro 2A, Metro 3.1 and BRT 01 their
+ * real station names, codes and OpenStreetMap coordinates from {@code seed/hanoi-real-network.json}, on a fresh or an
+ * already seeded database. Locked distances stay: metro 2A G01→G02 = 700 m, G01→G12 = 12,500 m.
  */
 @Component
 @Order(40)
@@ -67,6 +75,8 @@ public class NetworkDemoSeeder implements ApplicationRunner {
         }
         // Idempotent: reach 5 bus + 5 metro demo lines (6–9 stops each) without touching locked BUS_01 / METRO_2A figures.
         ensureExtraDemoLines(system);
+        applyRealNetwork(system);
+        correctLegacyDemoNames();
         ensureDeviceOnEveryStop(system);
     }
 
@@ -117,7 +127,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
                         new StopSpec("BUS_05_S09", "Bát Tràng chợ gốm", "OUTSIDE", 20.9950, 105.9180, 21200),
                 });
 
-        seedMetroLineIfMissing("METRO_2B", "Metro demo 2B Nam Thăng Long–Trần Hưng Đạo", metroId, today, validTo, system,
+        seedMetroLineIfMissing("METRO_2B", "Metro 2 Nam Thăng Long–Trần Hưng Đạo", metroId, today, validTo, system,
                 new StopSpec[] {
                         new StopSpec("METRO_2B_G01", "Nam Thăng Long", "OUTSIDE", 21.0780, 105.8000, 0),
                         new StopSpec("METRO_2B_G02", "Ngoại Giao Đoàn", "OUTSIDE", 21.0650, 105.8050, 1600),
@@ -127,7 +137,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
                         new StopSpec("METRO_2B_G06", "Văn Miếu", "RING1", 21.0285, 105.8355, 9200),
                         new StopSpec("METRO_2B_G07", "Trần Hưng Đạo", "RING1", 21.0240, 105.8500, 10800),
                 });
-        seedMetroLineIfMissing("METRO_3A", "Metro demo 3A Nhổn–Ga Hà Nội", metroId, today, validTo, system,
+        seedMetroLineIfMissing("METRO_3A", "Metro 3.1 Nhổn–Ga Hà Nội", metroId, today, validTo, system,
                 new StopSpec[] {
                         new StopSpec("METRO_3A_G01", "Nhổn", "OUTSIDE", 21.0530, 105.7350, 0),
                         new StopSpec("METRO_3A_G02", "Minh Khai", "OUTSIDE", 21.0480, 105.7500, 2200),
@@ -138,7 +148,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
                         new StopSpec("METRO_3A_G07", "Chùa Hà", "OUTSIDE", 21.0360, 105.8000, 9800),
                         new StopSpec("METRO_3A_G08", "Ga Hà Nội", "RING1", 21.0245, 105.8412, 12500),
                 });
-        seedMetroLineIfMissing("METRO_3B", "Metro demo 3B Yên Sở–Hoàng Mai", metroId, today, validTo, system,
+        seedMetroLineIfMissing("METRO_3B", "Metro 3 Yên Sở–Hoàng Mai", metroId, today, validTo, system,
                 new StopSpec[] {
                         new StopSpec("METRO_3B_G01", "Yên Sở", "OUTSIDE", 20.9650, 105.8600, 0),
                         new StopSpec("METRO_3B_G02", "Vĩnh Hưng", "OUTSIDE", 20.9750, 105.8700, 1900),
@@ -147,7 +157,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
                         new StopSpec("METRO_3B_G05", "Kim Đồng", "OUTSIDE", 21.0050, 105.8450, 6400),
                         new StopSpec("METRO_3B_G06", "Hoàng Mai", "OUTSIDE", 20.9830, 105.8555, 8100),
                 });
-        seedMetroLineIfMissing("METRO_N01", "Metro demo N01 Gia Lâm–Đông Anh", metroId, today, validTo, system,
+        seedMetroLineIfMissing("METRO_N01", "Metro Gia Lâm–Đông Anh", metroId, today, validTo, system,
                 new StopSpec[] {
                         new StopSpec("METRO_N01_G01", "Gia Lâm", "OUTSIDE", 21.0480, 105.8900, 0),
                         new StopSpec("METRO_N01_G02", "Đức Giang", "OUTSIDE", 21.0600, 105.8950, 2100),
@@ -222,12 +232,12 @@ public class NetworkDemoSeeder implements ApplicationRunner {
         int transercoId = transerco.getOrganizationId();
         int metroId = metroOrg.getOrganizationId();
 
-        Route bus01 = saveRoute("BUS_01", "Buýt demo 01 (trợ giá)", MODE_BUS, "BUS_CITY", true, today, system);
-        Route bus02 = saveRoute("BUS_02", "Buýt demo 02 Kim Mã–Giáp Bát", MODE_BUS, "BUS_CITY", true, today, system);
-        Route brt01 = saveRoute("BRT_01", "BRT demo Yên Nghĩa–Kim Mã", MODE_BUS, "BUS_BRT", true, today, system);
+        Route bus01 = saveRoute("BUS_01", "Buýt 01 Bến xe Gia Lâm–Bến xe Yên Nghĩa", MODE_BUS, "BUS_CITY", true, today, system);
+        Route bus02 = saveRoute("BUS_02", "Buýt 02 Bác Cổ–Bến xe Yên Nghĩa", MODE_BUS, "BUS_CITY", true, today, system);
+        Route brt01 = saveRoute("BRT_01", "BRT 01 Bến xe Yên Nghĩa–Bến xe Kim Mã", MODE_BUS, "BUS_BRT", true, today, system);
         Route tour = saveRoute("BUS_TOUR_01", "Buýt du lịch Hồ Gươm (không miễn RING1)", MODE_BUS, "BUS_TOURIST", false, today,
                 system);
-        Route metro = saveRoute("METRO_2A", "Metro demo 2A Cát Linh–Yên Nghĩa", MODE_METRO, "METRO_LINE", false, today,
+        Route metro = saveRoute("METRO_2A", "Metro 2A Cát Linh–Yên Nghĩa", MODE_METRO, "METRO_LINE", false, today,
                 system);
 
         for (Route r : new Route[] {bus01, bus02, brt01, tour}) {
@@ -237,7 +247,7 @@ public class NetworkDemoSeeder implements ApplicationRunner {
 
         RouteVariant bus01Out = saveVariant(bus01.getRouteId(), "OUT", "Buýt 01 chiều đi", (short) 1, 17000, today, system);
         RouteVariant bus01In = saveVariant(bus01.getRouteId(), "IN", "Buýt 01 chiều về", (short) 1, 17000, today, system);
-        Stop busS01 = saveStop("BUS_S01", "Buýt điểm lên demo", "BUS_STOP", "OUTSIDE", 21.028000, 105.850000, system);
+        Stop busS01 = saveStop("BUS_S01", "Trần Nhật Duật", "BUS_STOP", "OUTSIDE", 21.028000, 105.850000, system);
         Stop busS02 = saveStop("BUS_S02", "Buýt điểm xuống 6 km", "BUS_STOP", "OUTSIDE", 21.030000, 105.852000, system);
         Stop busS03 = saveStop("BUS_S03", "Buýt cuối tuyến", "BUS_STOP", "OUTSIDE", 21.035000, 105.855000, system);
         Stop vd101 = saveStop("STOP_VD1_01", "Vành đai 1 điểm A", "BUS_STOP", "RING1", 21.027000, 105.849000, system);
@@ -309,6 +319,118 @@ public class NetworkDemoSeeder implements ApplicationRunner {
 
         log.info("[NetworkDemoSeeder.run] Seeded 5 routes and stops; devices filled by ensureDeviceOnEveryStop");
         systemLogService.log("NetworkDemoSeeder", "run", "INFO", "Expanded network demo seeded for /gate");
+    }
+
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    // Route codes stay (rides and the 6 km fare case point at them). Only the display name drops the word "demo".
+    // Bus 01 and 02 names: Transerco, compiled by the Vietnam National Administration of Tourism and BNEWS (2025).
+    private void correctLegacyDemoNames() {
+        renameRoute("BUS_01", "Buýt 01 Bến xe Gia Lâm–Bến xe Yên Nghĩa");
+        renameRoute("BUS_02", "Buýt 02 Bác Cổ–Bến xe Yên Nghĩa");
+        renameRoute("METRO_2B", "Metro 2 Nam Thăng Long–Trần Hưng Đạo");
+        renameRoute("METRO_3B", "Metro 3 Yên Sở–Hoàng Mai");
+        renameRoute("METRO_N01", "Metro Gia Lâm–Đông Anh");
+        stopRepository.findByStopCode("BUS_S01").ifPresent(stop -> {
+            if (stop.getStopName().toLowerCase().contains("demo")) {
+                stop.setStopName("Trần Nhật Duật");
+                stopRepository.save(stop);
+            }
+        });
+    }
+
+    private void renameRoute(String code, String name) {
+        routeRepository.findByRouteCode(code).ifPresent(route -> {
+            if (!name.equals(route.getRouteName())) {
+                route.setRouteName(name);
+                routeRepository.save(route);
+            }
+            for (RouteVariant variant : routeVariantRepository.findByRouteId(route.getRouteId())) {
+                if (variant.getVariantName() == null || !variant.getVariantName().toLowerCase().contains("demo")) {
+                    continue;
+                }
+                boolean back = "IN".equals(variant.getDirectionCode());
+                variant.setVariantName(name + (back ? " chiều về" : " chiều đi"));
+                routeVariantRepository.save(variant);
+            }
+        });
+    }
+
+    // Reads the real-network file and applies each line; safe to run again (UNI-79 Q18).
+    private void applyRealNetwork(UUID system) {
+        JsonNode root;
+        try (InputStream in = new ClassPathResource("seed/hanoi-real-network.json").getInputStream()) {
+            root = JSON.readTree(in);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Cannot read seed/hanoi-real-network.json", ex);
+        }
+        for (JsonNode line : root.path("lines")) {
+            applyRealLine(line, system);
+        }
+    }
+
+    // One line: station names, codes and coordinates are updated in place (same StopId), missing stations are created, and
+    // the stop order of each direction is rebuilt when it differs. Cumulative distances come from the file (UNI-79 Q26).
+    private void applyRealLine(JsonNode line, UUID system) {
+        String routeCode = line.path("routeCode").asText();
+        Route route = routeRepository.findByRouteCode(routeCode).orElse(null);
+        if (route == null) {
+            log.info("[NetworkDemoSeeder.applyRealLine] Route {} is not seeded, skipped", routeCode);
+            return;
+        }
+        route.setRouteName(line.path("routeName").asText());
+        routeRepository.save(route);
+
+        String kind = line.path("kind").asText();
+        List<Stop> stops = new java.util.ArrayList<>();
+        List<Integer> cumulative = new java.util.ArrayList<>();
+        for (JsonNode node : line.path("stops")) {
+            String code = node.path("code").asText();
+            Stop stop = stopRepository.findByStopCode(code).orElse(null);
+            if (stop == null && node.hasNonNull("legacyCode")) {
+                stop = stopRepository.findByStopCode(node.path("legacyCode").asText()).orElse(null);
+            }
+            if (stop == null) {
+                stop = saveStop(code, node.path("name").asText(), kind, "OUTSIDE", node.path("latitude").asDouble(),
+                        node.path("longitude").asDouble(), system);
+            }
+            stop.setStopCode(code);
+            stop.setStopName(node.path("name").asText());
+            stop.setLatitude(BigDecimal.valueOf(node.path("latitude").asDouble()));
+            stop.setLongitude(BigDecimal.valueOf(node.path("longitude").asDouble()));
+            stops.add(stopRepository.save(stop));
+            cumulative.add(node.path("cumulativeM").asInt());
+        }
+        int total = cumulative.get(cumulative.size() - 1);
+
+        for (RouteVariant variant : routeVariantRepository.findByRouteId(route.getRouteId())) {
+            boolean back = "IN".equals(variant.getDirectionCode());
+            List<RouteVariantStop> existing = routeVariantStopRepository
+                    .findByRouteVariantIdOrderBySeqNoAsc(variant.getRouteVariantId());
+            boolean same = existing.size() == stops.size();
+            for (int i = 0; same && i < stops.size(); i++) {
+                int at = back ? stops.size() - 1 - i : i;
+                same = existing.get(i).getStopId().equals(stops.get(at).getStopId())
+                        && existing.get(i).getCumulativeDistanceM() == (back ? total - cumulative.get(at) : cumulative.get(at));
+            }
+            variant.setVariantName(route.getRouteName() + (back ? " chiều về" : " chiều đi"));
+            variant.setTotalDistanceM(total);
+            routeVariantRepository.save(variant);
+            if (same) {
+                continue;
+            }
+            routeVariantStopRepository.deleteAll(existing);
+            routeVariantStopRepository.flush();
+            for (int i = 0; i < stops.size(); i++) {
+                int at = back ? stops.size() - 1 - i : i;
+                link(variant.getRouteVariantId(), (short) (i + 1), stops.get(at).getStopId(),
+                        back ? total - cumulative.get(at) : cumulative.get(at), i == stops.size() - 1, system);
+            }
+        }
+        log.info("[NetworkDemoSeeder.applyRealLine] Applied {} real stations to {}", stops.size(), routeCode);
+        systemLogService.log("NetworkDemoSeeder", "applyRealLine", "INFO",
+                "Applied " + stops.size() + " real stations to " + routeCode);
     }
 
     /**

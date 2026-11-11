@@ -22,6 +22,7 @@ import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.wallet.LedgerEntryResponse;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
+import vn.unipass.enums.LedgerCategory;
 import vn.unipass.enums.LedgerEntryType;
 import vn.unipass.security.TopUpReceiptMailer;
 import vn.unipass.service.WalletService;
@@ -91,7 +92,8 @@ public class WalletController {
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "One page of the statement."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller does not own this transit account (UNAUTHORIZED)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No transit account exists with this id (WALLET_NOT_FOUND).")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No transit account exists with this id (WALLET_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to, or a filter value is unknown (INVALID_KEY).")
     })
     @GetMapping("/{transitAccountId}/ledger")
     public ApiResponse<PageResponse<LedgerEntryResponse>> getLedger(
@@ -102,9 +104,11 @@ public class WalletController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
             @Parameter(description = "Only this entry type. Omit it to fold each hold and its release into one card.")
             @RequestParam(required = false) LedgerEntryType entryType,
+            @Parameter(description = "Statement chip: TOPUP, SPEND (trips, tickets, charges) or REFUND. Omit it for all lines; adjustments and reversals show only then.")
+            @RequestParam(required = false) LedgerCategory category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(ResponseMessage.GET_WALLET_LEDGER_SUCCESS,
-                walletService.getLedger(transitAccountId, from, to, entryType, page, size));
+                walletService.getLedger(transitAccountId, from, to, entryType, category, page, size));
     }
 }

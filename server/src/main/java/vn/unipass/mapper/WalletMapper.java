@@ -19,5 +19,6 @@ public interface WalletMapper {
     @Mapping(target = "payerName", ignore = true)
     @Mapping(target = "receiptEmail", ignore = true)
     @Mapping(target = "receiptEmailed", ignore = true)
+    @Mapping(target = "topUpChannel", ignore = true)
     WalletBalanceResponse toBalanceResponse(AccountBalance balance, Long ledgerEntryId);
 }

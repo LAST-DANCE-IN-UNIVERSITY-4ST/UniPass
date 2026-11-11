@@ -37,7 +37,8 @@ export interface SettlementTaskItem {
   taskType: TaskType
   settlementRunId: string
   runNo: string
-  periodMonth: string
+  /** First day of the settlement month, `YYYY-MM-DD` (SettlementTaskResponse.periodStart). */
+  periodStart: string
   runVersion: number
   operatorStatementId?: number
   statementNo?: string

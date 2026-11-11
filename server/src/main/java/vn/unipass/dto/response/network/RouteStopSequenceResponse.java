@@ -20,7 +20,7 @@ public class RouteStopSequenceResponse {
     @Schema(description = "Route code", example = "METRO_2A")
     String routeCode;
 
-    @Schema(description = "Route display name", example = "Metro demo 2A")
+    @Schema(description = "Route display name", example = "Metro 2A Cát Linh–Yên Nghĩa")
     String routeName;
 
     @Schema(description = "Variant id used (first variant on route in demo)", example = "3")

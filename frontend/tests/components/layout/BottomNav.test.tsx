@@ -19,10 +19,11 @@ describe("BottomNav", () => {
 
     render(<BottomNav />)
 
-    expect(screen.getByText("Vé của tôi")).toBeDefined()
-    expect(screen.getByText("Thẻ của tôi & QR")).toBeDefined()
-    expect(screen.getByText("Ví điện tử")).toBeDefined()
-    expect(screen.getByText("Lịch sử chuyến đi")).toBeDefined()
+    // UNI-80 Q2: home, tickets, wallet, trips, profile.
+    expect(screen.getByText("Trang chủ")).toBeDefined()
+    expect(screen.getByText("Vé")).toBeDefined()
+    expect(screen.getByText("Ví")).toBeDefined()
+    expect(screen.getByText("Chuyến đi")).toBeDefined()
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
   })
 

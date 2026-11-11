@@ -76,6 +76,12 @@ public enum ErrorCode {
     TICKET_ALLOCATION_LOCKED(HttpStatus.CONFLICT, "Vé đã vào vòng phân bổ doanh thu, không thể hủy"),
     WALLET_PIN_NOT_SET(HttpStatus.CONFLICT, "Chưa thiết lập mã PIN cho ví, vui lòng thiết lập trước khi nạp tiền"),
     WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
+    // --- NẠP VÍ QUA CỔNG THANH TOÁN (UNI-79) ---
+    PAYMENT_GATEWAY_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "Cổng thanh toán đang tắt hoặc chưa được cấu hình"),
+    PAYMENT_ORDER_REJECTED(HttpStatus.BAD_GATEWAY, "Cổng ZaloPay không tạo được đơn nạp"),
+    DIRECT_TOPUP_DISABLED(HttpStatus.FORBIDDEN, "Nạp ví trực tiếp không còn bật, hãy nạp qua cổng thanh toán"),
+    TOPUP_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu nạp tiền"),
+    PAYMENT_SIGNATURE_INVALID(HttpStatus.BAD_REQUEST, "Chữ ký của cổng thanh toán không hợp lệ"),
     WALLET_PIN_LOCKED(HttpStatus.CONFLICT, "Mã PIN đã bị khóa tạm thời do nhập sai nhiều lần, vui lòng thử lại sau"),
     CURRENT_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN hiện tại không đúng"),
     PIN_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "Mã PIN phải gồm đúng 6 chữ số"),
@@ -173,7 +179,12 @@ public enum ErrorCode {
     IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số giấy tờ đã gắn với hành khách khác"),
     IDENTITY_OCR_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Chưa cấu hình GEMINI_API_KEY để đọc CCCD"),
     IDENTITY_OCR_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Không đọc được thông tin trên ảnh CCCD"),
-    IDENTITY_OCR_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ OCR CCCD tạm thời không khả dụng");
+    IDENTITY_OCR_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ OCR CCCD tạm thời không khả dụng"),
+
+    // Published terminal timetable. Display only; not used by the fare formula.
+    TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy biểu đồ giờ xuất bến của tuyến này"),
+    METRO_TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giờ tàu đã công bố của ga này"),
+    METRO_DAY_TYPE_INVALID(HttpStatus.BAD_REQUEST, "Loại ngày phải là weekday hoặc weekend");
 
     private final int code;
     private final String message;

@@ -1,15 +1,20 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined, QrcodeOutlined } from "@ant-design/icons"
+import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons"
 import { Alert, Button, Card, QRCode, Spin, Typography } from "antd"
-import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
+import { formatDateTime } from "../../clearing/lib/clearingFormat"
+import { pickQrTicket } from "../lib/pickQrTicket"
+import { productLabel, ticketStatusLabel, ticketStatusNote } from "../../tickets/lib/productLabel"
+import { formatCountdown as formatTicketCountdown } from "../../tickets/lib/ticketGrouping"
 import { activateAppQr, fetchCurrentQr, listMyFareMedia } from "../../../services/fareMediumService"
+import { listMyTickets } from "../../../services/ticketOrderService"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { FareMediumDto, QrCodeDto } from "../../../types/fareMedium"
+import type { PassengerTicket } from "../../../types/ticket"
 
 const DEFAULT_QR_TTL_SECONDS = 30
 
@@ -34,12 +39,14 @@ function remainingSeconds(expiresAt: string): number {
   return Math.max(0, Math.ceil((expires - Date.now()) / 1000))
 }
 
+
 function formatCountdown(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
 }
 
+/** The virtual card: QR that rotates, and the ticket in use, or the wallet balance when the rider holds no ticket (UNI-80 Q5). */
 export function MyCardPanel() {
   const { t } = useTranslation()
   const [cards, setCards] = useState<FareMediumDto[]>([])
@@ -52,6 +59,9 @@ export function MyCardPanel() {
   const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
   const [balanceVisible, setBalanceVisible] = useState(false)
   const [balanceError, setBalanceError] = useState<string | null>(null)
+  const [pass, setPass] = useState<PassengerTicket | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [ticketError, setTicketError] = useState<string | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [ttlSeconds, setTtlSeconds] = useState(DEFAULT_QR_TTL_SECONDS)
   const [secondsToRefresh, setSecondsToRefresh] = useState(DEFAULT_QR_TTL_SECONDS)
@@ -130,6 +140,35 @@ export function MyCardPanel() {
   }, [t, transitAccountId, cardsVersion])
 
   useEffect(() => {
+    if (!transitAccountId) {
+      setPass(null)
+      setTicketError(null)
+      return
+    }
+    let cancelled = false
+    const loadPass = async () => {
+      setTicketError(null)
+      try {
+        const page = await listMyTickets(0, 100)
+        if (!cancelled) setPass(pickQrTicket(page.items, Date.now()))
+      } catch (err) {
+        if (!cancelled) {
+          setPass(null)
+          setTicketError(
+            err instanceof ApiError
+              ? err.message || t("card.ticketLoadError", { fallback: "Không tải được vé. Đang hiện số dư ví." })
+              : t("card.ticketLoadError", { fallback: "Không tải được vé. Đang hiện số dư ví." }),
+          )
+        }
+      }
+    }
+    void loadPass()
+    return () => {
+      cancelled = true
+    }
+  }, [t, transitAccountId, cardsVersion])
+
+  useEffect(() => {
     if (!activeMediumId) return
     let cancelled = false
     const timers = { refresh: 0 }
@@ -162,6 +201,12 @@ export function MyCardPanel() {
     }
   }, [activeMediumId, t])
 
+  // The ticket countdown only needs minute precision.
+  useEffect(() => {
+    const ticker = window.setInterval(() => setNowMs(Date.now()), 30_000)
+    return () => window.clearInterval(ticker)
+  }, [])
+
   const onActivate = async () => {
     if (!transitAccountId) return
     setActivating(true)
@@ -179,6 +224,40 @@ export function MyCardPanel() {
       setActivating(false)
     }
   }
+
+  const passRow =
+    pass != null ? (
+      <div className="w-full max-w-xs rounded-xl border border-border bg-surface-muted px-4 py-3 text-center">
+        <p className="m-0 text-xs font-medium text-text-muted">
+          {t("card.passCaption", { fallback: "Vé dùng để quẹt" })}
+        </p>
+        <p className="m-0 mt-1 text-base font-bold text-text">{productLabel(t, pass.productCode)}</p>
+        <p className="m-0 mt-1 text-xs text-text-muted">{ticketStatusLabel(t, pass.status)}</p>
+        {pass.status === "ISSUED" ? (
+          <p className="m-0 mt-2 text-xs leading-relaxed text-text-muted">{ticketStatusNote(t, "ISSUED")}</p>
+        ) : (
+          <div className="mt-2 flex flex-col gap-1 text-xs text-text">
+            {pass.validFrom ? (
+              <p className="m-0">
+                <span className="text-text-muted">{t("card.validFrom", { fallback: "Bắt đầu" })}: </span>
+                <span className="font-medium tabular-nums">{formatDateTime(pass.validFrom)}</span>
+              </p>
+            ) : null}
+            {pass.validTo ? (
+              <p className="m-0">
+                <span className="text-text-muted">{t("card.validTo", { fallback: "Hết hạn" })}: </span>
+                <span className="font-medium tabular-nums">{formatDateTime(pass.validTo)}</span>
+              </p>
+            ) : null}
+            {pass.status === "ACTIVE" && pass.validTo ? (
+              <p className="m-0 font-semibold text-primary">
+                {t("ticket.countdownLabel", { fallback: "Còn lại" })}: {formatTicketCountdown(t, pass.validTo, nowMs)}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </div>
+    ) : null
 
   const balanceRow =
     transitAccountId != null ? (
@@ -211,30 +290,19 @@ export function MyCardPanel() {
       </div>
     ) : null
 
+  const fareRow = passRow ?? balanceRow
+
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHero
-        title={t("card.title", { fallback: "Thẻ ảo và mã QR" })}
-        subtitle={t("card.subtitle", {
-          seconds: ttlSeconds,
-          fallback: "QR đổi mỗi {{seconds}} giây. Đưa màn hình ra camera cổng để quẹt lên hoặc quẹt xuống.",
-        })}
-        icon={QrcodeOutlined}
-        chips={[
-          t("card.chipRotate", { fallback: "Đổi mã liên tục" }),
-          t("card.chipGate", { fallback: "Đưa ra cổng" }),
-          t("card.chipSafe", { fallback: "An toàn" }),
-        ]}
-      />
-
       {error ? <Alert type="error" showIcon message={error} /> : null}
-      {balanceError ? <Alert type="warning" showIcon message={balanceError} /> : null}
+      {ticketError ? <Alert type="warning" showIcon message={ticketError} /> : null}
+      {!pass && balanceError ? <Alert type="warning" showIcon message={balanceError} /> : null}
 
       <Spin spinning={loading}>
         <Card className="mx-auto w-full max-w-lg rounded-2xl border-border shadow-card">
           {!activeAppQr ? (
             <div className="flex flex-col items-center gap-3 text-center">
-              {balanceRow}
+              {fareRow}
               <Typography.Text type="secondary">
                 {transitAccountId
                   ? t("card.noAppQr", { fallback: "Chưa có thẻ ảo đang dùng. Kích hoạt để nhận mã QR." })
@@ -250,7 +318,7 @@ export function MyCardPanel() {
             </div>
           ) : (
             <div className="flex flex-col items-center gap-4">
-              {balanceRow}
+              {fareRow}
               <Typography.Text>
                 {t("card.tokenLast4", { fallback: "Thẻ" })} •••• {activeAppQr.tokenLast4}
               </Typography.Text>
@@ -293,12 +361,6 @@ export function MyCardPanel() {
                   >
                     {t("card.copyQr", { fallback: "Sao chép mã cho cổng" })}
                   </Button>
-                  <Typography.Paragraph
-                    copyable={{ text: qr.qrCode, tooltips: false }}
-                    className="!mb-0 max-w-full break-all text-center font-mono text-[10px] text-text-muted"
-                  >
-                    {t("card.qrPayloadLabel", { fallback: "Chuỗi UP1" })}
-                  </Typography.Paragraph>
                 </>
               ) : (
                 <Spin tip={t("card.loadingQr", { fallback: "Đang tạo QR..." })} />

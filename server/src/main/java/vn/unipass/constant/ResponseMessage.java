@@ -45,6 +45,9 @@ public enum ResponseMessage {
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
     TOPUP_WALLET_SUCCESS("Nạp tiền vào ví điện tử thành công"),
+    CREATE_TOPUP_REQUEST_SUCCESS("Tạo yêu cầu nạp tiền thành công, chuyển sang cổng thanh toán"),
+    GET_TOPUP_REQUEST_SUCCESS("Lấy trạng thái yêu cầu nạp tiền thành công"),
+    CONFIRM_TOPUP_RETURN_SUCCESS("Đã ghi nhận kết quả thanh toán từ cổng"),
     GET_WALLET_LEDGER_SUCCESS("Lấy sao kê ví điện tử thành công"),
     DEBIT_WALLET_SUCCESS("Trừ tiền ví điện tử thành công"),
     CARD_ISSUANCE_SUCCESS("Phát hành thẻ thành công"),
@@ -102,7 +105,12 @@ public enum ResponseMessage {
     IDENTITY_DETAIL_SUCCESS("Lấy chi tiết hồ sơ xác thực thành công"),
     IDENTITY_APPROVE_SUCCESS("Duyệt xác thực danh tính thành công"),
     IDENTITY_REJECT_SUCCESS("Từ chối xác thực danh tính thành công"),
-    IDENTITY_OCR_SUCCESS("Đọc thông tin CCCD thành công");
+    IDENTITY_OCR_SUCCESS("Đọc thông tin CCCD thành công"),
+    LIST_SYSTEM_LOGS_SUCCESS("Lấy nhật ký hệ thống thành công"),
+    LIST_TIMETABLES_SUCCESS("Lấy danh sách giờ xuất bến thành công"),
+    TIMETABLE_DETAIL_SUCCESS("Lấy giờ xuất bến của tuyến thành công"),
+    LIST_METRO_TIMETABLES_SUCCESS("Lấy danh sách giờ tàu đã công bố thành công"),
+    METRO_STATION_TIMETABLE_SUCCESS("Lấy giờ tàu tại ga thành công");
 
     private final String message;
 

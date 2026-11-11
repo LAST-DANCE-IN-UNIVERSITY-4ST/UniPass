@@ -98,7 +98,11 @@ public class TapServiceImpl implements TapService {
         Optional<TapRecord> replay = tapEventJdbcRepository.findByDeviceAndSeq(
                 request.getDeviceId(), request.getDeviceSeq(), businessDate);
         if (replay.isPresent()) {
-            return toResponse(replay.get(), findRideForTap(replay.get()));
+            TapResponse replayed = toResponse(replay.get(), findRideForTap(replay.get()));
+            systemLogService.log("TapService", "processTap", "INFO",
+                    "replay " + request.getDirection() + " device=" + request.getDeviceId()
+                            + " result=" + replayed.resultCode());
+            return replayed;
         }
 
         afcDeviceRepository.findById(request.getDeviceId()).orElseThrow(() -> new AppException(ErrorCode.INVALID_KEY));
@@ -118,6 +122,10 @@ public class TapServiceImpl implements TapService {
                 ? tapIn(request, businessDate, tappedAt, receivedAt, route, variant, medium)
                 : tapOut(request, businessDate, tappedAt, receivedAt, route, variant, medium);
 
+        systemLogService.log("TapService", "processTap", response.allowed() ? "INFO" : "WARN",
+                request.getDirection() + " route=" + request.getRouteId() + " stop=" + request.getStopId()
+                        + " result=" + response.resultCode()
+                        + (response.rideId() == null ? "" : " ride=" + response.rideId()));
         if (response.allowed()) {
             fraudTravelAlertService.checkAfterTap(medium, tappedAt, priorAllow);
         }

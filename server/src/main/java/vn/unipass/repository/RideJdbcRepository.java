@@ -3,6 +3,7 @@ package vn.unipass.repository;
 import java.sql.Array;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.ride.RideHistoryFilter;
 import vn.unipass.domain.ride.RidePlace;
 import vn.unipass.domain.ride.RideRecord;
 import vn.unipass.dto.response.allocation.RouteUsage;
@@ -151,17 +153,54 @@ public class RideJdbcRepository {
                 passengerTicketId, windowStart, windowEnd);
     }
 
-    /** Total rides of an account, for the "my ride history" page (UNI-75 Q7). */
-    public long countByAccount(UUID transitAccountId) {
-        Long count = jdbcTemplate.queryForObject("select count(*) from tblRide where TransitAccountId = ?", Long.class, transitAccountId);
+    /** Total rides of an account that match the filter, for the "my ride history" page (UNI-75 Q7, UNI-80 Q8). */
+    public long countByAccount(UUID transitAccountId, RideHistoryFilter filter) {
+        List<Object> args = new ArrayList<>();
+        String where = historyWhere(transitAccountId, filter, args);
+        Long count = jdbcTemplate.queryForObject("select count(*) from tblRide where " + where, Long.class, args.toArray());
         return count == null ? 0 : count;
     }
 
-    /** One page of an account's own rides, newest boarding first (UNI-75 Q7). */
-    public List<RideRecord> findByAccount(UUID transitAccountId, int limit, int offset) {
+    /** One page of an account's own rides that match the filter, newest boarding first (UNI-75 Q7, UNI-80 Q8). */
+    public List<RideRecord> findByAccount(UUID transitAccountId, RideHistoryFilter filter, int limit, int offset) {
+        List<Object> args = new ArrayList<>();
+        String where = historyWhere(transitAccountId, filter, args);
+        args.add(limit);
+        args.add(offset);
         return jdbcTemplate.query(
-                "select " + SELECT_COLS + " from tblRide where TransitAccountId = ? order by BoardedAt desc limit ? offset ?",
-                MAPPER, transitAccountId, limit, offset);
+                "select " + SELECT_COLS + " from tblRide where " + where + " order by BoardedAt desc, RideId desc limit ? offset ?",
+                MAPPER, args.toArray());
+    }
+
+    // Builds the where clause from the filters given. A text match uses subqueries, so no joined column is ambiguous.
+    // The % and _ typed by the rider are escaped, so they match themselves and never act as a wildcard.
+    private static String historyWhere(UUID transitAccountId, RideHistoryFilter filter, List<Object> args) {
+        StringBuilder where = new StringBuilder("TransitAccountId = ?");
+        args.add(transitAccountId);
+        if (filter.from() != null) {
+            where.append(" and BoardedAt >= ?");
+            args.add(filter.from());
+        }
+        if (filter.to() != null) {
+            where.append(" and BoardedAt <= ?");
+            args.add(filter.to());
+        }
+        if (filter.mode() == TransportMode.METRO) {
+            where.append(" and ModeId = 2");
+        } else if (filter.mode() != null) {
+            where.append(" and ModeId <> 2");
+        }
+        if (filter.query() != null && !filter.query().isBlank()) {
+            String like = "%" + filter.query().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            where.append(" and (RouteId in (select RouteId from tblRoute where RouteCode ilike ? escape '\\' or RouteName ilike ? escape '\\')")
+                    .append(" or OriginStopId in (select StopId from tblStop where StopName ilike ? escape '\\')")
+                    .append(" or DestinationStopId in (select StopId from tblStop where StopName ilike ? escape '\\'))");
+            args.add(like);
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        return where.toString();
     }
 
     /**

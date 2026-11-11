@@ -77,13 +77,9 @@ Every endpoint is documented in code and exported to `docs/api/`. Write it in En
 ## Environment Configuration (No Hardcoding)
 
 - **NEVER hardcode secrets, durations, or configurations in source code or property fallbacks**.
-- All environment variables are injected via `.env`:
-  - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`
-  - `JWT_SECRET_KEY` (Nimbus JOSE HMAC-SHA512 key)
-  - `JWT_ACCESS_TOKEN_EXPIRATION`, `JWT_REFRESH_TOKEN_EXPIRATION`
-  - `SERVER_PORT`
-  - `API_BASE_PATH` (for example `/api/v1`; starts with `/`, no trailing `/`)
-- In `application.properties` and `@Value`: use `${ENV_VAR}` directly without fallback hardcoded default strings.
+- Read every setting from the environment. In `application.properties` and `@Value`, use `${ENV_VAR}` with no fallback.
+- A new environment variable is added in the same change to `.env.example` (the name, a one-line comment, an empty value when it is a secret, otherwise the non-secret sample) and to the `KEYS` list in `scripts/init-env.mjs`. Do not put a real secret in `.env.example`. Do not edit `.env`. When the API container must see the variable, also pass the name through `docker-compose.yml`.
+- `API_BASE_PATH` starts with `/` and has no trailing `/` (for example `/api/v1`).
 
 ## Stack & Libraries
 

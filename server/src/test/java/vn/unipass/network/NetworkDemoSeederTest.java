@@ -3,6 +3,9 @@ package vn.unipass.network;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +19,7 @@ import vn.unipass.entity.Organization;
 import vn.unipass.entity.Route;
 import vn.unipass.entity.RouteVariantStop;
 import vn.unipass.entity.Stop;
+import vn.unipass.database.NetworkDemoSeeder;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.repository.AfcDeviceRepository;
@@ -49,6 +53,9 @@ class NetworkDemoSeederTest extends NetworkScenarioSupport {
 
     @Autowired
     NetworkQuery networkQuery;
+
+    @Autowired
+    NetworkDemoSeeder networkDemoSeeder;
 
     @Test
     @DisplayName("T1 seed has exactly 8 stops with Q4 codes")
@@ -140,6 +147,54 @@ class NetworkDemoSeederTest extends NetworkScenarioSupport {
         int metroVariantId = metroVariantId();
         assertThat(networkQuery.distanceMetres(metroVariantId, 1, 2)).isEqualTo(700);
         assertThat(networkQuery.distanceMetres(metroVariantId, 1, 3)).isEqualTo(12500);
+    }
+
+    // The real stations of Metro 2A as the OSM-based seed file lists them (UNI-79 Q24, Q26); the file is the oracle.
+    private JsonNode metro2aLine() throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/seed/hanoi-real-network.json")) {
+            for (JsonNode line : new ObjectMapper().readTree(in).path("lines")) {
+                if ("METRO_2A".equals(line.path("routeCode").asText())) {
+                    return line;
+                }
+            }
+        }
+        throw new IllegalStateException("METRO_2A is not in the seed file");
+    }
+
+    @Test
+    @DisplayName("UNI-79 T17 every Metro 2A station has the name and coordinates of the OSM seed file")
+    void uni79_t17_metro2aStationsMatchSeedFile() throws Exception {
+        Map<String, Stop> byCode = stopsByCode();
+        JsonNode stations = metro2aLine().path("stops");
+        assertThat(stations.size()).isEqualTo(12);
+        for (JsonNode station : stations) {
+            Stop stop = byCode.get(station.path("code").asText());
+            assertThat(stop).as(station.path("code").asText()).isNotNull();
+            assertThat(stop.getStopName()).isEqualTo(station.path("name").asText());
+            assertThat(stop.getLatitude()).isEqualByComparingTo(station.path("latitude").asText());
+            assertThat(stop.getLongitude()).isEqualByComparingTo(station.path("longitude").asText());
+        }
+    }
+
+    @Test
+    @DisplayName("UNI-79 T16 running the seed again changes no id and adds no row; the locked 700 m and 12,500 m stay")
+    void uni79_t16_seedAgainIsIdempotentAndKeepsLockedDistances() throws Exception {
+        int stopsBefore = stopRepository.findAll().size();
+        int catLinhId = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseThrow().getStopId();
+        int variantId = routeVariantRepository.findByRouteId(routeRepository.findByRouteCode("METRO_2A").orElseThrow().getRouteId())
+                .stream().filter(v -> "OUT".equals(v.getDirectionCode())).findFirst().orElseThrow().getRouteVariantId();
+        int linksBefore = routeVariantStopRepository.findByRouteVariantIdOrderBySeqNoAsc(variantId).size();
+
+        networkDemoSeeder.run(null);
+
+        assertThat(stopRepository.findAll()).hasSize(stopsBefore);
+        assertThat(stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseThrow().getStopId()).isEqualTo(catLinhId);
+        Map<Short, RouteVariantStop> bySeq = links(variantId);
+        assertThat(bySeq).hasSize(linksBefore).hasSize(12);
+        // Spec locked: station 1 to 2 = 700 m (8,595 VND) and station 1 to 12 = 12,500 m (18,625 VND).
+        assertThat(bySeq.get((short) 1).getCumulativeDistanceM()).isEqualTo(0);
+        assertThat(bySeq.get((short) 2).getCumulativeDistanceM()).isEqualTo(700);
+        assertThat(bySeq.get((short) 12).getCumulativeDistanceM()).isEqualTo(12500);
     }
 
     private int busVariantId() {

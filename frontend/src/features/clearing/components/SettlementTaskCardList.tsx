@@ -99,7 +99,7 @@ export function SettlementTaskCardList({
   }, [tasks, filterType])
 
   const renderTaskCard = (task: SettlementTaskItem, index: number) => {
-    const monthFormatted = formatPeriodMonth(task.periodMonth, task.runNo)
+    const monthFormatted = formatPeriodMonth(task.periodStart, task.runNo)
 
     switch (task.taskType) {
       case "CONFIRM_STATEMENT": {

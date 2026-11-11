@@ -261,6 +261,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.items[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.items[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.items[].validFrom` | string date-time |  | Start of the validity window. Empty until the first tap |
+| `data.items[].validTo` | string date-time |  | End of the validity window. Empty until the first tap. Set by the server |
 | `data.page` | integer int32 |  |  |
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
@@ -304,6 +306,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.validFrom` | string date-time |  | Start of the validity window. Empty until the first tap |
+| `data.validTo` | string date-time |  | End of the validity window. Empty until the first tap. Set by the server |
 | `message` | string |  |  |
 
 ## PhysicalCardRequest
@@ -499,6 +503,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.tickets[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.tickets[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.tickets[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.tickets[].validFrom` | string date-time |  | Start of the validity window. Empty until the first tap |
+| `data.tickets[].validTo` | string date-time |  | End of the validity window. Empty until the first tap. Set by the server |
 | `message` | string |  |  |
 
 ## TicketRecommendation
@@ -614,6 +620,8 @@ Thu (Collect): wallet balance and top-up.
 | GET | `/api/v1/wallets/{transitAccountId}/pin` | Get my wallet PIN status |
 | POST | `/api/v1/wallets/{transitAccountId}/pin` | Set or change my wallet PIN |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up` | Top up a wallet |
+| POST | `/api/v1/wallets/{transitAccountId}/top-up-requests` | Ask to top up a wallet through the payment gateway |
+| GET | `/api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}` | Read one top-up request |
 
 ### GET `/api/v1/wallets/{transitAccountId}/balance`
 
@@ -651,6 +659,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.postedAmountVnd` | integer,null int64 |  | Amount this top-up posted, in VND. Empty when the call only reads the balance. example `50000` |
 | `data.receiptEmail` | string,null |  | Email the receipt was addressed to. Empty when only the balance is read or the account has no email |
 | `data.receiptEmailed` | boolean,null |  | True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key |
+| `data.topUpChannel` | enum (GATEWAY_SANDBOX, GATEWAY_LIVE, DIRECT_DEMO, NONE) |  | How a top-up reaches the wallet now: GATEWAY_SANDBOX (simulated money), GATEWAY_LIVE, DIRECT_DEMO (credited at once, demo only) or NONE. Only filled when the call reads the balance |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
 | `message` | string |  |  |
@@ -671,6 +680,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `from (query)` | string date-time |  | Only lines posted at or after this instant |
 | `to (query)` | string date-time |  | Only lines posted at or before this instant |
 | `entryType (query)` | enum (TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT, REVERSAL) |  | Only this entry type. Omit it to fold each hold and its release into one card |
+| `category (query)` | enum (TOPUP, SPEND, REFUND) |  | Statement chip: TOPUP, SPEND (trips, tickets, charges) or REFUND. Omit it for all lines; adjustments and reversals show only then |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -679,6 +689,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Status | Meaning |
 |---|---|
 | 200 | One page of the statement. |
+| 400 | from is after to, or a filter value is unknown (INVALID_KEY). |
 | 403 | The caller does not own this transit account (UNAUTHORIZED). |
 | 404 | No transit account exists with this id (WALLET_NOT_FOUND). |
 
@@ -829,6 +840,102 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.postedAmountVnd` | integer,null int64 |  | Amount this top-up posted, in VND. Empty when the call only reads the balance. example `50000` |
 | `data.receiptEmail` | string,null |  | Email the receipt was addressed to. Empty when only the balance is read or the account has no email |
 | `data.receiptEmailed` | boolean,null |  | True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key |
+| `data.topUpChannel` | enum (GATEWAY_SANDBOX, GATEWAY_LIVE, DIRECT_DEMO, NONE) |  | How a top-up reaches the wallet now: GATEWAY_SANDBOX (simulated money), GATEWAY_LIVE, DIRECT_DEMO (credited at once, demo only) or NONE. Only filled when the call reads the balance |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
+| `message` | string |  |  |
+
+### POST `/api/v1/wallets/{transitAccountId}/top-up-requests`
+
+**Ask to top up a wallet through the payment gateway**
+
+Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Checks the owner, an ACTIVE wallet and the wallet PIN, then creates a PENDING payment and returns the signed gateway page address in paymentUrl. The wallet is NOT credited here: the money is added only when the gateway confirms the payment (IPN or a status check), within 15 minutes. The same key with the same amount returns the first answer. Source: .vibe/UNI-79/RESEARCH-payment.md §5; docs/database/05-account-wallet.md §4.5; UNI-79 Q11, Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `Idempotency-Key (header)` | string | yes | A key you make up for this request, 1 to 70 characters. Send the same key to retry safely |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `amountVnd` | integer int64 | yes | Top-up amount in VND: a multiple of 1,000, from 10,000 to 20,000,000. >= 10000. <= 20000000. example `100000` |
+| `pin` | string | yes | The wallet PIN, exactly 6 digits. length >= 1. pattern `\d{6}`. example `"123456"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The pending top-up request and the gateway address. |
+| 400 | Validation failed, the amount is not a multiple of 1,000 VND between 10,000 and 20,000,000 (INVALID_MONEY_AMOUNT), the PIN is wrong or malformed (WALLET_PIN_INCORRECT, PIN_FORMAT_INVALID), or the Idempotency-Key is missing or too long (IDEMPOTENCY_KEY_INVALID). |
+| 403 | The caller lacks the WALLET:TOPUP permission or does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+| 409 | The key was used with a different amount (IDEMPOTENCY_CONFLICT), no PIN is set (WALLET_PIN_NOT_SET) or the PIN is locked (WALLET_PIN_LOCKED). |
+| 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE). |
+| 503 | The payment gateway is off or not configured (PAYMENT_GATEWAY_DISABLED). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TopUpRequestResponse |  |  |
+| `data.amountVnd` | integer int64 |  | Requested amount in VND, an integer. example `100000` |
+| `data.appId` | integer int32 |  | ZaloPay app id passed to payOrder. 0 when only the status is read |
+| `data.appTransId` | string,null |  | ZaloPay app_trans_id. The result page sends it back so the server can query the order |
+| `data.createdAt` | string date-time |  | When the request was created |
+| `data.expiresAt` | string date-time |  | When the request stops being payable (15 minutes after creation) |
+| `data.paymentId` | string uuid |  | Id of the payment line that tracks this top-up. example `"0b1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.paymentUrl` | string,null |  | The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read |
+| `data.sandbox` | boolean |  | True when the money moves through the gateway sandbox, so the screen must say it is simulated money |
+| `data.status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | PENDING until the gateway confirms; SUCCEEDED once the wallet is credited; FAILED, CANCELLED when it will not be |
+| `data.transitAccountId` | string uuid |  | Transit account the money will be added to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.zpTransToken` | string,null |  | Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read |
+| `message` | string |  |  |
+
+### GET `/api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}`
+
+**Read one top-up request**
+
+Returns the status of a top-up request of the caller's own wallet. A request that is still PENDING is first checked with the gateway, and is ended as FAILED when it is older than 15 minutes and was not paid. Source: UNI-79 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `paymentId (path)` | string uuid | yes | Payment line of the request |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The top-up request and its status. |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet (WALLET_NOT_FOUND) or no such request for this wallet (TOPUP_REQUEST_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TopUpRequestResponse |  |  |
+| `data.amountVnd` | integer int64 |  | Requested amount in VND, an integer. example `100000` |
+| `data.appId` | integer int32 |  | ZaloPay app id passed to payOrder. 0 when only the status is read |
+| `data.appTransId` | string,null |  | ZaloPay app_trans_id. The result page sends it back so the server can query the order |
+| `data.createdAt` | string date-time |  | When the request was created |
+| `data.expiresAt` | string date-time |  | When the request stops being payable (15 minutes after creation) |
+| `data.paymentId` | string uuid |  | Id of the payment line that tracks this top-up. example `"0b1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.paymentUrl` | string,null |  | The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read |
+| `data.sandbox` | boolean |  | True when the money moves through the gateway sandbox, so the screen must say it is simulated money |
+| `data.status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | PENDING until the gateway confirms; SUCCEEDED once the wallet is credited; FAILED, CANCELLED when it will not be |
+| `data.transitAccountId` | string uuid |  | Transit account the money will be added to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.zpTransToken` | string,null |  | Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read |
 | `message` | string |  |  |

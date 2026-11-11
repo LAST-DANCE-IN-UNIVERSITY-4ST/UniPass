@@ -1,18 +1,18 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Alert, DatePicker, Descriptions, Empty, Modal, Pagination, Select, Skeleton, Tag } from "antd"
+import { Alert, DatePicker, Descriptions, Empty, Modal, Pagination, Skeleton, Tag } from "antd"
 import type { Dayjs } from "dayjs"
 import { FormPanel } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getWalletLedger } from "../../../services/walletService"
 import { formatVnd, ledgerEntryLabel, ledgerStory } from "../lib/ledgerLabel"
+import { LedgerCategoryChips, type LedgerChip } from "./LedgerCategoryChips"
+import { formatDateTime } from "../../clearing/lib/clearingFormat"
 import type { LedgerEntryDto } from "../../../types/wallet"
 
 const PAGE_SIZE = 10
-
-type StatementFilter = "" | "TOPUP" | "FARE_HOLD" | "FARE_RELEASE" | "FARE_CHARGE" | "TICKET_PURCHASE"
 
 export interface WalletLedgerListProps {
   transitAccountId: string
@@ -25,14 +25,14 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
   const { t } = useTranslation()
   const [page, setPage] = useState(0)
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
-  const [entryType, setEntryType] = useState<StatementFilter>("")
+  const [category, setCategory] = useState<LedgerChip>("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [items, setItems] = useState<LedgerEntryDto[]>([])
   const [total, setTotal] = useState(0)
   const [detail, setDetail] = useState<LedgerEntryDto | null>(null)
 
-  const resetKey = `${refreshToken}|${entryType}|${range ? range.map((d) => d.valueOf()).join(",") : ""}`
+  const resetKey = `${refreshToken}|${category}|${range ? range.map((d) => d.valueOf()).join(",") : ""}`
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
   if (resetKey !== prevResetKey) {
     setPrevResetKey(resetKey)
@@ -50,7 +50,7 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
           size: PAGE_SIZE,
           from: range?.[0]?.startOf("day").toISOString(),
           to: range?.[1]?.endOf("day").toISOString(),
-          entryType: entryType === "" ? undefined : entryType,
+          category: category === "" ? undefined : category,
         })
         if (cancelled) return
         setItems(result.items)
@@ -66,16 +66,7 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
     return () => {
       cancelled = true
     }
-  }, [transitAccountId, page, range, entryType, refreshToken, t])
-
-  const typeOptions: { value: StatementFilter; label: string }[] = [
-    { value: "", label: t("wallet.filterAll", { fallback: "Tất cả" }) },
-    { value: "TOPUP", label: t("wallet.filterTopup", { fallback: "Nạp tiền" }) },
-    { value: "FARE_HOLD", label: t("wallet.filterHold", { fallback: "Tạm giữ" }) },
-    { value: "FARE_RELEASE", label: t("wallet.filterRelease", { fallback: "Hoàn" }) },
-    { value: "FARE_CHARGE", label: t("wallet.filterCharge", { fallback: "Trừ cước" }) },
-    { value: "TICKET_PURCHASE", label: t("wallet.filterTicket", { fallback: "Mua vé" }) },
-  ]
+  }, [transitAccountId, page, range, category, refreshToken, t])
 
   return (
     <FormPanel>
@@ -84,13 +75,7 @@ export function WalletLedgerList({ transitAccountId, refreshToken }: WalletLedge
           {t("wallet.ledgerTitle", { fallback: "Lịch sử giao dịch" })}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <Select<StatementFilter>
-            aria-label={t("wallet.filterType", { fallback: "Loại giao dịch" })}
-            value={entryType}
-            options={typeOptions}
-            onChange={(value) => setEntryType(value)}
-            className="min-w-40"
-          />
+          <LedgerCategoryChips value={category} onChange={setCategory} />
           <DatePicker.RangePicker
             value={range}
             onChange={(value) => setRange(value as [Dayjs, Dayjs] | null)}
@@ -163,7 +148,7 @@ function StatementRow({ entry, onOpen }: { entry: LedgerEntryDto; onOpen: () => 
         <div className="font-medium text-text">{title}</div>
         <PlaceLine entry={entry} />
         {story ? <p className="m-0 mt-1 text-xs leading-snug text-text-muted">{story}</p> : null}
-        <div className="mt-1 text-xs text-text-muted">{new Date(entry.postedAt).toLocaleString("vi-VN")}</div>
+        <div className="mt-1 text-xs text-text-muted">{formatDateTime(entry.postedAt)}</div>
       </div>
       <AmountColumn entry={entry} />
     </div>
@@ -266,7 +251,7 @@ function StatementDetail({ entry }: { entry: LedgerEntryDto }) {
         {formatVnd(entry.balanceAfterVnd)}
       </Descriptions.Item>
       <Descriptions.Item label={t("wallet.detailPostedAt", { fallback: "Thời điểm ghi nhận" })}>
-        {new Date(entry.postedAt).toLocaleString("vi-VN")}
+        {formatDateTime(entry.postedAt)}
       </Descriptions.Item>
       <Descriptions.Item label={t("wallet.detailBusinessDate", { fallback: "Ngày nghiệp vụ" })}>
         {entry.businessDate}

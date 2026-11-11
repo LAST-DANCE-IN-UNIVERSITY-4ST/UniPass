@@ -264,6 +264,137 @@ class WalletStatementScenarioTest extends WalletScenarioSupport {
                 .andExpect(jsonPath("$.data.items[0].heldVnd").value(Matchers.nullValue()));
     }
 
+    // ----- UNI-80: statement chips and range checks (TEST.md T1-T9, PLAN G1-G2) -----
+
+    // A wallet with one top-up, one folded trip (hold 12,000, release 4,500) and one adjustment.
+    private Wallet walletWithTopUpTripAndAdjustment(Cookie[] sessionOut) throws Exception {
+        Wallet wallet = newWallet("ACTIVE");
+        sessionOut[0] = loginAs(wallet);
+        clock.set(Instant.parse("2026-11-07T01:00:00Z"));
+        topUp(sessionOut[0], wallet.transitAccountId(), 100_000L).andExpect(status().isOk());
+        long rideId = insertRide(wallet.transitAccountId(), "COMPLETED", false, "Tuyến buýt 07", "Cát Linh", "Yên Nghĩa");
+        clock.set(Instant.parse("2026-11-07T02:00:00Z"));
+        ledger.post(wallet.transitAccountId(), LedgerEntryType.FARE_HOLD, LedgerDirection.DR, 12_000L, LedgerSource.ofRide(rideId, RIDE_DAY));
+        clock.set(Instant.parse("2026-11-07T03:00:00Z"));
+        ledger.post(wallet.transitAccountId(), LedgerEntryType.FARE_RELEASE, LedgerDirection.CR, 4_500L, LedgerSource.ofRide(rideId, RIDE_DAY));
+        clock.set(Instant.parse("2026-11-07T04:00:00Z"));
+        ledger.post(wallet.transitAccountId(), LedgerEntryType.ADJUSTMENT, LedgerDirection.CR, 3_000L,
+                LedgerSource.ofRideAdjustment(UUID.randomUUID()));
+        return wallet;
+    }
+
+    @Test
+    @DisplayName("UNI-80 T1 a range that ends before it starts is a 400 and returns no data")
+    void t1_rangeEndingBeforeItStartsIsRefused() throws Exception {
+        Wallet wallet = newWallet("ACTIVE");
+        Cookie session = loginAs(wallet);
+
+        getLedger(session, wallet.transitAccountId(), "from=2026-11-08T00:00:00Z&to=2026-11-07T00:00:00Z")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("UNI-80 T2 an unknown category is a 400")
+    void t2_unknownCategoryIsRefused() throws Exception {
+        Wallet wallet = newWallet("ACTIVE");
+        Cookie session = loginAs(wallet);
+
+        getLedger(session, wallet.transitAccountId(), "category=BOGUS").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("UNI-80 T3 the TOPUP chip returns only the top-up line")
+    void t3_topUpChip() throws Exception {
+        Cookie[] session = new Cookie[1];
+        Wallet wallet = walletWithTopUpTripAndAdjustment(session);
+
+        getLedger(session[0], wallet.transitAccountId(), "category=TOPUP").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].entryType").value("TOPUP"))
+                .andExpect(jsonPath("$.data.items[0].amountVnd").value(100_000));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T4 the SPEND chip returns the folded trip as one card, without the top-up or the adjustment")
+    void t4_spendChipKeepsTheTripFolded() throws Exception {
+        Cookie[] session = new Cookie[1];
+        Wallet wallet = walletWithTopUpTripAndAdjustment(session);
+
+        getLedger(session[0], wallet.transitAccountId(), "category=SPEND").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].cardKind").value("TRIP"))
+                .andExpect(jsonPath("$.data.items[0].heldVnd").value(12_000))
+                .andExpect(jsonPath("$.data.items[0].releasedVnd").value(4_500));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T5 with no chip every line shows, the adjustment included, and the trip stays one card")
+    void t5_noChipShowsEverything() throws Exception {
+        Cookie[] session = new Cookie[1];
+        Wallet wallet = walletWithTopUpTripAndAdjustment(session);
+
+        getLedger(session[0], wallet.transitAccountId(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T6 a chip with no matching line answers an empty page, not null")
+    void t6_emptyChip() throws Exception {
+        Cookie[] session = new Cookie[1];
+        Wallet wallet = walletWithTopUpTripAndAdjustment(session);
+
+        getLedger(session[0], wallet.transitAccountId(), "category=REFUND").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isEmpty())
+                .andExpect(jsonPath("$.data.totalElements").value(0))
+                .andExpect(jsonPath("$.data.totalPages").value(0));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T7 a negative page, a zero size and a huge size fall back to page 0, size 20 and size 100")
+    void t7_pagingIsClamped() throws Exception {
+        Wallet wallet = newWallet("ACTIVE");
+        Cookie session = loginAs(wallet);
+
+        getLedger(session, wallet.transitAccountId(), "page=-1&size=0").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(20));
+        getLedger(session, wallet.transitAccountId(), "size=1000").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.size").value(100));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T8 a page past the end answers an empty page with the true total")
+    void t8_pagePastTheEnd() throws Exception {
+        Cookie[] session = new Cookie[1];
+        Wallet wallet = walletWithTopUpTripAndAdjustment(session);
+
+        getLedger(session[0], wallet.transitAccountId(), "page=5&size=10").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isEmpty())
+                .andExpect(jsonPath("$.data.totalElements").value(3));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T9 another passenger gets 403 and a wallet that does not exist gets 404")
+    void t9_ownershipAndMissingWallet() throws Exception {
+        Wallet owner = newWallet("ACTIVE");
+        Wallet other = newWallet("ACTIVE");
+
+        getLedger(loginAs(other), owner.transitAccountId(), "category=TOPUP").andExpect(status().isForbidden());
+        getLedger(loginAs(owner), UUID.randomUUID(), "category=TOPUP").andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("UNI-80 T31 the balance names the top-up channel; the test config has the direct demo switch on and no gateway")
+    void t31_balanceNamesTheTopUpChannel() throws Exception {
+        Wallet wallet = newWallet("ACTIVE");
+        Cookie session = loginAs(wallet);
+        topUp(session, wallet.transitAccountId(), 50_000L).andExpect(status().isOk());
+
+        getBalance(session, wallet.transitAccountId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.topUpChannel").value("DIRECT_DEMO"));
+    }
+
     private long insertRide(UUID transitAccountId, String status, boolean exitInferred, String routeName, String originName,
             String destinationName) {
         return insertRide(transitAccountId, fareMedium(transitAccountId), status, exitInferred, routeName, originName, destinationName);

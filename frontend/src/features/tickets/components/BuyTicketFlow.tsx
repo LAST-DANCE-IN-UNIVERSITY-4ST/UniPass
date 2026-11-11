@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Alert, Spin } from "antd"
 import { useEffect, useMemo, useState } from "react"
+import { generateUUID } from "../../../lib/util/uuid"
 import { StepperNav } from "../../../components/layout/StepperNav"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
@@ -45,7 +46,7 @@ export function BuyTicketFlow() {
   const [insufficientBalance, setInsufficientBalance] = useState(false)
   // One key per order, stable across retried pay() clicks for the SAME order; a new order (buy another) gets a new
   // key (auto-review round 1 R1) — reusing it is what makes the server's own replay protection work on a retry.
-  const payIdempotencyKey = useMemo(() => (order ? crypto.randomUUID() : null), [order])
+  const payIdempotencyKey = useMemo(() => (order ? generateUUID() : null), [order])
 
   useEffect(() => {
     let cancelled = false

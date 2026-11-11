@@ -57,7 +57,7 @@ describe("ProtectedRoute", () => {
     expect(screen.queryByText("tickets content")).toBeNull()
   })
 
-  it("T9 redirects PASSENGER trying to access staff routes to /tickets", async () => {
+  it("T9 redirects PASSENGER trying to access staff routes to /home (UNI-80 Q2)", async () => {
     currentPathname = "/settlement"
     useAuthStore.getState().signedIn(aUser({ mustChangePassword: false, userType: "PASSENGER" }))
 
@@ -67,7 +67,7 @@ describe("ProtectedRoute", () => {
       </ProtectedRoute>
     )
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/tickets"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
     expect(screen.queryByText("settlement content")).toBeNull()
   })
 

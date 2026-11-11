@@ -3,6 +3,7 @@ package vn.unipass.service;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import vn.unipass.domain.idempotency.IdempotentResult;
+import vn.unipass.enums.LedgerCategory;
 import vn.unipass.enums.LedgerEntryType;
 import vn.unipass.dto.request.wallet.TopUpRequest;
 import vn.unipass.dto.response.PageResponse;
@@ -20,9 +21,9 @@ public interface WalletService {
     IdempotentResult<WalletBalanceResponse> topUp(UUID transitAccountId, TopUpRequest request, String idempotencyKey);
 
     /**
-     * The caller's own statement, newest first, optionally limited to [from, to] and one entry type. With no type, a hold
+     * The caller's own statement, newest first, optionally limited to [from, to], one entry type and one chip (category). from after to is a 400. With no type, a hold
      * and its release on the same ride are one card (docs/database/05-account-wallet.md §6).
      */
     PageResponse<LedgerEntryResponse> getLedger(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
-            LedgerEntryType entryType, int page, int size);
+            LedgerEntryType entryType, LedgerCategory category, int page, int size);
 }

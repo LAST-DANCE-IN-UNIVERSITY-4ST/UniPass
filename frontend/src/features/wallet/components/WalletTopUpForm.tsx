@@ -1,18 +1,24 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { generateUUID } from "../../../lib/util/uuid"
 import { Alert, Button, Form, Input, InputNumber, Modal, Skeleton } from "antd"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
-import { getWalletPinStatus, topUpWallet } from "../../../services/walletService"
-import type { WalletBalanceDto } from "../../../types/wallet"
-import { WalletPinSetupForm } from "./WalletPinSetupForm"
+import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../services/walletService"
+import { payOrderInZaloPay, shouldPayInsideZaloPay, ZaloPayPayCancelled } from "../lib/zalopayBridge"
+import type { TopUpChannel, WalletBalanceDto } from "../../../types/wallet"
+import { QuickAmountChips } from "./QuickAmountChips"
 import { TopUpReceipt } from "./TopUpReceipt"
+import { WalletPinSetupForm } from "./WalletPinSetupForm"
 
 export interface WalletTopUpFormProps {
   transitAccountId: string
-  onTopUp: () => void
+  /** How a top-up reaches the wallet now, from the balance call. Decides the path and the notice (UNI-80 Q18). */
+  channel: TopUpChannel
+  /** Called after a direct credit (no gateway). The panel refreshes the balance and the statement. */
+  onCredited?: (posted: WalletBalanceDto) => void
 }
 
 type FormValues = { amountVnd: number }
@@ -22,14 +28,17 @@ const MAX_AMOUNT_VND = 20_000_000
 const AMOUNT_STEP_VND = 1_000
 
 /**
- * Amount in, confirm with the wallet PIN, done — MoMo-style (UNI-75 Q8, Q9). Feedback is an inline Alert, not antd's
- * static `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
+ * Amount in, confirm with the wallet PIN, then the browser goes to the payment gateway (UNI-79 Q11). The wallet is credited
+ * only after the gateway confirms; the result page shows the outcome. In the demo channel the credit is direct. Feedback is an inline Alert, not antd's static
+ * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
-export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormProps) {
+export function WalletTopUpForm({ transitAccountId, channel, onCredited }: WalletTopUpFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
+  const amountValue = Form.useWatch("amountVnd", form)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
+  const [redirecting, setRedirecting] = useState(false)
   const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
@@ -70,21 +79,48 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
   const confirmPin = async (values: { pin: string }) => {
     if (pendingAmount == null) return
     const attempt = attemptRef.current
-    const idempotencyKey = attempt?.amountVnd === pendingAmount ? attempt.key : crypto.randomUUID()
+    const idempotencyKey = attempt?.amountVnd === pendingAmount ? attempt.key : generateUUID()
     attemptRef.current = { amountVnd: pendingAmount, key: idempotencyKey }
     setSubmitting(true)
     setPinError(null)
     try {
-      const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
-      setReceipt(posted)
-      setFeedback(null)
+      if (channel === "DIRECT_DEMO") {
+        // Demo only: the wallet is credited at once with no gateway (UNI-79 Q22 = B). The server names the channel.
+        const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
+        attemptRef.current = null
+        setPendingAmount(null)
+        pinForm.resetFields()
+        setReceipt(posted)
+        onCredited?.(posted)
+        return
+      }
+      const request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
       attemptRef.current = null
-      setPendingAmount(null)
-      pinForm.resetFields()
-      form.resetFields()
-      onTopUp()
+      if (shouldPayInsideZaloPay(navigator.userAgent, request.zpTransToken) && request.appId && request.appTransId) {
+        setRedirecting(true)
+        await payOrderInZaloPay(request.appId, request.zpTransToken ?? "")
+        window.location.assign(`/wallet/topup-result?app_trans_id=${encodeURIComponent(request.appTransId)}`)
+        return
+      }
+      if (!request.paymentUrl || !/^https?:\/\//.test(request.paymentUrl)) {
+        throw new Error(t("wallet.gatewayPageMissing", {
+          fallback: "Cổng ZaloPay không trả về trang thanh toán. Ví chưa được cộng tiền.",
+        }))
+      }
+      setRedirecting(true)
+      window.location.assign(request.paymentUrl)
     } catch (err) {
-      setPinError(err instanceof ApiError && err.message ? err.message : t("wallet.topUpError", { fallback: "Nạp tiền thất bại, vui lòng thử lại" }))
+      setRedirecting(false)
+      const closed = err instanceof ZaloPayPayCancelled
+      setPinError(
+        closed
+          ? t("wallet.zalopayClosed", { fallback: "Thanh toán trên ZaloPay chưa hoàn tất, ví chưa được cộng tiền." })
+          : err instanceof ApiError && err.message
+            ? err.message
+            : err instanceof Error && err.message
+              ? err.message
+              : t("wallet.topUpError", { fallback: "Nạp tiền thất bại, vui lòng thử lại" }),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -133,8 +169,47 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
     <FormPanel>
       <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
+        {channel === "GATEWAY_SANDBOX" ? (
+          <Alert
+            type="info"
+            showIcon
+            title={t("wallet.sandboxNotice", {
+              fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật.",
+            })}
+            className="mb-3"
+          />
+        ) : null}
+        {channel === "DIRECT_DEMO" ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t("wallet.directDemoNotice", {
+              fallback: "Chế độ demo: tiền được cộng ngay, không qua cổng thanh toán.",
+            })}
+            className="mb-3"
+          />
+        ) : null}
+        {redirecting ? (
+          <Alert
+            type="success"
+            showIcon
+            title={t("wallet.redirecting", { fallback: "Đang chuyển sang cổng thanh toán..." })}
+            className="mb-3"
+          />
+        ) : null}
         {feedback ? <Alert type="error" showIcon title={feedback.text} className="mb-3" /> : null}
-        <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
+        {channel === "NONE" ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t("wallet.channelNone", { fallback: "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau." })}
+          />
+        ) : (
+          <>
+            <div className="mb-3">
+              <QuickAmountChips selected={amountValue} onPick={(amount) => form.setFieldValue("amountVnd", amount)} />
+            </div>
+            <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
           <Form.Item<FormValues>
             name="amountVnd"
             className="!m-0 min-w-[220px] flex-1"
@@ -185,6 +260,8 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
             {t("wallet.topUpButton", { fallback: "Nạp tiền" })}
           </Button>
         </Form>
+          </>
+        )}
       </div>
 
       <Modal
@@ -214,7 +291,9 @@ export function WalletTopUpForm({ transitAccountId, onTopUp }: WalletTopUpFormPr
           </Button>
         </Form>
       </Modal>
-      {receipt ? <TopUpReceipt posted={receipt} onClose={() => setReceipt(null)} /> : null}
+      {receipt ? (
+        <TopUpReceipt posted={receipt} direct onClose={() => setReceipt(null)} />
+      ) : null}
     </FormPanel>
   )
 }

@@ -19,7 +19,7 @@ public class RouteResponse {
     @Schema(description = "Stable route code", example = "BUS_01")
     String routeCode;
 
-    @Schema(description = "Display name", example = "Buýt demo 01")
+    @Schema(description = "Display name", example = "Buýt 01 Bến xe Gia Lâm–Bến xe Yên Nghĩa")
     String routeName;
 
     @Schema(description = "Transport mode id (1=BUS, 2=METRO)", example = "1")

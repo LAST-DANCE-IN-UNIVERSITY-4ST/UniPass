@@ -611,7 +611,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | POST | `/api/v1/identities/{passengerIdentityId}/reject` | Reject identity verification |
 | GET | `/api/v1/passengers/me/identity` | Get my identity verification status |
 | POST | `/api/v1/passengers/me/identity` | Submit CCCD front and back photos for counter verification |
+| GET | `/api/v1/passengers/me/identity/history` | List my identity applications |
 | POST | `/api/v1/passengers/me/identity/ocr` | OCR CCCD front and back photos |
+| GET | `/api/v1/passengers/me/identity/{passengerIdentityId}/photo/download` | Download my identity CCCD photo |
 
 ### GET `/api/v1/identities`
 
@@ -887,6 +889,39 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.verifiedEnoughForEntitlement` | boolean |  | True when level is EKYC_ID or COUNTER_VERIFIED |
 | `message` | string |  |  |
 
+### GET `/api/v1/passengers/me/identity/history`
+
+**List my identity applications**
+
+History of the caller's identity rows including photo flags. Newest first.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Application list. |
+| 404 | Passenger missing (USER_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PassengerIdentityApplicationResponse[] |  |  |
+| `data[].createdAt` | string date-time |  | CreatedAt of the identity row |
+| `data[].hasPhotoBack` | boolean |  | True when the CCCD back photo key is stored |
+| `data[].hasPhotoFront` | boolean |  | True when the CCCD front photo key is stored |
+| `data[].idNumberLast4` | string |  | Last 4 digits of ID number |
+| `data[].identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
+| `data[].passengerIdentityId` | integer int64 |  | PassengerIdentityId |
+| `data[].rejectReason` | string |  | Reject reason when REJECTED |
+| `data[].reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review status |
+| `data[].verifiedAt` | string date-time |  | VerifiedAt when approved |
+| `data[].verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
+| `message` | string |  |  |
+
 ### POST `/api/v1/passengers/me/identity/ocr`
 
 **OCR CCCD front and back photos**
@@ -928,6 +963,129 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.placeOfOrigin` | string |  | Place of origin (quê quán) |
 | `data.placeOfResidence` | string |  | Place of residence (thường trú) |
 | `data.sex` | string |  | Sex / gender |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/identity/{passengerIdentityId}/photo/download`
+
+**Download my identity CCCD photo**
+
+Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerIdentityId (path)` | integer int64 | yes |  |
+| `side (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Image bytes. |
+| 403 | Not the owner (UNAUTHORIZED). |
+| 404 | Missing identity or photo. |
+
+**Response data (200)**
+
+None.
+
+## MetroTimetable
+
+Đo (Measure): published Hanoi Metro station departure times
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/metro-timetables` | List published metro lines |
+| GET | `/api/v1/metro-timetables/{lineCode}/stations/{slug}` | Published trains at one station |
+
+### GET `/api/v1/metro-timetables`
+
+**List published metro lines**
+
+Returns the lines and stations copied from metrohanoi.vn. Departures are loaded per station.
+
+Authentication: none (public)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | MetroLineResponse[] |  |  |
+| `data[].fetchedOn` | string date |  | example `"2026-11-11"` |
+| `data[].lineCode` | string |  | example `"2A"` |
+| `data[].lineName` | string |  | example `"Cát Linh – Hà Đông"` |
+| `data[].operatingHoursText` | string |  | example `"05:15 - 22:30"` |
+| `data[].sourceUrl` | string |  | example `"https://metrohanoi.vn/"` |
+| `data[].stations` | MetroStationSummaryResponse[] |  |  |
+| `data[].stations[].frequencyText` | string |  | example `"10 phút/chuyến"` |
+| `data[].stations[].hoursEnd` | string |  | example `"22:00"` |
+| `data[].stations[].hoursStart` | string |  | example `"05:30"` |
+| `data[].stations[].sortOrder` | integer int32 |  | example `5` |
+| `data[].stations[].stationName` | string |  | example `"Thượng Đình"` |
+| `data[].stations[].stationSlug` | string |  | example `"thuong-dinh"` |
+| `data[].status` | string |  | example `"active"` |
+| `message` | string |  |  |
+
+### GET `/api/v1/metro-timetables/{lineCode}/stations/{slug}`
+
+**Published trains at one station**
+
+dayType is weekday or weekend. Direction outbound and inbound are the two ends of the line.
+
+Authentication: none (public)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `lineCode (path)` | string | yes |  |
+| `slug (path)` | string | yes |  |
+| `dayType (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The station board. |
+| 400 | dayType is not weekday or weekend (METRO_DAY_TYPE_INVALID). |
+| 404 | No snapshot for this line and station (METRO_TIMETABLE_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | MetroStationTimetableResponse |  | Published trains at one station for one day type |
+| `data.address` | string |  | example `"Đường Nguyễn Trãi, phường Thanh Xuân, Hà Nội"` |
+| `data.dayType` | string |  | example `"weekday"` |
+| `data.departures` | MetroDepartureResponse[] |  |  |
+| `data.departures[].departTime` | string |  | example `"05:38"` |
+| `data.departures[].destName` | string |  | example `"Yên Nghĩa"` |
+| `data.departures[].directionCode` | string |  | example `"outbound"` |
+| `data.departures[].originName` | string |  | example `"Cát Linh"` |
+| `data.departures[].sortOrder` | integer int32 |  | example `5` |
+| `data.frequencyText` | string |  | example `"10 phút/chuyến"` |
+| `data.hasElevator` | boolean |  |  |
+| `data.hasParking` | boolean |  |  |
+| `data.hasWc` | boolean |  |  |
+| `data.hasWifi` | boolean |  |  |
+| `data.hoursEnd` | string |  | example `"22:00"` |
+| `data.hoursStart` | string |  | example `"05:30"` |
+| `data.lineCode` | string |  | example `"2A"` |
+| `data.lineName` | string |  | example `"Cát Linh – Hà Đông"` |
+| `data.sourceUrl` | string |  |  |
+| `data.stationName` | string |  | example `"Thượng Đình"` |
+| `data.stationSlug` | string |  | example `"thuong-dinh"` |
 | `message` | string |  |  |
 
 ## Network
@@ -994,7 +1152,7 @@ Authentication: none (public)
 | `data[].routeCode` | string |  | Stable route code. example `"BUS_01"` |
 | `data[].routeId` | integer int32 |  | Route id. example `1` |
 | `data[].routeKind` | string |  | Route kind. example `"BUS_CITY"` |
-| `data[].routeName` | string |  | Display name. example `"Buýt demo 01"` |
+| `data[].routeName` | string |  | Display name. example `"Buýt 01 Bến xe Gia Lâm–Bến xe Yên Nghĩa"` |
 | `data[].status` | string |  | ACTIVE / SUSPENDED / CLOSED. example `"ACTIVE"` |
 | `message` | string |  |  |
 
@@ -1027,7 +1185,7 @@ Authentication: none (public)
 | `data.directionCode` | string |  | Variant direction code. example `"OUT"` |
 | `data.routeCode` | string |  | Route code. example `"METRO_2A"` |
 | `data.routeId` | integer int32 |  | Route id. example `2` |
-| `data.routeName` | string |  | Route display name. example `"Metro demo 2A"` |
+| `data.routeName` | string |  | Route display name. example `"Metro 2A Cát Linh–Yên Nghĩa"` |
 | `data.routeVariantId` | integer int32 |  | Variant id used (first variant on route in demo). example `3` |
 | `data.stops` | RouteStopOnRouteResponse[] |  | Stops in SeqNo order |
 | `data.stops[].cumulativeDistanceM` | integer int32 |  | Metres from variant origin to this stop. example `700` |
@@ -1116,7 +1274,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **List my ride history**
 
-Returns the logged-in passenger's own rides, newest boarding first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /passenger-tickets/mine — no extra permission gate. Source: docs/database/07-afc-events-rides.md §4.3; UNI-75 Q7.
+Returns the logged-in passenger's own rides, newest boarding first, paged, optionally filtered by date range, mode and text (UNI-80 Q8). Any authenticated passenger may read their own history, the same 'mine' convention as GET /passenger-tickets/mine — no extra permission gate. Source: docs/database/07-afc-events-rides.md §4.3; UNI-75 Q7.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -1124,6 +1282,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
+| `from (query)` | string date-time |  | Only rides boarded at or after this instant |
+| `to (query)` | string date-time |  | Only rides boarded at or before this instant |
+| `mode (query)` | enum (BUS, METRO, BRT) |  | METRO keeps metro rides; BUS keeps the other modes |
+| `q (query)` | string |  | 2 to 100 characters, matched without letter case against the route code, route name and both stop names |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -1131,7 +1293,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Status | Meaning |
 |---|---|
-| 200 | One page of rides, empty when the account has none yet. |
+| 200 | One page of rides, empty when the account has none yet or none match the filter. |
+| 400 | from is after to, the text is shorter than 2 or longer than 100 characters, or mode is unknown (INVALID_KEY). |
 
 **Response data (200)**
 
@@ -1143,10 +1306,16 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].alightedAt` | string date-time |  | When the passenger alighted; null while the ride is still open |
 | `data.items[].boardedAt` | string date-time |  | When the passenger boarded |
 | `data.items[].coverageType` | string |  | STORED_VALUE, TIME_PASS, SINGLE_TICKET, FREE_ENTITLEMENT or UNPAID |
+| `data.items[].destinationLatitude` | number,null |  | Latitude of the destination stop in degrees (WGS84, 6 decimals), when the stop is known. example `21.020144` |
+| `data.items[].destinationLongitude` | number,null |  | Longitude of the destination stop in degrees (WGS84, 6 decimals), when the stop is known. example `105.825327` |
+| `data.items[].destinationStopCode` | string,null |  | Code of the destination stop, when known. example `"METRO_2A_LA_THANH"` |
 | `data.items[].destinationStopName` | string |  | Destination stop name, when known |
 | `data.items[].distanceM` | integer int32 |  | Distance of the ride in metres, when known |
 | `data.items[].fareAmountVnd` | integer int64 |  | Fare actually charged for this ride, in VND; null when not yet charged |
 | `data.items[].mode` | string |  | BUS, METRO or BRT |
+| `data.items[].originLatitude` | number,null |  | Latitude of the origin stop in degrees (WGS84, 6 decimals), when the stop is known. example `21.028169` |
+| `data.items[].originLongitude` | number,null |  | Longitude of the origin stop in degrees (WGS84, 6 decimals), when the stop is known. example `105.827364` |
+| `data.items[].originStopCode` | string,null |  | Code of the origin stop, when known. example `"METRO_2A_CAT_LINH"` |
 | `data.items[].originStopName` | string |  | Origin stop name, when known (BUS boarding may not record one) |
 | `data.items[].paymentClass` | string |  | ELECTRONIC or CASH |
 | `data.items[].rideId` | integer int64 |  | Ride identifier |
@@ -1209,4 +1378,100 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.rideId` | integer int64 |  |  |
 | `data.rideStatus` | enum (OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED, FARE_FAILED) |  |  |
 | `data.tapEventId` | integer int64 |  |  |
+| `message` | string |  |  |
+
+## Timetable
+
+Đo (Measure): published bus terminal departure times for trip suggestion
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/timetables` | List published terminal timetables |
+| GET | `/api/v1/timetables/{routeCode}` | Published departures of one route |
+
+### GET `/api/v1/timetables`
+
+**List published terminal timetables**
+
+Returns the operating window of each route in the latest stored Transerco notice. Times are departures from the two terminals, not arrivals at intermediate stops.
+
+Authentication: none (public)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TimetableRouteResponse[] |  |  |
+| `data[].effectiveFrom` | string date |  | example `"2026-09-01"` |
+| `data[].headwayMinutes` | string |  | Published headway bands in minutes, when the notice states them. example `"11-15-20"` |
+| `data[].noticeNumber` | string |  | example `"2048/TB-TCT"` |
+| `data[].publishedOn` | string date |  | example `"2026-08-25"` |
+| `data[].routeCode` | string |  | example `"01"` |
+| `data[].routeName` | string |  | example `"BX Gia Lâm – Yên Nghĩa"` |
+| `data[].sourceUrl` | string |  | example `"https://transerco.com.vn/vi/tin-buyt/transerco-thong-bao-dieu-chinh-bieu-do-chay-xe-7-tuyen-buyt-tu-ngay-0192026.html"` |
+| `data[].terminalAFirst` | string |  | example `"05:00"` |
+| `data[].terminalALast` | string |  | example `"21:05"` |
+| `data[].terminalAName` | string |  | example `"BX Gia Lâm"` |
+| `data[].terminalBFirst` | string |  | example `"05:00"` |
+| `data[].terminalBLast` | string |  | example `"21:00"` |
+| `data[].terminalBName` | string |  | example `"Yên Nghĩa"` |
+| `data[].tripsPerDay` | integer int32 |  | example `148` |
+| `data[].vehicleCount` | integer int32 |  | example `14` |
+| `message` | string |  |  |
+
+### GET `/api/v1/timetables/{routeCode}`
+
+**Published departures of one route**
+
+Returns every terminal departure of the route. Direction A is the first terminal, B the other.
+
+Authentication: none (public)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `routeCode (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The route timetable. |
+| 404 | No published timetable for this route code (TIMETABLE_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TimetableDetailResponse |  | One route timetable, including every published terminal departure |
+| `data.departures` | TerminalDepartureResponse[] |  |  |
+| `data.departures[].departTime` | string |  | example `"05:00"` |
+| `data.departures[].directionCode` | string |  | A is the first terminal of the route, B is the other terminal. example `"A"` |
+| `data.departures[].sortOrder` | integer int32 |  | example `1` |
+| `data.departures[].terminalName` | string |  | example `"BX Gia Lâm"` |
+| `data.departures[].vehicleNo` | integer int32 |  | Vehicle duty number printed on the board. example `1` |
+| `data.effectiveFrom` | string date |  | example `"2026-09-01"` |
+| `data.headwayMinutes` | string |  | example `"11-15-20"` |
+| `data.noticeNumber` | string |  | example `"2048/TB-TCT"` |
+| `data.publishedOn` | string date |  | example `"2026-08-25"` |
+| `data.routeCode` | string |  | example `"01"` |
+| `data.routeName` | string |  | example `"BX Gia Lâm – Yên Nghĩa"` |
+| `data.sourceUrl` | string |  |  |
+| `data.terminalAFirst` | string |  | example `"05:00"` |
+| `data.terminalALast` | string |  | example `"21:05"` |
+| `data.terminalAName` | string |  | example `"BX Gia Lâm"` |
+| `data.terminalBFirst` | string |  | example `"05:00"` |
+| `data.terminalBLast` | string |  | example `"21:00"` |
+| `data.terminalBName` | string |  | example `"Yên Nghĩa"` |
+| `data.tripsPerDay` | integer int32 |  | example `148` |
+| `data.vehicleCount` | integer int32 |  | example `14` |
 | `message` | string |  |  |

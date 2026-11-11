@@ -15,7 +15,7 @@ function fillAccount(fullName: string, email: string, password: string): void {
 }
 
 describe("RegisterForm", () => {
-  it("T14 step 1 sends the code, step 2 sends the name again and lands on /tickets", async () => {
+  it("T14 step 1 sends the code, step 2 sends the name again and lands on /home (UNI-80 Q2)", async () => {
     // Given
     setCsrfCookie()
     const calls = installFakeApi({
@@ -31,7 +31,7 @@ describe("RegisterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xác minh và tạo tài khoản" }))
 
     // Then — SPECS §1.6 mục 25–26
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/tickets"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
     expect(calls.find((call) => call.url.endsWith("/register/verify-otp"))?.body).toEqual({
       email: "passenger@unipass.local",
       code: "123456",
@@ -85,7 +85,7 @@ describe("RegisterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xác minh và tạo tài khoản" }))
 
     // Then — SPECS §6.1 R3 (UNI-13 Q80: the same email would get 409)
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/tickets"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
     expect(calls.filter((call) => call.url === "/api/v1/auth/register")).toHaveLength(1)
     expect(calls.find((call) => call.url.endsWith("/register/verify-otp"))?.body).toMatchObject({ fullName: "Nguyễn Văn B" })
   })

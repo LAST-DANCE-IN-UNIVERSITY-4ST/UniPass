@@ -23,17 +23,15 @@ describe("navConfig unit tests", () => {
     ])
   })
 
-  it("U2 getNavItemsForUserType returns 6 items for PASSENGER with correct routes", () => {
+  it("U2 getNavItemsForUserType returns 5 items for PASSENGER with correct routes (UNI-80 Q2, U8)", () => {
     const items = getNavItemsForUserType("PASSENGER")
-    expect(items).toHaveLength(6)
-    expect(items.map((i) => i.href)).toEqual([
-      "/tickets",
-      "/card",
-      "/wallet",
-      "/history",
-      "/recommendations",
-      "/profile",
-    ])
+    expect(items).toHaveLength(5)
+    expect(items.map((i) => i.href)).toEqual(["/home", "/tickets", "/wallet", "/trips", "/profile"])
+  })
+
+  it("U8 every passenger menu item has its own icon (UNI-80 Q14)", () => {
+    const icons = PASSENGER_NAV_ITEMS.map((i) => i.icon)
+    expect(new Set(icons).size).toBe(icons.length)
   })
 
   it("U3 isAllowedRoute returns false when PASSENGER accesses staff routes", () => {

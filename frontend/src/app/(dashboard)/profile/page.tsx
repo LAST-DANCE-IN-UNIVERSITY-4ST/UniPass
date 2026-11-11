@@ -181,7 +181,7 @@ export default function ProfilePage() {
           >
             {!isStaff ? (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Link href="/card" className="block">
+                <Link href="/home" className="block">
                   <Card
                     hoverable
                     size="small"
@@ -207,7 +207,7 @@ export default function ProfilePage() {
                     <div className="text-xs text-text-muted mt-1">Nạp tiền & số dư ví liên thông</div>
                   </Card>
                 </Link>
-                <Link href="/history" className="block">
+                <Link href="/trips?tab=history" className="block">
                   <Card
                     hoverable
                     size="small"

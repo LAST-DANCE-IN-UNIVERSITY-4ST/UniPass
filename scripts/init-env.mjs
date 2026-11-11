@@ -53,6 +53,19 @@ const KEYS = [
   // Physical card requests (UNI-32 Q1): local folder for the three uploaded photos, and the pepper for the CCCD hash.
   ["PHYSICAL_CARD_UPLOAD_DIR", "./uploads/physical-card", "Local folder the three uploaded card photos are written to"],
   ["PHYSICAL_CARD_ID_NUMBER_PEPPER", 32, "Secret that keys the HMAC of CCCD numbers on physical card requests"],
+  // ZaloPay Sandbox (UNI-79). The FAQ publishes one public sandbox app; replace the three credentials for a private app.
+  // Source: https://developer.zalopay.vn/v2/reference/faq/overview.html
+  ["ZALOPAY_ENABLED", "true", "true turns on top-up through the ZaloPay Sandbox; false refuses gateway top-up requests"],
+  ["ZALOPAY_APP_ID", "553", "Public sandbox app_id from the ZaloPay FAQ. Replace for a private merchant app"],
+  ["ZALOPAY_KEY1", "9phuAOYhan4urywHTh0ndEXiV3pKHr5Q", "Public sandbox key1 (create and query MAC). Replace for a private app"],
+  ["ZALOPAY_KEY2", "Iyz2habzyr7AG8SgvoBCbKwKi3UzlLi3", "Public sandbox key2 (callback MAC). Replace for a private app"],
+  ["ZALOPAY_CREATE_URL", "https://sb-openapi.zalopay.vn/v2/create", "ZaloPay Sandbox create-order endpoint"],
+  ["ZALOPAY_QUERY_URL", "https://sb-openapi.zalopay.vn/v2/query", "ZaloPay Sandbox order-status endpoint"],
+  ["ZALOPAY_REDIRECT_URL", "http://localhost:3000/wallet/topup-result", "Frontend page the browser returns to after paying"],
+  ["ZALOPAY_CALLBACK_URL", "", "Public callback URL. Empty on a machine ZaloPay cannot reach; the return page queries status instead"],
+  ["ZALOPAY_EXPIRE_MINUTES", "15", "Minutes a top-up request stays open (UNI-79 Q12)"],
+  ["ZALOPAY_ALLOW_PRODUCTION", "false", "true lets this process call a ZaloPay host other than sb-openapi.zalopay.vn and take real money. Leave false for the sandbox"],
+  ["PAYMENT_DIRECT_TOPUP_ENABLED", "false", "true keeps the old top-up that credits the wallet without a gateway (dev and automated runs only, UNI-79 Q22)"],
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
   ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
   ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],
