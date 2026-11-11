@@ -508,6 +508,7 @@ Thu (Collect): the logged-in passenger's ticket-saving suggestion (UNI-37, UNI-3
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/ticket-recommendations/mine` | Get my ticket recommendation |
+| POST | `/api/v1/ticket-recommendations/mine` | Calculate my ticket suggestion |
 
 ### GET `/api/v1/ticket-recommendations/mine`
 
@@ -536,6 +537,37 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.recommendedProductCode` | string |  | Code of the recommended ticket product. example `"MULTI_MONTH"` |
 | `data.recommendedRiderClass` | enum (STANDARD, PRIORITY) |  | Price class the recommended price was quoted at. example `"STANDARD"` |
 | `data.validUntil` | string date-time |  | Last moment this recommendation is shown |
+| `message` | string |  |  |
+
+### POST `/api/v1/ticket-recommendations/mine`
+
+**Calculate my ticket suggestion**
+
+Runs the 30-day comparison for the logged-in passenger. Stores a recommendation only when a time-pass is strictly cheaper than paying per ride. Otherwise returns the comparison and writes no row. Never writes a balance, ledger, price or settlement amount. Source: srs-10a UP-AI-02, UNI-37.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | suggested=true when a cheaper pass was stored; otherwise the comparison with estimatedSavingVnd 0. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | MyTicketSuggestionResponse |  |  |
+| `data.baselineCostVnd` | integer int64 |  | Single-ride cost of completed rides in the window, VND. example `14100` |
+| `data.cheapestScaledVnd` | integer int64 |  | Cheapest product price scaled to 30 days, VND. example `500000` |
+| `data.estimatedSavingVnd` | integer int64 |  | baselineCostVnd minus cheapestScaledVnd, floored at 0. example `0` |
+| `data.generatedAt` | string date-time |  | When a stored suggestion was generated. Absent when nothing was stored |
+| `data.recommendedProductCode` | string |  | Cheapest product over the 30-day window. example `"MULTI_MONTH"` |
+| `data.recommendedRiderClass` | enum (STANDARD, PRIORITY) |  | Price class quoted for that product. example `"STANDARD"` |
+| `data.ridesCount` | integer int32 |  | Completed rides in the window. Zero when an already stored suggestion is returned |
+| `data.suggested` | boolean |  | True when a time-pass is strictly cheaper than paying per ride and a recommendation row was stored |
+| `data.validUntil` | string date-time |  | Last moment a stored suggestion is shown. Absent when nothing was stored |
 | `message` | string |  |  |
 
 ## TransitAccount
@@ -611,9 +643,14 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | WalletBalanceResponse |  |  |
-| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. example `100000` |
+| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. A bus hold is already deducted; do not subtract it again. example `100000` |
 | `data.ledgerEntryId` | integer,null int64 |  | Ledger line the top-up wrote. Empty when only the balance is read. example `1042` |
+| `data.openHoldVnd` | integer int64 |  | Sum of fare holds on rides still open (not tapped out), in VND. 0 when none. Already excluded from balanceVnd. example `0` |
 | `data.overdraftLimitVnd` | integer int64 |  | Overdraft limit in VND, an integer. 0 means no overdraft. example `0` |
+| `data.payerName` | string,null |  | Passenger name printed on the top-up receipt. Empty when only the balance is read |
+| `data.postedAmountVnd` | integer,null int64 |  | Amount this top-up posted, in VND. Empty when the call only reads the balance. example `50000` |
+| `data.receiptEmail` | string,null |  | Email the receipt was addressed to. Empty when only the balance is read or the account has no email |
+| `data.receiptEmailed` | boolean,null |  | True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
 | `message` | string |  |  |
@@ -622,7 +659,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Get my wallet statement**
 
-Returns the owner's own ledger lines, newest PostedAt first, paged, optionally bounded by from/to on PostedAt. Only the owner of the account may read it. No internal source id (ride, order or payment) is exposed, only the entry type, direction, amount and balance after. Source: docs/database/05-account-wallet.md §4.5; UNI-72 Q7.
+Returns the owner's own statement, newest first, paged, optionally bounded by from/to on PostedAt and by one entry type. With no entry type, a fare hold and its release on the same ride are one card: held, released, and held minus released. A chosen entry type returns those lines on their own. Each ride line names the route and the stops. No internal source id is exposed. Source: docs/database/05-account-wallet.md §4.5 and §6; UNI-72 Q7.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -633,6 +670,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
 | `from (query)` | string date-time |  | Only lines posted at or after this instant |
 | `to (query)` | string date-time |  | Only lines posted at or before this instant |
+| `entryType (query)` | enum (TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT, REVERSAL) |  | Only this entry type. Omit it to fold each hold and its release into one card |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -651,13 +689,21 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | PageResponseLedgerEntryResponse |  |  |
 | `data.items` | LedgerEntryResponse[] |  |  |
+| `data.items[].alightingStopName` | string,null |  | Stop where the passenger alighted. Empty while the ride is still open |
 | `data.items[].amountVnd` | integer int64 |  | Always positive; the sign is carried by direction. example `50000` |
 | `data.items[].balanceAfterVnd` | integer int64 |  | Wallet balance right after this line. example `550000` |
+| `data.items[].boardingStopName` | string,null |  | Stop where the passenger boarded |
 | `data.items[].businessDate` | string date |  |  |
+| `data.items[].cardKind` | enum (LINE, TRIP) |  | LINE is one ledger row. TRIP folds the hold and the release of one ride into one card |
 | `data.items[].direction` | enum (CR, DR) |  | CR adds to the wallet, DR takes from it |
 | `data.items[].entryType` | enum (TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT, REVERSAL) |  | TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT or REVERSAL |
+| `data.items[].heldVnd` | integer,null int64 |  | Hold amount of the ride, in VND. Set on a trip card. example `12000` |
 | `data.items[].ledgerEntryId` | integer int64 |  | Immutable ledger line id. example `10245` |
+| `data.items[].paidVnd` | integer,null int64 |  | Held minus released, in VND. The part of the hold the ride kept. Set on a trip card. example `7500` |
 | `data.items[].postedAt` | string date-time |  |  |
+| `data.items[].releasedVnd` | integer,null int64 |  | Release amount of the ride, in VND. Set on a trip card. example `4500` |
+| `data.items[].routeName` | string,null |  | Route name of the ride this line belongs to. example `"Tuyến 2A"` |
+| `data.items[].summaryCode` | enum (HOLD_OPEN, HOLD_KEPT, RELEASE, CHARGE, TICKET, TRIP) |  | Which sentence to show. Empty for a top-up, a refund, an adjustment or a reversal |
 | `data.page` | integer int32 |  |  |
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
@@ -740,7 +786,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Top up a wallet**
 
-Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
+Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). After the money is stored, the first call mails a receipt to the caller's login email. A mail failure does not undo the top-up, and a repeat of the same key does not send a second mail. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -775,9 +821,14 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | WalletBalanceResponse |  |  |
-| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. example `100000` |
+| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. A bus hold is already deducted; do not subtract it again. example `100000` |
 | `data.ledgerEntryId` | integer,null int64 |  | Ledger line the top-up wrote. Empty when only the balance is read. example `1042` |
+| `data.openHoldVnd` | integer int64 |  | Sum of fare holds on rides still open (not tapped out), in VND. 0 when none. Already excluded from balanceVnd. example `0` |
 | `data.overdraftLimitVnd` | integer int64 |  | Overdraft limit in VND, an integer. 0 means no overdraft. example `0` |
+| `data.payerName` | string,null |  | Passenger name printed on the top-up receipt. Empty when only the balance is read |
+| `data.postedAmountVnd` | integer,null int64 |  | Amount this top-up posted, in VND. Empty when the call only reads the balance. example `50000` |
+| `data.receiptEmail` | string,null |  | Email the receipt was addressed to. Empty when only the balance is read or the account has no email |
+| `data.receiptEmailed` | boolean,null |  | True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
 | `message` | string |  |  |

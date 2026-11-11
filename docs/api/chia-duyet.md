@@ -125,7 +125,7 @@ Authentication: none (public)
 
 **Log in with email and password**
 
-One endpoint for staff and passengers (srs-01 UP-IAM-26). Staff: the answer has otpRequired = true, a LOGIN code is emailed and no session starts yet (UP-IAM-21). Passenger: the session cookie is set and the user is returned (UP-IAM-24). A wrong password increases the failed-login counter and locks the account after the limit in .env (UP-IAM-12).
+One endpoint for staff and passengers (srs-01 UP-IAM-26). Staff: the answer has otpRequired = true, a LOGIN code is emailed and no session starts yet (UP-IAM-21). When AUTH_STAFF_LOGIN_OTP_ENABLED is false (demo mode, UNI-76), staff get the session cookie and the user at once, like a passenger. Passenger: the session cookie is set and the user is returned (UP-IAM-24). A wrong password increases the failed-login counter and locks the account after the limit in .env (UP-IAM-12).
 
 Authentication: none (public)
 
@@ -148,7 +148,7 @@ Authentication: none (public)
 
 **Resend the staff login code**
 
-Sends a new LOGIN code only when one is pending and the resend limits allow it. The answer is the same whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b).
+Sends a new LOGIN code only when one is pending and the resend limits allow it. The answer is the same whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b). When AUTH_STAFF_LOGIN_OTP_ENABLED is false nothing is sent (UNI-76).
 
 Authentication: none (public)
 
@@ -176,7 +176,7 @@ Authentication: none (public)
 
 **Verify the staff login code**
 
-Staff login step 2: a right LOGIN code before expiry starts the staff session and returns the user (srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12).
+Staff login step 2: a right LOGIN code before expiry starts the staff session and returns the user (srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12). When AUTH_STAFF_LOGIN_OTP_ENABLED is false there is no code, so the answer is OTP_NOT_AVAILABLE (UNI-76).
 
 Authentication: none (public)
 
@@ -371,6 +371,42 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
 | `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
 | `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data.lines` | SettlementLineResponse[] |  | Detailed settlement lines for this operator statement |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
+| `data.progress` | StatementProgressResponse |  |  |
+| `data.progress.approvals` | ProgressApproval[] |  | Approval decisions of the current version. Always empty for an operator accountant |
+| `data.progress.approvals[].decidedAt` | string date-time |  |  |
+| `data.progress.approvals[].decision` | enum (APPROVED, REJECTED) |  | example `"APPROVED"` |
+| `data.progress.approvals[].stepNo` | integer int32 |  | Approval level, 1 or 2. example `1` |
+| `data.progress.calculatedAt` | string date-time |  | When the current version was calculated. Empty while DRAFT |
+| `data.progress.createdAt` | string date-time |  | When the run was created |
+| `data.progress.hasSubsidy` | boolean |  | True when the run carries a state subsidy, so the second approval level has two parties. example `false` |
+| `data.progress.runStatus` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | Current status of the run. example `"CALCULATED"` |
+| `data.progress.runVersion` | integer int32 |  | Current version of the run. example `2` |
+| `data.progress.statements` | ProgressStatement[] |  | Statements of the current version. An operator accountant gets only the own organization's |
+| `data.progress.statements[].confirmedAt` | string date-time |  | When the operator confirmed or disputed |
+| `data.progress.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.progress.statements[].organizationName` | string |  |  |
+| `data.progress.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | example `"DRAFT"` |
 | `data.routeItems` | StatementRouteItemResponse[] |  | Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19) |
 | `data.routeItems[].amountVnd` | integer int64 |  | Allocated amount for this route, in VND, an integer. example `209924` |
 | `data.routeItems[].boardingsCount` | integer int32 |  | Total boardings count (a_i). example `20` |
@@ -396,6 +432,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statement.organizationId` | integer int32 |  |  |
 | `data.statement.organizationName` | string |  |  |
 | `data.statement.runVersion` | integer int32 |  | example `1` |
+| `data.statement.settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statement.status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -448,6 +485,42 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
 | `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
 | `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data.lines` | SettlementLineResponse[] |  | Detailed settlement lines for this operator statement |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
+| `data.progress` | StatementProgressResponse |  |  |
+| `data.progress.approvals` | ProgressApproval[] |  | Approval decisions of the current version. Always empty for an operator accountant |
+| `data.progress.approvals[].decidedAt` | string date-time |  |  |
+| `data.progress.approvals[].decision` | enum (APPROVED, REJECTED) |  | example `"APPROVED"` |
+| `data.progress.approvals[].stepNo` | integer int32 |  | Approval level, 1 or 2. example `1` |
+| `data.progress.calculatedAt` | string date-time |  | When the current version was calculated. Empty while DRAFT |
+| `data.progress.createdAt` | string date-time |  | When the run was created |
+| `data.progress.hasSubsidy` | boolean |  | True when the run carries a state subsidy, so the second approval level has two parties. example `false` |
+| `data.progress.runStatus` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | Current status of the run. example `"CALCULATED"` |
+| `data.progress.runVersion` | integer int32 |  | Current version of the run. example `2` |
+| `data.progress.statements` | ProgressStatement[] |  | Statements of the current version. An operator accountant gets only the own organization's |
+| `data.progress.statements[].confirmedAt` | string date-time |  | When the operator confirmed or disputed |
+| `data.progress.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.progress.statements[].organizationName` | string |  |  |
+| `data.progress.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | example `"DRAFT"` |
 | `data.routeItems` | StatementRouteItemResponse[] |  | Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19) |
 | `data.routeItems[].amountVnd` | integer int64 |  | Allocated amount for this route, in VND, an integer. example `209924` |
 | `data.routeItems[].boardingsCount` | integer int32 |  | Total boardings count (a_i). example `20` |
@@ -473,6 +546,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statement.organizationId` | integer int32 |  |  |
 | `data.statement.organizationName` | string |  |  |
 | `data.statement.runVersion` | integer int32 |  | example `1` |
+| `data.statement.settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statement.status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -526,6 +600,42 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].statementEvidenceId` | integer int64 |  | Evidence ID. example `1` |
 | `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
 | `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
+| `data.lines` | SettlementLineResponse[] |  | Detailed settlement lines for this operator statement |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
+| `data.progress` | StatementProgressResponse |  |  |
+| `data.progress.approvals` | ProgressApproval[] |  | Approval decisions of the current version. Always empty for an operator accountant |
+| `data.progress.approvals[].decidedAt` | string date-time |  |  |
+| `data.progress.approvals[].decision` | enum (APPROVED, REJECTED) |  | example `"APPROVED"` |
+| `data.progress.approvals[].stepNo` | integer int32 |  | Approval level, 1 or 2. example `1` |
+| `data.progress.calculatedAt` | string date-time |  | When the current version was calculated. Empty while DRAFT |
+| `data.progress.createdAt` | string date-time |  | When the run was created |
+| `data.progress.hasSubsidy` | boolean |  | True when the run carries a state subsidy, so the second approval level has two parties. example `false` |
+| `data.progress.runStatus` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | Current status of the run. example `"CALCULATED"` |
+| `data.progress.runVersion` | integer int32 |  | Current version of the run. example `2` |
+| `data.progress.statements` | ProgressStatement[] |  | Statements of the current version. An operator accountant gets only the own organization's |
+| `data.progress.statements[].confirmedAt` | string date-time |  | When the operator confirmed or disputed |
+| `data.progress.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.progress.statements[].organizationName` | string |  |  |
+| `data.progress.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | example `"DRAFT"` |
 | `data.routeItems` | StatementRouteItemResponse[] |  | Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19) |
 | `data.routeItems[].amountVnd` | integer int64 |  | Allocated amount for this route, in VND, an integer. example `209924` |
 | `data.routeItems[].boardingsCount` | integer int32 |  | Total boardings count (a_i). example `20` |
@@ -551,6 +661,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statement.organizationId` | integer int32 |  |  |
 | `data.statement.organizationName` | string |  |  |
 | `data.statement.runVersion` | integer int32 |  | example `1` |
+| `data.statement.settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statement.statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statement.status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statement.subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -651,6 +762,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
 | `evidenceId (path)` | integer int64 | yes | Evidence ID |
+| `inline (query)` | boolean |  | Display inline in browser preview if true, attachment if false |
 
 **Responses**
 
@@ -673,6 +785,7 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 | GET | `/api/v1/settlement-runs` | List settlement runs |
 | POST | `/api/v1/settlement-runs` | Open a monthly settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}` | Read a settlement run |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/allocation-jobs` | Run the DTi allocation job for a settlement period |
 | GET | `/api/v1/settlement-runs/{settlementRunId}/approvals` | List approval history of a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/approve` | Approve a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/calculations` | Calculate a settlement run |
@@ -768,16 +881,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -813,6 +936,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -846,16 +970,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -891,6 +1025,96 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/allocation-jobs`
+
+**Run the DTi allocation job for a settlement period**
+
+Needs the SETTLEMENT:RUN permission. Calls module Thu's allocateDueWindows for every monthly window whose WindowEnd is on or before this run's PeriodEnd and has no allocation yet, writing tblPassAllocation and tblPassAllocationLine. The run stays DRAFT. Call POST .../calculations afterwards to take those windows into the run. Source: docs/database/08-revenue-clearing.md §6 step 3; UNI-32 Q3(1).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run whose PeriodEnd is the job's asOf date |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The run, still DRAFT; due windows of the period are now allocated. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -984,16 +1208,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -1029,6 +1263,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -1065,16 +1300,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -1110,6 +1355,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -1256,6 +1502,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `settlementRunId (path)` | string uuid | yes | Run ID |
 | `evidenceId (path)` | integer int64 | yes | Evidence ID |
+| `inline (query)` | boolean |  | Display inline in browser preview if true, attachment if false |
 
 **Responses**
 
@@ -1298,16 +1545,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -1343,6 +1600,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -1386,16 +1644,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -1431,6 +1699,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -1478,6 +1747,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].organizationId` | integer int32 |  |  |
 | `data[].organizationName` | string |  |  |
 | `data[].runVersion` | integer int32 |  | example `1` |
+| `data[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
@@ -1513,16 +1783,26 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
 | `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
 | `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
@@ -1558,6 +1838,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].organizationId` | integer int32 |  |  |
 | `data.statements[].organizationName` | string |  |  |
 | `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |

@@ -31,7 +31,7 @@ Bản Quy định kèm theo có 4 chương, 20 điều.
 | 12.4 | Kiểm soát truy cập: các lớp người dùng có quyền khác nhau trên tài nguyên. Phân quyền theo TCVN ISO/IEC 27002:2020 | RBAC (srs-01 UP-IAM-04, 05) |
 | 12.8.a | Có phương án quản lý tài khoản đặc quyền | `SYS_ADMIN` toàn hệ thống và `ORG_ADMIN` theo tổ chức, không kiêm vai trò duyệt tiền (srs-01 UP-IAM-15, 19, 20) |
 | 12.8.c | Phân quyền truy cập, quản trị, sử dụng tài nguyên khác nhau theo người hoặc nhóm người dùng | RBAC |
-| 12.8.d | Xác thực đa nhân tố khi truy cập, quản trị máy chủ quan trọng | Nhân viên nhập mật khẩu và OTP qua email ở mỗi lần đăng nhập (srs-01 UP-IAM-21). Bắt OTP lại riêng cho từng thao tác nhạy cảm vẫn để trên giấy |
+| 12.8.d | Xác thực đa nhân tố khi truy cập, quản trị máy chủ quan trọng | Nhân viên nhập mật khẩu và OTP qua email ở mỗi lần đăng nhập (srs-01 UP-IAM-21). Bắt OTP lại riêng cho từng thao tác nhạy cảm vẫn để trên giấy. Chế độ demo `AUTH_STAFF_LOGIN_OTP_ENABLED=false` bỏ OTP đăng nhập và **lệch** điều này, chỉ dùng để trình diễn (UNI-76) |
 | 12.8.đ | **Vô hiệu hóa tài khoản nếu đăng nhập sai nhiều lần** vượt quy định. Văn bản không ghi số lần | srs-01 UP-IAM-12: 5 lần, 15 phút (Q20) |
 | 12.8.e | Giới hạn số kết nối đồng thời | Mỗi nhân viên một phiên còn hiệu lực (srs-01 UP-IAM-23, `tblUserSession`) |
 | 13.1.c | FMC quản lý thanh toán bù trừ: thu thập, tổng hợp, (bị cắt) thanh toán bù trừ giữa các đơn vị cung cấp dịch vụ và cơ quan quản lý Nhà nước | Module Chia |

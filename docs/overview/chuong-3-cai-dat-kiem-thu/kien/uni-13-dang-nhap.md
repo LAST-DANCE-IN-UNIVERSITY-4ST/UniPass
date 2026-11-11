@@ -22,6 +22,7 @@ PostgreSQL 16 chạy bằng `docker compose`. Flyway áp V01–V17. Ứng dụng
 ### 3.2.1. Khởi tạo
 `pom.xml` thêm `spring-session-jdbc` và `spring-boot-starter-mail`, bỏ `spring-boot-starter-oauth2-resource-server`, `nimbus-jose-jwt`, `jjwt-*`. Cấu hình đọc từ `.env`:
 - thời hạn phiên và OTP: `AUTH_*`;
+- bật hoặc tắt OTP khi nhân viên đăng nhập: `AUTH_STAFF_LOGIN_OTP_ENABLED` (UNI-76; `true` chuẩn, `false` chỉ để demo; không có giá trị mặc định);
 - mail: `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`;
 - CORS: `CORS_ALLOWED_ORIGINS`;
 - tài khoản seed: `SEED_STAFF_EMAIL_DOMAIN`, `SEED_STAFF_PASSWORD`.
@@ -100,6 +101,8 @@ Spec không nêu phần này.
 | `RoleGrantValidity` | U24–U26 | Đạt |
 
 **Bổ sung UNI-52 (mẫu email OTP, ngày 29/10/2026):** thêm 11 test JUnit không khởi động Spring. `OtpMailTemplateTest` (U1–U6) kiểm tra tiêu đề và câu riêng của từng mục đích, mã và số phút có mặt ở cả hai bản thư, số phút lấy theo cấu hình, giá trị được thoát ký tự HTML, mẫu không còn chỗ trống chưa thay và không có ảnh. `MailOtpSenderTest` (U7) kiểm tra thư gửi đi có đúng người nhận, người gửi và tiêu đề, và có cả phần `text/plain` lẫn `text/html`. Chạy lại 83 ca kịch bản đăng nhập, tất cả đạt. Cả bộ test của máy chủ đạt 382/382. Ba thư mẫu gửi vào Mailpit hiển thị đúng tiêu đề tiếng Việt, và công cụ kiểm tra HTML của Mailpit chấm 91,6%.
+
+**Bổ sung UNI-76 (tắt OTP đăng nhập nhân viên, ngày 11/11/2026):** thêm `StaffLoginOtpOffScenarioTest` (T1–T10, cờ `false`: có phiên ngay, sai mật khẩu và khóa vẫn tính, ép đổi mật khẩu, tài khoản vô hiệu bị từ chối, `verify-otp` trả `OTP_NOT_AVAILABLE`, `resend-otp` không gửi, đăng ký và quên mật khẩu vẫn cần OTP, `IsVerified` giữ nguyên, có ghi log) và T85 trong `IamSeedScenarioTest` (thiếu biến thì không khởi động). Chạy lại nhóm test đăng nhập cùng hai test mail: 97 ca, tất cả đạt.
 
 **Đối chiếu spec** (chép từ SPECS.md §6). Kết luận: `KHỚP SPEC`.
 

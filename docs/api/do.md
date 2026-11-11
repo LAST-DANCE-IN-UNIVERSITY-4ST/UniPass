@@ -6,9 +6,87 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
+## Dashboard
+
+Đo (Measure): staff tap-in / tap-out overview for /dashboard.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/dashboard/tap-stats` | Staff tap & ride stats |
+
+### GET `/api/v1/dashboard/tap-stats`
+
+**Staff tap & ride stats**
+
+Period KPIs, daily series, top routes, hourly taps, mode split. Pass from+to (ISO date) to filter charts; default last 14 days ending today. Optional mode=ALL|BUS|METRO (default ALL). Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffTapDashboardResponse |  |  |
+| `data.asOfDate` | string date |  | End of the selected range (same as toDate) |
+| `data.byMode` | ModePoint[] |  |  |
+| `data.byMode[].modeCode` | string |  |  |
+| `data.byMode[].modeName` | string |  |  |
+| `data.byMode[].rideCount` | integer int64 |  |  |
+| `data.daily` | DailyPoint[] |  |  |
+| `data.daily[].date` | string date |  |  |
+| `data.daily[].rides` | integer int64 |  |  |
+| `data.daily[].tapIn` | integer int64 |  |  |
+| `data.daily[].tapOut` | integer int64 |  |  |
+| `data.days` | integer int32 |  | Number of calendar days in the selected range |
+| `data.fromDate` | string date |  | Inclusive start of the selected range |
+| `data.highlights` | Highlights |  |  |
+| `data.highlights.busiestDay` | string date |  |  |
+| `data.highlights.busiestDayRides` | integer int64 |  |  |
+| `data.highlights.busiestRouteCode` | string |  |  |
+| `data.highlights.busiestRouteName` | string |  |  |
+| `data.highlights.busiestRouteRides` | integer int64 |  |  |
+| `data.highlights.peakHour` | integer int32 |  |  |
+| `data.highlights.peakHourTaps` | integer int64 |  |  |
+| `data.hourly` | HourPoint[] |  |  |
+| `data.hourly[].hour` | integer int32 |  |  |
+| `data.hourly[].tapCount` | integer int64 |  |  |
+| `data.modeFilterAllowed` | boolean |  | True for FMC / non-operator accounts: UI may offer ALL\|BUS\|METRO filter. False locks to operator mode |
+| `data.organizationCode` | string |  | Staff organization code when operator-scoped, else null |
+| `data.scopeCode` | string |  | ALL = bus + metro; BUS; METRO |
+| `data.scopeLabel` | string |  | Human label for the scope, e.g. Xe buýt (TRANSERCO) / Metro / Toàn mạng |
+| `data.toDate` | string date |  | Inclusive end of the selected range |
+| `data.today` | TodayKpi |  |  |
+| `data.today.ridesCompleted` | integer int64 |  |  |
+| `data.today.ridesOpen` | integer int64 |  |  |
+| `data.today.ridesTotal` | integer int64 |  |  |
+| `data.today.tapDenied` | integer int64 |  |  |
+| `data.today.tapIn` | integer int64 |  |  |
+| `data.today.tapOut` | integer int64 |  |  |
+| `data.topRoutes` | RoutePoint[] |  |  |
+| `data.topRoutes[].rideCount` | integer int64 |  |  |
+| `data.topRoutes[].routeCode` | string |  |  |
+| `data.topRoutes[].routeId` | integer int32 |  |  |
+| `data.topRoutes[].routeName` | string |  |  |
+| `message` | string |  |  |
+
 ## Entitlement
 
-Đo (Measure): passenger entitlement applications and catalog (UNI-102).
+Đo (Measure): entitlement application and staff review
 
 | Method | Path | Summary |
 |---|---|---|
@@ -19,7 +97,9 @@ Every response uses the envelope `{ code, message, data }`. `code` equals the HT
 | GET | `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download entitlement evidence image |
 | POST | `/api/v1/entitlements/{passengerEntitlementId}/reject` | Reject a pending entitlement application |
 | GET | `/api/v1/passengers/me/entitlements` | List my entitlement applications |
-| POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with one proof image |
+| POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with proof image(s) |
+| POST | `/api/v1/passengers/me/entitlements/ocr` | OCR entitlement proof image(s) |
+| GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download my entitlement evidence image |
 
 ### GET `/api/v1/entitlement-types`
 
@@ -75,6 +155,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse[] |  |  |
 | `data[].approvalStatus` | string | yes | example `"PENDING"` |
+| `data[].documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -123,6 +204,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -172,6 +254,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -253,6 +336,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -295,6 +379,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse[] |  |  |
 | `data[].approvalStatus` | string | yes | example `"PENDING"` |
+| `data[].documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -317,9 +402,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ### POST `/api/v1/passengers/me/entitlements`
 
-**Submit an entitlement application with one proof image**
+**Submit an entitlement application with proof image(s)**
 
-Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One JPEG/PNG max 5 MB. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.
+Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One PENDING of any type blocks a new submit. Primary JPEG/PNG proof max 5 MB; optional photoExtra for FREE_POOR. DocumentType follows 03 §4.6 (STUDENT_CARD, POOR_HOUSEHOLD_CERT, …). Source: LOCAL-ENT-01.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -331,14 +416,16 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `fullName (query)` | string | yes | Full name |
 | `dateOfBirth (query)` | string date | yes | Date of birth (ISO) |
 | `phoneNumber (query)` | string | yes | Contact phone |
-| `issuerName (query)` | string |  | School or issuer name (required for PRIORITY_STUDENT) |
-| `issuerReference (query)` | string |  | Student id or reference |
+| `issuerName (query)` | string |  | School / UBND / company name |
+| `issuerReference (query)` | string |  | Student id, certificate number, or employee code |
+| `documentExpiry (query)` | string |  | Expiry printed on the proof (student card / worker confirm / …) |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `file` | string binary | yes | JPEG or PNG proof image |
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
 
@@ -356,6 +443,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -375,6 +463,87 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.validFrom` | string date | yes |  |
 | `data.validTo` | string date |  |  |
 | `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/entitlements/ocr`
+
+**OCR entitlement proof image(s)**
+
+Gemini multimodal parse into form fields for the given entitlementCode. Optional second image for FREE_POOR. Requires GEMINI_API_KEY. AI never writes money amounts.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `entitlementCode (query)` | string | yes | EntitlementCode from the catalog |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Structured OCR fields. |
+| 422 | OCR failed or bad image. |
+| 503 | OCR not configured or unavailable. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementOcrResponse |  | OCR fields parsed from entitlement proof images; shape depends on entitlementCode |
+| `data.certificateNumber` | string |  |  |
+| `data.companyOrZoneName` | string |  |  |
+| `data.confirmationValidTo` | string |  |  |
+| `data.courseOrExpiry` | string |  |  |
+| `data.dateOfBirth` | string |  |  |
+| `data.disabilityLevel` | string |  |  |
+| `data.documentType` | string |  |  |
+| `data.effectiveYear` | string |  |  |
+| `data.employeeCode` | string |  |  |
+| `data.entitlementCode` | string |  |  |
+| `data.facultyOrMajor` | string |  |  |
+| `data.fullName` | string |  |  |
+| `data.householdAddress` | string |  |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.issuingAuthority` | string |  |  |
+| `data.meritCategory` | string |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download`
+
+**Download my entitlement evidence image**
+
+Caller must own the application. Returns JPEG/PNG bytes.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Image bytes. |
+| 403 | Not the owner (UNAUTHORIZED). |
+| 404 | Missing application or evidence. |
+
+**Response data (200)**
+
+None.
 
 ## Fraud
 
@@ -431,7 +600,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ## Identity
 
-Đo (Measure): staff review of passenger identity photos (UNI-103 Q3 a).
+Đo (Measure): counter identity verification via ID photo
 
 | Method | Path | Summary |
 |---|---|---|
@@ -441,13 +610,14 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | GET | `/api/v1/identities/{passengerIdentityId}/photo/download` | Download identity photo |
 | POST | `/api/v1/identities/{passengerIdentityId}/reject` | Reject identity verification |
 | GET | `/api/v1/passengers/me/identity` | Get my identity verification status |
-| POST | `/api/v1/passengers/me/identity` | Submit CCCD photo for counter verification |
+| POST | `/api/v1/passengers/me/identity` | Submit CCCD front and back photos for counter verification |
+| POST | `/api/v1/passengers/me/identity/ocr` | OCR CCCD front and back photos |
 
 ### GET `/api/v1/identities`
 
 **List identity reviews**
 
-Needs ENTITLEMENT:REVIEW (reuse per UNI-103 Q3 a). Optional reviewStatus filter.
+Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -470,7 +640,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | IdentityReviewResponse[] |  |  |
 | `data[].createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data[].hasPhoto` | boolean |  | True when a photo key is stored |
+| `data[].hasPhotoBack` | boolean |  | True when the CCCD back photo key is stored |
+| `data[].hasPhotoFront` | boolean |  | True when the CCCD front photo key is stored |
 | `data[].idNumberLast4` | string |  | Last 4 digits of ID number |
 | `data[].identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
 | `data[].passengerFullName` | string |  | Passenger full name |
@@ -511,7 +682,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
 | `data.createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data.hasPhoto` | boolean |  | True when a photo key is stored |
+| `data.hasPhotoBack` | boolean |  | True when the CCCD back photo key is stored |
+| `data.hasPhotoFront` | boolean |  | True when the CCCD front photo key is stored |
 | `data.idNumberLast4` | string |  | Last 4 digits of ID number |
 | `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
 | `data.passengerFullName` | string |  | Passenger full name |
@@ -552,7 +724,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
 | `data.createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data.hasPhoto` | boolean |  | True when a photo key is stored |
+| `data.hasPhotoBack` | boolean |  | True when the CCCD back photo key is stored |
+| `data.hasPhotoFront` | boolean |  | True when the CCCD front photo key is stored |
 | `data.idNumberLast4` | string |  | Last 4 digits of ID number |
 | `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
 | `data.passengerFullName` | string |  | Passenger full name |
@@ -569,7 +742,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Download identity photo**
 
-Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService. Source: UNI-103 Q2 b.
+Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService (EvidenceStorage/Supabase). Source: UNI-103 Q2 a.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -578,6 +751,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `passengerIdentityId (path)` | integer int64 | yes |  |
+| `side (query)` | string |  | front or back |
 
 **Responses**
 
@@ -625,7 +799,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
 | `data.createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data.hasPhoto` | boolean |  | True when a photo key is stored |
+| `data.hasPhotoBack` | boolean |  | True when the CCCD back photo key is stored |
+| `data.hasPhotoFront` | boolean |  | True when the CCCD front photo key is stored |
 | `data.idNumberLast4` | string |  | Last 4 digits of ID number |
 | `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
 | `data.passengerFullName` | string |  | Passenger full name |
@@ -670,9 +845,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ### POST `/api/v1/passengers/me/identity`
 
-**Submit CCCD photo for counter verification**
+**Submit CCCD front and back photos for counter verification**
 
-IdentityType fixed to CCCD. One JPEG/PNG max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
+IdentityType fixed to CCCD. Two JPEG/PNG images (front + back), each max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -686,7 +861,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photo` | string binary | yes | ID document photo (JPEG/PNG, max 5 MB) |
+| `photoBack` | string binary | yes | CCCD back (JPEG/PNG, max 5 MB) |
+| `photoFront` | string binary | yes | CCCD front (JPEG/PNG, max 5 MB) |
 
 **Responses**
 
@@ -709,6 +885,49 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Counter-review status of the latest row |
 | `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Current VerificationLevel on tblPassenger |
 | `data.verifiedEnoughForEntitlement` | boolean |  | True when level is EKYC_ID or COUNTER_VERIFIED |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/identity/ocr`
+
+**OCR CCCD front and back photos**
+
+Calls Gemini multimodal OCR and returns structured fields for form auto-fill. Requires GEMINI_API_KEY. Does not persist identity.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `photoBack` | string binary | yes | CCCD back (JPEG/PNG, max 5 MB) |
+| `photoFront` | string binary | yes | CCCD front (JPEG/PNG, max 5 MB) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OCR fields. |
+| 422 | Invalid photo or OCR failed. |
+| 503 | OCR not configured or unavailable. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | CccdOcrResponse |  | Fields extracted from CCCD front/back photos via FPT.AI OCR |
+| `data.dateOfBirth` | string |  | Date of birth as returned by OCR (often dd/MM/yyyy) |
+| `data.documentTypeBack` | string |  | Document side/type labels from OCR (debug) |
+| `data.documentTypeFront` | string |  | Document side/type labels from OCR (debug) |
+| `data.expiryDate` | string |  | Expiry date (doe) |
+| `data.features` | string |  | Identifying features (đặc điểm nhận dạng, mặt sau) |
+| `data.fullName` | string |  | Full name |
+| `data.idNumber` | string |  | CCCD/CMND number |
+| `data.issueDate` | string |  | Issue date (mặt sau) |
+| `data.nationality` | string |  | Nationality |
+| `data.placeOfOrigin` | string |  | Place of origin (quê quán) |
+| `data.placeOfResidence` | string |  | Place of residence (thường trú) |
+| `data.sex` | string |  | Sex / gender |
 | `message` | string |  |  |
 
 ## Network
@@ -985,6 +1204,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.balanceVnd` | integer int64 |  |  |
 | `data.denyReason` | string |  |  |
 | `data.fareAmountVnd` | integer int64 |  |  |
+| `data.releasedAmountVnd` | integer int64 |  |  |
 | `data.resultCode` | enum (ALLOW, DENY_NO_MEDIA, DENY_BLACKLIST, DENY_INSUFFICIENT, DENY_WRONG_STATION, DENY_EXPIRED, DENY_ALREADY_USED) |  |  |
 | `data.rideId` | integer int64 |  |  |
 | `data.rideStatus` | enum (OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED, FARE_FAILED) |  |  |

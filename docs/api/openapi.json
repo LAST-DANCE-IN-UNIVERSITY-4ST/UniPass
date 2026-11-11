@@ -18,6 +18,10 @@
   ],
   "tags": [
     {
+      "description": "Đo (Measure): the logged-in passenger's own ride history.",
+      "name": "Ride"
+    },
+    {
       "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role.",
       "name": "SettlementTask"
     },
@@ -106,6 +110,10 @@
       "name": "TicketOrder"
     },
     {
+      "description": "Đo (Measure): staff tap-in / tap-out overview for /dashboard.",
+      "name": "Dashboard"
+    },
+    {
       "description": "Passenger profile (UNI-100 Q3 a).",
       "name": "Passenger"
     },
@@ -146,6 +154,10 @@
       "name": "Fraud"
     },
     {
+      "description": "Đo (Measure): the logged-in passenger's own ride history",
+      "name": "Ride"
+    },
+    {
       "description": "Đo (Measure): passenger counter identity verification via ID photo (UNI-103).",
       "name": "Identity"
     },
@@ -164,10 +176,6 @@
     {
       "description": "Đo (Measure): seeded routes, stops and AFC devices",
       "name": "Network"
-    },
-    {
-      "description": "Đo (Measure): the logged-in passenger's own ride history.",
-      "name": "Ride"
     }
   ],
   "paths": {
@@ -608,7 +616,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "description": "One endpoint for staff and passengers (srs-01 UP-IAM-26). Staff: the answer has otpRequired = true, a LOGIN code is emailed and no session starts yet (UP-IAM-21). Passenger: the session cookie is set and the user is returned (UP-IAM-24). A wrong password increases the failed-login counter and locks the account after the limit in .env (UP-IAM-12).",
+        "description": "One endpoint for staff and passengers (srs-01 UP-IAM-26). Staff: the answer has otpRequired = true, a LOGIN code is emailed and no session starts yet (UP-IAM-21). When AUTH_STAFF_LOGIN_OTP_ENABLED is false (demo mode, UNI-76), staff get the session cookie and the user at once, like a passenger. Passenger: the session cookie is set and the user is returned (UP-IAM-24). A wrong password increases the failed-login counter and locks the account after the limit in .env (UP-IAM-12).",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -671,7 +679,7 @@
     },
     "/api/v1/auth/login/resend-otp": {
       "post": {
-        "description": "Sends a new LOGIN code only when one is pending and the resend limits allow it. The answer is the same whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b).",
+        "description": "Sends a new LOGIN code only when one is pending and the resend limits allow it. The answer is the same whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b). When AUTH_STAFF_LOGIN_OTP_ENABLED is false nothing is sent (UNI-76).",
         "operationId": "resendLoginOtp",
         "requestBody": {
           "content": {
@@ -724,7 +732,7 @@
     },
     "/api/v1/auth/login/verify-otp": {
       "post": {
-        "description": "Staff login step 2: a right LOGIN code before expiry starts the staff session and returns the user (srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12).",
+        "description": "Staff login step 2: a right LOGIN code before expiry starts the staff session and returns the user (srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12). When AUTH_STAFF_LOGIN_OTP_ENABLED is false there is no code, so the answer is OTP_NOT_AVAILABLE (UNI-76).",
         "operationId": "verifyLoginOtp",
         "requestBody": {
           "content": {
@@ -1068,6 +1076,96 @@
         "summary": "Reset the password with the code",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v1/dashboard/tap-stats": {
+      "get": {
+        "description": "Period KPIs, daily series, top routes, hourly taps, mode split. Pass from+to (ISO date) to filter charts; default last 14 days ending today. Optional mode=ALL|BUS|METRO (default ALL). Requires RIDE:READ or GATE:TAP.",
+        "operationId": "tapStats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffTapDashboardResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff tap & ride stats",
+        "tags": [
+          "Dashboard"
         ]
       }
     },
@@ -2061,7 +2159,7 @@
     },
     "/api/v1/identities": {
       "get": {
-        "description": "Needs ENTITLEMENT:REVIEW (reuse per UNI-103 Q3 a). Optional reviewStatus filter.",
+        "description": "Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.",
         "operationId": "list",
         "parameters": [
           {
@@ -2300,7 +2398,7 @@
     },
     "/api/v1/identities/{passengerIdentityId}/photo/download": {
       "get": {
-        "description": "Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService. Source: UNI-103 Q2 b.",
+        "description": "Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService (EvidenceStorage/Supabase). Source: UNI-103 Q2 a.",
         "operationId": "download",
         "parameters": [
           {
@@ -2310,6 +2408,16 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "description": "front or back",
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "front"
             }
           }
         ],
@@ -3008,6 +3116,16 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "description": "Display inline in browser preview if true, attachment if false.",
+            "in": "query",
+            "name": "inline",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -3084,7 +3202,7 @@
     "/api/v1/passenger-tickets/mine": {
       "get": {
         "description": "Returns the logged-in passenger's own tickets, newest purchasedAt first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /ticket-recommendations/mine and GET /transit-accounts/mine — no extra permission gate. Source: docs/database/06-ticket-sales.md §4.4; UNI-72 Q1.",
-        "operationId": "mine_2",
+        "operationId": "mine_3",
         "parameters": [
           {
             "in": "query",
@@ -3329,7 +3447,7 @@
         ]
       },
       "post": {
-        "description": "Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One JPEG/PNG max 5 MB. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.",
+        "description": "Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One PENDING of any type blocks a new submit. Primary JPEG/PNG proof max 5 MB; optional photoExtra for FREE_POOR. DocumentType follows 03 §4.6 (STUDENT_CARD, POOR_HOUSEHOLD_CERT, …). Source: LOCAL-ENT-01.",
         "operationId": "submit_2",
         "parameters": [
           {
@@ -3370,7 +3488,7 @@
             }
           },
           {
-            "description": "School or issuer name (required for PRIORITY_STUDENT).",
+            "description": "School / UBND / company name.",
             "in": "query",
             "name": "issuerName",
             "required": false,
@@ -3379,9 +3497,18 @@
             }
           },
           {
-            "description": "Student id or reference.",
+            "description": "Student id, certificate number, or employee code.",
             "in": "query",
             "name": "issuerReference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Expiry printed on the proof (student card / worker confirm / …).",
+            "in": "query",
+            "name": "documentExpiry",
             "required": false,
             "schema": {
               "type": "string"
@@ -3394,14 +3521,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "file": {
+                  "photoEvidence": {
                     "type": "string",
                     "format": "binary",
-                    "description": "JPEG or PNG proof image."
+                    "description": "Primary proof JPEG/PNG."
+                  },
+                  "photoExtra": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Optional second page (FREE_POOR)."
                   }
                 },
                 "required": [
-                  "file"
+                  "photoEvidence"
                 ]
               }
             }
@@ -3489,7 +3621,219 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Submit an entitlement application with one proof image",
+        "summary": "Submit an entitlement application with proof image(s)",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/entitlements/ocr": {
+      "post": {
+        "description": "Gemini multimodal parse into form fields for the given entitlementCode. Optional second image for FREE_POOR. Requires GEMINI_API_KEY. AI never writes money amounts.",
+        "operationId": "ocr_1",
+        "parameters": [
+          {
+            "description": "EntitlementCode from the catalog.",
+            "in": "query",
+            "name": "entitlementCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photoEvidence": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Primary proof JPEG/PNG."
+                  },
+                  "photoExtra": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Optional second page (FREE_POOR)."
+                  }
+                },
+                "required": [
+                  "photoEvidence"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementOcrResponse"
+                }
+              }
+            },
+            "description": "Structured OCR fields."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementOcrResponse"
+                }
+              }
+            },
+            "description": "OCR failed or bad image."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementOcrResponse"
+                }
+              }
+            },
+            "description": "OCR not configured or unavailable."
+          }
+        },
+        "summary": "OCR entitlement proof image(s)",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download": {
+      "get": {
+        "description": "Caller must own the application. Returns JPEG/PNG bytes.",
+        "operationId": "downloadMine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Image bytes."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Not the owner (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Missing application or evidence."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download my entitlement evidence image",
         "tags": [
           "Entitlement"
         ]
@@ -3557,7 +3901,7 @@
         ]
       },
       "post": {
-        "description": "IdentityType fixed to CCCD. One JPEG/PNG max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.",
+        "description": "IdentityType fixed to CCCD. Two JPEG/PNG images (front + back), each max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103.",
         "operationId": "submit_1",
         "parameters": [
           {
@@ -3576,14 +3920,20 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "photo": {
+                  "photoBack": {
                     "type": "string",
                     "format": "binary",
-                    "description": "ID document photo (JPEG/PNG, max 5 MB)."
+                    "description": "CCCD back (JPEG/PNG, max 5 MB)."
+                  },
+                  "photoFront": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CCCD front (JPEG/PNG, max 5 MB)."
                   }
                 },
                 "required": [
-                  "photo"
+                  "photoBack",
+                  "photoFront"
                 ]
               }
             }
@@ -3661,7 +4011,114 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Submit CCCD photo for counter verification",
+        "summary": "Submit CCCD front and back photos for counter verification",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/identity/ocr": {
+      "post": {
+        "description": "Calls Gemini multimodal OCR and returns structured fields for form auto-fill. Requires GEMINI_API_KEY. Does not persist identity.",
+        "operationId": "ocr",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photoBack": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CCCD back (JPEG/PNG, max 5 MB)."
+                  },
+                  "photoFront": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CCCD front (JPEG/PNG, max 5 MB)."
+                  }
+                },
+                "required": [
+                  "photoBack",
+                  "photoFront"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCccdOcrResponse"
+                }
+              }
+            },
+            "description": "OCR fields."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCccdOcrResponse"
+                }
+              }
+            },
+            "description": "Invalid photo or OCR failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCccdOcrResponse"
+                }
+              }
+            },
+            "description": "OCR not configured or unavailable."
+          }
+        },
+        "summary": "OCR CCCD front and back photos",
         "tags": [
           "Identity"
         ]
@@ -4239,6 +4696,90 @@
           }
         },
         "summary": "Read a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/allocation-jobs": {
+      "post": {
+        "description": "Needs the SETTLEMENT:RUN permission. Calls module Thu's allocateDueWindows for every monthly window whose WindowEnd is on or before this run's PeriodEnd and has no allocation yet, writing tblPassAllocation and tblPassAllocationLine. The run stays DRAFT. Call POST .../calculations afterwards to take those windows into the run. Source: docs/database/08-revenue-clearing.md §6 step 3; UNI-32 Q3(1).",
+        "operationId": "runAllocationJob",
+        "parameters": [
+          {
+            "description": "Run whose PeriodEnd is the job's asOf date.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run, still DRAFT; due windows of the period are now allocated."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Run the DTi allocation job for a settlement period",
         "tags": [
           "SettlementRun"
         ]
@@ -4899,6 +5440,16 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "description": "Display inline in browser preview if true, attachment if false.",
+            "in": "query",
+            "name": "inline",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -5774,7 +6325,7 @@
     "/api/v1/ticket-recommendations/mine": {
       "get": {
         "description": "Returns the newest ACTIVE, not-yet-expired recommendation of the logged-in passenger's account, or null when there is none. Read only; never writes a balance, ledger, price or recommendation row. Source: docs/database/10-ai.md §4.2, UNI-37 SPECS.md, UNI-38 Q2.",
-        "operationId": "mine_1",
+        "operationId": "mine",
         "responses": {
           "200": {
             "content": {
@@ -5821,12 +6372,62 @@
         "tags": [
           "TicketRecommendation"
         ]
+      },
+      "post": {
+        "description": "Runs the 30-day comparison for the logged-in passenger. Stores a recommendation only when a time-pass is strictly cheaper than paying per ride. Otherwise returns the comparison and writes no row. Never writes a balance, ledger, price or settlement amount. Source: srs-10a UP-AI-02, UNI-37.",
+        "operationId": "refreshMine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMyTicketSuggestionResponse"
+                }
+              }
+            },
+            "description": "suggested=true when a cheaper pass was stored; otherwise the comparison with estimatedSavingVnd 0."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Calculate my ticket suggestion",
+        "tags": [
+          "TicketRecommendation"
+        ]
       }
     },
     "/api/v1/transit-accounts/mine": {
       "get": {
         "description": "Returns the logged-in passenger's own open transit account, opening a new STORED_VALUE, ACTIVE one on first use if the passenger has none yet (UNI-38 Q1, Q6). Source: docs/database/05-account-wallet.md §4.1.",
-        "operationId": "mine",
+        "operationId": "mine_1",
         "responses": {
           "200": {
             "content": {
@@ -5961,7 +6562,7 @@
     },
     "/api/v1/wallets/{transitAccountId}/ledger": {
       "get": {
-        "description": "Returns the owner's own ledger lines, newest PostedAt first, paged, optionally bounded by from/to on PostedAt. Only the owner of the account may read it. No internal source id (ride, order or payment) is exposed, only the entry type, direction, amount and balance after. Source: docs/database/05-account-wallet.md §4.5; UNI-72 Q7.",
+        "description": "Returns the owner's own statement, newest first, paged, optionally bounded by from/to on PostedAt and by one entry type. With no entry type, a fare hold and its release on the same ride are one card: held, released, and held minus released. A chosen entry type returns those lines on their own. Each ride line names the route and the stops. No internal source id is exposed. Source: docs/database/05-account-wallet.md §4.5 and §6; UNI-72 Q7.",
         "operationId": "getLedger",
         "parameters": [
           {
@@ -5992,6 +6593,26 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          },
+          {
+            "description": "Only this entry type. Omit it to fold each hold and its release into one card.",
+            "in": "query",
+            "name": "entryType",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TOPUP",
+                "TICKET_PURCHASE",
+                "FARE_HOLD",
+                "FARE_RELEASE",
+                "FARE_CHARGE",
+                "SUPPLEMENT_CHARGE",
+                "REFUND",
+                "ADJUSTMENT",
+                "REVERSAL"
+              ]
             }
           },
           {
@@ -6261,7 +6882,7 @@
     },
     "/api/v1/wallets/{transitAccountId}/top-up": {
       "post": {
-        "description": "Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.",
+        "description": "Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). After the money is stored, the first call mails a receipt to the caller's login email. A mail failure does not undo the top-up, and a repeat of the same key does not send a second mail. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.",
         "operationId": "topUp",
         "parameters": [
           {
@@ -6438,6 +7059,21 @@
           }
         }
       },
+      "ApiResponseCccdOcrResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CccdOcrResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseCsrfTokenResponse": {
         "type": "object",
         "properties": {
@@ -6477,6 +7113,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/EntitlementApplicationResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseEntitlementOcrResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EntitlementOcrResponse"
           },
           "message": {
             "type": "string"
@@ -6723,6 +7374,21 @@
           }
         }
       },
+      "ApiResponseMyTicketSuggestionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MyTicketSuggestionResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePageResponseFraudAlertResponse": {
         "type": "object",
         "properties": {
@@ -6918,6 +7584,21 @@
           }
         }
       },
+      "ApiResponseStaffTapDashboardResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StaffTapDashboardResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseStatementDetailResponse": {
         "type": "object",
         "properties": {
@@ -7083,6 +7764,60 @@
           "reason"
         ]
       },
+      "CccdOcrResponse": {
+        "type": "object",
+        "description": "Fields extracted from CCCD front/back photos via FPT.AI OCR.",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "description": "Date of birth as returned by OCR (often dd/MM/yyyy)."
+          },
+          "documentTypeBack": {
+            "type": "string",
+            "description": "Document side/type labels from OCR (debug)."
+          },
+          "documentTypeFront": {
+            "type": "string",
+            "description": "Document side/type labels from OCR (debug)."
+          },
+          "expiryDate": {
+            "type": "string",
+            "description": "Expiry date (doe)."
+          },
+          "features": {
+            "type": "string",
+            "description": "Identifying features (đặc điểm nhận dạng, mặt sau)."
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name."
+          },
+          "idNumber": {
+            "type": "string",
+            "description": "CCCD/CMND number."
+          },
+          "issueDate": {
+            "type": "string",
+            "description": "Issue date (mặt sau)."
+          },
+          "nationality": {
+            "type": "string",
+            "description": "Nationality."
+          },
+          "placeOfOrigin": {
+            "type": "string",
+            "description": "Place of origin (quê quán)."
+          },
+          "placeOfResidence": {
+            "type": "string",
+            "description": "Place of residence (thường trú)."
+          },
+          "sex": {
+            "type": "string",
+            "description": "Sex / gender."
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "properties": {
@@ -7185,10 +7920,18 @@
             "type": "boolean",
             "description": "True when the account must change its password before any other call (srs-01 UP-IAM-23)."
           },
+          "organizationCode": {
+            "type": "string",
+            "description": "Organization code of a staff member (e.g. TRANSERCO, METRO). Empty for a passenger."
+          },
           "organizationId": {
             "type": "integer",
             "format": "int32",
             "description": "Organization of a staff member. Empty for a passenger."
+          },
+          "organizationType": {
+            "type": "string",
+            "description": "Organization type of a staff member (e.g. BUS_OPERATOR, METRO_OPERATOR). Empty for a passenger."
           },
           "permissions": {
             "type": "array",
@@ -7223,6 +7966,27 @@
               "STAFF",
               "SERVICE"
             ]
+          }
+        }
+      },
+      "DailyPoint": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "rides": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapIn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapOut": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7263,6 +8027,10 @@
           "approvalStatus": {
             "type": "string",
             "example": "PENDING"
+          },
+          "documentExpiry": {
+            "type": "string",
+            "description": "Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo."
           },
           "entitlementClass": {
             "type": "string",
@@ -7358,6 +8126,63 @@
           "sha256",
           "uploadedAt"
         ]
+      },
+      "EntitlementOcrResponse": {
+        "type": "object",
+        "description": "OCR fields parsed from entitlement proof images; shape depends on entitlementCode.",
+        "properties": {
+          "certificateNumber": {
+            "type": "string"
+          },
+          "companyOrZoneName": {
+            "type": "string"
+          },
+          "confirmationValidTo": {
+            "type": "string"
+          },
+          "courseOrExpiry": {
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": "string"
+          },
+          "disabilityLevel": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "effectiveYear": {
+            "type": "string"
+          },
+          "employeeCode": {
+            "type": "string"
+          },
+          "entitlementCode": {
+            "type": "string"
+          },
+          "facultyOrMajor": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "householdAddress": {
+            "type": "string"
+          },
+          "issuerName": {
+            "type": "string"
+          },
+          "issuerReference": {
+            "type": "string"
+          },
+          "issuingAuthority": {
+            "type": "string"
+          },
+          "meritCategory": {
+            "type": "string"
+          }
+        }
       },
       "EntitlementTypeResponse": {
         "type": "object",
@@ -7631,6 +8456,50 @@
           }
         }
       },
+      "Highlights": {
+        "type": "object",
+        "properties": {
+          "busiestDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "busiestDayRides": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "busiestRouteCode": {
+            "type": "string"
+          },
+          "busiestRouteName": {
+            "type": "string"
+          },
+          "busiestRouteRides": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "peakHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "peakHourTaps": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "HourPoint": {
+        "type": "object",
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tapCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "IdentityReviewResponse": {
         "type": "object",
         "description": "Identity row for staff review (UNI-103).",
@@ -7640,9 +8509,13 @@
             "format": "date-time",
             "description": "CreatedAt of the identity row."
           },
-          "hasPhoto": {
+          "hasPhotoBack": {
             "type": "boolean",
-            "description": "True when a photo key is stored."
+            "description": "True when the CCCD back photo key is stored."
+          },
+          "hasPhotoFront": {
+            "type": "boolean",
+            "description": "True when the CCCD front photo key is stored."
           },
           "idNumberLast4": {
             "type": "string",
@@ -7715,6 +8588,13 @@
       "LedgerEntryResponse": {
         "type": "object",
         "properties": {
+          "alightingStopName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stop where the passenger alighted. Empty while the ride is still open."
+          },
           "amountVnd": {
             "type": "integer",
             "format": "int64",
@@ -7727,9 +8607,24 @@
             "description": "Wallet balance right after this line.",
             "example": 550000
           },
+          "boardingStopName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stop where the passenger boarded."
+          },
           "businessDate": {
             "type": "string",
             "format": "date"
+          },
+          "cardKind": {
+            "type": "string",
+            "description": "LINE is one ledger row. TRIP folds the hold and the release of one ride into one card.",
+            "enum": [
+              "LINE",
+              "TRIP"
+            ]
           },
           "direction": {
             "type": "string",
@@ -7754,15 +8649,65 @@
               "REVERSAL"
             ]
           },
+          "heldVnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Hold amount of the ride, in VND. Set on a trip card.",
+            "example": 12000
+          },
           "ledgerEntryId": {
             "type": "integer",
             "format": "int64",
             "description": "Immutable ledger line id.",
             "example": 10245
           },
+          "paidVnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Held minus released, in VND. The part of the hold the ride kept. Set on a trip card.",
+            "example": 7500
+          },
           "postedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "releasedVnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Release amount of the ride, in VND. Set on a trip card.",
+            "example": 4500
+          },
+          "routeName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Route name of the ride this line belongs to.",
+            "example": "Tuyến 2A"
+          },
+          "summaryCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which sentence to show. Empty for a top-up, a refund, an adjustment or a reversal.",
+            "enum": [
+              "HOLD_OPEN",
+              "HOLD_KEPT",
+              "RELEASE",
+              "CHARGE",
+              "TICKET",
+              "TRIP"
+            ]
           }
         }
       },
@@ -7854,6 +8799,77 @@
           }
         }
       },
+      "ModePoint": {
+        "type": "object",
+        "properties": {
+          "modeCode": {
+            "type": "string"
+          },
+          "modeName": {
+            "type": "string"
+          },
+          "rideCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MyTicketSuggestionResponse": {
+        "type": "object",
+        "properties": {
+          "baselineCostVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Single-ride cost of completed rides in the window, VND.",
+            "example": 14100
+          },
+          "cheapestScaledVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cheapest product price scaled to 30 days, VND.",
+            "example": 500000
+          },
+          "estimatedSavingVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "baselineCostVnd minus cheapestScaledVnd, floored at 0.",
+            "example": 0
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a stored suggestion was generated. Absent when nothing was stored."
+          },
+          "recommendedProductCode": {
+            "type": "string",
+            "description": "Cheapest product over the 30-day window.",
+            "example": "MULTI_MONTH"
+          },
+          "recommendedRiderClass": {
+            "type": "string",
+            "description": "Price class quoted for that product.",
+            "enum": [
+              "STANDARD",
+              "PRIORITY"
+            ],
+            "example": "STANDARD"
+          },
+          "ridesCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Completed rides in the window. Zero when an already stored suggestion is returned."
+          },
+          "suggested": {
+            "type": "boolean",
+            "description": "True when a time-pass is strictly cheaper than paying per ride and a recommendation row was stored."
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last moment a stored suggestion is shown. Absent when nothing was stored."
+          }
+        }
+      },
       "OperatorStatementResponse": {
         "type": "object",
         "properties": {
@@ -7925,6 +8941,11 @@
             "type": "integer",
             "format": "int32",
             "example": 1
+          },
+          "settlementRunId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The settlement run this statement belongs to (for the run's progress and version comparison)."
           },
           "statementNo": {
             "type": "string",
@@ -8433,6 +9454,61 @@
           }
         }
       },
+      "ProgressApproval": {
+        "type": "object",
+        "properties": {
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "example": "APPROVED"
+          },
+          "stepNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Approval level, 1 or 2.",
+            "example": 1
+          }
+        }
+      },
+      "ProgressStatement": {
+        "type": "object",
+        "properties": {
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the operator confirmed or disputed."
+          },
+          "organizationCode": {
+            "type": "string",
+            "example": "TRANSERCO"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "CONFIRMED",
+              "AUTO_CONFIRMED",
+              "DISPUTED",
+              "SUPERSEDED",
+              "FINAL",
+              "PAYOUT_SCHEDULED",
+              "PAID",
+              "PARTIALLY_PAID"
+            ],
+            "example": "DRAFT"
+          }
+        }
+      },
       "QrCodeResponse": {
         "type": "object",
         "properties": {
@@ -8594,6 +9670,25 @@
           "status": {
             "type": "string",
             "description": "OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED or FARE_FAILED."
+          }
+        }
+      },
+      "RoutePoint": {
+        "type": "object",
+        "properties": {
+          "rideCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "routeName": {
+            "type": "string"
           }
         }
       },
@@ -8835,6 +9930,12 @@
       "SettlementLineResponse": {
         "type": "object",
         "properties": {
+          "aiBoardings": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of boardings / tap-ins on this route (ai).",
+            "example": 16
+          },
           "amountVnd": {
             "type": "integer",
             "format": "int64",
@@ -8862,9 +9963,24 @@
             "type": "string",
             "format": "uuid"
           },
+          "organizationCode": {
+            "type": "string",
+            "description": "Operator organization code.",
+            "example": "TRANSERCO"
+          },
           "organizationId": {
             "type": "integer",
             "format": "int32"
+          },
+          "organizationName": {
+            "type": "string",
+            "description": "Operator organization display name.",
+            "example": "Tổng Công ty Vận tải Hà Nội (Transerco)"
+          },
+          "passengerName": {
+            "type": "string",
+            "description": "Ticket owner full name.",
+            "example": "Nguyễn Văn An"
           },
           "revenueClass": {
             "type": "string",
@@ -8880,9 +9996,19 @@
             ],
             "example": "PASS_PRORATA"
           },
+          "routeCode": {
+            "type": "string",
+            "description": "Route code.",
+            "example": "02"
+          },
           "routeId": {
             "type": "integer",
             "format": "int32"
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Route display name.",
+            "example": "Tuyến 02: Bác Cổ - BX Yên Nghĩa"
           },
           "settlementLineId": {
             "type": "integer",
@@ -8898,6 +10024,27 @@
             "format": "date",
             "description": "Business date of a SINGLE_RIDE line.",
             "example": "2026-10-05"
+          },
+          "ticketName": {
+            "type": "string",
+            "description": "Product / ticket name.",
+            "example": "Vé tháng liên thông đa phương thức"
+          },
+          "ticketNo": {
+            "type": "string",
+            "description": "Ticket number / code from ticket sales or pass allocation.",
+            "example": "TK-202610-001"
+          },
+          "totalDistanceM": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total distance in metres on this route (bi), an integer.",
+            "example": 22000
+          },
+          "unitPriceModeText": {
+            "type": "string",
+            "description": "Unit price according to transit mode.",
+            "example": "Bus: 3.000đ + 450đ/km"
           }
         }
       },
@@ -9156,6 +10303,77 @@
           }
         }
       },
+      "StaffTapDashboardResponse": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "format": "date",
+            "description": "End of the selected range (same as toDate)."
+          },
+          "byMode": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModePoint"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyPoint"
+            }
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of calendar days in the selected range."
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive start of the selected range."
+          },
+          "highlights": {
+            "$ref": "#/components/schemas/Highlights"
+          },
+          "hourly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HourPoint"
+            }
+          },
+          "modeFilterAllowed": {
+            "type": "boolean",
+            "description": "True for FMC / non-operator accounts: UI may offer ALL|BUS|METRO filter. False locks to operator mode."
+          },
+          "organizationCode": {
+            "type": "string",
+            "description": "Staff organization code when operator-scoped, else null."
+          },
+          "scopeCode": {
+            "type": "string",
+            "description": "ALL = bus + metro; BUS; METRO."
+          },
+          "scopeLabel": {
+            "type": "string",
+            "description": "Human label for the scope, e.g. Xe buýt (TRANSERCO) / Metro / Toàn mạng."
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive end of the selected range."
+          },
+          "today": {
+            "$ref": "#/components/schemas/TodayKpi"
+          },
+          "topRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutePoint"
+            }
+          }
+        }
+      },
       "StatementDetailResponse": {
         "type": "object",
         "properties": {
@@ -9165,6 +10383,17 @@
             "items": {
               "$ref": "#/components/schemas/StatementEvidenceResponse"
             }
+          },
+          "lines": {
+            "type": "array",
+            "description": "Detailed settlement lines for this operator statement.",
+            "items": {
+              "$ref": "#/components/schemas/SettlementLineResponse"
+            }
+          },
+          "progress": {
+            "$ref": "#/components/schemas/StatementProgressResponse",
+            "description": "Current progress of the run this statement belongs to, the same for every version of the statement."
           },
           "routeItems": {
             "type": "array",
@@ -9239,6 +10468,62 @@
             "type": "string",
             "format": "uuid",
             "description": "User who uploaded the evidence."
+          }
+        }
+      },
+      "StatementProgressResponse": {
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "type": "array",
+            "description": "Approval decisions of the current version. Always empty for an operator accountant.",
+            "items": {
+              "$ref": "#/components/schemas/ProgressApproval"
+            }
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the current version was calculated. Empty while DRAFT."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the run was created."
+          },
+          "hasSubsidy": {
+            "type": "boolean",
+            "description": "True when the run carries a state subsidy, so the second approval level has two parties.",
+            "example": false
+          },
+          "runStatus": {
+            "type": "string",
+            "description": "Current status of the run.",
+            "enum": [
+              "DRAFT",
+              "CALCULATED",
+              "PENDING_APPROVAL",
+              "LEVEL_1_APPROVED",
+              "APPROVED",
+              "REJECTED",
+              "PAYOUT_IN_PROGRESS",
+              "CLOSED",
+              "VOID"
+            ],
+            "example": "CALCULATED"
+          },
+          "runVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Current version of the run.",
+            "example": 2
+          },
+          "statements": {
+            "type": "array",
+            "description": "Statements of the current version. An operator accountant gets only the own organization's.",
+            "items": {
+              "$ref": "#/components/schemas/ProgressStatement"
+            }
           }
         }
       },
@@ -9441,6 +10726,10 @@
             "type": "string"
           },
           "fareAmountVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "releasedAmountVnd": {
             "type": "integer",
             "format": "int64"
           },
@@ -9663,6 +10952,35 @@
           }
         }
       },
+      "TodayKpi": {
+        "type": "object",
+        "properties": {
+          "ridesCompleted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ridesOpen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ridesTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapDenied": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapIn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapOut": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "TopUpRequest": {
         "type": "object",
         "properties": {
@@ -9735,7 +11053,7 @@
           "balanceVnd": {
             "type": "integer",
             "format": "int64",
-            "description": "Current balance in VND, an integer.",
+            "description": "Current balance in VND, an integer. A bus hold is already deducted; do not subtract it again.",
             "example": 100000
           },
           "ledgerEntryId": {
@@ -9747,11 +11065,47 @@
             "description": "Ledger line the top-up wrote. Empty when only the balance is read.",
             "example": 1042
           },
+          "openHoldVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sum of fare holds on rides still open (not tapped out), in VND. 0 when none. Already excluded from balanceVnd.",
+            "example": 0
+          },
           "overdraftLimitVnd": {
             "type": "integer",
             "format": "int64",
             "description": "Overdraft limit in VND, an integer. 0 means no overdraft.",
             "example": 0
+          },
+          "payerName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Passenger name printed on the top-up receipt. Empty when only the balance is read."
+          },
+          "postedAmountVnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Amount this top-up posted, in VND. Empty when the call only reads the balance.",
+            "example": 50000
+          },
+          "receiptEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email the receipt was addressed to. Empty when only the balance is read or the account has no email."
+          },
+          "receiptEmailed": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key."
           },
           "transitAccountId": {
             "type": "string",

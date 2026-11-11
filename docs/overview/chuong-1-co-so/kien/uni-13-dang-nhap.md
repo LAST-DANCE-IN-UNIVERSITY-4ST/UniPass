@@ -40,7 +40,7 @@ Phiên đăng nhập lưu ở máy chủ, trình duyệt chỉ giữ mã phiên 
 ## 1.3. Tính cấp thiết
 
 - Tiền bù trừ giữa các nhà vận hành chỉ được người đúng vai trò, đúng tổ chức lập và duyệt. Thiếu phân quyền thì không giữ được quy tắc người lập không tự duyệt.
-- OTP mỗi lần đăng nhập của nhân viên đáp ứng yêu cầu xác thực đa nhân tố của QĐ 3680 Điều 12.8.d.
+- OTP mỗi lần đăng nhập của nhân viên đáp ứng yêu cầu xác thực đa nhân tố của QĐ 3680 Điều 12.8.d. Riêng khi trình diễn, biến `AUTH_STAFF_LOGIN_OTP_ENABLED=false` (UNI-76) bỏ bước OTP cho nhân viên để buổi demo không phải chờ thư. Đây là chế độ lệch khỏi điều khoản đó, nên mặc định là `true` và server cảnh báo mỗi lần khởi động ở chế độ `false`.
 - Khóa 15 phút sau 5 lần sai, một phiên cho mỗi nhân viên, đăng xuất thu hồi ngay là các biện pháp Điều 12.8 nêu.
 
 ## 1.4. Công nghệ

@@ -14,7 +14,7 @@ Nguồn tham chiếu: `.vibe/UNI-13/SPECS.md`, `.vibe/UNI-13/PLAN.md`, `docs/spe
 - Đăng nhập bằng email và mật khẩu, không cần OTP (UP-IAM-02, UP-IAM-26).
 
 ### 2.1.2. Nhân viên
-- Đăng nhập hai bước: email và mật khẩu, rồi mã OTP qua email (UP-IAM-21).
+- Đăng nhập hai bước: email và mật khẩu, rồi mã OTP qua email (UP-IAM-21). Chế độ demo (UNI-76): `AUTH_STAFF_LOGIN_OTP_ENABLED=false` thì đúng mật khẩu là có phiên ngay, phản hồi `otpRequired = false`; đăng ký và quên mật khẩu vẫn cần OTP.
 - Bấm "Gửi lại" ở màn nhập OTP (UNI-13 Q64b).
 - Đổi mật khẩu bắt buộc ở lần đăng nhập đầu khi có `MustChangePassword` (UP-IAM-27).
 
