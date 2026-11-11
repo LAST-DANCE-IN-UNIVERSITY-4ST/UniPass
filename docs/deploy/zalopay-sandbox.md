@@ -78,6 +78,8 @@ Vì sao ra mã quét, không ra ô nhập thẻ: đơn gửi `bank_code=zalopaya
 
 Tiền trên trang đó là tiền giả lập. App ZaloPay trên CH Play hoặc App Store không quét đơn sandbox này.
 
+**Lưu ý về dữ liệu cá nhân khi định danh.** Tôi chưa đọc đủ trang hướng dẫn của ZaloPay để biết bước định danh của ví sandbox đòi gì. Dùng một điện thoại hoặc tài khoản thử riêng, không liên kết thẻ hay tài khoản ngân hàng thật, và không nhập CCCD hay ảnh khuôn mặt của chính bạn trừ khi trang hướng dẫn nói rõ là bắt buộc (khi đó hỏi người phụ trách trước). Chỉ tải app từ trang `developers.zalopay.vn`, kiểm tên app là **ZaloPay Sandbox**, không phải app ZaloPay thật.
+
 Cài app trên điện thoại thật, từ [trang tải v2](https://developers.zalopay.vn/v2/downloads/), mục **Ứng dụng ZaloPay Sandbox**. Trang đó không gắn file APK. Bấm ảnh tải, sang [Test wallets](https://beta-docs.zalopay.vn/docs/developer-tools/test-instructions/test-wallets/). Trang ví thử ghi bản đang dùng: Android `11.6.0` (`app_11.6.0.apk`), iOS `11.10.0`. Tài khoản phải là tài khoản Zalo. Sau khi cài, định danh trong app rồi mới trả được. Mỗi số điện thoại chỉ một ví sandbox. OTP trên trang ví thử là `111111`. Trước khi quét mã, làm bước nạp tiền trong mục Deposit của trang đó, vì ví sandbox mới tạo chưa có số dư để trả.
 
 1. Trên máy tính, đăng nhập tài khoản hành khách UniPass và mở Ví.

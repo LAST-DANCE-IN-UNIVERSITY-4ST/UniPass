@@ -55,7 +55,7 @@ describe("WalletTopUpForm", () => {
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
       [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: ok(TOPUP_REQUEST),
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     await submitAmountAndPin("50000")
@@ -72,7 +72,7 @@ describe("WalletTopUpForm", () => {
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
       [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: [fail(400, "Mã PIN không đúng"), ok(TOPUP_REQUEST)],
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     await submitAmountAndPin("50000")
@@ -93,7 +93,7 @@ describe("WalletTopUpForm", () => {
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
       [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: [fail(400, "Mã PIN không đúng"), ok(TOPUP_REQUEST)],
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     await submitAmountAndPin("50000")
@@ -111,7 +111,7 @@ describe("WalletTopUpForm", () => {
   it("refuses an amount that is not a multiple of 1,000 VND before calling the API", async () => {
     setCsrfCookie()
     const calls = installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     fillAmount("10500")
@@ -121,43 +121,71 @@ describe("WalletTopUpForm", () => {
     expect(topUpCallsOf(calls)).toHaveLength(0)
   })
 
-  it("says the money is simulated only after the server marks this order as sandbox (UNI-79 Q11, Q13)", async () => {
+  it("UNI-80 Q18 says the money is simulated from the channel the server names, before any amount is typed", async () => {
     setCsrfCookie()
-    const calls = installFakeApi({
-      [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: ok(TOPUP_REQUEST),
-    })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
-    await screen.findByPlaceholderText("Nhập số tiền cần nạp")
+    installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
 
-    expect(screen.queryByText(/SANDBOX: tiền giả lập/)).toBeNull()
-    await submitAmountAndPin("50000")
-    await waitFor(() => expect(topUpCallsOf(calls)).toHaveLength(1))
-    expect(await screen.findByText(/SANDBOX: tiền giả lập/)).toBeTruthy()
-
-    expect(screen.queryByText("Giao dịch thành công")).toBeNull()
-    expect(calls.some((c) => c.url.endsWith("/top-up"))).toBe(false)
+    expect(await screen.findByText(/SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật/)).toBeTruthy()
   })
 
-  it("does not say the money is simulated when the server says this order is not sandbox", async () => {
+  it("UNI-80 Q18 does not say the money is simulated when the channel is the live gateway", async () => {
+    setCsrfCookie()
+    installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_LIVE" />)
+    await screen.findByPlaceholderText("Nhập số tiền cần nạp")
+
+    expect(screen.queryByText(/SANDBOX/)).toBeNull()
+  })
+
+  it("UNI-80 Q18 shows no amount form when no top-up channel is available", async () => {
+    setCsrfCookie()
+    installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="NONE" />)
+
+    expect(await screen.findByText("Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau.")).toBeTruthy()
+    expect(screen.queryByPlaceholderText("Nhập số tiền cần nạp")).toBeNull()
+  })
+
+  it("UNI-80 Q18 the demo channel credits at once through the direct endpoint and never asks the gateway", async () => {
     setCsrfCookie()
     const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET),
-      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up-requests`]: ok({ ...TOPUP_REQUEST, sandbox: false }),
+      [`POST /api/v1/wallets/${ACCOUNT_ID}/top-up`]: ok({
+        transitAccountId: ACCOUNT_ID,
+        balanceVnd: 50000,
+        openHoldVnd: 0,
+        postedAmountVnd: 50000,
+        overdraftLimitVnd: 0,
+        updatedAt: "2026-11-11T03:00:00Z",
+        ledgerEntryId: 7,
+      }),
     })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
-    await screen.findByPlaceholderText("Nhập số tiền cần nạp")
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="DIRECT_DEMO" />)
+    await screen.findByText(/Chế độ demo: tiền được cộng ngay/)
 
     await submitAmountAndPin("50000")
-    await waitFor(() => expect(topUpCallsOf(calls)).toHaveLength(1))
 
-    expect(screen.queryByText(/SANDBOX: tiền giả lập/)).toBeNull()
+    expect(await screen.findByText("Nạp trực tiếp (chế độ demo)")).toBeTruthy()
+    expect(calls.some((c) => c.url.endsWith("/top-up-requests"))).toBe(false)
+  })
+
+  it("UNI-80 Q6 U7 a quick amount fills the field and the PIN step still confirms it", async () => {
+    setCsrfCookie()
+    installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
+    const input = (await screen.findByPlaceholderText("Nhập số tiền cần nạp")) as HTMLInputElement
+
+    fireEvent.click(screen.getByRole("button", { name: "100.000đ" }))
+
+    await waitFor(() => expect(input.value).toBe("100,000"))
+    expect(screen.queryByText("Xác nhận bằng mã PIN")).toBeNull()
   })
 
   it("prompts to set up a PIN first when none is set yet, instead of showing the amount form", async () => {
     setCsrfCookie()
     installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok({ pinSet: false, lockedUntil: null }) })
-    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} />)
+    render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
 
     await screen.findByText("Bạn cần thiết lập mã PIN trước khi nạp tiền")
     expect(screen.queryByPlaceholderText("Nhập số tiền cần nạp")).toBeNull()

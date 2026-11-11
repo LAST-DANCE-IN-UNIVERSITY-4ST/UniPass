@@ -414,7 +414,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.routeItems[].modeName` | string |  | Transport mode name. example `"Bus"` |
 | `data.routeItems[].routeCode` | string |  | Route code. example `"DEMO-BUS-01"` |
 | `data.routeItems[].routeId` | integer int32 |  | Route ID. example `1` |
-| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt demo 01"` |
+| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt đối soát"` |
 | `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
 | `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
 | `data.statement` | OperatorStatementResponse |  |  |
@@ -528,7 +528,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.routeItems[].modeName` | string |  | Transport mode name. example `"Bus"` |
 | `data.routeItems[].routeCode` | string |  | Route code. example `"DEMO-BUS-01"` |
 | `data.routeItems[].routeId` | integer int32 |  | Route ID. example `1` |
-| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt demo 01"` |
+| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt đối soát"` |
 | `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
 | `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
 | `data.statement` | OperatorStatementResponse |  |  |
@@ -643,7 +643,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.routeItems[].modeName` | string |  | Transport mode name. example `"Bus"` |
 | `data.routeItems[].routeCode` | string |  | Route code. example `"DEMO-BUS-01"` |
 | `data.routeItems[].routeId` | integer int32 |  | Route ID. example `1` |
-| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt demo 01"` |
+| `data.routeItems[].routeName` | string |  | Route name. example `"Tuyến buýt đối soát"` |
 | `data.routeItems[].totalDistanceKm` | number double |  | Total distance in kilometres, formatted as a decimal with 1 decimal place. example `50` |
 | `data.routeItems[].totalDistanceM` | integer int64 |  | Total distance in metres (b_i), an integer. example `50000` |
 | `data.statement` | OperatorStatementResponse |  |  |
@@ -1883,4 +1883,58 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].settlementRunId` | string uuid |  | Settlement run ID |
 | `data[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. Only for CONFIRM_STATEMENT. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data[].taskType` | enum (CONFIRM_STATEMENT, CALCULATE, RECALCULATE, SUBMIT, APPROVE_RUN) |  | What the caller has to do. example `"CONFIRM_STATEMENT"` |
+| `message` | string |  |  |
+
+## SystemLog
+
+Read-only staff view of tblSystemLog. No delete.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/system-logs` | Search system logs |
+
+### GET `/api/v1/system-logs`
+
+**Search system logs**
+
+Staff session only. Filters by feature (wallet, ticket, ride, gate, clearing, docker, system), level INFO/WARN/ERROR, createdAt range, and a substring of Message. Rows are newest first. This endpoint does not delete or update tblSystemLog.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `feature (query)` | string |  |  |
+| `level (query)` | string[] |  |  |
+| `from (query)` | string date-time |  |  |
+| `to (query)` | string date-time |  |  |
+| `q (query)` | string |  |  |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseSystemLogResponse |  |  |
+| `data.items` | SystemLogResponse[] |  |  |
+| `data.items[].createdAt` | string date-time |  |  |
+| `data.items[].feature` | string |  |  |
+| `data.items[].logId` | integer int64 |  |  |
+| `data.items[].logLevel` | string |  |  |
+| `data.items[].message` | string |  |  |
+| `data.items[].methodName` | string |  |  |
+| `data.items[].serviceName` | string |  |  |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
 | `message` | string |  |  |

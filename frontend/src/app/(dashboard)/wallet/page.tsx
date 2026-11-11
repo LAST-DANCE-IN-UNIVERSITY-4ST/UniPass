@@ -1,7 +1,12 @@
 "use client"
 
+import { Suspense } from "react"
 import { WalletPanel } from "../../../features/wallet/components/WalletPanel"
 
 export default function WalletPage() {
-  return <WalletPanel />
+  return (
+    <Suspense fallback={null}>
+      <WalletPanel />
+    </Suspense>
+  )
 }

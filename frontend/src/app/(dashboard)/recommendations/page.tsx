@@ -1,7 +1,6 @@
-"use client"
+import { redirect } from "next/navigation"
 
-import { RecommendationCard } from "../../../features/recommendations/components/RecommendationCard"
-
-export default function RecommendationsPage() {
-  return <RecommendationCard />
+/** The page moved in UNI-80 (Q2, PLAN G9); an old link or bookmark lands on the new one. */
+export default function MovedPage() {
+  redirect("/trips?tab=suggest")
 }

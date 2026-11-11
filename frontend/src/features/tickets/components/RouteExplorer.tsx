@@ -61,13 +61,27 @@ function FilterChip({
   )
 }
 
-/** Passenger search of routes on /tickets; opens stop+map modal like gate staff. */
-export function RouteExplorer() {
+/** Search state owned by the trips screen, so one search box and one mode filter drive both views (UNI-80 Q9). */
+export interface EmbeddedRouteSearch {
+  mode: "bus" | "metro"
+  query: string
+}
+
+/** Passenger search of routes; opens stop+map modal like gate staff. */
+export function RouteExplorer({ embedded }: { embedded?: EmbeddedRouteSearch }) {
   const { t } = useTranslation()
   const [routes, setRoutes] = useState<RouteDto[]>([])
-  const [query, setQuery] = useState("")
-  const [mode, setMode] = useState<ModeFilter>("all")
+  const [ownQuery, setQuery] = useState("")
+  const [ownMode, setMode] = useState<ModeFilter>("all")
+  const query = embedded?.query ?? ownQuery
+  const mode: ModeFilter = embedded?.mode ?? ownMode
   const [page, setPage] = useState(1)
+  const searchKey = `${mode}|${query}`
+  const [prevSearchKey, setPrevSearchKey] = useState(searchKey)
+  if (searchKey !== prevSearchKey) {
+    setPrevSearchKey(searchKey)
+    setPage(1)
+  }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null)
@@ -178,6 +192,7 @@ export function RouteExplorer() {
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+      {embedded ? null : (
       <div className="border-b border-border bg-surface-muted px-5 py-4 sm:px-6">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info">
@@ -245,6 +260,7 @@ export function RouteExplorer() {
           </div>
         </div>
       </div>
+      )}
 
       <div className="px-5 py-4 sm:px-6">
         {error ? <Alert type="error" showIcon title={error} className="mb-3" /> : null}

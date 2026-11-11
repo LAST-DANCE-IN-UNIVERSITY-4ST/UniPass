@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.config.PaymentProperties;
+import vn.unipass.config.ZaloPayProperties;
 import vn.unipass.domain.idempotency.IdempotencyRequest;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
@@ -25,11 +26,13 @@ import vn.unipass.entity.Payment;
 import vn.unipass.entity.TransitAccount;
 import vn.unipass.enums.IdempotencyScope;
 import vn.unipass.enums.LedgerDirection;
+import vn.unipass.enums.LedgerCategory;
 import vn.unipass.enums.LedgerEntryType;
 import vn.unipass.enums.PaymentDirection;
 import vn.unipass.enums.PaymentMethod;
 import vn.unipass.enums.PaymentPurpose;
 import vn.unipass.enums.PaymentStatus;
+import vn.unipass.enums.TopUpChannel;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
@@ -47,6 +50,7 @@ import vn.unipass.service.LedgerService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.WalletPinService;
 import vn.unipass.service.WalletService;
+import vn.unipass.service.calculator.LedgerCategoryRules;
 import vn.unipass.util.MoneyUtils;
 
 @Service
@@ -70,6 +74,7 @@ public class WalletServiceImpl implements WalletService {
     LedgerEntryMapper ledgerEntryMapper;
     Clock clock;
     PaymentProperties paymentProperties;
+    ZaloPayProperties zaloPayProperties;
 
     // Only the owner reads the balance of an account (UNI-26 Q2 (a), Q10).
     @Override
@@ -95,6 +100,8 @@ public class WalletServiceImpl implements WalletService {
 
         WalletBalanceResponse response = walletMapper.toBalanceResponse(balance, null);
         response.setOpenHoldVnd(openHoldVnd);
+        response.setTopUpChannel(TopUpChannel.choose(zaloPayProperties.configured(), zaloPayProperties.sandbox(),
+                paymentProperties.directTopUpEnabled()));
         return response;
     }
 
@@ -180,17 +187,24 @@ public class WalletServiceImpl implements WalletService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<LedgerEntryResponse> getLedger(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
-            LedgerEntryType entryType, int page, int size) {
+            LedgerEntryType entryType, LedgerCategory category, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_LEDGER_PAGE_SIZE);
-        log.info("[WalletService.getLedger] account={}, from={}, to={}, entryType={}, page={}, size={}", transitAccountId, from,
-                to, entryType, safePage, safeSize);
+        log.info("[WalletService.getLedger] account={}, from={}, to={}, entryType={}, category={}, page={}, size={}",
+                transitAccountId, from, to, entryType, category, safePage, safeSize);
+        if (from != null && to != null && from.isAfter(to)) {
+            log.warn("[WalletService.getLedger] from {} is after to {}", from, to);
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
         UUID userId = currentUserService.currentUserId();
         requireOwnedAccount(userId, transitAccountId, "getLedger");
 
         List<LedgerEntryRecord> lines = ledgerEntryJdbcRepository.listForStatement(transitAccountId, from, to, entryType);
         List<LedgerEntryResponse> presented = WalletStatementComposer.present(lines,
-                rideJdbcRepository.findPlacesByAccount(transitAccountId), ledgerEntryMapper, entryType == null);
+                        rideJdbcRepository.findPlacesByAccount(transitAccountId), ledgerEntryMapper, entryType == null)
+                .stream()
+                .filter(card -> LedgerCategoryRules.matches(category, card.getCardKind(), card.getEntryType()))
+                .toList();
         int fromIndex = Math.min(safePage * safeSize, presented.size());
         int toIndex = Math.min(fromIndex + safeSize, presented.size());
         List<LedgerEntryResponse> items = List.copyOf(presented.subList(fromIndex, toIndex));

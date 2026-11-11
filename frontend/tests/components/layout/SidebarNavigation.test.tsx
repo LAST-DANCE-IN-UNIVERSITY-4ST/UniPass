@@ -108,17 +108,16 @@ describe("SidebarNavigation", () => {
     expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
   })
 
-  it("T4 renders all 6 passenger menu items for PASSENGER user", () => {
+  it("T4 renders all 5 passenger menu items for PASSENGER user (UNI-80 Q2)", () => {
     currentPathname = "/tickets"
     useAuthStore.getState().signedIn(aUser({ userType: "PASSENGER" }))
 
     render(<SidebarNavigation />)
 
-    expect(screen.getByText("Vé của tôi")).toBeDefined()
-    expect(screen.getByText("Thẻ của tôi & QR")).toBeDefined()
-    expect(screen.getByText("Ví điện tử")).toBeDefined()
-    expect(screen.getByText("Lịch sử chuyến đi")).toBeDefined()
-    expect(screen.getByText("Gợi ý đường đi")).toBeDefined()
+    expect(screen.getByText("Trang chủ")).toBeDefined()
+    expect(screen.getByText("Vé")).toBeDefined()
+    expect(screen.getByText("Ví")).toBeDefined()
+    expect(screen.getByText("Chuyến đi")).toBeDefined()
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
 
     // Does not render staff items

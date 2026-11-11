@@ -26,15 +26,16 @@
     "fraudAlerts": "Fraud alerts",
     "entitlementReview": "Concession review",
     "identityReview": "Identity review",
-    "tickets": "Intermodal tickets",
+    "tickets": "Tickets",
     "myCard": "Virtual card & QR",
-    "wallet": "E-wallet",
+    "wallet": "Wallet",
     "history": "Ride history",
     "profile": "Passenger profile",
     "recommendations": "Trip times",
     "ticket": "Monthly pass",
     "routes": "Routes",
-    "clearing": "Revenue clearing"
+    "clearing": "Revenue clearing",
+    "trips": "Trips"
   },
   "dashboard": {
     "greeting": "Hello, {{name}}",
@@ -774,11 +775,24 @@
     "routeFilterBus": "Bus",
     "routeFilterMetro": "Metro",
     "routeSubsidized": "Subsidised",
-    "routeOpen": "View map"
+    "routeOpen": "View map",
+    "countdownLabel": "Time left",
+    "groupCurrent": "In use",
+    "groupCurrentEmpty": "No ticket in use. Buy one in the Buy tab.",
+    "groupEnded": "Expired",
+    "endedShowLess": "Show less",
+    "endedShowAll": "Show all {{count}} tickets",
+    "pageTitle": "Tickets",
+    "pageSubtitle": "Day, week or month tickets valid on buses and metro, paid from your wallet.",
+    "countdownEnded": "Expired",
+    "countdownLessThanMinute": "under 1 minute",
+    "countdownDaysHours": "{{days}} days {{hours}} h",
+    "countdownHoursMinutes": "{{hours}} h {{minutes}} min",
+    "countdownMinutes": "{{minutes}} min"
   },
   "wallet": {
-    "title": "E-wallet",
-    "subtitle": "Top up, pay for tickets and read the wallet ledger. The balance is the integer VND the system returns.",
+    "title": "Wallet",
+    "subtitle": "Top up, pay fares and review every transaction.",
     "balanceLabel": "Available balance",
     "balanceCaption": "Balance",
     "openHoldLabel": "Held for an open ride",
@@ -885,7 +899,7 @@
       "setupNow": "Set up a PIN now",
       "setupTitle": "Set up wallet PIN"
     },
-    "sandboxNotice": "SANDBOX: simulated money through ZaloPay. On a computer, ZaloPay shows a QR code for the ZaloPay Sandbox app to scan. Opened inside that app, the app shows its own payment screen.",
+    "sandboxNotice": "SANDBOX: simulated money through the ZaloPay gateway, not real money.",
     "redirecting": "Redirecting to the payment gateway...",
     "result": {
       "missingData": "This address carries no payment data.",
@@ -895,10 +909,25 @@
       "pending": "Waiting for the payment gateway to confirm",
       "cancelled": "You cancelled the payment, the wallet was not credited",
       "failed": "The payment did not succeed, the wallet was not credited",
-      "pendingHint": "If you already paid, the balance updates as soon as the gateway confirms. You can check again in My wallet.",
-      "viewReceipt": "View receipt"
+      "pendingHint": "If you have paid, your balance updates as soon as the gateway confirms. On a computer, scan the QR code with the ZaloPay Sandbox app.",
+      "viewReceipt": "View receipt",
+      "checkAgain": "Check again",
+      "amountLabel": "Amount",
+      "orderCodeLabel": "Transaction code",
+      "expiresLabel": "Pay before"
     },
-    "receiptSandbox": "SANDBOX · SIMULATED MONEY"
+    "receiptSandbox": "SANDBOX · SIMULATED MONEY",
+    "receiptDirectDemo": "Direct top-up (demo mode)",
+    "receiptDownload": "Download PDF receipt",
+    "receiptDownloadError": "Could not create the PDF receipt. Please try again.",
+    "tabLedger": "Transactions",
+    "tabTopUp": "Top up",
+    "directDemoNotice": "Demo mode: the money is credited at once, without a payment gateway.",
+    "channelNone": "Top-up is not available right now. Please try again later.",
+    "chipTopup": "Top-ups",
+    "chipSpend": "Spending",
+    "chipRefund": "Refunds",
+    "receiptBalanceNow": "Current balance"
   },
   "recommendation": {
     "title": "Trip suggestion",
@@ -1031,7 +1060,15 @@
       "FREE_ENTITLEMENT": "Free entitlement",
       "UNPAID": "Unpaid"
     },
-    "mapAria": "Map of the boarding and alighting stops of the ride"
+    "mapAria": "Map of the boarding and alighting stops of the ride",
+    "emptyFiltered": "No rides match the filters",
+    "filterSearchPlaceholder": "Search a route or a boarding or alighting stop",
+    "filterModeAll": "All",
+    "filterModeBus": "Bus",
+    "filterModeMetro": "Metro",
+    "filterFrom": "From",
+    "filterTo": "To",
+    "filterClear": "Clear filters"
   },
   "entitlement": {
     "applyTitle": "Concession / priority",
@@ -1564,5 +1601,24 @@
       "docker": "Infrastructure",
       "system": "System"
     }
+  },
+  "home": {
+    "title": "Home",
+    "subtitle": "Show the QR code at the gate to ride. Top up and buy tickets right below.",
+    "actionsLabel": "Quick actions"
+  },
+  "trips": {
+    "searchPlaceholder": "Search a route, station or stop",
+    "modeBus": "Bus",
+    "modeMetro": "Metro",
+    "viewSchedule": "Departures",
+    "viewRoutes": "Routes & map",
+    "suggestTitle": "Trip suggestions",
+    "suggestInDevelopment": "This feature is under development. Use Search to see departure times and the route map.",
+    "title": "Trips",
+    "subtitle": "Find departure times and routes, and look back at your rides.",
+    "tabSearch": "Search",
+    "tabHistory": "Past rides",
+    "tabSuggest": "Suggestions"
   }
 }

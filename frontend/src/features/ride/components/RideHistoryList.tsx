@@ -1,16 +1,19 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Alert, Button, Empty, Modal, Pagination, Skeleton, Tag } from "antd"
 import { ArrowRightOutlined } from "@ant-design/icons"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
+import { RideHistoryFilters } from "./RideHistoryFilters"
+import { EMPTY_RIDE_FILTER, hasRideFilter, toRideQuery, type RideFilterState, type RideQuery } from "../lib/rideFilter"
 import { listMyRides } from "../../../services/rideService"
 import type { RideHistory } from "../../../types/ride"
 import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
 
 const PAGE_SIZE = 10
+const TEXT_DEBOUNCE_MS = 350
 
 const STATUS_COLOR: Record<RideHistory["status"], string> = {
   OPEN: "processing",
@@ -97,6 +100,22 @@ export function RideHistoryList() {
   const [items, setItems] = useState<RideHistory[]>([])
   const [total, setTotal] = useState(0)
   const [selected, setSelected] = useState<RideHistory | null>(null)
+  const [filter, setFilter] = useState<RideFilterState>(EMPTY_RIDE_FILTER)
+  // The text box waits for a pause in typing before it asks the server.
+  const [debouncedText, setDebouncedText] = useState(filter.text)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedText(filter.text), TEXT_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [filter.text])
+  const query = useMemo(() => toRideQuery({ ...filter, text: debouncedText }), [filter, debouncedText])
+  // The request depends on the query's content, not its identity.
+  const queryKey = JSON.stringify(query)
+
+  const changeFilter = (next: RideFilterState) => {
+    setSelected(null)
+    setPage(0)
+    setFilter(next)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -104,7 +123,7 @@ export function RideHistoryList() {
       setLoading(true)
       setError(null)
       try {
-        const result = await listMyRides(page, PAGE_SIZE)
+        const result = await listMyRides(page, PAGE_SIZE, JSON.parse(queryKey) as RideQuery)
         if (cancelled) return
         setItems(result.items)
         setTotal(result.totalElements)
@@ -119,7 +138,7 @@ export function RideHistoryList() {
     return () => {
       cancelled = true
     }
-  }, [page, t])
+  }, [page, queryKey, t])
 
   return (
     <FormPanel>
@@ -133,6 +152,7 @@ export function RideHistoryList() {
           ) : null}
         </span>
       </FormPanelTitle>
+      <RideHistoryFilters value={filter} onChange={changeFilter} />
       <div className="p-0">
         {loading ? (
           <div className="p-4 sm:p-5">
@@ -144,7 +164,13 @@ export function RideHistoryList() {
           </div>
         ) : items.length === 0 ? (
           <div className="p-4 sm:p-5">
-            <Empty description={t("ride.empty", { fallback: "Bạn chưa có chuyến đi nào" })} />
+            <Empty
+              description={
+                hasRideFilter(filter)
+                  ? t("ride.emptyFiltered", { fallback: "Không có chuyến nào khớp bộ lọc" })
+                  : t("ride.empty", { fallback: "Bạn chưa có chuyến đi nào" })
+              }
+            />
           </div>
         ) : (
           <>

@@ -8,11 +8,10 @@ import {
   ScanOutlined,
   AlertOutlined,
   ScheduleOutlined,
-  QrcodeOutlined,
+  HomeOutlined,
+  CompassOutlined,
   WalletOutlined,
-  HistoryOutlined,
   UserOutlined,
-  BulbOutlined,
   SafetyCertificateOutlined,
   IdcardOutlined,
 } from "@ant-design/icons"
@@ -123,41 +122,35 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
   },
 ]
 
+/** Passenger menu (UNI-80 Q2): home, tickets, wallet, trips, profile. One icon per feature (Q14). */
 export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
+  {
+    key: "home",
+    href: "/home",
+    labelKey: "nav.home",
+    fallbackLabel: "Trang chủ",
+    icon: HomeOutlined,
+  },
   {
     key: "tickets",
     href: "/tickets",
     labelKey: "nav.tickets",
-    fallbackLabel: "Vé của tôi",
+    fallbackLabel: "Vé",
     icon: ScheduleOutlined,
-  },
-  {
-    key: "card",
-    href: "/card",
-    labelKey: "nav.myCard",
-    fallbackLabel: "Thẻ của tôi & QR",
-    icon: QrcodeOutlined,
   },
   {
     key: "wallet",
     href: "/wallet",
     labelKey: "nav.wallet",
-    fallbackLabel: "Ví điện tử",
+    fallbackLabel: "Ví",
     icon: WalletOutlined,
   },
   {
-    key: "history",
-    href: "/history",
-    labelKey: "nav.history",
-    fallbackLabel: "Lịch sử chuyến đi",
-    icon: HistoryOutlined,
-  },
-  {
-    key: "recommendations",
-    href: "/recommendations",
-    labelKey: "nav.recommendations",
-    fallbackLabel: "Gợi ý đường đi",
-    icon: BulbOutlined,
+    key: "trips",
+    href: "/trips",
+    labelKey: "nav.trips",
+    fallbackLabel: "Chuyến đi",
+    icon: CompassOutlined,
   },
   {
     key: "profile",

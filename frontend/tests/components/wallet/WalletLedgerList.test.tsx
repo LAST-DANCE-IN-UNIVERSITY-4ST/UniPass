@@ -73,20 +73,19 @@ describe("WalletLedgerList", () => {
     expect(screen.queryByText(/Thực trả/)).toBeNull()
   })
 
-  it("choosing a type asks the API for that type only", async () => {
+  it("UNI-80 Q7 choosing the Spending chip asks the API for that category only", async () => {
     const calls = installFakeApi({
       [`GET /api/v1/wallets/${ACCOUNT_ID}/ledger?page=0&size=10`]: page([TRIP]),
-      [`GET /api/v1/wallets/${ACCOUNT_ID}/ledger?page=0&size=10&entryType=FARE_HOLD`]: page([HOLD]),
+      [`GET /api/v1/wallets/${ACCOUNT_ID}/ledger?page=0&size=10&category=SPEND`]: page([HOLD]),
     })
 
     render(<WalletLedgerList transitAccountId={ACCOUNT_ID} refreshToken={0} />)
     await screen.findByText("Tuyến buýt 07")
 
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Loại giao dịch" }))
-    fireEvent.click(await screen.findByText("Tạm giữ"))
+    fireEvent.click(screen.getByText("Chi tiêu"))
 
     await waitFor(() => {
-      expect(calls.some((call) => call.url.endsWith("entryType=FARE_HOLD"))).toBe(true)
+      expect(calls.some((call) => call.url.endsWith("category=SPEND"))).toBe(true)
     })
     expect(await screen.findByText("Giữ đến cuối tuyến xe buýt. Xuống xe sẽ hoàn phần không đi.")).toBeTruthy()
   })

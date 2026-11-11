@@ -166,4 +166,35 @@ class TicketCancelScenarioTest extends WalletScenarioSupport {
         assertThat(ledgerRows(w.transitAccountId())).hasSize(1);
         assertThat(storedBalance(w.transitAccountId())).isEqualTo(50000L);
     }
+
+    @Test
+    @DisplayName("UNI-80 T29 my tickets list returns the 3 tickets of the wallet with their statuses, and none of another wallet's")
+    void t29_myTicketsListsOwnTicketsWithStatuses() throws Exception {
+        Wallet w = newWallet("ACTIVE");
+        Wallet other = newWallet("ACTIVE");
+        Cookie session = loginAs(w);
+        issueTicket(w, "ISSUED", "NOT_REQUIRED", 50000);
+        issueTicket(w, "ACTIVE", "NOT_REQUIRED", 50000);
+        issueTicket(w, "EXPIRED", "NOT_REQUIRED", 50000);
+        issueTicket(other, "ISSUED", "NOT_REQUIRED", 50000);
+
+        mvc.perform(MockMvcRequestBuilders.get(API + "/mine?page=0&size=100").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3))
+                .andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.items[?(@.status == 'ISSUED')]").value(org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data.items[?(@.status == 'ACTIVE')]").value(org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data.items[?(@.status == 'EXPIRED')]").value(org.hamcrest.Matchers.hasSize(1)));
+    }
+
+    @Test
+    @DisplayName("UNI-80 T29 a wallet with no ticket answers an empty page, not null")
+    void t29_noTicketsIsAnEmptyPage() throws Exception {
+        Wallet w = newWallet("ACTIVE");
+
+        mvc.perform(MockMvcRequestBuilders.get(API + "/mine").cookie(loginAs(w)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isEmpty())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+    }
 }

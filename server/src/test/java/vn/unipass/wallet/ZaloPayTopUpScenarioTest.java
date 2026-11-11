@@ -365,6 +365,8 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
                 .andExpect(jsonPath("$.data.status").value("FAILED"));
 
         gateway.next = new QueryResult(1, 100_000L);
+        // The return check asks ZaloPay at most once per order every 2 seconds (UNI-80 G7).
+        clock.advance(Duration.ofSeconds(3));
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
                 .andExpect(jsonPath("$.data.status").value("SUCCEEDED"));
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
@@ -372,5 +374,60 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
 
         assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
         assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UNI-80 T24 the public return answers status, amount, order code, expiry and the sandbox flag, and nothing that identifies the wallet")
+    void t24b_returnIsNarrow() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(3, 100_000L);
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.amountVnd").value(100_000))
+                .andExpect(jsonPath("$.data.appTransId").value(c.txnRef()))
+                .andExpect(jsonPath("$.data.sandbox").value(true))
+                .andExpect(jsonPath("$.data.expiresAt").exists())
+                .andExpect(jsonPath("$.data.paymentId").doesNotExist())
+                .andExpect(jsonPath("$.data.transitAccountId").doesNotExist())
+                .andExpect(jsonPath("$.data.zpTransToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("UNI-80 T25 two returns inside 2 seconds ask ZaloPay once; after 3 seconds it is asked again")
+    void t25_returnIsRateLimitedPerOrder() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(3, 100_000L);
+        int before = gateway.queries.get();
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PENDING"));
+        assertThat(gateway.queries.get() - before).isEqualTo(1);
+
+        clock.advance(Duration.ofSeconds(3));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk());
+        assertThat(gateway.queries.get() - before).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("UNI-80 T26 a return for an order that does not exist is a 404")
+    void t26_unknownOrderIsNotFound() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", "261111_doesnotexist"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("UNI-80 T23 the order sent to ZaloPay lasts the request window plus one minute: 15 min + 60 s = 960 s")
+    void t23b_orderLifetimeIsWindowPlusOneMinute() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        create(loginAs(a), a.transitAccountId(), 100_000);
+
+        assertThat(gateway.lastExpireSeconds).isEqualTo("960");
     }
 }

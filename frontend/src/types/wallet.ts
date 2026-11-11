@@ -1,3 +1,9 @@
+/** How a top-up reaches the wallet now (`TopUpChannel.java`). */
+export type TopUpChannel = "GATEWAY_SANDBOX" | "GATEWAY_LIVE" | "DIRECT_DEMO" | "NONE"
+
+/** Statement chip (`LedgerCategory.java`): a way to read the statement, never a ledger type. */
+export type LedgerCategory = "TOPUP" | "SPEND" | "REFUND"
+
 export type WalletBalanceDto = {
   transitAccountId: string
   /** Ledger balance. A bus hold is already deducted from this number. */
@@ -15,6 +21,8 @@ export type WalletBalanceDto = {
   receiptEmail?: string | null
   /** True when the mail server accepted the receipt. Empty on a balance read or a repeated top-up. */
   receiptEmailed?: boolean | null
+  /** How a top-up reaches the wallet now. Only set when the call reads the balance. */
+  topUpChannel?: TopUpChannel | null
 }
 
 /** `LedgerEntryType` in `LedgerEntry.java`; the statement line's own source table never reaches the client. */
@@ -92,6 +100,20 @@ export type TopUpRequestDto = {
   /** When the request stops being payable. */
   expiresAt: string
   createdAt: string
+  /** True when the gateway is a sandbox, so the screen must say the money is simulated. */
+  sandbox: boolean
+}
+
+/** `TopUpReturnResponse.java`: what the public return check shows. No payment id and no wallet id. */
+export type TopUpReturnDto = {
+  status: PaymentStatus
+  amountVnd: number
+  /** ZaloPay order code the rider can quote to support. */
+  appTransId: string
+  /** When the request stops being payable. */
+  expiresAt: string
+  /** When the wallet was credited; empty until the payment succeeds. */
+  paidAt?: string | null
   /** True when the gateway is a sandbox, so the screen must say the money is simulated. */
   sandbox: boolean
 }

@@ -8,12 +8,15 @@ import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../services/walletService"
 import { payOrderInZaloPay, shouldPayInsideZaloPay, ZaloPayPayCancelled } from "../lib/zalopayBridge"
-import type { WalletBalanceDto } from "../../../types/wallet"
+import type { TopUpChannel, WalletBalanceDto } from "../../../types/wallet"
+import { QuickAmountChips } from "./QuickAmountChips"
 import { TopUpReceipt } from "./TopUpReceipt"
 import { WalletPinSetupForm } from "./WalletPinSetupForm"
 
 export interface WalletTopUpFormProps {
   transitAccountId: string
+  /** How a top-up reaches the wallet now, from the balance call. Decides the path and the notice (UNI-80 Q18). */
+  channel: TopUpChannel
   /** Called after a direct credit (no gateway). The panel refreshes the balance and the statement. */
   onCredited?: (posted: WalletBalanceDto) => void
 }
@@ -26,18 +29,17 @@ const AMOUNT_STEP_VND = 1_000
 
 /**
  * Amount in, confirm with the wallet PIN, then the browser goes to the payment gateway (UNI-79 Q11). The wallet is credited
- * only after the gateway confirms; the result page shows the outcome. Feedback is an inline Alert, not antd's static
+ * only after the gateway confirms; the result page shows the outcome. In the demo channel the credit is direct. Feedback is an inline Alert, not antd's static
  * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
-export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFormProps) {
+export function WalletTopUpForm({ transitAccountId, channel, onCredited }: WalletTopUpFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
+  const amountValue = Form.useWatch("amountVnd", form)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
   const [redirecting, setRedirecting] = useState(false)
   const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
-  /** Set from the create-order response. The screen says the money is simulated only when the server says so. */
-  const [simulatedMoney, setSimulatedMoney] = useState(false)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
   const [settingUpPin, setSettingUpPin] = useState(false)
@@ -82,23 +84,18 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
     setSubmitting(true)
     setPinError(null)
     try {
-      let request: Awaited<ReturnType<typeof createTopUpRequest>> | null = null
-      try {
-        request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
-      } catch (gatewayErr) {
-        // 503: the ZaloPay gateway is off. The direct credit is the demo path (UNI-79 Q22 = B).
-        if (!(gatewayErr instanceof ApiError) || gatewayErr.status !== 503) throw gatewayErr
+      if (channel === "DIRECT_DEMO") {
+        // Demo only: the wallet is credited at once with no gateway (UNI-79 Q22 = B). The server names the channel.
         const posted = await topUpWallet(transitAccountId, pendingAmount, values.pin, idempotencyKey)
         attemptRef.current = null
-        setSimulatedMoney(false)
         setPendingAmount(null)
         pinForm.resetFields()
         setReceipt(posted)
         onCredited?.(posted)
         return
       }
+      const request = await createTopUpRequest(transitAccountId, pendingAmount, values.pin, idempotencyKey)
       attemptRef.current = null
-      setSimulatedMoney(request.sandbox)
       if (shouldPayInsideZaloPay(navigator.userAgent, request.zpTransToken) && request.appId && request.appTransId) {
         setRedirecting(true)
         await payOrderInZaloPay(request.appId, request.zpTransToken ?? "")
@@ -172,13 +169,22 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
     <FormPanel>
       <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
-        {simulatedMoney ? (
+        {channel === "GATEWAY_SANDBOX" ? (
           <Alert
             type="info"
             showIcon
             title={t("wallet.sandboxNotice", {
-              fallback:
-                "SANDBOX: tiền giả lập qua cổng ZaloPay. Trên máy tính, trang ZaloPay hiện mã QR để app ZaloPay Sandbox quét. Mở UniPass trong app đó thì app tự hiện màn thanh toán.",
+              fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật.",
+            })}
+            className="mb-3"
+          />
+        ) : null}
+        {channel === "DIRECT_DEMO" ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t("wallet.directDemoNotice", {
+              fallback: "Chế độ demo: tiền được cộng ngay, không qua cổng thanh toán.",
             })}
             className="mb-3"
           />
@@ -192,7 +198,18 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
           />
         ) : null}
         {feedback ? <Alert type="error" showIcon title={feedback.text} className="mb-3" /> : null}
-        <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
+        {channel === "NONE" ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t("wallet.channelNone", { fallback: "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau." })}
+          />
+        ) : (
+          <>
+            <div className="mb-3">
+              <QuickAmountChips selected={amountValue} onPick={(amount) => form.setFieldValue("amountVnd", amount)} />
+            </div>
+            <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
           <Form.Item<FormValues>
             name="amountVnd"
             className="!m-0 min-w-[220px] flex-1"
@@ -243,6 +260,8 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
             {t("wallet.topUpButton", { fallback: "Nạp tiền" })}
           </Button>
         </Form>
+          </>
+        )}
       </div>
 
       <Modal
@@ -273,11 +292,7 @@ export function WalletTopUpForm({ transitAccountId, onCredited }: WalletTopUpFor
         </Form>
       </Modal>
       {receipt ? (
-        <TopUpReceipt
-          posted={receipt}
-          sandbox={simulatedMoney}
-          onClose={() => setReceipt(null)}
-        />
+        <TopUpReceipt posted={receipt} direct onClose={() => setReceipt(null)} />
       ) : null}
     </FormPanel>
   )

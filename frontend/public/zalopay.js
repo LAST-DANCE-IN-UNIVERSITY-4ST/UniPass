@@ -13,7 +13,7 @@
     ZaloPay = ZaloPay || {};
     ZaloPay.ua = navigator.userAgent;
     ZaloPay.jsVersion = "1.0.0";
-    ZaloPay.isDebug = true;
+    ZaloPay.isDebug = false;
     ZaloPay.isZaloPay = (function () {
         return (ZaloPay.ua.indexOf("ZaloPayClient") > -1);
     })();

@@ -17,7 +17,7 @@ import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.request.payment.ZaloPayCallbackRequest;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.payment.ZaloPayCallbackResponse;
-import vn.unipass.dto.response.wallet.TopUpRequestResponse;
+import vn.unipass.dto.response.wallet.TopUpReturnResponse;
 import vn.unipass.service.TopUpPaymentService;
 
 @Tag(name = "Wallet", description = "Thu (Collect): wallet balance and top-up.")
@@ -31,16 +31,16 @@ public class ZaloPayCallbackController {
 
     @Operation(summary = "ZaloPay return check",
             description = "Called by the result page after the browser comes back from ZaloPay, with app_trans_id. No session is needed. "
-                    + "The payment result is taken from a server-to-server query, never from the redirect. "
+                    + "The payment result is taken from a server-to-server query, never from the redirect. ZaloPay is asked at most once every 2 seconds per order; a faster call gets the stored state. "
                     + "Source: https://developer.zalopay.vn/v2/general/overview.html ; UNI-79 Q23.")
     @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The top-up request after the query."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Status, amount, order code, expiry and the sandbox flag after the query. No payment id or wallet id."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such top-up request."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The payment gateway is off.")
     })
     @SecurityRequirements
     @GetMapping("/return")
-    public ApiResponse<TopUpRequestResponse> zaloPayReturn(@RequestParam("app_trans_id") String appTransId) {
+    public ApiResponse<TopUpReturnResponse> zaloPayReturn(@RequestParam("app_trans_id") String appTransId) {
         return ApiResponse.success(ResponseMessage.CONFIRM_TOPUP_RETURN_SUCCESS,
                 topUpPaymentService.confirmFromReturn(appTransId, null));
     }

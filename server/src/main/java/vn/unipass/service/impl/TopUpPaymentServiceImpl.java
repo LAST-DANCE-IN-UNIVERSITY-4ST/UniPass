@@ -2,6 +2,8 @@ package vn.unipass.service.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -9,6 +11,7 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -26,6 +29,7 @@ import vn.unipass.dto.request.payment.ZaloPayCallbackRequest;
 import vn.unipass.dto.request.wallet.CreateTopUpRequest;
 import vn.unipass.dto.response.payment.ZaloPayCallbackResponse;
 import vn.unipass.dto.response.wallet.TopUpRequestResponse;
+import vn.unipass.dto.response.wallet.TopUpReturnResponse;
 import vn.unipass.entity.Payment;
 import vn.unipass.entity.TransitAccount;
 import vn.unipass.entity.UserAccount;
@@ -67,6 +71,8 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     static final DateTimeFormatter APP_TRANS_DAY = DateTimeFormatter.ofPattern("yyMMdd");
     static final ObjectMapper JSON = new ObjectMapper();
+    /** The public return check asks ZaloPay at most once per order in this window (UNI-80 G7). */
+    static final Duration RETURN_QUERY_COOLDOWN = Duration.ofSeconds(2);
 
     /** What ZaloPay said about one payment, reduced to what the wallet needs to decide. */
     enum Outcome { SUCCESS, FAILED, UNKNOWN }
@@ -84,6 +90,8 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     ZaloPayGatewayClient gatewayClient;
     TransactionTemplate transactionTemplate;
     Clock clock;
+    // One process only: a second API instance would keep its own windows. Entries older than a minute are dropped.
+    Map<String, Instant> lastReturnQuery = new ConcurrentHashMap<>();
 
     // One request to top up through ZaloPay. Same checks as the direct top-up, then a PENDING payment and order_url.
     @Override
@@ -186,15 +194,34 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         return present(refreshFromGateway(payment));
     }
 
-    // The redirect only names the order. The result comes from the query API.
+    // The redirect only names the order. The result comes from the query API, at most once per order every 2 seconds.
     @Override
-    public TopUpRequestResponse confirmFromReturn(String appTransId, String clientIp) {
+    public TopUpReturnResponse confirmFromReturn(String appTransId, String clientIp) {
         log.info("[TopUpPaymentService.confirmFromReturn] Browser returned for app_trans_id: {}", appTransId);
         requireGatewayEnabled();
         Payment payment = paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, appTransId)
                 .filter(this::isGatewayTopUp)
                 .orElseThrow(() -> new AppException(ErrorCode.TOPUP_REQUEST_NOT_FOUND));
-        return present(refreshFromGateway(payment));
+        Payment current = queryWindowOpen(appTransId) ? refreshFromGateway(payment) : payment;
+        TopUpReturnResponse response = topUpPaymentMapper.toReturnResponse(current);
+        response.setExpiresAt(current.getCreatedAt().plusMinutes(properties.expireMinutes()));
+        response.setSandbox(properties.sandbox());
+        return response;
+    }
+
+    // True when ZaloPay may be asked about this order now; records the time so a flood of calls gets the stored state.
+    private boolean queryWindowOpen(String appTransId) {
+        Instant now = clock.instant();
+        lastReturnQuery.values().removeIf(at -> at.isBefore(now.minus(Duration.ofMinutes(1))));
+        boolean[] open = {false};
+        lastReturnQuery.compute(appTransId, (key, last) -> {
+            if (last == null || !last.plus(RETURN_QUERY_COOLDOWN).isAfter(now)) {
+                open[0] = true;
+                return now;
+            }
+            return last;
+        });
+        return open[0];
     }
 
     // Callback is sent only after ZaloPay has collected the money. return_code 2 means we already credited it.

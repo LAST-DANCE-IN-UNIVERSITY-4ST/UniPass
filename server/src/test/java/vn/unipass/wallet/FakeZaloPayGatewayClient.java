@@ -10,6 +10,8 @@ class FakeZaloPayGatewayClient implements ZaloPayGatewayClient {
     volatile String lastAppTransId;
     volatile String lastAmount;
     volatile String lastExpireSeconds;
+    /** How many times ZaloPay was asked about an order. */
+    final java.util.concurrent.atomic.AtomicInteger queries = new java.util.concurrent.atomic.AtomicInteger();
 
     @Override
     public CreatedOrder createOrder(Map<String, Object> fields) {
@@ -22,6 +24,7 @@ class FakeZaloPayGatewayClient implements ZaloPayGatewayClient {
     @Override
     public QueryResult queryOrder(String appTransId) {
         lastAppTransId = appTransId;
+        queries.incrementAndGet();
         return next;
     }
 }

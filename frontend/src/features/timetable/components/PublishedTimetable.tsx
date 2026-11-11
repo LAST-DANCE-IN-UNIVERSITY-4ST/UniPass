@@ -15,14 +15,22 @@ function nowMinutes(): number {
   return now.getHours() * 60 + now.getMinutes()
 }
 
+/** Shared search state when the finder sits inside the trips screen (UNI-80 Q9): its own mode switch and search box are hidden. */
+export interface EmbeddedSearch {
+  mode: "bus" | "metro"
+  query: string
+}
+
 /** Bus and metro departure finder. Times are published clocks, not a fare. */
-export function PublishedTimetable({ showHero = true }: { showHero?: boolean }) {
+export function PublishedTimetable({ showHero = true, embedded }: { showHero?: boolean; embedded?: EmbeddedSearch }) {
   const { t } = useTranslation()
-  const [mode, setMode] = useState<"bus" | "metro">("bus")
+  const [ownMode, setMode] = useState<"bus" | "metro">("bus")
+  const [ownQuery, setQuery] = useState("")
+  const mode = embedded?.mode ?? ownMode
+  const query = embedded?.query ?? ownQuery
   const [day, setDay] = useState(startOfToday)
   const [period, setPeriod] = useState<Period>("all")
   const [upcomingOnly, setUpcomingOnly] = useState(true)
-  const [query, setQuery] = useState("")
   const [clock, setClock] = useState(nowMinutes)
 
   useEffect(() => {
@@ -48,9 +56,11 @@ export function PublishedTimetable({ showHero = true }: { showHero?: boolean }) 
         <div className="flex flex-col gap-4 border-b border-border bg-surface-muted px-4 py-4 sm:px-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="m-0 text-base font-bold text-text sm:text-lg">
-                {t("ticket.timetableTab", { fallback: "Tìm chuyến" })}
-              </h2>
+              {embedded ? null : (
+                <h2 className="m-0 text-base font-bold text-text sm:text-lg">
+                  {t("ticket.timetableTab", { fallback: "Tìm chuyến" })}
+                </h2>
+              )}
               <p className="m-0 mt-1 text-sm text-text-muted">
                 {t("recommendation.serviceDate", {
                   weekday: t(`recommendation.weekdayFull${day.getDay()}`, {
@@ -66,6 +76,7 @@ export function PublishedTimetable({ showHero = true }: { showHero?: boolean }) 
                   : ""}
               </p>
             </div>
+            {embedded ? null : (
             <div className="inline-flex rounded-full bg-surface p-1" role="tablist">
               {(["bus", "metro"] as const).map((value) => {
                 const active = mode === value
@@ -88,19 +99,22 @@ export function PublishedTimetable({ showHero = true }: { showHero?: boolean }) 
                 )
               })}
             </div>
+            )}
           </div>
 
           <DateStrip value={day} onChange={setDay} />
           <PeriodFilters period={period} upcomingOnly={upcomingOnly} onPeriod={setPeriod} onUpcoming={setUpcomingOnly} />
-          <Input
-            allowClear
-            prefix={<SearchOutlined className="text-text-muted" />}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("recommendation.searchPlaceholder", { fallback: "Tìm tuyến, ga hoặc bến" })}
-            aria-label={t("recommendation.searchPlaceholder", { fallback: "Tìm tuyến, ga hoặc bến" })}
-            className="max-w-md"
-          />
+          {embedded ? null : (
+            <Input
+              allowClear
+              prefix={<SearchOutlined className="text-text-muted" />}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("recommendation.searchPlaceholder", { fallback: "Tìm tuyến, ga hoặc bến" })}
+              aria-label={t("recommendation.searchPlaceholder", { fallback: "Tìm tuyến, ga hoặc bến" })}
+              className="max-w-md"
+            />
+          )}
         </div>
 
         {mode === "bus" ? (

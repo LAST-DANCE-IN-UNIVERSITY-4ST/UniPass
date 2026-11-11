@@ -17,6 +17,10 @@ export interface PageHeroProps {
   value?: ReactNode
   badge?: ReactNode
   heroActions?: ReactNode
+  /** Plain title row instead of the scenic banner: used by the passenger pages (UNI-80 Q4). */
+  compact?: boolean
+  /** Leaves out the "Trang chủ > ..." row, for the home page itself. */
+  hideBreadcrumb?: boolean
 }
 
 /** Breadcrumb plus the shared green title bar. */
@@ -30,7 +34,31 @@ export function PageHero({
   value,
   badge,
   heroActions,
+  compact = false,
+  hideBreadcrumb = false,
 }: PageHeroProps) {
+  if (compact) {
+    const Icon = icon
+    return (
+      <div className="flex w-full flex-col gap-2">
+        {hideBreadcrumb ? null : <PageBreadcrumb title={breadcrumbTitle ?? title} actions={actions} />}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-text sm:text-2xl">
+              {Icon ? (
+                <span aria-hidden className="inline-flex text-primary">
+                  <Icon />
+                </span>
+              ) : null}
+              <span className="min-w-0">{title}</span>
+            </h1>
+            {subtitle ? <p className="m-0 mt-1 text-sm text-text-muted">{subtitle}</p> : null}
+          </div>
+          {heroActions}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex w-full flex-col gap-3">
       <PageBreadcrumb title={breadcrumbTitle ?? title} actions={actions} />

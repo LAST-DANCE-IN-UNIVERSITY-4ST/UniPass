@@ -26,15 +26,16 @@
     "fraudAlerts": "Cảnh báo gian lận",
     "entitlementReview": "Duyệt miễn giảm",
     "identityReview": "Duyệt danh tính",
-    "tickets": "Vé liên thông",
+    "tickets": "Vé",
     "myCard": "Thẻ ảo & QR",
-    "wallet": "Ví điện tử",
+    "wallet": "Ví",
     "history": "Lịch sử chuyến đi",
     "profile": "Hồ sơ cá nhân",
     "recommendations": "Gợi ý chuyến",
     "ticket": "Vé tháng",
     "routes": "Tuyến xe",
-    "clearing": "Đối soát doanh thu"
+    "clearing": "Đối soát doanh thu",
+    "trips": "Chuyến đi"
   },
   "dashboard": {
     "greeting": "Xin chào, {{name}}",
@@ -712,7 +713,7 @@
     "genericError": "Có lỗi xảy ra, vui lòng thử lại",
     "buyAnother": "Mua vé khác",
     "buyTab": "Mua vé",
-    "myTicketsTab": "Vé đã mua",
+    "myTicketsTab": "Vé của tôi",
     "myTicketsEmpty": "Bạn chưa mua vé nào",
     "purchasedAtLabel": "Ngày mua",
     "statusLabel": "Trạng thái",
@@ -774,11 +775,24 @@
     "routeFilterBus": "Xe buýt",
     "routeFilterMetro": "Metro",
     "routeSubsidized": "Trợ giá",
-    "routeOpen": "Xem bản đồ"
+    "routeOpen": "Xem bản đồ",
+    "countdownLabel": "Còn lại",
+    "groupCurrent": "Đang dùng",
+    "groupCurrentEmpty": "Chưa có vé đang dùng. Mua vé ở tab Mua vé.",
+    "groupEnded": "Đã hết hạn",
+    "endedShowLess": "Thu gọn",
+    "endedShowAll": "Xem tất cả {{count}} vé",
+    "pageTitle": "Vé",
+    "pageSubtitle": "Vé ngày, tuần hoặc tháng dùng chung xe buýt và metro, thanh toán từ ví.",
+    "countdownEnded": "Đã hết hạn",
+    "countdownLessThanMinute": "dưới 1 phút",
+    "countdownDaysHours": "{{days}} ngày {{hours}} giờ",
+    "countdownHoursMinutes": "{{hours}} giờ {{minutes}} phút",
+    "countdownMinutes": "{{minutes}} phút"
   },
   "wallet": {
-    "title": "Ví điện tử",
-    "subtitle": "Nạp tiền, thanh toán vé và theo dõi sổ cái ví. Số dư là số nguyên đồng do hệ thống trả về.",
+    "title": "Ví",
+    "subtitle": "Nạp tiền, trả cước và xem lại từng giao dịch.",
     "balanceLabel": "Số dư khả dụng",
     "balanceCaption": "Số dư",
     "openHoldLabel": "Đang tạm giữ",
@@ -885,7 +899,7 @@
       "setupNow": "Thiết lập mã PIN ngay",
       "setupTitle": "Thiết lập mã PIN ví"
     },
-    "sandboxNotice": "SANDBOX: tiền giả lập qua cổng ZaloPay. Trên máy tính, trang ZaloPay hiện mã QR để app ZaloPay Sandbox quét. Mở UniPass trong app đó thì app tự hiện màn thanh toán.",
+    "sandboxNotice": "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật.",
     "redirecting": "Đang chuyển sang cổng thanh toán...",
     "result": {
       "missingData": "Không có dữ liệu thanh toán trên đường dẫn này.",
@@ -895,10 +909,25 @@
       "pending": "Đang chờ cổng thanh toán xác nhận",
       "cancelled": "Bạn đã huỷ thanh toán, ví chưa được cộng tiền",
       "failed": "Thanh toán không thành công, ví chưa được cộng tiền",
-      "pendingHint": "Nếu bạn đã thanh toán, số dư sẽ được cập nhật ngay khi cổng xác nhận. Có thể xem lại trong Ví của tôi.",
-      "viewReceipt": "Xem biên lai"
+      "pendingHint": "Nếu bạn đã thanh toán, số dư sẽ được cập nhật ngay khi cổng xác nhận. Trên máy tính, quét mã QR bằng app ZaloPay Sandbox.",
+      "viewReceipt": "Xem biên lai",
+      "checkAgain": "Kiểm tra lại",
+      "amountLabel": "Số tiền",
+      "orderCodeLabel": "Mã giao dịch",
+      "expiresLabel": "Hạn thanh toán"
     },
-    "receiptSandbox": "SANDBOX · TIỀN GIẢ LẬP"
+    "receiptSandbox": "SANDBOX · TIỀN GIẢ LẬP",
+    "receiptDirectDemo": "Nạp trực tiếp (chế độ demo)",
+    "receiptDownload": "Tải biên lai PDF",
+    "receiptDownloadError": "Không tạo được biên lai PDF. Vui lòng thử lại.",
+    "tabLedger": "Giao dịch",
+    "tabTopUp": "Nạp tiền",
+    "directDemoNotice": "Chế độ demo: tiền được cộng ngay, không qua cổng thanh toán.",
+    "channelNone": "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau.",
+    "chipTopup": "Nạp",
+    "chipSpend": "Chi tiêu",
+    "chipRefund": "Hoàn",
+    "receiptBalanceNow": "Số dư hiện tại"
   },
   "recommendation": {
     "title": "Gợi ý chuyến đi",
@@ -1031,7 +1060,15 @@
       "FREE_ENTITLEMENT": "Miễn phí",
       "UNPAID": "Chưa thanh toán"
     },
-    "mapAria": "Bản đồ điểm lên và điểm xuống của chuyến đi"
+    "mapAria": "Bản đồ điểm lên và điểm xuống của chuyến đi",
+    "emptyFiltered": "Không có chuyến nào khớp bộ lọc",
+    "filterSearchPlaceholder": "Tìm tuyến hoặc điểm lên, điểm xuống",
+    "filterModeAll": "Tất cả",
+    "filterModeBus": "Xe buýt",
+    "filterModeMetro": "Metro",
+    "filterFrom": "Từ ngày",
+    "filterTo": "Đến ngày",
+    "filterClear": "Xóa bộ lọc"
   },
   "entitlement": {
     "applyTitle": "Miễn giảm / ưu tiên",
@@ -1564,5 +1601,24 @@
       "docker": "Hạ tầng",
       "system": "Hệ thống"
     }
+  },
+  "home": {
+    "title": "Trang chủ",
+    "subtitle": "Đưa mã QR ra cổng để đi. Nạp tiền và mua vé ngay bên dưới.",
+    "actionsLabel": "Việc hay làm"
+  },
+  "trips": {
+    "searchPlaceholder": "Tìm tuyến, ga hoặc bến",
+    "modeBus": "Xe buýt",
+    "modeMetro": "Metro",
+    "viewSchedule": "Giờ chạy",
+    "viewRoutes": "Tuyến & bản đồ",
+    "suggestTitle": "Gợi ý chuyến đi",
+    "suggestInDevelopment": "Tính năng đang phát triển. Bạn có thể dùng Tìm chuyến để xem giờ chạy và bản đồ tuyến.",
+    "title": "Chuyến đi",
+    "subtitle": "Tìm giờ chạy và tuyến, xem lại các chuyến đã đi.",
+    "tabSearch": "Tìm chuyến",
+    "tabHistory": "Đã đi",
+    "tabSuggest": "Gợi ý"
   }
 }

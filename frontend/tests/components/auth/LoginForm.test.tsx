@@ -15,7 +15,7 @@ function fillLogin(email: string, password: string): void {
 }
 
 describe("LoginForm", () => {
-  it("T7 a passenger login starts the session and lands on /tickets", async () => {
+  it("T7 a passenger login starts the session and lands on /home (UNI-80 Q2)", async () => {
     // Given
     setCsrfCookie()
     installFakeApi({ "POST /api/v1/auth/login": ok({ otpRequired: false, user: aUser({ userType: "PASSENGER" }) }) })
@@ -25,7 +25,7 @@ describe("LoginForm", () => {
     fillLogin("passenger@unipass.local", "Password@123")
 
     // Then — SPECS §1.2 mục 7, §1.4 mục 16 (Q12 (d))
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/tickets"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
     expect(useAuthStore.getState().status).toBe("authenticated")
   })
 

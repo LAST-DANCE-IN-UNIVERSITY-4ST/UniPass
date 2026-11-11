@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { productLabel } from "../lib/productLabel"
 import type { PayTicketOrderResult, TicketOrder } from "../../../types/ticket"
+import { formatDateTime } from "../../clearing/lib/clearingFormat"
 
 export interface OrderSummaryProps {
   order: TicketOrder
@@ -106,7 +107,7 @@ export function OrderSummary({
                 <span className="font-semibold text-primary">{ticket.pricePaidVnd.toLocaleString("vi-VN")}đ</span>
               </Descriptions.Item>
               <Descriptions.Item label={t("ticket.purchasedAtLabel", { fallback: "Ngày mua" })}>
-                {new Date(ticket.purchasedAt).toLocaleString("vi-VN")}
+                {formatDateTime(ticket.purchasedAt)}
               </Descriptions.Item>
             </Descriptions>
           ) : null}

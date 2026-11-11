@@ -2,8 +2,10 @@ import { apiRequest } from "../lib/api/apiClient"
 import type { PageResponse } from "../types/page"
 import type {
   LedgerEntryDto,
+  LedgerCategory,
   LedgerEntryType,
   TopUpRequestDto,
+  TopUpReturnDto,
   WalletBalanceDto,
   WalletPinStatusDto,
 } from "../types/wallet"
@@ -40,8 +42,8 @@ export function getTopUpRequest(transitAccountId: string, paymentId: string): Pr
  * The browser came back from ZaloPay. The page sends app_trans_id; the server asks ZaloPay for the result.
  * Source: ZaloPayCallbackController GET /payments/zalopay/return.
  */
-export function confirmGatewayReturn(queryString: string): Promise<TopUpRequestDto> {
-  return apiRequest<TopUpRequestDto>(`/payments/zalopay/return?${queryString}`)
+export function confirmGatewayReturn(queryString: string): Promise<TopUpReturnDto> {
+  return apiRequest<TopUpReturnDto>(`/payments/zalopay/return?${queryString}`)
 }
 
 /**
@@ -88,6 +90,8 @@ export interface LedgerQuery {
   to?: string
   /** Omit to fold each hold and its release into one card. */
   entryType?: LedgerEntryType
+  /** Statement chip. Omit for every line (UNI-80 Q7). */
+  category?: LedgerCategory
 }
 
 /** The caller's own statement, newest first, paged. Source: WalletController GET /wallets/{id}/ledger (UNI-72 Q7). */
@@ -98,5 +102,6 @@ export function getWalletLedger(transitAccountId: string, query: LedgerQuery = {
   if (query.from) params.set("from", query.from)
   if (query.to) params.set("to", query.to)
   if (query.entryType) params.set("entryType", query.entryType)
+  if (query.category) params.set("category", query.category)
   return apiRequest<PageResponse<LedgerEntryDto>>(`/wallets/${transitAccountId}/ledger?${params.toString()}`)
 }
