@@ -4,6 +4,8 @@ import { Drawer } from "antd"
 import { RightOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { addDays, formatSlash, isoDate, isSameDay, startOfToday, type DayType, type Period } from "../lib/schedule"
+import type { PublishedRouteStop } from "../../../types/timetable"
+import { EndsMap } from "./EndsMap"
 
 export type TripFact = {
   id: string
@@ -16,6 +18,11 @@ export type TripFact = {
   dayType: DayType | null
   boardPlace: string
   destination: string
+  boardLatitude: number | null
+  boardLongitude: number | null
+  destinationLatitude: number | null
+  destinationLongitude: number | null
+  stops: PublishedRouteStop[]
   runFrom: string
   runTo: string
   extras: { label: string; value: string }[]
@@ -260,6 +267,21 @@ export function TripDetail({ trip }: { trip: TripFact }) {
             fallback: "Hành trình {{from}} → {{to}}",
           })}
         </p>
+        {trip.mode === "bus" ? (
+          <div className="mt-4">
+            <EndsMap
+              fromName={trip.boardPlace}
+              toName={trip.destination}
+              fromLatitude={trip.boardLatitude}
+              fromLongitude={trip.boardLongitude}
+              toLatitude={trip.destinationLatitude}
+              toLongitude={trip.destinationLongitude}
+              stops={trip.stops}
+              mode="bus"
+              compact
+            />
+          </div>
+        ) : null}
       </div>
 
       {trip.extras.length > 0 ? (

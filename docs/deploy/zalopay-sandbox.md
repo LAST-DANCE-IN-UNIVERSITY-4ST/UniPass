@@ -72,7 +72,7 @@ Callback không chạy trên máy local vì `ZALOPAY_CALLBACK_URL` để trống
 
 ## Cách demo từng bước
 
-Mã QR là cách khách trả tiền trong bản demo này. UniPass không quét mã. Máy tính chỉ mở trang của ZaloPay. Điện thoại cài **ứng dụng ZaloPay Sandbox** quét mã trên màn hình máy tính.
+Mã QR là cách khách trả tiền trong bản demo này. UniPass không quét mã. Máy tính hiện mã của đúng chuỗi `order_url` (`https://qcgateway.zalopay.vn/openinapp?order=...`), vẽ SVG mức sửa lỗi H, viền trắng 4 module, đen trên trắng. Điện thoại cài **ứng dụng ZaloPay Sandbox** và quét bằng nút **Thanh Toán** trong app. Không dùng camera sẵn của điện thoại: camera mở trang `/pay/v2` rồi vẽ mã VietQR, app Sandbox báo không kết nối được.
 
 Vì sao ra mã quét, không ra ô nhập thẻ: đơn gửi `bank_code=zalopayapp`. Trang cổng của ZaloPay ghi rõ mã này nghĩa là hiện QR để trả bằng ví ZaloPay, hoặc mở app ZaloPay. Thẻ Visa thử `4111111111111111` thuộc hình thức thẻ (`bank_code=CC`), không dùng trên trang QR này. Nguồn: [API cổng](https://developer.zalopay.vn/docs/gateway/api.html), [FAQ mục 3](https://developer.zalopay.vn/v2/reference/faq/overview.html).
 
@@ -85,10 +85,10 @@ Cài app trên điện thoại thật, từ [trang tải v2](https://developers.
 1. Trên máy tính, đăng nhập tài khoản hành khách UniPass và mở Ví.
 2. Nhập số tiền, bội của 1.000, từ 10.000 đến 20.000.000. Bấm nạp và nhập PIN 6 số.
 3. UniPass kiểm tra PIN, ghi một đơn `PENDING`, rồi nhờ ZaloPay tạo hóa đơn. Số dư ví lúc này chưa đổi.
-4. Trên máy tính, trình duyệt rời UniPass và mở trang `qcgateway.zalopay.vn`. Trang đó vẽ mã QR của đúng lần nạp này. Mã là hóa đơn, không phải lỗi. Nếu chính UniPass đang mở bên trong app ZaloPay Sandbox, trang không chuyển sang mã QR: file `frontend/public/zalopay.js` gọi `ZaloPay.payOrder` và app hiện màn xác nhận của nó.
-5. Trên điện thoại, mở app ZaloPay Sandbox, chọn Quét mã QR, đưa camera vào mã trên màn hình máy tính. Bước này chỉ cần khi UniPass đang mở trên máy tính.
+4. Trên máy tính, UniPass hiện trang QR đúng mẫu merchant của ZaloPay: cột UniPass, mã QR của link `https://qcgateway.zalopay.vn/openinapp?order=...`, đồng hồ đếm ngược và ba bước quét. Không mở trang `/pay/v2` của cổng, vì trang đó vẽ mã VietQR và app Sandbox báo không kết nối được. Nếu chính UniPass đang mở bên trong app ZaloPay Sandbox, trang không hiện mã này: file `frontend/public/zalopay.js` gọi `ZaloPay.payOrder` và app hiện màn xác nhận của nó.
+5. Trên điện thoại, mở app ZaloPay Sandbox, chọn **Thanh Toán**, quét mã trên màn hình máy tính. Không dùng camera sẵn của máy. Bước này chỉ cần khi UniPass đang mở trên máy tính.
 6. App hiện số tiền. Xác nhận bằng mật khẩu thanh toán của ví sandbox. Đây là lúc ZaloPay ghi đã thu tiền giả lập.
-7. ZaloPay đưa trình duyệt máy tính về `http://localhost:3000/wallet/topup-result?app_trans_id=...`.
+7. Trên máy tính, bấm "Tôi đã thanh toán". Trình duyệt mở `http://localhost:3000/wallet/topup-result?app_trans_id=...`.
 8. Trang kết quả hỏi server UniPass. Server hỏi lại ZaloPay (`/v2/query`). ZaloPay trả đã thu và đúng số tiền thì UniPass cộng ví đúng một lần và hiện thành công.
 9. Không quét, hoặc đóng trang QR: ví giữ nguyên. Quá 15 phút mà chưa trả, đơn chuyển `FAILED`. Quét xong mà trang kết quả vẫn chờ: bấm về ví rồi mở lại kết quả, server hỏi ZaloPay lần nữa, không cộng trùng.
 
@@ -99,7 +99,7 @@ Cổng merchant `https://sbmc.zalopay.vn` (tài khoản ở bảng trên) chỉ 
 1. Chạy `node scripts/init-env.mjs`. Script thêm các khoá `ZALOPAY_*` còn thiếu vào `.env`. Không sửa tay file `.env.example` cho lệch script.
 2. Trong `.env`: `ZALOPAY_ENABLED=true`, ba khoá ở bảng trên, `ZALOPAY_REDIRECT_URL=http://localhost:3000/wallet/topup-result`. `ZALOPAY_CALLBACK_URL` để trống: máy local không có URL HTTPS để ZaloPay gọi vào.
 3. Tạo lại container API để nó nhận biến mới: `docker compose up -d --build server` (hoặc `docker compose up -d --force-recreate server` nếu image không đổi).
-4. Đăng nhập hành khách, mở ví, nạp một số bội của 1.000 (từ 10.000 đến 20.000.000), nhập PIN. Trình duyệt mở `order_url` của ZaloPay. Thanh toán xong, ZaloPay đưa về `/wallet/topup-result?app_trans_id=...`.
+4. Đăng nhập hành khách, mở ví, nạp một số bội của 1.000 (từ 10.000 đến 20.000.000), nhập PIN. UniPass hiện mã QR của link `openinapp`. Tạo lần nạp mới sau mỗi lần sửa mã. Quét bằng **Thanh Toán** trong app ZaloPay Sandbox, rồi bấm "Tôi đã thanh toán" để về `/wallet/topup-result?app_trans_id=...`.
 5. Trang kết quả gọi `GET /api/v1/payments/zalopay/return?app_trans_id=...`. Backend hỏi `v2/query`. Chỉ khi `return_code = 1` và số tiền khớp thì ví được cộng. Gọi lại không cộng lần hai.
 
 Nhãn SANDBOX hiện khi cả URL tạo đơn và URL hỏi trạng thái đều là `https://sb-openapi.zalopay.vn`. Form và biên lai chỉ hiện nhãn đó khi response có `sandbox=true`.

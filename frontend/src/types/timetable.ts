@@ -4,6 +4,11 @@ export interface TimetableRoute {
   routeName: string
   terminalAName: string
   terminalBName: string
+  /** WGS84 of the two published terminals. Display only. Empty until the seeder has placed them. */
+  terminalALatitude: number | null
+  terminalALongitude: number | null
+  terminalBLatitude: number | null
+  terminalBLongitude: number | null
   headwayMinutes: string | null
   terminalAFirst: string
   terminalALast: string
@@ -25,8 +30,18 @@ export interface TerminalDeparture {
   sortOrder: number
 }
 
+/** One stop of a published bus direction. Display only. */
+export interface PublishedRouteStop {
+  directionCode: "A" | "B"
+  stopName: string
+  sortOrder: number
+  latitude: number
+  longitude: number
+}
+
 export interface TimetableDetail extends TimetableRoute {
   departures: TerminalDeparture[]
+  stops: PublishedRouteStop[]
 }
 
 /** Published metro line copied from metrohanoi.vn. Field names match the Spring Boot response. */

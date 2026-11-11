@@ -10,11 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.timetable.TimetableDetailResponse;
 import vn.unipass.dto.response.timetable.TimetableRouteResponse;
+import vn.unipass.entity.PublishedRouteStop;
 import vn.unipass.entity.RouteServiceWindow;
 import vn.unipass.entity.TerminalDeparture;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.TimetableMapper;
+import vn.unipass.repository.PublishedRouteStopRepository;
 import vn.unipass.repository.RouteServiceWindowRepository;
 import vn.unipass.repository.TerminalDepartureRepository;
 import vn.unipass.service.SystemLogService;
@@ -29,6 +31,7 @@ public class TimetableServiceImpl implements TimetableService {
 
     RouteServiceWindowRepository routeServiceWindowRepository;
     TerminalDepartureRepository terminalDepartureRepository;
+    PublishedRouteStopRepository publishedRouteStopRepository;
     TimetableMapper timetableMapper;
     SystemLogService systemLogService;
 
@@ -58,9 +61,11 @@ public class TimetableServiceImpl implements TimetableService {
         }
         RouteServiceWindow window = found.getFirst();
         List<TerminalDeparture> departures = terminalDepartureRepository.findByWindowId(window.getRouteServiceWindowId());
+        List<PublishedRouteStop> stops = publishedRouteStopRepository.findByWindowId(window.getRouteServiceWindowId());
         TimetableDetailResponse detail = timetableMapper.toDetail(window, departures);
+        detail.setStops(timetableMapper.toStops(stops));
         systemLogService.log("Timetable", "getPublishedTimetable", "INFO",
-                "routeCode=" + code + " departures=" + departures.size());
+                "routeCode=" + code + " departures=" + departures.size() + " stops=" + stops.size());
         return detail;
     }
 }

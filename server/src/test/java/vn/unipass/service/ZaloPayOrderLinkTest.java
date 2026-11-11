@@ -25,9 +25,18 @@ class ZaloPayOrderLinkTest {
     }
 
     @Test
-    @DisplayName("an https order_url is kept")
+    @DisplayName("an https order_url is kept when it is already the ZaloPay scan page")
     void keepsAnHttpPage() {
         assertThat(ZaloPayOrderLink.pageUrl(CREATE, "553", SAMPLE, "ignoredtoken")).isEqualTo(SAMPLE);
+    }
+
+    @Test
+    @DisplayName("a sandbox cashier that is not the ZaloPay scan page is replaced by that page")
+    void replacesAnotherSandboxCashier() {
+        String url = ZaloPayOrderLink.pageUrl(
+                CREATE, "124705", "https://qcgateway.zalopay.vn/pay/v2?order=other", "ACSMARlbXkIzcSCNHDWC_5jA");
+
+        assertThat(url).isEqualTo(SAMPLE);
     }
 
     @Test
