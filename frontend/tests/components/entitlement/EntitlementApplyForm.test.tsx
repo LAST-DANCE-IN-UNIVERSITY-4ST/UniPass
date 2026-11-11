@@ -81,7 +81,7 @@ describe("EntitlementApplyForm", () => {
     expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
   })
 
-  it("shows update action when APPROVED and no PENDING", async () => {
+  it("hides form when APPROVED and no PENDING (update lives in wizard)", async () => {
     installFakeApi({
       "GET /api/v1/entitlement-types": ok([
         {
@@ -105,7 +105,9 @@ describe("EntitlementApplyForm", () => {
       ]),
     })
     renderForm(true)
-    expect(await screen.findByRole("button", { name: "Cập nhật hồ sơ" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
+    })
+    expect(screen.queryByText("Đối tượng")).toBeNull()
   })
 })

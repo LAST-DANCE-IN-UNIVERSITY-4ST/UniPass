@@ -140,9 +140,11 @@ type FormValues = {
 
 type Props = {
   onStatusChange?: (status: PassengerIdentityStatusDto) => void
+  /** When true, show the CCCD form even if already verified (re-submit; old record kept on server). */
+  forceResubmit?: boolean
 }
 
-export function IdentityVerifySection({ onStatusChange }: Props) {
+export function IdentityVerifySection({ onStatusChange, forceResubmit = false }: Props) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
@@ -316,7 +318,7 @@ export function IdentityVerifySection({ onStatusChange }: Props) {
     return <Typography.Text type="secondary">{t("common.loading", { fallback: "Đang tải..." })}</Typography.Text>
   }
 
-  if (status?.verifiedEnoughForEntitlement) {
+  if (status?.verifiedEnoughForEntitlement && !forceResubmit) {
     return (
       <div className="space-y-2">
         <Alert

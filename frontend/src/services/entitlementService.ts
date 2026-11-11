@@ -72,11 +72,19 @@ export function rejectEntitlement(id: string, rejectReason: string): Promise<Ent
   })
 }
 
-/** Absolute URL for evidence download (cookie session). */
+/** Absolute URL for staff evidence download (cookie session). */
 export async function entitlementEvidenceDownloadUrl(
   passengerEntitlementId: string,
   evidenceId: number,
 ): Promise<string> {
   await ensureCsrfToken()
   return `${apiBasePath()}/entitlements/${passengerEntitlementId}/evidence/${evidenceId}/download`
+}
+
+/** Absolute URL for the caller's own evidence download (cookie session). */
+export function myEntitlementEvidenceDownloadUrl(
+  passengerEntitlementId: string,
+  evidenceId: number,
+): string {
+  return `${apiBasePath()}/passengers/me/entitlements/${passengerEntitlementId}/evidence/${evidenceId}/download`
 }

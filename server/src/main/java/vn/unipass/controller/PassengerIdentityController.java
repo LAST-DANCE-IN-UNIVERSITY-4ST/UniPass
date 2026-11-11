@@ -3,15 +3,21 @@ package vn.unipass.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.identity.CccdOcrResponse;
+import vn.unipass.dto.response.identity.PassengerIdentityApplicationResponse;
 import vn.unipass.dto.response.identity.PassengerIdentityStatusResponse;
 import vn.unipass.service.CccdOcrService;
 import vn.unipass.service.CurrentUserService;
@@ -38,6 +44,38 @@ public class PassengerIdentityController {
     public ApiResponse<PassengerIdentityStatusResponse> status() {
         return ApiResponse.success(ResponseMessage.IDENTITY_STATUS_SUCCESS,
                 passengerIdentityApplicationService.getMyStatus(currentUserService.currentUserId()));
+    }
+
+    @Operation(summary = "List my identity applications",
+            description = "History of the caller's identity rows including photo flags. Newest first.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Application list."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Passenger missing (USER_NOT_FOUND).")
+    })
+    @GetMapping("/history")
+    public ApiResponse<List<PassengerIdentityApplicationResponse>> history() {
+        return ApiResponse.success(ResponseMessage.IDENTITY_LIST_SUCCESS,
+                passengerIdentityApplicationService.listMyApplications(currentUserService.currentUserId()));
+    }
+
+    @Operation(summary = "Download my identity CCCD photo",
+            description = "Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Image bytes."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not the owner (UNAUTHORIZED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Missing identity or photo.")
+    })
+    @GetMapping("/{passengerIdentityId}/photo/download")
+    public ResponseEntity<Resource> downloadMine(
+            @PathVariable Long passengerIdentityId,
+            @RequestParam(defaultValue = "front") String side) {
+        DownloadedEvidence evidence = passengerIdentityApplicationService.downloadMyPhoto(
+                currentUserService.currentUserId(), passengerIdentityId, side);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(evidence.contentType()))
+                .contentLength(evidence.sizeBytes())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + evidence.fileName() + "\"")
+                .body(evidence.resource());
     }
 
     @Operation(summary = "Submit CCCD front and back photos for counter verification",
