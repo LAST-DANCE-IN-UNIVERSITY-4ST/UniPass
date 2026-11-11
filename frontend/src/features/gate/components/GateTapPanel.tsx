@@ -27,11 +27,21 @@ type GateTapPanelProps = {
   context: GateTapContext | null
   contextLabels?: GateTapContextLabels | null
   onTapFeedback?: (result: TapResponseDto, direction: GateDirection, labels: GateTapContextLabels | null) => void
+  /** Compact card without outer title — used in the split scan | result layout. */
+  embedded?: boolean
 }
 
 type InputMode = "camera" | "paste"
 
-export function GateTapPanel({ context, contextLabels = null, onTapFeedback }: GateTapPanelProps) {
+/** Ignore the same QR after BOARD so a still camera frame does not double-fire. ALIGHT stays open for idempotent replay. */
+const SAME_QR_LOCK_MS = 3500
+
+export function GateTapPanel({
+  context,
+  contextLabels = null,
+  onTapFeedback,
+  embedded = false,
+}: GateTapPanelProps) {
   const { t } = useTranslation()
   const [inputMode, setInputMode] = useState<InputMode>("camera")
   const [qrCode, setQrCode] = useState("")
@@ -41,6 +51,8 @@ export function GateTapPanel({ context, contextLabels = null, onTapFeedback }: G
   const inFlightRef = useRef(false)
   const deviceSeqRef = useRef(deviceSeq)
   const labelsRef = useRef(contextLabels)
+  const lastSubmittedQrRef = useRef<{ qr: string; at: number; direction: GateDirection } | null>(null)
+
   useEffect(() => {
     deviceSeqRef.current = deviceSeq
   }, [deviceSeq])
@@ -50,21 +62,34 @@ export function GateTapPanel({ context, contextLabels = null, onTapFeedback }: G
 
   const submitQr = useCallback(
     async (raw: string) => {
-      if (!context || !raw.trim() || inFlightRef.current) return
+      const trimmed = raw.trim()
+      if (!context || !trimmed || inFlightRef.current) return
+      const last = lastSubmittedQrRef.current
+      if (
+        last &&
+        last.qr === trimmed &&
+        last.direction === "BOARD" &&
+        Date.now() - last.at < SAME_QR_LOCK_MS
+      ) {
+        return
+      }
       inFlightRef.current = true
       setSubmitting(true)
       setError(null)
-      setQrCode(raw.trim())
+      setQrCode(trimmed)
       const seq = deviceSeqRef.current
       try {
         const result = await processTap({
           ...context,
           deviceSeq: seq,
-          qrCode: raw.trim(),
+          qrCode: trimmed,
         })
+        lastSubmittedQrRef.current = { qr: trimmed, at: Date.now(), direction: context.direction }
         setDeviceSeq((s) => s + 1)
+        setError(null)
         onTapFeedback?.(result, context.direction, labelsRef.current)
       } catch (err) {
+        lastSubmittedQrRef.current = { qr: trimmed, at: Date.now(), direction: context.direction }
         setError(
           err instanceof ApiError
             ? err.message || t("gate.tapError", { fallback: "Quẹt thất bại." })
@@ -89,55 +114,60 @@ export function GateTapPanel({ context, contextLabels = null, onTapFeedback }: G
     if (message) setInputMode("paste")
   }, [])
 
-  return (
-    <Card className="border-border shadow-card" title={t("gate.tapTitle", { fallback: "Quẹt thẻ" })}>
-      {!context ? (
-        <Typography.Text type="secondary">
-          {t("gate.tapNeedContext", { fallback: "Chọn đủ ngữ cảnh phía trên trước khi quẹt." })}
-        </Typography.Text>
+  const body = !context ? (
+    <Typography.Text type="secondary">
+      {t("gate.tapNeedContext", { fallback: "Chọn đủ ngữ cảnh phía trên trước khi quẹt." })}
+    </Typography.Text>
+  ) : (
+    <div className="space-y-3">
+      {inputMode === "camera" ? (
+        <>
+          <QrCameraScanner
+            active={!submitting}
+            disabled={submitting}
+            onScan={onCameraScan}
+            onCameraError={onCameraError}
+          />
+          <Button type="link" className="px-0" onClick={() => setInputMode("paste")}>
+            {t("gate.usePaste", { fallback: "Dán mã" })}
+          </Button>
+        </>
       ) : (
-        <div className="space-y-3">
-          {inputMode === "camera" ? (
-            <>
-              <QrCameraScanner
-                active={!submitting}
-                disabled={submitting}
-                onScan={onCameraScan}
-                onCameraError={onCameraError}
-              />
-              <Button type="link" className="px-0" onClick={() => setInputMode("paste")}>
-                {t("gate.usePaste", { fallback: "Dán mã" })}
-              </Button>
-            </>
-          ) : (
-            <>
-              <div>
-                <Typography.Text className="mb-1 block text-sm">
-                  {t("gate.qrInput", { fallback: "Mã QR hành khách" })}
-                </Typography.Text>
-                <Input.TextArea
-                  rows={2}
-                  value={qrCode}
-                  onChange={(e) => setQrCode(e.target.value)}
-                  placeholder={t("gate.qrPlaceholder", { fallback: "Dán mã QR từ màn Thẻ của tôi" })}
-                  aria-label={t("gate.qrInput", { fallback: "Mã QR hành khách" })}
-                />
-              </div>
-              <Button type="primary" block loading={submitting} disabled={!qrCode.trim()} onClick={() => void submitQr(qrCode)}>
-                {t("gate.tapSubmit", { fallback: "Gửi quẹt" })}
-              </Button>
-              <Button type="link" className="px-0" onClick={() => setInputMode("camera")}>
-                {t("gate.useCamera", { fallback: "Dùng camera" })}
-              </Button>
-            </>
-          )}
-
-          <Typography.Text type="secondary" className="text-xs">
-            {t("gate.deviceSeq", { fallback: "Số thứ tự thiết bị" })}: {deviceSeq}
-          </Typography.Text>
-        </div>
+        <>
+          <div>
+            <Typography.Text className="mb-1 block text-sm">
+              {t("gate.qrInput", { fallback: "Mã QR hành khách" })}
+            </Typography.Text>
+            <Input.TextArea
+              rows={2}
+              value={qrCode}
+              onChange={(e) => setQrCode(e.target.value)}
+              placeholder={t("gate.qrPlaceholder", { fallback: "Dán mã QR từ màn Thẻ của tôi" })}
+              aria-label={t("gate.qrInput", { fallback: "Mã QR hành khách" })}
+            />
+          </div>
+          <Button type="primary" block loading={submitting} disabled={!qrCode.trim()} onClick={() => void submitQr(qrCode)}>
+            {t("gate.tapSubmit", { fallback: "Gửi quẹt" })}
+          </Button>
+          <Button type="link" className="px-0" onClick={() => setInputMode("camera")}>
+            {t("gate.useCamera", { fallback: "Dùng camera" })}
+          </Button>
+        </>
       )}
 
+      <Typography.Text type="secondary" className="text-xs">
+        {t("gate.deviceSeq", { fallback: "Số thứ tự thiết bị" })}: {deviceSeq}
+      </Typography.Text>
+    </div>
+  )
+
+  return (
+    <Card
+      className="border-border shadow-card h-full"
+      title={embedded ? undefined : t("gate.tapTitle", { fallback: "Quẹt thẻ" })}
+      size={embedded ? "small" : "default"}
+    >
+      {body}
       {error ? <Alert className="mt-3" type="error" showIcon message={error} /> : null}
     </Card>
   )

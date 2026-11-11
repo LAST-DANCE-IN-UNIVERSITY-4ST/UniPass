@@ -13,6 +13,12 @@ import type { AfcDeviceDto, GateDirection, RouteDto } from "../../../types/netwo
 import type { RouteStopOnRouteDto } from "../../../types/routeDiagram"
 import { catalogOptionLabel, directionLabelKey } from "../lib/direction"
 import { buildGateTapBannerItems } from "../lib/buildTapBannerItems"
+import {
+  clearGateTripForRoute,
+  loadAnyPendingGateTrip,
+  loadGateTripForRoute,
+  saveGateTripForRoute,
+} from "../lib/gateTripSession"
 import { pickDeviceForStop } from "../lib/routeStopFilter"
 import { routesForStaffOrg } from "../lib/routesForStaffOrg"
 import { GateTapPanel, type GateTapContextLabels } from "./GateTapPanel"
@@ -57,6 +63,7 @@ export function GateContextForm() {
   const [tripStep, setTripStep] = useState<0 | 1>(0)
   const [boardStopId, setBoardStopId] = useState<number | null>(null)
   const [diagramOpen, setDiagramOpen] = useState(false)
+  const [sessionRestored, setSessionRestored] = useState(false)
   const [tapBanner, setTapBanner] = useState<{
     result: TapResponseDto
     direction: GateDirection
@@ -90,24 +97,88 @@ export function GateContextForm() {
     }
   }, [t])
 
+  const applyPendingOrBoard = useCallback(
+    (forRouteId: number) => {
+      const pending = loadGateTripForRoute(forRouteId)
+      if (pending) {
+        setTripStep(1)
+        setBoardStopId(pending.boardStopId)
+        form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "ALIGHT" })
+        return
+      }
+      setTripStep(0)
+      setBoardStopId(null)
+      form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
+    },
+    [form],
+  )
+
+  /** "Chuyến mới" = BOARD on this route; keep pending ALIGHT for the route so re-selecting restores tap-out. */
   const resetTrip = useCallback(() => {
+    const currentRouteId = form.getFieldValue("routeId") as number | undefined
+    if (currentRouteId != null && tripStep === 1 && boardStopId != null) {
+      saveGateTripForRoute({
+        tripStep: 1,
+        boardStopId,
+        routeId: currentRouteId,
+        stopId: null,
+        direction: "ALIGHT",
+      })
+    }
     setTripStep(0)
     setBoardStopId(null)
     form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
-  }, [form])
+  }, [form, tripStep, boardStopId])
+
+  /** After logout/login: restore a route that still waits for tap-out. */
+  useEffect(() => {
+    if (loading || sessionRestored || routes.length === 0) return
+    const saved = loadAnyPendingGateTrip()
+    if (!saved) {
+      setSessionRestored(true)
+      return
+    }
+    const routeOk = routes.some((r) => r.routeId === saved.routeId)
+    if (!routeOk) {
+      clearGateTripForRoute(saved.routeId)
+      setSessionRestored(true)
+      return
+    }
+    setTripStep(1)
+    setBoardStopId(saved.boardStopId)
+    form.setFieldsValue({
+      routeId: saved.routeId,
+      stopId: undefined,
+      deviceId: undefined,
+      direction: "ALIGHT",
+    })
+    setSequenceLoading(true)
+    setSessionRestored(true)
+  }, [loading, sessionRestored, routes, form])
 
   const routeId = watched?.routeId
   const stopId = watched?.stopId
   const selectedDirection: GateDirection = tripStep === 0 ? "BOARD" : "ALIGHT"
 
-  /** Clears stop/device and trip when the staff picks another route (UNI-104 Q6 a). */
-  const handleRouteChange = () => {
-    form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
-    setTripStep(0)
-    setBoardStopId(null)
+  /**
+   * Switching route: stash ALIGHT pending for the previous route; restore pending for the next route
+   * (so trip 1 tap-in → trip 2 → back to trip 1 lands on tap-out).
+   */
+  const handleRouteChange = (nextRouteId: number) => {
+    const prevRouteId = routeId
+    if (prevRouteId != null && prevRouteId !== nextRouteId && tripStep === 1 && boardStopId != null) {
+      saveGateTripForRoute({
+        tripStep: 1,
+        boardStopId,
+        routeId: prevRouteId,
+        stopId: null,
+        direction: "ALIGHT",
+      })
+    }
     setSequenceError(null)
     setRouteStops([])
     setSequenceLoading(true)
+    applyPendingOrBoard(nextRouteId)
   }
 
   /** Fills hidden deviceId when a stop is chosen (UNI-104 Q3 a / Q4 a). */
@@ -181,12 +252,31 @@ export function GateContextForm() {
   const onTapFeedback = useCallback(
     (result: TapResponseDto, direction: GateDirection, labels: GateTapContextLabels | null) => {
       setTapBanner({ result, direction, labels })
-      if (!result.allowed || direction !== "BOARD") return
-      const boardedStopId = form.getFieldValue("stopId") as number | undefined
-      if (boardedStopId == null) return
-      setBoardStopId(boardedStopId)
-      setTripStep(1)
-      form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "ALIGHT" })
+      if (!result.allowed) return
+      if (direction === "BOARD") {
+        const boardedStopId = form.getFieldValue("stopId") as number | undefined
+        const boardedRouteId = form.getFieldValue("routeId") as number | undefined
+        if (boardedStopId == null || boardedRouteId == null) return
+        // Same QR boarded again elsewhere → previous route was charged to terminal; drop its "quét xuống".
+        if (result.closedMissedRouteId != null && result.closedMissedRouteId !== boardedRouteId) {
+          clearGateTripForRoute(result.closedMissedRouteId)
+        }
+        setBoardStopId(boardedStopId)
+        setTripStep(1)
+        form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "ALIGHT" })
+        saveGateTripForRoute({
+          tripStep: 1,
+          boardStopId: boardedStopId,
+          routeId: boardedRouteId,
+          stopId: null,
+          direction: "ALIGHT",
+        })
+        return
+      }
+      // ALIGHT done: drop pending for this route; keep ALIGHT UI so idempotent re-scan still works.
+      const alightRouteId = form.getFieldValue("routeId") as number | undefined
+      if (alightRouteId != null) clearGateTripForRoute(alightRouteId)
+      setBoardStopId(null)
     },
     [form],
   )
@@ -222,7 +312,7 @@ export function GateContextForm() {
       : ""
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHero
         icon={NodeIndexOutlined}
         title={t("gate.title", { fallback: "Cổng soát vé" })}
@@ -236,26 +326,6 @@ export function GateContextForm() {
           </Button>
         }
       />
-
-      {tapBanner ? (
-        <TapResultBanner
-          tone={tapBanner.result.allowed ? "success" : "warning"}
-          title={
-            tapBanner.result.allowed
-              ? t("gate.tapSuccess", { fallback: "Quẹt thành công" })
-              : t("gate.tapDenied", { fallback: "Quẹt bị từ chối" })
-          }
-          subtitle={
-            tapBanner.result.denyReason?.trim()
-              ? tapBanner.result.denyReason
-              : tapBanner.direction === "BOARD"
-                ? t("gate.tapSuccessBoardHint", { fallback: "Tap-in đã ghi nhận — chuyển sang bước quẹt xuống khi sẵn sàng." })
-                : t("gate.tapSuccessAlightHint", { fallback: "Tap-out đã ghi nhận — cước đã được chốt theo OD." })
-          }
-          items={buildGateTapBannerItems(t, tapBanner.result, tapBanner.direction, tapBanner.labels)}
-          onDismiss={() => setTapBanner(null)}
-        />
-      ) : null}
 
       {loadError ? <Alert type="error" showIcon message={loadError} /> : null}
       {sequenceError ? <Alert type="error" showIcon message={sequenceError} /> : null}
@@ -287,6 +357,21 @@ export function GateContextForm() {
         />
       ) : null}
 
+      {tripStep === 0 && routeId != null && loadGateTripForRoute(routeId) ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("gate.tripPendingAlight", {
+            fallback: "Tuyến này còn chuyến đã tap-in chưa tap-out.",
+          })}
+          action={
+            <Button size="small" type="primary" onClick={() => applyPendingOrBoard(routeId)}>
+              {t("gate.tripBackToAlight", { fallback: "Quay lại quẹt xuống" })}
+            </Button>
+          }
+        />
+      ) : null}
+
       <Spin
         spinning={loading || sequenceLoading}
         tip={t("gate.loadingCatalog", { fallback: "Đang tải danh mục mạng..." })}
@@ -307,7 +392,7 @@ export function GateContextForm() {
                   value: r.routeId,
                   label: catalogOptionLabel(r.routeCode, r.routeName),
                 }))}
-                onChange={handleRouteChange}
+                onChange={(nextRouteId: number) => handleRouteChange(nextRouteId)}
                 aria-label={t("gate.route", { fallback: "Tuyến" })}
               />
             </Form.Item>
@@ -413,20 +498,67 @@ export function GateContextForm() {
         )}
       </Card>
 
-      <GateTapPanel
-        context={
-          complete && selectedRoute && selectedStop && selectedDevice && selectedDirection
-            ? {
-                routeId: selectedRoute.routeId,
-                stopId: selectedStop.stopId,
-                direction: selectedDirection,
-                deviceId: selectedDevice.deviceId,
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <GateTapPanel
+          embedded
+          context={
+            complete && selectedRoute && selectedStop && selectedDevice && selectedDirection
+              ? {
+                  routeId: selectedRoute.routeId,
+                  stopId: selectedStop.stopId,
+                  direction: selectedDirection,
+                  deviceId: selectedDevice.deviceId,
+                }
+              : null
+          }
+          contextLabels={tapContextLabels}
+          onTapFeedback={onTapFeedback}
+        />
+
+        <Card
+          size="small"
+          className="border-border shadow-card h-full lg:sticky lg:top-4"
+          title={
+            tapBanner?.direction === "ALIGHT"
+              ? t("gate.resultAlightTitle", { fallback: "Kết quả tap-out" })
+              : tapBanner?.direction === "BOARD"
+                ? t("gate.resultBoardTitle", { fallback: "Kết quả tap-in" })
+                : t("gate.resultTitle", { fallback: "Kết quả quẹt" })
+          }
+        >
+          {tapBanner ? (
+            <TapResultBanner
+              tone={tapBanner.result.allowed ? "success" : "warning"}
+              title={
+                tapBanner.result.allowed
+                  ? tapBanner.direction === "ALIGHT"
+                    ? t("gate.tapOutSuccess", { fallback: "Tap-out thành công" })
+                    : t("gate.tapInSuccess", { fallback: "Tap-in thành công" })
+                  : t("gate.tapDenied", { fallback: "Quẹt bị từ chối" })
               }
-            : null
-        }
-        contextLabels={tapContextLabels}
-        onTapFeedback={onTapFeedback}
-      />
+              subtitle={
+                tapBanner.result.denyReason?.trim()
+                  ? tapBanner.result.denyReason
+                  : tapBanner.direction === "BOARD"
+                    ? t("gate.tapSuccessBoardHint", {
+                        fallback: "Tap-in đã ghi nhận — chuyển sang bước quẹt xuống khi sẵn sàng.",
+                      })
+                    : t("gate.tapSuccessAlightHint", {
+                        fallback: "Tap-out đã ghi nhận — cước đã được chốt theo OD.",
+                      })
+              }
+              items={buildGateTapBannerItems(t, tapBanner.result, tapBanner.direction, tapBanner.labels)}
+              onDismiss={() => setTapBanner(null)}
+            />
+          ) : (
+            <Typography.Text type="secondary">
+              {t("gate.resultEmpty", {
+                fallback: "Kết quả quẹt sẽ hiện bên này — không cần lướt lên xem.",
+              })}
+            </Typography.Text>
+          )}
+        </Card>
+      </div>
 
       <RouteStopDiagramModal
         open={diagramOpen}

@@ -46,20 +46,28 @@ export function buildGateTapBannerItems(
       value: formatVnd(result.fareAmountVnd),
     })
   }
-  if (result.rideStatus === "COMPLETED" && result.fareAmountVnd != null) {
+  const closed = result.rideStatus === "COMPLETED" || result.rideStatus === "EXIT_INFERRED"
+  if (closed && result.fareAmountVnd != null) {
     items.push({
-      label: t("gate.tripFare", { fallback: "Phí chuyến" }),
+      label:
+        result.rideStatus === "EXIT_INFERRED"
+          ? t("gate.tripFareInferred", { fallback: "Phí chuyến (tính đến cuối tuyến)" })
+          : t("gate.tripFare", { fallback: "Phí chuyến" }),
       value: formatVnd(result.fareAmountVnd),
     })
   }
-  if (
-    result.rideStatus === "COMPLETED" &&
-    result.releasedAmountVnd != null &&
-    result.releasedAmountVnd > 0
-  ) {
+  if (closed && result.releasedAmountVnd != null && result.releasedAmountVnd > 0) {
     items.push({
       label: t("gate.releasedAmount", { fallback: "Đã hoàn (không đi hết tuyến)" }),
       value: formatVnd(result.releasedAmountVnd),
+    })
+  }
+  if (result.rideStatus === "EXIT_INFERRED") {
+    items.push({
+      label: t("gate.exitInferred", { fallback: "Ghi chú" }),
+      value: t("gate.exitInferredHint", {
+        fallback: "Quên tap-out — hệ thống chốt đến điểm cuối tuyến.",
+      }),
     })
   }
   if (result.balanceVnd != null) {
