@@ -12,7 +12,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { PolicyLink } from "../../policy/components/PolicyLink"
 import type { CurrentUser } from "../../../types/auth"
 import { authErrorMessage, serverErrorCode } from "../lib/authErrorMessage"
-import { demoStaffEmails } from "../lib/demoStaffEmails"
+import { demoStaffGroups, type DemoStaffGroup } from "../lib/demoStaffEmails"
 import { destinationFor } from "../lib/destination"
 import { ForgotPasswordModal } from "./ForgotPasswordModal"
 import { StaffOtpModal } from "./StaffOtpModal"
@@ -43,7 +43,8 @@ export function LoginForm() {
   const [otpOpen, setOtpOpen] = useState<boolean>(false)
   const [forgotOpen, setForgotOpen] = useState<boolean>(false)
   const [forgotEmail, setForgotEmail] = useState<string>("")
-  const [demoEmails] = useState<string[]>(() => demoStaffEmails(process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN))
+  const [demoGroups] = useState<DemoStaffGroup[]>(() => demoStaffGroups(process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN))
+  const demoPassword = process.env.NEXT_PUBLIC_DEMO_STAFF_PASSWORD ?? ""
 
   // Marks the session as started and leaves for the user's landing page (SPECS §1.4 mục 16).
   const enter = (user: CurrentUser) => {
@@ -202,7 +203,7 @@ export function LoginForm() {
         </p>
         <PolicyLink />
 
-        {demoEmails.length > 0 && (
+        {demoGroups.length > 0 && (
           <details className="mt-2 pt-2 border-t border-border group">
             <summary className="flex items-center justify-between min-h-12 text-sm text-text-muted hover:text-primary cursor-pointer select-none">
               <span>{t("auth.login.seedAccountsTitle", { fallback: "Tài khoản nhân viên thử nghiệm (mật khẩu ở .env)" })}</span>
@@ -210,16 +211,24 @@ export function LoginForm() {
                 ▼
               </span>
             </summary>
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {demoEmails.map((email) => (
-                <button
-                  key={email}
-                  type="button"
-                  onClick={() => form.setFieldsValue({ email, password: "" })}
-                  className="text-xs px-2 py-1 rounded bg-surface-muted hover:bg-primary-soft text-text hover:text-primary border border-border cursor-pointer transition-colors"
-                >
-                  {email}
-                </button>
+            <div className="mt-1 space-y-2">
+              {demoGroups.map((group) => (
+                <div key={group.org}>
+                  <p className="text-xs font-semibold text-text-muted mb-1 mt-0">{group.org}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.accounts.map((account) => (
+                      <button
+                        key={account.email}
+                        type="button"
+                        onClick={() => form.setFieldsValue({ email: account.email, password: demoPassword })}
+                        className="text-xs px-2 py-1 rounded bg-surface-muted hover:bg-primary-soft text-text hover:text-primary border border-border cursor-pointer transition-colors"
+                        title={account.email}
+                      >
+                        {account.role}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </details>
