@@ -1,5 +1,7 @@
 # TC: Luồng mua vé liên thông + kích hoạt thẻ ảo
 
+**Evidence (screenshot):** mỗi lần `npm run test:e2e:headed -- e2e/ticket-buy-and-activate-card.spec.ts` ghi PNG vào thư mục cạnh file này: [`evidence/`](./evidence/) (`T1-<timestamp>/01-….png` … `06-….png`).
+
 Phạm vi E2E (journey) ghép hai capability đã có:
 
 | Phần | API / UI | Spec gốc |
