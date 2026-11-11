@@ -9,6 +9,13 @@ import type { GateDirection } from "../../../types/network"
 import type { TapResponseDto } from "../../../types/tap"
 import { QrCameraScanner } from "./QrCameraScanner"
 
+export type GateTapContextLabels = {
+  routeLabel: string
+  stopLabel: string
+  deviceLabel: string
+  mode?: "BUS" | "METRO" | "BRT" | string
+}
+
 type GateTapContext = {
   routeId: number
   stopId: number
@@ -18,24 +25,28 @@ type GateTapContext = {
 
 type GateTapPanelProps = {
   context: GateTapContext | null
-  onTapResult?: (result: TapResponseDto, direction: GateDirection) => void
+  contextLabels?: GateTapContextLabels | null
+  onTapFeedback?: (result: TapResponseDto, direction: GateDirection, labels: GateTapContextLabels | null) => void
 }
 
 type InputMode = "camera" | "paste"
 
-export function GateTapPanel({ context, onTapResult }: GateTapPanelProps) {
+export function GateTapPanel({ context, contextLabels = null, onTapFeedback }: GateTapPanelProps) {
   const { t } = useTranslation()
   const [inputMode, setInputMode] = useState<InputMode>("camera")
   const [qrCode, setQrCode] = useState("")
   const [deviceSeq, setDeviceSeq] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [lastResult, setLastResult] = useState<TapResponseDto | null>(null)
   const inFlightRef = useRef(false)
   const deviceSeqRef = useRef(deviceSeq)
+  const labelsRef = useRef(contextLabels)
   useEffect(() => {
     deviceSeqRef.current = deviceSeq
   }, [deviceSeq])
+  useEffect(() => {
+    labelsRef.current = contextLabels
+  }, [contextLabels])
 
   const submitQr = useCallback(
     async (raw: string) => {
@@ -51,13 +62,9 @@ export function GateTapPanel({ context, onTapResult }: GateTapPanelProps) {
           deviceSeq: seq,
           qrCode: raw.trim(),
         })
-        setLastResult(result)
         setDeviceSeq((s) => s + 1)
-        if (result.allowed) {
-          onTapResult?.(result, context.direction)
-        }
+        onTapFeedback?.(result, context.direction, labelsRef.current)
       } catch (err) {
-        setLastResult(null)
         setError(
           err instanceof ApiError
             ? err.message || t("gate.tapError", { fallback: "Quẹt thất bại." })
@@ -68,7 +75,7 @@ export function GateTapPanel({ context, onTapResult }: GateTapPanelProps) {
         setSubmitting(false)
       }
     },
-    [context, onTapResult, t],
+    [context, onTapFeedback, t],
   )
 
   const onCameraScan = useCallback(
@@ -132,54 +139,6 @@ export function GateTapPanel({ context, onTapResult }: GateTapPanelProps) {
       )}
 
       {error ? <Alert className="mt-3" type="error" showIcon message={error} /> : null}
-
-      {lastResult ? (
-        <Alert
-          className="mt-3"
-          type={lastResult.allowed ? "success" : "warning"}
-          showIcon
-          message={
-            lastResult.allowed
-              ? t("gate.tapSuccess", { fallback: "Quẹt thành công" })
-              : t("gate.tapDenied", { fallback: "Quẹt bị từ chối" })
-          }
-          description={
-            <ul className="m-0 list-none space-y-1 p-0 text-sm">
-              {lastResult.rideId != null ? (
-                <li>
-                  {t("gate.rideId", { fallback: "Mã chuyến" })}: {lastResult.rideId}
-                </li>
-              ) : null}
-              {lastResult.rideStatus === "OPEN" && lastResult.fareAmountVnd != null ? (
-                <li>
-                  {t("gate.heldAmount", { fallback: "Đã giữ (đến cuối tuyến)" })}:{" "}
-                  {lastResult.fareAmountVnd.toLocaleString("vi-VN")} ₫
-                </li>
-              ) : null}
-              {lastResult.rideStatus === "COMPLETED" && lastResult.fareAmountVnd != null ? (
-                <li>
-                  {t("gate.tripFare", { fallback: "Phí chuyến" })}:{" "}
-                  {lastResult.fareAmountVnd.toLocaleString("vi-VN")} ₫
-                </li>
-              ) : null}
-              {lastResult.rideStatus === "COMPLETED" &&
-              lastResult.releasedAmountVnd != null &&
-              lastResult.releasedAmountVnd > 0 ? (
-                <li>
-                  {t("gate.releasedAmount", { fallback: "Đã hoàn (không đi hết tuyến)" })}:{" "}
-                  {lastResult.releasedAmountVnd.toLocaleString("vi-VN")} ₫
-                </li>
-              ) : null}
-              {lastResult.balanceVnd != null ? (
-                <li>
-                  {t("gate.balance", { fallback: "Số dư ví" })}:{" "}
-                  {lastResult.balanceVnd.toLocaleString("vi-VN")} ₫
-                </li>
-              ) : null}
-            </ul>
-          }
-        />
-      ) : null}
     </Card>
   )
 }

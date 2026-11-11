@@ -50,41 +50,55 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
             "FREE_MERIT", "MERIT_CERT",
             "PRIORITY_IZ_WORKER", "WORKER_CONFIRM");
 
+    private static final String DOCUMENT_MATCH_RULE = """
+            Also set documentMatch to true ONLY if every provided image clearly shows the expected document type above.
+            Set documentMatch to false for CCCD, selfie, unrelated papers, blank, or unreadable images.
+            Always include documentMatch (boolean) and rejectionReason (null when documentMatch is true).
+            """;
+
     private static final Map<String, String> PROMPTS = Map.of(
             "PRIORITY_STUDENT",
             """
                     You are reading a Vietnamese university/college student card (thẻ sinh viên).
                     Extract visible fields and return ONLY one JSON object (no markdown) with keys:
-                    fullName, dateOfBirth, studentId, schoolName, facultyOrMajor, courseOrExpiry.
+                    documentMatch, rejectionReason, fullName, dateOfBirth, studentId, schoolName, facultyOrMajor, courseOrExpiry.
                     Use null for missing fields. Keep Vietnamese diacritics.
                     dateOfBirth must be yyyy-MM-dd when readable (convert from dd/MM/yyyy if printed that way).
-                    """,
+                    """
+                    + DOCUMENT_MATCH_RULE,
             "FREE_POOR",
             """
                     You are reading a Vietnamese poor-household certificate (Giấy chứng nhận hộ nghèo / sổ hộ nghèo).
                     Extract visible fields and return ONLY one JSON object (no markdown) with keys:
-                    fullName, householdAddress, certificateNumber, issuingAuthority, effectiveYear.
+                    documentMatch, rejectionReason, fullName, householdAddress, certificateNumber, issuingAuthority, effectiveYear.
                     fullName is chủ hộ or the named household member. issuingAuthority is UBND cấp xã/phường.
                     Use null for missing fields. Keep Vietnamese diacritics.
-                    """,
+                    """
+                    + DOCUMENT_MATCH_RULE,
             "FREE_DISABLED",
             """
                     You are reading a Vietnamese disability confirmation certificate (giấy xác nhận mức độ khuyết tật).
-                    Return ONLY one JSON object with keys: fullName, disabilityLevel, certificateNumber, issuingAuthority.
+                    Return ONLY one JSON object with keys:
+                    documentMatch, rejectionReason, fullName, disabilityLevel, certificateNumber, issuingAuthority.
                     Use null for missing fields. Keep Vietnamese diacritics.
-                    """,
+                    """
+                    + DOCUMENT_MATCH_RULE,
             "FREE_MERIT",
             """
                     You are reading a Vietnamese meritorious-person certificate (giấy chứng nhận người có công).
-                    Return ONLY one JSON object with keys: fullName, meritCategory, certificateNumber, issuingAuthority.
+                    Return ONLY one JSON object with keys:
+                    documentMatch, rejectionReason, fullName, meritCategory, certificateNumber, issuingAuthority.
                     Use null for missing fields. Keep Vietnamese diacritics.
-                    """,
+                    """
+                    + DOCUMENT_MATCH_RULE,
             "PRIORITY_IZ_WORKER",
             """
                     You are reading a Vietnamese industrial-zone worker confirmation letter.
-                    Return ONLY one JSON object with keys: fullName, companyOrZoneName, employeeCode, confirmationValidTo.
+                    Return ONLY one JSON object with keys:
+                    documentMatch, rejectionReason, fullName, companyOrZoneName, employeeCode, confirmationValidTo.
                     Use null for missing fields. Keep Vietnamese diacritics.
-                    """);
+                    """
+                    + DOCUMENT_MATCH_RULE);
 
     GeminiOcrProperties geminiOcrProperties;
     RestTemplate geminiOcrRestTemplate;
@@ -121,6 +135,7 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
             String responseBody = callWithRetries(body.toString());
             JsonNode root = objectMapper.readTree(responseBody == null ? "{}" : responseBody);
             JsonNode fields = parseJsonObject(extractModelText(root));
+            assertDocumentMatches(fields);
             EntitlementOcrResponse.EntitlementOcrResponseBuilder b = EntitlementOcrResponse.builder()
                     .entitlementCode(code)
                     .documentType(documentType)
@@ -328,6 +343,17 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
         }
         String mime = contentType.toLowerCase(Locale.ROOT).strip();
         return "image/jpg".equals(mime) ? "image/jpeg" : mime;
+    }
+
+    /** Rejects OCR when Gemini says the upload is not the expected entitlement proof. */
+    static void assertDocumentMatches(JsonNode fields) {
+        JsonNode match = fields.path("documentMatch");
+        boolean ok = match.isBoolean()
+                ? match.asBoolean()
+                : "true".equalsIgnoreCase(match.asText(""));
+        if (!ok) {
+            throw new AppException(ErrorCode.ENTITLEMENT_OCR_WRONG_DOCUMENT);
+        }
     }
 
     private static String text(JsonNode node, String field) {
