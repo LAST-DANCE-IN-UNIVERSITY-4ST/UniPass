@@ -148,6 +148,11 @@ export function MetroBoard({
           dayType,
           boardPlace: stationName,
           destination: row.destName ?? "",
+          boardLatitude: null,
+          boardLongitude: null,
+          destinationLatitude: null,
+          destinationLongitude: null,
+          stops: [],
           runFrom: row.originName ?? stationName,
           runTo: row.destName ?? "",
           extras: [

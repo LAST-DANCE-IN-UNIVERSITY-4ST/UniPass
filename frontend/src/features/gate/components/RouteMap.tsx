@@ -22,6 +22,8 @@ export type RouteMapProps = {
   mode: "bus" | "metro"
   /** Join the stops in order with a line (a route). Off for the two points of one ride. */
   drawLine?: boolean
+  /** Height of the map frame. The trip drawer uses a shorter frame than the route board. */
+  frameClassName?: string
   ariaLabel: string
 }
 
@@ -44,7 +46,7 @@ function escapeHtml(text: string): string {
  * A real map (OpenStreetMap tiles, Leaflet) of the stops of a route or the two stops of a ride, at the coordinates stored
  * for each stop (UNI-79 Q15, Q16, Q20). Leaflet is loaded in the browser only. It never changes any stop: it only draws.
  */
-export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapProps) {
+export function RouteMap({ stops, mode, drawLine = true, frameClassName, ariaLabel }: RouteMapProps) {
   const { t } = useTranslation()
   const holder = useRef<HTMLDivElement | null>(null)
 
@@ -112,8 +114,12 @@ export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapPr
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 })
       // The diagram sits in a modal that is still sizing itself when Leaflet first measures the box.
       const refreshSize = window.setTimeout(() => map.invalidateSize(), 200)
+      const refreshAfterOpen = window.setTimeout(() => map.invalidateSize(), 450)
+      const refreshAfterModal = window.setTimeout(() => map.invalidateSize(), 700)
       cleanup = () => {
         window.clearTimeout(refreshSize)
+        window.clearTimeout(refreshAfterOpen)
+        window.clearTimeout(refreshAfterModal)
         map.remove()
       }
     })
@@ -138,7 +144,7 @@ export function RouteMap({ stops, mode, drawLine = true, ariaLabel }: RouteMapPr
       ref={holder}
       role="img"
       aria-label={ariaLabel}
-      className="z-0 h-[320px] w-full overflow-hidden rounded-xl border border-border sm:h-[420px]"
+      className={`z-0 w-full overflow-hidden rounded-xl border border-border ${frameClassName ?? "h-[320px] sm:h-[420px]"}`}
     />
   )
 }

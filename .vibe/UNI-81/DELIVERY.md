@@ -19,7 +19,7 @@ REDIS_HOST, REDIS_PORT, REDIS_PASSWORD (có thể để trống), NOTIFICATION_R
 
 1. Cập nhật `.env` bằng `node scripts/init-env.mjs`.
 2. `docker compose up` (có service `redis` ghim `redis:8.8.3-alpine`).
-3. Flyway chạy `V37__notification.sql`. Nếu DB dev đã chạy bản V37 cũ: reset DB hoặc `flyway repair`.
+3. Flyway chạy `V39__notification.sql`. Nếu DB dev đã chạy bản V37 notification cũ (nay là V39): reset DB hoặc `flyway repair`.
 
 ## Thay đổi thiết kế cần báo team
 

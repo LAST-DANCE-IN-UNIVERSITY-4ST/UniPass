@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Alert, Button, Form, Input, Progress, Spin, Tag, Typography, Upload } from "antd"
+import { Alert, App, Button, Form, Input, Progress, Spin, Tag, Typography, Upload } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
 import { DeleteOutlined, InboxOutlined, IdcardOutlined, ReloadOutlined } from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
@@ -146,6 +146,7 @@ type Props = {
 
 export function IdentityVerifySection({ onStatusChange, forceResubmit = false }: Props) {
   const { t } = useTranslation()
+  const { message: toast, modal } = App.useApp()
   const [form] = Form.useForm<FormValues>()
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
   const [loading, setLoading] = useState(true)
@@ -154,9 +155,20 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
   const [ocrProgress, setOcrProgress] = useState(0)
   const [frontList, setFrontList] = useState<UploadFile[]>([])
   const [backList, setBackList] = useState<UploadFile[]>([])
-  const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null)
   const ocrKeyRef = useRef<string>("")
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const showError = useCallback(
+    (content: string) => {
+      modal.error({
+        title: t("identity.errorTitle", { fallback: "Không thể xác thực danh tính" }),
+        content,
+        centered: true,
+        okText: t("common.close", { fallback: "Đóng" }),
+      })
+    },
+    [modal, t],
+  )
 
   const applyStatus = useCallback(
     (next: PassengerIdentityStatusDto) => {
@@ -174,13 +186,11 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
         if (!cancelled) applyStatus(data)
       } catch (err) {
         if (!cancelled) {
-          setMessage({
-            type: "error",
-            text:
-              err instanceof ApiError
-                ? err.message
-                : t("identity.loadError", { fallback: "Không tải được trạng thái xác thực." }),
-          })
+          showError(
+            err instanceof ApiError
+              ? err.message
+              : t("identity.loadError", { fallback: "Không tải được trạng thái xác thực." }),
+          )
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -189,7 +199,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
     return () => {
       cancelled = true
     }
-  }, [applyStatus, t])
+  }, [applyStatus, showError, t])
 
   useEffect(() => {
     return () => {
@@ -208,10 +218,6 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
 
       setOcrLoading(true)
       setOcrProgress(8)
-      setMessage({
-        type: "info",
-        text: t("identity.ocrRunning", { fallback: "Đang đọc thông tin trên CCCD…" }),
-      })
       if (progressTimerRef.current) clearInterval(progressTimerRef.current)
       progressTimerRef.current = setInterval(() => {
         setOcrProgress((p) => (p >= 90 ? p : p + 7))
@@ -232,21 +238,20 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
           features: data.features ?? undefined,
         })
         setOcrProgress(100)
-        setMessage({
-          type: "success",
-          text: t("identity.ocrSuccess", {
+        toast.success(
+          t("identity.ocrSuccess", {
             fallback: "Đã đọc CCCD — kiểm tra và sửa nếu cần rồi gửi xác thực.",
           }),
-        })
+        )
       } catch (err) {
-        ocrKeyRef.current = ""
-        setMessage({
-          type: "error",
-          text:
-            err instanceof ApiError
-              ? err.message
-              : t("identity.ocrError", { fallback: "Không đọc được thông tin CCCD." }),
-        })
+        // Keep ocrKeyRef so the same pair is not auto-retried (avoids infinite OCR loop).
+        showError(
+          err instanceof ApiError
+            ? err.message
+            : t("identity.ocrError", {
+                fallback: "Không đọc được thông tin CCCD. Cần đúng mặt trước và mặt sau.",
+              }),
+        )
       } finally {
         if (progressTimerRef.current) {
           clearInterval(progressTimerRef.current)
@@ -256,34 +261,30 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
         setTimeout(() => setOcrProgress(0), 600)
       }
     },
-    [form, t],
+    [form, showError, t, toast],
   )
 
+  // Fire OCR only when the photo pair changes — never when ocrLoading flips
+  // (that + clearing the key on error caused an infinite retry loop).
   useEffect(() => {
     const front = frontList[0]?.originFileObj
     const back = backList[0]?.originFileObj
-    if (!front || !back || ocrLoading || pendingOrSaving()) return
+    if (!front || !back || status?.reviewStatus === "PENDING" || saving) return
     void runOcr(front, back)
-
-    function pendingOrSaving() {
-      return status?.reviewStatus === "PENDING" || saving
-    }
-  }, [frontList, backList, ocrLoading, runOcr, saving, status?.reviewStatus])
+  }, [frontList, backList, runOcr, saving, status?.reviewStatus])
 
   const onFinish = async (values: FormValues) => {
     const photoFront = frontList[0]?.originFileObj
     const photoBack = backList[0]?.originFileObj
     if (!photoFront || !photoBack) {
-      setMessage({
-        type: "error",
-        text: t("identity.photoRequired", {
+      showError(
+        t("identity.photoRequired", {
           fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPEG/PNG).",
         }),
-      })
+      )
       return
     }
     setSaving(true)
-    setMessage(null)
     try {
       const next = await submitIdentityVerification({
         idNumber: values.idNumber,
@@ -291,24 +292,14 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
         photoBack,
       })
       applyStatus(next)
-      form.resetFields()
-      revokePreviews(frontList)
-      revokePreviews(backList)
-      setFrontList([])
-      setBackList([])
-      ocrKeyRef.current = ""
-      setMessage({
-        type: "success",
-        text: t("identity.submitSuccess", { fallback: "Đã nộp ảnh. Chờ nhân viên duyệt." }),
-      })
+      // Keep photos + form values so the passenger can still review what was submitted.
+      toast.success(t("identity.submitSuccess", { fallback: "Đã nộp ảnh. Chờ nhân viên duyệt." }))
     } catch (err) {
-      setMessage({
-        type: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : t("identity.submitError", { fallback: "Không nộp được hồ sơ xác thực." }),
-      })
+      showError(
+        err instanceof ApiError
+          ? err.message
+          : t("identity.submitError", { fallback: "Không nộp được hồ sơ xác thực." }),
+      )
     } finally {
       setSaving(false)
     }
@@ -353,7 +344,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
       <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
         {t("identity.applyHint", {
           fallback:
-            "Chỉ cần tải ảnh mặt trước và mặt sau CCCD — hệ thống tự đọc và điền thông tin. Kiểm tra rồi gửi để nhân viên duyệt.",
+            "Tải đúng 1 ảnh mặt trước và 1 ảnh mặt sau CCCD (đúng ô). Ảnh khác hoặc đổi chỗ mặt sẽ bị từ chối. Hệ thống tự đọc và điền thông tin.",
         })}
       </Typography.Paragraph>
 
@@ -472,8 +463,6 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
           </Button>
         </Form>
       </Spin>
-
-      {message ? <Alert type={message.type} showIcon message={message.text} /> : null}
     </div>
   )
 }

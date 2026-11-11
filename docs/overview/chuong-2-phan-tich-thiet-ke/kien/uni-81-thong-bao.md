@@ -116,7 +116,7 @@ erDiagram
     }
 ```
 
-Bốn điểm lệch so với 09 (khóa chính và phân vùng, `CreatedAt`, `AttemptCount`, ràng buộc duy nhất `(TemplateCode, Channel)`) và quyết định của người dùng ở từng điểm được ghi ở `docs/database/09-dispute-notification-report.md` §7 (Nhật ký thay đổi thiết kế). Không có bảng hay cột nào bị xóa. Kiểu dữ liệu `AttemptCount` lấy theo `V37__notification.sql`.
+Bốn điểm lệch so với 09 (khóa chính và phân vùng, `CreatedAt`, `AttemptCount`, ràng buộc duy nhất `(TemplateCode, Channel)`) và quyết định của người dùng ở từng điểm được ghi ở `docs/database/09-dispute-notification-report.md` §7 (Nhật ký thay đổi thiết kế). Không có bảng hay cột nào bị xóa. Kiểu dữ liệu `AttemptCount` lấy theo `V39__notification.sql`.
 
 Chỉ mục: `(PassengerId, CreatedAt DESC)`, `(UserAccountId, Status)` với `Status <> 'READ'`, `(Status, ScheduledAt)` với `Status = 'PENDING'`, `(BusinessDate)`, `(NotificationTemplateId)`.
 

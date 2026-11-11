@@ -243,7 +243,7 @@ PK ghép đủ 4 cột (hoặc dùng bigint identity + UX) để một instance 
 
 ## 7. Nhật ký thay đổi thiết kế
 
-Từ 12/11/2026 ba bảng thông báo (`tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference`) được code ở mức **P1** theo UNI-81 (chủ bảng: Kiên). Khiếu nại (§4.1 đến §4.3) và báo cáo (§4.7 đến §4.9) vẫn **để trên giấy**. Kênh làm thật: `IN_APP` và `EMAIL`; `PUSH`, `SMS`, `WEBHOOK` là "designed, not built". Migration: `V37__notification.sql`. Không có bảng hay cột nào bị xóa. Có bốn lệch so với thiết kế gốc ở §4.4 và §4.5, nguồn là các ô Answer của `.vibe/UNI-81/SPECS.md`:
+Từ 12/11/2026 ba bảng thông báo (`tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference`) được code ở mức **P1** theo UNI-81 (chủ bảng: Kiên). Khiếu nại (§4.1 đến §4.3) và báo cáo (§4.7 đến §4.9) vẫn **để trên giấy**. Kênh làm thật: `IN_APP` và `EMAIL`; `PUSH`, `SMS`, `WEBHOOK` là "designed, not built". Migration: `V39__notification.sql`. Không có bảng hay cột nào bị xóa. Có bốn lệch so với thiết kế gốc ở §4.4 và §4.5, nguồn là các ô Answer của `.vibe/UNI-81/SPECS.md`:
 
 | Ngày | Task | Thay đổi | Lý do (Answer) |
 |---|---|---|---|

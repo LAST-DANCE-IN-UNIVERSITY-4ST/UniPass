@@ -43,7 +43,7 @@ Web: SSE nhận tín hiệu ──> gọi lại API danh sách và đếm chưa 
 
 | File | Việc | Spec |
 |---|---|---|
-| `server/src/main/resources/db/migration/V37__notification.sql` | Tạo `tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference` đúng 09 §4.4–4.6; `tblNotification` là bảng thường, khóa chính `NotificationId` (bigint identity), giữ `BusinessDate`, thêm `CreatedAt` và `AttemptCount`; chỉ mục theo `(PassengerId, CreatedAt DESC)`, `(UserAccountId, Status)` WHERE chưa đọc, `(Status, ScheduledAt)` WHERE `PENDING`; seed mẫu (Q17) | Q2 A, Q4 B, Q12, Q17 |
+| `server/src/main/resources/db/migration/V39__notification.sql` | Tạo `tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference` đúng 09 §4.4–4.6; `tblNotification` là bảng thường, khóa chính `NotificationId` (bigint identity), giữ `BusinessDate`, thêm `CreatedAt` và `AttemptCount`; chỉ mục theo `(PassengerId, CreatedAt DESC)`, `(UserAccountId, Status)` WHERE chưa đọc, `(Status, ScheduledAt)` WHERE `PENDING`; seed mẫu (Q17) | Q2 A, Q4 B, Q12, Q17 |
 | `server/src/main/resources/application.properties` | Khóa cấu hình đọc từ env (mục 8) | Q12–Q14 |
 | `server/pom.xml` | Thêm `spring-boot-starter-data-redis` (phiên bản do Spring Boot 3.4.13 quản lý) | B8 |
 | `docker-compose.yml` | Dịch vụ `redis` (tag ghim, bind `127.0.0.1`, mật khẩu từ `.env`) và biến môi trường cho `server`. **Tuấn Anh sở hữu file này, cần báo** | B8, Q13 |
@@ -189,7 +189,7 @@ UNI-81 hiển thị tiền nhưng không tính tiền. Hai số khóa được d
 | `NotificationRetentionJob` gộp vào `NotificationDispatchScheduler` (dọn một lần mỗi ngày nghiệp vụ) | Không thêm biến môi trường chu kỳ dọn |
 | Cài đặt kênh dùng `PATCH /notifications/preferences/{channel}` thay vì `PUT` | `apiRequest` của frontend chỉ có GET, POST, PATCH, DELETE; không sửa file dùng chung |
 | Thêm biến môi trường `NOTIFICATION_TIMEZONE` | Múi giờ của giờ yên tĩnh phải đọc từ `.env` (rule backend), khớp `DEFAULT_TZ` của 11 |
-| `V37__notification.sql`: `tblNotificationTemplate` unique theo `(TemplateCode, Channel)` thay vì chỉ `TemplateCode`; thêm chỉ mục cho khóa ngoại `NotificationTemplateId` | Q17 cần hai dòng mẫu cho một mã (IN_APP và EMAIL). Lệch thứ tư so với 09, ghi vào "Nhật ký thay đổi thiết kế" ở bước 4 |
+| `V39__notification.sql`: `tblNotificationTemplate` unique theo `(TemplateCode, Channel)` thay vì chỉ `TemplateCode`; thêm chỉ mục cho khóa ngoại `NotificationTemplateId` | Q17 cần hai dòng mẫu cho một mã (IN_APP và EMAIL). Lệch thứ tư so với 09, ghi vào "Nhật ký thay đổi thiết kế" ở bước 4 |
 | Sửa `server/src/test/java/vn/unipass/passenger/IdentityVerificationUnitTest.java` (thêm một đối số vào constructor) | `IdentityReviewServiceImpl` có thêm `NotificationPublisher`; test hiện có khởi tạo trực tiếp |
 | `TicketLifecycleServiceImpl` thêm `TransitAccountRepository` | Tìm hành khách của tài khoản vé |
 | Frontend thêm `features/notifications/components/NotificationItem.tsx`, `features/notifications/lib/formatNotificationTime.ts`; `components/layout/navConfig.ts` thêm quy tắc route dùng chung `/notifications` (cài đặt chỉ cho hành khách); không thêm mục sidebar | Hàng thông báo dùng chung cho chuông và hộp thư; chặn nhân viên vào trang cài đặt (Q16 (c)) |

@@ -63,7 +63,7 @@ Ngoài phạm vi (SPECS mục 2): `PUSH`, `SMS`, `WEBHOOK`, khiếu nại, báo 
 - `EventSource` nhận tín hiệu, polling 30 giây chạy song song để một proxy giữ luồng lại cũng chỉ trễ vài giây (PLAN §13b).
 
 ### 1.4.3. Cơ sở dữ liệu và hạ tầng
-- **PostgreSQL 16**, Flyway `V37__notification.sql` (ba bảng, chỉ mục, seed 20 mã mẫu theo cặp mã và kênh).
+- **PostgreSQL 16**, Flyway `V39__notification.sql` (ba bảng, chỉ mục, seed 20 mã mẫu theo cặp mã và kênh).
 - **Redis** (image `redis:8.8.3-alpine`, tag ghim) chạy trong `docker-compose.yml`, bind `127.0.0.1`, mật khẩu từ `.env`. File `docker-compose.yml` thuộc Tuấn Anh, cần báo.
 - Bốn điểm lệch so với thiết kế gốc của 09 (khóa chính và phân vùng, `CreatedAt`, `AttemptCount`, ràng buộc duy nhất của mẫu) được ghi ở `docs/database/09-dispute-notification-report.md` §7. Chưa có bảng hay cột nào bị xóa.
 - Thay đổi dùng chung: `server/pom.xml` thêm cấu hình `maven-surefire-plugin` (báo cáo JUnit 5 ghi `@DisplayName`, bắt đầu bằng T-id, để `scripts/test-report.mjs` ghép ca). Thay đổi này ảnh hưởng báo cáo test của cả nhóm và cần báo cho Tuấn Anh, Bảo.

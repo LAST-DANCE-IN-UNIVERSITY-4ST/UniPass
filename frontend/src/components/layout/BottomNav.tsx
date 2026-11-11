@@ -8,8 +8,8 @@ import { useTranslation } from "../../lib/i18n/i18nContext"
 import { PASSENGER_NAV_ITEMS } from "./navConfig"
 
 /**
- * Bottom navigation bar for Passenger mobile screens (< 768px) (unipass-responsive-ui, Q3).
- * Provides thumb-friendly one-handed touch targets (>= 48px) and safe-area inset protection.
+ * Bottom navigation for passenger phones (< md): icon-only tabs to avoid label crowding
+ * on 360–440px viewports (unipass-responsive-ui). Labels stay on aria-label for a11y.
  */
 export function BottomNav() {
   const pathname = usePathname()
@@ -20,11 +20,11 @@ export function BottomNav() {
 
   return (
     <nav
-      aria-label="Mobile bottom navigation"
-      className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 px-1 md:hidden flex items-center justify-around shadow-popover"
+      aria-label={t("layout.bottomNav", { fallback: "Điều hướng dưới" })}
+      className="fixed bottom-0 inset-x-0 z-40 flex items-stretch justify-around border-t border-border bg-surface/95 px-1 pt-1 shadow-popover backdrop-blur-sm pb-[max(0.35rem,env(safe-area-inset-bottom))] md:hidden"
     >
       {PASSENGER_NAV_ITEMS.map((item) => {
-        const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
+        const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
         const label = t(item.labelKey, { fallback: item.fallbackLabel })
         const IconComponent = item.icon
 
@@ -32,14 +32,27 @@ export function BottomNav() {
           <Link
             key={item.key}
             href={item.href}
+            aria-label={label}
+            title={label}
             aria-current={isActive ? "page" : undefined}
-            className={`flex flex-col items-center justify-center flex-1 min-h-12 py-1 px-0.5 text-center transition-colors cursor-pointer touch-manipulation select-none ${isActive ? "text-primary font-semibold" : "text-text-muted hover:text-text"
-              }`}
+            className={`relative flex min-h-12 min-w-12 flex-1 flex-col items-center justify-center touch-manipulation select-none transition-colors ${
+              isActive ? "text-primary" : "text-text-muted active:text-text"
+            }`}
           >
-            <span className="text-lg leading-none mb-1" aria-hidden>
+            {isActive ? (
+              <span
+                aria-hidden
+                className="absolute top-0 h-0.5 w-6 rounded-full bg-primary"
+              />
+            ) : null}
+            <span
+              aria-hidden
+              className={`flex h-10 w-10 items-center justify-center rounded-full text-xl leading-none ${
+                isActive ? "bg-primary-soft" : ""
+              }`}
+            >
               <IconComponent />
             </span>
-            <span className="text-xs truncate max-w-[64px]">{label}</span>
           </Link>
         )
       })}

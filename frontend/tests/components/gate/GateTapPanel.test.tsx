@@ -1,9 +1,14 @@
+import { useState } from "react"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
 import { GateTapPanel } from "../../../src/features/gate/components/GateTapPanel"
+import { TapResultBanner } from "../../../src/features/gate/components/TapResultBanner"
+import { buildGateTapBannerItems } from "../../../src/features/gate/lib/buildTapBannerItems"
 import { SCAN_COOLDOWN_MS } from "../../../src/features/gate/components/QrCameraScanner"
-import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
+import { I18nProvider, useTranslation } from "../../../src/lib/i18n/i18nContext"
 import { installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
+import type { TapResponseDto } from "../../../src/types/tap"
+import type { GateDirection } from "../../../src/types/network"
 
 vi.mock("../../../src/features/gate/components/QrCameraScanner", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/features/gate/components/QrCameraScanner")>()
@@ -37,6 +42,13 @@ const context = {
   deviceId: 10,
 }
 
+const labels = {
+  routeLabel: "07 · Bus 07",
+  stopLabel: "S01 · Cát Linh",
+  deviceLabel: "AFC-01 (VALIDATOR)",
+  mode: "BUS" as const,
+}
+
 const tapOk = {
   allowed: true,
   resultCode: "ALLOW",
@@ -49,10 +61,40 @@ const tapOk = {
   releasedAmountVnd: null,
 }
 
-function renderPanel(onTapResult?: (r: unknown, d: string) => void) {
+function GateTapHarness({
+  direction = "BOARD",
+  onTapFeedback,
+}: {
+  direction?: GateDirection
+  onTapFeedback?: (r: TapResponseDto, d: GateDirection) => void
+}) {
+  const { t } = useTranslation()
+  const [banner, setBanner] = useState<{ result: TapResponseDto; direction: GateDirection } | null>(null)
+  return (
+    <>
+      {banner ? (
+        <TapResultBanner
+          tone={banner.result.allowed ? "success" : "warning"}
+          title={banner.result.allowed ? "Quẹt thành công" : "Quẹt bị từ chối"}
+          items={buildGateTapBannerItems(t, banner.result, banner.direction, labels)}
+        />
+      ) : null}
+      <GateTapPanel
+        context={{ ...context, direction }}
+        contextLabels={labels}
+        onTapFeedback={(result, dir) => {
+          setBanner({ result, direction: dir })
+          onTapFeedback?.(result, dir)
+        }}
+      />
+    </>
+  )
+}
+
+function renderPanel(onTapFeedback?: (r: TapResponseDto, d: GateDirection) => void) {
   return render(
     <I18nProvider>
-      <GateTapPanel context={context} onTapResult={onTapResult as never} />
+      <GateTapHarness onTapFeedback={onTapFeedback} />
     </I18nProvider>,
   )
 }
@@ -69,7 +111,6 @@ describe("GateTapPanel", () => {
   })
 
   it("U1 SCAN_COOLDOWN_MS is 700 from SPECS Q3", () => {
-    // Oracle: .vibe/UNI-101/SPECS.md Q3 Answer a, N=700ms
     expect(SCAN_COOLDOWN_MS).toBe(700)
   })
 
@@ -84,16 +125,17 @@ describe("GateTapPanel", () => {
     const calls = installFakeApi({
       "POST /api/v1/taps": ok(tapOk),
     })
-    const onTapResult = vi.fn()
-    renderPanel(onTapResult)
+    const onTapFeedback = vi.fn()
+    renderPanel(onTapFeedback)
 
     fireEvent.click(await screen.findByRole("button", { name: "fake-scan" }))
 
     await waitFor(() => expect(screen.getByText(/Mã chuyến/)).toBeTruthy())
     expect(screen.getByText(/55/)).toBeTruthy()
     expect(screen.getByText(/Đã giữ \(đến cuối tuyến\)/)).toBeTruthy()
+    expect(screen.getByText(/9\.750/)).toBeTruthy()
     expect(screen.getByText(/91\.600/)).toBeTruthy()
-    expect(onTapResult).toHaveBeenCalledWith(expect.objectContaining({ rideId: 55 }), "BOARD")
+    expect(onTapFeedback).toHaveBeenCalledWith(expect.objectContaining({ rideId: 55 }), "BOARD")
 
     const tapCalls = calls.filter((c) => c.url.includes("/taps") && c.method === "POST")
     expect(tapCalls).toHaveLength(1)
@@ -118,9 +160,7 @@ describe("GateTapPanel", () => {
     installFakeApi({ "POST /api/v1/taps": ok(alightOk) })
     render(
       <I18nProvider>
-        <GateTapPanel
-          context={{ ...context, direction: "ALIGHT" }}
-        />
+        <GateTapHarness direction="ALIGHT" />
       </I18nProvider>,
     )
     fireEvent.click(await screen.findByRole("button", { name: "fake-scan" }))
@@ -188,4 +228,3 @@ describe("GateTapPanel", () => {
     await waitFor(() => expect(screen.getByText(/Mã chuyến/)).toBeTruthy())
   })
 })
-

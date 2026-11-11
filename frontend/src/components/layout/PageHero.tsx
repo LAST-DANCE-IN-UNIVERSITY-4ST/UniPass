@@ -42,9 +42,9 @@ export function PageHero({
     return (
       <div className="flex w-full flex-col gap-2">
         {hideBreadcrumb ? null : <PageBreadcrumb title={breadcrumbTitle ?? title} actions={actions} />}
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-text sm:text-2xl">
+            <h1 className="m-0 flex items-center gap-2 text-lg font-bold text-text sm:text-2xl">
               {Icon ? (
                 <span aria-hidden className="inline-flex text-primary">
                   <Icon />
@@ -52,7 +52,9 @@ export function PageHero({
               ) : null}
               <span className="min-w-0">{title}</span>
             </h1>
-            {subtitle ? <p className="m-0 mt-1 text-sm text-text-muted">{subtitle}</p> : null}
+            {subtitle ? (
+              <p className="m-0 mt-1 text-xs leading-snug text-text-muted sm:text-sm">{subtitle}</p>
+            ) : null}
           </div>
           {heroActions}
         </div>

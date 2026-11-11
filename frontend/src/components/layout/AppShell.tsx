@@ -101,11 +101,23 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Content Container */}
         <Content
-          className={`flex min-w-0 flex-1 flex-col min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-16 md:pb-0" : ""
-            }`}
+          className={`flex min-w-0 flex-1 flex-col min-h-[calc(100dvh-4rem)] overflow-x-hidden bg-page text-text sm:min-h-[calc(100dvh-4.5rem)] ${
+            isPassenger
+              ? "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0"
+              : ""
+          }`}
         >
-          <div className="w-full min-w-0 flex-1 p-4 sm:p-6 md:p-8">{children}</div>
-          <Footer />
+          <div
+            className={`w-full min-w-0 flex-1 ${
+              isPassenger ? "mx-auto max-w-lg px-3 py-3 sm:max-w-none sm:p-6 md:p-8" : "p-4 sm:p-6 md:p-8"
+            }`}
+          >
+            {children}
+          </div>
+          {/* Full footer is too dense on passenger phones; keep it from md up. */}
+          <div className={isPassenger ? "hidden md:block" : undefined}>
+            <Footer />
+          </div>
         </Content>
       </Layout>
 

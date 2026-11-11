@@ -148,8 +148,13 @@ public class TapServiceImpl implements TapService {
         if (!rideJdbcRepository.lockFareMedium(medium.fareMediumId())) {
             throw new AppException(ErrorCode.FARE_MEDIUM_NOT_FOUND);
         }
-        if (rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId()).isPresent()) {
-            throw new AppException(ErrorCode.TAP_ALREADY_IN);
+        // Forgotten tap-out: close previous OPEN ride as full trip to terminal, then allow this BOARD.
+        Integer closedMissedRouteId = null;
+        Optional<RideRecord> previousOpen = rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId());
+        if (previousOpen.isPresent()) {
+            RideRecord closed = previousOpen.get();
+            closeMissedAlight(closed, tappedAt);
+            closedMissedRouteId = closed.routeId();
         }
         RouteVariantStop stop = routeVariantStopRepository
                 .findByRouteVariantIdAndStopId(variant.getRouteVariantId(), request.getStopId())
@@ -203,6 +208,7 @@ public class TapServiceImpl implements TapService {
         try {
             rideId = rideJdbcRepository.insertOpen(draft);
         } catch (DataIntegrityViolationException ex) {
+            // Concurrent BOARD after another thread re-opened; surface the same business error.
             throw new AppException(ErrorCode.TAP_ALREADY_IN);
         }
         Long fareAmount = decision.fareAmountVnd();
@@ -227,13 +233,20 @@ public class TapServiceImpl implements TapService {
         }
 
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(rideId)
-                .rideStatus(RideStatus.OPEN).fareAmountVnd(fareAmount).balanceVnd(balance).releasedAmountVnd(null).build();
+                .rideStatus(RideStatus.OPEN).fareAmountVnd(fareAmount).balanceVnd(balance).releasedAmountVnd(null)
+                .closedMissedRouteId(closedMissedRouteId).build();
     }
 
     private TapResponse tapOut(TapRequest request, LocalDate businessDate, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
             Route route, RouteVariant variant, FareMediumLookup medium) {
-        RideRecord open = rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId())
-                .orElseThrow(() -> new AppException(ErrorCode.TAP_OUT_WITHOUT_IN));
+        Optional<RideRecord> openOpt = rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId());
+        if (openOpt.isEmpty()) {
+            // Idempotent ALIGHT: same QR after a successful tap-out returns the closed ride, no second DB write.
+            return rideJdbcRepository.findLatestClosedByFareMedium(medium.fareMediumId())
+                    .map(this::toIdempotentAlightResponse)
+                    .orElseThrow(() -> new AppException(ErrorCode.TAP_OUT_WITHOUT_IN));
+        }
+        RideRecord open = openOpt.get();
         if (Duration.between(open.boardedAt(), tappedAt).toHours() > rideProperties.maxOpenHours()) {
             throw new AppException(ErrorCode.TAP_OUT_WITHOUT_IN);
         }
@@ -310,6 +323,62 @@ public class TapServiceImpl implements TapService {
     // The stop name for a notification text; the id when the stop row is gone.
     private String stopName(Integer stopId) {
         return stopRepository.findById(stopId).map(Stop::getStopName).orElse("điểm dừng " + stopId);
+    }
+
+    /**
+     * Missed alight on a new BOARD: keep the full hold (release 0), destination = terminal of the open ride's variant.
+     * Source: docs/database/07-afc-events-rides.md §6 point 5–8 (EXIT_INFERRED).
+     */
+    private void closeMissedAlight(RideRecord open, OffsetDateTime closedAt) {
+        if (open.routeVariantId() == null || open.originStopId() == null) {
+            throw new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND);
+        }
+        RouteVariantStop terminal = routeVariantStopRepository
+                .findByRouteVariantIdAndIsTerminalTrue(open.routeVariantId())
+                .orElseThrow(() -> new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND));
+        RouteVariantStop origin = routeVariantStopRepository
+                .findByRouteVariantIdAndStopId(open.routeVariantId(), open.originStopId())
+                .orElseThrow(() -> new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND));
+        int distance = networkQuery.distanceToTerminalMetres(open.routeVariantId(), origin.getSeqNo());
+        TransportMode mode = open.modeId() == 2 ? TransportMode.METRO : TransportMode.BUS;
+        FareWeightRateResponse rate = fareService.getFareWeightRate(mode, open.businessDate());
+        long weightMilli = DtiAllocationCalculator.weightMilli(1, distance, rate.getBaseFareVnd(), rate.getPerKmVnd());
+
+        long fareAmount = 0L;
+        RideFareStatus fareStatus = open.fareStatus();
+        if (open.coverageType() == CoverageType.STORED_VALUE) {
+            // No FARE_RELEASE — hold stands as the charged fare through end of route.
+            fareAmount = open.heldAmountVnd() != null ? open.heldAmountVnd() : 0L;
+            fareStatus = RideFareStatus.CHARGED;
+        } else if (open.coverageType() == CoverageType.TIME_PASS) {
+            fareStatus = RideFareStatus.COVERED_BY_PASS;
+        } else if (open.coverageType() == CoverageType.FREE_ENTITLEMENT) {
+            fareStatus = open.fareStatus() == RideFareStatus.WAIVED ? RideFareStatus.WAIVED : RideFareStatus.COVERED_BY_FREE;
+            fareAmount = 0L;
+        } else if (open.fareAmountVnd() != null) {
+            fareAmount = open.fareAmountVnd();
+        }
+
+        rideJdbcRepository.closeAsExitInferred(
+                open.rideId(), open.businessDate(), terminal.getStopId(), closedAt, distance, fareAmount, weightMilli, fareStatus);
+        log.info("[TapService.closeMissedAlight] Closed ride {} as EXIT_INFERRED at terminal stop {}", open.rideId(),
+                terminal.getStopId());
+        systemLogService.log("TapService", "closeMissedAlight", "INFO",
+                "ride=" + open.rideId() + " EXIT_INFERRED terminalStop=" + terminal.getStopId() + " fare=" + fareAmount);
+    }
+
+    private TapResponse toIdempotentAlightResponse(RideRecord ride) {
+        return TapResponse.builder()
+                .allowed(true)
+                .resultCode(TapResultCode.ALLOW)
+                .denyReason(null)
+                .tapEventId(ride.tapOutId())
+                .rideId(ride.rideId())
+                .rideStatus(ride.status())
+                .fareAmountVnd(ride.fareAmountVnd())
+                .balanceVnd(currentBalanceOrNull(ride.transitAccountId()))
+                .releasedAmountVnd(ride.releasedAmountVnd())
+                .build();
     }
 
     private Long currentBalanceOrNull(UUID transitAccountId) {

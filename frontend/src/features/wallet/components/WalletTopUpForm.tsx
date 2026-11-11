@@ -10,6 +10,7 @@ import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../se
 import { payOrderInZaloPay, shouldPayInsideZaloPay, ZaloPayPayCancelled } from "../lib/zalopayBridge"
 import type { TopUpChannel, WalletBalanceDto } from "../../../types/wallet"
 import { QuickAmountChips } from "./QuickAmountChips"
+import { ZaloPayScanPanel } from "./ZaloPayScanPanel"
 import { TopUpReceipt } from "./TopUpReceipt"
 import { WalletPinSetupForm } from "./WalletPinSetupForm"
 
@@ -28,7 +29,7 @@ const MAX_AMOUNT_VND = 20_000_000
 const AMOUNT_STEP_VND = 1_000
 
 /**
- * Amount in, confirm with the wallet PIN, then the browser goes to the payment gateway (UNI-79 Q11). The wallet is credited
+ * Amount in, confirm with the wallet PIN, then the screen shows the ZaloPay-app order code (UNI-79 Q11). The wallet is credited
  * only after the gateway confirms; the result page shows the outcome. In the demo channel the credit is direct. Feedback is an inline Alert, not antd's static
  * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
@@ -39,6 +40,13 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "error"; text: string } | null>(null)
   const [redirecting, setRedirecting] = useState(false)
+  const [zaloPayScan, setZaloPayScan] = useState<{
+    url: string
+    appTransId: string
+    amountVnd: number
+    expiresAt: string
+    sandbox: boolean
+  } | null>(null)
   const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
@@ -102,13 +110,25 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
         window.location.assign(`/wallet/topup-result?app_trans_id=${encodeURIComponent(request.appTransId)}`)
         return
       }
-      if (!request.paymentUrl || !/^https?:\/\//.test(request.paymentUrl)) {
+      if (!request.paymentUrl || !request.paymentUrl.startsWith("https://qcgateway.zalopay.vn/openinapp?order=")) {
         throw new Error(t("wallet.gatewayPageMissing", {
           fallback: "Cổng ZaloPay không trả về trang thanh toán. Ví chưa được cộng tiền.",
         }))
       }
-      setRedirecting(true)
-      window.location.assign(request.paymentUrl)
+      if (!request.appTransId) {
+        throw new Error(t("wallet.gatewayPageMissing", {
+          fallback: "Cổng ZaloPay không trả về trang thanh toán. Ví chưa được cộng tiền.",
+        }))
+      }
+      setPendingAmount(null)
+      pinForm.resetFields()
+      setZaloPayScan({
+        url: request.paymentUrl,
+        appTransId: request.appTransId,
+        amountVnd: request.amountVnd,
+        expiresAt: request.expiresAt,
+        sandbox: request.sandbox,
+      })
     } catch (err) {
       setRedirecting(false)
       const closed = err instanceof ZaloPayPayCancelled
@@ -162,6 +182,18 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
           </Button>
         </div>
       </FormPanel>
+    )
+  }
+
+  if (zaloPayScan) {
+    return (
+      <ZaloPayScanPanel
+        orderUrl={zaloPayScan.url}
+        appTransId={zaloPayScan.appTransId}
+        amountVnd={zaloPayScan.amountVnd}
+        expiresAt={zaloPayScan.expiresAt}
+        sandbox={zaloPayScan.sandbox}
+      />
     )
   }
 

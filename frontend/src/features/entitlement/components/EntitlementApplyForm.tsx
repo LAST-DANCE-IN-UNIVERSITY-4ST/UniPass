@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Alert, Button, Card, Form, Input, Progress, Select, Spin, Upload } from "antd"
+import { Alert, App, Button, Card, Form, Input, Progress, Select, Spin, Upload } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
 import { UploadOutlined } from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
@@ -82,6 +82,7 @@ export function EntitlementApplyForm({
   openUpdateRequestKey = 0,
 }: Props) {
   const { t } = useTranslation()
+  const { message: toast, modal } = App.useApp()
   const [form] = Form.useForm<FormValues>()
   const [types, setTypes] = useState<EntitlementTypeDto[]>([])
   const [history, setHistory] = useState<EntitlementApplicationDto[]>([])
@@ -91,10 +92,21 @@ export function EntitlementApplyForm({
   const [ocrProgress, setOcrProgress] = useState(0)
   const [evidenceList, setEvidenceList] = useState<UploadFile[]>([])
   const [extraList, setExtraList] = useState<UploadFile[]>([])
-  const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null)
   const [updateOpen, setUpdateOpen] = useState(false)
   const ocrKeyRef = useRef("")
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const showError = useCallback(
+    (content: string) => {
+      modal.error({
+        title: t("entitlement.errorTitle", { fallback: "Không thể nộp minh chứng" }),
+        content,
+        centered: true,
+        okText: t("common.close", { fallback: "Đóng" }),
+      })
+    },
+    [modal, t],
+  )
 
   const pendingRow = useMemo(
     () => history.find((row) => row.approvalStatus === "PENDING") ?? null,
@@ -136,13 +148,11 @@ export function EntitlementApplyForm({
         }
       } catch (err) {
         if (!cancelled) {
-          setMessage({
-            type: "error",
-            text:
-              err instanceof ApiError
-                ? err.message
-                : t("entitlement.loadError", { fallback: "Không tải được danh mục miễn giảm." }),
-          })
+          showError(
+            err instanceof ApiError
+              ? err.message
+              : t("entitlement.loadError", { fallback: "Không tải được danh mục miễn giảm." }),
+          )
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -152,7 +162,7 @@ export function EntitlementApplyForm({
       cancelled = true
       if (progressTimerRef.current) clearInterval(progressTimerRef.current)
     }
-  }, [t])
+  }, [showError, t])
 
   const runOcr = useCallback(
     async (code: string, primary: File, extra?: File) => {
@@ -161,10 +171,6 @@ export function EntitlementApplyForm({
       ocrKeyRef.current = key
       setOcrLoading(true)
       setOcrProgress(8)
-      setMessage({
-        type: "info",
-        text: t("entitlement.ocrRunning", { fallback: "Đang đọc thông tin trên minh chứng…" }),
-      })
       if (progressTimerRef.current) clearInterval(progressTimerRef.current)
       progressTimerRef.current = setInterval(() => {
         setOcrProgress((p) => (p >= 90 ? p : p + 7))
@@ -193,21 +199,20 @@ export function EntitlementApplyForm({
           confirmationValidTo: data.confirmationValidTo ?? undefined,
         })
         setOcrProgress(100)
-        setMessage({
-          type: "success",
-          text: t("entitlement.ocrSuccess", {
+        toast.success(
+          t("entitlement.ocrSuccess", {
             fallback: "Đã đọc minh chứng — kiểm tra và sửa nếu cần rồi nộp hồ sơ.",
           }),
-        })
+        )
       } catch (err) {
         // Keep ocrKeyRef so the same file is not auto-retried (avoids infinite OCR loop).
-        setMessage({
-          type: "error",
-          text:
-            err instanceof ApiError
-              ? err.message
-              : t("entitlement.ocrError", { fallback: "Không đọc được thông tin minh chứng." }),
-        })
+        showError(
+          err instanceof ApiError
+            ? err.message
+            : t("entitlement.ocrError", {
+                fallback: "Không đọc được minh chứng. Ảnh phải đúng loại giấy tờ đã chọn.",
+              }),
+        )
       } finally {
         if (progressTimerRef.current) {
           clearInterval(progressTimerRef.current)
@@ -217,7 +222,7 @@ export function EntitlementApplyForm({
         setTimeout(() => setOcrProgress(0), 600)
       }
     },
-    [form, t],
+    [form, showError, t, toast],
   )
 
   // Fire OCR only when the proof file / type changes — never when ocrLoading flips
@@ -233,12 +238,11 @@ export function EntitlementApplyForm({
   const onFinish = async (values: FormValues) => {
     const photoEvidence = evidenceList[0]?.originFileObj
     if (!photoEvidence) {
-      setMessage({
-        type: "error",
-        text: t("entitlement.fileRequired", {
+      showError(
+        t("entitlement.fileRequired", {
           fallback: "Cần chọn ảnh minh chứng (JPEG/PNG).",
         }),
-      })
+      )
       return
     }
     let issuerName = values.issuerName?.trim()
@@ -256,17 +260,15 @@ export function EntitlementApplyForm({
     if (isWorker) documentExpiry = values.confirmationValidTo?.trim() || undefined
 
     if (!issuerName) {
-      setMessage({
-        type: "error",
-        text: t("entitlement.issuerRequired", {
+      showError(
+        t("entitlement.issuerRequired", {
           fallback: "Cần nhập nơi cấp / trường / đơn vị cấp minh chứng.",
         }),
-      })
+      )
       return
     }
 
     setSaving(true)
-    setMessage(null)
     try {
       const created = await submitEntitlementApplication({
         entitlementCode: values.entitlementCode,
@@ -280,33 +282,26 @@ export function EntitlementApplyForm({
         photoExtra: isPoor ? (extraList[0]?.originFileObj as File | undefined) : undefined,
       })
       setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
-      form.resetFields()
-      setEvidenceList([])
-      setExtraList([])
-      ocrKeyRef.current = ""
+      // Keep photos + form values so the passenger can still review what was submitted.
       setUpdateOpen(false)
-      setMessage({
-        type: "success",
-        text: t("entitlement.submitSuccess", {
+      toast.success(
+        t("entitlement.submitSuccess", {
           fallback: "Đã nộp hồ sơ. Trạng thái chờ duyệt.",
         }),
-      })
+      )
     } catch (err) {
-      setMessage({
-        type: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : t("entitlement.submitError", { fallback: "Không nộp được hồ sơ." }),
-      })
+      showError(
+        err instanceof ApiError
+          ? err.message
+          : t("entitlement.submitError", { fallback: "Không nộp được hồ sơ." }),
+      )
     } finally {
       setSaving(false)
     }
   }
 
   // Hide the empty white card when already approved and user hasn't opened "Cập nhật hồ sơ".
-  const hasVisibleContent =
-    !verificationUnlocked || Boolean(pendingRow) || showForm || Boolean(message)
+  const hasVisibleContent = !verificationUnlocked || Boolean(pendingRow) || showForm
 
   if (!hasVisibleContent) return null
 
@@ -648,8 +643,6 @@ export function EntitlementApplyForm({
           </Form>
         </Spin>
       ) : null}
-
-      {message ? <Alert type={message.type} showIcon message={message.text} /> : null}
       </div>
     </Card>
   )

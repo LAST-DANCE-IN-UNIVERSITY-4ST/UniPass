@@ -25,21 +25,30 @@ export function PageBreadcrumb({ title, actions }: PageBreadcrumbProps) {
   const homeHref = user ? destinationFor(user) : "/"
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex min-w-0 items-center justify-between gap-2 sm:gap-3">
       <Breadcrumb
+        className="min-w-0 overflow-hidden [&_ol]:flex-nowrap [&_li]:truncate"
         items={[
           {
             title: (
-              <Link href={homeHref} className="flex items-center gap-1.5 text-text-muted hover:text-primary">
+              <Link
+                href={homeHref}
+                className="flex items-center gap-1.5 text-text-muted hover:text-primary"
+                aria-label={t("layout.breadcrumbHome", { fallback: "Trang chủ" })}
+              >
                 <HomeOutlined aria-hidden />
-                <span>{t("layout.breadcrumbHome", { fallback: "Trang chủ" })}</span>
+                <span className="hidden sm:inline">{t("layout.breadcrumbHome", { fallback: "Trang chủ" })}</span>
               </Link>
             ),
           },
-          { title: <span className="font-medium text-text">{title}</span> },
+          {
+            title: (
+              <span className="block max-w-[12rem] truncate font-medium text-text sm:max-w-none">{title}</span>
+            ),
+          },
         ]}
       />
-      {actions}
+      {actions ? <div className="shrink-0">{actions}</div> : null}
     </div>
   )
 }

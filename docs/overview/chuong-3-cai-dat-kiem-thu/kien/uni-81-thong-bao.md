@@ -28,7 +28,7 @@ Spring Boot 3.4, Java 21, phân tầng `controller` → `service` / `service.imp
 - **Cấu hình**: `NotificationProperties`, `RedisConfig`. Mọi khóa đọc từ `.env`, không có giá trị mặc định trong mã.
 
 ### 3.1.3. PostgreSQL và Redis
-- `V37__notification.sql` tạo `tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference` và seed các mẫu theo cặp (mã, kênh). Bốn điểm lệch thiết kế gốc: `docs/database/09-dispute-notification-report.md` §7.
+- `V39__notification.sql` tạo `tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference` và seed các mẫu theo cặp (mã, kênh). Bốn điểm lệch thiết kế gốc: `docs/database/09-dispute-notification-report.md` §7.
 - Redis `redis:8.8.3-alpine` trong `docker-compose.yml`, bind `127.0.0.1`, mật khẩu từ `.env`. `management.health.redis.enabled=false` để Redis mất không làm hỏng health check của server (Q13 (2)).
 - Hai thay đổi dùng chung cần báo team: `docker-compose.yml` (Tuấn Anh) và `server/pom.xml` (cấu hình `maven-surefire-plugin` ghi `@DisplayName` bắt đầu bằng T-id vào báo cáo JUnit 5 để `scripts/test-report.mjs` ghép ca; ảnh hưởng báo cáo test của cả nhóm).
 
@@ -65,7 +65,7 @@ Các lời gọi vào service của Bảo và Tuấn Anh chỉ thêm một lời
 
 ### 3.3.1. Môi trường thử nghiệm
 - **Hệ điều hành:** Windows 11.
-- **Cơ sở dữ liệu:** PostgreSQL 16 trong Docker Compose, Flyway tới `V37`.
+- **Cơ sở dữ liệu:** PostgreSQL 16 trong Docker Compose, Flyway tới `V39`.
 - **Redis và email:** bản giả (`NotificationSignal`, `JavaMailSender`) trong test, không thêm Testcontainers (SPECS Q13 (4) R). Vì vậy chưa có lần chạy nào với Redis thật.
 - **Lệnh server:** `cd server && sh ./mvnw -B -Dtest='Notification*Test' test` (ngày 12/11/2026).
 - **Lệnh frontend:** `cd frontend && npx vitest run src/features/notifications`.
@@ -171,7 +171,7 @@ Kết đoạn: 41 ca T và 15 unit behavior của UNI-81 đều `Đạt`, nhưng
 
 | Nhóm đặc tả (SPECS.md) | Thành phần mã nguồn | Ca kiểm thử | Kết quả | Kết luận |
 |---|---|---|---|---|
-| B2–B4, Q3, Q4 (bảng, outbox, 90 ngày) | `V37__notification.sql`, `Notification*`, `NotificationRepository` | T1, T15 | Đạt | Đạt test |
+| B2–B4, Q3, Q4 (bảng, outbox, 90 ngày) | `V39__notification.sql`, `Notification*`, `NotificationRepository` | T1, T15 | Đạt | Đạt test |
 | B5, Q12 (kênh, thử lại) | `NotificationDispatchServiceImpl`, `EmailNotificationSender`, `NotificationRetryPolicy` | T3, T13, T14, U6 | Đạt | Đạt test; F6 mở |
 | B6, Q10 (kênh, giờ yên tĩnh) | `NotificationChannelPolicy`, `QuietHoursCalculator`, `NotificationPreferenceServiceImpl` | T10, T11, U3 đến U5 | Đạt | Đạt test |
 | B7, Q13, Q14, Q31 (1) (Redis, SSE) | `RedisNotificationSignal`, `RedisConfig`, `NotificationStreamHub`, `NotificationStreamController`, `useNotificationStream` | T16, T18, T39 | Đạt (Redis giả) | Đạt test; F2 mở, chưa chạy Redis thật |
