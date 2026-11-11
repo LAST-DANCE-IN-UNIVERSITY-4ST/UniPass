@@ -1,5 +1,6 @@
 package vn.unipass.database;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -23,7 +24,9 @@ import vn.unipass.service.SystemLogService;
 
 /**
  * Loads the published bus and metro clocks from classpath seed files when the tables are empty.
- * A clone that starts the API therefore shows the same boards. Existing rows are left as they are.
+ * Terminal coordinates are applied on every start from seed/transerco-terminal-places.json, including when the
+ * notice was already inserted by Flyway, so a clone shows the same map.
+ * A clone that starts the API therefore shows the same boards. Existing departure rows are left as they are.
  * Source: docs/database/02-organization-network.md §7, 2026-11-11.
  */
 @Slf4j
@@ -33,6 +36,8 @@ public class PublishedTimetableSeeder implements ApplicationRunner {
 
     private static final UUID ACTOR = UUID.fromString("00000000-0000-7000-8000-000000000001");
     private static final String TRANSCO_SEED = "seed/transerco-terminal-timetable.json";
+    private static final String TRANSCO_PLACES = "seed/transerco-terminal-places.json";
+    private static final String TRANSCO_STOPS = "seed/transerco-route-stops.json";
     private static final String METRO_SEED = "seed/metro-hanoi-timetable.json";
 
     private final JdbcTemplate jdbcTemplate;
@@ -52,6 +57,8 @@ public class PublishedTimetableSeeder implements ApplicationRunner {
                 "select count(*) from tblTimetableNotice where NoticeCode = 'TRANSCO-2048-20260901'", Integer.class);
         if (existing != null && existing > 0) {
             log.info("[PublishedTimetableSeeder.seedTranserco] Notice already present");
+            placeTerminals();
+            placeRouteStops();
             return;
         }
         TransercoSeed seed = read(TRANSCO_SEED, TransercoSeed.class);
@@ -78,6 +85,8 @@ public class PublishedTimetableSeeder implements ApplicationRunner {
                     ACTOR, ACTOR);
             insertBusDepartures(windowId, route);
         }
+        placeTerminals();
+        placeRouteStops();
         log.info("[PublishedTimetableSeeder.seedTranserco] Loaded {} routes", seed.routes().size());
         systemLogService.log("PublishedTimetableSeeder", "seedTranserco", "INFO", "routes=" + seed.routes().size());
     }
@@ -108,6 +117,72 @@ public class PublishedTimetableSeeder implements ApplicationRunner {
                 return rows.size();
             }
         });
+    }
+
+    /** Writes the two terminal coordinates onto each published route. Safe to run again. */
+    private void placeTerminals() throws Exception {
+        TerminalPlaceSeed seed = read(TRANSCO_PLACES, TerminalPlaceSeed.class);
+        int placed = 0;
+        for (TerminalPlace place : seed.places()) {
+            int updated = jdbcTemplate.update("""
+                    update tblRouteServiceWindow
+                    set TerminalALatitude = ?, TerminalALongitude = ?, TerminalBLatitude = ?, TerminalBLongitude = ?,
+                        UpdatedAt = now(), UpdatedBy = ?
+                    where RouteCode = ?
+                    """,
+                    place.terminalALatitude(), place.terminalALongitude(),
+                    place.terminalBLatitude(), place.terminalBLongitude(),
+                    ACTOR, place.routeCode());
+            placed += updated;
+        }
+        log.info("[PublishedTimetableSeeder.placeTerminals] Placed {} route ends", placed);
+        systemLogService.log("PublishedTimetableSeeder", "placeTerminals", "INFO", "routes=" + placed);
+    }
+
+    /** Replaces the stop list of every published route. Safe to run again. Display only. */
+    private void placeRouteStops() throws Exception {
+        RouteStopSeed seed = read(TRANSCO_STOPS, RouteStopSeed.class);
+        int placed = 0;
+        for (RouteStops route : seed.routes()) {
+            List<Integer> windowIds = jdbcTemplate.query(
+                    "select RouteServiceWindowId from tblRouteServiceWindow where RouteCode = ?",
+                    (rs, row) -> rs.getInt(1), route.routeCode());
+            if (windowIds.isEmpty()) {
+                continue;
+            }
+            Integer windowId = windowIds.getFirst();
+            jdbcTemplate.update("delete from tblPublishedRouteStop where RouteServiceWindowId = ?", windowId);
+            for (RouteStopDirection direction : route.directions()) {
+                List<RouteStop> stops = direction.stops();
+                jdbcTemplate.batchUpdate("""
+                        insert into tblPublishedRouteStop (
+                            RouteServiceWindowId, DirectionCode, SortOrder, StopName, Latitude, Longitude,
+                            CreatedBy, UpdatedBy)
+                        values (?, ?, ?, ?, ?, ?, ?, ?)
+                        """, new BatchPreparedStatementSetter() {
+                    @Override
+                    public void setValues(PreparedStatement statement, int index) throws java.sql.SQLException {
+                        RouteStop stop = stops.get(index);
+                        statement.setInt(1, windowId);
+                        statement.setString(2, direction.direction());
+                        statement.setShort(3, stop.sortOrder().shortValue());
+                        statement.setString(4, stop.stopName());
+                        statement.setBigDecimal(5, stop.latitude());
+                        statement.setBigDecimal(6, stop.longitude());
+                        statement.setObject(7, ACTOR);
+                        statement.setObject(8, ACTOR);
+                    }
+
+                    @Override
+                    public int getBatchSize() {
+                        return stops.size();
+                    }
+                });
+                placed += stops.size();
+            }
+        }
+        log.info("[PublishedTimetableSeeder.placeRouteStops] Placed {} stops", placed);
+        systemLogService.log("PublishedTimetableSeeder", "placeRouteStops", "INFO", "stops=" + placed);
     }
 
     private void seedMetro() throws Exception {
@@ -218,6 +293,27 @@ public class PublishedTimetableSeeder implements ApplicationRunner {
     }
 
     public record TransercoDeparture(String direction, Integer vehicleNo, String departTime, Integer sortOrder) {
+    }
+
+    public record TerminalPlaceSeed(String source, List<TerminalPlace> places) {
+    }
+
+    public record TerminalPlace(
+            String routeCode, BigDecimal terminalALatitude, BigDecimal terminalALongitude,
+            BigDecimal terminalBLatitude, BigDecimal terminalBLongitude) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RouteStopSeed(String source, List<RouteStops> routes) {
+    }
+
+    public record RouteStops(String routeCode, List<RouteStopDirection> directions) {
+    }
+
+    public record RouteStopDirection(String direction, List<RouteStop> stops) {
+    }
+
+    public record RouteStop(Integer sortOrder, String stopName, BigDecimal latitude, BigDecimal longitude) {
     }
 
     public record MetroSeed(String sourceUrl, LocalDate fetchedOn, List<MetroLine> lines) {

@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test"
 import { ACCOUNT_ID, json, stubPassengerApi } from "./helpers/passengerApi"
 
 /**
- * UNI-80 S7, S8: top up through the gateway on the wallet screen. A quick amount, the PIN, the jump to the gateway page,
+ * UNI-80 S7, S8: top up through the gateway on the wallet screen. A quick amount, the PIN, the ZaloPay scan code,
  * then the result page that asks the server for the real outcome. The gateway and the API are stubbed; ZaloPay is never called.
  */
 test.describe("Wallet top-up", () => {
-  test("S7 S8 a quick amount and the PIN lead to the result page that shows the server's answer", async ({ page, baseURL }) => {
+  test("S7 S8 a quick amount and the PIN lead to the result page that shows the server's answer", async ({ page }) => {
     const seen = await stubPassengerApi(page, {
       [`POST /wallets/${ACCOUNT_ID}/top-up-requests`]: (route) =>
         json(route, {
@@ -14,7 +14,7 @@ test.describe("Wallet top-up", () => {
           transitAccountId: ACCOUNT_ID,
           amountVnd: 100_000,
           status: "PENDING",
-          paymentUrl: `${baseURL}/wallet/topup-result?app_trans_id=261111_e2e`,
+          paymentUrl: "https://qcgateway.zalopay.vn/openinapp?order=eyJ6cHRyYW5zdG9rZW4iOiJBQ1NNQVJsYlhrSXpjU0NOSERXQ181akEiLCJhcHBpZCI6MTI0NzA1fQ==",
           appTransId: "261111_e2e",
           expiresAt: "2026-11-11T03:15:00Z",
           createdAt: "2026-11-11T03:00:00Z",
@@ -42,6 +42,8 @@ test.describe("Wallet top-up", () => {
     await page.keyboard.type("135790")
     await page.getByRole("button", { name: "Xác nhận nạp tiền" }).click()
 
+    await expect(page.getByText("bằng mã QR")).toBeVisible()
+    await page.getByRole("link", { name: "Tôi đã thanh toán" }).click()
     await page.waitForURL(/\/wallet\/topup-result\?app_trans_id=261111_e2e/)
     await expect(page.getByText("Nạp 100.000đ vào ví thành công")).toBeVisible()
     await expect(page.getByText("261111_e2e")).toBeVisible()

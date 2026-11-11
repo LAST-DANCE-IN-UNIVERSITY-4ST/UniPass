@@ -1,0 +1,3032 @@
+{
+  "source": "OpenStreetMap Hanoibus route relations via Overpass (mirror openstreetmap.fr, OSM data 2026-10-18), ODbL. Platform nodes in route order, one list per direction. A platform appended after the bus has already reached the other terminal is left out. Display only. Not a fare stop and not tblStop.",
+  "relations": {
+    "01": {
+      "A": 12846900,
+      "B": 12851814
+    },
+    "12": {
+      "A": 12870761,
+      "B": 12872025
+    },
+    "15": {
+      "A": 17024187,
+      "B": 17027834
+    },
+    "30": {
+      "A": 17035851,
+      "B": 17036128
+    },
+    "31": {
+      "A": 12835458,
+      "B": 12835459
+    },
+    "53A": {
+      "A": 17044795,
+      "B": 17045093
+    },
+    "53B": {
+      "A": 17045095,
+      "B": 17045096
+    }
+  },
+  "routes": [
+    {
+      "routeCode": "01",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Bến xe Gia Lâm",
+              "latitude": 21.04823,
+              "longitude": 105.878443
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "549 Nguyễn Văn Cừ (cột trước)",
+              "latitude": 21.049762,
+              "longitude": 105.883565
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Cty Cầu 5 Thăng Long - 307 Nguyễn Văn Cừ",
+              "latitude": 21.045604,
+              "longitude": 105.875409
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "135 Nguyễn Văn Cừ",
+              "latitude": 21.042302,
+              "longitude": 105.870497
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "E3.1 Điểm trung chuyển Long Biên",
+              "latitude": 21.041137,
+              "longitude": 105.849589
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Tổng công ty Đường sắt Việt Nam - 116 Lê Duẩn",
+              "latitude": 21.025734,
+              "longitude": 105.841468
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Ga Hà Nội - 120 Lê Duẩn",
+              "latitude": 21.023367,
+              "longitude": 105.841406
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "44-46 Khâm Thiên",
+              "latitude": 21.019018,
+              "longitude": 105.838866
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "274-276 Khâm Thiên",
+              "latitude": 21.01933,
+              "longitude": 105.834296
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "142-144 Nguyễn Lương Bằng",
+              "latitude": 21.015944,
+              "longitude": 105.828287
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Gò Đống Đa - Tây Sơn",
+              "latitude": 21.011212,
+              "longitude": 105.825379
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "290 Tây Sơn",
+              "latitude": 21.007414,
+              "longitude": 105.82333
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Tòa nhà King Palace - 108 Nguyễn Trãi",
+              "latitude": 20.999853,
+              "longitude": 105.815113
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Chợ Thượng Đình - 224 Nguyễn Trãi",
+              "latitude": 20.997752,
+              "longitude": 105.811959
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "322 Nguyễn Trãi",
+              "latitude": 20.995901,
+              "longitude": 105.809151
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "386 Nguyễn Trãi - Cục Sở hữu Trí tuệ",
+              "latitude": 20.993488,
+              "longitude": 105.805671
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Bách hóa Thanh Xuân - đường Nguyễn Trãi",
+              "latitude": 20.99052,
+              "longitude": 105.801519
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "216 Nguyễn Trãi - Nhà Văn hóa tổ dân phố số 8 & 9 Phường Trung Văn",
+              "latitude": 20.987886,
+              "longitude": 105.79779
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Công ty CP Công trình GT 873 - Nguyễn Trãi",
+              "latitude": 20.985863,
+              "longitude": 105.794904
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Số 10 Trần Phú - Siêu thị Việt Long",
+              "latitude": 20.983357,
+              "longitude": 105.79154
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Học viện công nghệ bưu chính viễn thông - Trần Phú (Hà Đông)",
+              "latitude": 20.980523,
+              "longitude": 105.788002
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Ga Văn Quán",
+              "latitude": 20.97767,
+              "longitude": 105.784442
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Khách sạn Sông Nhuệ (148 Trần Phú- Hà Đông)",
+              "latitude": 20.975472,
+              "longitude": 105.781537
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "8 Quang Trung - Hà Đông",
+              "latitude": 20.972484,
+              "longitude": 105.777489
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "80 Quang Trung - Hà Đông",
+              "latitude": 20.970084,
+              "longitude": 105.774535
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Nhà thi đấu Hà Đông - 182 Quang Trung (Hà Đông)",
+              "latitude": 20.967582,
+              "longitude": 105.771339
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "350-352 Quang Trung - Ga La Khê",
+              "latitude": 20.96377,
+              "longitude": 105.766484
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Giữa số 428 - 430 Quang Trung (Hà Đông)",
+              "latitude": 20.9621,
+              "longitude": 105.764371
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "530-532 Quang Trung - Hà Đông",
+              "latitude": 20.959962,
+              "longitude": 105.761603
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "678 - 680 Quang Trung (Hà Đông)",
+              "latitude": 20.958115,
+              "longitude": 105.759239
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "870 Quang Trung - Ga Văn Khê",
+              "latitude": 20.955579,
+              "longitude": 105.755825
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Nissan Hà Đông",
+              "latitude": 20.954091,
+              "longitude": 105.75385
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Đối diện Trường Tiểu học Kinh tế Hà Tây - Quốc lộ 6",
+              "latitude": 20.952036,
+              "longitude": 105.751169
+            },
+            {
+              "sortOrder": 34,
+              "stopName": "Bến xe Yên Nghĩa",
+              "latitude": 20.949605,
+              "longitude": 105.747615
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Bến xe Yên Nghĩa",
+              "latitude": 20.949605,
+              "longitude": 105.747615
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Trường Trung cấp Kinh tế - Tài chính Hà Nội",
+              "latitude": 20.951272,
+              "longitude": 105.75043
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Đối diện Nissan Hà Đông - Nhà ga Văn Khê",
+              "latitude": 20.954255,
+              "longitude": 105.754337
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "807 Quang Trung - Hà Đông",
+              "latitude": 20.958029,
+              "longitude": 105.759586
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "707-709 Quang Trung, Hà Đông (cột mốc H3/15)",
+              "latitude": 20.959955,
+              "longitude": 105.76206
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Ngã tư Quang Trung, Lê Trọng Tấn - Nhà ga La Khê",
+              "latitude": 20.963449,
+              "longitude": 105.766548
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Đối diện đường vào chợ La Khê, 371 Quang Trung (Hà Đông)",
+              "latitude": 20.965142,
+              "longitude": 105.768729
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Công ty CPLH Thực Phẩm - 267 Quang Trung - Hà Đông",
+              "latitude": 20.967355,
+              "longitude": 105.771505
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "85 Quang Trung (Hà Đông) - Đình Cầu Đơ",
+              "latitude": 20.970644,
+              "longitude": 105.77571
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Đối diện Bưu Điện Hà Đông(15 Quang Trung Hà Đông)",
+              "latitude": 20.972347,
+              "longitude": 105.777858
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Liên minh các HTX Hà Nội - Số 1 Trần Phú (Hà Đông)",
+              "latitude": 20.975828,
+              "longitude": 105.782651
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Ga Văn Quán - 149 Trần Phú",
+              "latitude": 20.977514,
+              "longitude": 105.784806
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Siêu thị Nguyễn Kim - Km10 Nguyễn Trãi (Hà Đông)",
+              "latitude": 20.979451,
+              "longitude": 105.78718
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Đại học Kiến Trúc - Trần Phú (Hà Đông)",
+              "latitude": 20.981091,
+              "longitude": 105.789224
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Học viện An ninh nhân dân - Trần Phú (Hà Đông)",
+              "latitude": 20.982879,
+              "longitude": 105.791515
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "Ga Phùng Khoang - 81 Trần Phú",
+              "latitude": 20.983959,
+              "longitude": 105.792903
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "517 Nguyễn Trãi - Đối diện Đại học Hà Nội",
+              "latitude": 20.986233,
+              "longitude": 105.79607
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "495 Nguyễn Trãi",
+              "latitude": 20.988391,
+              "longitude": 105.799167
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "477 Nguyễn Trãi - Học viện Khoa học Xã hội",
+              "latitude": 20.990188,
+              "longitude": 105.80173
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Trước số 277 Nguyễn Trãi - Bách hóa giày Thượng Đình",
+              "latitude": 20.993199,
+              "longitude": 105.80609
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Công ty thuốc lá Thăng Long - 235 Nguyễn Trãi",
+              "latitude": 20.995331,
+              "longitude": 105.809165
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Ga Thượng Đình - Nguyễn Trãi",
+              "latitude": 20.997777,
+              "longitude": 105.812742
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "129T Nguyễn Trãi - Cầu vượt đi bộ Royal City",
+              "latitude": 20.999437,
+              "longitude": 105.815295
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Đại học Thuỷ Lợi - 175 Tây Sơn (cột trước)",
+              "latitude": 21.007371,
+              "longitude": 105.823542
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Đại học Công Đoàn - 169 Tây Sơn",
+              "latitude": 21.010376,
+              "longitude": 105.825126
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "83 Nguyễn Lương Bằng",
+              "latitude": 21.016815,
+              "longitude": 105.829078
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "221A-221B Khâm Thiên (Đối diện 302)",
+              "latitude": 21.019252,
+              "longitude": 105.833521
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Đài tưởng niệm Khâm Thiên - 45 Khâm Thiên",
+              "latitude": 21.018912,
+              "longitude": 105.838543
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "65 Quán Sứ (Đối diện 80 Quán Sứ)",
+              "latitude": 21.023794,
+              "longitude": 105.844845
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "26 Trần Nhật Duật",
+              "latitude": 21.03885,
+              "longitude": 105.851604
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "162 Nguyễn Văn Cừ (cột trước)",
+              "latitude": 21.042526,
+              "longitude": 105.871007
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "358-360 Nguyễn Văn Cừ",
+              "latitude": 21.045619,
+              "longitude": 105.875946
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Đối diện 447 Ngọc Lâm - Vườn hoa Gia Lâm",
+              "latitude": 21.04903,
+              "longitude": 105.875875
+            },
+            {
+              "sortOrder": 34,
+              "stopName": "Bến xe Gia Lâm",
+              "latitude": 21.04823,
+              "longitude": 105.878443
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "routeCode": "12",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Công viên Nghĩa Đô",
+              "latitude": 21.039972,
+              "longitude": 105.797473
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "15B1 Nguyễn Khánh Toàn",
+              "latitude": 21.037212,
+              "longitude": 105.801446
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Hè trước đối diện số nhà 26 - 28 Nguyễn Khánh Toàn",
+              "latitude": 21.035434,
+              "longitude": 105.803664
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Đối diện Công viên Thủ Lệ - Đường Bưởi dưới",
+              "latitude": 21.031306,
+              "longitude": 105.802546
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Điểm trung chuyển Cầu Giấy - GTVT 02",
+              "latitude": 21.028583,
+              "longitude": 105.803835
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Tập thể điện tử Tàu Thủy",
+              "latitude": 21.026456,
+              "longitude": 105.803969
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Đối diện Toà án nhân dân quận Đống Đa",
+              "latitude": 21.021153,
+              "longitude": 105.804429
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Đối diện Tổng cục Khí tượng Thuỷ văn",
+              "latitude": 21.020548,
+              "longitude": 105.806905
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "57A Huỳnh Thúc Kháng",
+              "latitude": 21.01906,
+              "longitude": 105.80969
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "7 Huỳnh Thúc Kháng - Cạnh Đài Truyền hình Hà Nội",
+              "latitude": 21.017171,
+              "longitude": 105.813547
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Trạm biến áp F3 Thành Công - 171 Thái Hà",
+              "latitude": 21.015794,
+              "longitude": 105.815987
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "131 Thái Hà",
+              "latitude": 21.013119,
+              "longitude": 105.819701
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "3 Thái Hà - Bể bơi Thái Hà",
+              "latitude": 21.010009,
+              "longitude": 105.822943
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "251 Chùa Bộc",
+              "latitude": 21.008702,
+              "longitude": 105.825624
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "19-21 Chùa Bộc",
+              "latitude": 21.006583,
+              "longitude": 105.830204
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "20 Tôn Thất Tùng - Đối diện Đại học Y Hà Nội",
+              "latitude": 21.002855,
+              "longitude": 105.82986
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Đối diện 196 Trường Chinh",
+              "latitude": 21.000132,
+              "longitude": 105.830024
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "83A Trường Chinh",
+              "latitude": 20.998274,
+              "longitude": 105.838282
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "196 Giải Phóng - Ngân hàng Nông nghiệp & PTNT Chi nhánh Nam Hà Nội",
+              "latitude": 20.993159,
+              "longitude": 105.841037
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "352 Giải Phóng",
+              "latitude": 20.987629,
+              "longitude": 105.840974
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Đối diện 807 Giải Phóng",
+              "latitude": 20.984342,
+              "longitude": 105.840899
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Đối diện Bến xe Giáp Bát - Giải Phóng (cột sau)",
+              "latitude": 20.979403,
+              "longitude": 105.840823
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Ga Giáp Bát - Đối diện 1035 Giải Phóng",
+              "latitude": 20.976318,
+              "longitude": 105.84077
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Đối diện 1251 Giải Phóng",
+              "latitude": 20.971809,
+              "longitude": 105.840795
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Đối diện Bến xe Nước ngầm Hà Nội - Ngọc Hồi (cột sau)",
+              "latitude": 20.964007,
+              "longitude": 105.8418
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Trường PTTH Việt Nam Balan (Đối diện Khách sạn Nam Thành) - Ngọc Hồi",
+              "latitude": 20.960484,
+              "longitude": 105.841997
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Qua đường vào Bệnh viện đa khoa Thăng Long 60m - Đối diện 171 Ngọc Hồi",
+              "latitude": 20.954963,
+              "longitude": 105.843247
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Đối diện TCT cơ điện nông nghiệp & Thủy lợi (Văn Điển) - 264 Ngọc Hồi",
+              "latitude": 20.952095,
+              "longitude": 105.843848
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Đối diện Trụ sở HĐND huyện Thanh Trì - Ngọc Hồi",
+              "latitude": 20.946601,
+              "longitude": 105.844216
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Qua ngã 3 Ngọc Hồi - Phan Trọng Tuệ 100m - Ngọc Hồi",
+              "latitude": 20.942234,
+              "longitude": 105.84392
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Qua Khu tập thể LICÔLA 100m - Ngọc Hồi",
+              "latitude": 20.93881,
+              "longitude": 105.844378
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Gần ngã 3 đường Quỳnh Đô - Ngọc Hồi",
+              "latitude": 20.935098,
+              "longitude": 105.845835
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Qua Công ty CP Vận tải & Dịch vụ TS 15m - Ngọc Hồi",
+              "latitude": 20.932138,
+              "longitude": 105.846986
+            },
+            {
+              "sortOrder": 34,
+              "stopName": "Viện nghiên cứu trồng & phát triển cây thuốc",
+              "latitude": 20.926844,
+              "longitude": 105.849359
+            },
+            {
+              "sortOrder": 35,
+              "stopName": "Chùa Ngọc Hồi - Đường mới",
+              "latitude": 20.923911,
+              "longitude": 105.848293
+            },
+            {
+              "sortOrder": 36,
+              "stopName": "Đối diện trường Trung học cơ sở Ngọc Hồi - Đường mới",
+              "latitude": 20.923056,
+              "longitude": 105.844731
+            },
+            {
+              "sortOrder": 37,
+              "stopName": "Trước ngã 3 Lạc Thị 200m - Đường mới",
+              "latitude": 20.927195,
+              "longitude": 105.837022
+            },
+            {
+              "sortOrder": 38,
+              "stopName": "Qua Chợ Lạc Thị 200m",
+              "latitude": 20.92474,
+              "longitude": 105.834905
+            },
+            {
+              "sortOrder": 39,
+              "stopName": "Qua lối vào Chùa Thanh Dương 100m",
+              "latitude": 20.9197,
+              "longitude": 105.8335
+            },
+            {
+              "sortOrder": 40,
+              "stopName": "Đại Lý Thuốc Tân Dược Thôn Vĩnh Thịnh",
+              "latitude": 20.915466,
+              "longitude": 105.832258
+            },
+            {
+              "sortOrder": 41,
+              "stopName": "Cổng làng Vĩnh Trung",
+              "latitude": 20.910888,
+              "longitude": 105.831004
+            },
+            {
+              "sortOrder": 42,
+              "stopName": "Trường Trung học cơ sở Đại Áng",
+              "latitude": 20.906978,
+              "longitude": 105.829824
+            },
+            {
+              "sortOrder": 43,
+              "stopName": "Đối diện trường Trung học phổ thông Nguyễn Quốc Trinh",
+              "latitude": 20.9039,
+              "longitude": 105.829057
+            },
+            {
+              "sortOrder": 44,
+              "stopName": "Đối diện UBND xã Khánh Hà",
+              "latitude": 20.898518,
+              "longitude": 105.826622
+            },
+            {
+              "sortOrder": 45,
+              "stopName": "Khánh Hà - Tuyến 12",
+              "latitude": 20.893861,
+              "longitude": 105.823748
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Khánh Hà - Tuyến 12",
+              "latitude": 20.893861,
+              "longitude": 105.823748
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "UBND xã Khánh Hà",
+              "latitude": 20.898287,
+              "longitude": 105.826623
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Trường Trung học phổ thông Nguyễn Quốc Trinh",
+              "latitude": 20.904309,
+              "longitude": 105.829306
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "UBND xã Đại Áng",
+              "latitude": 20.907416,
+              "longitude": 105.830151
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Đối diện cổng làng Vĩnh Trung",
+              "latitude": 20.910652,
+              "longitude": 105.831051
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Đối diện Đại lý thuốc tân dược thôn Vĩnh Thịnh",
+              "latitude": 20.917286,
+              "longitude": 105.832892
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Đối diện lối vào Chùa Thanh Dương 100m",
+              "latitude": 20.920661,
+              "longitude": 105.833862
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Cách chợ Lạc Thị 100m",
+              "latitude": 20.925316,
+              "longitude": 105.835142
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "Qua ngã 3 Lạc Thị 150m - Đường mới",
+              "latitude": 20.926824,
+              "longitude": 105.837473
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Trường Trung học cơ sở Ngọc Hồi",
+              "latitude": 20.92304,
+              "longitude": 105.845232
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Đối diện Chùa Ngọc Hồi",
+              "latitude": 20.924017,
+              "longitude": 105.849198
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Công ty công trình giao thông 124 (Km 12 + 500 Quốc lộ 1A) - Ngọc Hồi",
+              "latitude": 20.926855,
+              "longitude": 105.849769
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Công ty 17 Lữ đoàn 17 Binh đoàn 12 - Ngọc Hồi",
+              "latitude": 20.931961,
+              "longitude": 105.847425
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Qua ngã 3 đường Quỳnh Đô - Ngọc Hồi",
+              "latitude": 20.93539,
+              "longitude": 105.846018
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Đối diện Khu tập thể LICÔLA - Ngọc Hồi",
+              "latitude": 20.938979,
+              "longitude": 105.844567
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "449 - 451 Ngọc Hồi",
+              "latitude": 20.944171,
+              "longitude": 105.844599
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "373 Ngọc Hồi",
+              "latitude": 20.946967,
+              "longitude": 105.844482
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "TCT cơ điện nông nghiệp & Thủy lợi (Văn Điển) - Ngọc Hồi",
+              "latitude": 20.951681,
+              "longitude": 105.844226
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Đối diện 184 Ngọc Hồi",
+              "latitude": 20.955567,
+              "longitude": 105.843355
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Công ty biến thế ABB - Ngọc Hồi",
+              "latitude": 20.957965,
+              "longitude": 105.842864
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Bến xe Nước Ngầm",
+              "latitude": 20.963829,
+              "longitude": 105.842143
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Đại Học Y Hà Nội - Đối diện 26 Tôn Thất Tùng",
+              "latitude": 21.002205,
+              "longitude": 105.829721
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "10 Chùa Bộc - Học viện Ngân Hàng",
+              "latitude": 21.007452,
+              "longitude": 105.828796
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "54-56 Thái Hà",
+              "latitude": 21.010667,
+              "longitude": 105.822418
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "176 Thái Hà",
+              "latitude": 21.013033,
+              "longitude": 105.820046
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Rạp chiếu phim Quốc Gia - Thái Hà",
+              "latitude": 21.016179,
+              "longitude": 105.815629
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Đối diện Đài Truyền hình Hà Nội - 5 Huỳnh Thúc Kháng",
+              "latitude": 21.017137,
+              "longitude": 105.814038
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "20 Huỳnh Thúc Kháng",
+              "latitude": 21.01924,
+              "longitude": 105.809645
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Hè trước giữa số nhà 26 - 28 Nguyễn Khánh Toàn",
+              "latitude": 21.035583,
+              "longitude": 105.803868
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Qua ngã ba Nguyễn Khánh Toàn - Dương Quảng Hàm",
+              "latitude": 21.037373,
+              "longitude": 105.801608
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Công viên Nghĩa Đô",
+              "latitude": 21.039972,
+              "longitude": 105.797473
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "routeCode": "15",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Bến xe Gia Lâm",
+              "latitude": 21.04823,
+              "longitude": 105.878443
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Phòng Công Chứng số 2 TPHN - 654 Nguyễn Văn Cừ",
+              "latitude": 21.052357,
+              "longitude": 105.886135
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "18-20 Ngô Gia Tự",
+              "latitude": 21.056587,
+              "longitude": 105.889619
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "170-172 Ngô Gia Tự",
+              "latitude": 21.061163,
+              "longitude": 105.894087
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "316-318 Ngô Gia Tự",
+              "latitude": 21.06456,
+              "longitude": 105.897369
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "368 Ngô Gia Tự - Ngã 3 đường vào công An quận Long Biên",
+              "latitude": 21.068328,
+              "longitude": 105.900978
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "608 - 610 Ngô Gia Tự - gần đường lên Cầu Đuống",
+              "latitude": 21.074368,
+              "longitude": 105.906928
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Cạnh đường vào Phù Đổng - 44 Hà Huy Tập",
+              "latitude": 21.079587,
+              "longitude": 105.911636
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "102 Thiên Đức, Yên Viên - Quốc lộ 3",
+              "latitude": 21.07999,
+              "longitude": 105.906893
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Cạnh ngõ vào Cty CP vật tư Mỏ Địa chất - Quốc lộ 3",
+              "latitude": 21.087885,
+              "longitude": 105.903064
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Đối diện Công ty Đúc Mai Lâm - Quốc lộ 3",
+              "latitude": 21.092843,
+              "longitude": 105.894457
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Đối diện Trung tâm lưu trú Lộc Hà - Quốc lộ 3",
+              "latitude": 21.100669,
+              "longitude": 105.884299
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Đường vào khu di tích Cổ Loa - Km 5 Quốc lộ 3",
+              "latitude": 21.10274,
+              "longitude": 105.872509
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Cây đa Bác Hồ - Km 5+800 Quốc lộ 3",
+              "latitude": 21.102957,
+              "longitude": 105.865064
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Cạnh Công Ty Bê Tông Appha, Đông Hội - Km 6+600 Quốc lộ 3",
+              "latitude": 21.104202,
+              "longitude": 105.857176
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "Qua cổng làng Văn Thượng 50m - QL3",
+              "latitude": 21.106113,
+              "longitude": 105.852601
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Thôn Vạn Lộc (Qua đối diện ngã 3 đường tránh QL5 200m)",
+              "latitude": 21.109775,
+              "longitude": 105.849512
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Ngã 3 Vĩnh Ngọc - Km 9+230 Quốc lộ 3",
+              "latitude": 21.120519,
+              "longitude": 105.845254
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Trước cổng công ty Minh Cường 50m - Km 10+900 Quốc lộ 3",
+              "latitude": 21.127273,
+              "longitude": 105.84395
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Ngã 3 công viên Cầu Đôi 70m - Km11 Quốc lộ 3 (chiều Hà Nội - Đông Anh)",
+              "latitude": 21.133819,
+              "longitude": 105.843791
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Đối diện Cty xây lắp Điện 4, Thị trấn Đông Anh - Km 11+100 Quốc lộ 3",
+              "latitude": 21.139637,
+              "longitude": 105.844701
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Nhà máy tấm lợp Đông Anh - Km 12+650 Quốc lộ 3",
+              "latitude": 21.148106,
+              "longitude": 105.845932
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Nhà máy kết cấu thép kim khí Đông Anh - Km 13+300 Quốc lộ 3",
+              "latitude": 21.154074,
+              "longitude": 105.846441
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Qua đường vào Cty CP chế tạo thiết bị điện Đông Anh 50m - Quốc lộ 3",
+              "latitude": 21.164137,
+              "longitude": 105.846657
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Công ty Chế tạo máy điện Việt Hung - Km 15+240 Quốc lộ 3",
+              "latitude": 21.171026,
+              "longitude": 105.846876
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Đường vào Trại gà Nguyên Khê - Km 16+000 Quốc lộ 3",
+              "latitude": 21.176796,
+              "longitude": 105.84702
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Gần cầu Phù Lỗ – Km 16+900 Quốc lộ 3",
+              "latitude": 21.187784,
+              "longitude": 105.848377
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Đối diện Trường Trung học phổ thông Lam Hồng - Km 17+850 Quốc lộ 3",
+              "latitude": 21.194921,
+              "longitude": 105.848258
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Đối diện chợ Phủ Lỗ - Km 18+650 Quốc lộ 3",
+              "latitude": 21.20087,
+              "longitude": 105.848884
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Đối diện Công ty CTGT 228 - Km 19+400 Quốc lộ 3",
+              "latitude": 21.209105,
+              "longitude": 105.849021
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Đối diện cửa hàng xăng dầu Đồng Quýt - QL3",
+              "latitude": 21.213723,
+              "longitude": 105.848997
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Cty xây dựng Sông Đà số 8 (Nội Phật) - Km 20+900 Quốc lộ 3",
+              "latitude": 21.222966,
+              "longitude": 105.849028
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Thôn Dược Hạ, Tiên Dược - Km 21+850 Quốc lộ 3",
+              "latitude": 21.231123,
+              "longitude": 105.849213
+            },
+            {
+              "sortOrder": 34,
+              "stopName": "Đối diện đường vào thôn Đồng Lạc - Km 22+470 Quốc lộ 3",
+              "latitude": 21.236922,
+              "longitude": 105.849311
+            },
+            {
+              "sortOrder": 35,
+              "stopName": "Trung tâm Giáo dục thường xuyên Sóc Sơn, Tiên Dược - Km 23+390 Quốc lộ 3",
+              "latitude": 21.244892,
+              "longitude": 105.84897
+            },
+            {
+              "sortOrder": 36,
+              "stopName": "Bệnh viện đa khoa Sóc Sơn - Km 23+900 Quốc lộ 3",
+              "latitude": 21.249689,
+              "longitude": 105.84848
+            },
+            {
+              "sortOrder": 37,
+              "stopName": "Ngân hàng Agribank Sóc Sơn - Quốc lộ 3",
+              "latitude": 21.253188,
+              "longitude": 105.848203
+            },
+            {
+              "sortOrder": 38,
+              "stopName": "Ngã 4 Đa Phúc, Thị trấn Sóc Sơn - Km 24+600 Quốc lộ 3",
+              "latitude": 21.255933,
+              "longitude": 105.848093
+            },
+            {
+              "sortOrder": 39,
+              "stopName": "Đối diện Cty CP Đầu tư thương mại và khoáng sản Sóc Sơn - Km 25+150 Quốc lộ 3",
+              "latitude": 21.259481,
+              "longitude": 105.849156
+            },
+            {
+              "sortOrder": 40,
+              "stopName": "Phố Mã - Phù Linh (Km 26+100 Quốc lộ 3)",
+              "latitude": 21.268097,
+              "longitude": 105.854099
+            },
+            {
+              "sortOrder": 41,
+              "stopName": "Ấp Vuông, Tân Minh - Km 27+200 Quốc lộ 3",
+              "latitude": 21.276986,
+              "longitude": 105.85772
+            },
+            {
+              "sortOrder": 42,
+              "stopName": "Cty cơ khí & xây dựng Thủy lợi 2, Tân Minh - Km 27+950 Quốc lộ 3",
+              "latitude": 21.283429,
+              "longitude": 105.859678
+            },
+            {
+              "sortOrder": 43,
+              "stopName": "Trước hè giữa số nhà 56-58 phố Gò Sỏi - Thôn 9 - xã Hồng Kỳ - huyện Sóc Sơn",
+              "latitude": 21.289758,
+              "longitude": 105.861568
+            },
+            {
+              "sortOrder": 44,
+              "stopName": "Qua trạm thu phí Sóc Sơn, Hồng Kỳ - Km 29+200 Quốc lộ 3",
+              "latitude": 21.295014,
+              "longitude": 105.863201
+            },
+            {
+              "sortOrder": 45,
+              "stopName": "Xuân Sơn - Trung Giã (Km 29+770 Quốc lộ 3) Cột điện HK3/20C",
+              "latitude": 21.300082,
+              "longitude": 105.864765
+            },
+            {
+              "sortOrder": 46,
+              "stopName": "Dốc 177 - Phố Nỉ - Km 30+550 Quốc lộ 3",
+              "latitude": 21.308259,
+              "longitude": 105.866472
+            },
+            {
+              "sortOrder": 47,
+              "stopName": "Đối diện UBND xã Trung Giã, chợ Nỉ - Km 31+100 Quốc lộ 3",
+              "latitude": 21.31257,
+              "longitude": 105.86758
+            },
+            {
+              "sortOrder": 48,
+              "stopName": "Ngã 3 đường vào thôn Bình An, Trung Giã - Km 32+00 Quốc lộ 3",
+              "latitude": 21.320557,
+              "longitude": 105.870252
+            },
+            {
+              "sortOrder": 49,
+              "stopName": "Phố Nỉ",
+              "latitude": 21.324847,
+              "longitude": 105.873126
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Phố Nỉ",
+              "latitude": 21.324847,
+              "longitude": 105.873126
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Qua đường vào Nhà văn hóa thôn Bình An, Trung Giã - Km31+950 Quốc lộ 3",
+              "latitude": 21.320268,
+              "longitude": 105.869698
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "UBND xã Trung Giã - Km 31+300 Quốc lộ 3",
+              "latitude": 21.313833,
+              "longitude": 105.867766
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Cty xây dựng 53, Dốc 177 Trung Giã - Km 30+730 Quốc lộ 3",
+              "latitude": 21.308022,
+              "longitude": 105.866254
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Xuân Sơn - Km 29+830 Quốc lộ 3",
+              "latitude": 21.301226,
+              "longitude": 105.86494
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Gần trạm thu phí Sóc Sơn, Hồng Kỳ - Km 29+100 Quốc lộ 3",
+              "latitude": 21.294168,
+              "longitude": 105.862771
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Trước hè số nhà 43 phố Gò Sỏi - Thôn 9 - xã Hồng Kỳ - huyện Sóc Sơn",
+              "latitude": 21.289114,
+              "longitude": 105.861195
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Đối diện Cty CP cơ khí & xây dựng Thủy lợi 5 Tân Minh - Km 28+050 Quốc lộ 3",
+              "latitude": 21.282587,
+              "longitude": 105.859231
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "Ấp Vuông - Tân Minh (Km 27+150 Quốc lộ 3) Cột điện BĐ 20",
+              "latitude": 21.278164,
+              "longitude": 105.857897
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Phố Mã - Phù Linh (Km 26+180) Cột điện BĐ 39",
+              "latitude": 21.268651,
+              "longitude": 105.854379
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Cty Đầu tư & Thương mại khoáng sản Sóc Sơn - Km 25+250 Quốc lộ 3",
+              "latitude": 21.260283,
+              "longitude": 105.849395
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Công an Sóc Sơn, ngã 4 Đa Phúc - Km 24+650 Quốc lộ 3",
+              "latitude": 21.256497,
+              "longitude": 105.847795
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Đối diện ngân hàng Agribank Sóc Sơn - Quốc lộ 3",
+              "latitude": 21.253059,
+              "longitude": 105.84806
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Đối diện Bệnh viện đa khoa Sóc Sơn - Km 23+950 Quốc lộ 3",
+              "latitude": 21.249939,
+              "longitude": 105.848314
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Đối diện Trung tâm Giáo dục thường xuyên Sóc Sơn, Tiên Dược - Km 23+420 Quốc lộ 3",
+              "latitude": 21.24516,
+              "longitude": 105.848823
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "Cạnh đường vào thôn Đồng Lạc, Tiên Dược - Km 22+560 Quốc lộ 3",
+              "latitude": 21.237697,
+              "longitude": 105.849127
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Đối diện Thôn Dược Hạ, Tiên Dược - Km 21+920 Quốc lộ 3",
+              "latitude": 21.232037,
+              "longitude": 105.849059
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Đối diện đường vào Trường Tiểu học Lương thực Thành phố& Vật tư Nông nghiệp (Nội Phật) - Km 21+00 Quốc lộ 3",
+              "latitude": 21.221744,
+              "longitude": 105.848852
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Cạnh trạm xăng dầu Đồng Quýt 50m",
+              "latitude": 21.214116,
+              "longitude": 105.848823
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Công ty CTGT 228 - Km 19+500 Quốc lộ 3",
+              "latitude": 21.209591,
+              "longitude": 105.84884
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Chợ Phủ Lỗ, Chùa Thiên Tuế - Km 18+600 Quốc lộ 3",
+              "latitude": 21.200527,
+              "longitude": 105.848721
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Trường Trung học phổ thông Lam Hồng - Km 17+750 Quốc lộ 3",
+              "latitude": 21.193877,
+              "longitude": 105.848058
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Qua cầu Phủ Lỗ - Km 16+890 Quốc lộ 3",
+              "latitude": 21.186428,
+              "longitude": 105.847684
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Đối diện Đường vào Trại gà Nguyên Khê - Km 15+750 Quốc lộ 3",
+              "latitude": 21.176957,
+              "longitude": 105.846851
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Trước số nhà 25 Phố Nguyên Khê - Xã Nguyên Khê",
+              "latitude": 21.170743,
+              "longitude": 105.846706
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Đối diện qua đường vào Công ty CP chế tạo thiết bị điện 45m - Km 14+300 Quốc lộ 3",
+              "latitude": 21.163,
+              "longitude": 105.846458
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Đối diện Nhà máy kết cấu Thép kim khí Đông Anh - Km 13+400 Quốc lộ 3",
+              "latitude": 21.154574,
+              "longitude": 105.846322
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Đối diện Nhà máy tấm lợp Đông Anh- Km 12+700 Quốc lộ 3",
+              "latitude": 21.148565,
+              "longitude": 105.845805
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Đối diện Kho bạc nhà nước huyện Đông Anh, thị trấn Đông Anh - Km 11+840 Quốc lộ 3",
+              "latitude": 21.139955,
+              "longitude": 105.844537
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Trước ngã 3 công viên Cầu Đôi 70m - Km11 Quốc lộ 3",
+              "latitude": 21.133884,
+              "longitude": 105.843615
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Đối diện công ty Minh Cường - Km 10+960 Quốc lộ 3",
+              "latitude": 21.127793,
+              "longitude": 105.843653
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Qua ngã 3 Vĩnh Ngọc - Km 9+335 Quốc lộ 3",
+              "latitude": 21.12103,
+              "longitude": 105.844927
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Đối diện thôn Vạn Lộc (trước ngã 3 đường tránh QL5)",
+              "latitude": 21.108798,
+              "longitude": 105.850103
+            },
+            {
+              "sortOrder": 34,
+              "stopName": "Cách cổng làng Văn Thượng 70m - QL3",
+              "latitude": 21.106154,
+              "longitude": 105.852257
+            },
+            {
+              "sortOrder": 35,
+              "stopName": "Đối diện Công Ty Bê tông Appha - Đông Hội - Km 6+650 Quốc lộ 3",
+              "latitude": 21.10397,
+              "longitude": 105.857456
+            },
+            {
+              "sortOrder": 36,
+              "stopName": "Gần Cổng Làng Tiên Hội, cây đa Bác Hồ - Km 5 +700 Quốc lộ 3",
+              "latitude": 21.102762,
+              "longitude": 105.867087
+            },
+            {
+              "sortOrder": 37,
+              "stopName": "Gần đường vào Khu di tích Cổ Loa 150m - Km 5+50 Quốc lộ 3",
+              "latitude": 21.102639,
+              "longitude": 105.87199
+            },
+            {
+              "sortOrder": 38,
+              "stopName": "Đối diện ngã 3 Dục Tú, thôn Lộc Hà - Quốc lộ 3",
+              "latitude": 21.100313,
+              "longitude": 105.884986
+            },
+            {
+              "sortOrder": 39,
+              "stopName": "Công ty đúc Mai Lâm - Quốc lộ 3",
+              "latitude": 21.092864,
+              "longitude": 105.893997
+            },
+            {
+              "sortOrder": 40,
+              "stopName": "Đối diện ngõ vào Cty CP vật tư Mỏ địa chất - Quốc lộ 3",
+              "latitude": 21.08745,
+              "longitude": 105.903229
+            },
+            {
+              "sortOrder": 41,
+              "stopName": "Ngõ 53 Thiên Đức, Yên Viên - Quốc lộ 3",
+              "latitude": 21.07967,
+              "longitude": 105.907099
+            },
+            {
+              "sortOrder": 42,
+              "stopName": "1095 Ngô Gia Tự",
+              "latitude": 21.074461,
+              "longitude": 105.906548
+            },
+            {
+              "sortOrder": 43,
+              "stopName": "713-715 Ngô Gia Tự",
+              "latitude": 21.068218,
+              "longitude": 105.900364
+            },
+            {
+              "sortOrder": 44,
+              "stopName": "505-507 Ngô Gia Tự",
+              "latitude": 21.065073,
+              "longitude": 105.897362
+            },
+            {
+              "sortOrder": 45,
+              "stopName": "285 Ngô Gia Tự",
+              "latitude": 21.061221,
+              "longitude": 105.89364
+            },
+            {
+              "sortOrder": 46,
+              "stopName": "Bưu cục Long Biên - 79 Ngô Gia Tự",
+              "latitude": 21.058058,
+              "longitude": 105.89045
+            },
+            {
+              "sortOrder": 47,
+              "stopName": "589 Nguyễn Văn Cừ",
+              "latitude": 21.052335,
+              "longitude": 105.885787
+            },
+            {
+              "sortOrder": 48,
+              "stopName": "549 Nguyễn Văn Cừ (cột sau)",
+              "latitude": 21.049489,
+              "longitude": 105.883215
+            },
+            {
+              "sortOrder": 49,
+              "stopName": "Bến xe Gia Lâm",
+              "latitude": 21.04823,
+              "longitude": 105.878443
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "routeCode": "30",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Khu đô thị Gamuda - Tuyến 30",
+              "latitude": 20.972902,
+              "longitude": 105.87967
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Đối diện nhà CT2 - KĐT Gamuda",
+              "latitude": 20.970437,
+              "longitude": 105.877193
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Khu SD77 - KĐT Gamuda",
+              "latitude": 20.972468,
+              "longitude": 105.872117
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Đối diện tòa CT1 Gelexia Riverside",
+              "latitude": 20.976496,
+              "longitude": 105.867572
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "595 Tam Trinh",
+              "latitude": 20.978954,
+              "longitude": 105.865051
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "441 Tam Trinh",
+              "latitude": 20.984835,
+              "longitude": 105.863775
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "251-253 Tam Trinh",
+              "latitude": 20.988894,
+              "longitude": 105.863371
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "89 Tam Trinh",
+              "latitude": 20.993896,
+              "longitude": 105.862806
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "Giữa số nhà 613-615 Kim Ngưu",
+              "latitude": 20.999048,
+              "longitude": 105.862222
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "377 Kim Ngưu",
+              "latitude": 21.002085,
+              "longitude": 105.861878
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Giữa số nhà 169-171 Kim Ngưu",
+              "latitude": 21.006027,
+              "longitude": 105.861457
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "131 Lò Đúc",
+              "latitude": 21.012344,
+              "longitude": 105.858678
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "77 Lò Đúc",
+              "latitude": 21.01509,
+              "longitude": 105.857008
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "76 Trần Xuân Soạn",
+              "latitude": 21.016873,
+              "longitude": 105.851989
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Đối diện Trung tâm Giải trí Ngôi Sao Xanh (Hồ Thiền Quang)",
+              "latitude": 21.017218,
+              "longitude": 105.845803
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "44-46 Khâm Thiên",
+              "latitude": 21.019018,
+              "longitude": 105.838866
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "94 Ô Chợ Dừa",
+              "latitude": 21.020298,
+              "longitude": 105.826919
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Hồ Hoàng Cầu",
+              "latitude": 21.017682,
+              "longitude": 105.823937
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Qua 50m ngã 3 Đặng Tiến Đông - Hoàng Cầu",
+              "latitude": 21.015125,
+              "longitude": 105.819706
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Rạp chiếu phim Quốc Gia - Thái Hà",
+              "latitude": 21.016179,
+              "longitude": 105.815629
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Viện Công nghệ Xạ hiếm",
+              "latitude": 21.013303,
+              "longitude": 105.812654
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Nhà 18T1 Khu đô thị Trung Hòa Nhân Chính",
+              "latitude": 21.00608,
+              "longitude": 105.805464
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Nhà N2E Khu đô thị Trung Hòa Nhân Chính",
+              "latitude": 21.002854,
+              "longitude": 105.800911
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Nhà N2C Khu đô thị Trung Hòa Nhân Chính",
+              "latitude": 21.002871,
+              "longitude": 105.799906
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Trường Trung học phổ thông chuyên Hà Nội - Amsterdam",
+              "latitude": 21.006699,
+              "longitude": 105.796783
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Trường tiểu học Trung Yên - đường Nguyễn Chánh",
+              "latitude": 21.010804,
+              "longitude": 105.793427
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Đối diện nhà B6C - Khu đô thị Nam Trung Yên",
+              "latitude": 21.015048,
+              "longitude": 105.789909
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "C23-24 ô đất A10 - Khu đô thị Nam Trung Yên",
+              "latitude": 21.018627,
+              "longitude": 105.787048
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Đối diện 16 Dương Đình Nghệ",
+              "latitude": 21.019662,
+              "longitude": 105.784744
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Đối diện nhà CT5 KĐT Sông Đà Mỹ Đình - Phạm Hùng",
+              "latitude": 21.018854,
+              "longitude": 105.781516
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Qua ngã 3 Phạm Hùng - Đình Thôn (Hướng đi Phạm Văn Đồng)",
+              "latitude": 21.022977,
+              "longitude": 105.779025
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Bến xe Mỹ Đình",
+              "latitude": 21.028023,
+              "longitude": 105.778479
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Đối diện Bến xe khách Mỹ Đình - Phạm Hùng (cột trước)",
+              "latitude": 21.027022,
+              "longitude": 105.779269
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Bến xe Mỹ Đình",
+              "latitude": 21.028023,
+              "longitude": 105.778479
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Gần ngã tư Phạm Hùng - Đình Thôn (cột sau)",
+              "latitude": 21.022964,
+              "longitude": 105.778517
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Nhà CT5 KĐT Sông Đà Mỹ Đình - Phạm Hùng",
+              "latitude": 21.018515,
+              "longitude": 105.781161
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "16 Dương Đình Nghệ",
+              "latitude": 21.019452,
+              "longitude": 105.78501
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Qua trường Tiểu học Nam Trung Yên 100m",
+              "latitude": 21.018596,
+              "longitude": 105.786898
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Nhà B6C - Khu đô thị Nam Trung Yên",
+              "latitude": 21.014785,
+              "longitude": 105.789945
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Đối diện Trường Trung học phổ thông chuyên Hà Nội - Amsterdam",
+              "latitude": 21.006381,
+              "longitude": 105.796751
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "23 Lê Văn Lương",
+              "latitude": 21.006248,
+              "longitude": 105.806251
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "33 Lê Văn Lương",
+              "latitude": 21.00753,
+              "longitude": 105.808123
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "97 Láng Hạ",
+              "latitude": 21.014423,
+              "longitude": 105.813703
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Trạm biến áp F3 Thành Công - 171 Thái Hà",
+              "latitude": 21.015794,
+              "longitude": 105.815987
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Qua 70m ngã ba Đặng Tiến Đông-Hoàng Cầu",
+              "latitude": 21.01581,
+              "longitude": 105.820895
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "59 Hoàng Cầu",
+              "latitude": 21.017624,
+              "longitude": 105.824268
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "21 Hoàng Cầu",
+              "latitude": 21.019443,
+              "longitude": 105.825181
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "109 Ô Chợ Dừa",
+              "latitude": 21.019744,
+              "longitude": 105.827183
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "221A-221B Khâm Thiên (Đối diện 302)",
+              "latitude": 21.019252,
+              "longitude": 105.833521
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Đài tưởng niệm Khâm Thiên - 45 Khâm Thiên",
+              "latitude": 21.018912,
+              "longitude": 105.838543
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "83A Trần Xuân Soạn",
+              "latitude": 21.016721,
+              "longitude": 105.851741
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "94 Ngô Thì Nhậm",
+              "latitude": 21.014198,
+              "longitude": 105.853359
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "172 Lò Đúc (Cửa hàng xe máy Hon Đa)",
+              "latitude": 21.011484,
+              "longitude": 105.85914
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "86 Kim Ngưu",
+              "latitude": 21.006789,
+              "longitude": 105.860837
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Tập thể E6 Quỳnh Mai - Kim Ngưu",
+              "latitude": 21.002032,
+              "longitude": 105.861295
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Cửa hàng nhựa đường số 3 - 344 Kim Ngưu",
+              "latitude": 20.997758,
+              "longitude": 105.861759
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "18 Tam Trinh",
+              "latitude": 20.992175,
+              "longitude": 105.862388
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Đối diện 303 Tam Trinh",
+              "latitude": 20.987618,
+              "longitude": 105.863355
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Đối diện 411 Tam Trinh",
+              "latitude": 20.984007,
+              "longitude": 105.863755
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Đối diện 559 Tam Trinh",
+              "latitude": 20.979891,
+              "longitude": 105.864624
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Tòa CT1 Gelexia Riverside",
+              "latitude": 20.976345,
+              "longitude": 105.867827
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Khu đô thị Gamuda - Tuyến 30",
+              "latitude": 20.972902,
+              "longitude": 105.87967
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "routeCode": "31",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Đại học Bách Khoa",
+              "latitude": 21.006728,
+              "longitude": 105.845035
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Sân vận động Bách Khoa - Lê Thanh Nghị",
+              "latitude": 21.002835,
+              "longitude": 105.847614
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "B13 Ký túc xá Bách Khoa",
+              "latitude": 21.006193,
+              "longitude": 105.847306
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "319 Phố Huế",
+              "latitude": 21.010086,
+              "longitude": 105.85162
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "149 Phố Huế",
+              "latitude": 21.014307,
+              "longitude": 105.851777
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "25A-25B Phố Huế",
+              "latitude": 21.018869,
+              "longitude": 105.851787
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "25 Lý Thường Kiệt",
+              "latitude": 21.021945,
+              "longitude": 105.854785
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Đối diện 6C Phan Chu Trinh",
+              "latitude": 21.023599,
+              "longitude": 105.856873
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "51 Lý Thái Tổ - Ngân hàng Nhà nước Việt Nam",
+              "latitude": 21.026705,
+              "longitude": 105.856277
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "23 Hàng Tre",
+              "latitude": 21.032024,
+              "longitude": 105.855697
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Số 3 Hàng Muối",
+              "latitude": 21.034354,
+              "longitude": 105.854709
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "E1.3 Điểm trung chuyển Long Biên",
+              "latitude": 21.041376,
+              "longitude": 105.849624
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Qua nút giao Hàng Than 50m",
+              "latitude": 21.044038,
+              "longitude": 105.847111
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Trước nút giao Cửa Bắc 30m",
+              "latitude": 21.04641,
+              "longitude": 105.844156
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Trước đường vào bãi An Dương",
+              "latitude": 21.050229,
+              "longitude": 105.840688
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "152-154 Nghi Tàm",
+              "latitude": 21.054166,
+              "longitude": 105.837376
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "284 Nghi Tàm",
+              "latitude": 21.057053,
+              "longitude": 105.835781
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Trước ngõ 34 Âu Cơ 20m",
+              "latitude": 21.0598,
+              "longitude": 105.83393
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "106 Âu Cơ",
+              "latitude": 21.062453,
+              "longitude": 105.832334
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Chợ hoa Quảng An",
+              "latitude": 21.066166,
+              "longitude": 105.828162
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "242 Âu Cơ (Ngã 3 Xuân Diệu - Quảng Bá)",
+              "latitude": 21.069804,
+              "longitude": 105.826228
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "286 Âu Cơ",
+              "latitude": 21.073608,
+              "longitude": 105.82508
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Đối diện Đình Nhật Tân",
+              "latitude": 21.075992,
+              "longitude": 105.82212
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "468 Âu Cơ",
+              "latitude": 21.080459,
+              "longitude": 105.818708
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "8 An Dương Vương",
+              "latitude": 21.084201,
+              "longitude": 105.816841
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Trạm Thú y Tây Hồ 197 An Dương Vương",
+              "latitude": 21.090073,
+              "longitude": 105.811598
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Đối diện UBND Phường Phú Thượng",
+              "latitude": 21.089878,
+              "longitude": 105.807867
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Đối diện 327 An Dương Vương",
+              "latitude": 21.089748,
+              "longitude": 105.802813
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Làng Thượng Thụy",
+              "latitude": 21.089449,
+              "longitude": 105.797044
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Đình Nhật Tảo",
+              "latitude": 21.090788,
+              "longitude": 105.78905
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Trường Đại học Y tế Cộng đồng",
+              "latitude": 21.082629,
+              "longitude": 105.778164
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Công an phường Đức Thắng",
+              "latitude": 21.078658,
+              "longitude": 105.777669
+            },
+            {
+              "sortOrder": 33,
+              "stopName": "Trường Cao đẳng Tài nguyên & Môi trường Hà Nội",
+              "latitude": 21.073993,
+              "longitude": 105.777211
+            },
+            {
+              "sortOrder": 34,
+              "stopName": "Đại học Mỏ",
+              "latitude": 21.071513,
+              "longitude": 105.776882
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Đại học Mỏ",
+              "latitude": 21.071513,
+              "longitude": 105.776882
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Đối diện Học viện Tài chính",
+              "latitude": 21.074886,
+              "longitude": 105.777397
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Đối diện Công ty Cổ phần Cơ điện Hà Nội",
+              "latitude": 21.077946,
+              "longitude": 105.777753
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Ngã tư Bê tông Chèm",
+              "latitude": 21.083432,
+              "longitude": 105.778243
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Đình Nhật Tảo",
+              "latitude": 21.090592,
+              "longitude": 105.789026
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Làng Thượng Thụy",
+              "latitude": 21.089225,
+              "longitude": 105.797065
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "327-329 An Dương Vương",
+              "latitude": 21.089562,
+              "longitude": 105.802847
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "UBND phường Phú Thượng",
+              "latitude": 21.0897,
+              "longitude": 105.807604
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "197 An Dương Vương",
+              "latitude": 21.089871,
+              "longitude": 105.811577
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Đối diện ngõ 58 An Dương Vương",
+              "latitude": 21.086874,
+              "longitude": 105.81565
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "523 Âu Cơ",
+              "latitude": 21.080362,
+              "longitude": 105.818478
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Đối diện UBND phường Nhật Tân",
+              "latitude": 21.076249,
+              "longitude": 105.821571
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "325 Âu Cơ",
+              "latitude": 21.073472,
+              "longitude": 105.82487
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "215 Âu Cơ",
+              "latitude": 21.065998,
+              "longitude": 105.828093
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "111 Âu Cơ",
+              "latitude": 21.06299,
+              "longitude": 105.831977
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "27-29 Âu Cơ",
+              "latitude": 21.060259,
+              "longitude": 105.833237
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "197 Nghi Tàm",
+              "latitude": 21.056825,
+              "longitude": 105.835605
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "115-117 Nghi Tàm",
+              "latitude": 21.054102,
+              "longitude": 105.837156
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Trường Mạc Đĩnh Chi",
+              "latitude": 21.04894,
+              "longitude": 105.841423
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Qua nút giao Cửa Bắc 120m",
+              "latitude": 21.046221,
+              "longitude": 105.844166
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Trước nút giao Hàng Than 70m",
+              "latitude": 21.043873,
+              "longitude": 105.847112
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "E3.1 Điểm trung chuyển Long Biên",
+              "latitude": 21.041137,
+              "longitude": 105.849589
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "22C Hàng Lược",
+              "latitude": 21.037281,
+              "longitude": 105.848221
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "56 Hàng Cân",
+              "latitude": 21.034114,
+              "longitude": 105.849826
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "24A Bà Triệu",
+              "latitude": 21.025123,
+              "longitude": 105.85139
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "58B Bà Triệu",
+              "latitude": 21.021962,
+              "longitude": 105.850346
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "92-94 Bà Triệu",
+              "latitude": 21.01917,
+              "longitude": 105.849429
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "180-182 Bà Triệu",
+              "latitude": 21.015878,
+              "longitude": 105.849126
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Đối diện Vincom Tower - Bà Triệu",
+              "latitude": 21.011365,
+              "longitude": 105.849028
+            },
+            {
+              "sortOrder": 30,
+              "stopName": "Đối diện B13 Ký Túc Xá Bách Khoa",
+              "latitude": 21.006465,
+              "longitude": 105.847234
+            },
+            {
+              "sortOrder": 31,
+              "stopName": "Qua viện tin học Pháp ngữ 20m - Lê Thanh Nghị",
+              "latitude": 21.002872,
+              "longitude": 105.847499
+            },
+            {
+              "sortOrder": 32,
+              "stopName": "Đại học Bách Khoa",
+              "latitude": 21.006728,
+              "longitude": 105.845035
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "routeCode": "53A",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Trạm trung chuyển Hoàng Quốc Việt",
+              "latitude": 21.046065,
+              "longitude": 105.783528
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "36A Phạm Văn Đồng",
+              "latitude": 21.0513,
+              "longitude": 105.781953
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "527 Phạm Văn Đồng",
+              "latitude": 21.057657,
+              "longitude": 105.783002
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Qua 70m đường vào Công viên Hòa Bình",
+              "latitude": 21.062248,
+              "longitude": 105.784213
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "373 Phạm Văn Đồng",
+              "latitude": 21.070524,
+              "longitude": 105.785661
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "189 Phạm Văn Đồng",
+              "latitude": 21.074987,
+              "longitude": 105.78601
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Qua ngã 3 Hải Bối-Vĩnh Ngọc 300m",
+              "latitude": 21.11712,
+              "longitude": 105.784206
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Qua ngã tư khu CN Thăng Long 100m (chiều Hà Nội - Nội Bài)",
+              "latitude": 21.126532,
+              "longitude": 105.781221
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "Đối diện UBND xã Kim Chung- Km 2+230 Cao tốc BTL-NB",
+              "latitude": 21.132031,
+              "longitude": 105.779255
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Qua cầu chui dân sinh số 4 - đường vào thôn Nhuế, Km 11+200 (chiều Hà Nội đi sân bay Nội Bài)",
+              "latitude": 21.14176,
+              "longitude": 105.778759
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Cầu Vân Trì- Km 4+560 Cao tốc BTL-NB",
+              "latitude": 21.153054,
+              "longitude": 105.779289
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Trước 70m cầu vượt Ngã tư Nam Hồng Cao tốc BTL-NB",
+              "latitude": 21.158327,
+              "longitude": 105.77949
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Chân cầu vượt Nam Hồng",
+              "latitude": 21.160023,
+              "longitude": 105.783746
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Công ty TNHH Bảo Yến",
+              "latitude": 21.161478,
+              "longitude": 105.786638
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Số nhà 40 - 42 (Đường 23B)",
+              "latitude": 21.160813,
+              "longitude": 105.793235
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "Đối diện bãi xe Bắc Hà",
+              "latitude": 21.157229,
+              "longitude": 105.803375
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Đối diện lối vào Làng văn hóa Thôn Nhì",
+              "latitude": 21.154977,
+              "longitude": 105.808696
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Đối diện Bưu điện Vân Trì",
+              "latitude": 21.154214,
+              "longitude": 105.813807
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Đối diện trường phổ thông liên cấp Archimedes",
+              "latitude": 21.152506,
+              "longitude": 105.826329
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "Qua đối diện ngã 3 Thôn Cổ Dương",
+              "latitude": 21.152234,
+              "longitude": 105.828787
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Trụ sở công ty TNHH MTV Xổ số kiến thiết Thủ đô",
+              "latitude": 21.151729,
+              "longitude": 105.83208
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Gần đường vào UBND xã Tiên Dương",
+              "latitude": 21.150228,
+              "longitude": 105.835566
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Đối diện Tòa án Nhân dân Huyện Đông Anh",
+              "latitude": 21.146609,
+              "longitude": 105.839048
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Ngã tư Quốc lộ 23B",
+              "latitude": 21.142662,
+              "longitude": 105.842857
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Đối diện Bưu điện huyện Đông Anh",
+              "latitude": 21.140871,
+              "longitude": 105.846842
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Hè cạnh tường rào Bệnh viện Đa khoa Đông Anh",
+              "latitude": 21.140033,
+              "longitude": 105.85286
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "184 Cao Lỗ",
+              "latitude": 21.13789,
+              "longitude": 105.859045
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "480 Cổ Loa",
+              "latitude": 21.137339,
+              "longitude": 105.860978
+            },
+            {
+              "sortOrder": 29,
+              "stopName": "Thị trấn Đông Anh",
+              "latitude": 21.135259,
+              "longitude": 105.861858
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Thị trấn Đông Anh",
+              "latitude": 21.135259,
+              "longitude": 105.861858
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Số 361 Cao Lỗ",
+              "latitude": 21.137987,
+              "longitude": 105.859056
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "223 Cao Lỗ",
+              "latitude": 21.13945,
+              "longitude": 105.854399
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Bưu điện huyện Đông Anh",
+              "latitude": 21.141097,
+              "longitude": 105.846772
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Qua ngã tư Quốc lộ 23B",
+              "latitude": 21.142857,
+              "longitude": 105.842829
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Tòa án nhân dân huyện Đông Anh",
+              "latitude": 21.147137,
+              "longitude": 105.838729
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Đối diện đường vào xã Tiên Dương",
+              "latitude": 21.150119,
+              "longitude": 105.835815
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Đối diện trụ sở Công ty TNHH MTV Xổ số kiến thiết Thủ đô",
+              "latitude": 21.151874,
+              "longitude": 105.831883
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "Trước ngã ba thôn Cổ Dương",
+              "latitude": 21.152373,
+              "longitude": 105.828841
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Trường phổ thông liên cấp Archimedes",
+              "latitude": 21.152627,
+              "longitude": 105.827165
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Bưu điện Vân Trì",
+              "latitude": 21.154256,
+              "longitude": 105.814598
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Lối vào làng văn hóa Thôn Nhì",
+              "latitude": 21.155088,
+              "longitude": 105.809137
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Bãi xe Bắc Hà",
+              "latitude": 21.157345,
+              "longitude": 105.803592
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Số nhà 45 - 47 (Đường 23B)",
+              "latitude": 21.160887,
+              "longitude": 105.793315
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Đối diện Công ty TNHH Bảo Yến",
+              "latitude": 21.161691,
+              "longitude": 105.786902
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "Trước cầu vượt ngã 4 Nam Hồng 200m",
+              "latitude": 21.157955,
+              "longitude": 105.77557
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Qua cầu vượt ngã 4 Nam Hồng 70m Cao tốc BTL-NB",
+              "latitude": 21.158219,
+              "longitude": 105.779178
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Đầm Vân Trì- Km 4+400 Cao tốc BTL-NB",
+              "latitude": 21.151816,
+              "longitude": 105.778897
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Qua cầu chui dân sinh số 4 - đối diện đường vào thôn Nhuế, Km 11+200 (chiều sân bay Nội Bài đi Hà Nội)",
+              "latitude": 21.141534,
+              "longitude": 105.778478
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "UBND xã Kim Chung- Km 2+200 Cao tốc BTL-NB",
+              "latitude": 21.131618,
+              "longitude": 105.779062
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Trước ngã tư khu CN Thăng Long 100m (chiều Nội Bài - Hà Nội)",
+              "latitude": 21.126413,
+              "longitude": 105.780713
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "KCN Bắc Thăng Long - Km 0+800 Cao tốc BTL-NB",
+              "latitude": 21.119564,
+              "longitude": 105.783156
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "138 Phạm Văn Đồng - Cầu vượt bộ hành",
+              "latitude": 21.074511,
+              "longitude": 105.785454
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "542 Phạm Văn Đồng",
+              "latitude": 21.071268,
+              "longitude": 105.785271
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Trước 100m ngõ 218 Phạm Văn Đồng",
+              "latitude": 21.062171,
+              "longitude": 105.7836
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Siêu thị Metro Thăng Long",
+              "latitude": 21.05472,
+              "longitude": 105.781714
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Chung cư GreenStars",
+              "latitude": 21.051554,
+              "longitude": 105.781373
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Trạm trung chuyển Hoàng Quốc Việt",
+              "latitude": 21.046065,
+              "longitude": 105.783528
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "routeCode": "53B",
+      "directions": [
+        {
+          "direction": "A",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Bến xe Mỹ Đình",
+              "latitude": 21.028023,
+              "longitude": 105.778479
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Đối diện Bến xe khách Mỹ Đình - Phạm Hùng (cột trước)",
+              "latitude": 21.027022,
+              "longitude": 105.779269
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "Đối diện Bệnh viện đa khoa y học cổ truyền - Phạm Hùng",
+              "latitude": 21.034366,
+              "longitude": 105.780539
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Hè gần hầm chui cho người đi bộ qua đường khu vực cầu Mai Dịch (trước cổng trường ĐHNN 70m)",
+              "latitude": 21.038777,
+              "longitude": 105.781131
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Tòa nhà Bắc Hà",
+              "latitude": 21.043782,
+              "longitude": 105.781401
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "655 Phạm Văn Đồng",
+              "latitude": 21.048154,
+              "longitude": 105.781697
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "36A Phạm Văn Đồng",
+              "latitude": 21.0513,
+              "longitude": 105.781953
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "UBND phường Cổ Nhuế 1 - 601 Phạm Văn Đồng",
+              "latitude": 21.054403,
+              "longitude": 105.782264
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "527 Phạm Văn Đồng",
+              "latitude": 21.057657,
+              "longitude": 105.783002
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Qua 70m đường vào Công viên Hòa Bình",
+              "latitude": 21.062248,
+              "longitude": 105.784213
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "373 Phạm Văn Đồng",
+              "latitude": 21.070524,
+              "longitude": 105.785661
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "189 Phạm Văn Đồng",
+              "latitude": 21.074987,
+              "longitude": 105.78601
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Qua ngã 3 Hải Bối-Vĩnh Ngọc 300m",
+              "latitude": 21.11712,
+              "longitude": 105.784206
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "Qua ngã tư khu CN Thăng Long 100m (chiều Hà Nội - Nội Bài)",
+              "latitude": 21.126532,
+              "longitude": 105.781221
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Đối diện UBND xã Kim Chung- Km 2+230 Cao tốc BTL-NB",
+              "latitude": 21.132031,
+              "longitude": 105.779255
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "Qua cầu chui dân sinh số 4 - đường vào thôn Nhuế, Km 11+200 (chiều Hà Nội đi sân bay Nội Bài)",
+              "latitude": 21.14176,
+              "longitude": 105.778759
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "Cầu Vân Trì- Km 4+560 Cao tốc BTL-NB",
+              "latitude": 21.153054,
+              "longitude": 105.779289
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "Trước 70m cầu vượt Ngã tư Nam Hồng Cao tốc BTL-NB",
+              "latitude": 21.158327,
+              "longitude": 105.77949
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Công ty cơ khí Nam Hồng- Km 6+120 Cao tốc BTL-NB",
+              "latitude": 21.165241,
+              "longitude": 105.779782
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "KCN Quang Minh - Km 8+150 Cao tốc BTL-NB",
+              "latitude": 21.186222,
+              "longitude": 105.780233
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Công ty CP thiết bị xây dựng La Thành",
+              "latitude": 21.185886,
+              "longitude": 105.775689
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Đối diện tổng công ty LIAMA",
+              "latitude": 21.187513,
+              "longitude": 105.771239
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "Đối diện công ty Cổ phần Thông Minh MK",
+              "latitude": 21.194876,
+              "longitude": 105.76239
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "Đối diện Bưu điện huyện Mê Linh",
+              "latitude": 21.201769,
+              "longitude": 105.754139
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Trường Trung học cơ sở Chi Đông",
+              "latitude": 21.20658,
+              "longitude": 105.752422
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Trường Trung học phổ thông Quang Minh",
+              "latitude": 21.211929,
+              "longitude": 105.755029
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Qua đối diện Thế giới Sữa tốt, đường Ngô Miên 30m",
+              "latitude": 21.217461,
+              "longitude": 105.747894
+            },
+            {
+              "sortOrder": 28,
+              "stopName": "Kim Hoa - Tuyến 53B",
+              "latitude": 21.220957,
+              "longitude": 105.743921
+            }
+          ]
+        },
+        {
+          "direction": "B",
+          "stops": [
+            {
+              "sortOrder": 1,
+              "stopName": "Kim Hoa - Tuyến 53B",
+              "latitude": 21.220957,
+              "longitude": 105.743921
+            },
+            {
+              "sortOrder": 2,
+              "stopName": "Thế giới Sữa tốt, đường Ngô Miên",
+              "latitude": 21.217251,
+              "longitude": 105.747945
+            },
+            {
+              "sortOrder": 3,
+              "stopName": "UBND Thị trấn Chi Đông",
+              "latitude": 21.212515,
+              "longitude": 105.755122
+            },
+            {
+              "sortOrder": 4,
+              "stopName": "Đối diện trường Trung học cơ sở Chi Đông",
+              "latitude": 21.206809,
+              "longitude": 105.752393
+            },
+            {
+              "sortOrder": 5,
+              "stopName": "Công ty TNHH MTV",
+              "latitude": 21.201307,
+              "longitude": 105.754248
+            },
+            {
+              "sortOrder": 6,
+              "stopName": "Công ty Cổ phần Thông Minh MK",
+              "latitude": 21.194626,
+              "longitude": 105.762253
+            },
+            {
+              "sortOrder": 7,
+              "stopName": "Tổng công ty LIAMA",
+              "latitude": 21.187303,
+              "longitude": 105.771055
+            },
+            {
+              "sortOrder": 8,
+              "stopName": "Công ty CP VNSTEEL Thăng Long",
+              "latitude": 21.18562,
+              "longitude": 105.775502
+            },
+            {
+              "sortOrder": 9,
+              "stopName": "Trước 100m ngã ba Quang Minh",
+              "latitude": 21.185474,
+              "longitude": 105.779154
+            },
+            {
+              "sortOrder": 10,
+              "stopName": "Đối diện Công ty cơ khí Nam Hồng- Km 5+950 Cao tốc BTL-NB",
+              "latitude": 21.166345,
+              "longitude": 105.779522
+            },
+            {
+              "sortOrder": 11,
+              "stopName": "Qua cầu vượt ngã 4 Nam Hồng 70m Cao tốc BTL-NB",
+              "latitude": 21.158219,
+              "longitude": 105.779178
+            },
+            {
+              "sortOrder": 12,
+              "stopName": "Đầm Vân Trì- Km 4+400 Cao tốc BTL-NB",
+              "latitude": 21.151816,
+              "longitude": 105.778897
+            },
+            {
+              "sortOrder": 13,
+              "stopName": "Qua cầu chui dân sinh số 4 - đối diện đường vào thôn Nhuế, Km 11+200 (chiều sân bay Nội Bài đi Hà Nội)",
+              "latitude": 21.141534,
+              "longitude": 105.778478
+            },
+            {
+              "sortOrder": 14,
+              "stopName": "UBND xã Kim Chung- Km 2+200 Cao tốc BTL-NB",
+              "latitude": 21.131618,
+              "longitude": 105.779062
+            },
+            {
+              "sortOrder": 15,
+              "stopName": "Trước ngã tư khu CN Thăng Long 100m (chiều Nội Bài - Hà Nội)",
+              "latitude": 21.126413,
+              "longitude": 105.780713
+            },
+            {
+              "sortOrder": 16,
+              "stopName": "KCN Bắc Thăng Long - Km 0+800 Cao tốc BTL-NB",
+              "latitude": 21.119564,
+              "longitude": 105.783156
+            },
+            {
+              "sortOrder": 17,
+              "stopName": "138 Phạm Văn Đồng - Cầu vượt bộ hành",
+              "latitude": 21.074511,
+              "longitude": 105.785454
+            },
+            {
+              "sortOrder": 18,
+              "stopName": "542 Phạm Văn Đồng",
+              "latitude": 21.071268,
+              "longitude": 105.785271
+            },
+            {
+              "sortOrder": 19,
+              "stopName": "Trước 100m ngõ 218 Phạm Văn Đồng",
+              "latitude": 21.062171,
+              "longitude": 105.7836
+            },
+            {
+              "sortOrder": 20,
+              "stopName": "370 Phạm Văn Đồng",
+              "latitude": 21.058045,
+              "longitude": 105.782548
+            },
+            {
+              "sortOrder": 21,
+              "stopName": "Siêu thị Metro Thăng Long",
+              "latitude": 21.05472,
+              "longitude": 105.781714
+            },
+            {
+              "sortOrder": 22,
+              "stopName": "Chung cư GreenStars",
+              "latitude": 21.051554,
+              "longitude": 105.781373
+            },
+            {
+              "sortOrder": 23,
+              "stopName": "126 Phạm Văn Đồng",
+              "latitude": 21.04378,
+              "longitude": 105.780817
+            },
+            {
+              "sortOrder": 24,
+              "stopName": "9 Phạm Văn Đồng",
+              "latitude": 21.039462,
+              "longitude": 105.780592
+            },
+            {
+              "sortOrder": 25,
+              "stopName": "Bệnh viện Đa khoa Y học cổ truyền - 6 Phạm Hùng",
+              "latitude": 21.034464,
+              "longitude": 105.779948
+            },
+            {
+              "sortOrder": 26,
+              "stopName": "Đối diện Bưu cục Thăng Long",
+              "latitude": 21.031213,
+              "longitude": 105.77941
+            },
+            {
+              "sortOrder": 27,
+              "stopName": "Bến xe Mỹ Đình",
+              "latitude": 21.028023,
+              "longitude": 105.778479
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,8 +6,8 @@ import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getTimetable, listTimetables } from "../../../services/timetableService"
 import type { TimetableDetail, TimetableRoute } from "../../../types/timetable"
-import { catalogRouteCode, formatSlash, isoDate, minutesOf, periodOf, type Period } from "../lib/schedule"
-import { CatalogLineMap } from "./CatalogLineMap"
+import { formatSlash, isoDate, minutesOf, periodOf, type Period } from "../lib/schedule"
+import { EndsMap } from "./EndsMap"
 import { ChoiceChip, TripSheet, TripTimeline, type TimelineTrip, type TripFact } from "./ScheduleParts"
 
 type Direction = "A" | "B"
@@ -107,6 +107,11 @@ export function BusBoard({
   const isToday = isoDate(day) === isoDate(new Date())
   const fromName = detail ? (direction === "A" ? detail.terminalAName : detail.terminalBName) : ""
   const toName = detail ? (direction === "A" ? detail.terminalBName : detail.terminalAName) : ""
+  const fromLatitude = detail ? (direction === "A" ? detail.terminalALatitude : detail.terminalBLatitude) : null
+  const fromLongitude = detail ? (direction === "A" ? detail.terminalALongitude : detail.terminalBLongitude) : null
+  const toLatitude = detail ? (direction === "A" ? detail.terminalBLatitude : detail.terminalALatitude) : null
+  const toLongitude = detail ? (direction === "A" ? detail.terminalBLongitude : detail.terminalALongitude) : null
+  const directionStops = (detail?.stops ?? []).filter((stop) => stop.directionCode === direction)
 
   const trips = useMemo(() => {
     if (!detail) return []
@@ -127,6 +132,11 @@ export function BusBoard({
           dayType: null,
           boardPlace: fromName,
           destination: toName,
+          boardLatitude: fromLatitude,
+          boardLongitude: fromLongitude,
+          destinationLatitude: toLatitude,
+          destinationLongitude: toLongitude,
+          stops: directionStops,
           runFrom: fromName,
           runTo: toName,
           extras: [
@@ -156,7 +166,7 @@ export function BusBoard({
         return item
       })
       .filter((item) => !upcomingOnly || !item.past)
-  }, [detail, direction, period, isToday, nowMinutes, day, fromName, toName, upcomingOnly, t])
+  }, [detail, direction, period, isToday, nowMinutes, day, fromName, toName, fromLatitude, fromLongitude, toLatitude, toLongitude, directionStops, upcomingOnly, t])
 
   const nextIndex = trips.findIndex((item) => !item.past)
   const timeline = trips.map((item, index) => ({ ...item, next: isToday && index === nextIndex && nextIndex >= 0 }))
@@ -254,7 +264,16 @@ export function BusBoard({
             ) : null}
           </div>
           <div className="xl:col-start-2 xl:row-span-2 xl:row-start-1">
-            <CatalogLineMap catalogRouteCode={catalogRouteCode("bus", detail.routeCode)} />
+            <EndsMap
+              fromName={fromName}
+              toName={toName}
+              fromLatitude={fromLatitude}
+              fromLongitude={fromLongitude}
+              toLatitude={toLatitude}
+              toLongitude={toLongitude}
+              stops={directionStops}
+              mode="bus"
+            />
           </div>
           <div className="min-w-0 xl:col-start-1">
             {timeline.length === 0 ? (

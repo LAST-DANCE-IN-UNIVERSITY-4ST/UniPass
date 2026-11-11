@@ -73,6 +73,11 @@ function BusTimes({ routeCode }: { routeCode: string }) {
   const isToday = isoDate(day) === isoDate(new Date())
   const fromName = detail ? (direction === "A" ? detail.terminalAName : detail.terminalBName) : ""
   const toName = detail ? (direction === "A" ? detail.terminalBName : detail.terminalAName) : ""
+  const fromLatitude = detail ? (direction === "A" ? detail.terminalALatitude : detail.terminalBLatitude) : null
+  const fromLongitude = detail ? (direction === "A" ? detail.terminalALongitude : detail.terminalBLongitude) : null
+  const toLatitude = detail ? (direction === "A" ? detail.terminalBLatitude : detail.terminalALatitude) : null
+  const toLongitude = detail ? (direction === "A" ? detail.terminalBLongitude : detail.terminalALongitude) : null
+  const directionStops = (detail?.stops ?? []).filter((stop) => stop.directionCode === direction)
 
   const timeline = useMemo(() => {
     if (!detail) return []
@@ -92,6 +97,11 @@ function BusTimes({ routeCode }: { routeCode: string }) {
         dayType: null,
         boardPlace: fromName,
         destination: toName,
+        boardLatitude: fromLatitude,
+        boardLongitude: fromLongitude,
+        destinationLatitude: toLatitude,
+        destinationLongitude: toLongitude,
+        stops: directionStops,
         runFrom: fromName,
         runTo: toName,
         extras: [
@@ -121,7 +131,7 @@ function BusTimes({ routeCode }: { routeCode: string }) {
     })
     const nextIndex = items.findIndex((item) => !item.past)
     return items.map((item, index) => ({ ...item, next: isToday && index === nextIndex }))
-  }, [detail, direction, period, isToday, clock, day, fromName, toName, t])
+  }, [detail, direction, period, isToday, clock, day, fromName, toName, fromLatitude, fromLongitude, toLatitude, toLongitude, directionStops, t])
 
   if (missing) return null
 
@@ -253,6 +263,11 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
         dayType,
         boardPlace: detail.stationName,
         destination: row.destName ?? "",
+        boardLatitude: null,
+        boardLongitude: null,
+        destinationLatitude: null,
+        destinationLongitude: null,
+        stops: [],
         runFrom: row.originName ?? detail.stationName,
         runTo: row.destName ?? "",
         extras: detail.frequencyText

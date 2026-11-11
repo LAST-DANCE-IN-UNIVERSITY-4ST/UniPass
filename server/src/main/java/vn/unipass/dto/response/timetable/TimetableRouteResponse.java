@@ -31,6 +31,18 @@ public class TimetableRouteResponse {
     @Schema(example = "Yên Nghĩa")
     String terminalBName;
 
+    @Schema(description = "WGS84 latitude of terminal A. Display only, not a fare stop.", example = "21.048541")
+    Double terminalALatitude;
+
+    @Schema(description = "WGS84 longitude of terminal A. Display only, not a fare stop.", example = "105.878978")
+    Double terminalALongitude;
+
+    @Schema(description = "WGS84 latitude of terminal B. Display only, not a fare stop.", example = "20.949605")
+    Double terminalBLatitude;
+
+    @Schema(description = "WGS84 longitude of terminal B. Display only, not a fare stop.", example = "105.747615")
+    Double terminalBLongitude;
+
     @Schema(description = "Published headway bands in minutes, when the notice states them", example = "11-15-20")
     String headwayMinutes;
 

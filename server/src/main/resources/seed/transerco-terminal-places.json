@@ -1,0 +1,54 @@
+{
+  "source": "OpenStreetMap via Photon on 2026-11-11. Display only. These points are the two published terminals, not fare stops and not the stop-by-stop path.",
+  "places": [
+    {
+      "routeCode": "01",
+      "terminalALatitude": 21.048541,
+      "terminalALongitude": 105.878978,
+      "terminalBLatitude": 20.949605,
+      "terminalBLongitude": 105.747615
+    },
+    {
+      "routeCode": "12",
+      "terminalALatitude": 21.040827,
+      "terminalALongitude": 105.797477,
+      "terminalBLatitude": 20.893861,
+      "terminalBLongitude": 105.823748
+    },
+    {
+      "routeCode": "15",
+      "terminalALatitude": 21.048541,
+      "terminalALongitude": 105.878978,
+      "terminalBLatitude": 21.324847,
+      "terminalBLongitude": 105.873126
+    },
+    {
+      "routeCode": "30",
+      "terminalALatitude": 20.972902,
+      "terminalALongitude": 105.879670,
+      "terminalBLatitude": 21.028267,
+      "terminalBLongitude": 105.777519
+    },
+    {
+      "routeCode": "31",
+      "terminalALatitude": 21.005527,
+      "terminalALongitude": 105.843593,
+      "terminalBLatitude": 21.071513,
+      "terminalBLongitude": 105.776882
+    },
+    {
+      "routeCode": "53A",
+      "terminalALatitude": 21.046107,
+      "terminalALongitude": 105.798354,
+      "terminalBLatitude": 21.153833,
+      "terminalBLongitude": 105.851674
+    },
+    {
+      "routeCode": "53B",
+      "terminalALatitude": 21.028267,
+      "terminalALongitude": 105.777519,
+      "terminalBLatitude": 21.220957,
+      "terminalBLongitude": 105.743921
+    }
+  ]
+}
