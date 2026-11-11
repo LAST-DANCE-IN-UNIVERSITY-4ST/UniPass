@@ -181,10 +181,19 @@ export function GateContextForm() {
     applyPendingOrBoard(nextRouteId)
   }
 
-  /** Fills hidden deviceId when a stop is chosen (UNI-104 Q3 a / Q4 a). */
+  /**
+   * Fills hidden deviceId when a stop is chosen (UNI-104 Q3 a / Q4 a).
+   * After a finished tap-out (ALIGHT step but no pending board stop), picking another
+   * stop starts a new trip → reset to tap-in.
+   */
   const handleStopChange = (nextStopId: number) => {
     const device = pickDeviceForStop(devices, nextStopId)
     form.setFieldsValue({ deviceId: device?.deviceId })
+    if (tripStep === 1 && boardStopId == null) {
+      setTripStep(0)
+      form.setFieldsValue({ direction: "BOARD" })
+      setTapBanner(null)
+    }
   }
 
   useEffect(() => {

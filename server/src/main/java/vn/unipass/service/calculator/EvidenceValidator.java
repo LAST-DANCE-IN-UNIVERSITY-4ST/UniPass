@@ -23,8 +23,8 @@ public final class EvidenceValidator {
             ".xlsx", Set.of("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
             ".csv", Set.of("text/csv", "application/vnd.ms-excel"),
             ".png", Set.of("image/png"),
-            ".jpg", Set.of("image/jpeg"),
-            ".jpeg", Set.of("image/jpeg"));
+            ".jpg", Set.of("image/jpeg", "image/jpg"),
+            ".jpeg", Set.of("image/jpeg", "image/jpg"));
 
     private EvidenceValidator() {}
 

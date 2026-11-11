@@ -19,7 +19,7 @@ public interface PassengerEntitlementApplicationService {
 
     /**
      * Submit with proof image(s) for the entitlement type (student card, poor-household cert, …).
-     * {@code photoExtra} is optional (second page for FREE_POOR).
+     * Up to 5 primary images; {@code photoExtras} optional (up to 5, FREE_POOR).
      */
     EntitlementApplicationResponse submitApplication(
             UUID userAccountId,
@@ -30,8 +30,37 @@ public interface PassengerEntitlementApplicationService {
             String issuerName,
             String issuerReference,
             String documentExpiry,
+            MultipartFile[] photoEvidence,
+            MultipartFile[] photoExtras);
+
+    /** Compatibility overload — wraps single primary/extra into arrays. */
+    default EntitlementApplicationResponse submitApplication(
+            UUID userAccountId,
+            String entitlementCode,
+            String fullName,
+            LocalDate dateOfBirth,
+            String phoneNumber,
+            String issuerName,
+            String issuerReference,
+            String documentExpiry,
             MultipartFile photoEvidence,
-            MultipartFile photoExtra);
+            MultipartFile photoExtra) {
+        MultipartFile[] primary =
+                photoEvidence == null ? new MultipartFile[0] : new MultipartFile[] {photoEvidence};
+        MultipartFile[] extras =
+                photoExtra == null || photoExtra.isEmpty() ? new MultipartFile[0] : new MultipartFile[] {photoExtra};
+        return submitApplication(
+                userAccountId,
+                entitlementCode,
+                fullName,
+                dateOfBirth,
+                phoneNumber,
+                issuerName,
+                issuerReference,
+                documentExpiry,
+                primary,
+                extras);
+    }
 
     /** Own evidence only — ownership checked against the caller's passenger profile. */
     DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);

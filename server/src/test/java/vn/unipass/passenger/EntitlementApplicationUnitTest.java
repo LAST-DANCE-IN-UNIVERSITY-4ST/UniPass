@@ -176,7 +176,7 @@ class EntitlementApplicationUnitTest {
             e.setPassengerEntitlementId(UUID.randomUUID());
             return e;
         });
-        when(evidenceFileStore.validateAndStore(any(), anyLong(), anyString()))
+        when(evidenceFileStore.validateAndStore(any(), anyLong(), anyInt(), anyString()))
                 .thenReturn(new EvidenceFileStore.StoredFile("a.png", "image/png", 10L, "k/a.png", "a".repeat(64)));
         when(entitlementEvidenceRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(entitlementTypeRepository.findById(anyShort())).thenReturn(Optional.of(evidenceType("FREE_POOR", (short) 3)));

@@ -90,9 +90,10 @@ public class PassengerEntitlementController {
     @PostMapping(value = "/passengers/me/entitlements/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<EntitlementOcrResponse> ocr(
             @Parameter(description = "EntitlementCode from the catalog.") @RequestParam String entitlementCode,
-            @Parameter(description = "Primary proof JPEG/PNG.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
-            @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
-                    MultipartFile photoExtra) {
+            @Parameter(description = "One proof image JPG/JPEG/PNG (OCR one file at a time).")
+                    @RequestParam("photoEvidence") MultipartFile photoEvidence,
+            @Parameter(description = "Unused for single-image OCR; kept for compatibility.")
+                    @RequestParam(value = "photoExtra", required = false) MultipartFile photoExtra) {
         return ApiResponse.success(
                 ResponseMessage.ENTITLEMENT_OCR_SUCCESS,
                 entitlementOcrService.extract(entitlementCode, photoEvidence, photoExtra));
@@ -100,7 +101,8 @@ public class PassengerEntitlementController {
 
     @Operation(summary = "Submit an entitlement application with proof image(s)",
             description = "Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. "
-                    + "One PENDING of any type blocks a new submit. Primary JPEG/PNG proof max 5 MB; optional photoExtra for FREE_POOR. "
+                    + "One PENDING of any type blocks a new submit. Up to 5 primary JPG/JPEG/PNG proofs (max 5 MB each); "
+                    + "optional photoExtra[] up to 5 for FREE_POOR. "
                     + "DocumentType follows 03 §4.6 (STUDENT_CARD, POOR_HOUSEHOLD_CERT, …). Source: LOCAL-ENT-01.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "PENDING application created."),
@@ -120,9 +122,9 @@ public class PassengerEntitlementController {
                     String issuerReference,
             @Parameter(description = "Expiry printed on the proof (student card / worker confirm / …).")
                     @RequestParam(required = false) String documentExpiry,
-            @Parameter(description = "Primary proof JPEG/PNG.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
-            @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
-                    MultipartFile photoExtra) {
+            @Parameter(description = "Primary proof images JPG/JPEG/PNG (1–5).") @RequestParam("photoEvidence") MultipartFile[] photoEvidence,
+            @Parameter(description = "Optional extra images for FREE_POOR (up to 5).")
+                    @RequestParam(value = "photoExtra", required = false) MultipartFile[] photoExtra) {
         EntitlementApplicationResponse data = passengerEntitlementApplicationService.submitApplication(
                 currentUserService.currentUserId(),
                 entitlementCode,

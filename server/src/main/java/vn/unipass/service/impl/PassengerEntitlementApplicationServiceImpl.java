@@ -49,7 +49,8 @@ import vn.unipass.service.calculator.EvidenceValidator;
 public class PassengerEntitlementApplicationServiceImpl implements PassengerEntitlementApplicationService {
 
     private static final int MAX_AGE_YEARS = 120;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+    private static final int MAX_PHOTOS_PER_FIELD = 5;
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
 
 
     EntitlementTypeRepository entitlementTypeRepository;
@@ -97,8 +98,8 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             String issuerName,
             String issuerReference,
             String documentExpiry,
-            MultipartFile photoEvidence,
-            MultipartFile photoExtra) {
+            MultipartFile[] photoEvidence,
+            MultipartFile[] photoExtras) {
         log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {}", userAccountId, entitlementCode);
         Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -124,13 +125,28 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             throw new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
         validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
-        validateImage(photoEvidence);
+        MultipartFile[] primaries = nonEmptyFiles(photoEvidence);
+        if (primaries.length == 0) {
+            throw new AppException(ErrorCode.EVIDENCE_FILE_EMPTY);
+        }
+        if (primaries.length > MAX_PHOTOS_PER_FIELD) {
+            throw new AppException(ErrorCode.EVIDENCE_FILE_COUNT_EXCEEDED);
+        }
+        for (MultipartFile file : primaries) {
+            validateImage(file);
+        }
         boolean allowExtra = "FREE_POOR".equals(type.getEntitlementCode());
-        if (photoExtra != null && !photoExtra.isEmpty()) {
+        MultipartFile[] extras = nonEmptyFiles(photoExtras);
+        if (extras.length > 0) {
             if (!allowExtra) {
                 throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
             }
-            validateImage(photoExtra);
+            if (extras.length > MAX_PHOTOS_PER_FIELD) {
+                throw new AppException(ErrorCode.EVIDENCE_FILE_COUNT_EXCEEDED);
+            }
+            for (MultipartFile file : extras) {
+                validateImage(file);
+            }
         }
 
         applyPassengerContact(passenger, fullName, dateOfBirth, phoneNumber, userAccountId);
@@ -152,29 +168,43 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
         String prefix = "entitlements/" + entitlement.getPassengerEntitlementId() + "/";
         OffsetDateTime uploadedAt = OffsetDateTime.now(clock);
-        EvidenceFileStore.StoredFile primaryStored = evidenceFileStore.validateAndStore(photoEvidence, 0, prefix);
-        entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
-                .passengerEntitlementId(entitlement.getPassengerEntitlementId())
-                .documentType(documentType)
-                .storageKey(primaryStored.storageKey())
-                .sha256(primaryStored.sha256())
-                .uploadedAt(uploadedAt)
-                .build());
-        if (photoExtra != null && !photoExtra.isEmpty()) {
-            EvidenceFileStore.StoredFile extraStored = evidenceFileStore.validateAndStore(photoExtra, 1, prefix);
+        for (int i = 0; i < primaries.length; i++) {
+            EvidenceFileStore.StoredFile stored =
+                    evidenceFileStore.validateAndStore(primaries[i], i, MAX_PHOTOS_PER_FIELD, prefix);
+            entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
+                    .passengerEntitlementId(entitlement.getPassengerEntitlementId())
+                    .documentType(documentType)
+                    .storageKey(stored.storageKey())
+                    .sha256(stored.sha256())
+                    .uploadedAt(uploadedAt)
+                    .build());
+        }
+        for (int i = 0; i < extras.length; i++) {
+            EvidenceFileStore.StoredFile stored =
+                    evidenceFileStore.validateAndStore(extras[i], i, MAX_PHOTOS_PER_FIELD, prefix + "extra/");
             entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
                     .passengerEntitlementId(entitlement.getPassengerEntitlementId())
                     .documentType(documentType + "_EXTRA")
-                    .storageKey(extraStored.storageKey())
-                    .sha256(extraStored.sha256())
+                    .storageKey(stored.storageKey())
+                    .sha256(stored.sha256())
                     .uploadedAt(uploadedAt)
                     .build());
         }
 
         systemLogService.log("PassengerEntitlementApplicationService", "submitApplication", "INFO",
-                "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);
+                "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode
+                        + " photos=" + primaries.length + " extras=" + extras.length);
         log.info("[PassengerEntitlementApplicationService.submitApplication] created {}", entitlement.getPassengerEntitlementId());
         return toResponse(entitlement, passenger.getFullName());
+    }
+
+    private static MultipartFile[] nonEmptyFiles(MultipartFile[] files) {
+        if (files == null || files.length == 0) {
+            return new MultipartFile[0];
+        }
+        return java.util.Arrays.stream(files)
+                .filter(f -> f != null && !f.isEmpty())
+                .toArray(MultipartFile[]::new);
     }
 
     @Override

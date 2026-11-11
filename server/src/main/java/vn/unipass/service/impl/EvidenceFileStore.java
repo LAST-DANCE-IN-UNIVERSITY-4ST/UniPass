@@ -33,12 +33,17 @@ public class EvidenceFileStore {
 
     // Validates the file against the limits, then stores it under keyPrefix (UP-CLR-29; UNI-73 Q4, Q5).
     public StoredFile validateAndStore(MultipartFile file, long currentCount, String keyPrefix) {
+        return validateAndStore(file, currentCount, evidenceProperties.maxFilesPerStatement(), keyPrefix);
+    }
+
+    /** Same as {@link #validateAndStore(MultipartFile, long, String)} with an explicit per-batch file cap. */
+    public StoredFile validateAndStore(MultipartFile file, long currentCount, int maxFiles, String keyPrefix) {
         if (file == null || file.isEmpty()) {
             throw new AppException(ErrorCode.EVIDENCE_FILE_EMPTY);
         }
         EvidenceValidator.validateContentType(file.getContentType(), file.getOriginalFilename());
         EvidenceValidator.validateSize(file.getSize(), evidenceProperties.maxFileSizeBytes());
-        EvidenceValidator.validateCount(currentCount, evidenceProperties.maxFilesPerStatement());
+        EvidenceValidator.validateCount(currentCount, maxFiles);
 
         byte[] bytes;
         try {

@@ -45,7 +45,7 @@ import vn.unipass.service.SystemLogService;
 public class PassengerIdentityApplicationServiceImpl implements PassengerIdentityApplicationService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
 
     PassengerRepository passengerRepository;
     PassengerIdentityRepository passengerIdentityRepository;

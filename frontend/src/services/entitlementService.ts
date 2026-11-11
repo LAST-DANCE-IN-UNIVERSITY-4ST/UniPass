@@ -21,8 +21,10 @@ export type SubmitEntitlementInput = {
   issuerName?: string
   issuerReference?: string
   documentExpiry?: string
-  photoEvidence: File
-  photoExtra?: File
+  /** 1–5 primary proof images. */
+  photoEvidence: File[]
+  /** Optional extras (FREE_POOR), up to 5. */
+  photoExtra?: File[]
 }
 
 export function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
@@ -34,21 +36,25 @@ export function submitEntitlementApplication(input: SubmitEntitlementInput): Pro
   if (input.issuerName) form.append("issuerName", input.issuerName)
   if (input.issuerReference) form.append("issuerReference", input.issuerReference)
   if (input.documentExpiry) form.append("documentExpiry", input.documentExpiry)
-  form.append("photoEvidence", input.photoEvidence)
-  if (input.photoExtra) form.append("photoExtra", input.photoExtra)
+  for (const file of input.photoEvidence) {
+    form.append("photoEvidence", file)
+  }
+  if (input.photoExtra) {
+    for (const file of input.photoExtra) {
+      form.append("photoExtra", file)
+    }
+  }
   return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 
-/** OCR proof image(s); fills type-specific form fields. Requires GEMINI_API_KEY on server. */
+/** OCR one proof image; caller loops files and skips failures. Requires GEMINI_API_KEY on server. */
 export function ocrEntitlementEvidence(input: {
   entitlementCode: string
   photoEvidence: File
-  photoExtra?: File
 }): Promise<EntitlementOcrDto> {
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
   form.append("photoEvidence", input.photoEvidence)
-  if (input.photoExtra) form.append("photoExtra", input.photoExtra)
   return apiFormRequest<EntitlementOcrDto>("/passengers/me/entitlements/ocr", form)
 }
 

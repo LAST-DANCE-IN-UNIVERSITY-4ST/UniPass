@@ -75,7 +75,7 @@ function CccdPhotoField({
           <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
             <span className="truncate max-w-[220px]">{fileName}</span>
             <Upload
-              accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+              accept="image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
               maxCount={1}
               showUploadList={false}
               beforeUpload={() => false}
@@ -105,7 +105,7 @@ function CccdPhotoField({
         </div>
       ) : (
         <Upload.Dragger
-          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+          accept="image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
           maxCount={1}
           fileList={fileList}
           showUploadList={false}
@@ -279,7 +279,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
     if (!photoFront || !photoBack) {
       showError(
         t("identity.photoRequired", {
-          fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPEG/PNG).",
+          fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPG/JPEG/PNG).",
         }),
       )
       return
@@ -400,7 +400,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
         >
           <CccdPhotoField
             label={t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
-            hint={t("identity.photoFrontHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt trước." })}
+            hint={t("identity.photoFrontHint", { fallback: "JPG / JPEG / PNG, tối đa 5 MB — mặt trước." })}
             fileList={frontList}
             disabled={uploadLocked}
             replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
@@ -412,7 +412,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
           />
           <CccdPhotoField
             label={t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
-            hint={t("identity.photoBackHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt sau." })}
+            hint={t("identity.photoBackHint", { fallback: "JPG / JPEG / PNG, tối đa 5 MB — mặt sau." })}
             fileList={backList}
             disabled={uploadLocked}
             replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}

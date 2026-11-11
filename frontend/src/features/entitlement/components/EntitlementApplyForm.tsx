@@ -13,7 +13,14 @@ import {
   ocrEntitlementEvidence,
   submitEntitlementApplication,
 } from "../../../services/entitlementService"
-import type { EntitlementApplicationDto, EntitlementTypeDto } from "../../../types/entitlement"
+import type {
+  EntitlementApplicationDto,
+  EntitlementOcrDto,
+  EntitlementTypeDto,
+} from "../../../types/entitlement"
+
+const IMAGE_ACCEPT = "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
+const MAX_EVIDENCE_PHOTOS = 5
 
 type FormValues = {
   entitlementCode: string
@@ -164,83 +171,118 @@ export function EntitlementApplyForm({
     }
   }, [showError, t])
 
+  const mergeOcrIntoForm = useCallback(
+    (data: EntitlementOcrDto) => {
+      const cur = form.getFieldsValue()
+      const keep = (prev: string | undefined, next: string | null | undefined) => {
+        if (next == null || next.trim() === "") return prev
+        if (prev == null || prev.trim() === "") return next
+        return prev
+      }
+      form.setFieldsValue({
+        fullName: keep(cur.fullName, data.fullName),
+        dateOfBirth: keep(cur.dateOfBirth, toHtmlDate(data.dateOfBirth)),
+        issuerName: keep(
+          cur.issuerName,
+          data.issuerName ?? data.issuingAuthority ?? data.companyOrZoneName,
+        ),
+        issuerReference: keep(
+          cur.issuerReference,
+          data.issuerReference ?? data.certificateNumber ?? data.employeeCode,
+        ),
+        facultyOrMajor: keep(cur.facultyOrMajor, data.facultyOrMajor),
+        courseOrExpiry: keep(cur.courseOrExpiry, data.courseOrExpiry),
+        householdAddress: keep(cur.householdAddress, data.householdAddress),
+        certificateNumber: keep(cur.certificateNumber, data.certificateNumber),
+        issuingAuthority: keep(cur.issuingAuthority, data.issuingAuthority),
+        effectiveYear: keep(cur.effectiveYear, data.effectiveYear),
+        disabilityLevel: keep(cur.disabilityLevel, data.disabilityLevel),
+        meritCategory: keep(cur.meritCategory, data.meritCategory),
+        companyOrZoneName: keep(cur.companyOrZoneName, data.companyOrZoneName),
+        employeeCode: keep(cur.employeeCode, data.employeeCode),
+        confirmationValidTo: keep(cur.confirmationValidTo, data.confirmationValidTo),
+      })
+    },
+    [form],
+  )
+
+  /** OCR each image one-by-one; valid fills empty fields; invalid images are skipped (no blocking modal). */
   const runOcr = useCallback(
-    async (code: string, primary: File, extra?: File) => {
-      const key = `${code}:${primary.name}:${primary.size}:${primary.lastModified}:${extra?.name ?? ""}:${extra?.size ?? ""}:${extra?.lastModified ?? ""}`
+    async (code: string, files: File[]) => {
+      if (files.length === 0) return
+      const key = `${code}:${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|")}`
       if (key === ocrKeyRef.current) return
       ocrKeyRef.current = key
       setOcrLoading(true)
-      setOcrProgress(8)
-      if (progressTimerRef.current) clearInterval(progressTimerRef.current)
-      progressTimerRef.current = setInterval(() => {
-        setOcrProgress((p) => (p >= 90 ? p : p + 7))
-      }, 400)
+      setOcrProgress(5)
+      let okCount = 0
+      let skipCount = 0
       try {
-        const data = await ocrEntitlementEvidence({
-          entitlementCode: code,
-          photoEvidence: primary,
-          photoExtra: extra,
-        })
-        form.setFieldsValue({
-          fullName: data.fullName ?? undefined,
-          dateOfBirth: toHtmlDate(data.dateOfBirth),
-          issuerName: data.issuerName ?? data.issuingAuthority ?? data.companyOrZoneName ?? undefined,
-          issuerReference: data.issuerReference ?? data.certificateNumber ?? data.employeeCode ?? undefined,
-          facultyOrMajor: data.facultyOrMajor ?? undefined,
-          courseOrExpiry: data.courseOrExpiry ?? undefined,
-          householdAddress: data.householdAddress ?? undefined,
-          certificateNumber: data.certificateNumber ?? undefined,
-          issuingAuthority: data.issuingAuthority ?? undefined,
-          effectiveYear: data.effectiveYear ?? undefined,
-          disabilityLevel: data.disabilityLevel ?? undefined,
-          meritCategory: data.meritCategory ?? undefined,
-          companyOrZoneName: data.companyOrZoneName ?? undefined,
-          employeeCode: data.employeeCode ?? undefined,
-          confirmationValidTo: data.confirmationValidTo ?? undefined,
-        })
-        setOcrProgress(100)
-        toast.success(
-          t("entitlement.ocrSuccess", {
-            fallback: "Đã đọc minh chứng — kiểm tra và sửa nếu cần rồi nộp hồ sơ.",
-          }),
-        )
-      } catch (err) {
-        // Keep ocrKeyRef so the same file is not auto-retried (avoids infinite OCR loop).
-        showError(
-          err instanceof ApiError
-            ? err.message
-            : t("entitlement.ocrError", {
-                fallback: "Không đọc được minh chứng. Ảnh phải đúng loại giấy tờ đã chọn.",
-              }),
-        )
-      } finally {
-        if (progressTimerRef.current) {
-          clearInterval(progressTimerRef.current)
-          progressTimerRef.current = null
+        for (let i = 0; i < files.length; i++) {
+          setOcrProgress(Math.min(95, Math.round(((i + 1) / files.length) * 90)))
+          try {
+            const data = await ocrEntitlementEvidence({
+              entitlementCode: code,
+              photoEvidence: files[i],
+            })
+            mergeOcrIntoForm(data)
+            okCount += 1
+          } catch {
+            skipCount += 1
+          }
         }
+        setOcrProgress(100)
+        if (okCount > 0) {
+          toast.success(
+            t("entitlement.ocrSuccessPartial", {
+              fallback: "Đã đọc {{ok}} ảnh hợp lệ{{skip}} — kiểm tra rồi nộp hồ sơ.",
+              ok: okCount,
+              skip:
+                skipCount > 0
+                  ? t("entitlement.ocrSkippedSuffix", {
+                      fallback: ` (bỏ qua ${skipCount} ảnh không hợp lệ)`,
+                      count: skipCount,
+                    })
+                  : "",
+            }),
+          )
+        } else {
+          toast.warning(
+            t("entitlement.ocrAllSkipped", {
+              fallback: "Không ảnh nào đọc được — thử ảnh đúng loại giấy tờ đã chọn.",
+            }),
+          )
+        }
+      } finally {
         setOcrLoading(false)
         setTimeout(() => setOcrProgress(0), 600)
       }
     },
-    [form, showError, t, toast],
+    [mergeOcrIntoForm, t, toast],
   )
 
-  // Fire OCR only when the proof file / type changes — never when ocrLoading flips
-  // (that + clearing the key on error caused an infinite retry loop).
+  // Fire OCR when the proof file set / type changes — never when ocrLoading flips.
   useEffect(() => {
     if (!showForm || !entitlementCode) return
-    const primary = evidenceList[0]?.originFileObj as File | undefined
-    if (!primary) return
-    const extra = isPoor ? (extraList[0]?.originFileObj as File | undefined) : undefined
-    void runOcr(entitlementCode, primary, extra)
+    const primaries = evidenceList
+      .map((f) => f.originFileObj as File | undefined)
+      .filter((f): f is File => Boolean(f))
+    const extras = isPoor
+      ? extraList.map((f) => f.originFileObj as File | undefined).filter((f): f is File => Boolean(f))
+      : []
+    const all = [...primaries, ...extras]
+    if (all.length === 0) return
+    void runOcr(entitlementCode, all)
   }, [evidenceList, extraList, entitlementCode, showForm, isPoor, runOcr])
 
   const onFinish = async (values: FormValues) => {
-    const photoEvidence = evidenceList[0]?.originFileObj
-    if (!photoEvidence) {
+    const photoEvidence = evidenceList
+      .map((f) => f.originFileObj as File | undefined)
+      .filter((f): f is File => Boolean(f))
+    if (photoEvidence.length === 0) {
       showError(
         t("entitlement.fileRequired", {
-          fallback: "Cần chọn ảnh minh chứng (JPEG/PNG).",
+          fallback: "Cần chọn ít nhất 1 ảnh minh chứng (JPG/JPEG/PNG).",
         }),
       )
       return
@@ -278,8 +320,12 @@ export function EntitlementApplyForm({
         issuerName,
         issuerReference,
         documentExpiry,
-        photoEvidence: photoEvidence as File,
-        photoExtra: isPoor ? (extraList[0]?.originFileObj as File | undefined) : undefined,
+        photoEvidence,
+        photoExtra: isPoor
+          ? extraList
+              .map((f) => f.originFileObj as File | undefined)
+              .filter((f): f is File => Boolean(f))
+          : undefined,
       })
       setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
       // Keep photos + form values so the passenger can still review what was submitted.
@@ -352,7 +398,7 @@ export function EntitlementApplyForm({
           spinning={ocrLoading}
           tip={
             <div className="flex w-56 flex-col gap-2 text-left">
-              <span>{t("entitlement.ocrRunning", { fallback: "Đang đọc thông tin trên minh chứng…" })}</span>
+              <span>{t("entitlement.ocrRunning", { fallback: "Đang đọc từng ảnh minh chứng…" })}</span>
               <Progress percent={ocrProgress} status="active" size="small" />
             </div>
           }
@@ -406,34 +452,26 @@ export function EntitlementApplyForm({
                 <Form.Item
                   label={t(evidenceMeta.key, { fallback: evidenceMeta.fallback })}
                   required
-                  extra={t("entitlement.evidenceHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB." })}
+                  extra={t("entitlement.evidenceHint", {
+                    fallback: "JPG / JPEG / PNG, tối đa 5 ảnh, mỗi ảnh ≤ 5 MB. AI đọc từng ảnh — ảnh sai loại sẽ bỏ qua.",
+                  })}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Upload
-                      accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-                      maxCount={1}
+                      accept={IMAGE_ACCEPT}
+                      maxCount={MAX_EVIDENCE_PHOTOS}
+                      multiple
                       fileList={evidenceList}
                       beforeUpload={() => false}
                       disabled={formLocked}
                       onChange={({ fileList: next }) => {
-                        const nextList = next.slice(-1)
-                        const prev = evidenceList[0]?.originFileObj as File | undefined
-                        const cur = nextList[0]?.originFileObj as File | undefined
-                        if (
-                          !cur ||
-                          !prev ||
-                          cur.name !== prev.name ||
-                          cur.size !== prev.size ||
-                          cur.lastModified !== prev.lastModified
-                        ) {
-                          ocrKeyRef.current = ""
-                        }
-                        setEvidenceList(nextList)
+                        ocrKeyRef.current = ""
+                        setEvidenceList(next.slice(0, MAX_EVIDENCE_PHOTOS))
                       }}
                       showUploadList={{ showRemoveIcon: true }}
                     >
                       <Button icon={<UploadOutlined />} size="small" disabled={formLocked}>
-                        {t("entitlement.pickEvidence", { fallback: "Chọn ảnh" })}
+                        {t("entitlement.pickEvidence", { fallback: "Chọn ảnh (tối đa 5)" })}
                       </Button>
                     </Upload>
                   </div>
@@ -441,32 +479,25 @@ export function EntitlementApplyForm({
                 {isPoor ? (
                   <Form.Item
                     label={t("entitlement.evidenceExtra", { fallback: "Ảnh minh chứng thêm (tuỳ chọn)" })}
+                    extra={t("entitlement.evidenceExtraHint", {
+                      fallback: "JPG / JPEG / PNG, tối đa 5 ảnh thêm.",
+                    })}
                   >
                     <Upload
-                      accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-                      maxCount={1}
+                      accept={IMAGE_ACCEPT}
+                      maxCount={MAX_EVIDENCE_PHOTOS}
+                      multiple
                       fileList={extraList}
                       beforeUpload={() => false}
                       disabled={formLocked}
                       onChange={({ fileList: next }) => {
-                        const nextList = next.slice(-1)
-                        const prev = extraList[0]?.originFileObj as File | undefined
-                        const cur = nextList[0]?.originFileObj as File | undefined
-                        if (
-                          !cur ||
-                          !prev ||
-                          cur.name !== prev.name ||
-                          cur.size !== prev.size ||
-                          cur.lastModified !== prev.lastModified
-                        ) {
-                          ocrKeyRef.current = ""
-                        }
-                        setExtraList(nextList)
+                        ocrKeyRef.current = ""
+                        setExtraList(next.slice(0, MAX_EVIDENCE_PHOTOS))
                       }}
                       showUploadList={{ showRemoveIcon: true }}
                     >
                       <Button icon={<UploadOutlined />} size="small" disabled={formLocked}>
-                        {t("entitlement.pickEvidenceExtra", { fallback: "Chọn ảnh thêm" })}
+                        {t("entitlement.pickEvidenceExtra", { fallback: "Chọn ảnh thêm (tối đa 5)" })}
                       </Button>
                     </Upload>
                   </Form.Item>
