@@ -273,10 +273,13 @@ export function GateContextForm() {
         })
         return
       }
-      // ALIGHT done: drop pending for this route; keep ALIGHT UI so idempotent re-scan still works.
+      // ALIGHT done: clear pending and return to BOARD so the next stop+QR starts a new ride
+      // (staying on ALIGHT made the next scan an idempotent tap-out replay with no new ride).
       const alightRouteId = form.getFieldValue("routeId") as number | undefined
       if (alightRouteId != null) clearGateTripForRoute(alightRouteId)
       setBoardStopId(null)
+      setTripStep(0)
+      form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
     },
     [form],
   )
