@@ -54,7 +54,7 @@ export function approveIdentity(passengerIdentityId: number) {
 export function rejectIdentity(passengerIdentityId: number, rejectReason: string) {
   return apiRequest<IdentityReviewDto>(`/identities/${passengerIdentityId}/reject`, {
     method: "POST",
-    body: JSON.stringify({ rejectReason }),
+    body: { rejectReason },
   })
 }
 

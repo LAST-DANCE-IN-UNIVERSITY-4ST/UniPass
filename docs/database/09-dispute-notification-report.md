@@ -240,3 +240,16 @@ PK ghép đủ 4 cột (hoặc dùng bigint identity + UX) để một instance 
 4. **Báo cáo không nhận SQL từ client** — chỉ `QueryKey` whitelist; kết quả lọc thêm theo `DataScope` của người xem.
 5. **RBAC:** `DISPUTE:CREATE` (passenger own / operator org), `DISPUTE:RESOLVE` (`SUPPORT_AGENT` / clearing), `REPORT:RUN`, `REPORT:READ`.
 6. PII trong body thông báo: không nhúng số CCCD/số thẻ; chỉ TicketNo che, số tiền, deep link.
+
+## 7. Nhật ký thay đổi thiết kế
+
+Từ 12/11/2026 ba bảng thông báo (`tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference`) được code ở mức **P1** theo UNI-81 (chủ bảng: Kiên). Khiếu nại (§4.1 đến §4.3) và báo cáo (§4.7 đến §4.9) vẫn **để trên giấy**. Kênh làm thật: `IN_APP` và `EMAIL`; `PUSH`, `SMS`, `WEBHOOK` là "designed, not built". Migration: `V39__notification.sql`. Không có bảng hay cột nào bị xóa. Có bốn lệch so với thiết kế gốc ở §4.4 và §4.5, nguồn là các ô Answer của `.vibe/UNI-81/SPECS.md`:
+
+| Ngày | Task | Thay đổi | Lý do (Answer) |
+|---|---|---|---|
+| 2026-11-11 | UNI-81 Q4 **B** | `tblNotification` là bảng thường, khóa chính `NotificationId`, không phân vùng theo `BusinessDate`, không khóa ghép. Giữ cột `BusinessDate`. Một tác vụ xóa dòng quá 90 ngày thay cho dọn partition. Phân vùng: "designed, not built" | Người dùng chọn B (2026-11-11): đúng cách P0 xử lý phân vùng hiện nay; `NOTIFICATION_RETENTION_DAYS` = 90 (11-system-audit) |
+| 2026-11-11 | UNI-81 Q4 **B** | Thêm cột `CreatedAt` vào `tblNotification` | Chỉ mục ở §4.5 dùng `CreatedAt` nhưng bảng không có cột này; người dùng chọn "thêm CreatedAt" |
+| 2026-11-11 | UNI-81 Q12 | Thêm cột `AttemptCount` vào `tblNotification` (số lần thử gửi) | Thử lại tối đa 3 lần, chờ 1 phút rồi 5 phút, sau đó `FAILED`; cần đếm số lần. Người dùng duyệt theo đề xuất R (2026-11-11) |
+| 2026-11-11 | UNI-81 Q17 | `tblNotificationTemplate`: ràng buộc duy nhất đổi từ `TemplateCode` thành `(TemplateCode, Channel)`; thêm chỉ mục cho khóa ngoại `NotificationTemplateId` | Mỗi dòng mẫu là một cặp (mã, kênh), một mã có thể có hai dòng `IN_APP` và `EMAIL`. Người dùng duyệt "duyệt" (2026-11-11) |
+
+Chưa thống nhất, cần người xác nhận (docs không tự chọn): §6 mục 3 viết thông báo kỳ bù trừ gửi cho user có `SETTLEMENT:APPROVE`, còn UNI-81 chọn người duyệt theo `RequiredRoleCode` và `RequiredOrganizationType` của `tblApprovalPolicy` (08 §4.12, SPECS B15). §6 mục 6 viết "không nhúng số CCCD/số thẻ", còn thông báo định danh đang nêu CCCD che bốn số cuối (SPECS Q29). Hai điểm này nằm trong danh sách mở của `.vibe/UNI-81/SPECS.md` mục 6.1.

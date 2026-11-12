@@ -27,7 +27,8 @@ import org.springframework.web.client.RestTemplate;
         GeminiOcrProperties.class,
         RideProperties.class,
         ZaloPayProperties.class,
-        PaymentProperties.class
+        PaymentProperties.class,
+        NotificationProperties.class
 })
 public class AppConfig {
 

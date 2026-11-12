@@ -179,6 +179,8 @@ public abstract class EntitlementScenarioSupport {
         db.update("delete from tblTransitAccount where PassengerId in ("
                 + "select PassengerId from tblPassenger where UserAccountId in ("
                 + "select UserAccountId from tblUserAccount where UserType = 'PASSENGER'))");
+        // UNI-81: a passenger's notifications and settings reference the passenger, so they go first (09 §4.5, RESTRICT).
+        db.update("delete from tblNotification");
         db.update("delete from tblPassenger where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");
         db.update("delete from tblUserRole where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");
         db.update("delete from tblMfaFactor where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");

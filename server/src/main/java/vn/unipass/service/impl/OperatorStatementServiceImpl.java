@@ -33,7 +33,9 @@ import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
 import vn.unipass.entity.StatementEvidence;
+import vn.unipass.domain.notification.NotificationEvent;
 import vn.unipass.entity.UserAccount;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.enums.OperatorStatementStatus;
 import vn.unipass.enums.SettlementRunStatus;
 import vn.unipass.exception.AppException;
@@ -48,8 +50,11 @@ import vn.unipass.repository.SettlementRunRepository;
 import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.SettlementNotifier;
 import vn.unipass.service.OperatorStatementService;
 import vn.unipass.service.SystemLogService;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.calculator.StatementDeadlineCalculator;
 
 @Slf4j
@@ -74,6 +79,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
     TransactionTemplate transactionTemplate;
     EvidenceFileStore evidenceFileStore;
     Clock clock;
+    SettlementNotifier settlementNotifier;
 
     // Reads a statement with its route breakdown, evidence files, lines and confirm deadline (srs-08 UP-CLR-19, 29, 30; UNI-69).
     @Override
@@ -177,6 +183,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         statement.setUpdatedBy(caller);
         operatorStatementRepository.saveAndFlush(statement);
 
+        notifyMakerStatementConfirmed(statement, run, "Kế toán " + organizationNameOf(statement) + " đã xác nhận");
         log.info("[OperatorStatementService.confirmStatement] Statement {} confirmed", statement.getStatementNo());
         systemLogService.log("OperatorStatementService", "confirmStatement", "INFO", "Statement confirmed: " + statement.getStatementNo());
         return getStatement(operatorStatementId);
@@ -221,6 +228,17 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         statement.setUpdatedBy(caller);
         operatorStatementRepository.saveAndFlush(statement);
 
+        // Tells the maker of the run that an operator rejected its statement and must be answered (UNI-81 B15, Q19; srs-08 UP-CLR-13, UP-CLR-22).
+        String organizationName = organizationRepository.findById(statement.getOrganizationId())
+                .map(organization -> organization.getOrganizationName()).orElse(statement.getStatementNo());
+        settlementNotifier.toOperationsCenter(run, NotificationTemplateCode.SETTLEMENT_STATEMENT_DISPUTED,
+                Map.of("organizationName", organizationName, "statementNo", statement.getStatementNo(), "runNo", run.getRunNo(),
+                        "period", NotificationFormats.period(run.getPeriodStart(), run.getPeriodEnd()),
+                        "version", String.valueOf(statement.getRunVersion()),
+                        "disputedAt", NotificationFormats.dateTime(statement.getConfirmedAt()),
+                        "evidenceCount", String.valueOf(statementEvidenceRepository.countByOperatorStatementId(operatorStatementId)),
+                        "reason", statement.getConfirmComment()),
+                Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", operatorStatementId.toString()));
         log.info("[OperatorStatementService.disputeStatement] Statement {} disputed: {}", statement.getStatementNo(),
                 statement.getConfirmComment());
         systemLogService.log("OperatorStatementService", "disputeStatement", "INFO",
@@ -360,7 +378,35 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         statement.setConfirmComment("Hệ thống tự xác nhận do quá hạn xác nhận " + days + " ngày");
         statement.setUpdatedBy(system);
         operatorStatementRepository.saveAndFlush(statement);
+        settlementRunRepository.findById(statement.getSettlementRunId()).ifPresent(run ->
+                notifyMakerStatementConfirmed(statement, run, "Hệ thống đã tự xác nhận (quá hạn " + days + " ngày)"));
         return statement.getStatementNo();
+    }
+
+    // Tells the maker a statement was confirmed, with the progress of the run; the last one also says the run can be submitted.
+    // Source: UNI-81 B15, Q19; srs-08 UP-CLR-13, UP-CLR-14, UP-CLR-30.
+    private void notifyMakerStatementConfirmed(OperatorStatement statement, SettlementRun run, String actorLine) {
+        List<OperatorStatement> all = operatorStatementRepository
+                .findBySettlementRunIdAndRunVersionOrderByStatementNo(run.getSettlementRunId(), run.getRunVersion());
+        long confirmed = all.stream().filter(s -> s.getStatus() == OperatorStatementStatus.CONFIRMED
+                || s.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED).count();
+        String comment = statement.getConfirmComment();
+        settlementNotifier.toOperationsCenter(run, NotificationTemplateCode.SETTLEMENT_STATEMENT_CONFIRMED,
+                Map.of("actorLine", actorLine, "statementNo", statement.getStatementNo(), "runNo", run.getRunNo(),
+                        "period", NotificationFormats.period(run.getPeriodStart(), run.getPeriodEnd()),
+                        "version", String.valueOf(statement.getRunVersion()),
+                        "confirmedAt", NotificationFormats.dateTime(statement.getConfirmedAt()),
+                        "commentLine", comment == null || comment.isBlank() || statement.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED
+                                ? "" : " Ghi chú: " + comment + ".",
+                        "confirmedCount", String.valueOf(confirmed), "totalCount", String.valueOf(all.size()),
+                        "readyLine", confirmed == all.size() ? " Kỳ đã đủ điều kiện để trình duyệt." : ""),
+                Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", statement.getOperatorStatementId().toString()));
+    }
+
+    // The organization name of a statement for a notification text; the statement number when the row is gone.
+    private String organizationNameOf(OperatorStatement statement) {
+        return organizationRepository.findById(statement.getOrganizationId())
+                .map(Organization::getOrganizationName).orElse(statement.getStatementNo());
     }
 
     private OperatorStatement findStatement(UUID operatorStatementId) {

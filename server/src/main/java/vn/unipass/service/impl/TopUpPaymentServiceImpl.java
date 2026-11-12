@@ -52,11 +52,15 @@ import vn.unipass.mapper.TopUpPaymentMapper;
 import vn.unipass.repository.PaymentRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.IdempotencyService;
 import vn.unipass.service.LedgerService;
+import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TopUpPaymentService;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.ZaloPayGatewayClient;
 import vn.unipass.service.ZaloPayGatewayClient.CreatedOrder;
 import vn.unipass.service.ZaloPayGatewayClient.QueryResult;
@@ -108,6 +112,7 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     TransactionTemplate transactionTemplate;
     Clock clock;
     ApplicationEventPublisher events;
+    NotificationPublisher notificationPublisher;
     // One process only: a second API instance would keep its own windows. Entries older than a minute are dropped.
     Map<String, Instant> lastReturnQuery = new ConcurrentHashMap<>();
     AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.EPOCH);
@@ -450,6 +455,7 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
             }
             if (outcome == Outcome.FAILED || (outcome == Outcome.UNKNOWN && isExpired(payment))) {
                 finish(payment, PaymentStatus.FAILED);
+                notifyTopUpFailed(payment, outcome == Outcome.FAILED);
             }
             return payment;
         });
@@ -496,6 +502,24 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         systemLogService.log("TopUpPaymentService", "credit", "INFO", "Gateway top-up +" + payment.getAmountVnd()
                 + " VND for account " + payment.getTransitAccountId() + ", payment " + payment.getPaymentId()
                 + ", ledgerEntryId=" + entry.ledgerEntryId());
+        // Tells the wallet owner in the app only; the amount is the gateway-confirmed payment amount (UNI-81 Q5, Q17).
+        transitAccountRepository.findById(payment.getTransitAccountId()).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
+                notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.WALLET_TOPUP, passengerId,
+                        Map.of("method", "ZaloPay", "paidAt", NotificationFormats.dateTime(now)),
+                        Map.of("amount", payment.getAmountVnd(), "balance", entry.balanceAfterVnd()),
+                        Map.of("transitAccountId", payment.getTransitAccountId().toString()))));
+    }
+
+    // Tells the wallet owner the request ended without money: the gateway refused it, or it stayed unpaid until it expired.
+    // A later gateway confirmation still credits the wallet once (UNI-79), which the text says. Source: UNI-81, request of 2026-11-11.
+    private void notifyTopUpFailed(Payment payment, boolean gatewayRefused) {
+        String reason = gatewayRefused
+                ? "ZaloPay báo giao dịch không thành công"
+                : "đơn nạp đã hết hạn sau " + properties.expireMinutes() + " phút mà chưa được thanh toán";
+        transitAccountRepository.findById(payment.getTransitAccountId()).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
+                notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.WALLET_TOPUP_FAILED, passengerId,
+                        Map.of("requestedAt", NotificationFormats.dateTime(payment.getCreatedAt()), "reason", reason),
+                        Map.of("amount", payment.getAmountVnd()), Map.of("paymentId", payment.getPaymentId().toString()))));
     }
 
     private void finish(Payment payment, PaymentStatus status) {

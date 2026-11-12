@@ -43,7 +43,7 @@ Toàn bộ domain để trên giấy: khiếu nại, thông báo, báo cáo.
 
 | Mã | Phát biểu | Ưu tiên | Nguồn | Cách kiểm tra |
 |---|---|---|---|---|
-| UP-DSP-01 | Bộ cài đặt đợt này không được tạo bảng khiếu nại, thông báo, hoặc báo cáo. | Giấy | 00 §3 | Xem xét migration |
+| UP-DSP-01 | Bộ cài đặt đợt này không được tạo bảng khiếu nại hoặc báo cáo. Ba bảng thông báo (`tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference`) được tạo ở mức P1 theo UNI-81 (Q1 A, 11/11/2026). | Giấy (khiếu nại, báo cáo); P1 (thông báo) | 00 §3 | Xem xét migration |
 
 ### 3.1 Dữ liệu
 
@@ -53,7 +53,7 @@ Không bảng P0.
 
 | Mã | Việc làm | Kết quả đúng |
 |---|---|---|
-| UP-DSP-01 | Đọc danh sách migration | Không có bảng domain 09 |
+| UP-DSP-01 | Đọc danh sách migration | Không có bảng khiếu nại, báo cáo của domain 09. Chỉ có ba bảng thông báo (P1, UNI-81) |
 
 ## 5. Phụ lục
 

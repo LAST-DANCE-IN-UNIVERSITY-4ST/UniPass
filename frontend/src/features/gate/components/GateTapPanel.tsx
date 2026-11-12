@@ -33,7 +33,7 @@ type GateTapPanelProps = {
 
 type InputMode = "camera" | "paste"
 
-/** Ignore the same QR after BOARD so a still camera frame does not double-fire. ALIGHT stays open for idempotent replay. */
+/** Ignore the same QR briefly after any tap so a still camera frame does not open a new BOARD right after ALIGHT. */
 const SAME_QR_LOCK_MS = 3500
 
 export function GateTapPanel({
@@ -65,12 +65,7 @@ export function GateTapPanel({
       const trimmed = raw.trim()
       if (!context || !trimmed || inFlightRef.current) return
       const last = lastSubmittedQrRef.current
-      if (
-        last &&
-        last.qr === trimmed &&
-        last.direction === "BOARD" &&
-        Date.now() - last.at < SAME_QR_LOCK_MS
-      ) {
+      if (last && last.qr === trimmed && Date.now() - last.at < SAME_QR_LOCK_MS) {
         return
       }
       inFlightRef.current = true

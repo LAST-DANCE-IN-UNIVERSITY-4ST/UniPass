@@ -5,6 +5,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -23,6 +24,8 @@ import vn.unipass.entity.PassengerIdentity;
 import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.enums.IdentityType;
 import vn.unipass.enums.PassengerVerificationLevel;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.PassengerIdentityMapper;
@@ -31,6 +34,8 @@ import vn.unipass.repository.PassengerRepository;
 import vn.unipass.security.IdNumberEncryptor;
 import vn.unipass.security.IdNumberHasher;
 import vn.unipass.service.PassengerIdentityApplicationService;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.PhotoStorageService;
 import vn.unipass.service.SystemLogService;
 
@@ -54,6 +59,7 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     IdNumberEncryptor idNumberEncryptor;
     PassengerIdentityMapper passengerIdentityMapper;
     SystemLogService systemLogService;
+    NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -177,10 +183,25 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         }
         identity = passengerIdentityRepository.saveAndFlush(identity);
 
+        // Tells the staff who review identities that a new application waits (UNI-81 B15, Q7; permission IDENTITY:REVIEW).
+        notificationPublisher.publishToPermissionHolders("IDENTITY:REVIEW", NotificationTemplateCode.IDENTITY_SUBMITTED,
+                Map.of("passengerName", displayName(passenger.getFullName()), "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "submittedAt", NotificationFormats.dateTime(identity.getUpdatedAt())),
+                Map.of("passengerIdentityId", identity.getPassengerIdentityId()));
+        // Confirms to the passenger that the application was received (UNI-81 B15; in the app only, like the top-up).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_RECEIVED, passenger.getPassengerId(),
+                Map.of("idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "submittedAt", NotificationFormats.dateTime(identity.getUpdatedAt())),
+                Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
         systemLogService.log("PassengerIdentityApplicationService", "submit", "INFO",
                 "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
         log.info("[PassengerIdentityApplicationService.submit] created {}", identity.getPassengerIdentityId());
         return toStatus(passenger, identity);
+    }
+
+    // The passenger name for a staff notification; "một hành khách" when the profile has no name yet.
+    private static String displayName(String fullName) {
+        return fullName == null || fullName.isBlank() ? "một hành khách" : fullName.strip();
     }
 
     private PassengerIdentityStatusResponse toStatus(Passenger passenger, PassengerIdentity identity) {

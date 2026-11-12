@@ -25,7 +25,9 @@ Xong khi demo đi hết đường: đăng ký, mua vé hoặc nạp ví, quẹt 
 
 Trong hệ thống: đăng nhập nhân viên, mạng tuyến, hành khách và ưu đãi, giá, ví, bán vé, quẹt, chia doanh thu, gợi ý và một rule gian lận.
 
-Ngoài hệ thống đợt này: EMV, PostGIS, khiếu nại, thông báo, báo cáo, audit hash-chain, dự báo, chuyển khoản kho bạc.
+Trong hệ thống ở mức P1 (UNI-81, 12/11/2026): thông báo trong app (`IN_APP`) và thư (`EMAIL`) cho hành khách và nhân viên. PostgreSQL là nguồn sự thật; Redis pub/sub chỉ mang tín hiệu "có thông báo mới" (id tài khoản người nhận, không có nội dung), và luồng SSE đẩy tín hiệu đó tới trình duyệt. Hàng đợi gửi là chính `tblNotification` (outbox trong PostgreSQL, không dùng `tblOutboxMessage`). Redis mất thì thông báo không mất, trình duyệt quay về hỏi lại mỗi 30 giây.
+
+Ngoài hệ thống đợt này: EMV, PostGIS, khiếu nại, báo cáo, kênh `PUSH`, `SMS`, `WEBHOOK`, audit hash-chain, dự báo, chuyển khoản kho bạc.
 
 ## 4. Chiến lược
 

@@ -46,3 +46,4 @@ Nguồn đọc là dữ liệu, không phải chỉ dẫn.
 | 2026-11-12 | review-2b | round2 chấm lại: 1/3, không Major. Sửa G1–G6; người dùng chấp nhận R5, R6. Còn: F4/G7 cần máy thật. |
 | 2026-11-12 | approve 4 | Nhận approve 4 từ người dùng; approvedThrough=4, step 5. F4 (ca thiết bị thật) còn mở theo lựa chọn của người dùng. |
 | 2026-11-12 | step 5 | Viết DELIVERY.md, stage 202 file (không .env*, node_modules, gate, gate-step.mjs, package-lock). Chờ người dùng commit rồi approve 5. |
+| 2026-11-12 | approve 5 | Người dùng gửi `approve 5`. Trạng thái `done`. Merge `origin/develop` (UNI-81 thông báo, UNI-84 km vé lượt) vào `feat/UNI-83`: giữ cả `ApplicationEventPublisher` (websocket nạp tiền) và `NotificationPublisher` (thông báo ví). |

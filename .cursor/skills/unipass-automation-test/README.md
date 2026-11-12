@@ -1,54 +1,77 @@
 # unipass-automation-test
 
-Ca **T** (scenario / Vitest / static): encode → chạy → điền `TEST.md` bằng `scripts/test-report.mjs`. Chi tiết: [`SKILL.md`](SKILL.md).
+Hướng dẫn cho người dùng (bước, prompt, `approve tc`, headed): [`docs/testing/README.md`](../../../docs/testing/README.md).
+
+Hai họ chế độ:
+
+| Họ | Prompt | Output |
+|---|---|---|
+| **feature** | `Hãy thực hiện auto test cho <chức năng>` | `docs/testing/TC-*.md` + `e2e/*.spec.ts` + evidence khoanh đỏ |
+| **gate / dev / rerun** | `unipass-automation-test UNI-28` | Encode T → chạy → `test-report.mjs` ghi `.vibe/.../TEST.md` |
+
+Chi tiết: [`SKILL.md`](SKILL.md).
 
 ## Prompt
 
 ```text
+# Feature (đủ bước QA → TC → duyệt → script → chạy → điền kết quả)
+unipass-automation-test feature mua vé liên thông
+Hãy thực hiện auto test cho chức năng miễn giảm
+
+# Gate / re-run
 unipass-automation-test UNI-28
+unipass-automation-test UNI-28 --dev
+unipass-automation-test UNI-28 rerun
 ```
 
-Gate: `unipass-verify` gọi skill này sau `approve 3`. Re-run / dev: [references/run-modes.md](references/run-modes.md).
+Gate: `unipass-verify` gọi skill này sau `approve 3`. Feature: độc lập UniBot; dừng ở QA và `approve tc`.
 
-## Phases
+## Feature phases
 
-| # | Action |
-|---|---|
-| 0 | Đọc SKILL, `TEST.md`, `PLAN.md`, `SPECS.md`, `docs/agent/unit-test.md` |
-| 1 | Mode: `gate` cần approve 3; `dev` sau approve 3 không cần `DELIVERY.md`; `rerun` chỉ cần TEST+PLAN |
-| 2 | Env (`.env`, Docker Postgres nếu có BE) |
-| 3 | Viết test T còn thiếu (tên chứa T-id) |
-| 4 | Chạy BE ∥ FE Vitest theo PLAN → Surefire + `npm run test:report` |
-| 5 | Playwright nếu SPECS cho phép + có `e2e/*.spec.ts` → `npm run test:e2e:report` |
-| 6 | `node scripts/test-report.mjs <KEY> --write` (không sửa bảng Result bằng tay) |
-| 7 | Fix loop ≤3 — [fix-loop.md](references/fix-loop.md) |
-| 8 | Self-review; chặn `KHỚP SPEC` nếu còn `Chưa test` / `Lỗi chạy` / `Không đạt` |
-| 9 | Cập nhật overview ch.3 + `docs/overview/00-muc-luc.md`; U nếu PLAN có → `unipass-unit-test` |
-| 10 | Báo cáo chat |
+| # | Action | Human |
+|---|---|---|
+| 0 | Đọc code + overview/SRS/database | — |
+| 1 | Bảng QA nếu chưa rõ | Điền Answer |
+| 2 | Gen `docs/testing/TC-<slug>.md` | `approve tc` / `đồng ý TC` |
+| 3 | Gen `frontend/e2e/<slug>.spec.ts` + `shotHighlighted` | — |
+| 4 | Chạy Playwright → điền Result + link PNG evidence | — |
 
 ```mermaid
 flowchart TD
-  A[Invoke / unipass-verify] --> B[Mode + env]
-  B --> C[Encode missing T]
-  C --> D[BE parallel Vitest]
-  D --> E{SPECS + e2e specs?}
-  E -->|yes| P[Playwright report]
-  E -->|no| F[test-report.mjs --write]
-  P --> F
-  F --> G{Blockers?}
-  G -->|test bug ≤3| C
-  G -->|production| H[Không đạt + báo]
-  G -->|clean| I[Docs / KHỚP SPEC nếu gate]
+  A[Auto test chức năng X] --> B[Đọc code + docs]
+  B --> C{QA?}
+  C -->|cần| D[STOP — Answer]
+  D --> E[Gen TC md]
+  C -->|không| E
+  E --> F[STOP — approve tc]
+  F --> G[Gen spec.ts + evidenceShot]
+  G --> H[Playwright]
+  H --> I[Điền Result + evidence/]
 ```
+
+## Gate phases
+
+| # | Action |
+|---|---|
+| 0 | Đọc SKILL, `TEST.md`, `PLAN.md`, `SPECS.md` |
+| 1 | Mode: `gate` / `dev` / `rerun` — [run-modes.md](references/run-modes.md) |
+| 2 | Env |
+| 3 | Viết test T còn thiếu |
+| 4 | BE ∥ Vitest theo PLAN |
+| 5 | Playwright nếu SPECS + có e2e |
+| 6 | `node scripts/test-report.mjs <KEY> --write` |
+| 7 | Fix loop ≤3 |
+| 8 | Self-review; chặn `KHỚP SPEC` nếu còn blocker |
 
 ## Labels
 
-`Đạt` | `Không đạt` | `Lỗi chạy` | `Chưa test` | `Chờ người chạy` — không để trống Result sau khi chạy.
+`Đạt` | `Không đạt` | `Lỗi chạy` | `Chưa test` | `Chờ người chạy`
 
 ## Index
 
 | Topic | File |
 |---|---|
+| Feature pipeline | [feature-auto-mode.md](references/feature-auto-mode.md) |
 | Modes | [run-modes.md](references/run-modes.md) |
 | Fix loop | [fix-loop.md](references/fix-loop.md) |
 | Spring | [spring-integration.md](references/spring-integration.md) |

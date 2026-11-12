@@ -71,6 +71,17 @@ const KEYS = [
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
   ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
   ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],
+  // Notification (UNI-81): Redis only carries a "new notification for user X" signal; Postgres keeps every notification.
+  ["REDIS_HOST", "localhost", "Redis host for the notification signal. Docker compose overrides it with the service name"],
+  ["REDIS_PORT", "6379", "Redis port"],
+  ["REDIS_PASSWORD", 24, "Password of the Redis container and of the API connection to it"],
+  ["NOTIFICATION_RETENTION_DAYS", "90", "Days a notification is kept before the daily purge (UNI-81 B10)"],
+  ["NOTIFICATION_DISPATCH_INTERVAL", "10s", "How often due EMAIL notifications are sent (UNI-81 Q12)"],
+  ["NOTIFICATION_MAX_ATTEMPTS", "3", "Send attempts for an EMAIL notification before it is FAILED (UNI-81 Q12)"],
+  ["NOTIFICATION_RETRY_DELAYS", "1m,5m", "Waits between EMAIL attempts; the last value repeats (UNI-81 Q12)"],
+  ["NOTIFICATION_SSE_HEARTBEAT", "25s", "Heartbeat of the notification stream (UNI-81 Q14)"],
+  ["NOTIFICATION_REDIS_CHANNEL", "unipass.notification", "Redis channel of the new-notification signal (UNI-81 Q13)"],
+  ["NOTIFICATION_TIMEZONE", "Asia/Ho_Chi_Minh", "Time zone of passenger quiet hours (UNI-81 Q10, 11 DEFAULT_TZ)"],
   // Seed flags (CommandLineRunner, off unless true). Default true here so one command gets a fully seeded dev database.
   ["SEED_NETWORK_DEMO", "true", "Seed demo routes, stops and AFC devices (UNI-59). Set to false to skip"],
   ["SEED_WALLET_DEMO", "true", "Seed demo passengers and wallets (UNI-26). Set to false to skip"],

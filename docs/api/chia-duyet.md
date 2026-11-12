@@ -318,6 +318,242 @@ Authentication: none (public)
 |---|---|
 | 400 | Weak password, or a wrong, expired or missing code (PASSWORD_POLICY_VIOLATION, OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE). |
 
+## Notification
+
+Chia & Duyệt: in-app inbox of the logged-in account (UNI-81 Q15, Q16).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/notifications` | List my in-app notifications |
+| GET | `/api/v1/notifications/preferences` | Get my notification settings |
+| PATCH | `/api/v1/notifications/preferences/{channel}` | Change one notification channel |
+| POST | `/api/v1/notifications/read-all` | Mark all my notifications read |
+| GET | `/api/v1/notifications/stream` | Open the notification stream |
+| GET | `/api/v1/notifications/unread-count` | Count my unread notifications |
+| POST | `/api/v1/notifications/{notificationId}/read` | Mark one notification read |
+
+### GET `/api/v1/notifications`
+
+**List my in-app notifications**
+
+Any logged-in account sees only its own notifications, newest first. unreadOnly keeps the unread ones. Source: UNI-81 Q15, Q16 (b).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page (query)` | integer int32 |  | Zero-based page |
+| `size (query)` | integer int32 |  | Page size, at most 100 |
+| `unreadOnly (query)` | boolean |  | True to return only unread notifications |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | A page of notifications. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseNotificationResponse |  |  |
+| `data.items` | NotificationResponse[] |  |  |
+| `data.items[].body` | string |  | Rendered body. example `"Ví của bạn vừa được nạp 100.000đ."` |
+| `data.items[].channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the notification arrived on. example `"IN_APP"` |
+| `data.items[].createdAt` | string date-time |  | When the notification was created |
+| `data.items[].notificationId` | integer int64 |  | Notification id. example `1042` |
+| `data.items[].payload` | string |  | JSON text with the event code and ids for a deep link. example `{"code":"WALLET_TOPUP"}` |
+| `data.items[].readAt` | string date-time |  | When it was marked read; absent while unread |
+| `data.items[].status` | enum (PENDING, SENT, FAILED, READ) |  | SENT means unread, READ means the person opened it. example `"SENT"` |
+| `data.items[].title` | string |  | Rendered title. example `"Nạp ví thành công"` |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/notifications/preferences`
+
+**Get my notification settings**
+
+Passenger only. Shows the EMAIL switch and quiet hours; a passenger who never saved a setting is on. Source: UNI-81 Q10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Settings per configurable channel. |
+| 401 | Not logged in. |
+| 403 | Staff account (NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | NotificationPreferenceResponse[] |  |  |
+| `data[].channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the setting applies to. example `"EMAIL"` |
+| `data[].enabled` | boolean |  | True when the channel is on. A passenger with no saved row is on. example `true` |
+| `data[].quietHoursEnd` | string |  | Quiet hours end (Vietnam time). example `"06:00:00"` |
+| `data[].quietHoursStart` | string |  | Quiet hours start (Vietnam time); EMAIL waits until the end of the window. example `"22:00:00"` |
+| `message` | string |  |  |
+
+### PATCH `/api/v1/notifications/preferences/{channel}`
+
+**Change one notification channel**
+
+Passenger only. Only EMAIL can be changed; IN_APP always arrives. Quiet hours need both times or neither. Source: UNI-81 Q10 (2), (3).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `channel (path)` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) | yes | Channel to change; only EMAIL is accepted |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `enabled` | boolean | yes | True to receive the channel, false to turn it off. example `true` |
+| `quietHoursEnd` | string |  | Quiet hours end, HH:mm:ss, Vietnam time. example `"06:00:00"` |
+| `quietHoursStart` | string |  | Quiet hours start, HH:mm:ss, Vietnam time. Empty together with quietHoursEnd for no quiet hours. example `"22:00:00"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The saved setting. |
+| 400 | Only one quiet-hour time was given (INVALID_KEY). |
+| 401 | Not logged in. |
+| 403 | Staff account (NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY). |
+| 422 | Channel cannot be configured (NOTIFICATION_CHANNEL_NOT_CONFIGURABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | NotificationPreferenceResponse |  |  |
+| `data.channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the setting applies to. example `"EMAIL"` |
+| `data.enabled` | boolean |  | True when the channel is on. A passenger with no saved row is on. example `true` |
+| `data.quietHoursEnd` | string |  | Quiet hours end (Vietnam time). example `"06:00:00"` |
+| `data.quietHoursStart` | string |  | Quiet hours start (Vietnam time); EMAIL waits until the end of the window. example `"22:00:00"` |
+| `message` | string |  |  |
+
+### POST `/api/v1/notifications/read-all`
+
+**Mark all my notifications read**
+
+Returns how many were unread. Source: UNI-81 Q15.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Number of notifications changed. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/notifications/stream`
+
+**Open the notification stream**
+
+Server-sent events. Sends event 'notification' when the caller has a new notification, and a heartbeat comment so idle connections stay open. Uses the login session cookie; the stream ends when the session ends. Source: UNI-81 Q14.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | text/event-stream. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `timeout` | integer,null int64 |  |  |
+
+### GET `/api/v1/notifications/unread-count`
+
+**Count my unread notifications**
+
+Number shown on the bell. Source: UNI-81 Q16 (a).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Unread count. |
+| 401 | Not logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | UnreadCountResponse |  |  |
+| `data.unread` | integer int64 |  | Unread in-app notifications. example `3` |
+| `message` | string |  |  |
+
+### POST `/api/v1/notifications/{notificationId}/read`
+
+**Mark one notification read**
+
+Only the owner can mark it; another person's id answers 404. Source: UNI-81 Q15.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `notificationId (path)` | integer int64 | yes | NotificationId |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The notification, now READ. |
+| 401 | Not logged in. |
+| 404 | Not found (NOTIFICATION_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | NotificationResponse |  |  |
+| `data.body` | string |  | Rendered body. example `"Ví của bạn vừa được nạp 100.000đ."` |
+| `data.channel` | enum (IN_APP, EMAIL, PUSH, SMS, WEBHOOK) |  | Channel the notification arrived on. example `"IN_APP"` |
+| `data.createdAt` | string date-time |  | When the notification was created |
+| `data.notificationId` | integer int64 |  | Notification id. example `1042` |
+| `data.payload` | string |  | JSON text with the event code and ids for a deep link. example `{"code":"WALLET_TOPUP"}` |
+| `data.readAt` | string date-time |  | When it was marked read; absent while unread |
+| `data.status` | enum (PENDING, SENT, FAILED, READ) |  | SENT means unread, READ means the person opened it. example `"SENT"` |
+| `data.title` | string |  | Rendered title. example `"Nạp ví thành công"` |
+| `message` | string |  |  |
+
 ## OperatorStatement
 
 Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence.
@@ -372,7 +608,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
 | `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
 | `data.lines` | SettlementLineResponse[] |  | Detailed settlement lines for this operator statement |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -380,17 +616,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.progress` | StatementProgressResponse |  |  |
 | `data.progress.approvals` | ProgressApproval[] |  | Approval decisions of the current version. Always empty for an operator accountant |
@@ -486,7 +724,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
 | `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
 | `data.lines` | SettlementLineResponse[] |  | Detailed settlement lines for this operator statement |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -494,17 +732,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.progress` | StatementProgressResponse |  |  |
 | `data.progress.approvals` | ProgressApproval[] |  | Approval decisions of the current version. Always empty for an operator accountant |
@@ -601,7 +841,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time |  | Timestamp when the evidence was uploaded |
 | `data.evidenceFiles[].uploadedBy` | string uuid |  | User who uploaded the evidence |
 | `data.lines` | SettlementLineResponse[] |  | Detailed settlement lines for this operator statement |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -609,17 +849,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.progress` | StatementProgressResponse |  |  |
 | `data.progress.approvals` | ProgressApproval[] |  | Approval decisions of the current version. Always empty for an operator accountant |
@@ -881,7 +1123,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -889,17 +1131,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -970,7 +1214,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -978,17 +1222,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -1059,7 +1305,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -1067,17 +1313,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -1208,7 +1456,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -1216,17 +1464,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -1300,7 +1550,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -1308,17 +1558,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -1545,7 +1797,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -1553,17 +1805,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -1644,7 +1898,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -1652,17 +1906,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
@@ -1783,7 +2039,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | SettlementRunDetailResponse |  |  |
 | `data.lines` | SettlementLineResponse[] |  |  |
-| `data.lines[].aiBoardings` | integer int32 |  | Number of boardings / tap-ins on this route (ai). example `16` |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
 | `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
 | `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
 | `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
@@ -1791,17 +2047,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
 | `data.lines[].organizationId` | integer int32 |  |  |
 | `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
 | `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
-| `data.lines[].routeCode` | string |  | Route code. example `"02"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
-| `data.lines[].routeName` | string |  | Route display name. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
 | `data.lines[].settlementLineId` | integer int64 |  |  |
 | `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
 | `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
 | `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
 | `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
-| `data.lines[].totalDistanceM` | integer int64 |  | Total distance in metres on this route (bi), an integer. example `22000` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
 | `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
 | `data.run` | SettlementRunSummaryResponse |  |  |
 | `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |

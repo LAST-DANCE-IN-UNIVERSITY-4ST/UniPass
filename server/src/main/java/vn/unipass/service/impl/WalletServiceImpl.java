@@ -3,6 +3,7 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -46,8 +47,12 @@ import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.IdempotencyService;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.service.LedgerService;
+import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.SystemLogService;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.WalletPinService;
 import vn.unipass.service.WalletService;
 import vn.unipass.service.calculator.LedgerCategoryRules;
@@ -75,6 +80,7 @@ public class WalletServiceImpl implements WalletService {
     Clock clock;
     PaymentProperties paymentProperties;
     ZaloPayProperties zaloPayProperties;
+    NotificationPublisher notificationPublisher;
 
     // Only the owner reads the balance of an account (UNI-26 Q2 (a), Q10).
     @Override
@@ -170,6 +176,12 @@ public class WalletServiceImpl implements WalletService {
         payment.setLedgerEntryId(entry.ledgerEntryId());
         payment.setLedgerBusinessDate(entry.businessDate());
 
+        // Tells the wallet owner in the app only; the receipt email stays with TopUpReceiptMailer (UNI-81 Q9 A, Q17).
+        if (account.getPassengerId() != null) {
+            notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.WALLET_TOPUP, account.getPassengerId(),
+                    Map.of("method", "nạp trực tiếp", "paidAt", NotificationFormats.dateTime(now)),
+                    Map.of("amount", amount, "balance", entry.balanceAfterVnd()), Map.of("transitAccountId", transitAccountId.toString())));
+        }
         log.info("[WalletService.topUp] Top-up successful for account: {}, added: {} VND, new balance: {} VND",
                 transitAccountId, amount, entry.balanceAfterVnd());
         systemLogService.log("WalletService", "topUp", "INFO", "Top-up +" + amount + " VND for account: "

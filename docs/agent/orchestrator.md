@@ -51,6 +51,8 @@ Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app u
 | `com.fasterxml.uuid:java-uuid-generator` (JUG) | library | https://github.com/cowtowncoder/java-uuid-generator | approved and withdrawn 2026-10-23 (UNI-13, Q71c): IDs use Hibernate `GenerationType.UUID` (version 4), as in roomie-finder-core. Do not add JUG |
 | `leaflet` 1.9.4 (exact, with `@types/leaflet` 1.9.21 as a dev dependency); OpenStreetMap tiles `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | library + external service | https://leafletjs.com/ and https://operations.osmfoundation.org/policies/tiles/ | approved 2026-11-10 (UNI-79 Q16; tile source assumed OpenStreetMap, see SPECS Q16) for the route and ride map in `frontend/`. Plain Leaflet only, no `react-leaflet`. Show "© OpenStreetMap contributors" on the map. Tiles need the browser to reach the internet; heavy use would need another tile source |
 | Overpass API (OpenStreetMap) | external service | https://wiki.openstreetmap.org/wiki/Overpass_API | approved 2026-11-10 (UNI-79 Q28) for reading stop coordinates of the routes the user named; used once by hand to build `seed/hanoi-real-network.json`, not called by the app |
+| `spring-boot-starter-data-redis` (Spring Data Redis, Lettuce, version managed by Spring Boot 3.4) | library | https://docs.spring.io/spring-boot/reference/data/nosql.html#data.nosql.redis | approved 2026-11-11 (UNI-81 Q13, B8). Redis is only a pub/sub signal carrying the recipient account id; PostgreSQL stays the source of truth and the outbox is `tblNotification`. Password from `.env`. Tests use a fake `NotificationSignal`, Testcontainers is not approved |
+| Redis (`redis:8.8.3-alpine` Docker image) | tool | https://redis.io/docs/ | approved 2026-11-11 (UNI-81 Q13, B8) as a container in `docker-compose.yml`. Exact tag pinned (pushed 2026-10-26). Bind to `127.0.0.1` only, password from `.env` |
 | Dependency Rule | architecture | https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html and the author's post at https://github.com/unclebob/unclebob.github.io/blob/master/uncle-bob/_posts/2012-08-13-the-clean-architecture.md | principles only |
 
 Do not copy book text into the repo. Public GitHub summaries and note repos of *Clean Code* and *Clean Architecture* were read and rejected as sources to paste. The author's own architecture post is the citation. No third-party agent repository is adopted.
@@ -345,7 +347,7 @@ A UI change asked after `approve ui`, at step 3 or 4: set `"ui": "pending"`, sto
 
 Stop until `approve 4`.
 
-Re-run after delivery or mid-coding feedback: prompt `unipass-automation-test <key>` (`rerun` / `dev`) — same script and labels.
+Re-run after delivery or mid-coding feedback: prompt `unipass-automation-test <key>` (`rerun` / `dev`) — same script and labels. Named-function UI auto test (outside a Jira gate): `unipass-automation-test feature <chức năng>` or “Hãy thực hiện auto test cho …” — skill mode **feature**: read code → QA → `docs/testing/TC-*.md` → human `approve tc` → Playwright with `evidenceShot` red rings → fill Result; does not replace step 4 / `KHỚP SPEC`.
 
 ## Step 5 — Deliver
 
