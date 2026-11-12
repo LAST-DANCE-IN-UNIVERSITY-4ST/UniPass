@@ -111,7 +111,7 @@ class IdentityVerificationUnitTest {
                 .thenReturn(false);
         when(passengerIdentityRepository.findByIdentityTypeAndIdNumberHash(eq(IdentityType.CCCD), any()))
                 .thenReturn(Optional.empty());
-        when(photoStorageService.store(any())).thenReturn("photo.png");
+        when(photoStorageService.storeAll(any())).thenReturn(java.util.List.of("photo.png", "photo.png"));
         when(passengerIdentityRepository.saveAndFlush(any())).thenAnswer(inv -> {
             PassengerIdentity row = inv.getArgument(0);
             row.setPassengerIdentityId(9L);
@@ -246,7 +246,7 @@ class IdentityVerificationUnitTest {
                 .thenReturn(false);
         when(passengerIdentityRepository.findByIdentityTypeAndIdNumberHash(eq(IdentityType.CCCD), any()))
                 .thenReturn(Optional.empty());
-        when(photoStorageService.store(any())).thenReturn("p.png");
+        when(photoStorageService.storeAll(any())).thenReturn(java.util.List.of("p.png", "p.png"));
         ArgumentCaptor<PassengerIdentity> captor = ArgumentCaptor.forClass(PassengerIdentity.class);
         when(passengerIdentityRepository.saveAndFlush(captor.capture())).thenAnswer(inv -> {
             PassengerIdentity row = inv.getArgument(0);

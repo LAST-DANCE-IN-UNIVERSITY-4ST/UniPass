@@ -11,6 +11,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Map;
@@ -38,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import vn.unipass.auth.MutableClock;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EvidenceStorage;
@@ -123,6 +125,14 @@ public abstract class EntitlementScenarioSupport {
                     return slash >= 0 ? key.substring(slash + 1) : key;
                 }
             };
+        }
+
+        @Override
+        public EvidenceUrlResponse createSignedUrl(String key) {
+            if (!storage.containsKey(key)) {
+                throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+            }
+            return new EvidenceUrlResponse("https://storage.test/sign/" + key + "?token=t", OffsetDateTime.now().plusSeconds(300));
         }
 
         @Override

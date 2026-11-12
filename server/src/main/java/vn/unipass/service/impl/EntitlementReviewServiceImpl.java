@@ -15,6 +15,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
 import vn.unipass.domain.notification.NotificationEvent;
@@ -78,10 +79,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     @Transactional(readOnly = true)
     public DownloadedEvidence downloadEvidence(UUID passengerEntitlementId, Long evidenceId) {
         log.info("[EntitlementReviewService.downloadEvidence] entitlement={} evidence={}", passengerEntitlementId, evidenceId);
-        requireEntitlement(passengerEntitlementId);
-        EntitlementEvidence evidence = entitlementEvidenceRepository
-                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
-                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        EntitlementEvidence evidence = findEvidence(passengerEntitlementId, evidenceId);
         Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
         String fileName = evidence.getDocumentType() + extensionOf(evidence.getStorageKey());
         String contentType = contentTypeOf(evidence.getStorageKey());
@@ -92,6 +90,22 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
             // length optional for stream
         }
         return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    // Gives a signed URL for the evidence image of an application, so the browser opens it on the file store (UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse evidenceUrl(UUID passengerEntitlementId, Long evidenceId) {
+        log.info("[EntitlementReviewService.evidenceUrl] entitlement={} evidence={}", passengerEntitlementId, evidenceId);
+        return evidenceStorage.createSignedUrl(findEvidence(passengerEntitlementId, evidenceId).getStorageKey());
+    }
+
+    // The evidence row of an existing application (UNI-102 Q3 b).
+    private EntitlementEvidence findEvidence(UUID passengerEntitlementId, Long evidenceId) {
+        requireEntitlement(passengerEntitlementId);
+        return entitlementEvidenceRepository
+                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
     }
 
     @Override

@@ -3,6 +3,8 @@ package vn.unipass.config;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.client.ClientHttpRequestFactories;
 import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
@@ -21,6 +23,7 @@ import org.springframework.web.client.RestTemplate;
         EvidenceProperties.class,
         ClearingProperties.class,
         SupabaseProperties.class,
+        FileCacheProperties.class,
         PhysicalCardProperties.class,
         PassengerPiiProperties.class,
         AiRecommendationProperties.class,
@@ -42,9 +45,16 @@ public class AppConfig {
         return new RestTemplate();
     }
 
+    // One shared client: HTTP/2 lets the parallel calls to Supabase Storage share one connection (UNI-86 Q5).
     @Bean
     public HttpClient httpClient() {
-        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        return HttpClient.newBuilder().version(HttpClient.Version.HTTP_2).connectTimeout(Duration.ofSeconds(10)).build();
+    }
+
+    // Threads that store the photos of one submission in parallel; each waits on the network, so virtual threads (UNI-86 Q5).
+    @Bean(destroyMethod = "close")
+    public ExecutorService storageExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
     }
 
     // Short, dedicated timeout so a stalled AI scorer never holds up the recommendation job (ADR-0003 "Sửa đổi 2026-11-02").

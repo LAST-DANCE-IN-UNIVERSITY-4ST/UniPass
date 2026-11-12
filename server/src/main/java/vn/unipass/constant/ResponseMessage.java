@@ -84,6 +84,7 @@ public enum ResponseMessage {
     STATEMENT_LIST_SUCCESS("Lấy danh sách sao kê thành công"),
     EVIDENCE_UPLOADED_SUCCESS("Tải lên tệp bằng chứng thành công"),
     EVIDENCE_DELETED_SUCCESS("Xóa tệp bằng chứng thành công"),
+    EVIDENCE_URL_SUCCESS("Lấy đường dẫn xem tệp thành công"),
     SETTLEMENT_SUBMITTED_SUCCESS("Trình duyệt đợt quyết toán thành công"),
     SETTLEMENT_REJECTED_SUCCESS("Từ chối đợt quyết toán thành công"),
     SETTLEMENT_APPROVAL_LIST_SUCCESS("Lấy danh sách lượt phê duyệt thành công"),

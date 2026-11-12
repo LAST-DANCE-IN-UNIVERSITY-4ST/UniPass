@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
@@ -207,16 +208,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     public DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
         log.info("[PassengerEntitlementApplicationService.downloadMyEvidence] user={} entitlement={} evidence={}",
                 userAccountId, passengerEntitlementId, evidenceId);
-        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        PassengerEntitlement entitlement = passengerEntitlementRepository.findById(passengerEntitlementId)
-                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
-        if (!passenger.getPassengerId().equals(entitlement.getPassengerId())) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-        EntitlementEvidence evidence = entitlementEvidenceRepository
-                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
-                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        EntitlementEvidence evidence = findOwnEvidence(userAccountId, passengerEntitlementId, evidenceId);
         Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
         String fileName = evidence.getDocumentType() + extensionOf(evidence.getStorageKey());
         String contentType = contentTypeOf(evidence.getStorageKey());
@@ -227,6 +219,29 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             // length optional for stream
         }
         return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    // Gives a signed URL after the same ownership check as the download (UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse myEvidenceUrl(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
+        log.info("[PassengerEntitlementApplicationService.myEvidenceUrl] user={} entitlement={} evidence={}",
+                userAccountId, passengerEntitlementId, evidenceId);
+        return evidenceStorage.createSignedUrl(findOwnEvidence(userAccountId, passengerEntitlementId, evidenceId).getStorageKey());
+    }
+
+    // The evidence row of an application the caller owns (UNI-102 Q3 b).
+    private EntitlementEvidence findOwnEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
+        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerEntitlement entitlement = passengerEntitlementRepository.findById(passengerEntitlementId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
+        if (!passenger.getPassengerId().equals(entitlement.getPassengerId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        return entitlementEvidenceRepository
+                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
     }
 
     private void assertVerifiedEnough(Passenger passenger) {

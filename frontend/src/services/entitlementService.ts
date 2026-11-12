@@ -1,4 +1,5 @@
 import { apiBasePath, apiFormRequest, apiRequest, ensureCsrfToken } from "../lib/api/apiClient"
+import { compressImageForUpload } from "../lib/images/compressImage"
 import type {
   EntitlementApplicationDto,
   EntitlementOcrDto,
@@ -25,7 +26,12 @@ export type SubmitEntitlementInput = {
   photoExtra?: File
 }
 
-export function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
+/** The proof photos are shrunk at the same time before they are sent (UNI-86 Q6). */
+export async function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
+  const [photoEvidence, photoExtra] = await Promise.all([
+    compressImageForUpload(input.photoEvidence),
+    input.photoExtra ? compressImageForUpload(input.photoExtra) : Promise.resolve(undefined),
+  ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
   form.append("fullName", input.fullName)
@@ -34,21 +40,25 @@ export function submitEntitlementApplication(input: SubmitEntitlementInput): Pro
   if (input.issuerName) form.append("issuerName", input.issuerName)
   if (input.issuerReference) form.append("issuerReference", input.issuerReference)
   if (input.documentExpiry) form.append("documentExpiry", input.documentExpiry)
-  form.append("photoEvidence", input.photoEvidence)
-  if (input.photoExtra) form.append("photoExtra", input.photoExtra)
+  form.append("photoEvidence", photoEvidence)
+  if (photoExtra) form.append("photoExtra", photoExtra)
   return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 
 /** OCR proof image(s); fills type-specific form fields. Requires GEMINI_API_KEY on server. */
-export function ocrEntitlementEvidence(input: {
+export async function ocrEntitlementEvidence(input: {
   entitlementCode: string
   photoEvidence: File
   photoExtra?: File
 }): Promise<EntitlementOcrDto> {
+  const [photoEvidence, photoExtra] = await Promise.all([
+    compressImageForUpload(input.photoEvidence),
+    input.photoExtra ? compressImageForUpload(input.photoExtra) : Promise.resolve(undefined),
+  ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
-  form.append("photoEvidence", input.photoEvidence)
-  if (input.photoExtra) form.append("photoExtra", input.photoExtra)
+  form.append("photoEvidence", photoEvidence)
+  if (photoExtra) form.append("photoExtra", photoExtra)
   return apiFormRequest<EntitlementOcrDto>("/passengers/me/entitlements/ocr", form)
 }
 

@@ -8,11 +8,14 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.core.io.Resource;
+import java.time.Duration;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.config.FileCacheProperties;
 import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
@@ -33,6 +36,7 @@ public class PassengerIdentityController {
     PassengerIdentityApplicationService passengerIdentityApplicationService;
     CccdOcrService cccdOcrService;
     CurrentUserService currentUserService;
+    FileCacheProperties fileCacheProperties;
 
     @Operation(summary = "Get my identity verification status",
             description = "Returns VerificationLevel and latest ReviewStatus. Source: UNI-103 Q4 a, Q10 a.")
@@ -59,7 +63,8 @@ public class PassengerIdentityController {
     }
 
     @Operation(summary = "Download my identity CCCD photo",
-            description = "Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes.")
+            description = "Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes with Cache-Control: private so the "
+                    + "browser may keep the photo for a short time (UNI-86 Q12, Q14).")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Image bytes."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not the owner (UNAUTHORIZED)."),
@@ -71,7 +76,9 @@ public class PassengerIdentityController {
             @RequestParam(defaultValue = "front") String side) {
         DownloadedEvidence evidence = passengerIdentityApplicationService.downloadMyPhoto(
                 currentUserService.currentUserId(), passengerIdentityId, side);
+        // The browser may keep the photo for a short, private time so reopening it is instant (UNI-86 Q12 C, Q14).
         return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofSeconds(fileCacheProperties.privateMaxAgeSeconds())).cachePrivate())
                 .contentType(MediaType.parseMediaType(evidence.contentType()))
                 .contentLength(evidence.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + evidence.fileName() + "\"")

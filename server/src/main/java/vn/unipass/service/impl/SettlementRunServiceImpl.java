@@ -49,6 +49,7 @@ import vn.unipass.entity.SettlementLine;
 import vn.unipass.enums.RevenueClass;
 import vn.unipass.config.ClearingProperties;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.entity.SettlementRun;
@@ -862,14 +863,30 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     public DownloadedEvidence downloadDecisionEvidence(UUID settlementRunId, Long evidenceId) {
         UUID caller = currentUserService.currentUserId();
         log.info("[SettlementRunService.downloadDecisionEvidence] User {} downloads file {} of run {}", caller, evidenceId, settlementRunId);
+        StatementEvidence evidence = findVisibleDecisionEvidence(settlementRunId, evidenceId, caller);
+        return new DownloadedEvidence(evidenceStorage.loadAsResource(evidence.getStorageKey()), evidence.getFileName(),
+                evidence.getContentType(), evidence.getSizeBytes());
+    }
+
+    // Gives a signed URL after the same visibility check as the download (UP-CLR-29; UNI-73 B16; UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse decisionEvidenceUrl(UUID settlementRunId, Long evidenceId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.decisionEvidenceUrl] User {} signs file {} of run {}", caller, evidenceId, settlementRunId);
+        StatementEvidence evidence = findVisibleDecisionEvidence(settlementRunId, evidenceId, caller);
+        return evidenceStorage.createSignedUrl(evidence.getStorageKey());
+    }
+
+    // The file of a decision; one still waiting for its decision is visible to its uploader only (UNI-73 B16).
+    private StatementEvidence findVisibleDecisionEvidence(UUID settlementRunId, Long evidenceId, UUID caller) {
         StatementEvidence evidence = statementEvidenceRepository
                 .findBySettlementRunIdAndStatementEvidenceId(settlementRunId, evidenceId)
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
         if (evidence.getSettlementApprovalId() == null && !evidence.getUploadedBy().equals(caller)) {
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
         }
-        return new DownloadedEvidence(evidenceStorage.loadAsResource(evidence.getStorageKey()), evidence.getFileName(),
-                evidence.getContentType(), evidence.getSizeBytes());
+        return evidence;
     }
 
     // Compares two versions of a run: later minus earlier, by organization, route and revenue class. By default the current
