@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Alert, Button, Pagination, Segmented, Skeleton } from "antd"
 import { BellOutlined, CheckOutlined, SettingOutlined } from "@ant-design/icons"
 import { FormPanel } from "../../../components/layout/FormPanel"
@@ -12,6 +13,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { useNotificationStore } from "../../../stores/notificationStore"
 import type { NotificationDto } from "../../../types/notification"
 import { groupByDay, type DayBucket } from "../lib/formatNotificationTime"
+import { notificationHref } from "../lib/notificationLink"
 import { NotificationDetailModal } from "./NotificationDetailModal"
 import { NotificationItem } from "./NotificationItem"
 
@@ -42,11 +44,17 @@ export function NotificationInbox() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<NotificationDto | null>(null)
+  const router = useRouter()
 
-  // Opens the detail and marks an unread notification read (UNI-81 Q21).
+  // Goes to the page where the person acts when the notification has one, else opens the detail; marks it read (UNI-81 Q21).
   const openDetail = (item: NotificationDto) => {
-    setSelected(item)
     if (item.status === "SENT") void markRead(item.notificationId)
+    const href = notificationHref(item)
+    if (href) {
+      router.push(href)
+      return
+    }
+    setSelected(item)
   }
 
   useEffect(() => {

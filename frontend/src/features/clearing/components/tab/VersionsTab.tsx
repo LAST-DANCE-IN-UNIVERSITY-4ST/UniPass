@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { Table, Select, Empty, Spin, Tag, Tooltip, Button, Alert } from "antd"
+import { Table, Select, Empty, Spin, Tag, Tooltip, Button, Alert, Input } from "antd"
 import type { TableColumnsType } from "antd"
 import {
   SwapOutlined,
@@ -14,6 +14,9 @@ import {
   CloseCircleOutlined,
   FileDoneOutlined,
   ClockCircleOutlined,
+  FilterOutlined,
+  ReloadOutlined,
+  SearchOutlined,
 } from "@ant-design/icons"
 import type {
   ComparisonLineItem,
@@ -53,6 +56,43 @@ export function VersionsTab({ runId, currentVersion }: VersionsTabProps) {
   const [toVersion, setToVersion] = useState<number>(currentVersion)
   const [comparison, setComparison] = useState<SettlementComparison | null>(null)
   const [loadingComparison, setLoadingComparison] = useState(false)
+
+  // Filters of the route-level delta table (client side)
+  const [lineOrg, setLineOrg] = useState<string>("ALL")
+  const [lineKeyword, setLineKeyword] = useState("")
+  const [lineRevenueClass, setLineRevenueClass] = useState<string>("ALL")
+  const [lineDirection, setLineDirection] = useState<string>("ALL")
+  const resetLineFilters = () => {
+    setLineOrg("ALL")
+    setLineKeyword("")
+    setLineRevenueClass("ALL")
+    setLineDirection("ALL")
+  }
+  // A new pair of versions starts with no filter
+  useEffect(() => {
+    resetLineFilters()
+  }, [fromVersion, toVersion])
+
+  const filteredLines = useMemo(() => {
+    const kw = lineKeyword.trim().toLowerCase()
+    return (comparison?.lines ?? []).filter((line) => {
+      if (lineOrg !== "ALL" && line.organizationCode !== lineOrg) return false
+      if (lineRevenueClass !== "ALL" && line.revenueClass !== lineRevenueClass) return false
+      if (lineDirection === "UP" && line.deltaVnd <= 0) return false
+      if (lineDirection === "DOWN" && line.deltaVnd >= 0) return false
+      if (lineDirection === "SAME" && line.deltaVnd !== 0) return false
+      if (kw) {
+        const name = resolveRouteDisplayName({
+          routeName: line.routeName,
+          routeCode: line.routeCode,
+          routeId: line.routeId,
+        })
+        const hay = `${name.displayName} ${name.routeCode}`.toLowerCase()
+        if (!hay.includes(kw)) return false
+      }
+      return true
+    })
+  }, [comparison, lineOrg, lineKeyword, lineRevenueClass, lineDirection])
 
   // Load statements for selected version
   useEffect(() => {
@@ -480,9 +520,87 @@ export function VersionsTab({ runId, currentVersion }: VersionsTabProps) {
                 <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3">
                   Chênh lệch theo tuyến chi tiết
                 </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 mb-3 items-end">
+                  <div className="lg:col-span-3">
+                    <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                      {t("clearing.colOperator", { fallback: "Đơn vị vận hành" })}
+                    </label>
+                    <Select
+                      value={lineOrg}
+                      onChange={setLineOrg}
+                      className="w-full"
+                      options={[
+                        { value: "ALL", label: "Tất cả đơn vị" },
+                        ...(comparison?.organizations ?? []).map((o) => ({
+                          value: o.organizationCode,
+                          label: o.organizationName || o.organizationCode,
+                        })),
+                      ]}
+                    />
+                  </div>
+                  <div className="lg:col-span-3">
+                    <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                      {t("clearing.colRouteOperating", { fallback: "Tuyến vận hành" })}
+                    </label>
+                    <Input
+                      prefix={<SearchOutlined className="text-text-muted" />}
+                      placeholder="Tìm theo tên hoặc mã tuyến..."
+                      value={lineKeyword}
+                      onChange={(e) => setLineKeyword(e.target.value)}
+                      allowClear
+                    />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                      {t("clearing.colRevenueClass", { fallback: "Loại doanh thu" })}
+                    </label>
+                    <Select
+                      value={lineRevenueClass}
+                      onChange={setLineRevenueClass}
+                      className="w-full"
+                      options={[
+                        { value: "ALL", label: "Tất cả" },
+                        { value: "PASS_PRORATA", label: formatRevenueClass("PASS_PRORATA").title },
+                        { value: "SINGLE_RIDE", label: formatRevenueClass("SINGLE_RIDE").title },
+                      ]}
+                    />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                      {t("clearing.colDelta", { fallback: "Chênh lệch" })}
+                    </label>
+                    <Select
+                      value={lineDirection}
+                      onChange={setLineDirection}
+                      className="w-full"
+                      options={[
+                        { value: "ALL", label: "Tất cả" },
+                        { value: "UP", label: "Tăng" },
+                        { value: "DOWN", label: "Giảm" },
+                        { value: "SAME", label: "Không đổi" },
+                      ]}
+                    />
+                  </div>
+                  <div className="lg:col-span-2 flex justify-end gap-2">
+                    <Button
+                      icon={<ReloadOutlined />}
+                      onClick={resetLineFilters}
+                      className="!border-border hover:!border-primary !text-text-muted hover:!text-text"
+                    >
+                      {t("clearing.reset", { fallback: "Đặt lại" })}
+                    </Button>
+                    <Button
+                      type="primary"
+                      icon={<FilterOutlined />}
+                      className="!bg-primary hover:!bg-primary-dark"
+                    >
+                      {t("clearing.filter", { fallback: "Lọc" })}
+                    </Button>
+                  </div>
+                </div>
                 <Table<ComparisonLineItem>
                   columns={lineColumns}
-                  dataSource={comparison?.lines ?? []}
+                  dataSource={filteredLines}
                   rowKey={(r, index) => `${r.routeId}-${r.revenueClass}-${index}`}
                   pagination={{ pageSize: 10 }}
                   size="middle"

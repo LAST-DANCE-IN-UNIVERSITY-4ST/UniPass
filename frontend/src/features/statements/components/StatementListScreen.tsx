@@ -2,11 +2,10 @@
 
 import React, { useEffect, useState, useMemo, useCallback } from "react"
 import Link from "next/link"
-import { Table, Input, Select, Button, Alert, Tooltip } from "antd"
+import dayjs from "dayjs"
+import { Table, Button, Alert, Tooltip } from "antd"
 import type { TableColumnsType } from "antd"
 import {
-  SearchOutlined,
-  ReloadOutlined,
   EyeOutlined,
   FileTextOutlined,
   ClockCircleOutlined,
@@ -23,6 +22,7 @@ import { formatMoneyVnd, formatPeriodMonth, formatDateTime } from "../../clearin
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import type { OperatorStatementSummary, SettlementTaskItem } from "../../../types/clearing"
 import { StatementStatusTag } from "./StatementStatusTag"
+import { StatementFilterCard, type StatementFilterState } from "./StatementFilterCard"
 import { SettlementTaskCardList } from "../../clearing/components/SettlementTaskCardList"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -40,9 +40,7 @@ export function StatementListScreen() {
   const [error, setError] = useState<string | null>(null)
 
   // Filters
-  const [searchKeyword, setSearchKeyword] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("ALL")
-  const [monthFilter, setMonthFilter] = useState<string>("ALL")
+  const [filters, setFilters] = useState<StatementFilterState>({})
 
   const loadData = useCallback(() => {
     setLoading(true)
@@ -116,11 +114,15 @@ export function StatementListScreen() {
   // Filtered rows
   const filteredRows = useMemo(() => {
     return statements.filter((row) => {
-      if (statusFilter !== "ALL" && row.status !== statusFilter) return false
-      if (monthFilter !== "ALL" && row.periodMonth !== monthFilter) return false
+      if (filters.status && row.status !== filters.status) return false
+      if (filters.organization && row.organizationCode !== filters.organization) return false
+      if (filters.version && String(row.runVersion) !== filters.version) return false
+      // periodMonth is "MM/YYYY"
+      if (filters.month && row.periodMonth !== dayjs(filters.month, "YYYY-MM").format("MM/YYYY")) return false
+      if (filters.year && !filters.month && !row.periodMonth?.endsWith(`/${filters.year}`)) return false
 
-      if (searchKeyword.trim()) {
-        const kw = searchKeyword.trim().toLowerCase()
+      if (filters.keyword?.trim()) {
+        const kw = filters.keyword.trim().toLowerCase()
         const matchesNo = row.statementNo?.toLowerCase().includes(kw)
         const matchesRun = row.runNo?.toLowerCase().includes(kw)
         const matchesOrg = row.organizationName?.toLowerCase().includes(kw)
@@ -128,15 +130,25 @@ export function StatementListScreen() {
       }
       return true
     })
-  }, [statements, statusFilter, monthFilter, searchKeyword])
+  }, [statements, filters])
 
-  // Unique months for filter dropdown
-  const monthOptions = useMemo(() => {
-    const set = new Set<string>()
+  // Operator and version options for the filter card
+  const orgOptions = useMemo(() => {
+    const map = new Map<string, string>()
     statements.forEach((s) => {
-      if (s.periodMonth) set.add(s.periodMonth)
+      if (s.organizationCode) map.set(s.organizationCode, s.organizationName || s.organizationCode)
     })
-    return Array.from(set).map((m) => ({ value: m, label: `Tháng ${m}` }))
+    return Array.from(map, ([value, label]) => ({ value, label }))
+  }, [statements])
+
+  const versionOptions = useMemo(() => {
+    const set = new Set<number>()
+    statements.forEach((s) => {
+      if (s.runVersion != null) set.add(s.runVersion)
+    })
+    return Array.from(set)
+      .sort((a, b) => b - a)
+      .map((v) => ({ value: String(v), label: `V${v}` }))
   }, [statements])
 
   const columns: TableColumnsType<StatementRowItem> = [
@@ -315,53 +327,13 @@ export function StatementListScreen() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-          <div className="sm:col-span-5">
-            <Input
-              prefix={<SearchOutlined className="text-text-muted" />}
-              placeholder="Tìm theo số sao kê, mã kỳ hoặc tên đơn vị..."
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              allowClear
-            />
-          </div>
-
-          <div className="sm:col-span-3">
-            <Select
-              className="w-full"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: "ALL", label: "Tất cả trạng thái" },
-                { value: "DRAFT", label: "Chờ xác nhận" },
-                { value: "CONFIRMED", label: "Đã xác nhận" },
-                { value: "AUTO_CONFIRMED", label: "Hệ thống tự xác nhận" },
-                { value: "DISPUTED", label: "Khiếu nại / Tranh chấp" },
-                { value: "SUPERSEDED", label: "Đã thay thế" },
-              ]}
-            />
-          </div>
-
-          <div className="sm:col-span-3">
-            <Select
-              className="w-full"
-              value={monthFilter}
-              onChange={(val) => setMonthFilter(val)}
-              options={[{ value: "ALL", label: "Tất cả các tháng" }, ...monthOptions]}
-            />
-          </div>
-
-          <div className="sm:col-span-1 flex justify-end">
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={loadData}
-              title="Tải lại dữ liệu"
-              className="!border-border hover:!border-primary"
-            />
-          </div>
-        </div>
-      </div>
+      <StatementFilterCard
+        filters={filters}
+        onChange={setFilters}
+        onReset={() => setFilters({})}
+        orgOptions={orgOptions}
+        versionOptions={versionOptions}
+      />
 
       {/* Table Data */}
       <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
