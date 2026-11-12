@@ -142,9 +142,11 @@ type Props = {
   onStatusChange?: (status: PassengerIdentityStatusDto) => void
   /** When true, show the CCCD form even if already verified (re-submit; old record kept on server). */
   forceResubmit?: boolean
+  /** Bump to re-fetch status (e.g. after FMC approve via live notification). */
+  refreshKey?: number
 }
 
-export function IdentityVerifySection({ onStatusChange, forceResubmit = false }: Props) {
+export function IdentityVerifySection({ onStatusChange, forceResubmit = false, refreshKey = 0 }: Props) {
   const { t } = useTranslation()
   const { message: toast, modal } = App.useApp()
   const [form] = Form.useForm<FormValues>()
@@ -185,7 +187,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
         const data = await getMyIdentityStatus()
         if (!cancelled) applyStatus(data)
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && refreshKey === 0) {
           showError(
             err instanceof ApiError
               ? err.message
@@ -199,7 +201,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
     return () => {
       cancelled = true
     }
-  }, [applyStatus, showError, t])
+  }, [applyStatus, showError, t, refreshKey])
 
   useEffect(() => {
     return () => {
@@ -245,12 +247,13 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false }:
         )
       } catch (err) {
         // Keep ocrKeyRef so the same pair is not auto-retried (avoids infinite OCR loop).
+        const fromApi = err instanceof ApiError ? err.message.trim() : ""
         showError(
-          err instanceof ApiError
-            ? err.message
-            : t("identity.ocrError", {
-                fallback: "Không đọc được thông tin CCCD. Cần đúng mặt trước và mặt sau.",
-              }),
+          fromApi ||
+            t("identity.ocrTimeoutOrNetwork", {
+              fallback:
+                "Đọc CCCD bị gián đoạn (mạng / Gemini chậm). Giữ nguyên ảnh và thử lại sau vài giây.",
+            }),
         )
       } finally {
         if (progressTimerRef.current) {

@@ -23,6 +23,7 @@ import { pickDeviceForStop } from "../lib/routeStopFilter"
 import { routesForStaffOrg } from "../lib/routesForStaffOrg"
 import { GateTapPanel, type GateTapContextLabels } from "./GateTapPanel"
 import { RouteStopDiagramModal } from "./RouteStopDiagramModal"
+import type { InsufficientBalanceData } from "../lib/insufficientBalance"
 import { TapResultBanner } from "./TapResultBanner"
 
 type GateContextValues = {
@@ -64,11 +65,22 @@ export function GateContextForm() {
   const [boardStopId, setBoardStopId] = useState<number | null>(null)
   const [diagramOpen, setDiagramOpen] = useState(false)
   const [sessionRestored, setSessionRestored] = useState(false)
-  const [tapBanner, setTapBanner] = useState<{
-    result: TapResponseDto
-    direction: GateDirection
-    labels: GateTapContextLabels | null
-  } | null>(null)
+  type TapBannerState =
+    | {
+        kind: "result"
+        result: TapResponseDto
+        direction: GateDirection
+        labels: GateTapContextLabels | null
+      }
+    | {
+        kind: "error"
+        message: string
+        direction: GateDirection
+        labels: GateTapContextLabels | null
+        insufficient: InsufficientBalanceData | null
+      }
+
+  const [tapBanner, setTapBanner] = useState<TapBannerState | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -251,7 +263,7 @@ export function GateContextForm() {
 
   const onTapFeedback = useCallback(
     (result: TapResponseDto, direction: GateDirection, labels: GateTapContextLabels | null) => {
-      setTapBanner({ result, direction, labels })
+      setTapBanner({ kind: "result", result, direction, labels })
       if (!result.allowed) return
       if (direction === "BOARD") {
         const boardedStopId = form.getFieldValue("stopId") as number | undefined
@@ -282,6 +294,19 @@ export function GateContextForm() {
       form.setFieldsValue({ stopId: undefined, deviceId: undefined, direction: "BOARD" })
     },
     [form],
+  )
+
+  /** Clears prior success (e.g. tap-out) and shows an error card in the same result column. */
+  const onTapError = useCallback(
+    (
+      message: string,
+      direction: GateDirection,
+      labels: GateTapContextLabels | null,
+      insufficient: InsufficientBalanceData | null,
+    ) => {
+      setTapBanner({ kind: "error", message, direction, labels, insufficient })
+    },
+    [],
   )
 
   const tapContextLabels: GateTapContextLabels | null = useMemo(() => {
@@ -516,6 +541,7 @@ export function GateContextForm() {
           }
           contextLabels={tapContextLabels}
           onTapFeedback={onTapFeedback}
+          onTapError={onTapError}
         />
 
         <Card
@@ -529,7 +555,20 @@ export function GateContextForm() {
                 : t("gate.resultTitle", { fallback: "Kết quả quẹt" })
           }
         >
-          {tapBanner ? (
+          {tapBanner?.kind === "error" ? (
+            <TapResultBanner
+              tone="error"
+              title={
+                tapBanner.direction === "BOARD"
+                  ? t("gate.tapInFailed", { fallback: "Tap-in thất bại" })
+                  : t("gate.tapOutFailed", { fallback: "Tap-out thất bại" })
+              }
+              subtitle={tapBanner.message}
+              items={[]}
+              insufficient={tapBanner.insufficient}
+              onDismiss={() => setTapBanner(null)}
+            />
+          ) : tapBanner?.kind === "result" ? (
             <TapResultBanner
               tone={tapBanner.result.allowed ? "success" : "warning"}
               title={

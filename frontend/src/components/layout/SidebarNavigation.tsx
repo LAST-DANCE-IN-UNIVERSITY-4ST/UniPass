@@ -39,9 +39,9 @@ export function SidebarNavigation({ collapsed = false, onItemClick }: SidebarNav
             href={item.href}
             onClick={onItemClick}
             aria-current={isActive ? "page" : undefined}
-            className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer select-none ${isActive
-              ? "bg-primary text-text-inverse shadow-sm"
-              : "text-text-inverse/85 hover:text-text-inverse hover:bg-surface/10"
+            className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm transition-colors cursor-pointer select-none ${isActive
+              ? "bg-primary text-text-inverse shadow-sm font-bold"
+              : "text-text-inverse/90 hover:text-text-inverse hover:bg-surface/10 font-semibold"
               } ${collapsed ? "justify-center px-2" : ""}`}
           >
             <span className="text-base flex-shrink-0" aria-hidden>
