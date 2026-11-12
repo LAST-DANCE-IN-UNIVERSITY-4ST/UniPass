@@ -1445,6 +1445,8 @@
     "exportCsv": "Export CSV",
     "childTraveledRoute": "Traveled route",
     "guestPassenger": "Ad-hoc / single passenger",
+    "guestRider": "Guest rider",
+    "andOtherRiders": "and {{count}} others",
     "registeredOwner": "Identified cardholder",
     "singleRideDirectTag": "Single Ride (100% Fare)",
     "singleRideDirectNote": "• Direct, no DTi split",

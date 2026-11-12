@@ -42,12 +42,12 @@
       "name": "TicketRecommendation"
     },
     {
-      "description": "Chia & Duyệt: live signal that the caller has a new notification (UNI-80 Q14).",
-      "name": "Notification"
-    },
-    {
       "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role",
       "name": "SettlementTask"
+    },
+    {
+      "description": "Chia & Duyệt: live signal that the caller has a new notification (UNI-81 Q14).",
+      "name": "Notification"
     },
     {
       "description": "Đo (Measure): counter identity verification via ID photo",
@@ -110,6 +110,10 @@
       "name": "Entitlement"
     },
     {
+      "description": "Chia & Duyệt: in-app inbox of the logged-in account (UNI-81 Q15, Q16).",
+      "name": "Notification"
+    },
+    {
       "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
       "name": "Tap"
     },
@@ -124,10 +128,6 @@
     {
       "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
       "name": "TicketOrder"
-    },
-    {
-      "description": "Chia & Duyệt: in-app inbox of the logged-in account (UNI-80 Q15, Q16).",
-      "name": "Notification"
     },
     {
       "description": "Đo (Measure): staff tap-in / tap-out overview for /dashboard.",
@@ -166,10 +166,6 @@
       "name": "SettlementRun"
     },
     {
-      "description": "Chia & Duyệt: passenger channel settings for notifications (UNI-80 Q10, Q16).",
-      "name": "Notification"
-    },
-    {
       "description": "Thu (Collect): fare quotes from transport mode, payment class, distance and day.",
       "name": "Fare"
     },
@@ -192,6 +188,10 @@
     {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
       "name": "FareMedium"
+    },
+    {
+      "description": "Chia & Duyệt: passenger channel settings for notifications (UNI-81 Q10, Q16).",
+      "name": "Notification"
     },
     {
       "description": "Thu (Collect): submit a request for a physical chip card. No app or login needed.",
@@ -2722,7 +2722,7 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Any logged-in account sees only its own notifications, newest first. unreadOnly keeps the unread ones. Source: UNI-80 Q15, Q16 (b).",
+        "description": "Any logged-in account sees only its own notifications, newest first. unreadOnly keeps the unread ones. Source: UNI-81 Q15, Q16 (b).",
         "operationId": "list",
         "parameters": [
           {
@@ -2818,7 +2818,7 @@
     },
     "/api/v1/notifications/preferences": {
       "get": {
-        "description": "Passenger only. Shows the EMAIL switch and quiet hours; a passenger who never saved a setting is on. Source: UNI-80 Q10.",
+        "description": "Passenger only. Shows the EMAIL switch and quiet hours; a passenger who never saved a setting is on. Source: UNI-81 Q10.",
         "operationId": "list_1",
         "responses": {
           "200": {
@@ -2870,7 +2870,7 @@
     },
     "/api/v1/notifications/preferences/{channel}": {
       "patch": {
-        "description": "Passenger only. Only EMAIL can be changed; IN_APP always arrives. Quiet hours need both times or neither. Source: UNI-80 Q10 (2), (3).",
+        "description": "Passenger only. Only EMAIL can be changed; IN_APP always arrives. Quiet hours need both times or neither. Source: UNI-81 Q10 (2), (3).",
         "operationId": "update",
         "parameters": [
           {
@@ -2970,7 +2970,7 @@
     },
     "/api/v1/notifications/read-all": {
       "post": {
-        "description": "Returns how many were unread. Source: UNI-80 Q15.",
+        "description": "Returns how many were unread. Source: UNI-81 Q15.",
         "operationId": "markAllRead",
         "responses": {
           "200": {
@@ -3022,7 +3022,7 @@
     },
     "/api/v1/notifications/stream": {
       "get": {
-        "description": "Server-sent events. Sends event 'notification' when the caller has a new notification, and a heartbeat comment so idle connections stay open. Uses the login session cookie; the stream ends when the session ends. Source: UNI-80 Q14.",
+        "description": "Server-sent events. Sends event 'notification' when the caller has a new notification, and a heartbeat comment so idle connections stay open. Uses the login session cookie; the stream ends when the session ends. Source: UNI-81 Q14.",
         "operationId": "stream",
         "responses": {
           "200": {
@@ -3074,7 +3074,7 @@
     },
     "/api/v1/notifications/unread-count": {
       "get": {
-        "description": "Number shown on the bell. Source: UNI-80 Q16 (a).",
+        "description": "Number shown on the bell. Source: UNI-81 Q16 (a).",
         "operationId": "unreadCount",
         "responses": {
           "200": {
@@ -3126,7 +3126,7 @@
     },
     "/api/v1/notifications/{notificationId}/read": {
       "post": {
-        "description": "Only the owner can mark it; another person's id answers 404. Source: UNI-80 Q15.",
+        "description": "Only the owner can mark it; another person's id answers 404. Source: UNI-81 Q15.",
         "operationId": "markRead",
         "parameters": [
           {
@@ -11552,6 +11552,36 @@
           }
         }
       },
+      "PublishedRouteStopResponse": {
+        "type": "object",
+        "description": "One stop of a published bus direction, for the map. Not a fare stop.",
+        "properties": {
+          "directionCode": {
+            "type": "string",
+            "description": "A leaves terminal A. B leaves terminal B.",
+            "example": "A"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "example": 21.048541
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "example": 105.878978
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32",
+            "example": 1
+          },
+          "stopName": {
+            "type": "string",
+            "example": "Bến xe Gia Lâm"
+          }
+        }
+      },
       "QrCodeResponse": {
         "type": "object",
         "properties": {
@@ -12022,9 +12052,12 @@
         "type": "object",
         "properties": {
           "aiBoardings": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
-            "description": "Number of boardings / tap-ins on this route (ai).",
+            "description": "Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists.",
             "example": 16
           },
           "amountVnd": {
@@ -12068,10 +12101,29 @@
             "description": "Operator organization display name.",
             "example": "Tổng Công ty Vận tải Hà Nội (Transerco)"
           },
+          "passengerCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines.",
+            "example": 5
+          },
           "passengerName": {
             "type": "string",
             "description": "Ticket owner full name.",
             "example": "Nguyễn Văn An"
+          },
+          "passengerNames": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests.",
+            "items": {
+              "type": "string"
+            }
           },
           "revenueClass": {
             "type": "string",
@@ -12088,8 +12140,11 @@
             "example": "PASS_PRORATA"
           },
           "routeCode": {
-            "type": "string",
-            "description": "Route code.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Route code. Null when the line has no route figure.",
             "example": "02"
           },
           "routeId": {
@@ -12097,8 +12152,11 @@
             "format": "int32"
           },
           "routeName": {
-            "type": "string",
-            "description": "Route display name.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Route display name. Null when the line has no route figure.",
             "example": "Tuyến 02: Bác Cổ - BX Yên Nghĩa"
           },
           "settlementLineId": {
@@ -12127,9 +12185,12 @@
             "example": "TK-202610-001"
           },
           "totalDistanceM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64",
-            "description": "Total distance in metres on this route (bi), an integer.",
+            "description": "Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance.",
             "example": 22000
           },
           "unitPriceModeText": {
@@ -12853,6 +12914,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "closedMissedRouteId": {
+            "type": "integer",
+            "format": "int32"
+          },
           "denyReason": {
             "type": "string"
           },
@@ -13152,6 +13217,13 @@
           "sourceUrl": {
             "type": "string"
           },
+          "stops": {
+            "type": "array",
+            "description": "Stops of both directions, in travel order. Display only, not fare stops.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedRouteStopResponse"
+            }
+          },
           "terminalAFirst": {
             "type": "string",
             "example": "05:00"
@@ -13159,6 +13231,18 @@
           "terminalALast": {
             "type": "string",
             "example": "21:05"
+          },
+          "terminalALatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal A. Display only, not a fare stop.",
+            "example": 21.048541
+          },
+          "terminalALongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal A. Display only, not a fare stop.",
+            "example": 105.878978
           },
           "terminalAName": {
             "type": "string",
@@ -13171,6 +13255,18 @@
           "terminalBLast": {
             "type": "string",
             "example": "21:00"
+          },
+          "terminalBLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal B. Display only, not a fare stop.",
+            "example": 20.949605
+          },
+          "terminalBLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal B. Display only, not a fare stop.",
+            "example": 105.747615
           },
           "terminalBName": {
             "type": "string",
@@ -13231,6 +13327,18 @@
             "type": "string",
             "example": "21:05"
           },
+          "terminalALatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal A. Display only, not a fare stop.",
+            "example": 21.048541
+          },
+          "terminalALongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal A. Display only, not a fare stop.",
+            "example": 105.878978
+          },
           "terminalAName": {
             "type": "string",
             "example": "BX Gia Lâm"
@@ -13242,6 +13350,18 @@
           "terminalBLast": {
             "type": "string",
             "example": "21:00"
+          },
+          "terminalBLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal B. Display only, not a fare stop.",
+            "example": 20.949605
+          },
+          "terminalBLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal B. Display only, not a fare stop.",
+            "example": 105.747615
           },
           "terminalBName": {
             "type": "string",

@@ -1445,6 +1445,8 @@
     "exportCsv": "Xuất CSV",
     "childTraveledRoute": "Tuyến đi",
     "guestPassenger": "Khách vãng lai / lượt",
+    "guestRider": "Khách vãng lai",
+    "andOtherRiders": "và {{count}} người khác",
     "registeredOwner": "Chủ thẻ định danh",
     "singleRideDirectTag": "Vé lượt (Cước 100%)",
     "singleRideDirectNote": "• Trực tiếp, không chia DTi",

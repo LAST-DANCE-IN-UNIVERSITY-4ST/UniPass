@@ -61,6 +61,8 @@ public interface SettlementRunMapper {
     @Mapping(target = "ticketNo", ignore = true)
     @Mapping(target = "ticketName", ignore = true)
     @Mapping(target = "passengerName", ignore = true)
+    @Mapping(target = "passengerNames", ignore = true)
+    @Mapping(target = "passengerCount", ignore = true)
     @Mapping(target = "aiBoardings", ignore = true)
     @Mapping(target = "totalDistanceM", ignore = true)
     @Mapping(target = "unitPriceModeText", ignore = true)
@@ -84,6 +86,8 @@ public interface SettlementRunMapper {
     @Mapping(target = "ticketNo", source = "ticketNo")
     @Mapping(target = "ticketName", source = "ticketName")
     @Mapping(target = "passengerName", source = "passengerName")
+    @Mapping(target = "passengerNames", source = "passengerNames")
+    @Mapping(target = "passengerCount", source = "passengerCount")
     @Mapping(target = "aiBoardings", source = "aiBoardings")
     @Mapping(target = "totalDistanceM", source = "totalDistanceM")
     @Mapping(target = "unitPriceModeText", source = "unitPriceModeText")
@@ -95,6 +99,8 @@ public interface SettlementRunMapper {
             String ticketNo,
             String ticketName,
             String passengerName,
+            List<String> passengerNames,
+            Integer passengerCount,
             Integer aiBoardings,
             Long totalDistanceM,
             String unitPriceModeText);
