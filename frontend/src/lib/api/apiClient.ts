@@ -8,11 +8,14 @@ const CSRF_HEADER = "X-XSRF-TOKEN"
 /** An error answer of the API, or status 0 when the server could not be reached or answered no JSON envelope. */
 export class ApiError extends Error {
   readonly status: number
+  /** Optional `data` from the API envelope (e.g. balance + required hold on INSUFFICIENT_BALANCE). */
+  readonly data: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, data?: unknown) {
     super(message)
     this.name = "ApiError"
     this.status = status
+    this.data = data
   }
 }
 
@@ -88,7 +91,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (response.status === 401 && hasSession(useAuthStore.getState().status)) {
       useAuthStore.getState().sessionEnded()
     }
-    throw new ApiError(response.status, envelope?.message ?? "")
+    throw new ApiError(response.status, envelope?.message ?? "", envelope?.data)
   }
   if (!envelope) throw new ApiError(0, "")
   return envelope.data as T
@@ -134,7 +137,7 @@ export async function apiFormRequestWithProgress<T>(
         if (xhr.status === 401 && hasSession(useAuthStore.getState().status)) {
           useAuthStore.getState().sessionEnded()
         }
-        reject(new ApiError(xhr.status, envelope?.message ?? ""))
+        reject(new ApiError(xhr.status, envelope?.message ?? "", envelope?.data))
         return
       }
       if (!envelope) {
@@ -172,7 +175,7 @@ export async function apiFormRequest<T>(path: string, formData: FormData): Promi
     if (response.status === 401 && hasSession(useAuthStore.getState().status)) {
       useAuthStore.getState().sessionEnded()
     }
-    throw new ApiError(response.status, envelope?.message ?? "")
+    throw new ApiError(response.status, envelope?.message ?? "", envelope?.data)
   }
   if (!envelope) throw new ApiError(0, "")
   return envelope.data as T

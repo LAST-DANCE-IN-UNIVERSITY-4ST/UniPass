@@ -1,12 +1,15 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { Alert, App, Button, Descriptions, Input, Modal, Select, Space, Table, Typography } from "antd"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Typography } from "antd"
 import type { ColumnsType } from "antd/es/table"
-import { EvidenceImageModal, type EvidenceImageItem } from "../../../components/review/EvidenceImageModal"
+import { CheckOutlined, CloseOutlined, EyeOutlined } from "@ant-design/icons"
+import { AuthenticatedEvidenceImages } from "../../../components/review/AuthenticatedEvidenceImages"
+import type { EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
+import { useNotificationStore } from "../../../stores/notificationStore"
 import {
   approveIdentity,
   identityPhotoDownloadUrl,
@@ -22,25 +25,31 @@ export function IdentityReviewPanel() {
   const [rows, setRows] = useState<IdentityReviewDto[]>([])
   const [loading, setLoading] = useState(true)
   const [actingId, setActingId] = useState<number | null>(null)
-  const [rejectReasons, setRejectReasons] = useState<Record<number, string>>({})
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
-  const [previewImages, setPreviewImages] = useState<EvidenceImageItem[] | null>(null)
-  const [previewTitle, setPreviewTitle] = useState("")
   const [detailRow, setDetailRow] = useState<IdentityReviewDto | null>(null)
+  const [rejectRow, setRejectRow] = useState<IdentityReviewDto | null>(null)
+  const [rejectForm] = Form.useForm<{ reason: string }>()
+  const liveTick = useNotificationStore((s) => s.liveTick)
+  const prevRowCountRef = useRef<number | null>(null)
 
-  const reload = useCallback(async () => {
-    setMessage(null)
+  const reload = useCallback(async (opts?: { soft?: boolean }) => {
+    if (!opts?.soft) setMessage(null)
     try {
       const data = await listIdentityReviews(statusFilter || undefined)
       setRows(data)
+      prevRowCountRef.current = data.length
+      return data
     } catch (err) {
-      setMessage({
-        type: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : t("identity.reviewLoadError", { fallback: "Không tải được danh sách xác thực." }),
-      })
+      if (!opts?.soft) {
+        setMessage({
+          type: "error",
+          text:
+            err instanceof ApiError
+              ? err.message
+              : t("identity.reviewLoadError", { fallback: "Không tải được danh sách xác thực." }),
+        })
+      }
+      return null
     }
   }, [statusFilter, t])
 
@@ -49,7 +58,10 @@ export function IdentityReviewPanel() {
     ;(async () => {
       try {
         const data = await listIdentityReviews(statusFilter || undefined)
-        if (!cancelled) setRows(data)
+        if (!cancelled) {
+          setRows(data)
+          prevRowCountRef.current = data.length
+        }
       } catch (err) {
         if (!cancelled) {
           setMessage({
@@ -69,8 +81,51 @@ export function IdentityReviewPanel() {
     }
   }, [statusFilter, t])
 
+  // Passenger submit → IDENTITY:REVIEW notification SSE → bump liveTick → refresh table without reload.
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+  useEffect(() => {
+    if (liveTick <= 0) return
+    let cancelled = false
+    ;(async () => {
+      const prev = prevRowCountRef.current
+      const data = await reloadRef.current({ soft: true })
+      if (cancelled || data == null) return
+      if (prev != null && data.length > prev && statusFilter === "PENDING") {
+        toast.info(
+          t("identity.reviewLiveNew", {
+            fallback: "Có hồ sơ danh tính mới — danh sách đã cập nhật.",
+          }),
+        )
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [liveTick, statusFilter, t, toast])
+
   const passengerLabel = (row: IdentityReviewDto) =>
     row.passengerFullName?.trim() || t("identity.passengerFallback", { fallback: "không rõ tên" })
+
+  const hasAnyCccd = (row: IdentityReviewDto) => row.hasPhotoFront || row.hasPhotoBack
+
+  const detailImages = useMemo<EvidenceImageItem[]>(() => {
+    if (!detailRow) return []
+    const images: EvidenceImageItem[] = []
+    if (detailRow.hasPhotoFront) {
+      images.push({
+        url: identityPhotoDownloadUrl(detailRow.passengerIdentityId, "front"),
+        label: t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" }),
+      })
+    }
+    if (detailRow.hasPhotoBack) {
+      images.push({
+        url: identityPhotoDownloadUrl(detailRow.passengerIdentityId, "back"),
+        label: t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" }),
+      })
+    }
+    return images
+  }, [detailRow, t])
 
   const onApprove = async (row: IdentityReviewDto) => {
     setActingId(row.passengerIdentityId)
@@ -92,55 +147,34 @@ export function IdentityReviewPanel() {
     }
   }
 
-  const onReject = async (row: IdentityReviewDto) => {
-    const id = row.passengerIdentityId
-    const reason = (rejectReasons[id] ?? "").trim()
-    if (!reason) {
-      toast.error(t("identity.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
-      return
-    }
-    setActingId(id)
+  const openReject = (row: IdentityReviewDto) => {
+    rejectForm.resetFields()
+    setRejectRow(row)
+  }
+
+  const submitReject = async () => {
+    if (!rejectRow) return
     try {
-      await rejectIdentity(id, reason)
+      const { reason } = await rejectForm.validateFields()
+      const trimmed = reason.trim()
+      setActingId(rejectRow.passengerIdentityId)
+      await rejectIdentity(rejectRow.passengerIdentityId, trimmed)
       toast.success(
         t("identity.rejectSuccess", {
-          name: passengerLabel(row),
+          name: passengerLabel(rejectRow),
           fallback: "Đã từ chối xác thực danh tính của KH {{name}}.",
         }),
       )
+      setRejectRow(null)
       await reload()
     } catch (err) {
+      if (err && typeof err === "object" && "errorFields" in err) return
       toast.error(
         err instanceof ApiError ? err.message : t("identity.rejectError", { fallback: "Từ chối thất bại." }),
       )
     } finally {
       setActingId(null)
     }
-  }
-
-  const hasAnyCccd = (row: IdentityReviewDto) => row.hasPhotoFront || row.hasPhotoBack
-
-  const openCccdPhotos = (row: IdentityReviewDto) => {
-    const images: EvidenceImageItem[] = []
-    if (row.hasPhotoFront) {
-      images.push({
-        url: identityPhotoDownloadUrl(row.passengerIdentityId, "front"),
-        label: t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" }),
-      })
-    }
-    if (row.hasPhotoBack) {
-      images.push({
-        url: identityPhotoDownloadUrl(row.passengerIdentityId, "back"),
-        label: t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" }),
-      })
-    }
-    if (images.length === 0) return
-    setPreviewTitle(
-      `${row.passengerFullName ?? ""} — ····${row.idNumberLast4} — ${t("identity.viewCccd", {
-        fallback: "Ảnh CCCD",
-      })}`,
-    )
-    setPreviewImages(images)
   }
 
   const columns: ColumnsType<IdentityReviewDto> = [
@@ -184,52 +218,38 @@ export function IdentityReviewPanel() {
     {
       title: t("identity.actions", { fallback: "Thao tác" }),
       key: "actions",
+      width: 160,
       render: (_, row) => (
-        <Space direction="vertical" size="small" className="w-full min-w-[220px]">
-          <Space wrap size="small">
-            {hasAnyCccd(row) ? (
-              <Button size="small" onClick={() => openCccdPhotos(row)}>
-                {t("identity.viewCccd", { fallback: "Xem ảnh CCCD" })}
-              </Button>
-            ) : null}
-            <Button size="small" onClick={() => setDetailRow(row)}>
-              {t("identity.viewPassengerDetail", { fallback: "Xem chi tiết" })}
-            </Button>
-          </Space>
+        <Space size="small" wrap>
+          <Button
+            type="text"
+            size="small"
+            icon={<EyeOutlined />}
+            aria-label={t("identity.viewDetail", { fallback: "Xem chi tiết & ảnh" })}
+            title={t("identity.viewDetail", { fallback: "Xem chi tiết & ảnh" })}
+            onClick={() => setDetailRow(row)}
+          />
           {row.reviewStatus === "PENDING" ? (
             <>
-              <Input.TextArea
-                rows={2}
-                placeholder={t("identity.rejectReason", { fallback: "Lý do từ chối" })}
-                value={rejectReasons[row.passengerIdentityId] ?? ""}
-                onChange={(e) =>
-                  setRejectReasons((prev) => ({ ...prev, [row.passengerIdentityId]: e.target.value }))
-                }
-              />
-              <Space wrap>
-                <Button
-                  type="primary"
-                  size="small"
-                  loading={actingId === row.passengerIdentityId}
-                  onClick={() => void onApprove(row)}
-                >
-                  {t("identity.approve", { fallback: "Duyệt" })}
-                </Button>
-                <Button
-                  danger
-                  size="small"
-                  loading={actingId === row.passengerIdentityId}
-                  onClick={() => void onReject(row)}
-                >
-                  {t("identity.reject", { fallback: "Từ chối" })}
-                </Button>
-              </Space>
+              <Button
+                type="primary"
+                size="small"
+                icon={<CheckOutlined />}
+                loading={actingId === row.passengerIdentityId}
+                onClick={() => void onApprove(row)}
+              >
+                {t("identity.approve", { fallback: "Duyệt" })}
+              </Button>
+              <Button
+                danger
+                size="small"
+                icon={<CloseOutlined />}
+                loading={actingId === row.passengerIdentityId}
+                onClick={() => openReject(row)}
+              >
+                {t("identity.reject", { fallback: "Từ chối" })}
+              </Button>
             </>
-          ) : null}
-          {row.rejectReason ? (
-            <Typography.Text type="secondary" className="text-xs">
-              {row.rejectReason}
-            </Typography.Text>
           ) : null}
         </Space>
       ),
@@ -266,93 +286,100 @@ export function IdentityReviewPanel() {
         pagination={{ pageSize: 10 }}
         scroll={{ x: true }}
       />
-      {previewImages?.length ? (
-        <EvidenceImageModal
-          open
-          images={previewImages}
-          title={previewTitle || t("identity.viewCccd", { fallback: "Xem ảnh CCCD" })}
-          onClose={() => {
-            setPreviewImages(null)
-            setPreviewTitle("")
-          }}
-        />
-      ) : null}
-      {detailRow ? (
-        <Modal
-          open
-          title={t("identity.passengerDetailTitle", { fallback: "Chi tiết khách hàng / hồ sơ" })}
-          footer={null}
-          onCancel={() => setDetailRow(null)}
-          width={640}
-          destroyOnHidden
-        >
-          <Descriptions
-            column={1}
-            bordered
-            size="small"
-            styles={{ label: { width: "11rem", fontWeight: 500 } }}
+
+      <Modal
+        open={Boolean(detailRow)}
+        title={t("identity.passengerDetailTitle", { fallback: "Chi tiết khách hàng / hồ sơ" })}
+        footer={null}
+        onCancel={() => setDetailRow(null)}
+        width={720}
+        destroyOnHidden
+      >
+        {detailRow ? (
+          <>
+            <Descriptions
+              column={1}
+              bordered
+              size="small"
+              styles={{ label: { width: "11rem", fontWeight: 500 } }}
+            >
+              <Descriptions.Item label={t("identity.fullName", { fallback: "Họ và tên" })}>
+                {passengerLabel(detailRow)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("identity.idNumber", { fallback: "Số CCCD" })}>
+                ····{detailRow.idNumberLast4}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("identity.identityType", { fallback: "Loại giấy tờ" })}>
+                {detailRow.identityType}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("identity.verificationLevel", { fallback: "Mức xác thực" })}>
+                {detailRow.verificationLevel}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("identity.status", { fallback: "Trạng thái" })}>
+                <ReviewStatusTag status={detailRow.reviewStatus} />
+              </Descriptions.Item>
+              {detailRow.verifiedAt ? (
+                <Descriptions.Item label={t("identity.verifiedAt", { fallback: "Xác thực lúc" })}>
+                  {detailRow.verifiedAt}
+                </Descriptions.Item>
+              ) : null}
+              {detailRow.verifiedMethod ? (
+                <Descriptions.Item label={t("identity.verifiedMethod", { fallback: "Phương thức" })}>
+                  {detailRow.verifiedMethod}
+                </Descriptions.Item>
+              ) : null}
+              {detailRow.createdAt ? (
+                <Descriptions.Item label={t("identity.createdAt", { fallback: "Nộp lúc" })}>
+                  {detailRow.createdAt}
+                </Descriptions.Item>
+              ) : null}
+              {detailRow.rejectReason ? (
+                <Descriptions.Item label={t("identity.rejectReason", { fallback: "Lý do từ chối" })}>
+                  {detailRow.rejectReason}
+                </Descriptions.Item>
+              ) : null}
+              <Descriptions.Item label={t("identity.passengerId", { fallback: "Mã hành khách" })}>
+                <Typography.Text copyable className="text-xs">
+                  {detailRow.passengerId}
+                </Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("identity.applicationId", { fallback: "Mã hồ sơ" })}>
+                <Typography.Text copyable className="text-xs">
+                  {detailRow.passengerIdentityId}
+                </Typography.Text>
+              </Descriptions.Item>
+            </Descriptions>
+            {hasAnyCccd(detailRow) ? <AuthenticatedEvidenceImages images={detailImages} /> : null}
+          </>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(rejectRow)}
+        title={t("identity.rejectModalTitle", { fallback: "Từ chối xác thực danh tính" })}
+        okText={t("identity.reject", { fallback: "Từ chối" })}
+        cancelText={t("common.cancel", { fallback: "Hủy" })}
+        okButtonProps={{ danger: true, loading: actingId === rejectRow?.passengerIdentityId }}
+        onOk={() => void submitReject()}
+        onCancel={() => setRejectRow(null)}
+        destroyOnHidden
+      >
+        <Form form={rejectForm} layout="vertical" className="mt-2">
+          <Form.Item
+            name="reason"
+            label={t("identity.rejectReason", { fallback: "Lý do từ chối" })}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: t("identity.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }),
+              },
+            ]}
           >
-            <Descriptions.Item label={t("identity.fullName", { fallback: "Họ và tên" })}>
-              {passengerLabel(detailRow)}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.idNumber", { fallback: "Số CCCD" })}>
-              ····{detailRow.idNumberLast4}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.identityType", { fallback: "Loại giấy tờ" })}>
-              {detailRow.identityType}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.verificationLevel", { fallback: "Mức xác thực" })}>
-              {detailRow.verificationLevel}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.status", { fallback: "Trạng thái" })}>
-              <ReviewStatusTag status={detailRow.reviewStatus} />
-            </Descriptions.Item>
-            {detailRow.verifiedAt ? (
-              <Descriptions.Item label={t("identity.verifiedAt", { fallback: "Xác thực lúc" })}>
-                {detailRow.verifiedAt}
-              </Descriptions.Item>
-            ) : null}
-            {detailRow.verifiedMethod ? (
-              <Descriptions.Item label={t("identity.verifiedMethod", { fallback: "Phương thức" })}>
-                {detailRow.verifiedMethod}
-              </Descriptions.Item>
-            ) : null}
-            {detailRow.createdAt ? (
-              <Descriptions.Item label={t("identity.createdAt", { fallback: "Nộp lúc" })}>
-                {detailRow.createdAt}
-              </Descriptions.Item>
-            ) : null}
-            {detailRow.rejectReason ? (
-              <Descriptions.Item label={t("identity.rejectReason", { fallback: "Lý do từ chối" })}>
-                {detailRow.rejectReason}
-              </Descriptions.Item>
-            ) : null}
-            <Descriptions.Item label={t("identity.passengerId", { fallback: "Mã hành khách" })}>
-              <Typography.Text copyable className="text-xs">
-                {detailRow.passengerId}
-              </Typography.Text>
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.applicationId", { fallback: "Mã hồ sơ" })}>
-              <Typography.Text copyable className="text-xs">
-                {detailRow.passengerIdentityId}
-              </Typography.Text>
-            </Descriptions.Item>
-          </Descriptions>
-          {hasAnyCccd(detailRow) ? (
-            <div className="mt-4">
-              <Button
-                onClick={() => {
-                  const row = detailRow
-                  setDetailRow(null)
-                  openCccdPhotos(row)
-                }}
-              >
-                {t("identity.viewCccd", { fallback: "Xem ảnh CCCD" })}
-              </Button>
-            </div>
-          ) : null}
-        </Modal>
-      ) : null}
+            <Input.TextArea rows={4} maxLength={500} showCount />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   )
 }

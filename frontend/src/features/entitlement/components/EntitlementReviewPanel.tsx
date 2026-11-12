@@ -1,12 +1,15 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { Alert, App, Button, Card, Descriptions, Input, Modal, Select, Space, Table, Typography } from "antd"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Alert, App, Button, Card, Descriptions, Form, Input, Modal, Select, Space, Table, Typography } from "antd"
 import type { ColumnsType } from "antd/es/table"
-import { EvidenceImageModal, type EvidenceImageItem } from "../../../components/review/EvidenceImageModal"
+import { CheckOutlined, CloseOutlined, EyeOutlined } from "@ant-design/icons"
+import { AuthenticatedEvidenceImages } from "../../../components/review/AuthenticatedEvidenceImages"
+import type { EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError, apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
+import { useNotificationStore } from "../../../stores/notificationStore"
 import {
   approveEntitlement,
   listReviewEntitlements,
@@ -21,25 +24,31 @@ export function EntitlementReviewPanel() {
   const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
   const [actingId, setActingId] = useState<string | null>(null)
-  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({})
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
-  const [previewImages, setPreviewImages] = useState<EvidenceImageItem[] | null>(null)
-  const [previewTitle, setPreviewTitle] = useState("")
   const [detailRow, setDetailRow] = useState<EntitlementApplicationDto | null>(null)
+  const [rejectRow, setRejectRow] = useState<EntitlementApplicationDto | null>(null)
+  const [rejectForm] = Form.useForm<{ reason: string }>()
+  const liveTick = useNotificationStore((s) => s.liveTick)
+  const prevRowCountRef = useRef<number | null>(null)
 
-  const reload = useCallback(async () => {
-    setMessage(null)
+  const reload = useCallback(async (opts?: { soft?: boolean }) => {
+    if (!opts?.soft) setMessage(null)
     try {
       const data = await listReviewEntitlements(statusFilter || undefined)
       setRows(data)
+      prevRowCountRef.current = data.length
+      return data
     } catch (err) {
-      setMessage({
-        type: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : t("entitlement.reviewLoadError", { fallback: "Không tải được danh sách hồ sơ." }),
-      })
+      if (!opts?.soft) {
+        setMessage({
+          type: "error",
+          text:
+            err instanceof ApiError
+              ? err.message
+              : t("entitlement.reviewLoadError", { fallback: "Không tải được danh sách hồ sơ." }),
+        })
+      }
+      return null
     }
   }, [statusFilter, t])
 
@@ -48,7 +57,10 @@ export function EntitlementReviewPanel() {
     ;(async () => {
       try {
         const data = await listReviewEntitlements(statusFilter || undefined)
-        if (!cancelled) setRows(data)
+        if (!cancelled) {
+          setRows(data)
+          prevRowCountRef.current = data.length
+        }
       } catch (err) {
         if (!cancelled) {
           setMessage({
@@ -68,6 +80,29 @@ export function EntitlementReviewPanel() {
     }
   }, [statusFilter, t])
 
+  // Passenger submit → ENTITLEMENT:REVIEW notification SSE → bump liveTick → refresh table without reload.
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+  useEffect(() => {
+    if (liveTick <= 0) return
+    let cancelled = false
+    ;(async () => {
+      const prev = prevRowCountRef.current
+      const data = await reloadRef.current({ soft: true })
+      if (cancelled || data == null) return
+      if (prev != null && data.length > prev && statusFilter === "PENDING") {
+        toast.info(
+          t("entitlement.reviewLiveNew", {
+            fallback: "Có hồ sơ miễn giảm mới — danh sách đã cập nhật.",
+          }),
+        )
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [liveTick, statusFilter, t, toast])
+
   const passengerLabel = (row: EntitlementApplicationDto) =>
     row.passengerFullName?.trim() || t("entitlement.passengerFallback", { fallback: "không rõ tên" })
 
@@ -75,6 +110,27 @@ export function EntitlementReviewPanel() {
     (code: string) => t(`entitlement.code.${code}`, { fallback: code }),
     [t],
   )
+
+  const hasEvidence = (row: EntitlementApplicationDto) => (row.evidenceFiles?.length ?? 0) > 0
+
+  const evidenceDownloadUrl = (row: EntitlementApplicationDto, evidenceId: number) =>
+    `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${evidenceId}/download`
+
+  const detailImages = useMemo<EvidenceImageItem[]>(() => {
+    if (!detailRow) return []
+    return (detailRow.evidenceFiles ?? []).map((f, i) => ({
+      url: evidenceDownloadUrl(detailRow, f.evidenceId),
+      signed: true,
+      label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1} (${f.documentType})`,
+    }))
+  }, [detailRow, t])
+
+  const openDetail = async (row: EntitlementApplicationDto) => {
+    if (hasEvidence(row)) {
+      await ensureCsrfToken()
+    }
+    setDetailRow(row)
+  }
 
   const onApprove = async (row: EntitlementApplicationDto) => {
     setActingId(row.passengerEntitlementId)
@@ -96,24 +152,28 @@ export function EntitlementReviewPanel() {
     }
   }
 
-  const onReject = async (row: EntitlementApplicationDto) => {
-    const id = row.passengerEntitlementId
-    const reason = (rejectReasons[id] ?? "").trim()
-    if (!reason) {
-      toast.error(t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
-      return
-    }
-    setActingId(id)
+  const openReject = (row: EntitlementApplicationDto) => {
+    rejectForm.resetFields()
+    setRejectRow(row)
+  }
+
+  const submitReject = async () => {
+    if (!rejectRow) return
     try {
-      await rejectEntitlement(id, reason)
+      const { reason } = await rejectForm.validateFields()
+      const trimmed = reason.trim()
+      setActingId(rejectRow.passengerEntitlementId)
+      await rejectEntitlement(rejectRow.passengerEntitlementId, trimmed)
       toast.success(
         t("entitlement.rejectSuccess", {
-          name: passengerLabel(row),
+          name: passengerLabel(rejectRow),
           fallback: "Đã từ chối minh chứng của KH {{name}}.",
         }),
       )
+      setRejectRow(null)
       await reload()
     } catch (err) {
+      if (err && typeof err === "object" && "errorFields" in err) return
       toast.error(
         err instanceof ApiError ? err.message : t("entitlement.rejectError", { fallback: "Từ chối thất bại." }),
       )
@@ -121,29 +181,6 @@ export function EntitlementReviewPanel() {
       setActingId(null)
     }
   }
-
-  const evidenceDownloadUrl = (row: EntitlementApplicationDto, evidenceId: number) =>
-    `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${evidenceId}/download`
-
-  const openEvidencePhotos = async (row: EntitlementApplicationDto) => {
-    const files = row.evidenceFiles ?? []
-    if (files.length === 0) return
-    await ensureCsrfToken()
-    setPreviewTitle(
-      `${row.passengerFullName ?? ""} — ${entitlementLabel(row.entitlementCode)} — ${t("entitlement.viewEvidence", {
-        fallback: "Ảnh minh chứng",
-      })}`,
-    )
-    setPreviewImages(
-      files.map((f, i) => ({
-        url: evidenceDownloadUrl(row, f.evidenceId),
-        signed: true,
-        label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1} (${f.documentType})`,
-      })),
-    )
-  }
-
-  const hasEvidence = (row: EntitlementApplicationDto) => (row.evidenceFiles?.length ?? 0) > 0
 
   const columns: ColumnsType<EntitlementApplicationDto> = [
     {
@@ -193,44 +230,34 @@ export function EntitlementReviewPanel() {
     {
       title: t("entitlement.actions", { fallback: "Thao tác" }),
       key: "actions",
+      width: 160,
       render: (_, row) => (
-        <Space direction="vertical" size="small" className="w-full max-w-xs">
-          <Space wrap size="small">
-            {hasEvidence(row) ? (
-              <Button size="small" onClick={() => void openEvidencePhotos(row)}>
-                {t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-              </Button>
-            ) : null}
-            <Button size="small" onClick={() => setDetailRow(row)}>
-              {t("entitlement.viewPassengerDetail", { fallback: "Xem chi tiết" })}
-            </Button>
-          </Space>
+        <Space size="small" wrap>
+          <Button
+            type="text"
+            size="small"
+            icon={<EyeOutlined />}
+            aria-label={t("entitlement.viewDetail", { fallback: "Xem chi tiết & ảnh" })}
+            title={t("entitlement.viewDetail", { fallback: "Xem chi tiết & ảnh" })}
+            onClick={() => void openDetail(row)}
+          />
           {row.approvalStatus === "PENDING" ? (
             <>
               <Button
                 type="primary"
                 size="small"
+                icon={<CheckOutlined />}
                 loading={actingId === row.passengerEntitlementId}
                 onClick={() => void onApprove(row)}
               >
                 {t("entitlement.approve", { fallback: "Duyệt" })}
               </Button>
-              <Input.TextArea
-                rows={2}
-                placeholder={t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}
-                value={rejectReasons[row.passengerEntitlementId] ?? ""}
-                onChange={(e) =>
-                  setRejectReasons((prev) => ({
-                    ...prev,
-                    [row.passengerEntitlementId]: e.target.value,
-                  }))
-                }
-              />
               <Button
                 danger
                 size="small"
+                icon={<CloseOutlined />}
                 loading={actingId === row.passengerEntitlementId}
-                onClick={() => void onReject(row)}
+                onClick={() => openReject(row)}
               >
                 {t("entitlement.reject", { fallback: "Từ chối" })}
               </Button>
@@ -270,98 +297,105 @@ export function EntitlementReviewPanel() {
           scroll={{ x: true }}
         />
       </Card>
-      {previewImages?.length ? (
-        <EvidenceImageModal
-          open
-          images={previewImages}
-          title={previewTitle || t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-          onClose={() => {
-            setPreviewImages(null)
-            setPreviewTitle("")
-          }}
-        />
-      ) : null}
-      {detailRow ? (
-        <Modal
-          open
-          title={t("entitlement.passengerDetailTitle", { fallback: "Chi tiết khách hàng / hồ sơ" })}
-          footer={null}
-          onCancel={() => setDetailRow(null)}
-          width={640}
-          destroyOnHidden
-        >
-          <Descriptions
-            column={1}
-            bordered
-            size="small"
-            styles={{ label: { width: "11rem", fontWeight: 500 } }}
+
+      <Modal
+        open={Boolean(detailRow)}
+        title={t("entitlement.passengerDetailTitle", { fallback: "Chi tiết khách hàng / hồ sơ" })}
+        footer={null}
+        onCancel={() => setDetailRow(null)}
+        width={720}
+        destroyOnHidden
+      >
+        {detailRow ? (
+          <>
+            <Descriptions
+              column={1}
+              bordered
+              size="small"
+              styles={{ label: { width: "11rem", fontWeight: 500 } }}
+            >
+              <Descriptions.Item label={t("entitlement.fullName", { fallback: "Họ và tên" })}>
+                {passengerLabel(detailRow)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>
+                {entitlementLabel(detailRow.entitlementCode)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.class", { fallback: "Nhóm" })}>
+                {detailRow.entitlementClass}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.issuer", { fallback: "Nơi cấp / trường" })}>
+                {detailRow.issuerName?.trim() || "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.issuerReference", { fallback: "Mã / số giấy tờ" })}>
+                {detailRow.issuerReference?.trim() || "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.documentExpiry", { fallback: "Hạn giấy tờ" })}>
+                {detailRow.documentExpiry?.trim() || "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.validFrom", { fallback: "Hiệu lực từ" })}>
+                {detailRow.validFrom || "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.validTo", { fallback: "Hiệu lực đến" })}>
+                {detailRow.validTo || "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.sourceChannel", { fallback: "Kênh nộp" })}>
+                {detailRow.sourceChannel || "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.status", { fallback: "Trạng thái" })}>
+                <ReviewStatusTag status={detailRow.approvalStatus} />
+              </Descriptions.Item>
+              {detailRow.reviewedAt ? (
+                <Descriptions.Item label={t("entitlement.reviewedAt", { fallback: "Duyệt lúc" })}>
+                  {detailRow.reviewedAt}
+                </Descriptions.Item>
+              ) : null}
+              {detailRow.rejectReason ? (
+                <Descriptions.Item label={t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}>
+                  {detailRow.rejectReason}
+                </Descriptions.Item>
+              ) : null}
+              <Descriptions.Item label={t("entitlement.passengerId", { fallback: "Mã hành khách" })}>
+                <Typography.Text copyable className="text-xs">
+                  {detailRow.passengerId}
+                </Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("entitlement.applicationId", { fallback: "Mã hồ sơ" })}>
+                <Typography.Text copyable className="text-xs">
+                  {detailRow.passengerEntitlementId}
+                </Typography.Text>
+              </Descriptions.Item>
+            </Descriptions>
+            {hasEvidence(detailRow) ? <AuthenticatedEvidenceImages images={detailImages} /> : null}
+          </>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(rejectRow)}
+        title={t("entitlement.rejectModalTitle", { fallback: "Từ chối hồ sơ miễn giảm" })}
+        okText={t("entitlement.reject", { fallback: "Từ chối" })}
+        cancelText={t("common.cancel", { fallback: "Hủy" })}
+        okButtonProps={{ danger: true, loading: actingId === rejectRow?.passengerEntitlementId }}
+        onOk={() => void submitReject()}
+        onCancel={() => setRejectRow(null)}
+        destroyOnHidden
+      >
+        <Form form={rejectForm} layout="vertical" className="mt-2">
+          <Form.Item
+            name="reason"
+            label={t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }),
+              },
+            ]}
           >
-            <Descriptions.Item label={t("entitlement.fullName", { fallback: "Họ và tên" })}>
-              {passengerLabel(detailRow)}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>
-              {entitlementLabel(detailRow.entitlementCode)}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.class", { fallback: "Nhóm" })}>
-              {detailRow.entitlementClass}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.issuer", { fallback: "Nơi cấp / trường" })}>
-              {detailRow.issuerName?.trim() || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.issuerReference", { fallback: "Mã / số giấy tờ" })}>
-              {detailRow.issuerReference?.trim() || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.documentExpiry", { fallback: "Hạn giấy tờ" })}>
-              {detailRow.documentExpiry?.trim() || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.validFrom", { fallback: "Hiệu lực từ" })}>
-              {detailRow.validFrom || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.validTo", { fallback: "Hiệu lực đến" })}>
-              {detailRow.validTo || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.sourceChannel", { fallback: "Kênh nộp" })}>
-              {detailRow.sourceChannel || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.status", { fallback: "Trạng thái" })}>
-              <ReviewStatusTag status={detailRow.approvalStatus} />
-            </Descriptions.Item>
-            {detailRow.reviewedAt ? (
-              <Descriptions.Item label={t("entitlement.reviewedAt", { fallback: "Duyệt lúc" })}>
-                {detailRow.reviewedAt}
-              </Descriptions.Item>
-            ) : null}
-            {detailRow.rejectReason ? (
-              <Descriptions.Item label={t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}>
-                {detailRow.rejectReason}
-              </Descriptions.Item>
-            ) : null}
-            <Descriptions.Item label={t("entitlement.passengerId", { fallback: "Mã hành khách" })}>
-              <Typography.Text copyable className="text-xs">
-                {detailRow.passengerId}
-              </Typography.Text>
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.applicationId", { fallback: "Mã hồ sơ" })}>
-              <Typography.Text copyable className="text-xs">
-                {detailRow.passengerEntitlementId}
-              </Typography.Text>
-            </Descriptions.Item>
-          </Descriptions>
-          {hasEvidence(detailRow) ? (
-            <div className="mt-4">
-              <Button
-                onClick={() => {
-                  const row = detailRow
-                  setDetailRow(null)
-                  void openEvidencePhotos(row)
-                }}
-              >
-                {t("entitlement.viewEvidence", { fallback: "Xem minh chứng" })}
-              </Button>
-            </div>
-          ) : null}
-        </Modal>
-      ) : null}
+            <Input.TextArea rows={4} maxLength={500} showCount />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   )
 }

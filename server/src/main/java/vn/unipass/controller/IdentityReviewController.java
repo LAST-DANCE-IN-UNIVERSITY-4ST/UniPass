@@ -37,7 +37,7 @@ public class IdentityReviewController {
     FileCacheProperties fileCacheProperties;
 
     @Operation(summary = "List identity reviews",
-            description = "Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.")
+            description = "Needs IDENTITY:REVIEW (SUPPORT_AGENT / FMC). Optional reviewStatus filter.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Review list.")
     })

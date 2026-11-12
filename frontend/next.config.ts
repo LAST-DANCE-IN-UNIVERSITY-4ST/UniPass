@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["localhost", ...getLanOrigins()],
   experimental: {
     agentFeedback: true,
+    // CCCD/entitlement OCR can wait on Gemini (503 retries). Default rewrite proxy is 30s → socket hang up.
+    proxyTimeout: 180_000,
   },
   cacheComponents: true,
   partialPrefetching: true,

@@ -118,7 +118,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     fallbackLabel: "Duyệt danh tính",
     icon: IdcardOutlined,
     permission: "IDENTITY:REVIEW",
-    roles: ["OPERATOR_STAFF"],
+    roles: ["SUPPORT_AGENT"],
   },
 ]
 

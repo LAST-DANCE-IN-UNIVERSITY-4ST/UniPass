@@ -7,6 +7,10 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { processTap } from "../../../services/tapService"
 import type { GateDirection } from "../../../types/network"
 import type { TapResponseDto } from "../../../types/tap"
+import {
+  parseInsufficientBalanceData,
+  type InsufficientBalanceData,
+} from "../lib/insufficientBalance"
 import { QrCameraScanner } from "./QrCameraScanner"
 
 export type GateTapContextLabels = {
@@ -27,6 +31,13 @@ type GateTapPanelProps = {
   context: GateTapContext | null
   contextLabels?: GateTapContextLabels | null
   onTapFeedback?: (result: TapResponseDto, direction: GateDirection, labels: GateTapContextLabels | null) => void
+  /** Replaces the previous result card (e.g. tap-out success) with an error card in the result column. */
+  onTapError?: (
+    message: string,
+    direction: GateDirection,
+    labels: GateTapContextLabels | null,
+    insufficient: InsufficientBalanceData | null,
+  ) => void
   /** Compact card without outer title — used in the split scan | result layout. */
   embedded?: boolean
 }
@@ -40,6 +51,7 @@ export function GateTapPanel({
   context,
   contextLabels = null,
   onTapFeedback,
+  onTapError,
   embedded = false,
 }: GateTapPanelProps) {
   const { t } = useTranslation()
@@ -85,17 +97,25 @@ export function GateTapPanel({
         onTapFeedback?.(result, context.direction, labelsRef.current)
       } catch (err) {
         lastSubmittedQrRef.current = { qr: trimmed, at: Date.now(), direction: context.direction }
-        setError(
+        const message =
           err instanceof ApiError
             ? err.message || t("gate.tapError", { fallback: "Quẹt thất bại." })
-            : t("gate.tapError", { fallback: "Quẹt thất bại." }),
-        )
+            : t("gate.tapError", { fallback: "Quẹt thất bại." })
+        const insufficient =
+          err instanceof ApiError ? parseInsufficientBalanceData(err.data) : null
+        // Prefer the shared result column (replaces prior tap-out success); keep local Alert only if parent has no handler.
+        if (onTapError) {
+          setError(null)
+          onTapError(message, context.direction, labelsRef.current, insufficient)
+        } else {
+          setError(message)
+        }
       } finally {
         inFlightRef.current = false
         setSubmitting(false)
       }
     },
-    [context, onTapFeedback, t],
+    [context, onTapFeedback, onTapError, t],
   )
 
   const onCameraScan = useCallback(

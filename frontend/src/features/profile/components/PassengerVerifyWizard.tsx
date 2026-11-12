@@ -1,11 +1,13 @@
 "use client"
 
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Alert, App, Button, Card, Space, Steps, Typography } from "antd"
 import { IdcardOutlined, SafetyCertificateOutlined } from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { useNotificationStore } from "../../../stores/notificationStore"
 import { listMyEntitlements } from "../../../services/entitlementService"
+import { getMyIdentityStatus } from "../../../services/identityService"
 import { EntitlementApplyForm } from "../../entitlement/components/EntitlementApplyForm"
 import { IdentityVerifySection } from "../../identity/components/IdentityVerifySection"
 import { PassengerVerifyHistory } from "./PassengerVerifyHistory"
@@ -40,10 +42,17 @@ export function PassengerVerifyWizard() {
   /** After full completion: user chose to re-submit identity; bar resets visually to step 1. */
   const [restartMode, setRestartMode] = useState(false)
   const [entitlementUpdateKey, setEntitlementUpdateKey] = useState(0)
+  const [liveRefreshKey, setLiveRefreshKey] = useState(0)
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
   const restartModeRef = useRef(false)
   const seeded = useRef(false)
+  const prevIdentityReviewRef = useRef<string | null | undefined>(undefined)
+  const prevEntitlementDoneRef = useRef<boolean | undefined>(undefined)
+  const prevEntitlementRejectedRef = useRef<boolean | undefined>(undefined)
   restartModeRef.current = restartMode
+
+  /** Live tick from notification SSE (FMC approve/reject → Redis → EventSource). */
+  const liveTick = useNotificationStore((s) => s.liveTick)
 
   const identityDone = Boolean(identityStatus?.verifiedEnoughForEntitlement)
   const identityPending = identityStatus?.reviewStatus === "PENDING"
@@ -112,19 +121,80 @@ export function PassengerVerifyWizard() {
 
   const onIdentityStatus = useCallback(
     (next: PassengerIdentityStatusDto) => {
+      const prevReview = prevIdentityReviewRef.current
+      if (
+        prevReview === "PENDING" &&
+        next.reviewStatus === "APPROVED" &&
+        next.verifiedEnoughForEntitlement
+      ) {
+        toast.success(
+          t("profile.verifyToastApproved", {
+            fallback: "Hồ sơ của bạn đã được duyệt.",
+          }),
+        )
+      } else if (prevReview === "PENDING" && next.reviewStatus === "REJECTED") {
+        toast.warning(
+          t("profile.verifyToastRejected", {
+            fallback: "Hồ sơ danh tính bị từ chối. Vui lòng nộp lại.",
+          }),
+        )
+      }
+      prevIdentityReviewRef.current = next.reviewStatus ?? null
+
       setIdentityStatus(next)
       setHistoryRefreshKey((k) => k + 1)
       void listMyEntitlements()
         .then((rows) => {
           const entitlement = syncEntitlements(rows)
+          if (prevEntitlementDoneRef.current === false && entitlement.done) {
+            toast.success(
+              t("profile.verifyToastApproved", {
+                fallback: "Hồ sơ của bạn đã được duyệt.",
+              }),
+            )
+          } else if (
+            prevEntitlementRejectedRef.current === false &&
+            entitlement.rejected &&
+            !entitlement.pending
+          ) {
+            toast.warning(
+              t("profile.verifyToastEntitlementRejected", {
+                fallback: "Hồ sơ miễn giảm bị từ chối. Vui lòng nộp lại.",
+              }),
+            )
+          }
+          prevEntitlementDoneRef.current = entitlement.done
+          prevEntitlementRejectedRef.current = entitlement.rejected
           applyDerived(next, entitlement, seeded.current ? "forward" : "seed")
         })
         .catch(() => {
           applyDerived(next, { pending: false, done: false }, seeded.current ? "forward" : "seed")
         })
     },
-    [syncEntitlements, applyDerived],
+    [syncEntitlements, applyDerived, toast, t],
   )
+
+  const onIdentityStatusRef = useRef(onIdentityStatus)
+  onIdentityStatusRef.current = onIdentityStatus
+
+  // When FMC reviews, the notification stream bumps liveTick — refetch without page reload.
+  useEffect(() => {
+    if (liveTick <= 0) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const identity = await getMyIdentityStatus()
+        if (cancelled) return
+        setLiveRefreshKey((k) => k + 1)
+        onIdentityStatusRef.current(identity)
+      } catch {
+        // Keep current UI if the live reload fails; next tick / visibility poll will retry.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [liveTick])
 
   /** Toast when clicking staff steps 2 or 4 (indexes 1 / 3). */
   const toastStaffStep = (staffIndex: 1 | 3) => {
@@ -481,6 +551,7 @@ export function PassengerVerifyWizard() {
           <IdentityVerifySection
             onStatusChange={onIdentityStatus}
             forceResubmit={restartMode}
+            refreshKey={liveRefreshKey}
           />
           {restartMode ? (
             <Typography.Paragraph type="secondary" className="!mb-0 !mt-3 text-xs">
@@ -496,6 +567,7 @@ export function PassengerVerifyWizard() {
           verificationUnlocked={identityDone && !restartMode}
           onApplicationsChange={onApplicationsChange}
           openUpdateRequestKey={entitlementUpdateKey}
+          refreshKey={liveRefreshKey}
         />
       )}
 

@@ -20,7 +20,7 @@ export default function IdentityReviewPage() {
         status="403"
         title={t("identity.forbiddenTitle", { fallback: "Không có quyền duyệt" })}
         subTitle={t("identity.forbiddenDesc", {
-          fallback: "Chỉ nhân viên quầy/ga (OPERATOR_STAFF) được duyệt xác thực danh tính.",
+          fallback: "Chỉ tài khoản SUPPORT_AGENT (FMC chăm sóc KH) được duyệt xác thực danh tính.",
         })}
       />
     )
