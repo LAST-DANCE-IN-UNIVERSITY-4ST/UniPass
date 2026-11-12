@@ -95,11 +95,13 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | GET | `/api/v1/entitlements/{passengerEntitlementId}` | Get one entitlement application |
 | POST | `/api/v1/entitlements/{passengerEntitlementId}/approve` | Approve a pending entitlement application |
 | GET | `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download entitlement evidence image |
+| GET | `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url` | Get a signed URL of an entitlement evidence image |
 | POST | `/api/v1/entitlements/{passengerEntitlementId}/reject` | Reject a pending entitlement application |
 | GET | `/api/v1/passengers/me/entitlements` | List my entitlement applications |
 | POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with proof image(s) |
 | POST | `/api/v1/passengers/me/entitlements/ocr` | OCR entitlement proof image(s) |
 | GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download my entitlement evidence image |
+| GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url` | Get a signed URL of my entitlement evidence image |
 
 ### GET `/api/v1/entitlement-types`
 
@@ -300,6 +302,39 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 **Response data (200)**
 
 None.
+
+### GET `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url`
+
+**Get a signed URL of an entitlement evidence image**
+
+Needs ENTITLEMENT:REVIEW. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-102 Q3 b; UNI-86 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The signed URL and when it expires. |
+| 404 | Evidence missing (EVIDENCE_NOT_FOUND). |
+| 503 | The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EvidenceUrlResponse |  |  |
+| `data.expiresAt` | string date-time |  | When the signed URL stops working (ISO-8601 with offset). example `"2026-11-12T10:05:00+07:00"` |
+| `data.url` | string |  | Signed URL of the file on the storage service. Valid until expiresAt. example `"https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."` |
+| `message` | string |  |  |
 
 ### POST `/api/v1/entitlements/{passengerEntitlementId}/reject`
 
@@ -545,6 +580,40 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 None.
 
+### GET `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url`
+
+**Get a signed URL of my entitlement evidence image**
+
+Caller must own the application. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-86 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The signed URL and when it expires. |
+| 403 | Not the owner (UNAUTHORIZED). |
+| 404 | Missing application or evidence (EVIDENCE_NOT_FOUND). |
+| 503 | The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EvidenceUrlResponse |  |  |
+| `data.expiresAt` | string date-time |  | When the signed URL stops working (ISO-8601 with offset). example `"2026-11-12T10:05:00+07:00"` |
+| `data.url` | string |  | Signed URL of the file on the storage service. Valid until expiresAt. example `"https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."` |
+| `message` | string |  |  |
+
 ## Fraud
 
 Đo (Measure): fraud alerts from tap rules
@@ -744,7 +813,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Download identity photo**
 
-Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService (EvidenceStorage/Supabase). Source: UNI-103 Q2 a.
+Needs IDENTITY:REVIEW. Loads from PhotoStorageService (the configured file store, streamed). The answer carries Cache-Control: private so the browser may keep the photo for a short time. Source: UNI-103 Q2 a; UNI-86 Q12, Q14.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -969,7 +1038,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Download my identity CCCD photo**
 
-Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes.
+Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes with Cache-Control: private so the browser may keep the photo for a short time (UNI-86 Q12, Q14).
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 

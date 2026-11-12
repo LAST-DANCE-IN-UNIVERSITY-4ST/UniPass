@@ -22,6 +22,7 @@ import vn.unipass.config.ClearingProperties;
 import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
 import vn.unipass.dto.response.clearing.SettlementLineResponse;
 import vn.unipass.dto.response.clearing.StatementDetailResponse;
@@ -291,15 +292,28 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
     @Transactional(readOnly = true)
     public DownloadedEvidence downloadEvidence(UUID operatorStatementId, Long evidenceId) {
         log.info("[OperatorStatementService.downloadEvidence] Downloading evidence {} for statement {}", evidenceId, operatorStatementId);
-        OperatorStatement statement = findStatement(operatorStatementId);
-        checkOrganizationReadAccess(statement);
-
-        StatementEvidence evidence = statementEvidenceRepository
-                .findByOperatorStatementIdAndStatementEvidenceId(operatorStatementId, evidenceId)
-                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        StatementEvidence evidence = findReadableEvidence(operatorStatementId, evidenceId);
 
         Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
         return new DownloadedEvidence(resource, evidence.getFileName(), evidence.getContentType(), evidence.getSizeBytes());
+    }
+
+    // Gives a signed URL after the same organization check as the download, so the browser opens the file on the store (UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse evidenceUrl(UUID operatorStatementId, Long evidenceId) {
+        log.info("[OperatorStatementService.evidenceUrl] Signing evidence {} for statement {}", evidenceId, operatorStatementId);
+        StatementEvidence evidence = findReadableEvidence(operatorStatementId, evidenceId);
+        return evidenceStorage.createSignedUrl(evidence.getStorageKey());
+    }
+
+    // The evidence row of a statement the caller's organization may read (UP-IAM-11; UP-CLR-29).
+    private StatementEvidence findReadableEvidence(UUID operatorStatementId, Long evidenceId) {
+        OperatorStatement statement = findStatement(operatorStatementId);
+        checkOrganizationReadAccess(statement);
+        return statementEvidenceRepository
+                .findByOperatorStatementIdAndStatementEvidenceId(operatorStatementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
     }
 
     @Override

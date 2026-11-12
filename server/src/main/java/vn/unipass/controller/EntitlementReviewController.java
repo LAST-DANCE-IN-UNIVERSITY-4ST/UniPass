@@ -19,6 +19,7 @@ import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.request.entitlement.RejectEntitlementRequest;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EntitlementReviewService;
@@ -76,6 +77,21 @@ public class EntitlementReviewController {
                 .contentLength(evidence.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
+    }
+
+    @Operation(summary = "Get a signed URL of an entitlement evidence image",
+            description = "Needs ENTITLEMENT:REVIEW. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-102 Q3 b; UNI-86 Q12.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The signed URL and when it expires."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Evidence missing (EVIDENCE_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE).")
+    })
+    @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
+    @GetMapping("/{passengerEntitlementId}/evidence/{evidenceId}/download-url")
+    public ApiResponse<EvidenceUrlResponse> evidenceUrl(
+            @PathVariable UUID passengerEntitlementId, @PathVariable Long evidenceId) {
+        return ApiResponse.success(ResponseMessage.EVIDENCE_URL_SUCCESS,
+                entitlementReviewService.evidenceUrl(passengerEntitlementId, evidenceId));
     }
 
     @Operation(summary = "Approve a pending entitlement application",

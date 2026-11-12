@@ -1,5 +1,6 @@
 package vn.unipass.service.impl;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -49,12 +50,8 @@ public class EvidenceFileStore {
         }
         String sha256 = EvidenceValidator.sha256(bytes);
         String storageKey = keyPrefix + UUID.randomUUID() + extensionOf(file.getOriginalFilename());
-        try {
-            evidenceStorage.store(storageKey, file.getInputStream(), file.getSize(), file.getContentType());
-        } catch (IOException e) {
-            log.error("[EvidenceFileStore.validateAndStore] Error storing file", e);
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
-        }
+        // The bytes read for the hash are the ones stored: the file is not read a second time (UNI-86 C5).
+        evidenceStorage.store(storageKey, new ByteArrayInputStream(bytes), bytes.length, file.getContentType());
         return new StoredFile(sanitizeFilename(file.getOriginalFilename()), file.getContentType().toLowerCase(), file.getSize(),
                 storageKey, sha256);
     }

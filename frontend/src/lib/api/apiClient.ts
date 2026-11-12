@@ -94,6 +94,59 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   return envelope.data as T
 }
 
+/** How far one upload has gone: `percent` of the bytes sent, and `sent` once every byte is on the wire (the server is then saving the file). */
+export type UploadProgress = { percent: number; sent: boolean }
+
+/**
+ * POST multipart FormData like {@link apiFormRequest}, but reports the bytes sent so the screen can show a progress bar.
+ * `fetch` cannot report upload progress, so this uses XMLHttpRequest; the answer is read the same way (UNI-86, upload progress).
+ */
+export async function apiFormRequestWithProgress<T>(
+  path: string,
+  formData: FormData,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<T> {
+  const csrfToken = await ensureCsrfToken()
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", `${apiBasePath()}${path}`)
+    xhr.setRequestHeader("Accept", "application/json")
+    xhr.setRequestHeader(CSRF_HEADER, csrfToken)
+    xhr.withCredentials = true
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.({ percent: Math.min(99, Math.round((event.loaded / event.total) * 100)), sent: false })
+      }
+    }
+    xhr.upload.onload = () => onProgress?.({ percent: 100, sent: true })
+    xhr.onerror = () => reject(new ApiError(0, ""))
+    xhr.ontimeout = () => reject(new ApiError(0, ""))
+    xhr.onload = () => {
+      let envelope: ApiEnvelope<unknown> | undefined
+      try {
+        const parsed: unknown = JSON.parse(xhr.responseText)
+        envelope = isEnvelope(parsed) ? parsed : undefined
+      } catch {
+        envelope = undefined
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        if (xhr.status === 401 && hasSession(useAuthStore.getState().status)) {
+          useAuthStore.getState().sessionEnded()
+        }
+        reject(new ApiError(xhr.status, envelope?.message ?? ""))
+        return
+      }
+      if (!envelope) {
+        reject(new ApiError(0, ""))
+        return
+      }
+      resolve(envelope.data as T)
+    }
+    xhr.send(formData)
+  })
+}
+
 /**
  * POST multipart FormData (no manual Content-Type — browser sets the boundary). CSRF like {@link apiRequest}.
  * Source: UNI-102 entitlement evidence upload.

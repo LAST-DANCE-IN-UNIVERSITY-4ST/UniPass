@@ -58,14 +58,15 @@ export function StatementDetailScreen() {
   )
 
   const loadData = useCallback(
-    (showSpinner = true) => {
+    // refreshLines = false after a change of evidence files: only the statement is read again, not every line of the run (UNI-86).
+    (showSpinner = true, refreshLines = true) => {
       if (!statementId) return
       if (showSpinner) setLoading(true)
       setError(null)
       getOperatorStatement(statementId)
         .then((res) => {
           setData(res)
-          if (res?.statement?.settlementRunId) {
+          if (refreshLines && res?.statement?.settlementRunId) {
             getSettlementRun(res.statement.settlementRunId)
               .then((run) => {
                 if (run?.lines && run.lines.length > 0) {
@@ -333,7 +334,7 @@ export function StatementDetailScreen() {
         statementId={statementId}
         evidenceFiles={evidenceFiles}
         isDraft={isDraft}
-        onFilesChanged={() => loadData(false)}
+        onFilesChanged={() => loadData(false, false)}
       />
 
       {/* Confirmation Modal */}
@@ -360,7 +361,7 @@ export function StatementDetailScreen() {
           setDisputeModalVisible(false)
           loadData(true)
         }}
-        onFilesChanged={() => loadData(false)}
+        onFilesChanged={() => loadData(false, false)}
       />
 
       {/* Version Comparison Modal (M6) */}

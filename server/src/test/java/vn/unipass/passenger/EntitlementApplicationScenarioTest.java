@@ -1,6 +1,7 @@
 package vn.unipass.passenger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
@@ -255,6 +256,57 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
+    }
+
+    private EntitlementApplicationResponse submitProofFor(Pax pax) {
+        return applicationService.submitApplication(
+                pax.userId(), "FREE_MERIT", "Nguyen Van K", LocalDate.of(1975, 8, 8), "0978901234", "Ban Người có công", null, null,
+                pngFile(), null);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions getAs(String path, Cookie session) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1" + path).cookie(session));
+    }
+
+    @Test
+    @DisplayName("UNI-86 T1 a reviewer asks for the signed URL of an application's evidence image: 200 with url and expiresAt (Q12)")
+    void uni86_t1_reviewerGetsSignedUrl() throws Exception {
+        EntitlementApplicationResponse created = submitProofFor(newPassenger("COUNTER_VERIFIED"));
+        Long evidenceId = created.getEvidenceFiles().get(0).getEvidenceId();
+        Cookie reviewer = staffSession("fmc.support-agent");
+
+        getAs("/entitlements/" + created.getPassengerEntitlementId() + "/evidence/" + evidenceId + "/download-url", reviewer)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").isNotEmpty())
+                .andExpect(jsonPath("$.data.expiresAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("UNI-86 T2 another passenger cannot get the signed URL of someone else's evidence: 403 UNAUTHORIZED; the owner can (Q12)")
+    void uni86_t2_onlyTheOwnerGetsTheSignedUrl() throws Exception {
+        Pax owner = newPassenger("COUNTER_VERIFIED");
+        Pax other = newPassenger("COUNTER_VERIFIED");
+        EntitlementApplicationResponse created = submitProofFor(owner);
+        Long evidenceId = created.getEvidenceFiles().get(0).getEvidenceId();
+        String path = "/passengers/me/entitlements/" + created.getPassengerEntitlementId() + "/evidence/" + evidenceId + "/download-url";
+
+        getAs(path, loginAs(other.email()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()));
+        getAs(path, loginAs(owner.email()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("UNI-86 T5 the signed URL of an evidence id that does not exist: 404 EVIDENCE_NOT_FOUND (Q12)")
+    void uni86_t5_unknownEvidenceIsNotFound() throws Exception {
+        EntitlementApplicationResponse created = submitProofFor(newPassenger("COUNTER_VERIFIED"));
+        Cookie reviewer = staffSession("fmc.support-agent");
+
+        getAs("/entitlements/" + created.getPassengerEntitlementId() + "/evidence/999999/download-url", reviewer)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(ErrorCode.EVIDENCE_NOT_FOUND.getMessage()));
     }
 
     @Test

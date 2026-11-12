@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
+import { fetchEvidenceUrl, hasSignedUrlRoute } from "../../../lib/storage/evidenceUrl"
 import { Modal, Button, Spin, Tag, Table } from "antd"
 import {
   DownloadOutlined,
@@ -66,8 +67,29 @@ function getFileIcon(fileName: string) {
   return <FileOutlined className="text-gray-500 text-lg" />
 }
 
+/**
+ * Opens the file for preview: first on the file store through a signed URL (one hop, the browser can cache it), and if that
+ * cannot be had, through the API route as before (UNI-86 Q4, Q8, PLAN D8).
+ */
+async function fetchPreview(file: PreviewableFile, inlineUrl: string): Promise<Response> {
+  if (hasSignedUrlRoute(file.fileUrl)) {
+    try {
+      const signedUrl = await fetchEvidenceUrl(file.fileUrl)
+      const res = await fetch(signedUrl, { credentials: "omit" })
+      if (res.ok) return res
+    } catch {
+      // fall back to the API route below
+    }
+  }
+  const res = await fetch(inlineUrl, { credentials: "same-origin" })
+  if (!res.ok) throw new Error(`HTTP error ${res.status}`)
+  return res
+}
+
 export function FilePreviewModal({ open, file, onClose }: FilePreviewModalProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [directImageUrl, setDirectImageUrl] = useState<string | null>(null)
+  const [forceBlob, setForceBlob] = useState(false)
   const [textContent, setTextContent] = useState<string | null>(null)
   const [csvData, setCsvData] = useState<{ columns: { title: string; dataIndex: string; key: string }[]; rows: Record<string, string>[] } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -81,6 +103,8 @@ export function FilePreviewModal({ open, file, onClose }: FilePreviewModalProps)
         if (prev) URL.revokeObjectURL(prev)
         return null
       })
+      setDirectImageUrl(null)
+      setForceBlob(false)
       setTextContent(null)
       setCsvData(null)
       setLoading(false)
@@ -97,10 +121,29 @@ export function FilePreviewModal({ open, file, onClose }: FilePreviewModalProps)
     setLoading(true)
     setLoadError(null)
     const inlineUrl = `${file.fileUrl}${file.fileUrl.includes("?") ? "&" : "?"}inline=true`
+    let cancelled = false
 
-    fetch(inlineUrl, { credentials: "same-origin" })
+    // An image is shown straight from its signed URL, so it appears while it downloads; if that fails the effect reruns
+    // with forceBlob and loads it through the API route (UNI-86 Q8).
+    if (fileType === "image" && !forceBlob && hasSignedUrlRoute(file.fileUrl)) {
+      fetchEvidenceUrl(file.fileUrl)
+        .then((signedUrl) => {
+          if (cancelled) return
+          setDirectImageUrl(signedUrl)
+          setLoading(false)
+        })
+        .catch(() => {
+          if (!cancelled) setForceBlob(true)
+        })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setDirectImageUrl(null)
+    fetchPreview(file, inlineUrl)
       .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP error ${res.status}`)
+        if (cancelled) return
 
         if (fileType === "text" || fileType === "csv") {
           const text = await res.text()
@@ -139,19 +182,20 @@ export function FilePreviewModal({ open, file, onClose }: FilePreviewModalProps)
         }
       })
       .catch(() => {
-        setLoadError("Không thể tải nội dung tệp để xem trước.")
+        if (!cancelled) setLoadError("Không thể tải nội dung tệp để xem trước.")
       })
       .finally(() => {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       })
 
     return () => {
+      cancelled = true
       setBlobUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev)
         return null
       })
     }
-  }, [open, file, fileType])
+  }, [open, file, fileType, forceBlob])
 
   if (!file) return null
 
@@ -220,12 +264,16 @@ export function FilePreviewModal({ open, file, onClose }: FilePreviewModalProps)
         )}
 
         {/* IMAGE PREVIEW */}
-        {!loading && !loadError && fileType === "image" && blobUrl && (
+        {!loading && !loadError && fileType === "image" && (directImageUrl ?? blobUrl) && (
           <div className="flex items-center justify-center p-4 bg-gray-50 rounded-xl border border-border min-h-[300px] max-h-[70vh] overflow-auto">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={blobUrl}
+              src={directImageUrl ?? blobUrl ?? undefined}
               alt={file.fileName}
+              onError={() => {
+                if (directImageUrl) setForceBlob(true)
+                else setLoadError("Không thể tải nội dung tệp để xem trước.")
+              }}
               className="max-w-full max-h-[65vh] object-contain rounded shadow-xs"
             />
           </div>

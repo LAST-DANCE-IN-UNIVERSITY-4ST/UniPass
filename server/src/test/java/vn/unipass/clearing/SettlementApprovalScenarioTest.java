@@ -579,6 +579,21 @@ class SettlementApprovalScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
+    @DisplayName("UNI-86 T4 the signed URL of a decision file still waiting for its decision: only its uploader gets it, another approver 404 EVIDENCE_NOT_FOUND (Q12, B16)")
+    void uni86_t4_waitingFileSignedUrlOnlyForItsUploader() throws Exception {
+        UUID runId = submittedRun();
+        long waiting = uploadDecisionProof(runId, fmcApproverCookie);
+        String path = RUNS + "/" + runId + "/decision-evidence/" + waiting + "/download-url";
+
+        mvc.perform(get(path, sgtvtApproverCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(ErrorCode.EVIDENCE_NOT_FOUND.getMessage()));
+        mvc.perform(get(path, fmcApproverCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").isNotEmpty());
+    }
+
+    @Test
     @DisplayName("UNI-73 T20 the maker cannot upload a decision file: 422 MAKER_CANNOT_APPROVE (B14)")
     void uni73_t20_makerCannotUpload() throws Exception {
         UUID runId = submittedRun();

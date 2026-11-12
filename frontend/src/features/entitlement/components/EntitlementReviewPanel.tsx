@@ -137,6 +137,7 @@ export function EntitlementReviewPanel() {
     setPreviewImages(
       files.map((f, i) => ({
         url: evidenceDownloadUrl(row, f.evidenceId),
+        signed: true,
         label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1} (${f.documentType})`,
       })),
     )

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.request.clearing.ApproveSettlementRunRequest;
@@ -62,6 +63,9 @@ public interface SettlementRunService {
 
     /** Streams a file of a decision (or the caller's own waiting file). Source: UP-CLR-29; UNI-73 B16. */
     DownloadedEvidence downloadDecisionEvidence(UUID settlementRunId, Long evidenceId);
+
+    /** Signed URL to open a decision file directly on the file store; same visibility rule as the download. UNI-86 Q12. */
+    EvidenceUrlResponse decisionEvidenceUrl(UUID settlementRunId, Long evidenceId);
 
     /** Compares two versions of a run, by organization, route and revenue class. Source: QT §13.1 mục 5; UNI-73 B18. */
     SettlementRunComparisonResponse compareVersions(UUID settlementRunId, Short fromVersion, Short toVersion);

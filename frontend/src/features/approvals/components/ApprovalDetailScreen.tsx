@@ -117,6 +117,16 @@ export function ApprovalDetailScreen() {
     loadData()
   }, [loadData])
 
+  // After a decision file is added or removed only the approvals are read again, not the whole run with every line (UNI-86).
+  const refreshApprovals = useCallback(() => {
+    if (!runId) return
+    getSettlementApprovals(runId)
+      .then((approvals) => setRun((prev) => (prev ? { ...prev, approvals } : prev)))
+      .catch(() => {
+        // The list on screen already shows the change; the next full load will correct it.
+      })
+  }, [runId])
+
   // Can the current user approve or reject this run?
   const approvalDecisionInfo = useMemo(() => {
     if (!run) return { canDecide: false, isMaker: false, stepName: "", reason: "" }
@@ -464,7 +474,7 @@ export function ApprovalDetailScreen() {
         runId={run.settlementRunId}
         files={run.approvals?.flatMap((a) => a.evidenceFiles ?? []) ?? []}
         canUpload={approvalDecisionInfo.canDecide}
-        onFilesChanged={loadData}
+        onFilesChanged={refreshApprovals}
       />
 
       {/* Audit Tabs */}

@@ -144,9 +144,11 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             }
         }
 
-        String frontKey = photoStorageService.store(photoFront);
+        // Both sides go to the store at the same time, not one after the other (UNI-86 Q5).
+        List<String> photoKeys = photoStorageService.storeAll(List.of(photoFront, photoBack));
+        String frontKey = photoKeys.get(0);
         String frontSha = sha256Of(photoFront);
-        String backKey = photoStorageService.store(photoBack);
+        String backKey = photoKeys.get(1);
         String backSha = sha256Of(photoBack);
 
         PassengerIdentity identity;

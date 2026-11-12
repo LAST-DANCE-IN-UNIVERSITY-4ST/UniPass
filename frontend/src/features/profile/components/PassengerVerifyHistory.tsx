@@ -110,6 +110,7 @@ export function PassengerVerifyHistory({ refreshKey = 0 }: Props) {
     if (!entitlementDetail) return []
     return (entitlementDetail.evidenceFiles ?? []).map((f, i) => ({
       url: myEntitlementEvidenceDownloadUrl(entitlementDetail.passengerEntitlementId, f.evidenceId),
+      signed: true,
       label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1} (${f.documentType})`,
     }))
   }, [entitlementDetail, t])

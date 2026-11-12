@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useRef, useEffect } from "react"
-import { Modal, Input, Button, Alert, App, Spin, message as staticMessage } from "antd"
+import { Modal, Input, Button, Alert, App, message as staticMessage } from "antd"
 import {
   CloseCircleOutlined,
   ExclamationCircleOutlined,
@@ -17,6 +17,9 @@ import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import { apiBasePath } from "../../../lib/api/apiClient"
 import { FilePreviewModal, type PreviewableFile } from "../../clearing/components/FilePreviewModal"
 import { FileItemRow } from "../../clearing/components/FileItemRow"
+import { useEvidenceUploads } from "../../clearing/lib/useEvidenceUploads"
+import { EVIDENCE_MAX_BYTES, EVIDENCE_MAX_FILES, EVIDENCE_MAX_MB } from "../../clearing/lib/evidenceLimits"
+import { EvidenceUploadProgress } from "../../clearing/components/EvidenceUploadProgress"
 import type { SettlementRunDetail, StatementEvidence } from "../../../types/clearing"
 
 interface RejectRunModalProps {
@@ -44,10 +47,39 @@ export function RejectRunModal({
   const message = appMessage || staticMessage
   const [comment, setComment] = useState("")
   const [loading, setLoading] = useState(false)
-  const [uploading, setUploading] = useState(false)
   const [files, setFiles] = useState<StatementEvidence[]>(initialFiles)
   const [previewFile, setPreviewFile] = useState<PreviewableFile | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Several files go up at the same time, each with its own progress bar. The server keeps the total limit of waiting files
+  // (srs-08 UP-CLR-29, 5), so only the batch in flight is capped here (UNI-86).
+  const {
+    items: uploads,
+    start: startUploads,
+    dismiss: dismissUpload,
+    busy: uploading,
+  } = useEvidenceUploads({
+    upload: (file, onProgress) => uploadDecisionEvidence(run.settlementRunId, file, onProgress),
+    countAttached: () => 0,
+    maxFiles: EVIDENCE_MAX_FILES,
+    maxBytes: EVIDENCE_MAX_BYTES,
+    onRejected: (reason, rejected) =>
+      message.error(
+        reason === "count"
+          ? `Mỗi lần chỉ tải lên tối đa ${EVIDENCE_MAX_FILES} tệp. Đã bỏ qua ${rejected.length} tệp.`
+          : `${rejected.length} tệp vượt quá ${EVIDENCE_MAX_MB} MB nên không được tải lên: ${rejected.map((f) => f.name).join(", ")}`
+      ),
+    onUploaded: (evidence, file) => {
+      setFiles((prev) => [...prev, evidence])
+      message.success(`Đã tải lên tệp: ${file.name}`)
+    },
+    onFailed: (err) => {
+      const text = extractErrorMessage(err, "Tải tệp thất bại")
+      message.error(text)
+      return text
+    },
+    onBatchFinished: () => onFilesChanged?.(),
+  })
 
   useEffect(() => {
     if (visible) {
@@ -59,27 +91,10 @@ export function RejectRunModal({
   const hasFiles = files.length > 0
   const isValid = comment.trim().length > 0 && hasFiles
 
-  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    if (file.size > 5 * 1024 * 1024) {
-      message.error("Dung lượng tệp vượt quá 5 MB")
-      return
-    }
-
-    try {
-      setUploading(true)
-      const uploaded = await uploadDecisionEvidence(run.settlementRunId, file)
-      setFiles((prev) => [...prev, uploaded])
-      onFilesChanged?.()
-      message.success(`Đã tải lên tệp: ${file.name}`)
-    } catch (err) {
-      message.error(extractErrorMessage(err, "Tải tệp thất bại"))
-    } finally {
-      setUploading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
-    }
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? [])
+    e.target.value = ""
+    if (selected.length > 0) startUploads(selected)
   }
 
   const handleDeleteFile = async (evidenceId: number) => {
@@ -194,15 +209,15 @@ export function RejectRunModal({
               <input
                 type="file"
                 ref={fileInputRef}
-                onChange={handleUploadFile}
+                onChange={handleFilesSelected}
                 accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.png,.jpg,.jpeg"
+                multiple
                 className="hidden"
               />
               <Button
                 size="small"
                 htmlType="button"
                 icon={<UploadOutlined />}
-                loading={uploading}
                 onClick={() => fileInputRef.current?.click()}
                 className="!border-border text-xs font-semibold"
               >
@@ -225,12 +240,7 @@ export function RejectRunModal({
             </div>
           )}
 
-          {uploading && (
-            <div className="flex items-center gap-2 text-xs text-primary py-1">
-              <Spin size="small" />
-              <span>Đang tải tệp lên hệ thống...</span>
-            </div>
-          )}
+          <EvidenceUploadProgress items={uploads} onDismiss={dismissUpload} />
 
           {files.length > 0 && (
             <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">

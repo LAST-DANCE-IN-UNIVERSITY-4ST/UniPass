@@ -3,6 +3,7 @@ package vn.unipass.service;
 import java.util.List;
 import java.util.UUID;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 
 /**
@@ -15,6 +16,9 @@ public interface EntitlementReviewService {
     EntitlementApplicationResponse getApplication(UUID passengerEntitlementId);
 
     DownloadedEvidence downloadEvidence(UUID passengerEntitlementId, Long evidenceId);
+
+    /** Signed URL to open an evidence image directly on the file store; staff only. UNI-86 Q12. */
+    EvidenceUrlResponse evidenceUrl(UUID passengerEntitlementId, Long evidenceId);
 
     EntitlementApplicationResponse approve(UUID passengerEntitlementId, UUID reviewerUserAccountId);
 

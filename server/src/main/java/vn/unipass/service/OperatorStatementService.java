@@ -5,6 +5,7 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.StatementDetailResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 
@@ -19,6 +20,9 @@ public interface OperatorStatementService {
     StatementEvidenceResponse uploadEvidence(UUID operatorStatementId, MultipartFile file);
 
     DownloadedEvidence downloadEvidence(UUID operatorStatementId, Long evidenceId);
+
+    /** Signed URL to open a statement evidence file directly on the file store; same access rule as the download. UNI-86 Q12. */
+    EvidenceUrlResponse evidenceUrl(UUID operatorStatementId, Long evidenceId);
 
     void deleteEvidence(UUID operatorStatementId, Long evidenceId);
 
