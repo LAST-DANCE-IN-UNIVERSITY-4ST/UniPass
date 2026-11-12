@@ -1,8 +1,6 @@
 import type { TapResponseDto } from "../../../types/tap"
 import type { GateDirection } from "../../../types/network"
 import type { GateTapContextLabels } from "../components/GateTapPanel"
-import { formatDistanceMetres } from "./formatDistance"
-import { estimateTravelMinutes } from "./estimateTravelMinutes"
 import { formatVnd } from "./formatVnd"
 
 type Translate = (key: string, opts?: { fallback?: string; [k: string]: unknown }) => string
@@ -77,63 +75,5 @@ export function buildGateTapBannerItems(
     })
   }
 
-  return items
-}
-
-/** Passenger QR banner chips from an OPEN ride history row. */
-export function buildPassengerTapInItems(
-  t: Translate,
-  ride: {
-    routeCode: string | null
-    routeName: string | null
-    mode: string
-    originStopName: string | null
-    distanceM: number | null
-    fareAmountVnd: number | null
-  },
-): { label: string; value: string }[] {
-  const items: { label: string; value: string }[] = []
-  const route =
-    ride.routeName?.trim() ||
-    ride.routeCode?.trim() ||
-    t("card.tapInRouteUnknown", { fallback: "Không rõ tuyến" })
-  items.push({ label: t("card.tapInRoute", { fallback: "Tuyến" }), value: route })
-  items.push({
-    label: t("card.tapInMode", { fallback: "Phương tiện" }),
-    value:
-      ride.mode === "METRO"
-        ? t("gate.diagramModeMetro", { fallback: "Metro" })
-        : ride.mode === "BRT"
-          ? t("card.tapInModeBrt", { fallback: "BRT" })
-          : t("gate.diagramModeBus", { fallback: "Buýt" }),
-  })
-  if (ride.originStopName?.trim()) {
-    items.push({
-      label: t("card.tapInStop", { fallback: "Trạm lên" }),
-      value: ride.originStopName.trim(),
-    })
-  }
-  if (ride.fareAmountVnd != null) {
-    items.push({
-      label: t("card.tapInHold", { fallback: "Số tiền giữ" }),
-      value: formatVnd(ride.fareAmountVnd),
-    })
-  }
-  if (ride.distanceM != null && ride.distanceM > 0) {
-    items.push({
-      label: t("card.tapInDistance", { fallback: "Cự ly (đến cuối tuyến)" }),
-      value: formatDistanceMetres(ride.distanceM),
-    })
-    const minutes = estimateTravelMinutes(ride.distanceM, ride.mode)
-    if (minutes > 0) {
-      items.push({
-        label: t("card.tapInEta", { fallback: "Ước lượng thời gian" }),
-        value: t("card.tapInEtaValue", {
-          fallback: "khoảng {{minutes}} phút",
-          minutes,
-        }),
-      })
-    }
-  }
   return items
 }
