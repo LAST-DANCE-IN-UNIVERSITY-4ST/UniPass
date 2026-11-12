@@ -1,6 +1,6 @@
 package vn.unipass.enums;
 
-/** The twenty events that send a notification in this delivery. Source: UNI-81 SPECS B14, Q5, Q17; docs/database/09-dispute-notification-report.md §4.4. */
+/** The twenty-one events that send a notification in this delivery. Source: UNI-81 SPECS B14, Q5, Q17; docs/database/09-dispute-notification-report.md §4.4. */
 public enum NotificationTemplateCode {
     IDENTITY_REVIEWED,
     ENTITLEMENT_REVIEWED,
@@ -21,5 +21,6 @@ public enum NotificationTemplateCode {
     SETTLEMENT_STEP_APPROVED,
     TICKET_PURCHASED,
     TICKET_CANCELLED,
-    WALLET_TOPUP_FAILED
+    WALLET_TOPUP_FAILED,
+    TAP_DENIED_INSUFFICIENT_BALANCE
 }

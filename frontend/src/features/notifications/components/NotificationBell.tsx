@@ -2,12 +2,14 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Badge, Button, Empty, Popover, Skeleton, Tooltip } from "antd"
 import { BellOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { useAuthStore } from "../../../stores/authStore"
 import { useNotificationStore } from "../../../stores/notificationStore"
 import { useNotificationStream } from "../hooks/useNotificationStream"
+import { notificationHref } from "../lib/notificationLink"
 import type { NotificationDto } from "../../../types/notification"
 import { NotificationDetailModal } from "./NotificationDetailModal"
 import { NotificationItem } from "./NotificationItem"
@@ -25,14 +27,20 @@ export function NotificationBell() {
   const failed = useNotificationStore((s) => s.failed)
   const markRead = useNotificationStore((s) => s.markRead)
   const markAllRead = useNotificationStore((s) => s.markAllRead)
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<NotificationDto | null>(null)
 
-  // Opens the detail and marks an unread notification read (UNI-81 Q21).
+  // Goes to the page where the person acts when the notification has one, else opens the detail; marks it read (UNI-81 Q21).
   const openDetail = (item: NotificationDto) => {
-    setSelected(item)
     setOpen(false)
     if (item.status === "SENT") void markRead(item.notificationId)
+    const href = notificationHref(item)
+    if (href) {
+      router.push(href)
+      return
+    }
+    setSelected(item)
   }
 
   useNotificationStream(status === "authenticated")

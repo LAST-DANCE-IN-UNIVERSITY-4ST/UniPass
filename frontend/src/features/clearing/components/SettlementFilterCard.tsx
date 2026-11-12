@@ -13,10 +13,10 @@ import dayjs, { type Dayjs } from "dayjs"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 export interface SettlementFilterState {
+  year?: string
   month?: string
   status?: string
   subsidyType?: string
-  operator?: string
   keyword?: string
 }
 
@@ -34,10 +34,21 @@ export function SettlementFilterCard({
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState(false)
 
+  const handleYearChange = (d: Dayjs | null) => {
+    onChange({
+      ...filters,
+      year: d ? d.format("YYYY") : undefined,
+      // khi chọn năm mới, xóa lọc tháng để tránh xung đột
+      month: undefined,
+    })
+  }
+
   const handleMonthChange = (d: Dayjs | null) => {
     onChange({
       ...filters,
       month: d ? d.format("YYYY-MM") : undefined,
+      // khi chọn tháng, đồng bộ năm theo
+      year: d ? d.format("YYYY") : filters.year,
     })
   }
 
@@ -52,13 +63,6 @@ export function SettlementFilterCard({
     onChange({
       ...filters,
       subsidyType: val === "ALL" ? undefined : val,
-    })
-  }
-
-  const handleOperatorChange = (val: string) => {
-    onChange({
-      ...filters,
-      operator: val === "ALL" ? undefined : val,
     })
   }
 
@@ -91,11 +95,26 @@ export function SettlementFilterCard({
 
       {!collapsed && (
         <div className="mt-4 pt-3 border-t border-border/60">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {/* Tháng / Năm */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            {/* Năm */}
             <div>
               <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                {t("history.month", { fallback: "Tháng / Năm" })}
+                {t("history.year", { fallback: "Năm" })}
+              </label>
+              <DatePicker
+                picker="year"
+                format="YYYY"
+                placeholder={t("history.year", { fallback: "Chọn năm" })}
+                value={filters.year ? dayjs(filters.year, "YYYY") : null}
+                onChange={handleYearChange}
+                className="w-full"
+              />
+            </div>
+
+            {/* Tháng */}
+            <div>
+              <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                {t("history.month", { fallback: "Tháng" })}
               </label>
               <DatePicker
                 picker="month"
@@ -141,23 +160,6 @@ export function SettlementFilterCard({
                   { value: "ALL", label: "Tất cả" },
                   { value: "SUBSIDIZED", label: "Có trợ giá" },
                   { value: "NON_SUBSIDIZED", label: "Không trợ giá" },
-                ]}
-              />
-            </div>
-
-            {/* Đơn vị vận hành */}
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                Đơn vị vận hành
-              </label>
-              <Select
-                value={filters.operator ?? "ALL"}
-                onChange={handleOperatorChange}
-                className="w-full"
-                options={[
-                  { value: "ALL", label: "Tất cả" },
-                  { value: "TRANSERCO", label: "Transerco (Buýt)" },
-                  { value: "METRO", label: "Hanoi Metro (Đường sắt)" },
                 ]}
               />
             </div>

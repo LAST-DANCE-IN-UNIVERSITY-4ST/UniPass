@@ -2,6 +2,8 @@ package vn.unipass.mapper;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
+import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
@@ -14,6 +16,7 @@ import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.response.clearing.StatementProgressResponse;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
+import vn.unipass.entity.Route;
 import vn.unipass.entity.SettlementApproval;
 import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
@@ -174,8 +177,13 @@ public interface SettlementRunMapper {
     @Mapping(target = "toTotalVnd", source = "delta.toTotalVnd")
     @Mapping(target = "deltaVnd", source = "delta.deltaVnd")
     @Mapping(target = "lines", source = "delta.lines")
-    SettlementRunComparisonResponse.OrganizationChange toOrganizationChange(OrganizationDelta delta, String organizationCode);
+    SettlementRunComparisonResponse.OrganizationChange toOrganizationChange(OrganizationDelta delta, String organizationCode,
+            @Context Map<Integer, Route> routes);
 
     // One route and revenue class of the comparison (UNI-73 B18).
-    SettlementRunComparisonResponse.LineChange toLineChange(LineDelta delta);
+    @Mapping(target = "routeCode",
+            expression = "java(delta.routeId() == null || !routes.containsKey(delta.routeId()) ? null : routes.get(delta.routeId()).getRouteCode())")
+    @Mapping(target = "routeName",
+            expression = "java(delta.routeId() == null || !routes.containsKey(delta.routeId()) ? null : routes.get(delta.routeId()).getRouteName())")
+    SettlementRunComparisonResponse.LineChange toLineChange(LineDelta delta, @Context Map<Integer, Route> routes);
 }
