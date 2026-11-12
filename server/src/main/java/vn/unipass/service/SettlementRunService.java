@@ -40,6 +40,12 @@ public interface SettlementRunService {
     /** Recalculates a run: increments RunVersion, supersedes earlier statements, writes new DRAFT statements and lines. Source: UP-CLR-14, 20. */
     SettlementRunDetailResponse recalculateRun(UUID settlementRunId);
 
+    /**
+     * Voids a run from any status: the run becomes VOID, its allocations go back to CALCULATED, and nothing is deleted. Source:
+     * .vibe/UNI-88/SPECS.md B1 to B8, Q1, Q4, Q6, Q8, Q12.
+     */
+    SettlementRunDetailResponse voidRun(UUID settlementRunId);
+
     /** Lists statements of a run, optionally for a specific version, scoped by organization if caller has OWN_ORGANIZATION. Source: UP-CLR-20, UP-IAM-11. */
     List<OperatorStatementResponse> listStatements(UUID settlementRunId, Short version);
 

@@ -111,6 +111,8 @@ const KEYS = [
   // Clearing auto-confirm (UNI-73, srs-08 UP-CLR-30). Also bound eagerly at startup (ClearingProperties).
   ["STATEMENT_AUTO_CONFIRM_DAYS", "5", "Days an unanswered DRAFT statement waits before it auto-confirms (locked figure, UP-CLR-30)"],
   ["STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL", "1h", "How often the @Scheduled job scans for overdue statements"],
+  // Void a settlement run (UNI-88 Q6). Bound eagerly at startup (ClearingProperties). Demo only, off by default.
+  ["SETTLEMENT_RUN_VOID_ENABLED", "true", "true lets a holder of SETTLEMENT:VOID void a settlement run from any status (demo only)"],
   // Passenger phone PII (UNI-102 Q5 a): HMAC pepper and AES-256 key. Bound at startup via PhoneHasher / PhoneEncryptor.
   ["PASSENGER_PHONE_PEPPER", 32, "Secret that keys the HMAC of passenger phone numbers"],
   ["PASSENGER_PHONE_AES_KEY", "aes-256-base64", "AES-256 key (Base64 of 32 raw bytes) for passenger phone encryption"],

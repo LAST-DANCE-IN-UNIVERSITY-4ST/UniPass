@@ -57,7 +57,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
         "unipass.seed.ticket-demo.enabled=false",
         "unipass.seed.network-demo.enabled=false",
         "unipass.seed.clearing-demo.enabled=false",
-        "unipass.seed.entitlement-catalog.enabled=false"
+        "unipass.seed.entitlement-catalog.enabled=false",
+        "unipass.clearing.void-enabled=true"
 })
 public abstract class AuthScenarioSupport {
 

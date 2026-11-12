@@ -20,7 +20,8 @@ import {
 } from "../../../services/clearingService"
 import { formatMoneyVnd, formatPeriodMonth, formatDateTime } from "../../clearing/lib/clearingFormat"
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
-import type { OperatorStatementSummary, SettlementTaskItem } from "../../../types/clearing"
+import type { OperatorStatementSummary, SettlementRunStatus, SettlementTaskItem } from "../../../types/clearing"
+import { RunStatusTag } from "../../clearing/components/RunStatusTag"
 import { StatementStatusTag } from "./StatementStatusTag"
 import { StatementFilterCard, type StatementFilterState } from "./StatementFilterCard"
 import { SettlementTaskCardList } from "../../clearing/components/SettlementTaskCardList"
@@ -30,6 +31,8 @@ import { useTranslation } from "../../../lib/i18n/i18nContext"
 interface StatementRowItem extends OperatorStatementSummary {
   periodMonth?: string
   runNo?: string
+  // Status of the run the statement belongs to; VOID shows the "run cancelled" label (UNI-88 Q11).
+  runStatus?: SettlementRunStatus
 }
 
 export function StatementListScreen() {
@@ -65,6 +68,7 @@ export function StatementListScreen() {
                   ...st,
                   periodMonth: formatPeriodMonth(run.periodStart),
                   runNo: run.runNo,
+                  runStatus: run.status,
                   settlementRunId: run.settlementRunId,
                 })
               }
@@ -214,9 +218,12 @@ export function StatementListScreen() {
     {
       title: "Trạng thái",
       key: "status",
-      render: (_, record) => (
-        <StatementStatusTag status={record.status} autoConfirmed={record.autoConfirmed} />
-      ),
+      render: (_, record) =>
+        record.runStatus === "VOID" ? (
+          <RunStatusTag status="VOID" />
+        ) : (
+          <StatementStatusTag status={record.status} autoConfirmed={record.autoConfirmed} />
+        ),
     },
     {
       title: "Hạn phản hồi",
@@ -236,7 +243,7 @@ export function StatementListScreen() {
       align: "center",
       width: 70,
       render: (_, record) => (
-        <Tooltip title={record.status === "DRAFT" ? "Đối soát & Duyệt" : "Xem chi tiết sao kê"}>
+        <Tooltip title={record.status === "DRAFT" && record.runStatus !== "VOID" ? "Đối soát & Duyệt" : "Xem chi tiết sao kê"}>
           <Link href={`/statements/${record.operatorStatementId}`}>
             <Button
               type="text"

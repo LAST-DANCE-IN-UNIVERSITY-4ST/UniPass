@@ -11,6 +11,7 @@ export type SettlementRunStatus =
   | "LEVEL_1_APPROVED"
   | "APPROVED"
   | "REJECTED"
+  | "VOID"
 
 export type StatementStatus =
   | "DRAFT"
@@ -217,6 +218,8 @@ export interface SettlementComparison {
 }
 
 export interface SettlementRunDetail extends SettlementRunSummary {
+  // True when the server says the caller may void this run now (switch on, permission held, run not VOID). UNI-88 Q9.
+  voidable?: boolean
   inputDataHash?: string
   calculatedBy?: string
   calculatedByName?: string

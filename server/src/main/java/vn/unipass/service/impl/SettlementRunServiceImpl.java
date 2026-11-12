@@ -111,6 +111,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     private static final String NOT_CALCULATED_HASH = "0".repeat(64);
     private static final short FIRST_VERSION = 1;
     private static final int MAX_PAGE_SIZE = 100;
+    // Permission that lets a user void a run (UNI-88 Q7).
+    private static final String VOID_PERMISSION = "SETTLEMENT:VOID";
 
     SettlementRunRepository settlementRunRepository;
     OperatorStatementRepository operatorStatementRepository;
@@ -192,6 +194,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         UUID caller = currentUserService.currentUserId();
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         log.info("[SettlementRunService.runAllocationJob] User {} runs allocation job for {} asOf={}",
                 caller, run.getRunNo(), run.getPeriodEnd());
         try {
@@ -215,6 +218,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.calculateRun] User {} calculates run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (!run.getCreatedBy().equals(caller)) {
             log.warn("[SettlementRunService.calculateRun] User {} is not the maker of {}", caller, run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
@@ -310,6 +314,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.recalculateRun] User {} recalculates run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (!run.getCreatedBy().equals(caller)) {
             log.warn("[SettlementRunService.recalculateRun] User {} is not the maker of {}", caller, run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
@@ -358,6 +363,39 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 run.getRunNo(), newVersion, calculation.lines().size(), calculation.statements().size());
         systemLogService.log(SERVICE, "recalculateRun", "INFO",
                 "Settlement run recalculated: " + run.getRunNo() + " (version " + newVersion + ")");
+        return detailOf(run);
+    }
+
+    // Voids a run from any status and gives its allocations back, in one transaction. Nothing is deleted (UNI-88 B1 to B8, Q1, Q4, Q6, Q8, Q12).
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse voidRun(UUID settlementRunId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.voidRun] User {} voids run {}", caller, settlementRunId);
+        if (!Boolean.TRUE.equals(clearingProperties.voidEnabled())) {
+            log.warn("[SettlementRunService.voidRun] Voiding a run is switched off");
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_VOID_DISABLED);
+        }
+        SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        if (run.getStatus() == SettlementRunStatus.VOID) {
+            log.warn("[SettlementRunService.voidRun] Run {} is already void", run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_VOIDED);
+        }
+        if (settlementRunRepository.existsByAdjustsRunIdAndStatusNot(settlementRunId, SettlementRunStatus.VOID)) {
+            log.warn("[SettlementRunService.voidRun] Run {} still has an adjustment run pointing at it", run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_HAS_ADJUSTMENT);
+        }
+
+        SettlementRunStatus previousStatus = run.getStatus();
+        int released = passAllocation.releaseFromRun(settlementRunId);
+        run.setStatus(SettlementRunStatus.VOID);
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+
+        log.info("[SettlementRunService.voidRun] Run {} voided (was {}), {} allocation(s) released", run.getRunNo(), previousStatus, released);
+        systemLogService.log(SERVICE, "voidRun", "INFO", "Settlement run voided: " + run.getRunNo() + " (was " + previousStatus
+                + "), released " + released + " allocation(s) by " + caller);
         return detailOf(run);
     }
 
@@ -466,7 +504,15 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                                 deadlineOf(run, statement)))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
+                .voidable(isVoidable(run))
                 .build();
+    }
+
+    // The run can be voided by the caller: the switch is on, the caller holds SETTLEMENT:VOID and the run is not void yet (UNI-88 Q9).
+    private boolean isVoidable(SettlementRun run) {
+        return Boolean.TRUE.equals(clearingProperties.voidEnabled())
+                && run.getStatus() != SettlementRunStatus.VOID
+                && currentUserService.hasPermission(VOID_PERMISSION);
     }
 
     private SettlementRunDetailResponse detailOf(SettlementRun run) {
@@ -484,6 +530,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                                 deadlineOf(run, statement)))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
+                .voidable(isVoidable(run))
                 .build();
     }
 
@@ -496,6 +543,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
 
+        SettlementRunGuards.requireNotVoid(run);
         if (!run.getCalculatedBy().equals(caller)) {
             log.warn("[SettlementRunService.submitRun] User {} is not maker of {}", caller, run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
@@ -539,6 +587,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.approveRun] User {} approves run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        SettlementRunGuards.requireNotVoid(run);
 
         // 1. Maker check first (kiểm người lập không tự duyệt trước kiểm vai trò - Q4, UP-CLR-07)
         if (run.getCalculatedBy().equals(caller)) {
@@ -662,6 +712,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.rejectRun] User {} rejects run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        SettlementRunGuards.requireNotVoid(run);
 
         // 1. Maker check first (kiểm người lập không tự duyệt trước kiểm vai trò - Q4, UP-CLR-07)
         if (run.getCalculatedBy().equals(caller)) {
@@ -806,6 +858,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.uploadDecisionEvidence] User {} uploads a file for run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (run.getCalculatedBy().equals(caller)) {
             log.warn("[SettlementRunService.uploadDecisionEvidence] Maker {} cannot attach decision files", caller);
             throw new AppException(ErrorCode.MAKER_CANNOT_APPROVE);
@@ -844,6 +897,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     public void deleteDecisionEvidence(UUID settlementRunId, Long evidenceId) {
         UUID caller = currentUserService.currentUserId();
         log.info("[SettlementRunService.deleteDecisionEvidence] User {} deletes file {} of run {}", caller, evidenceId, settlementRunId);
+        SettlementRunGuards.requireNotVoid(settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND)));
         StatementEvidence evidence = statementEvidenceRepository
                 .findBySettlementRunIdAndStatementEvidenceId(settlementRunId, evidenceId)
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
