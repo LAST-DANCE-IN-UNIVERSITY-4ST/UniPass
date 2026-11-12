@@ -426,14 +426,14 @@
           "qrRefresh": "Mã QR của thẻ ảo tự đổi mỗi 30 giây.",
           "tapInOut": "Một thẻ quẹt được ở cổng metro, cổng BRT và thiết bị trên xe buýt có trợ giá. Quẹt thẻ khi lên xe và quẹt lại khi xuống xe."
         },
-        "source": "QĐ 3680/QĐ-UBND, Điều 2.8; Thông báo của Trung tâm QL&ĐH GT ngày 28/08/2026; quy trình vé điện tử của Trung tâm QL&ĐH GT áp dụng từ 01/07/2026."
+        "source": "QĐ 3680/QĐ-UBND, Điều 2.8; Thông báo của Trung tâm QL&ĐH GT ngày 28/08/2026; Quy trình vé điện tử của Trung tâm QL&ĐH GT áp dụng từ 01/07/2026."
       },
       "revenue": {
         "title": "Chia doanh thu giữa các tuyến",
         "items": {
           "split": "Tiền vé đa phương thức được chia cho các tuyến hành khách đã đi, theo số lần lên xe và cự ly đi trên từng tuyến. Kết quả chia qua hai cấp duyệt: Trung tâm Quản lý và Điều hành giao thông, sau đó Sở Giao thông Vận tải."
         },
-        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.4; QĐ 3680/QĐ-UBND, Điều 15 và Điều 19.1; quy trình duyệt của UniPass."
+        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.4; QĐ 3680/QĐ-UBND, Điều 15 và Điều 19.1."
       },
       "singleRide": {
         "title": "Vé lượt – trả theo từng chuyến",
@@ -443,7 +443,7 @@
           "electronic": "Thanh toán điện tử tính đúng cự ly từ điểm lên đến điểm xuống, kể cả phần lẻ kilômét, không làm tròn.",
           "cash": "Thanh toán tiền mặt làm tròn lên hàng nghìn. Xe buýt trả tiền mặt tính cự ly từ điểm lên đến cuối tuyến và không quẹt khi xuống; metro trả tiền mặt tính theo cặp ga."
         },
-        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.2.1; Phụ lục II (xe buýt) và Phụ lục III (metro)."
+        "source": "QĐ 3316/QĐ-UBND, Phụ lục I mục 3.2.1, Phụ lục II (xe buýt) và Phụ lục III (metro)."
       },
       "busHold": {
         "title": "Xe buýt trả bằng ví",

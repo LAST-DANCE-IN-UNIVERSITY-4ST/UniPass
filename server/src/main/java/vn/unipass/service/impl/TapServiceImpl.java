@@ -102,6 +102,7 @@ public class TapServiceImpl implements TapService {
     NotificationPublisher notificationPublisher;
     PassengerRepository passengerRepository;
     RideSignalListener rideSignalListener;
+    TapDenialNotifier tapDenialNotifier;
 
     @Override
     @Transactional
@@ -232,7 +233,9 @@ public class TapServiceImpl implements TapService {
                         RideFareStatus.PENDING, null, decision.fareWeightMilli());
             } catch (AppException ex) {
                 if (ex.getErrorCode() == ErrorCode.INSUFFICIENT_BALANCE) {
-                    throw ex;
+                    // The tap-in rolls back, so the notice is saved in its own transaction (UNI-87).
+                    tapDenialNotifier.insufficientBalance(passengerId, route.getRouteName(), stopName(stop.getStopId()),
+                            NotificationFormats.dateTime(tappedAt), currentBalanceOrNull(medium.transitAccountId()));
                 }
                 throw ex;
             }

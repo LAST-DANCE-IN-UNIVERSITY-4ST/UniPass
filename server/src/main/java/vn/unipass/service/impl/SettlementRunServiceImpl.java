@@ -54,6 +54,7 @@ import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.entity.SettlementRun;
 import vn.unipass.entity.StatementEvidence;
+import vn.unipass.entity.Route;
 import vn.unipass.entity.Staff;
 import vn.unipass.entity.UserRole;
 import vn.unipass.enums.ApprovalDecision;
@@ -72,6 +73,7 @@ import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.SettlementApprovalRepository;
 import vn.unipass.repository.SettlementLineRepository;
 import vn.unipass.repository.SettlementRunRepository;
+import vn.unipass.repository.RouteRepository;
 import vn.unipass.repository.StaffRepository;
 import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.repository.UserRoleRepository;
@@ -114,6 +116,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     OperatorStatementRepository operatorStatementRepository;
     SettlementLineRepository settlementLineRepository;
     OrganizationRepository organizationRepository;
+    RouteRepository routeRepository;
     ApprovalPolicyRepository approvalPolicyRepository;
     SettlementApprovalRepository settlementApprovalRepository;
     StaffRepository staffRepository;
@@ -919,8 +922,18 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .findAllById(deltas.stream().map(SettlementVersionComparator.OrganizationDelta::organizationId).toList()).stream()
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
 
+        // Route code and name of every route in the lines, loaded once (08 §4.1).
+        Map<Integer, Route> routes = routeRepository.findAllById(deltas.stream()
+                        .flatMap(delta -> delta.lines().stream())
+                        .map(SettlementVersionComparator.LineDelta::routeId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList()).stream()
+                .collect(Collectors.toMap(Route::getRouteId, Function.identity()));
+
         List<SettlementRunComparisonResponse.OrganizationChange> changes = deltas.stream()
-                .map(delta -> settlementRunMapper.toOrganizationChange(delta, organizations.get(delta.organizationId()).getOrganizationCode()))
+                .map(delta -> settlementRunMapper.toOrganizationChange(delta,
+                        organizations.get(delta.organizationId()).getOrganizationCode(), routes))
                 .toList();
         return settlementRunMapper.toComparison(run, from, to, changes);
     }

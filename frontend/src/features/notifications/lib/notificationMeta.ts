@@ -34,6 +34,7 @@ const META_BY_CODE: Record<string, NotificationMeta> = {
   ENTITLEMENT_SUBMITTED: { Icon: SafetyCertificateOutlined, tone: "warning", categoryKey: "notifications.catProfile", categoryFallback: "Hồ sơ" },
   IDENTITY_RECEIVED: { Icon: SafetyCertificateOutlined, tone: "success", categoryKey: "notifications.catProfile", categoryFallback: "Hồ sơ" },
   ENTITLEMENT_RECEIVED: { Icon: SafetyCertificateOutlined, tone: "success", categoryKey: "notifications.catProfile", categoryFallback: "Hồ sơ" },
+  TAP_DENIED_INSUFFICIENT_BALANCE: { Icon: WalletOutlined, tone: "danger", categoryKey: "notifications.catWallet", categoryFallback: "Ví" },
   SETTLEMENT_PENDING_APPROVAL: { Icon: AuditOutlined, tone: "warning", categoryKey: "notifications.catSettlement", categoryFallback: "Bù trừ" },
   SETTLEMENT_APPROVED: { Icon: FileDoneOutlined, tone: "success", categoryKey: "notifications.catSettlement", categoryFallback: "Bù trừ" },
   SETTLEMENT_REJECTED: { Icon: FileProtectOutlined, tone: "danger", categoryKey: "notifications.catSettlement", categoryFallback: "Bù trừ" },

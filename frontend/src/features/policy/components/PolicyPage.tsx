@@ -5,11 +5,11 @@ import Image from "next/image"
 import Link from "next/link"
 import { Table, Tabs } from "antd"
 import type { TableColumnsType, TabsProps } from "antd"
-import { ArrowLeftOutlined, FileTextOutlined } from "@ant-design/icons"
+import { ArrowLeftOutlined, FileTextOutlined, LinkOutlined } from "@ant-design/icons"
 import { Footer } from "../../../components/common/Footer"
 import { LanguageSwitcher } from "../../../components/LanguageSwitcher"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
-import { FARE_EXAMPLE_KEYS, POLICY_TABS, isPolicyTabKey, type PolicyGroup, type PolicyTabKey } from "../policyContent"
+import { FARE_EXAMPLE_KEYS, POLICY_TABS, isPolicyTabKey, sourceHref, splitSourceLines, type PolicyGroup, type PolicyTabKey } from "../policyContent"
 
 interface FareExampleRow {
   key: string
@@ -57,12 +57,36 @@ function PolicyGroupSection({ group, t }: { group: PolicyGroup; t: Translate }) 
         ))}
       </ul>
       {group.showFareExamples && <FareExamplesTable t={t} />}
-      <p className="flex items-start gap-1.5 text-xs sm:text-sm text-text-muted mt-3 mb-0">
-        <FileTextOutlined className="mt-0.5 shrink-0" aria-hidden />
-        <span>
-          {t("policy.sourceLabel", { fallback: "Nguồn:" })} {t(group.sourceKey)}
-        </span>
-      </p>
+      <div className="text-xs sm:text-sm text-text-muted mt-3">
+        <p className="flex items-center gap-1.5 font-medium m-0">
+          <FileTextOutlined className="shrink-0" aria-hidden />
+          {t("policy.sourceLabel", { fallback: "Nguồn:" })}
+        </p>
+        <div>
+          <ul className="list-none p-0 m-0 mt-1.5 space-y-1.5">
+            {splitSourceLines(t(group.sourceKey)).map((line) => {
+              const href = sourceHref(line)
+              return (
+                <li key={line}>
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 font-medium text-primary hover:text-primary-hover hover:underline"
+                    >
+                      {line}
+                      <LinkOutlined aria-hidden />
+                    </a>
+                  ) : (
+                    <span className="inline-block rounded-md border border-border px-2.5 py-1">{line}</span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </div>
     </section>
   )
 }

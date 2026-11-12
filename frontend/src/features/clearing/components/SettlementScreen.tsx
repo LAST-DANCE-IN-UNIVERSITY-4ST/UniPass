@@ -112,9 +112,11 @@ export function SettlementScreen() {
       if (selectedTaskFilter === "disputedStatement" && (run.disputedStatementsCount ?? 0) === 0) return false
       if (selectedTaskFilter === "completed" && run.status !== "APPROVED") return false
 
-      // Filter from filter card
+      // Filter from filter card — tháng ưu tiên hơn năm
       if (filters.month) {
         if (!run.periodStart?.startsWith(filters.month)) return false
+      } else if (filters.year) {
+        if (!run.periodStart?.startsWith(filters.year)) return false
       }
       if (filters.status && run.status !== filters.status) return false
       if (filters.keyword) {
