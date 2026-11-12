@@ -14,7 +14,10 @@
     "accountPage": "Đổi mật khẩu hoặc đăng xuất",
     "backToLogin": "Quay lại đăng nhập",
     "refresh": "Tải lại",
-    "imageLoadError": "Không tải được ảnh. Thử lại sau."
+    "imageLoadError": "Không tải được ảnh. Thử lại sau.",
+    "uploadSending": "Đang tải lên",
+    "uploadSaving": "Đang lưu vào kho...",
+    "uploadFailed": "Tải lên thất bại"
   },
   "nav": {
     "home": "Trang chủ",

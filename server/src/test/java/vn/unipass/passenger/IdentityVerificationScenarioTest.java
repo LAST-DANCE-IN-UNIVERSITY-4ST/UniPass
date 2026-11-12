@@ -1,12 +1,15 @@
 package vn.unipass.passenger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.util.Base64;
 import java.util.UUID;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -129,6 +132,48 @@ class IdentityVerificationScenarioTest extends EntitlementScenarioSupport {
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
         }
+    }
+
+    @Test
+    @DisplayName("UNI-86 T6 the CCCD photo goes through the API with a private cache of 300 seconds, for staff and for its owner (Q12 C, Q14)")
+    void uni86_t6_photoHasPrivateCacheHeader() throws Exception {
+        Pax pax = newPassenger("EMAIL_OTP");
+        PassengerIdentityStatusResponse submitted =
+                identityApplicationService.submit(pax.userId(), CCCD, identityPng(), identityPng());
+        byte[] png = identityPng().getBytes();
+
+        byte[] staffBody = mvc.perform(MockMvcRequestBuilders
+                        .get("/api/v1/identities/" + submitted.getPassengerIdentityId() + "/photo/download?side=front")
+                        .cookie(staffSession("metro.operator-staff")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", Matchers.allOf(
+                        Matchers.containsString("private"), Matchers.containsString("max-age=300"),
+                        Matchers.not(Matchers.containsString("no-store")))))
+                .andReturn().getResponse().getContentAsByteArray();
+        byte[] ownerBody = mvc.perform(MockMvcRequestBuilders
+                        .get("/api/v1/passengers/me/identity/" + submitted.getPassengerIdentityId() + "/photo/download?side=back")
+                        .cookie(loginAs(pax.email())))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", Matchers.allOf(
+                        Matchers.containsString("private"), Matchers.containsString("max-age=300"))))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        assertThat(staffBody).isEqualTo(png);
+        assertThat(ownerBody).isEqualTo(png);
+    }
+
+    @Test
+    @DisplayName("UNI-86 T7 another passenger cannot download someone else's CCCD photo: 403 UNAUTHORIZED (Q12 C)")
+    void uni86_t7_otherPassengerCannotDownloadThePhoto() throws Exception {
+        PassengerIdentityStatusResponse submitted =
+                identityApplicationService.submit(newPassenger("EMAIL_OTP").userId(), CCCD, identityPng(), identityPng());
+        Pax other = newPassenger("EMAIL_OTP");
+
+        mvc.perform(MockMvcRequestBuilders
+                        .get("/api/v1/passengers/me/identity/" + submitted.getPassengerIdentityId() + "/photo/download?side=front")
+                        .cookie(loginAs(other.email())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()));
     }
 
     @Test

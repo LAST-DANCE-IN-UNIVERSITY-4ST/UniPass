@@ -1,4 +1,5 @@
-import { apiRequest } from "../lib/api/apiClient"
+import { apiFormRequestWithProgress, apiRequest, type UploadProgress } from "../lib/api/apiClient"
+import { compressImageForUpload } from "../lib/images/compressImage"
 import type {
   ComparisonLineItem,
   ComparisonOrgItem,
@@ -386,14 +387,16 @@ export async function disputeOperatorStatement(
 
 export async function uploadStatementEvidence(
   id: string,
-  file: File
+  file: File,
+  onProgress?: (progress: UploadProgress) => void
 ): Promise<StatementEvidence> {
   const formData = new FormData()
-  formData.append("file", file)
-  const res = await apiRequest<Record<string, unknown>>(`/operator-statements/${id}/evidence`, {
-    method: "POST",
-    body: formData,
-  })
+  formData.append("file", await compressImageForUpload(file))
+  const res = await apiFormRequestWithProgress<Record<string, unknown>>(
+    `/operator-statements/${id}/evidence`,
+    formData,
+    onProgress
+  )
   return normalizeStatementEvidence(res)
 }
 
@@ -430,14 +433,16 @@ export async function rejectSettlementRun(
 
 export async function uploadDecisionEvidence(
   id: string,
-  file: File
+  file: File,
+  onProgress?: (progress: UploadProgress) => void
 ): Promise<StatementEvidence> {
   const formData = new FormData()
-  formData.append("file", file)
-  const res = await apiRequest<Record<string, unknown>>(`/settlement-runs/${id}/decision-evidence`, {
-    method: "POST",
-    body: formData,
-  })
+  formData.append("file", await compressImageForUpload(file))
+  const res = await apiFormRequestWithProgress<Record<string, unknown>>(
+    `/settlement-runs/${id}/decision-evidence`,
+    formData,
+    onProgress
+  )
   return normalizeStatementEvidence(res)
 }
 

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef } from "react"
-import { Modal, Input, Button, Alert, App, Spin, message as staticMessage } from "antd"
+import { Modal, Input, Button, Alert, App, message as staticMessage } from "antd"
 import {
   ExclamationCircleOutlined,
   PaperClipOutlined,
@@ -16,6 +16,9 @@ import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import { apiBasePath } from "../../../lib/api/apiClient"
 import { FilePreviewModal, type PreviewableFile } from "../../clearing/components/FilePreviewModal"
 import { FileItemRow } from "../../clearing/components/FileItemRow"
+import { useEvidenceUploads } from "../../clearing/lib/useEvidenceUploads"
+import { EVIDENCE_MAX_BYTES, EVIDENCE_MAX_FILES, EVIDENCE_MAX_MB } from "../../clearing/lib/evidenceLimits"
+import { EvidenceUploadProgress } from "../../clearing/components/EvidenceUploadProgress"
 import type { StatementEvidence } from "../../../types/clearing"
 
 interface DisputeStatementModalProps {
@@ -43,10 +46,38 @@ export function DisputeStatementModal({
   const message = appMessage || staticMessage
   const [comment, setComment] = useState("")
   const [loading, setLoading] = useState(false)
-  const [uploading, setUploading] = useState(false)
   const [files, setFiles] = useState<StatementEvidence[]>(initialEvidenceFiles)
   const [previewFile, setPreviewFile] = useState<PreviewableFile | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Several files go up at the same time, each with its own progress bar; the limit of 5 counts the files still on their way (UNI-86).
+  const {
+    items: uploads,
+    start: startUploads,
+    dismiss: dismissUpload,
+    busy: uploading,
+  } = useEvidenceUploads({
+    upload: (file, onProgress) => uploadStatementEvidence(statementId, file, onProgress),
+    countAttached: () => files.length,
+    maxFiles: EVIDENCE_MAX_FILES,
+    maxBytes: EVIDENCE_MAX_BYTES,
+    onRejected: (reason, rejected) =>
+      message.error(
+        reason === "count"
+          ? `Mỗi bảng kê chỉ được đính kèm tối đa ${EVIDENCE_MAX_FILES} tệp. Đã bỏ qua ${rejected.length} tệp.`
+          : `${rejected.length} tệp vượt quá ${EVIDENCE_MAX_MB} MB nên không được tải lên: ${rejected.map((f) => f.name).join(", ")}`
+      ),
+    onUploaded: (evidence, file) => {
+      setFiles((prev) => [...prev, evidence])
+      message.success(`Đã tải lên tệp: ${file.name}`)
+    },
+    onFailed: (err) => {
+      const text = extractErrorMessage(err, "Tải tệp lên thất bại")
+      message.error(text)
+      return text
+    },
+    onBatchFinished: () => onFilesChanged?.(),
+  })
 
   useEffect(() => {
     if (visible) {
@@ -58,32 +89,10 @@ export function DisputeStatementModal({
   const hasFiles = files.length > 0
   const isValid = comment.trim().length > 0 && hasFiles
 
-  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    if (files.length >= 5) {
-      message.error("Mỗi bảng kê chỉ được đính kèm tối đa 5 tệp")
-      return
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      message.error("Dung lượng tệp vượt quá giới hạn cho phép (5 MB)")
-      return
-    }
-
-    try {
-      setUploading(true)
-      const uploaded = await uploadStatementEvidence(statementId, file)
-      setFiles((prev) => [...prev, uploaded])
-      onFilesChanged?.()
-      message.success(`Đã tải lên tệp: ${file.name}`)
-    } catch (err) {
-      message.error(extractErrorMessage(err, "Tải tệp lên thất bại"))
-    } finally {
-      setUploading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
-    }
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? [])
+    e.target.value = ""
+    if (selected.length > 0) startUploads(selected)
   }
 
   const handleDeleteFile = async (evidenceId: number) => {
@@ -176,24 +185,24 @@ export function DisputeStatementModal({
               <span>Tệp bằng chứng đối soát</span>
               <span className="text-red-500 font-bold">*</span>
               <span className="text-text-muted font-normal text-[11px]">
-                ({files.length}/5 tệp)
+                ({files.length}/{EVIDENCE_MAX_FILES} tệp)
               </span>
             </label>
 
-            {files.length < 5 && (
+            {files.length < EVIDENCE_MAX_FILES && (
               <div>
                 <input
                   type="file"
                   ref={fileInputRef}
-                  onChange={handleUploadFile}
+                  onChange={handleFilesSelected}
                   accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.png,.jpg,.jpeg"
+                  multiple
                   className="hidden"
                 />
                 <Button
                   size="small"
                   htmlType="button"
                   icon={<UploadOutlined />}
-                  loading={uploading}
                   onClick={() => fileInputRef.current?.click()}
                   className="!border-primary !text-primary text-xs font-semibold"
                 >
@@ -203,12 +212,7 @@ export function DisputeStatementModal({
             )}
           </div>
 
-          {uploading && (
-            <div className="flex items-center gap-2 text-xs text-primary py-1">
-              <Spin size="small" />
-              <span>Đang tải tệp lên hệ thống...</span>
-            </div>
-          )}
+          <EvidenceUploadProgress items={uploads} onDismiss={dismissUpload} />
 
           {files.length === 0 ? (
             <div

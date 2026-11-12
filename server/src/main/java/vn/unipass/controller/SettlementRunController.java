@@ -25,6 +25,7 @@ import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
 import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
@@ -300,6 +301,23 @@ public class SettlementRunController {
                 .contentLength(evidence.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, dispositionType + "; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
+    }
+
+    @Operation(summary = "Get a signed URL of a file of a decision",
+            description = "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE, the same rule as the download: a file still waiting for its decision "
+                    + "is visible only to the person who uploaded it. Returns a short-lived URL the browser opens directly on the file "
+                    + "store. Source: srs-08 UP-CLR-29; UNI-86 Q12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The signed URL and when it expires."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such file, or it is not visible to the caller (EVIDENCE_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:RUN', 'SETTLEMENT:APPROVE')")
+    @GetMapping("/{settlementRunId}/decision-evidence/{evidenceId}/download-url")
+    public ApiResponse<EvidenceUrlResponse> decisionEvidenceUrl(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+        return ApiResponse.success(ResponseMessage.EVIDENCE_URL_SUCCESS, settlementRunService.decisionEvidenceUrl(settlementRunId, evidenceId));
     }
 
     @Operation(summary = "Compare two versions of a settlement run",

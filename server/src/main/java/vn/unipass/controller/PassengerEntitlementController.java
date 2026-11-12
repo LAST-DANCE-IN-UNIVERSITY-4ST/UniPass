@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementOcrResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
@@ -77,6 +78,22 @@ public class PassengerEntitlementController {
                 .contentLength(evidence.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
+    }
+
+    @Operation(summary = "Get a signed URL of my entitlement evidence image",
+            description = "Caller must own the application. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-86 Q12.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The signed URL and when it expires."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not the owner (UNAUTHORIZED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Missing application or evidence (EVIDENCE_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE).")
+    })
+    @GetMapping("/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url")
+    public ApiResponse<EvidenceUrlResponse> myEvidenceUrl(
+            @PathVariable UUID passengerEntitlementId, @PathVariable Long evidenceId) {
+        return ApiResponse.success(ResponseMessage.EVIDENCE_URL_SUCCESS,
+                passengerEntitlementApplicationService.myEvidenceUrl(
+                        currentUserService.currentUserId(), passengerEntitlementId, evidenceId));
     }
 
     @Operation(summary = "OCR entitlement proof image(s)",

@@ -14,7 +14,10 @@
     "accountPage": "Change password or log out",
     "backToLogin": "Back to login",
     "refresh": "Refresh",
-    "imageLoadError": "Could not load the image. Try again later."
+    "imageLoadError": "Could not load the image. Try again later.",
+    "uploadSending": "Uploading",
+    "uploadSaving": "Saving to storage...",
+    "uploadFailed": "Upload failed"
   },
   "nav": {
     "home": "Home",

@@ -1589,6 +1589,108 @@
         ]
       }
     },
+    "/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-102 Q3 b; UNI-86 Q12.",
+        "operationId": "evidenceUrl_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The signed URL and when it expires."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "Evidence missing (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE)."
+          }
+        },
+        "summary": "Get a signed URL of an entitlement evidence image",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
     "/api/v1/entitlements/{passengerEntitlementId}/reject": {
       "post": {
         "description": "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.",
@@ -2422,7 +2524,7 @@
     },
     "/api/v1/identities/{passengerIdentityId}/photo/download": {
       "get": {
-        "description": "Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService (EvidenceStorage/Supabase). Source: UNI-103 Q2 a.",
+        "description": "Needs IDENTITY:REVIEW. Loads from PhotoStorageService (the configured file store, streamed). The answer carries Cache-Control: private so the browser may keep the photo for a short time. Source: UNI-103 Q2 a; UNI-86 Q12, Q14.",
         "operationId": "download",
         "parameters": [
           {
@@ -3823,6 +3925,110 @@
         ]
       }
     },
+    "/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download-url": {
+      "get": {
+        "description": "Needs the SETTLEMENT:READ permission with OWN_ORGANIZATION scope, the same rule as the download. Returns a short-lived URL the browser opens directly on the file store, so the preview does not pass through the API. Source: srs-08 UP-CLR-29, 08 §4.14; UNI-86 Q12.",
+        "operationId": "evidenceUrl",
+        "parameters": [
+          {
+            "description": "Operator Statement ID.",
+            "in": "path",
+            "name": "operatorStatementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Evidence ID.",
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The signed URL and when it expires."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The caller belongs to another organization (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "No such evidence file (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE)."
+          }
+        },
+        "summary": "Get a signed URL of a statement evidence file",
+        "tags": [
+          "OperatorStatement"
+        ]
+      }
+    },
     "/api/v1/passenger-tickets/mine": {
       "get": {
         "description": "Returns the logged-in passenger's own tickets, newest purchasedAt first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /ticket-recommendations/mine and GET /transit-accounts/mine — no extra permission gate. Source: docs/database/06-ticket-sales.md §4.4; UNI-72 Q1.",
@@ -4463,6 +4669,108 @@
         ]
       }
     },
+    "/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url": {
+      "get": {
+        "description": "Caller must own the application. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-86 Q12.",
+        "operationId": "myEvidenceUrl",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The signed URL and when it expires."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "Not the owner (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "Missing application or evidence (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE)."
+          }
+        },
+        "summary": "Get a signed URL of my entitlement evidence image",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
     "/api/v1/passengers/me/identity": {
       "get": {
         "description": "Returns VerificationLevel and latest ReviewStatus. Source: UNI-103 Q4 a, Q10 a.",
@@ -4812,7 +5120,7 @@
     },
     "/api/v1/passengers/me/identity/{passengerIdentityId}/photo/download": {
       "get": {
-        "description": "Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes.",
+        "description": "Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes with Cache-Control: private so the browser may keep the photo for a short time (UNI-86 Q12, Q14).",
         "operationId": "downloadMine",
         "parameters": [
           {
@@ -6478,6 +6786,110 @@
           }
         },
         "summary": "Download a file of a decision",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
+    "/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download-url": {
+      "get": {
+        "description": "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE, the same rule as the download: a file still waiting for its decision is visible only to the person who uploaded it. Returns a short-lived URL the browser opens directly on the file store. Source: srs-08 UP-CLR-29; UNI-86 Q12.",
+        "operationId": "decisionEvidenceUrl",
+        "parameters": [
+          {
+            "description": "Run ID.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "Evidence ID.",
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The signed URL and when it expires."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "No such file, or it is not visible to the caller (EVIDENCE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEvidenceUrlResponse"
+                }
+              }
+            },
+            "description": "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE)."
+          }
+        },
+        "summary": "Get a signed URL of a file of a decision",
         "tags": [
           "SettlementRun"
         ]
@@ -8659,6 +9071,21 @@
           }
         }
       },
+      "ApiResponseEvidenceUrlResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EvidenceUrlResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseFareMediumResponse": {
         "type": "object",
         "properties": {
@@ -10021,6 +10448,22 @@
           "message": {
             "type": "string",
             "example": "Invalid request"
+          }
+        }
+      },
+      "EvidenceUrlResponse": {
+        "type": "object",
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the signed URL stops working (ISO-8601 with offset).",
+            "example": "2026-11-12T10:05:00+07:00"
+          },
+          "url": {
+            "type": "string",
+            "description": "Signed URL of the file on the storage service. Valid until expiresAt.",
+            "example": "https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."
           }
         }
       },

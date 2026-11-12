@@ -566,6 +566,7 @@ Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage
 | POST | `/api/v1/operator-statements/{operatorStatementId}/evidence` | Upload statement dispute evidence file |
 | DELETE | `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}` | Delete statement evidence file |
 | GET | `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download` | Download statement evidence file |
+| GET | `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download-url` | Get a signed URL of a statement evidence file |
 
 ### GET `/api/v1/operator-statements/{operatorStatementId}`
 
@@ -1018,6 +1019,40 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 None.
 
+### GET `/api/v1/operator-statements/{operatorStatementId}/evidence/{evidenceId}/download-url`
+
+**Get a signed URL of a statement evidence file**
+
+Needs the SETTLEMENT:READ permission with OWN_ORGANIZATION scope, the same rule as the download. Returns a short-lived URL the browser opens directly on the file store, so the preview does not pass through the API. Source: srs-08 UP-CLR-29, 08 §4.14; UNI-86 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `operatorStatementId (path)` | string uuid | yes | Operator Statement ID |
+| `evidenceId (path)` | integer int64 | yes | Evidence ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The signed URL and when it expires. |
+| 403 | The caller belongs to another organization (UNAUTHORIZED). |
+| 404 | No such evidence file (EVIDENCE_NOT_FOUND). |
+| 503 | The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EvidenceUrlResponse |  |  |
+| `data.expiresAt` | string date-time |  | When the signed URL stops working (ISO-8601 with offset). example `"2026-11-12T10:05:00+07:00"` |
+| `data.url` | string |  | Signed URL of the file on the storage service. Valid until expiresAt. example `"https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."` |
+| `message` | string |  |  |
+
 ## SettlementRun
 
 Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
@@ -1035,6 +1070,7 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 | POST | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence` | Upload a file for the coming decision on a settlement run |
 | DELETE | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}` | Delete a file that waits for the decision |
 | GET | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download` | Download a file of a decision |
+| GET | `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download-url` | Get a signed URL of a file of a decision |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/recalculations` | Recalculate a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/reject` | Reject a settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}/statements` | List statements of a settlement run |
@@ -1766,6 +1802,39 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 **Response data (200)**
 
 None.
+
+### GET `/api/v1/settlement-runs/{settlementRunId}/decision-evidence/{evidenceId}/download-url`
+
+**Get a signed URL of a file of a decision**
+
+Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE, the same rule as the download: a file still waiting for its decision is visible only to the person who uploaded it. Returns a short-lived URL the browser opens directly on the file store. Source: srs-08 UP-CLR-29; UNI-86 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run ID |
+| `evidenceId (path)` | integer int64 | yes | Evidence ID |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The signed URL and when it expires. |
+| 404 | No such file, or it is not visible to the caller (EVIDENCE_NOT_FOUND). |
+| 503 | The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EvidenceUrlResponse |  |  |
+| `data.expiresAt` | string date-time |  | When the signed URL stops working (ISO-8601 with offset). example `"2026-11-12T10:05:00+07:00"` |
+| `data.url` | string |  | Signed URL of the file on the storage service. Valid until expiresAt. example `"https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."` |
+| `message` | string |  |  |
 
 ### POST `/api/v1/settlement-runs/{settlementRunId}/recalculations`
 

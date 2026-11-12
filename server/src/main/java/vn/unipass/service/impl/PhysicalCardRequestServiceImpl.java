@@ -3,6 +3,7 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -46,9 +47,11 @@ public class PhysicalCardRequestServiceImpl implements PhysicalCardRequestServic
         OffsetDateTime now = OffsetDateTime.now(clock);
         log.info("[PhysicalCardRequestService.submit] delivery={}", request.getDeliveryMethod());
 
-        String photoFrontKey = photoStorageService.store(photoFront);
-        String photoBackKey = photoStorageService.store(photoBack);
-        String portraitKey = photoStorageService.store(portrait);
+        // The three photos go to the store at the same time, not one after the other (UNI-86 Q5).
+        List<String> photoKeys = photoStorageService.storeAll(List.of(photoFront, photoBack, portrait));
+        String photoFrontKey = photoKeys.get(0);
+        String photoBackKey = photoKeys.get(1);
+        String portraitKey = photoKeys.get(2);
         String requestNo = RequestNumbers.requestNo(YearMonth.from(now), UUID.randomUUID().toString().substring(0, 8));
 
         PhysicalCardRequest entity = PhysicalCardRequest.builder()
