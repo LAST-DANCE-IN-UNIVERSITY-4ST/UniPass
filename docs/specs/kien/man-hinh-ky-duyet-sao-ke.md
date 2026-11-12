@@ -43,7 +43,7 @@ Quy tắc chung (theo `unipass-frontend`, `unipass-design-system`, `unipass-resp
 | `APPROVE_RUN` | Người duyệt đúng cấp | Kỳ chờ duyệt; nêu `autoConfirmedStatementNos` để người duyệt thấy sao kê nào do hệ thống tự xác nhận | M5 |
 
 - Trạng thái: đang tải (khung chờ), rỗng ("Không có việc nào đang chờ"), lỗi (thông báo, nút thử lại).
-- Không có thông báo đẩy, không gửi thư. Người dùng phải mở màn này để thấy việc.
+- Từ UNI-81 (Q1 A, 11/11/2026): có chuông thông báo trong app (số chưa đọc, 10 thông báo mới nhất, trang `/notifications`) cho các bước của kỳ và sao kê. Thư (`EMAIL`) chỉ gửi với các mã đã chọn ở `.vibe/UNI-81/PLAN.md` §14.1. Không có thông báo đẩy (`PUSH`). Người dùng vẫn mở màn này để xử lý việc.
 
 ## 3. M2 và M3 Kỳ quyết toán
 

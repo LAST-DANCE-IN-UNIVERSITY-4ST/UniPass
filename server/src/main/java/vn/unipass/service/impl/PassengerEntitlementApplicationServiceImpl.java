@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -24,6 +25,8 @@ import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerEntitlement;
 import vn.unipass.enums.PassengerVerificationLevel;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.PassengerEntitlementMapper;
@@ -35,6 +38,8 @@ import vn.unipass.security.PhoneEncryptor;
 import vn.unipass.security.PhoneHasher;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.PassengerEntitlementApplicationService;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.EvidenceValidator;
 
@@ -63,6 +68,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     PhoneEncryptor phoneEncryptor;
     SystemLogService systemLogService;
     Clock clock;
+    NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -171,10 +177,29 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                     .build());
         }
 
+        // Tells the staff who review entitlements that a new application waits (UNI-81 B15, Q7; permission ENTITLEMENT:REVIEW).
+        notificationPublisher.publishToPermissionHolders("ENTITLEMENT:REVIEW", NotificationTemplateCode.ENTITLEMENT_SUBMITTED,
+                Map.of("passengerName", passenger.getFullName() == null || passenger.getFullName().isBlank() ? "một hành khách" : passenger.getFullName().strip(),
+                        "entitlementName", type.getEntitlementName(),
+                        "submittedAt", NotificationFormats.dateTime(entitlement.getCreatedAt()),
+                        "evidenceLine", evidenceLine(photoExtra)),
+                Map.of("passengerEntitlementId", entitlement.getPassengerEntitlementId().toString()));
+        // Confirms to the passenger that the application was received (UNI-81 B15; in the app only, like the top-up).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_RECEIVED, passenger.getPassengerId(),
+                Map.of("entitlementName", type.getEntitlementName(),
+                        "submittedAt", NotificationFormats.dateTime(entitlement.getCreatedAt()),
+                        "evidenceLine", evidenceLine(photoExtra)), Map.of(),
+                Map.of("passengerEntitlementId", entitlement.getPassengerEntitlementId().toString())));
         systemLogService.log("PassengerEntitlementApplicationService", "submitApplication", "INFO",
                 "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);
         log.info("[PassengerEntitlementApplicationService.submitApplication] created {}", entitlement.getPassengerEntitlementId());
         return toResponse(entitlement, passenger.getFullName());
+    }
+
+    // " kèm 2 tệp minh chứng": the primary photo plus the extra one when the passenger sent it.
+    private static String evidenceLine(MultipartFile photoExtra) {
+        int files = photoExtra != null && !photoExtra.isEmpty() ? 2 : 1;
+        return " kèm " + files + " tệp minh chứng";
     }
 
     @Override

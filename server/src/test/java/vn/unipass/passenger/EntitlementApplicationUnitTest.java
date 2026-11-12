@@ -90,7 +90,8 @@ class EntitlementApplicationUnitTest {
                 phoneHasher,
                 phoneEncryptor,
                 systemLogService,
-                CLOCK);
+                CLOCK,
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
     }
 
     @Test

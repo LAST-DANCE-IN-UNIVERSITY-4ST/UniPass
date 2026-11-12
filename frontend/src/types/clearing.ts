@@ -165,6 +165,9 @@ export interface SettlementLine {
   ticketCode?: string
   ticketName?: string
   passengerName?: string
+  // Single-ride lines only (UNI-84): up to three rider names and how many riders the line has in all, a guest counting as one.
+  passengerNames?: string[]
+  passengerCount?: number
   aiBoardings?: number
   totalDistanceM?: number
   biDistanceKm?: number

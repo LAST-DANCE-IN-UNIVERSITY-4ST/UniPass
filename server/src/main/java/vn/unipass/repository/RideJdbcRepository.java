@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -15,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.clearing.SingleRideUsage;
 import vn.unipass.domain.ride.RideHistoryFilter;
 import vn.unipass.domain.ride.RidePlace;
 import vn.unipass.domain.ride.RideRecord;
@@ -32,6 +35,17 @@ import vn.unipass.enums.TransportMode;
 public class RideJdbcRepository {
 
     JdbcTemplate jdbcTemplate;
+
+    // Which rides make up a SINGLE_RIDE line: wallet or prepaid, electronic, finished, charged, fare above 0. Shared by the fare
+    // sum and the usage sum so kilometres and money always cover the same rides. Source: UNI-84 SPECS B2; 08 §6 step 2.
+    private static final String SINGLE_RIDE_FILTER = "and CoverageType in ('STORED_VALUE', 'SINGLE_TICKET') "
+            + "and PaymentClass = 'ELECTRONIC' "
+            + "and Status in ('COMPLETED', 'EXIT_INFERRED') "
+            + "and FareStatus = 'CHARGED' "
+            + "and FareAmountVnd is not null and FareAmountVnd > 0 ";
+
+    // How many rider names a single-ride line carries; the rest is only counted. Source: UNI-84 SPECS B9, Q11.
+    private static final int MAX_NAMED_PASSENGERS = 3;
 
     private static final String SELECT_COLS = "RideId, BusinessDate, TapInId, TapInBusinessDate, TapOutId, TapOutBusinessDate, "
             + "FareMediumId, TransitAccountId, PassengerId, PassengerTicketId, CoverageType, RouteId, RouteVariantId, "
@@ -236,11 +250,7 @@ public class RideJdbcRepository {
                 "select OrganizationId, RouteId, BusinessDate, coalesce(sum(FareAmountVnd), 0) as fare_vnd, "
                         + "coalesce(array_agg(RideId order by RideId), '{}'::bigint[]) as ride_ids "
                         + "from tblRide where BusinessDate between ? and ? "
-                        + "and CoverageType in ('STORED_VALUE', 'SINGLE_TICKET') "
-                        + "and PaymentClass = 'ELECTRONIC' "
-                        + "and Status in ('COMPLETED', 'EXIT_INFERRED') "
-                        + "and FareStatus = 'CHARGED' "
-                        + "and FareAmountVnd is not null and FareAmountVnd > 0 "
+                        + SINGLE_RIDE_FILTER
                         + "group by OrganizationId, RouteId, BusinessDate "
                         + "order by BusinessDate, OrganizationId, RouteId",
                 (rs, rowNum) -> new SingleRideFare(
@@ -250,6 +260,81 @@ public class RideJdbcRepository {
                         rs.getLong("fare_vnd"),
                         rideIdsOf(rs.getArray("ride_ids"))),
                 from, to);
+    }
+
+    /**
+     * Rides, metres and route of the rides behind each single-ride line, one row per organization, route and business date;
+     * the same rides as {@link #aggregateSingleRideFares} (one shared filter), for the kilometres of a line.
+     * Source: UNI-84 SPECS B2, B6, Q3, Q5, Q9; 08-revenue-clearing.md §6 step 2, Q83.
+     */
+    public List<SingleRideUsage> aggregateSingleRideUsages(LocalDate from, LocalDate to) {
+        Map<String, NamedPassengers> named = namedPassengersOfSingleRides(from, to);
+        return jdbcTemplate.query(
+                "select u.OrganizationId, u.RouteId, u.BusinessDate, u.rides_count, u.distance_m, u.guest_rides, "
+                        + "r.RouteCode, r.RouteName "
+                        + "from (select OrganizationId, RouteId, BusinessDate, count(*) as rides_count, "
+                        + "sum(DistanceM) as distance_m, count(*) filter (where PassengerId is null) as guest_rides "
+                        + "from tblRide where BusinessDate between ? and ? "
+                        + SINGLE_RIDE_FILTER
+                        + "group by OrganizationId, RouteId, BusinessDate) u "
+                        + "left join tblRoute r on r.RouteId = u.RouteId "
+                        + "order by u.BusinessDate, u.OrganizationId, u.RouteId",
+                (rs, rowNum) -> {
+                    int organizationId = rs.getInt("OrganizationId");
+                    int routeId = rs.getInt("RouteId");
+                    LocalDate day = rs.getObject("BusinessDate", LocalDate.class);
+                    NamedPassengers riders = named.getOrDefault(groupKey(organizationId, routeId, day), NamedPassengers.NONE);
+                    int guestEntry = rs.getInt("guest_rides") > 0 ? 1 : 0;
+                    return new SingleRideUsage(
+                            organizationId,
+                            routeId,
+                            day,
+                            rs.getInt("rides_count"),
+                            (Long) rs.getObject("distance_m"),
+                            rs.getString("RouteCode"),
+                            rs.getString("RouteName"),
+                            riders.names(),
+                            riders.count() + guestEntry);
+                },
+                from, to);
+    }
+
+    // The first three riders (one entry per person, in the order of their first ride) and the number of riders of each group, over
+    // the same rides as the fare sum. Source: UNI-84 SPECS B9, B10, Q11, Q12, Q14.
+    private Map<String, NamedPassengers> namedPassengersOfSingleRides(LocalDate from, LocalDate to) {
+        Map<String, List<String>> names = new HashMap<>();
+        Map<String, Integer> counts = new HashMap<>();
+        jdbcTemplate.query(
+                "select g.OrganizationId, g.RouteId, g.BusinessDate, g.FullName, g.named_count "
+                        + "from (select d.OrganizationId, d.RouteId, d.BusinessDate, p.FullName, "
+                        + "row_number() over (partition by d.OrganizationId, d.RouteId, d.BusinessDate order by d.first_ride_id) as rn, "
+                        + "count(*) over (partition by d.OrganizationId, d.RouteId, d.BusinessDate) as named_count "
+                        + "from (select OrganizationId, RouteId, BusinessDate, PassengerId, min(RideId) as first_ride_id "
+                        + "from tblRide where BusinessDate between ? and ? "
+                        + SINGLE_RIDE_FILTER
+                        + "and PassengerId is not null "
+                        + "group by OrganizationId, RouteId, BusinessDate, PassengerId) d "
+                        + "join tblPassenger p on p.PassengerId = d.PassengerId) g "
+                        + "where g.rn <= " + MAX_NAMED_PASSENGERS + " "
+                        + "order by g.OrganizationId, g.RouteId, g.BusinessDate, g.rn",
+                rs -> {
+                    String key = groupKey(rs.getInt("OrganizationId"), rs.getInt("RouteId"), rs.getObject("BusinessDate", LocalDate.class));
+                    names.computeIfAbsent(key, k -> new ArrayList<>()).add(rs.getString("FullName"));
+                    counts.put(key, rs.getInt("named_count"));
+                },
+                from, to);
+        Map<String, NamedPassengers> result = new HashMap<>();
+        names.forEach((key, list) -> result.put(key, new NamedPassengers(list, counts.get(key))));
+        return result;
+    }
+
+    private static String groupKey(int organizationId, int routeId, LocalDate businessDate) {
+        return organizationId + "|" + routeId + "|" + businessDate;
+    }
+
+    /** Rider names of one group (at most {@link #MAX_NAMED_PASSENGERS}) and how many riders the group has in all. */
+    private record NamedPassengers(List<String> names, int count) {
+        static final NamedPassengers NONE = new NamedPassengers(List.of(), 0);
     }
 
     public List<RouteUsage> aggregateByAccount(UUID transitAccountId, LocalDate windowStart, LocalDate windowEnd) {

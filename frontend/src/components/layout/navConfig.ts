@@ -177,6 +177,14 @@ export function isAllowedRoute(pathname: string, userType: UserType): boolean {
     return true
   }
 
+  // The inbox is for every account; the channel settings exist for passengers only (UNI-81 Q10, Q16).
+  if (pathname === "/notifications/settings" || pathname.startsWith("/notifications/settings/")) {
+    return userType === "PASSENGER"
+  }
+  if (pathname === "/notifications" || pathname.startsWith("/notifications/")) {
+    return true
+  }
+
   if (userType === "STAFF") {
     // Staff should not access passenger-exclusive destinations
     const isPassengerOnly = PASSENGER_NAV_ITEMS.some(

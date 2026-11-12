@@ -88,6 +88,16 @@ services:
       STATEMENT_AUTO_CONFIRM_DAYS: ${STATEMENT_AUTO_CONFIRM_DAYS}
       STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL: ${STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL}
       AI_RECOMMENDATION_SERVICE_URL: ${AI_RECOMMENDATION_SERVICE_URL}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS}
+      NOTIFICATION_DISPATCH_INTERVAL: ${NOTIFICATION_DISPATCH_INTERVAL}
+      NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS}
+      NOTIFICATION_RETRY_DELAYS: ${NOTIFICATION_RETRY_DELAYS}
+      NOTIFICATION_SSE_HEARTBEAT: ${NOTIFICATION_SSE_HEARTBEAT}
+      NOTIFICATION_REDIS_CHANNEL: ${NOTIFICATION_REDIS_CHANNEL}
+      NOTIFICATION_TIMEZONE: ${NOTIFICATION_TIMEZONE}
       AI_RECOMMENDATION_TIMEOUT_MS: ${AI_RECOMMENDATION_TIMEOUT_MS}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_OCR_MODEL: ${GEMINI_OCR_MODEL:-gemini-3.5-flash-lite}
@@ -100,6 +110,8 @@ services:
       postgres:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      redis:
         condition: service_started
     read_only: true
     tmpfs:
@@ -126,6 +138,17 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+
+  # UNI-81: carries only the "new notification for user X" signal; Postgres keeps every notification.
+  # 8.8.3-alpine (tag pushed 2026-10-26) is the newest 8.8.x tag at least two weeks old on 2026-11-11.
+  # Docs: https://redis.io/docs/latest/
+  redis:
+    image: redis:8.8.3-alpine
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
 
   # Log viewer: the same Next.js app, started with NEXT_PUBLIC_APP_MODE=logview so it only serves /logs.
   # Published on 3010. The browser calls /api/v1 on this origin; Next proxies to the API.

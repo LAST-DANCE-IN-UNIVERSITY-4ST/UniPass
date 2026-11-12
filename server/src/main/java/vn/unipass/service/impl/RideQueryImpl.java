@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.clearing.SingleRideUsage;
 import vn.unipass.dto.response.allocation.RouteUsage;
 import vn.unipass.repository.RideJdbcRepository;
 import vn.unipass.service.RideQuery;
@@ -53,5 +54,15 @@ public class RideQueryImpl implements RideQuery {
         systemLogService.log("RideQuery", "singleRideFares", "INFO",
                 from + ".." + to + " groups=" + fares.size());
         return fares;
+    }
+
+    // Rides, metres and route behind the single-ride lines, for the kilometres of a line. Source: UNI-84 SPECS B6, Q2, Q3.
+    @Override
+    @Transactional(readOnly = true)
+    public List<SingleRideUsage> singleRideUsages(LocalDate from, LocalDate to) {
+        log.info("[RideQuery.singleRideUsages] {}..{}", from, to);
+        List<SingleRideUsage> usages = rideJdbcRepository.aggregateSingleRideUsages(from, to);
+        systemLogService.log("RideQuery", "singleRideUsages", "INFO", from + ".." + to + " groups=" + usages.size());
+        return usages;
     }
 }

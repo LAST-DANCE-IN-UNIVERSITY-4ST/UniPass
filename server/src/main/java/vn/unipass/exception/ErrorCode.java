@@ -190,7 +190,12 @@ public enum ErrorCode {
     // Published terminal timetable. Display only; not used by the fare formula.
     TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy biểu đồ giờ xuất bến của tuyến này"),
     METRO_TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giờ tàu đã công bố của ga này"),
-    METRO_DAY_TYPE_INVALID(HttpStatus.BAD_REQUEST, "Loại ngày phải là weekday hoặc weekend");
+    METRO_DAY_TYPE_INVALID(HttpStatus.BAD_REQUEST, "Loại ngày phải là weekday hoặc weekend"),
+    // --- UNI-81: NOTIFICATION ---
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo"),
+    NOTIFICATION_CHANNEL_NOT_CONFIGURABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Kênh này không thể bật hoặc tắt"),
+    NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY(HttpStatus.FORBIDDEN, "Chỉ hành khách mới có cài đặt kênh thông báo"),
+    NOTIFICATION_TEMPLATE_VARIABLE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Mẫu thông báo thiếu giá trị cho một biến");
 
     private final int code;
     private final String message;

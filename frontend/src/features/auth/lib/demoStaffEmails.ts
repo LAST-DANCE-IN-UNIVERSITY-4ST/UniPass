@@ -12,7 +12,7 @@ const SEED_STAFF_ENTRIES: readonly DemoStaffEntry[] = [
   // { localPart: "fmc.org-admin", role: "Quản trị", org: "FMC", hidden: true },
   { localPart: "fmc.clearing-operator", role: "Vận hành quyết toán", org: "FMC" },
   { localPart: "fmc.clearing-approver", role: "Duyệt quyết toán", org: "FMC" },
-  // { localPart: "fmc.support-agent", role: "Hỗ trợ viên", org: "FMC", hidden: true },
+  { localPart: "fmc.support-agent", role: "Hỗ trợ viên", org: "FMC", hidden: false },
   // { localPart: "fmc.auditor", role: "Kiểm toán viên", org: "FMC", hidden: true },
   // { localPart: "sgtvt.org-admin", role: "Quản trị", org: "Sở GTVT", hidden: true },
   { localPart: "sgtvt.regulator-approver", role: "Duyệt quyết toán", org: "Sở GTVT" },

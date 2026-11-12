@@ -88,7 +88,8 @@ class IdentityVerificationUnitTest {
                 idNumberHasher,
                 idNumberEncryptor,
                 passengerIdentityMapper,
-                systemLogService);
+                systemLogService,
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
         reviewService = new IdentityReviewServiceImpl(
                 passengerIdentityRepository,
                 passengerRepository,
@@ -96,7 +97,8 @@ class IdentityVerificationUnitTest {
                 photoStorageService,
                 passengerIdentityMapper,
                 systemLogService,
-                CLOCK);
+                CLOCK,
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
     }
 
     @Test

@@ -1371,6 +1371,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | TapResponse |  |  |
 | `data.allowed` | boolean |  |  |
 | `data.balanceVnd` | integer int64 |  |  |
+| `data.closedMissedRouteId` | integer int32 |  |  |
 | `data.denyReason` | string |  |  |
 | `data.fareAmountVnd` | integer int64 |  |  |
 | `data.releasedAmountVnd` | integer int64 |  |  |
@@ -1418,9 +1419,13 @@ Authentication: none (public)
 | `data[].sourceUrl` | string |  | example `"https://transerco.com.vn/vi/tin-buyt/transerco-thong-bao-dieu-chinh-bieu-do-chay-xe-7-tuyen-buyt-tu-ngay-0192026.html"` |
 | `data[].terminalAFirst` | string |  | example `"05:00"` |
 | `data[].terminalALast` | string |  | example `"21:05"` |
+| `data[].terminalALatitude` | number double |  | WGS84 latitude of terminal A. Display only, not a fare stop. example `21.048541` |
+| `data[].terminalALongitude` | number double |  | WGS84 longitude of terminal A. Display only, not a fare stop. example `105.878978` |
 | `data[].terminalAName` | string |  | example `"BX Gia Lâm"` |
 | `data[].terminalBFirst` | string |  | example `"05:00"` |
 | `data[].terminalBLast` | string |  | example `"21:00"` |
+| `data[].terminalBLatitude` | number double |  | WGS84 latitude of terminal B. Display only, not a fare stop. example `20.949605` |
+| `data[].terminalBLongitude` | number double |  | WGS84 longitude of terminal B. Display only, not a fare stop. example `105.747615` |
 | `data[].terminalBName` | string |  | example `"Yên Nghĩa"` |
 | `data[].tripsPerDay` | integer int32 |  | example `148` |
 | `data[].vehicleCount` | integer int32 |  | example `14` |
@@ -1466,11 +1471,21 @@ Authentication: none (public)
 | `data.routeCode` | string |  | example `"01"` |
 | `data.routeName` | string |  | example `"BX Gia Lâm – Yên Nghĩa"` |
 | `data.sourceUrl` | string |  |  |
+| `data.stops` | PublishedRouteStopResponse[] |  | Stops of both directions, in travel order. Display only, not fare stops |
+| `data.stops[].directionCode` | string |  | A leaves terminal A. B leaves terminal B. example `"A"` |
+| `data.stops[].latitude` | number double |  | example `21.048541` |
+| `data.stops[].longitude` | number double |  | example `105.878978` |
+| `data.stops[].sortOrder` | integer int32 |  | example `1` |
+| `data.stops[].stopName` | string |  | example `"Bến xe Gia Lâm"` |
 | `data.terminalAFirst` | string |  | example `"05:00"` |
 | `data.terminalALast` | string |  | example `"21:05"` |
+| `data.terminalALatitude` | number double |  | WGS84 latitude of terminal A. Display only, not a fare stop. example `21.048541` |
+| `data.terminalALongitude` | number double |  | WGS84 longitude of terminal A. Display only, not a fare stop. example `105.878978` |
 | `data.terminalAName` | string |  | example `"BX Gia Lâm"` |
 | `data.terminalBFirst` | string |  | example `"05:00"` |
 | `data.terminalBLast` | string |  | example `"21:00"` |
+| `data.terminalBLatitude` | number double |  | WGS84 latitude of terminal B. Display only, not a fare stop. example `20.949605` |
+| `data.terminalBLongitude` | number double |  | WGS84 longitude of terminal B. Display only, not a fare stop. example `105.747615` |
 | `data.terminalBName` | string |  | example `"Yên Nghĩa"` |
 | `data.tripsPerDay` | integer int32 |  | example `148` |
 | `data.vehicleCount` | integer int32 |  | example `14` |

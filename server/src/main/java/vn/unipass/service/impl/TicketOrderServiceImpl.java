@@ -66,6 +66,11 @@ import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.IdempotencyService;
 import vn.unipass.service.LedgerService;
 import vn.unipass.service.PassengerAccountService;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
+import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TicketOrderService;
 import vn.unipass.service.TicketPriceService;
@@ -100,6 +105,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     SystemLogService systemLogService;
     TicketOrderMapper ticketOrderMapper;
     Clock clock;
+    NotificationPublisher notificationPublisher;
 
     /** A requested line after its price has been fixed. */
     private record PricedLine(TicketProduct product, TicketPriceQuote quote, int quantity, long lineAmountVnd) {}
@@ -282,6 +288,15 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         order.setIssuedAt(now);
         ticketOrderRepository.saveAndFlush(order);
 
+        // Tells the buyer the purchase went through: items, amount, tickets issued and the balance left (UNI-81, request of 2026-11-11).
+        String items = lines.stream().map(line -> line.getQuantity() + " × " + products.get(line.getTicketProductId()).getProductCode())
+                .collect(Collectors.joining(", "));
+        transitAccountRepository.findById(order.getBuyerTransitAccountId()).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
+                notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_PURCHASED, passengerId,
+                        Map.of("orderNo", order.getOrderNo(), "paidAt", NotificationFormats.dateTime(now), "items", items,
+                                "ticketCount", String.valueOf(tickets.size())),
+                        Map.of("amount", total, "balance", entry.balanceAfterVnd()),
+                        Map.of("ticketOrderId", order.getTicketOrderId().toString()))));
         log.info("[TicketOrderService.payOrder] order {} paid {} VND, {} ticket(s) issued", order.getOrderNo(), total, tickets.size());
         systemLogService.log("TicketOrderService", "payOrder", "INFO",
                 "Order " + order.getOrderNo() + " paid " + total + " VND from the wallet, " + tickets.size() + " ticket(s) issued, ledgerEntryId="
@@ -358,6 +373,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         long amount = ticket.getPricePaidVnd();
         OffsetDateTime now = OffsetDateTime.now(clock);
         Long ledgerEntryId = null;
+        Long balanceAfter = null;
         if (amount > 0) {
             // A paid ticket always has a line (06 §4.4: TicketOrderLineId is NULL only for a free ticket, which has amount 0).
             UUID ticketOrderId = ticketOrderLineRepository.findById(ticket.getTicketOrderLineId())
@@ -382,12 +398,24 @@ public class TicketOrderServiceImpl implements TicketOrderService {
             payment.setLedgerBusinessDate(entry.businessDate());
             paymentRepository.saveAndFlush(payment);
             ledgerEntryId = entry.ledgerEntryId();
+            balanceAfter = entry.balanceAfterVnd();
         }
 
         ticket.setStatus(PassengerTicketStatus.CANCELLED);
         ticket.setUpdatedBy(userId);
         passengerTicketRepository.saveAndFlush(ticket);
 
+        // Tells the ticket owner the ticket is cancelled and what came back to the wallet (UNI-81, request of 2026-11-11).
+        String refundLine = amount > 0
+                ? " Đã hoàn " + NotificationRenderer.formatMoney(amount) + " vào ví. Số dư hiện tại: " + NotificationRenderer.formatMoney(balanceAfter) + "."
+                : " Vé miễn phí nên không có khoản hoàn.";
+        String cancelledProduct = ticketProductRepository.findById(ticket.getTicketProductId()).map(TicketProduct::getProductCode).orElse("vé");
+        transitAccountRepository.findById(transitAccountId).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
+                notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_CANCELLED, passengerId,
+                        Map.of("ticketNo", ticket.getTicketNo(), "productName", cancelledProduct,
+                                "purchasedAt", NotificationFormats.dateTime(ticket.getPurchasedAt()),
+                                "cancelledAt", NotificationFormats.dateTime(now), "refundLine", refundLine),
+                        Map.of(), Map.of("passengerTicketId", passengerTicketId.toString()))));
         log.info("[TicketOrderService.cancelTicket] ticket {} cancelled, refunded {} VND, ledgerEntryId={}", passengerTicketId, amount, ledgerEntryId);
         systemLogService.log("TicketOrderService", "cancelTicket", "INFO",
                 "Ticket " + passengerTicketId + " cancelled for account " + transitAccountId + ", refunded " + amount + " VND");

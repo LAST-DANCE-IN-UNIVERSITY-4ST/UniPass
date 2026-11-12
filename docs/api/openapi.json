@@ -46,6 +46,10 @@
       "name": "SettlementTask"
     },
     {
+      "description": "Chia & Duyệt: live signal that the caller has a new notification (UNI-81 Q14).",
+      "name": "Notification"
+    },
+    {
       "description": "Đo (Measure): counter identity verification via ID photo",
       "name": "Identity"
     },
@@ -104,6 +108,10 @@
     {
       "description": "Đo (Measure): passenger entitlement applications and catalog (UNI-102).",
       "name": "Entitlement"
+    },
+    {
+      "description": "Chia & Duyệt: in-app inbox of the logged-in account (UNI-81 Q15, Q16).",
+      "name": "Notification"
     },
     {
       "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
@@ -180,6 +188,10 @@
     {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
       "name": "FareMedium"
+    },
+    {
+      "description": "Chia & Duyệt: passenger channel settings for notifications (UNI-81 Q10, Q16).",
+      "name": "Notification"
     },
     {
       "description": "Thu (Collect): submit a request for a physical chip card. No app or login needed.",
@@ -1236,7 +1248,7 @@
     "/api/v1/entitlements": {
       "get": {
         "description": "Needs ENTITLEMENT:REVIEW. Optional approvalStatus filter (PENDING, APPROVED, REJECTED). Source: UNI-102 Q3 b, Q7 c.",
-        "operationId": "list_2",
+        "operationId": "list_4",
         "parameters": [
           {
             "description": "Optional ApprovalStatus filter.",
@@ -2088,7 +2100,7 @@
     "/api/v1/fraud-alerts": {
       "get": {
         "description": "Newest first, paged. Requires FRAUD:VIEW.",
-        "operationId": "list_1",
+        "operationId": "list_3",
         "parameters": [
           {
             "in": "query",
@@ -2172,7 +2184,7 @@
     "/api/v1/identities": {
       "get": {
         "description": "Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.",
-        "operationId": "list",
+        "operationId": "list_2",
         "parameters": [
           {
             "description": "Optional ReviewStatus filter.",
@@ -2705,6 +2717,494 @@
         "summary": "Published trains at one station",
         "tags": [
           "MetroTimetable"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "description": "Any logged-in account sees only its own notifications, newest first. unreadOnly keeps the unread ones. Source: UNI-81 Q15, Q16 (b).",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "Zero-based page.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "description": "Page size, at most 100.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "description": "True to return only unread notifications.",
+            "in": "query",
+            "name": "unreadOnly",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseNotificationResponse"
+                }
+              }
+            },
+            "description": "A page of notifications."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseNotificationResponse"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List my in-app notifications",
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/v1/notifications/preferences": {
+      "get": {
+        "description": "Passenger only. Shows the EMAIL switch and quiet hours; a passenger who never saved a setting is on. Source: UNI-81 Q10.",
+        "operationId": "list_1",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Settings per configurable channel."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Staff account (NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get my notification settings",
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/v1/notifications/preferences/{channel}": {
+      "patch": {
+        "description": "Passenger only. Only EMAIL can be changed; IN_APP always arrives. Quiet hours need both times or neither. Source: UNI-81 Q10 (2), (3).",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "Channel to change; only EMAIL is accepted.",
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IN_APP",
+                "EMAIL",
+                "PUSH",
+                "SMS",
+                "WEBHOOK"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "The saved setting."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Only one quiet-hour time was given (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Staff account (NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "Channel cannot be configured (NOTIFICATION_CHANNEL_NOT_CONFIGURABLE)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Change one notification channel",
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "description": "Returns how many were unread. Source: UNI-81 Q15.",
+        "operationId": "markAllRead",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInteger"
+                }
+              }
+            },
+            "description": "Number of notifications changed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInteger"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Mark all my notifications read",
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/v1/notifications/stream": {
+      "get": {
+        "description": "Server-sent events. Sends event 'notification' when the caller has a new notification, and a heartbeat comment so idle connections stay open. Uses the login session cookie; the stream ends when the session ends. Source: UNI-81 Q14.",
+        "operationId": "stream",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description": "text/event-stream."
+          },
+          "401": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Open the notification stream",
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "description": "Number shown on the bell. Source: UNI-81 Q16 (a).",
+        "operationId": "unreadCount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUnreadCountResponse"
+                }
+              }
+            },
+            "description": "Unread count."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUnreadCountResponse"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Count my unread notifications",
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/v1/notifications/{notificationId}/read": {
+      "post": {
+        "description": "Only the owner can mark it; another person's id answers 404. Source: UNI-81 Q15.",
+        "operationId": "markRead",
+        "parameters": [
+          {
+            "description": "NotificationId.",
+            "in": "path",
+            "name": "notificationId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationResponse"
+                }
+              }
+            },
+            "description": "The notification, now READ."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationResponse"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseNotificationResponse"
+                }
+              }
+            },
+            "description": "Not found (NOTIFICATION_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Mark one notification read",
+        "tags": [
+          "Notification"
         ]
       }
     },
@@ -8095,6 +8595,22 @@
           }
         }
       },
+      "ApiResponseInteger": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListAfcDeviceResponse": {
         "type": "object",
         "properties": {
@@ -8196,6 +8712,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MetroLineResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListNotificationPreferenceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceResponse"
             }
           },
           "message": {
@@ -8374,6 +8908,36 @@
           }
         }
       },
+      "ApiResponseNotificationPreferenceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/NotificationPreferenceResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseNotificationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/NotificationResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePageResponseFraudAlertResponse": {
         "type": "object",
         "properties": {
@@ -8398,6 +8962,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/PageResponseLedgerEntryResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseNotificationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseNotificationResponse"
           },
           "message": {
             "type": "string"
@@ -8728,6 +9307,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/TransitAccountResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseUnreadCountResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UnreadCountResponse"
           },
           "message": {
             "type": "string"
@@ -10097,6 +10691,99 @@
           }
         }
       },
+      "NotificationPreferenceResponse": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Channel the setting applies to.",
+            "enum": [
+              "IN_APP",
+              "EMAIL",
+              "PUSH",
+              "SMS",
+              "WEBHOOK"
+            ],
+            "example": "EMAIL"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "True when the channel is on. A passenger with no saved row is on.",
+            "example": true
+          },
+          "quietHoursEnd": {
+            "type": "string",
+            "description": "Quiet hours end (Vietnam time).",
+            "example": "06:00:00"
+          },
+          "quietHoursStart": {
+            "type": "string",
+            "description": "Quiet hours start (Vietnam time); EMAIL waits until the end of the window.",
+            "example": "22:00:00"
+          }
+        }
+      },
+      "NotificationResponse": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "Rendered body.",
+            "example": "Ví của bạn vừa được nạp 100.000đ."
+          },
+          "channel": {
+            "type": "string",
+            "description": "Channel the notification arrived on.",
+            "enum": [
+              "IN_APP",
+              "EMAIL",
+              "PUSH",
+              "SMS",
+              "WEBHOOK"
+            ],
+            "example": "IN_APP"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the notification was created."
+          },
+          "notificationId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Notification id.",
+            "example": 1042
+          },
+          "payload": {
+            "type": "string",
+            "description": "JSON text with the event code and ids for a deep link.",
+            "example": {
+              "code": "WALLET_TOPUP"
+            }
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was marked read; absent while unread."
+          },
+          "status": {
+            "type": "string",
+            "description": "SENT means unread, READ means the person opened it.",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "FAILED",
+              "READ"
+            ],
+            "example": "SENT"
+          },
+          "title": {
+            "type": "string",
+            "description": "Rendered title.",
+            "example": "Nạp ví thành công"
+          }
+        }
+      },
       "OperatorStatementResponse": {
         "type": "object",
         "properties": {
@@ -10300,6 +10987,33 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LedgerEntryResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageResponseNotificationResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
             }
           },
           "page": {
@@ -10838,6 +11552,36 @@
           }
         }
       },
+      "PublishedRouteStopResponse": {
+        "type": "object",
+        "description": "One stop of a published bus direction, for the map. Not a fare stop.",
+        "properties": {
+          "directionCode": {
+            "type": "string",
+            "description": "A leaves terminal A. B leaves terminal B.",
+            "example": "A"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "example": 21.048541
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "example": 105.878978
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32",
+            "example": 1
+          },
+          "stopName": {
+            "type": "string",
+            "example": "Bến xe Gia Lâm"
+          }
+        }
+      },
       "QrCodeResponse": {
         "type": "object",
         "properties": {
@@ -11308,9 +12052,12 @@
         "type": "object",
         "properties": {
           "aiBoardings": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
-            "description": "Number of boardings / tap-ins on this route (ai).",
+            "description": "Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists.",
             "example": 16
           },
           "amountVnd": {
@@ -11354,10 +12101,29 @@
             "description": "Operator organization display name.",
             "example": "Tổng Công ty Vận tải Hà Nội (Transerco)"
           },
+          "passengerCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines.",
+            "example": 5
+          },
           "passengerName": {
             "type": "string",
             "description": "Ticket owner full name.",
             "example": "Nguyễn Văn An"
+          },
+          "passengerNames": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests.",
+            "items": {
+              "type": "string"
+            }
           },
           "revenueClass": {
             "type": "string",
@@ -11374,8 +12140,11 @@
             "example": "PASS_PRORATA"
           },
           "routeCode": {
-            "type": "string",
-            "description": "Route code.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Route code. Null when the line has no route figure.",
             "example": "02"
           },
           "routeId": {
@@ -11383,8 +12152,11 @@
             "format": "int32"
           },
           "routeName": {
-            "type": "string",
-            "description": "Route display name.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Route display name. Null when the line has no route figure.",
             "example": "Tuyến 02: Bác Cổ - BX Yên Nghĩa"
           },
           "settlementLineId": {
@@ -11413,9 +12185,12 @@
             "example": "TK-202610-001"
           },
           "totalDistanceM": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64",
-            "description": "Total distance in metres on this route (bi), an integer.",
+            "description": "Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance.",
             "example": 22000
           },
           "unitPriceModeText": {
@@ -11677,6 +12452,18 @@
               "APPROVE_RUN"
             ],
             "example": "CONFIRM_STATEMENT"
+          }
+        }
+      },
+      "SseEmitter": {
+        "type": "object",
+        "properties": {
+          "timeout": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -12127,6 +12914,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "closedMissedRouteId": {
+            "type": "integer",
+            "format": "int32"
+          },
           "denyReason": {
             "type": "string"
           },
@@ -12426,6 +13217,13 @@
           "sourceUrl": {
             "type": "string"
           },
+          "stops": {
+            "type": "array",
+            "description": "Stops of both directions, in travel order. Display only, not fare stops.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedRouteStopResponse"
+            }
+          },
           "terminalAFirst": {
             "type": "string",
             "example": "05:00"
@@ -12433,6 +13231,18 @@
           "terminalALast": {
             "type": "string",
             "example": "21:05"
+          },
+          "terminalALatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal A. Display only, not a fare stop.",
+            "example": 21.048541
+          },
+          "terminalALongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal A. Display only, not a fare stop.",
+            "example": 105.878978
           },
           "terminalAName": {
             "type": "string",
@@ -12445,6 +13255,18 @@
           "terminalBLast": {
             "type": "string",
             "example": "21:00"
+          },
+          "terminalBLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal B. Display only, not a fare stop.",
+            "example": 20.949605
+          },
+          "terminalBLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal B. Display only, not a fare stop.",
+            "example": 105.747615
           },
           "terminalBName": {
             "type": "string",
@@ -12505,6 +13327,18 @@
             "type": "string",
             "example": "21:05"
           },
+          "terminalALatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal A. Display only, not a fare stop.",
+            "example": 21.048541
+          },
+          "terminalALongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal A. Display only, not a fare stop.",
+            "example": 105.878978
+          },
           "terminalAName": {
             "type": "string",
             "example": "BX Gia Lâm"
@@ -12516,6 +13350,18 @@
           "terminalBLast": {
             "type": "string",
             "example": "21:00"
+          },
+          "terminalBLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 latitude of terminal B. Display only, not a fare stop.",
+            "example": 20.949605
+          },
+          "terminalBLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "WGS84 longitude of terminal B. Display only, not a fare stop.",
+            "example": 105.747615
           },
           "terminalBName": {
             "type": "string",
@@ -12735,6 +13581,40 @@
             "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
           }
         }
+      },
+      "UnreadCountResponse": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unread in-app notifications.",
+            "example": 3
+          }
+        }
+      },
+      "UpdateNotificationPreferenceRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "True to receive the channel, false to turn it off.",
+            "example": true
+          },
+          "quietHoursEnd": {
+            "type": "string",
+            "description": "Quiet hours end, HH:mm:ss, Vietnam time.",
+            "example": "06:00:00"
+          },
+          "quietHoursStart": {
+            "type": "string",
+            "description": "Quiet hours start, HH:mm:ss, Vietnam time. Empty together with quietHoursEnd for no quiet hours.",
+            "example": "22:00:00"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
       },
       "UpdatePassengerProfileRequest": {
         "type": "object",
