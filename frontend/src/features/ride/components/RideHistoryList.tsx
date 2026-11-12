@@ -9,6 +9,7 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { RideHistoryFilters } from "./RideHistoryFilters"
 import { EMPTY_RIDE_FILTER, hasRideFilter, toRideQuery, type RideFilterState, type RideQuery } from "../lib/rideFilter"
 import { listMyRides } from "../../../services/rideService"
+import { fetchRouteStopSequence, listRoutes } from "../../../services/networkCatalogService"
 import type { RideHistory } from "../../../types/ride"
 import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
 
@@ -70,6 +71,19 @@ function distanceLabel(metres: number | null, tag: string, t: Translate): string
   const km = (metres / 1000).toLocaleString(tag, { maximumFractionDigits: 3 })
   const metresLabel = metres.toLocaleString(tag)
   return t("ride.distanceValue", { km, metres: metresLabel, fallback: "{{km}} km · {{metres}} m" })
+}
+
+function elapsedLabel(boardedAt: string, nowMs: number, t: Translate): string {
+  const start = Date.parse(boardedAt)
+  if (Number.isNaN(start)) return t("ride.unknownTime", { fallback: "Không rõ giờ" })
+  const totalSeconds = Math.max(0, Math.floor((nowMs - start) / 1000))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  const clock = hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+  return t("ride.durationRiding", { time: clock, fallback: "Đang đi · {{time}}" })
 }
 
 function durationLabel(boardedAt: string, alightedAt: string | null, t: Translate): string {
@@ -273,7 +287,7 @@ function RideHistoryRow({
   )
 }
 
-function RideDetailModal({
+export function RideDetailModal({
   ride,
   tag,
   t,
@@ -329,14 +343,112 @@ function rideMapStops(ride: RideHistory, t: Translate): RouteMapStop[] {
   return stops
 }
 
+function sameStop(code: string | null, name: string | null, stopCode: string, stopName: string): boolean {
+  const leftCode = code?.trim().toUpperCase()
+  const rightCode = stopCode.trim().toUpperCase()
+  if (leftCode && rightCode && leftCode === rightCode) return true
+  const leftName = name?.trim().toLowerCase()
+  const rightName = stopName.trim().toLowerCase()
+  return Boolean(leftName && rightName && leftName === rightName)
+}
+
+let catalogRoutes: ReturnType<typeof listRoutes> | null = null
+
+/**
+ * The route drawn the same way as the trip screen: GET /routes, then GET /routes/{id}/stop-sequence.
+ * Boarding and alighting stops are marked on that line. One load per route; the live clock must not fetch again.
+ */
+function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
+  const [stops, setStops] = useState<RouteMapStop[] | null>(null)
+  const routeCode = ride.routeCode
+  const originCode = ride.originStopCode
+  const originName = ride.originStopName
+  const destinationCode = ride.destinationStopCode
+  const destinationName = ride.destinationStopName
+
+  useEffect(() => {
+    let cancelled = false
+    const fallback = rideMapStops(ride, t)
+    const finish = (next: RouteMapStop[]) => {
+      if (!cancelled) setStops(next)
+    }
+    if (!routeCode) {
+      finish(fallback)
+      return () => {
+        cancelled = true
+      }
+    }
+    catalogRoutes ??= listRoutes()
+    catalogRoutes
+      .then(async (routes) => {
+        const match = routes.find((route) => route.routeCode.toUpperCase() === routeCode.toUpperCase())
+        if (!match) return null
+        return fetchRouteStopSequence(match.routeId)
+      })
+      .then((sequence) => {
+        if (cancelled) return
+        if (!sequence || sequence.stops.length === 0) {
+          finish(fallback)
+          return
+        }
+        finish(
+          sequence.stops.map((stop) => ({
+            id: stop.stopId,
+            code: stop.stopCode,
+            name: stop.stopName,
+            latitude: stop.latitude,
+            longitude: stop.longitude,
+            kind: sameStop(originCode, originName, stop.stopCode, stop.stopName)
+              ? "board"
+              : sameStop(destinationCode, destinationName, stop.stopCode, stop.stopName)
+                ? "alight"
+                : stop.terminal
+                  ? "terminal"
+                  : "stop",
+          })),
+        )
+      })
+      .catch(() => {
+        catalogRoutes = null
+        finish(fallback)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [routeCode, ride.rideId, originCode, originName, destinationCode, destinationName, ride.originLatitude, ride.originLongitude, ride.destinationLatitude, ride.destinationLongitude, t])
+
+  if (stops == null) {
+    return (
+      <p className="m-0 rounded-xl border border-border bg-surface-muted p-4 text-sm text-text-muted">
+        {t("ride.mapLoading", { fallback: "Đang tải bản đồ tuyến" })}
+      </p>
+    )
+  }
+  if (stops.length === 0) return null
+  return (
+    <RouteMap
+      stops={stops}
+      mode={ride.mode === "METRO" ? "metro" : "bus"}
+      wheelZoom
+      ariaLabel={t("ride.mapAria", { fallback: "Bản đồ điểm lên và điểm xuống của chuyến đi" })}
+    />
+  )
+}
+
 function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Translate }) {
   const boardedClock = formatClock(ride.boardedAt, tag)
   const boardedDay = formatDay(ride.boardedAt, tag)
   const alightedClock = ride.alightedAt ? formatClock(ride.alightedAt, tag) : null
   const alightedDay = ride.alightedAt ? formatDay(ride.alightedAt, tag) : null
   const fare = fareLabel(ride, tag)
-  const onBoard = durationLabel(ride.boardedAt, ride.alightedAt, t)
-  const mapStops = rideMapStops(ride, t)
+  const riding = ride.status === "OPEN" && ride.alightedAt == null
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!riding) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [riding])
+  const onBoard = riding ? elapsedLabel(ride.boardedAt, now, t) : durationLabel(ride.boardedAt, ride.alightedAt, t)
 
   return (
     <article className={`overflow-hidden rounded-lg border border-border border-l-4 bg-surface p-4 ${MODE_ACCENT[ride.mode]}`}>
@@ -366,34 +478,90 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 items-stretch gap-3 rounded-lg border border-border bg-surface-muted p-3 sm:grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)] sm:p-4">
-        <JourneyPoint
-          label={t("ride.boardedAt", { fallback: "Giờ lên" })}
-          clock={boardedClock ?? t("ride.unknownTime", { fallback: "Không rõ giờ" })}
-          day={boardedDay}
-          stop={ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })}
-          dotClass={MODE_DOT[ride.mode]}
-        />
-        <div className="flex flex-col items-center justify-center border-y border-dashed border-border py-2 text-center sm:border-x sm:border-y-0 sm:px-3 sm:py-0">
-          <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            {t("ride.duration", { fallback: "Thời gian trên xe" })}
-          </p>
-          <p className="m-0 mt-1 text-sm font-semibold text-text">{onBoard}</p>
-        </div>
-        <JourneyPoint
-          label={t("ride.alightedAt", { fallback: "Giờ xuống" })}
-          clock={alightedClock ?? "—"}
-          day={alightedDay}
-          stop={
-            ride.destinationStopName ??
-            (ride.alightedAt
-              ? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })
-              : t("ride.notYetAlighted", { fallback: "Chưa quẹt xuống" }))
-          }
-          dotClass={ride.alightedAt ? MODE_DOT[ride.mode] : "border-2 border-warning bg-surface"}
-          muted={!ride.alightedAt}
-          align="end"
-        />
+      <div className="mt-4 rounded-lg border border-border bg-surface-muted p-3 sm:p-4">
+        <ol className="m-0 list-none space-y-3 p-0">
+          <li className="relative flex gap-3 pb-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${MODE_DOT[ride.mode]}`} />
+              <span className="mt-1 w-px flex-1 bg-border" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {t("ride.boardedAt", { fallback: "Giờ lên" })}
+              </p>
+              <p className="m-0 mt-0.5 text-sm font-semibold text-text">
+                {ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })}
+              </p>
+              <p className="m-0 mt-0.5 text-xs tabular-nums text-text-muted">
+                {boardedClock ?? t("ride.unknownTime", { fallback: "Không rõ giờ" })}
+                {boardedDay ? ` · ${boardedDay}` : ""}
+              </p>
+            </div>
+          </li>
+
+          <li className="relative flex gap-3 pb-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-border" />
+              <span className="mt-1 w-px flex-1 bg-border" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {t("ride.duration", { fallback: "Thời gian trên xe" })}
+              </p>
+              <p className="m-0 mt-0.5 text-sm font-semibold text-text">{onBoard}</p>
+              <p className="m-0 mt-0.5 text-xs text-text-muted">{distanceLabel(ride.distanceM, tag, t)}</p>
+            </div>
+          </li>
+
+          <li className="relative flex gap-3 pb-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span
+                className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
+                  ride.alightedAt ? MODE_DOT[ride.mode] : "border-2 border-warning bg-surface"
+                }`}
+              />
+              <span className="mt-1 w-px flex-1 bg-border" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {t("ride.alightedAt", { fallback: "Giờ xuống" })}
+              </p>
+              <p className={`m-0 mt-0.5 text-sm font-semibold ${ride.alightedAt ? "text-text" : "text-text-muted"}`}>
+                {ride.destinationStopName ??
+                  (ride.alightedAt
+                    ? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })
+                    : t("ride.notYetAlighted", { fallback: "Chưa quẹt xuống" }))}
+              </p>
+              <p className="m-0 mt-0.5 text-xs tabular-nums text-text-muted">
+                {alightedClock ?? "—"}
+                {alightedDay ? ` · ${alightedDay}` : ""}
+              </p>
+            </div>
+          </li>
+
+          <li className="relative flex gap-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span
+                className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
+                  ride.status === "OPEN" ? "bg-warning" : "bg-success"
+                }`}
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {ride.fareAmountVnd != null
+                  ? t("ride.fareRecorded", { fallback: "Cước đã ghi nhận" })
+                  : t("ride.farePending", { fallback: "Chưa chốt cước" })}
+              </p>
+              <p className="m-0 mt-0.5 text-sm font-bold tabular-nums text-primary">
+                {ride.fareAmountVnd != null ? fare : "—"}
+              </p>
+              <p className="m-0 mt-0.5 text-xs text-text-muted">
+                {t(`ride.coverageType.${ride.coverageType}`, { fallback: ride.coverageType })}
+              </p>
+            </div>
+          </li>
+        </ol>
       </div>
 
       <dl className="m-0 mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -413,48 +581,10 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
         />
       </dl>
 
-      {mapStops.length > 0 ? (
-        <div className="mt-3">
-          <RouteMap
-            stops={mapStops}
-            mode={ride.mode === "METRO" ? "metro" : "bus"}
-            drawLine={false}
-            ariaLabel={t("ride.mapAria", { fallback: "Bản đồ điểm lên và điểm xuống của chuyến đi" })}
-          />
-        </div>
-      ) : null}
+      <div className="mt-3">
+        <RideRouteMap ride={ride} t={t} />
+      </div>
     </article>
-  )
-}
-
-function JourneyPoint({
-  label,
-  clock,
-  day,
-  stop,
-  dotClass,
-  muted = false,
-  align = "start",
-}: {
-  label: string
-  clock: string
-  day: string | null
-  stop: string
-  dotClass: string
-  muted?: boolean
-  align?: "start" | "end"
-}) {
-  const alignClass = align === "end" ? "sm:items-end sm:text-right" : "sm:items-start sm:text-left"
-  return (
-    <div className={`flex min-w-0 flex-col ${alignClass}`}>
-      <p className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden />
-        {label}
-      </p>
-      <p className={`m-0 mt-1 text-xl font-bold tabular-nums leading-tight ${muted ? "text-text-muted" : "text-text"}`}>{clock}</p>
-      {day ? <p className="m-0 text-xs capitalize text-text-muted">{day}</p> : null}
-      <p className={`m-0 mt-1 text-sm font-medium ${muted ? "text-text-muted" : "text-text"}`}>{stop}</p>
-    </div>
   )
 }
 

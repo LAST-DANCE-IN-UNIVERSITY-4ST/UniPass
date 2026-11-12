@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Button, Modal, Tag } from "antd"
+import { Button, Modal } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { NotificationDto } from "../../../types/notification"
 import { formatNotificationTime, formatRelativeTime } from "../lib/formatNotificationTime"
@@ -29,13 +29,12 @@ function MetaRow({ label, children, last }: { label: string; children: ReactNode
 
 /**
  * Full text of one notification: the category icon and chip, the title, the message in a readable block, and a short
- * table with the type, the status and the times. Opening it marks it read (UNI-81 Q21).
+ * table with the type and the time it arrived. Opening it marks it read (UNI-81 Q21).
  */
 export function NotificationDetailModal({ notification, onClose }: NotificationDetailModalProps) {
   const { locale, t } = useTranslation()
   const meta = notification ? notificationMeta(notification) : null
   const colors = meta ? toneColors(meta.tone) : null
-  const unread = notification?.status === "SENT"
 
   return (
     <Modal
@@ -90,19 +89,9 @@ export function NotificationDetailModal({ notification, onClose }: NotificationD
             <MetaRow label={t("notifications.detailKind", { fallback: "Loại thông báo" })}>
               {t(meta.categoryKey, { fallback: meta.categoryFallback })}
             </MetaRow>
-            <MetaRow label={t("notifications.detailStatus", { fallback: "Trạng thái" })}>
-              <Tag className="m-0" color={unread ? "processing" : "default"} bordered={false}>
-                {unread ? t("notifications.statusUnread", { fallback: "Chưa đọc" }) : t("notifications.statusRead", { fallback: "Đã đọc" })}
-              </Tag>
-            </MetaRow>
-            <MetaRow label={t("notifications.detailReceived", { fallback: "Nhận lúc" })} last={!notification.readAt}>
+            <MetaRow label={t("notifications.detailReceived", { fallback: "Nhận lúc" })} last>
               {formatNotificationTime(notification.createdAt, locale)}
             </MetaRow>
-            {notification.readAt ? (
-              <MetaRow label={t("notifications.detailRead", { fallback: "Đọc lúc" })} last>
-                {formatNotificationTime(notification.readAt, locale)}
-              </MetaRow>
-            ) : null}
           </div>
         </div>
       ) : null}

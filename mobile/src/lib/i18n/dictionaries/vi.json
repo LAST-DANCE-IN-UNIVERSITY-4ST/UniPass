@@ -1128,7 +1128,7 @@
     "status": {
       "OPEN": "Đang đi",
       "COMPLETED": "Hoàn thành",
-      "EXIT_INFERRED": "Suy ra điểm xuống",
+      "EXIT_INFERRED": "Không quẹt xuống",
       "CANCELLED": "Đã hủy",
       "DISPUTED": "Đang khiếu nại",
       "FARE_FAILED": "Lỗi tính cước"

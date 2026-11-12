@@ -1128,7 +1128,7 @@
     "status": {
       "OPEN": "In progress",
       "COMPLETED": "Completed",
-      "EXIT_INFERRED": "Exit inferred",
+      "EXIT_INFERRED": "No tap-out",
       "CANCELLED": "Cancelled",
       "DISPUTED": "Disputed",
       "FARE_FAILED": "Fare failed"
