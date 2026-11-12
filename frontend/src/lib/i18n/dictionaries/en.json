@@ -968,7 +968,44 @@
     "chipTopup": "Top-ups",
     "chipSpend": "Spending",
     "chipRefund": "Refunds",
-    "receiptBalanceNow": "Current balance"
+    "receiptBalanceNow": "Current balance",
+    "scan": {
+      "backToWallet": "Back to wallet",
+      "expiredTitle": "The QR code has expired, your wallet was not credited",
+      "restartHint": "Create a new code to top up {{amount}}. You will enter your PIN again.",
+      "restart": "Create a new code",
+      "notYet": "No payment seen yet. Try again in a few seconds.",
+      "screenshotHint": "Holding this phone? Take a screenshot of the QR code and scan the picture in the app. Do not use the phone's own camera: it opens the gateway page and shows a bank code.",
+      "sandboxHelpTitle": "First time with ZaloPay Sandbox?",
+      "sandboxHelp1": "Install the ZaloPay Sandbox app from developers.zalopay.vn, not the real ZaloPay app.",
+      "sandboxHelp2": "Sign in with a phone number; the default OTP on ZaloPay's test wallet page is 111111.",
+      "sandboxHelp3": "Verify your identity in the app, then add test money under Deposit before scanning, because a new wallet has no balance.",
+      "keepOpenHint": "If you leave this screen the order stays open until time runs out; continue from Pending top-ups.",
+      "copyCode": "Copy transaction code",
+      "copied": "Copied",
+      "copyFailed": "Could not copy"
+    },
+    "pending": {
+      "title": "Top-ups waiting for payment",
+      "remaining": "{{time}} left",
+      "resume": "Continue payment"
+    },
+    "outcome": {
+      "paidTitle": "Top-up successful",
+      "pendingTitle": "Confirming your payment",
+      "failedTitle": "Top-up failed",
+      "expiredTitle": "QR code expired",
+      "paidNote": "The money has been added to your UniPass wallet.",
+      "pendingNote": "If you have paid, your balance updates as soon as ZaloPay confirms. You can check again or go to your wallet.",
+      "failedNote": "Your wallet was not credited. If you were charged on ZaloPay, your balance updates when ZaloPay confirms.",
+      "expiredNote": "Your wallet was not credited. Create a new code to top up; you will enter your PIN again.",
+      "sandboxBadge": "Test transaction · simulated money",
+      "method": "Paid with",
+      "time": "Time",
+      "balance": "Wallet balance now",
+      "code": "Transaction code",
+      "topUpMore": "Top up more"
+    }
   },
   "recommendation": {
     "title": "Trip suggestion",

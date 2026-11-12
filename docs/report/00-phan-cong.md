@@ -251,3 +251,5 @@ Khiếu nại, thông báo, báo cáo ([09](../database/09-dispute-notification-
 - Lần đầu dùng một từ chuyên môn thì giải thích ngay trong câu đó.
 - Số tiền và số ga chỉ lấy từ tài liệu đã có. Thiếu thì ghi vào bảng câu hỏi, không tự điền.
 - Không chép lại danh sách cột. Ghi tên bảng và dẫn link.
+
+Ngày 12/11/2026 (UNI-83), theo yêu cầu của người dùng, anhnt9 (Thu) làm thêm ứng dụng di động cho hành khách ở `mobile/`, trong đó có các màn của **Bảo** (Đo): tuyến, bản đồ, giờ chạy, lịch sử chuyến và hồ sơ danh tính. Ứng dụng chỉ hiển thị dữ liệu từ API hiện có và dùng lại code web bằng `scripts/sync-mobile-shared.mjs`; không đổi bảng, không đổi logic ghi chuyến hay cước. Chi tiết ở `docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-83-qr-zalopay-va-app-mobile.md`.

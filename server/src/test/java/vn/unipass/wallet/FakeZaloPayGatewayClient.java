@@ -13,6 +13,9 @@ class FakeZaloPayGatewayClient implements ZaloPayGatewayClient {
     /** How many times ZaloPay was asked about an order. */
     final java.util.concurrent.atomic.AtomicInteger queries = new java.util.concurrent.atomic.AtomicInteger();
 
+    /** How many times ZaloPay was asked about each order code. */
+    final java.util.Map<String, java.util.concurrent.atomic.AtomicInteger> queriesByOrder = new java.util.concurrent.ConcurrentHashMap<>();
+
     @Override
     public CreatedOrder createOrder(Map<String, Object> fields) {
         lastAppTransId = String.valueOf(fields.get("app_trans_id"));
@@ -25,6 +28,7 @@ class FakeZaloPayGatewayClient implements ZaloPayGatewayClient {
     public QueryResult queryOrder(String appTransId) {
         lastAppTransId = appTransId;
         queries.incrementAndGet();
+        queriesByOrder.computeIfAbsent(appTransId, key -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
         return next;
     }
 }

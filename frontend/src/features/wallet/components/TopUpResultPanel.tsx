@@ -2,25 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
-import { Alert, Button, Descriptions, Result, Skeleton } from "antd"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Alert, Button, Skeleton } from "antd"
 import { FormPanel } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { confirmGatewayReturn, getWalletBalance } from "../../../services/walletService"
 import type { TopUpReturnDto, WalletBalanceDto } from "../../../types/wallet"
-import { formatVnd } from "../lib/ledgerLabel"
+import { TopUpOutcome, type OutcomeKind } from "./TopUpOutcome"
 import { TopUpReceipt } from "./TopUpReceipt"
 
 const POLL_INTERVAL_MS = 3_000
 const MAX_POLLS = 8
-
-function expiryLabel(iso: string): string {
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return "—"
-  return parsed.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false })
-}
 
 /**
  * Result of a top-up after the browser came back from the gateway. The server asks the gateway for the real outcome
@@ -29,6 +23,7 @@ function expiryLabel(iso: string): string {
  */
 export function TopUpResultPanel() {
   const { t } = useTranslation()
+  const router = useRouter()
   const searchParams = useSearchParams()
   const query = searchParams.toString()
   const appTransId = searchParams.get("app_trans_id")
@@ -134,70 +129,25 @@ export function TopUpResultPanel() {
     )
   }
 
-  const amount = formatVnd(result.amountVnd)
-  const status = result.status
-  const resultStatus = status === "SUCCEEDED" ? "success" : status === "PENDING" ? "info" : "error"
-  const title =
-    status === "SUCCEEDED"
-      ? t("wallet.result.success", { amount, fallback: "Nạp {{amount}} vào ví thành công" })
-      : status === "PENDING"
-        ? t("wallet.result.pending", { fallback: "Đang chờ cổng thanh toán xác nhận" })
-        : status === "CANCELLED"
-          ? t("wallet.result.cancelled", { fallback: "Bạn đã huỷ thanh toán, ví chưa được cộng tiền" })
-          : t("wallet.result.failed", { fallback: "Thanh toán không thành công, ví chưa được cộng tiền" })
+  const kind: OutcomeKind =
+    result.status === "SUCCEEDED" ? "paid" : result.status === "PENDING" ? "pending" : "failed"
 
   return (
     <FormPanel>
-      <div className="p-4 sm:p-5">
-        {result.sandbox ? (
-          <Alert
-            type="info"
-            showIcon
-            title={t("wallet.sandboxNotice", {
-              fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật.",
-            })}
-            className="mb-3"
-          />
-        ) : null}
-        <Result
-          status={resultStatus}
-          title={title}
-          subTitle={
-            status === "PENDING"
-              ? t("wallet.result.pendingHint", {
-                  fallback:
-                    "Nếu bạn đã thanh toán, số dư sẽ được cập nhật ngay khi cổng xác nhận. Trên máy tính, quét mã QR bằng app ZaloPay Sandbox.",
-                })
-              : undefined
-          }
-          extra={[
-            status === "PENDING" ? (
-              <Button key="again" loading={checking} onClick={() => void check(0)}>
-                {t("wallet.result.checkAgain", { fallback: "Kiểm tra lại" })}
-              </Button>
-            ) : null,
-            status === "SUCCEEDED" && balance ? (
-              <Button key="receipt" onClick={() => setShowReceipt(true)}>
-                {t("wallet.result.viewReceipt", { fallback: "Xem biên lai" })}
-              </Button>
-            ) : null,
-            <Link key="wallet" href="/wallet">
-              <Button type="primary">{t("wallet.result.backToWallet", { fallback: "Về ví của tôi" })}</Button>
-            </Link>,
-          ]}
-        />
-        <Descriptions column={1} size="small" bordered className="mx-auto max-w-md">
-          <Descriptions.Item label={t("wallet.result.amountLabel", { fallback: "Số tiền" })}>{amount}</Descriptions.Item>
-          <Descriptions.Item label={t("wallet.result.orderCodeLabel", { fallback: "Mã giao dịch" })}>
-            <code className="font-mono text-xs break-all">{result.appTransId}</code>
-          </Descriptions.Item>
-          {status === "PENDING" ? (
-            <Descriptions.Item label={t("wallet.result.expiresLabel", { fallback: "Hạn thanh toán" })}>
-              {expiryLabel(result.expiresAt)}
-            </Descriptions.Item>
-          ) : null}
-        </Descriptions>
-      </div>
+      <TopUpOutcome
+        kind={kind}
+        amountVnd={result.amountVnd}
+        appTransId={result.appTransId}
+        paidAt={result.paidAt}
+        balanceVnd={balance?.balanceVnd ?? null}
+        sandbox={result.sandbox}
+        checking={checking}
+        onCheckAgain={() => void check(0)}
+        onBackToWallet={() => router.push("/wallet?tab=ledger")}
+        onTopUpMore={() => router.push("/wallet?tab=topup")}
+        onReceipt={balance ? () => setShowReceipt(true) : undefined}
+        onRestart={() => router.push("/wallet?tab=topup")}
+      />
       {showReceipt && balance ? (
         <TopUpReceipt
           posted={balance}

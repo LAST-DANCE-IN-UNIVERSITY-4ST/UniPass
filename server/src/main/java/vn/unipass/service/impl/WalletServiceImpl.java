@@ -90,21 +90,24 @@ public class WalletServiceImpl implements WalletService {
         UUID userId = currentUserService.currentUserId();
         requireOwnedAccount(userId, transitAccountId, "getBalance");
 
-        AccountBalance balance = accountBalanceRepository.findById(transitAccountId)
-                .orElseThrow(() -> {
-                    log.warn("[WalletService.getBalance] Wallet not found for transitAccountId: {}", transitAccountId);
-                    systemLogService.log("WalletService", "getBalance", "WARN", "Wallet not found: " + transitAccountId);
-                    return new AppException(ErrorCode.WALLET_NOT_FOUND);
-                });
+        // The balance row is created on the first posting (UNI-26 Q7). A read before that is 0 VND,
+        // so the rider can open the top-up form. 404 stays only when the transit account does not exist.
+        AccountBalance balance = accountBalanceRepository.findById(transitAccountId).orElse(null);
+        WalletBalanceResponse response = balance == null
+                ? WalletBalanceResponse.builder()
+                        .transitAccountId(transitAccountId)
+                        .balanceVnd(0L)
+                        .overdraftLimitVnd(0L)
+                        .build()
+                : walletMapper.toBalanceResponse(balance, null);
 
         long openHoldVnd = ledgerEntryJdbcRepository.sumOpenHoldVnd(transitAccountId);
+        long balanceVnd = response.getBalanceVnd();
         log.info("[WalletService.getBalance] Found balance: {} VND, open hold: {} VND for transitAccountId: {}",
-                balance.getBalanceVnd(), openHoldVnd, transitAccountId);
+                balanceVnd, openHoldVnd, transitAccountId);
         systemLogService.log("WalletService", "getBalance", "INFO",
-                "Retrieved balance: " + balance.getBalanceVnd() + " VND, openHold: " + openHoldVnd
+                "Retrieved balance: " + balanceVnd + " VND, openHold: " + openHoldVnd
                         + " VND for account: " + transitAccountId);
-
-        WalletBalanceResponse response = walletMapper.toBalanceResponse(balance, null);
         response.setOpenHoldVnd(openHoldVnd);
         response.setTopUpChannel(TopUpChannel.choose(zaloPayProperties.configured(), zaloPayProperties.sandbox(),
                 paymentProperties.directTopUpEnabled()));

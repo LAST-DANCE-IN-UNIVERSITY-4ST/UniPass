@@ -620,6 +620,7 @@ Thu (Collect): wallet balance and top-up.
 | GET | `/api/v1/wallets/{transitAccountId}/pin` | Get my wallet PIN status |
 | POST | `/api/v1/wallets/{transitAccountId}/pin` | Set or change my wallet PIN |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up` | Top up a wallet |
+| GET | `/api/v1/wallets/{transitAccountId}/top-up-requests` | List my open top-up requests |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up-requests` | Ask to top up a wallet through the payment gateway |
 | GET | `/api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}` | Read one top-up request |
 
@@ -843,6 +844,49 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.topUpChannel` | enum (GATEWAY_SANDBOX, GATEWAY_LIVE, DIRECT_DEMO, NONE) |  | How a top-up reaches the wallet now: GATEWAY_SANDBOX (simulated money), GATEWAY_LIVE, DIRECT_DEMO (credited at once, demo only) or NONE. Only filled when the call reads the balance |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
+| `message` | string |  |  |
+
+### GET `/api/v1/wallets/{transitAccountId}/top-up-requests`
+
+**List my open top-up requests**
+
+Returns the caller's own top-up requests that are still PENDING and inside the payment window, newest first, each with the QR link (paymentUrl), appTransId, amount and expiresAt, so a rider who left the QR screen can continue. Only status=PENDING is accepted. A request that is expired, paid or failed is not listed. Source: UNI-83 Q5, Q10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `status (query)` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | Only PENDING is accepted |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The open requests; an empty list when there is none. |
+| 400 | status is missing or is not PENDING (INVALID_KEY). |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TopUpRequestResponse[] |  |  |
+| `data[].amountVnd` | integer int64 |  | Requested amount in VND, an integer. example `100000` |
+| `data[].appId` | integer int32 |  | ZaloPay app id passed to payOrder. 0 when only the status is read |
+| `data[].appTransId` | string,null |  | ZaloPay app_trans_id. The result page sends it back so the server can query the order |
+| `data[].createdAt` | string date-time |  | When the request was created |
+| `data[].expiresAt` | string date-time |  | When the request stops being payable (15 minutes after creation) |
+| `data[].paymentId` | string uuid |  | Id of the payment line that tracks this top-up. example `"0b1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data[].paymentUrl` | string,null |  | The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read |
+| `data[].sandbox` | boolean |  | True when the money moves through the gateway sandbox, so the screen must say it is simulated money |
+| `data[].status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | PENDING until the gateway confirms; SUCCEEDED once the wallet is credited; FAILED, CANCELLED when it will not be |
+| `data[].transitAccountId` | string uuid |  | Transit account the money will be added to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data[].zpTransToken` | string,null |  | Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read |
 | `message` | string |  |  |
 
 ### POST `/api/v1/wallets/{transitAccountId}/top-up-requests`

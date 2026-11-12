@@ -1,6 +1,9 @@
 package vn.unipass.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import vn.unipass.enums.PaymentStatus;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.util.List;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -56,6 +59,24 @@ public class TopUpPaymentController {
         IdempotentResult<TopUpRequestResponse> result = topUpPaymentService.createTopUp(transitAccountId, request,
                 idempotencyKey, clientIp(http));
         return ApiResponse.success(ResponseMessage.CREATE_TOPUP_REQUEST_SUCCESS, result.body());
+    }
+
+    @Operation(summary = "List my open top-up requests",
+            description = "Returns the caller's own top-up requests that are still PENDING and inside the payment window, newest first, each with "
+                    + "the QR link (paymentUrl), appTransId, amount and expiresAt, so a rider who left the QR screen can continue. Only "
+                    + "status=PENDING is accepted. A request that is expired, paid or failed is not listed. Source: UNI-83 Q5, Q10.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The open requests; an empty list when there is none."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "status is missing or is not PENDING (INVALID_KEY)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller does not own this transit account (UNAUTHORIZED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No wallet exists for this transit account (WALLET_NOT_FOUND).")
+    })
+    @GetMapping("/{transitAccountId}/top-up-requests")
+    public ApiResponse<List<TopUpRequestResponse>> listPending(
+            @Parameter(description = "Transit account that owns the wallet.") @PathVariable UUID transitAccountId,
+            @Parameter(description = "Only PENDING is accepted.") @RequestParam(required = false) PaymentStatus status) {
+        return ApiResponse.success(ResponseMessage.LIST_PENDING_TOPUPS_SUCCESS,
+                topUpPaymentService.listPending(transitAccountId, status));
     }
 
     @Operation(summary = "Read one top-up request",

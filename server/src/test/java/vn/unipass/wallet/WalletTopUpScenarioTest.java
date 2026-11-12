@@ -234,6 +234,9 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     void t13_firstTopUpCreatesBalanceRow() throws Exception {
         Wallet a = newWallet("ACTIVE");
         assertThat(storedBalance(a.transitAccountId())).isNull();
+        getBalance(loginAs(a), a.transitAccountId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.balanceVnd").value(0));
 
         topUp(loginAs(a), a.transitAccountId(), 100000).andExpect(status().isOk());
 

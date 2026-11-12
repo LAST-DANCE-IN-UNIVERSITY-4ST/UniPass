@@ -9,13 +9,17 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +29,7 @@ import vn.unipass.domain.idempotency.IdempotencyRequest;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
 import vn.unipass.domain.ledger.LedgerSource;
+import vn.unipass.domain.payment.TopUpStatusChanged;
 import vn.unipass.dto.request.payment.ZaloPayCallbackRequest;
 import vn.unipass.dto.request.wallet.CreateTopUpRequest;
 import vn.unipass.dto.response.payment.ZaloPayCallbackResponse;
@@ -61,6 +66,7 @@ import vn.unipass.service.ZaloPayGatewayClient.CreatedOrder;
 import vn.unipass.service.ZaloPayGatewayClient.QueryResult;
 import vn.unipass.service.WalletPinService;
 import vn.unipass.service.calculator.ZaloPayEndpoints;
+import vn.unipass.service.calculator.ZaloPayOrderLink;
 import vn.unipass.service.calculator.ZaloPaySigner;
 import vn.unipass.util.MoneyUtils;
 
@@ -75,11 +81,22 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     static final DateTimeFormatter APP_TRANS_DAY = DateTimeFormatter.ofPattern("yyMMdd");
     static final ObjectMapper JSON = new ObjectMapper();
-    /** The public return check asks ZaloPay at most once per order in this window (UNI-80 G7). */
-    static final Duration RETURN_QUERY_COOLDOWN = Duration.ofSeconds(2);
+    /**
+     * ZaloPay is asked about one order at most once in this window, whoever asks (a screen, the background check). The
+     * screens read our own database in between, so many riders watching a QR cost ZaloPay one query per order per 10
+     * seconds (UNI-83, was 2 seconds in UNI-80 G7).
+     */
+    static final Duration RETURN_QUERY_COOLDOWN = Duration.ofSeconds(10);
+    /** A rider's own "I have paid" press may ask again after this shorter window. */
+    static final Duration FRESH_QUERY_COOLDOWN = Duration.ofSeconds(2);
+    /** The background check looks at orders created within this time; ZaloPay keeps the status 48 hours. */
+    static final Duration RECONCILE_LOOKBACK = Duration.ofHours(48);
 
     /** What ZaloPay said about one payment, reduced to what the wallet needs to decide. */
     enum Outcome { SUCCESS, FAILED, UNKNOWN }
+
+    private static final Duration FAILED_RECHECK_LOOKBACK = Duration.ofHours(24);
+    private static final Duration FAILED_RECHECK_COOLDOWN = Duration.ofMinutes(5);
 
     TransitAccountRepository transitAccountRepository;
     PaymentRepository paymentRepository;
@@ -94,9 +111,11 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
     ZaloPayGatewayClient gatewayClient;
     TransactionTemplate transactionTemplate;
     Clock clock;
+    ApplicationEventPublisher events;
     NotificationPublisher notificationPublisher;
     // One process only: a second API instance would keep its own windows. Entries older than a minute are dropped.
     Map<String, Instant> lastReturnQuery = new ConcurrentHashMap<>();
+    AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.EPOCH);
 
     // One request to top up through ZaloPay. Same checks as the direct top-up, then a PENDING payment and order_url.
     @Override
@@ -175,6 +194,10 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
             throw new AppException(ErrorCode.PAYMENT_ORDER_REJECTED);
         }
         payment.setProviderTxnId(appTransId);
+        // Kept so the pending list can draw the same QR again (UNI-83 G2): the order token and app id, nothing else.
+        // A gateway that accepts but sends no token leaves it empty; the pending list then has no QR to redraw, and nothing throws (review F12).
+        payment.setProviderPayload(Map.of("zpTransToken", order.zpTransToken() == null ? "" : order.zpTransToken(),
+                "appId", order.appId()));
         paymentRepository.save(payment);
 
         TopUpRequestResponse response = present(payment);
@@ -199,28 +222,134 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         return present(refreshFromGateway(payment));
     }
 
+    // The WebSocket asks before it lets a screen watch an order: only the owner of the wallet may.
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canWatch(UUID userId, String appTransId) {
+        return paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, appTransId)
+                .filter(this::isGatewayTopUp)
+                .map(payment -> accountOwnership.isOwner(userId, payment.getTransitAccountId()))
+                .orElse(false);
+    }
+
+    // The owner's open requests, so the QR can be shown again after the rider left the screen (UNI-83 Q5, G3).
+    @Override
+    @Transactional(readOnly = true)
+    public List<TopUpRequestResponse> listPending(UUID transitAccountId, PaymentStatus status) {
+        log.info("[TopUpPaymentService.listPending] account: {}, status: {}", transitAccountId, status);
+        if (status != PaymentStatus.PENDING) {
+            log.warn("[TopUpPaymentService.listPending] Only PENDING is accepted, got {}", status);
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        UUID userId = currentUserService.currentUserId();
+        requireOwnedAccount(userId, transitAccountId, "listPending");
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        List<TopUpRequestResponse> open = paymentRepository
+                .findByTransitAccountIdAndPurposeAndProviderCodeAndStatusOrderByCreatedAtDesc(transitAccountId,
+                        PaymentPurpose.WALLET_TOPUP, PROVIDER, PaymentStatus.PENDING)
+                .stream()
+                .filter(payment -> payment.getCreatedAt().plusMinutes(properties.expireMinutes()).isAfter(now))
+                .map(this::presentWithQr)
+                .filter(response -> response.getPaymentUrl() != null && !response.getPaymentUrl().isBlank())
+                .toList();
+        systemLogService.log("TopUpPaymentService", "listPending", "INFO",
+                "Listed " + open.size() + " open top-up requests for account " + transitAccountId);
+        return open;
+    }
+
+    // One open request with its QR link rebuilt from the stored order token.
+    private TopUpRequestResponse presentWithQr(Payment payment) {
+        TopUpRequestResponse response = present(payment);
+        Map<String, Object> stored = payment.getProviderPayload();
+        String token = stored == null ? "" : String.valueOf(stored.getOrDefault("zpTransToken", ""));
+        int appId = stored != null && stored.get("appId") instanceof Number number ? number.intValue() : 0;
+        response.setAppTransId(payment.getProviderTxnId());
+        response.setZpTransToken(token);
+        response.setAppId(appId);
+        response.setPaymentUrl(ZaloPayOrderLink.pageUrl(properties.createUrl(), properties.appId(), "", token));
+        return response;
+    }
+
     // The redirect only names the order. The result comes from the query API, at most once per order every 2 seconds.
     @Override
-    public TopUpReturnResponse confirmFromReturn(String appTransId, String clientIp) {
+    public TopUpReturnResponse confirmFromReturn(String appTransId, String clientIp, boolean fresh) {
         log.info("[TopUpPaymentService.confirmFromReturn] Browser returned for app_trans_id: {}", appTransId);
         requireGatewayEnabled();
         Payment payment = paymentRepository.findByProviderCodeAndProviderTxnId(PROVIDER, appTransId)
                 .filter(this::isGatewayTopUp)
                 .orElseThrow(() -> new AppException(ErrorCode.TOPUP_REQUEST_NOT_FOUND));
-        Payment current = queryWindowOpen(appTransId) ? refreshFromGateway(payment) : payment;
+        Payment current = queryWindowOpen(appTransId, fresh ? FRESH_QUERY_COOLDOWN : RETURN_QUERY_COOLDOWN)
+                ? refreshFromGateway(payment)
+                : payment;
         TopUpReturnResponse response = topUpPaymentMapper.toReturnResponse(current);
         response.setExpiresAt(current.getCreatedAt().plusMinutes(properties.expireMinutes()));
         response.setSandbox(properties.sandbox());
         return response;
     }
 
+    // The background check (UNI-83): ZaloPay is asked about each open order, so money taken is credited even when no screen
+    // is open and no callback reached us. The row lock and the status check in applyOutcome keep it to one credit.
+    @Override
+    public int reconcilePending(int batchSize) {
+        if (!properties.configured()) {
+            return 0;
+        }
+        OffsetDateTime since = OffsetDateTime.now(clock).minus(RECONCILE_LOOKBACK);
+        List<Payment> open = paymentRepository.findOpenGatewayTopUps(PROVIDER, PaymentPurpose.WALLET_TOPUP,
+                PaymentStatus.PENDING, since, PageRequest.of(0, Math.max(1, batchSize)));
+        int settled = 0;
+        for (Payment payment : open) {
+            if (!queryWindowOpen(payment.getProviderTxnId(), RETURN_QUERY_COOLDOWN)) {
+                continue;
+            }
+            try {
+                if (refreshFromGateway(payment).getStatus() != PaymentStatus.PENDING) {
+                    settled++;
+                }
+            } catch (RuntimeException ex) {
+                log.warn("[TopUpPaymentService.reconcilePending] Could not check payment {}: {}", payment.getPaymentId(),
+                        ex.getClass().getSimpleName());
+            }
+        }
+        // Orders we closed as FAILED when our window ended, one minute before ZaloPay's: a rider who paid in that minute is
+        // credited here when the callback never came (UNI-83 review F1, answer "ask again for FAILED orders"). Each order is
+        // asked at most every 5 minutes and only for 24 hours.
+        List<Payment> closed = paymentRepository.findOpenGatewayTopUpsNewestFirst(PROVIDER, PaymentPurpose.WALLET_TOPUP,
+                PaymentStatus.FAILED, OffsetDateTime.now(clock).minus(FAILED_RECHECK_LOOKBACK),
+                PageRequest.of(0, Math.max(1, batchSize)));
+        int recovered = 0;
+        for (Payment payment : closed) {
+            if (!queryWindowOpen(payment.getProviderTxnId(), FAILED_RECHECK_COOLDOWN)) {
+                continue;
+            }
+            try {
+                if (refreshFromGateway(payment).getStatus() == PaymentStatus.SUCCEEDED) {
+                    recovered++;
+                }
+            } catch (RuntimeException ex) {
+                log.warn("[TopUpPaymentService.reconcilePending] Could not recheck failed payment {}: {}", payment.getPaymentId(),
+                        ex.getClass().getSimpleName());
+            }
+        }
+        if (!open.isEmpty() || recovered > 0) {
+            log.info("[TopUpPaymentService.reconcilePending] Looked at {} open top-ups, {} settled, {} recovered from FAILED",
+                    open.size(), settled, recovered);
+        }
+        return settled + recovered;
+    }
+
     // True when ZaloPay may be asked about this order now; records the time so a flood of calls gets the stored state.
-    private boolean queryWindowOpen(String appTransId) {
+    private boolean queryWindowOpen(String appTransId, Duration cooldown) {
         Instant now = clock.instant();
-        lastReturnQuery.values().removeIf(at -> at.isBefore(now.minus(Duration.ofMinutes(1))));
+        // Old entries are swept at most every 30 seconds, so a busy screen never scans the whole map per call.
+        Instant swept = lastSweep.get();
+        if (swept.plusSeconds(30).isBefore(now) && lastSweep.compareAndSet(swept, now)) {
+            // An entry must outlive the longest cooldown (the FAILED recheck), or the cooldown would end early (UNI-83 review-2 N1).
+            lastReturnQuery.values().removeIf(at -> at.isBefore(now.minus(FAILED_RECHECK_COOLDOWN).minusSeconds(60)));
+        }
         boolean[] open = {false};
         lastReturnQuery.compute(appTransId, (key, last) -> {
-            if (last == null || !last.plus(RETURN_QUERY_COOLDOWN).isAfter(now)) {
+            if (last == null || !last.plus(cooldown).isAfter(now)) {
                 open[0] = true;
                 return now;
             }
@@ -367,6 +496,7 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         payment.setLedgerBusinessDate(entry.businessDate());
         payment.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
         paymentRepository.save(payment);
+        events.publishEvent(new TopUpStatusChanged(payment.getProviderTxnId(), PaymentStatus.SUCCEEDED));
         log.info("[TopUpPaymentService.credit] Payment {} succeeded, +{} VND, balance after: {} VND", payment.getPaymentId(),
                 payment.getAmountVnd(), entry.balanceAfterVnd());
         systemLogService.log("TopUpPaymentService", "credit", "INFO", "Gateway top-up +" + payment.getAmountVnd()
@@ -396,6 +526,7 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
         payment.setStatus(status);
         payment.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
         paymentRepository.save(payment);
+        events.publishEvent(new TopUpStatusChanged(payment.getProviderTxnId(), status));
         log.info("[TopUpPaymentService.finish] Payment {} is now {}", payment.getPaymentId(), status);
         systemLogService.log("TopUpPaymentService", "finish", "INFO",
                 "Top-up payment " + payment.getPaymentId() + " ended as " + status + ", wallet not credited");

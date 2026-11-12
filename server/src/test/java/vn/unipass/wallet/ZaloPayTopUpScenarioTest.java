@@ -43,7 +43,9 @@ import vn.unipass.service.ZaloPayGatewayClient.QueryResult;
         "unipass.zalopay.query-url=https://sb-openapi.zalopay.vn/v2/query",
         "unipass.zalopay.redirect-url=http://localhost:3000/wallet/topup-result",
         "unipass.zalopay.callback-url=http://localhost:8080/api/v1/payments/zalopay/callback",
-        "unipass.zalopay.expire-minutes=15"
+        "unipass.zalopay.expire-minutes=15",
+        // The background check is driven by the tests that name it, never by the timer.
+        "unipass.zalopay.reconcile-delay-seconds=3600"
 })
 class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
 
@@ -365,8 +367,8 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
                 .andExpect(jsonPath("$.data.status").value("FAILED"));
 
         gateway.next = new QueryResult(1, 100_000L);
-        // The return check asks ZaloPay at most once per order every 2 seconds (UNI-80 G7).
-        clock.advance(Duration.ofSeconds(3));
+        // The return check asks ZaloPay at most once per order every 10 seconds (UNI-83).
+        clock.advance(Duration.ofSeconds(11));
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
                 .andExpect(jsonPath("$.data.status").value("SUCCEEDED"));
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
@@ -396,7 +398,7 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-80 T25 two returns inside 2 seconds ask ZaloPay once; after 3 seconds it is asked again")
+    @DisplayName("UNI-83 T18 two returns inside 10 seconds ask ZaloPay once; after 11 seconds it is asked again; fresh=true asks after 3")
     void t25_returnIsRateLimitedPerOrder() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
@@ -405,14 +407,124 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
 
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
                 .andExpect(status().isOk());
+        clock.advance(Duration.ofSeconds(3));
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PENDING"));
         assertThat(gateway.queries.get() - before).isEqualTo(1);
 
-        clock.advance(Duration.ofSeconds(3));
-        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()).param("fresh", "true"))
                 .andExpect(status().isOk());
         assertThat(gateway.queries.get() - before).isEqualTo(2);
+
+        clock.advance(Duration.ofSeconds(11));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", c.txnRef()))
+                .andExpect(status().isOk());
+        assertThat(gateway.queries.get() - before).isEqualTo(3);
+    }
+
+    @Autowired
+    vn.unipass.service.TopUpPaymentService topUps;
+
+    @Test
+    @DisplayName("UNI-83 T14 the background check credits a paid order with no screen open and no callback, once")
+    void t27_backgroundCheckCreditsPaidOrder() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(1, 100_000L);
+
+        topUps.reconcilePending(10);
+        clock.advance(Duration.ofSeconds(11));
+        topUps.reconcilePending(10);
+
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("SUCCEEDED");
+        assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
+        assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UNI-83 T15 the background check ends an unpaid order as FAILED once its 15 minutes are over, without crediting")
+    void t28_backgroundCheckClosesUnpaidOrder() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(3, 100_000L);
+        clock.advance(Duration.ofMinutes(16));
+
+        topUps.reconcilePending(10);
+
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("FAILED");
+        assertThat(balanceOf(a.transitAccountId())).isZero();
+    }
+
+    @Test
+    @DisplayName("UNI-83 T32 an order closed FAILED at our expiry is asked again, and credited once when ZaloPay says it was paid")
+    void t28b_backgroundCheckRecoversFailedOrderPaidInTheLastMinute() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(3, 100_000L);
+        clock.advance(Duration.ofMinutes(16));
+        topUps.reconcilePending(10);
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("FAILED");
+
+        gateway.next = new QueryResult(1, 100_000L);
+        clock.advance(Duration.ofMinutes(6));
+        topUps.reconcilePending(10);
+        clock.advance(Duration.ofMinutes(6));
+        topUps.reconcilePending(10);
+
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("SUCCEEDED");
+        assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
+        assertThat(topUpLines(a.transitAccountId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UNI-83 T33 a FAILED order is asked about at most once in 5 minutes, even when the run repeats every minute")
+    void t28c_failedRecheckKeepsItsCooldown() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        String order = gateway.lastAppTransId;
+        gateway.next = new QueryResult(3, 100_000L);
+        clock.advance(Duration.ofMinutes(16));
+        topUps.reconcilePending(10);
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("FAILED");
+        clock.advance(Duration.ofMinutes(6));
+        topUps.reconcilePending(10);
+        int afterFirstRecheck = gateway.queriesByOrder.get(order).get();
+
+        for (int minute = 1; minute <= 4; minute++) {
+            clock.advance(Duration.ofMinutes(1));
+            topUps.reconcilePending(10);
+        }
+
+        assertThat(gateway.queriesByOrder.get(order).get()).isEqualTo(afterFirstRecheck);
+    }
+
+    @Test
+    @DisplayName("UNI-83 T16 one background run asks ZaloPay about at most the batch size")
+    void t29_backgroundCheckRespectsBatchSize() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        create(session, a.transitAccountId(), 100_000);
+        create(session, a.transitAccountId(), 200_000);
+        gateway.next = new QueryResult(3, 0L);
+        int before = gateway.queries.get();
+
+        topUps.reconcilePending(1);
+
+        // The database is shared with other tests' open orders, so the cap is the claim: never more than the batch size.
+        assertThat(gateway.queries.get() - before).isLessThanOrEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("UNI-83 T17 the background check does nothing when the gateway answers an amount that differs from the order")
+    void t30_backgroundCheckRefusesAmountMismatch() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(1, 50_000L);
+
+        topUps.reconcilePending(10);
+
+        assertThat(paymentStatus(c.paymentId())).isEqualTo("PENDING");
+        assertThat(balanceOf(a.transitAccountId())).isZero();
     }
 
     @Test
@@ -429,5 +541,97 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
         create(loginAs(a), a.transitAccountId(), 100_000);
 
         assertThat(gateway.lastExpireSeconds).isEqualTo("960");
+    }
+
+    private ResultActions listPending(Cookie session, UUID account, String status) throws Exception {
+        var request = MockMvcRequestBuilders.get(API + "/" + account + "/top-up-requests").cookie(session);
+        return mvc.perform(status == null ? request : request.param("status", status));
+    }
+
+    @Test
+    @DisplayName("UNI-83 T1 the pending list returns the 2 open orders newest first with the QR link, and not the paid one")
+    void t1b_pendingListReturnsOpenOrders() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        Created first = create(session, a.transitAccountId(), 100_000);
+        Created second = create(session, a.transitAccountId(), 200_000);
+        Created paid = create(session, a.transitAccountId(), 50_000);
+        callback(paid, 50_000).andExpect(jsonPath("$.return_code").value(1));
+
+        listPending(session, a.transitAccountId(), "PENDING").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].amountVnd").value(200_000))
+                .andExpect(jsonPath("$.data[0].appTransId").value(second.txnRef()))
+                .andExpect(jsonPath("$.data[1].appTransId").value(first.txnRef()))
+                .andExpect(jsonPath("$.data[0].paymentUrl").value(org.hamcrest.Matchers.startsWith("https://qcgateway.zalopay.vn/openinapp?order=")))
+                .andExpect(jsonPath("$.data[0].expiresAt").exists());
+    }
+
+    @Test
+    @DisplayName("UNI-83 T2 an order past its 15 minutes and an order that failed are not in the pending list")
+    void t2b_pendingListLeavesOutExpiredAndFailed() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        Created open = create(session, a.transitAccountId(), 100_000);
+        Created failed = create(session, a.transitAccountId(), 200_000);
+        gateway.next = new QueryResult(2, 200_000L);
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/payments/zalopay/return").param("app_trans_id", failed.txnRef()))
+                .andExpect(jsonPath("$.data.status").value("FAILED"));
+        clock.advance(Duration.ofMinutes(16));
+
+        listPending(session, a.transitAccountId(), "PENDING").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        assertThat(open.txnRef()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("UNI-83 T3 another passenger gets 403 and a wallet that does not exist gets 404")
+    void t3b_pendingListOwnership() throws Exception {
+        Wallet owner = newWallet("ACTIVE");
+        Wallet other = newWallet("ACTIVE");
+
+        listPending(loginAs(other), owner.transitAccountId(), "PENDING").andExpect(status().isForbidden());
+        listPending(loginAs(owner), UUID.randomUUID(), "PENDING").andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest(name = "UNI-83 T4 status {0} is refused")
+    @ValueSource(strings = {"SUCCEEDED", "BOGUS"})
+    void t4_pendingListAcceptsOnlyPending(String status) throws Exception {
+        Wallet a = newWallet("ACTIVE");
+
+        listPending(loginAs(a), a.transitAccountId(), status).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("UNI-83 T4 a missing status is refused")
+    void t4_pendingListNeedsAStatus() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+
+        listPending(loginAs(a), a.transitAccountId(), null).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("UNI-83 T6 only the order token and the app id are kept in ProviderPayload, no key and no MAC")
+    void t6_providerPayloadKeepsOnlyTokenAndAppId() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+
+        String payload = admin().queryForObject("select ProviderPayload::text from tblPayment where PaymentId = ?", String.class,
+                UUID.fromString(c.paymentId()));
+
+        assertThat(payload).contains("zpTransToken").contains("appId").doesNotContain("mac").doesNotContain("key");
+    }
+
+    @Test
+    @DisplayName("UNI-83 T7 the same Idempotency-Key twice leaves one open order in the pending list")
+    void t7_sameKeyLeavesOneOpenOrder() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        String key = UUID.randomUUID().toString();
+        requestTopUp(session, a.transitAccountId(), topUpBody(100_000), key).andExpect(status().isOk());
+        requestTopUp(session, a.transitAccountId(), topUpBody(100_000), key).andExpect(status().isOk());
+
+        listPending(session, a.transitAccountId(), "PENDING").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
     }
 }
