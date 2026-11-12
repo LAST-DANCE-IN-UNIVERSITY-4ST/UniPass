@@ -43,6 +43,7 @@ export function notificationHref(notification: NotificationDto): string | null {
       return statementId ? `/statements/${statementId}` : "/statements"
     case "WALLET_TOPUP":
     case "WALLET_TOPUP_FAILED":
+    case "TAP_DENIED_INSUFFICIENT_BALANCE":
       return "/wallet"
     case "TICKET_PURCHASED":
     case "TICKET_ACTIVATED":
