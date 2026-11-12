@@ -38,12 +38,17 @@ export function getTopUpRequest(transitAccountId: string, paymentId: string): Pr
   return apiRequest<TopUpRequestDto>(`/wallets/${transitAccountId}/top-up-requests/${paymentId}`)
 }
 
+/** The caller's open top-up requests, each with its QR link. Source: TopUpPaymentController GET /wallets/{id}/top-up-requests?status=PENDING (UNI-83 Q5). */
+export function listPendingTopUps(transitAccountId: string): Promise<TopUpRequestDto[]> {
+  return apiRequest<TopUpRequestDto[]>(`/wallets/${transitAccountId}/top-up-requests?status=PENDING`)
+}
+
 /**
  * The browser came back from ZaloPay. The page sends app_trans_id; the server asks ZaloPay for the result.
  * Source: ZaloPayCallbackController GET /payments/zalopay/return.
  */
-export function confirmGatewayReturn(queryString: string): Promise<TopUpReturnDto> {
-  return apiRequest<TopUpReturnDto>(`/payments/zalopay/return?${queryString}`)
+export function confirmGatewayReturn(queryString: string, fresh = false): Promise<TopUpReturnDto> {
+  return apiRequest<TopUpReturnDto>(`/payments/zalopay/return?${queryString}${fresh ? "&fresh=true" : ""}`)
 }
 
 /**

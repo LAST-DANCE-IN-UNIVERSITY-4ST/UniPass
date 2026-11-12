@@ -142,7 +142,7 @@ export function TopUpReceipt({ posted, onClose, sandbox = false, direct = false,
         </Button>
       ) : null}
       {saveError ? (
-        <p className="m-0 mt-2 text-sm text-error">{t("wallet.receiptDownloadError", { fallback: "Không tạo được biên lai PDF. Vui lòng thử lại." })}</p>
+        <p className="m-0 mt-2 text-sm text-danger">{t("wallet.receiptDownloadError", { fallback: "Không tạo được biên lai PDF. Vui lòng thử lại." })}</p>
       ) : null}
       <Button type="primary" size="large" block onClick={onClose} className="mt-3">
         {t("wallet.receiptDone", { fallback: "Hoàn tất" })}

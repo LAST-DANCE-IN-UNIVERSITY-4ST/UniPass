@@ -59,6 +59,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- WebSocket push of the top-up result to the screen (UNI-83 W1, approved 2026-11-12) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+
         <!-- Security, server-side sessions, OTP mail (srs-01 UP-IAM-14, UP-IAM-16; UNI-11 Q60) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

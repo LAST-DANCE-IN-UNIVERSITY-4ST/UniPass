@@ -64,6 +64,8 @@ const KEYS = [
   ["ZALOPAY_REDIRECT_URL", "http://localhost:3000/wallet/topup-result", "Frontend page the browser returns to after paying"],
   ["ZALOPAY_CALLBACK_URL", "", "Public callback URL. Empty on a machine ZaloPay cannot reach; the return page queries status instead"],
   ["ZALOPAY_EXPIRE_MINUTES", "15", "Minutes a top-up request stays open (UNI-79 Q12)"],
+  ["ZALOPAY_RECONCILE_DELAY_SECONDS", "10", "Seconds between background checks of open ZaloPay top-ups (UNI-83)"],
+  ["ZALOPAY_RECONCILE_BATCH_SIZE", "100", "Open top-ups one background check asks ZaloPay about (UNI-83)"],
   ["ZALOPAY_ALLOW_PRODUCTION", "false", "true lets this process call a ZaloPay host other than sb-openapi.zalopay.vn and take real money. Leave false for the sandbox"],
   ["PAYMENT_DIRECT_TOPUP_ENABLED", "false", "true keeps the old top-up that credits the wallet without a gateway (dev and automated runs only, UNI-79 Q22)"],
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.

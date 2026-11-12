@@ -968,7 +968,44 @@
     "chipTopup": "Nạp",
     "chipSpend": "Chi tiêu",
     "chipRefund": "Hoàn",
-    "receiptBalanceNow": "Số dư hiện tại"
+    "receiptBalanceNow": "Số dư hiện tại",
+    "scan": {
+      "backToWallet": "Về ví",
+      "expiredTitle": "Mã QR đã hết hạn, ví chưa được cộng tiền",
+      "restartHint": "Tạo mã mới để nạp {{amount}}. Bạn sẽ nhập lại mã PIN.",
+      "restart": "Tạo mã mới",
+      "notYet": "Chưa thấy thanh toán. Thử lại sau vài giây.",
+      "screenshotHint": "Đang cầm điện thoại này? Chụp màn hình mã QR rồi quét ảnh trong app. Đừng dùng camera sẵn của điện thoại: camera đó mở trang cổng và hiện mã ngân hàng.",
+      "sandboxHelpTitle": "Lần đầu dùng ZaloPay Sandbox?",
+      "sandboxHelp1": "Cài app ZaloPay Sandbox từ trang developers.zalopay.vn, không dùng app ZaloPay thật.",
+      "sandboxHelp2": "Đăng nhập bằng số điện thoại; mã OTP mặc định theo trang ví thử của ZaloPay là 111111.",
+      "sandboxHelp3": "Định danh trong app, rồi nạp tiền thử ở mục Deposit trước khi quét, vì ví mới chưa có số dư.",
+      "keepOpenHint": "Rời màn này thì đơn vẫn giữ đến hết giờ; bạn tiếp tục được từ mục Đơn nạp đang chờ.",
+      "copyCode": "Sao chép mã giao dịch",
+      "copied": "Đã sao chép",
+      "copyFailed": "Không sao chép được"
+    },
+    "pending": {
+      "title": "Đơn nạp đang chờ thanh toán",
+      "remaining": "Còn {{time}}",
+      "resume": "Tiếp tục thanh toán"
+    },
+    "outcome": {
+      "paidTitle": "Nạp tiền thành công",
+      "pendingTitle": "Đang xác nhận thanh toán",
+      "failedTitle": "Nạp tiền không thành công",
+      "expiredTitle": "Mã QR đã hết hạn",
+      "paidNote": "Số tiền đã được cộng vào ví UniPass của bạn.",
+      "pendingNote": "Nếu bạn đã thanh toán, số dư sẽ tự cập nhật khi ZaloPay xác nhận. Bạn có thể kiểm tra lại hoặc về ví.",
+      "failedNote": "Ví của bạn chưa được cộng tiền. Nếu đã bị trừ tiền ở ZaloPay, số dư sẽ tự cập nhật khi ZaloPay xác nhận.",
+      "expiredNote": "Ví của bạn chưa được cộng tiền. Tạo mã mới để nạp tiếp; bạn sẽ nhập lại mã PIN.",
+      "sandboxBadge": "Giao dịch thử nghiệm · tiền giả lập",
+      "method": "Nguồn tiền",
+      "time": "Thời gian",
+      "balance": "Số dư ví hiện tại",
+      "code": "Mã giao dịch",
+      "topUpMore": "Nạp thêm"
+    }
   },
   "recommendation": {
     "title": "Gợi ý chuyến đi",

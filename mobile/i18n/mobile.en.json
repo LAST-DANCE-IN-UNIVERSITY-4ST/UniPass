@@ -1,0 +1,34 @@
+{
+  "mobile": {
+    "staffTitle": "This app is for riders",
+    "staffBody": "Staff accounts work on the UniPass website. Please log out and sign in with a rider account.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "dateFormat": "Enter the date as dd/mm/yyyy, for example 05/11/2026.",
+    "loadMore": "Load more",
+    "keepTicket": "Keep ticket",
+    "qrLabel": "Virtual card QR code, show it at the gate",
+    "photoChoose": "Choose a photo from the library",
+    "photoRetake": "Choose another photo",
+    "phoneNumber": "Phone number",
+    "photoEvidence": "Photo of the proof document",
+    "photoCamera": "Take a photo",
+    "photoDenied": "UniPass has no permission for the camera or photos. Allow it in Settings and try again.",
+    "openSettings": "Open Settings"
+  },
+  "ride": {
+    "unknownDistance": "Not available",
+    "onBoard": "On board",
+    "unknownRoute": "Route unknown",
+    "originStop": "Boarding stop",
+    "destinationStop": "Alighting stop"
+  },
+  "gate": {
+    "mapEmpty": "No coordinates to draw the map."
+  },
+  "wallet": {
+    "scan": {
+      "loadError": "Could not open this top-up. Check the network and try again."
+    }
+  }
+}

@@ -8,7 +8,8 @@ import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../services/walletService"
 import { payOrderInZaloPay, shouldPayInsideZaloPay, ZaloPayPayCancelled } from "../lib/zalopayBridge"
-import type { TopUpChannel, WalletBalanceDto } from "../../../types/wallet"
+import type { TopUpChannel, TopUpRequestDto, WalletBalanceDto } from "../../../types/wallet"
+import { PendingTopUps } from "./PendingTopUps"
 import { QuickAmountChips } from "./QuickAmountChips"
 import { ZaloPayScanPanel } from "./ZaloPayScanPanel"
 import { TopUpReceipt } from "./TopUpReceipt"
@@ -20,6 +21,8 @@ export interface WalletTopUpFormProps {
   channel: TopUpChannel
   /** Called after a direct credit (no gateway). The panel refreshes the balance and the statement. */
   onCredited?: (posted: WalletBalanceDto) => void
+  /** "Về ví" on the end screen: the parent opens the statement. */
+  onDone?: () => void
 }
 
 type FormValues = { amountVnd: number }
@@ -33,7 +36,7 @@ const AMOUNT_STEP_VND = 1_000
  * only after the gateway confirms; the result page shows the outcome. In the demo channel the credit is direct. Feedback is an inline Alert, not antd's static
  * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
-export function WalletTopUpForm({ transitAccountId, channel, onCredited }: WalletTopUpFormProps) {
+export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone }: WalletTopUpFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const amountValue = Form.useWatch("amountVnd", form)
@@ -48,6 +51,10 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
     sandbox: boolean
   } | null>(null)
   const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
+  // Bumped when an order is made or the QR screen closes, so the pending list reads again (UNI-83 Q5).
+  const [pendingRefresh, setPendingRefresh] = useState(0)
+  // "Tạo mã mới" (UNI-83 Q4): the amount to ask the PIN for again once the amount form is back on screen.
+  const [restartAmount, setRestartAmount] = useState<number | null>(null)
 
   const [pinSet, setPinSet] = useState<boolean | null>(null)
   const [settingUpPin, setSettingUpPin] = useState(false)
@@ -76,6 +83,26 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
       cancelled = true
     }
   }, [transitAccountId])
+
+  // The form is not mounted while the QR screen shows, so the amount goes in and the PIN opens after it is back.
+  useEffect(() => {
+    if (zaloPayScan || restartAmount == null) return
+    form.setFieldValue("amountVnd", restartAmount)
+    pinForm.resetFields()
+    setPendingAmount(restartAmount)
+    setRestartAmount(null)
+  }, [zaloPayScan, restartAmount, form, pinForm])
+
+  const resumeOrder = (request: TopUpRequestDto) => {
+    if (!request.paymentUrl || !request.appTransId) return
+    setZaloPayScan({
+      url: request.paymentUrl,
+      appTransId: request.appTransId,
+      amountVnd: request.amountVnd,
+      expiresAt: request.expiresAt,
+      sandbox: request.sandbox,
+    })
+  }
 
   const onAmountFinish = (values: FormValues) => {
     setFeedback(null)
@@ -129,6 +156,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
         expiresAt: request.expiresAt,
         sandbox: request.sandbox,
       })
+      setPendingRefresh((n) => n + 1)
     } catch (err) {
       setRedirecting(false)
       const closed = err instanceof ZaloPayPayCancelled
@@ -193,6 +221,19 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
         amountVnd={zaloPayScan.amountVnd}
         expiresAt={zaloPayScan.expiresAt}
         sandbox={zaloPayScan.sandbox}
+        onCredited={onCredited}
+        onDone={onDone}
+        onBack={() => {
+          setZaloPayScan(null)
+          setPendingRefresh((n) => n + 1)
+        }}
+        onRestart={(amount) => {
+          // A new order needs a new idempotency key, or the server would replay the old one (UNI-72 Q8).
+          attemptRef.current = null
+          setZaloPayScan(null)
+          setRestartAmount(amount)
+          setPendingRefresh((n) => n + 1)
+        }}
       />
     )
   }
@@ -238,6 +279,9 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited }: Walle
           />
         ) : (
           <>
+            {channel === "GATEWAY_SANDBOX" || channel === "GATEWAY_LIVE" ? (
+              <PendingTopUps transitAccountId={transitAccountId} refreshToken={pendingRefresh} onResume={resumeOrder} />
+            ) : null}
             <div className="mb-3">
               <QuickAmountChips selected={amountValue} onPick={(amount) => form.setFieldValue("amountVnd", amount)} />
             </div>

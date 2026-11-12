@@ -128,6 +128,7 @@ export function WalletPanel() {
                     <WalletTopUpForm
                       transitAccountId={transitAccountId}
                       channel={channel}
+                      onDone={() => openTab("ledger")}
                       onCredited={(posted) => {
                         setBalanceVnd(posted.balanceVnd)
                         setOpenHoldVnd(posted.openHoldVnd ?? 0)

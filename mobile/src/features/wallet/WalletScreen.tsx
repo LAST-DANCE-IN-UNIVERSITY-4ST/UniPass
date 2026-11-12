@@ -1,0 +1,127 @@
+import { useLocalSearchParams, useRouter } from "expo-router"
+import { useCallback, useEffect, useState } from "react"
+import { StyleSheet, View } from "react-native"
+import { AlertBox, Button, Card, Screen, Segmented, Skeleton, Text } from "../../components/ui"
+import { ApiError } from "../../lib/api/apiClient"
+import { useTranslation } from "../../lib/i18n/i18nContext"
+import { fetchMyTransitAccount } from "../../services/transitAccountService"
+import { getWalletBalance } from "../../services/walletService"
+import { colors } from "../../theme/tokens"
+import type { TopUpChannel, WalletBalanceDto } from "../../types/wallet"
+import { formatVnd } from "./lib/ledgerLabel"
+import { LedgerList } from "./LedgerList"
+import { TopUpForm } from "./TopUpForm"
+
+type Tab = "ledger" | "topup"
+
+/** Balance card, then two tabs: the statement and top-up (UNI-80 Q2, Q6, Q7). Pull down to refresh. */
+export function WalletScreen() {
+  const { t } = useTranslation()
+  const router = useRouter()
+  const params = useLocalSearchParams<{ tab?: string; restartAmount?: string }>()
+  const [tab, setTab] = useState<Tab>(params.tab === "topup" || params.restartAmount ? "topup" : "ledger")
+  const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
+  const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
+  const [openHoldVnd, setOpenHoldVnd] = useState(0)
+  const [channel, setChannel] = useState<TopUpChannel>("NONE")
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [refreshToken, setRefreshToken] = useState(0)
+
+  useEffect(() => {
+    if (params.tab === "topup" || params.restartAmount) setTab("topup")
+  }, [params.tab, params.restartAmount])
+
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      const account = await fetchMyTransitAccount()
+      setTransitAccountId(account.transitAccountId)
+      const balance = await getWalletBalance(account.transitAccountId)
+      setBalanceVnd(balance.balanceVnd)
+      setOpenHoldVnd(balance.openHoldVnd ?? 0)
+      setChannel(balance.topUpChannel ?? "NONE")
+    } catch (err) {
+      setError(err instanceof ApiError && err.message ? err.message : t("wallet.loadError", { fallback: "Không tải được thông tin ví" }))
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [t])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const refresh = () => {
+    setRefreshing(true)
+    setRefreshToken((value) => value + 1)
+    void load()
+  }
+
+  const credited = (posted: WalletBalanceDto) => {
+    setBalanceVnd(posted.balanceVnd)
+    setOpenHoldVnd(posted.openHoldVnd ?? 0)
+    setRefreshToken((value) => value + 1)
+  }
+
+  const restart = params.restartAmount ? Number(params.restartAmount) : null
+
+  return (
+    <Screen title={t("wallet.title", { fallback: "Ví" })} subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })} icon="wallet" onRefresh={refresh} refreshing={refreshing}>
+      {error ? <AlertBox kind="error" message={error} /> : null}
+      {loading ? (
+        <Card>
+          <Skeleton rows={3} />
+        </Card>
+      ) : (
+        <>
+          <Card style={styles.balance}>
+            <View style={{ flex: 1 }}>
+              <Text variant="caption">{t("wallet.balanceCaption", { fallback: "Số dư" })}</Text>
+              <Text variant="title" color={colors.primary} style={styles.amount}>
+                {balanceVnd != null ? formatVnd(balanceVnd) : "—"}
+              </Text>
+              {openHoldVnd > 0 ? (
+                <Text variant="caption">{`${t("wallet.openHoldLabel", { fallback: "Đang tạm giữ" })}: ${formatVnd(openHoldVnd)}. ${t("wallet.openHoldHint", { fallback: "Quên quẹt xuống thì khoản này không được hoàn." })}`}</Text>
+              ) : null}
+            </View>
+            {tab !== "topup" && transitAccountId ? <Button kind="primary" block={false} icon="plus" title={t("wallet.topUpButton", { fallback: "Nạp tiền" })} onPress={() => setTab("topup")} /> : null}
+          </Card>
+          {transitAccountId ? (
+            <>
+              <Segmented<Tab>
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: "ledger", label: t("wallet.tabLedger", { fallback: "Giao dịch" }) },
+                  { value: "topup", label: t("wallet.tabTopUp", { fallback: "Nạp tiền" }) },
+                ]}
+              />
+              {tab === "ledger" ? (
+                <LedgerList transitAccountId={transitAccountId} refreshToken={refreshToken} />
+              ) : (
+                <TopUpForm
+                  transitAccountId={transitAccountId}
+                  channel={channel}
+                  restartAmount={restart}
+                  onCredited={credited}
+                  onDone={() => {
+                    setTab("ledger")
+                    router.setParams({ tab: "ledger", restartAmount: undefined })
+                  }}
+                />
+              )}
+            </>
+          ) : null}
+        </>
+      )}
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  balance: { flexDirection: "row", alignItems: "center", gap: 12 },
+  amount: { fontSize: 30, fontVariant: ["tabular-nums"] },
+})
