@@ -66,6 +66,10 @@ public class GlobalExceptionHandler {
             remember(status >= 500 ? "ERROR" : "WARN", exception.getErrorCode().name(),
                     path() + " " + exception.getMessage());
         }
+        if (exception.getData() != null) {
+            return ResponseEntity.status(exception.getErrorCode().getStatusCode())
+                    .body(ApiResponse.failure(exception.getErrorCode(), exception.getMessage(), exception.getData()));
+        }
         return ResponseEntity.status(exception.getErrorCode().getStatusCode())
                 .body(ApiResponse.failure(exception.getErrorCode(), exception.getMessage()));
     }

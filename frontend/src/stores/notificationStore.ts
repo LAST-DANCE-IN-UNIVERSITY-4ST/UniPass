@@ -15,6 +15,13 @@ export interface NotificationState {
   latest: NotificationDto[]
   loading: boolean
   failed: boolean
+  /**
+   * Bumps on every SSE `notification` push (and after a successful refresh from that push).
+   * Profile verify / other screens subscribe so FMC approve/reject updates UI without a full page reload.
+   */
+  liveTick: number
+  /** Called from the notification SSE when a new signal arrives. */
+  bumpLiveTick: () => void
   /** Reads the unread count and the newest notifications; a failure keeps the old values and sets `failed`. */
   refresh: () => Promise<void>
   /** Marks one notification read and refreshes. */
@@ -33,6 +40,8 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
   latest: [],
   loading: false,
   failed: false,
+  liveTick: 0,
+  bumpLiveTick: () => set((s) => ({ liveTick: s.liveTick + 1 })),
   refresh: async () => {
     set({ loading: true })
     try {
@@ -60,5 +69,5 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
     }
     await get().refresh()
   },
-  reset: () => set({ unread: 0, latest: [], loading: false, failed: false }),
+  reset: () => set({ unread: 0, latest: [], loading: false, failed: false, liveTick: 0 }),
 }))

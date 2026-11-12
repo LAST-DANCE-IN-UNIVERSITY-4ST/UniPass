@@ -15,6 +15,7 @@ export const POLL_INTERVAL_MS = 30_000
  */
 export function useNotificationStream(enabled: boolean): void {
   const refresh = useNotificationStore((s) => s.refresh)
+  const bumpLiveTick = useNotificationStore((s) => s.bumpLiveTick)
   const reset = useNotificationStore((s) => s.reset)
 
   useEffect(() => {
@@ -30,7 +31,9 @@ export function useNotificationStream(enabled: boolean): void {
       source.onopen = () => {
         void refresh()
       }
+      // Redis → SSE push when FMC (or anyone) creates a notification; bump liveTick so profile verify refreshes without reload.
       source.addEventListener("notification", () => {
+        bumpLiveTick()
         void refresh()
       })
     }
@@ -39,7 +42,10 @@ export function useNotificationStream(enabled: boolean): void {
       void refresh()
     }, POLL_INTERVAL_MS)
     const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh()
+      if (document.visibilityState === "visible") {
+        bumpLiveTick()
+        void refresh()
+      }
     }
     document.addEventListener("visibilitychange", onVisible)
 
@@ -48,5 +54,5 @@ export function useNotificationStream(enabled: boolean): void {
       document.removeEventListener("visibilitychange", onVisible)
       source?.close()
     }
-  }, [enabled, refresh, reset])
+  }, [enabled, refresh, bumpLiveTick, reset])
 }
