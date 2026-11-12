@@ -426,14 +426,14 @@
           "qrRefresh": "The QR code of the virtual card changes every 30 seconds.",
           "tapInOut": "One card works at metro gates, BRT gates and the readers on subsidised buses. Tap when you board and tap again when you get off."
         },
-        "source": "Decision 3680/QĐ-UBND, Article 2.8; notice of the Hanoi Transport Management and Operation Center of 28/08/2026; the Center's electronic ticket procedure in force from 01/07/2026."
+        "source": "Decision 3680/QĐ-UBND, Article 2.8; notice of the Hanoi Transport Management and Operation Center of 28/08/2026; The Center's electronic ticket procedure in force from 01/07/2026."
       },
       "revenue": {
         "title": "Sharing revenue between routes",
         "items": {
           "split": "The money of a multimodal ticket is shared among the routes the passenger rode, by the number of boardings and the distance on each route. The split is approved in two levels: the Transport Management and Operation Center, then the Department of Transport."
         },
-        "source": "Decision 3316/QĐ-UBND, Annex I item 3.4; Decision 3680/QĐ-UBND, Articles 15 and 19.1; UniPass approval procedure."
+        "source": "Decision 3316/QĐ-UBND, Annex I item 3.4; Decision 3680/QĐ-UBND, Articles 15 and 19.1."
       },
       "singleRide": {
         "title": "Single ride – pay per trip",
@@ -443,7 +443,7 @@
           "electronic": "Electronic payment charges the exact distance from boarding to alighting, including part of a kilometre, with no rounding.",
           "cash": "Cash fares are rounded up to the next thousand. A cash bus fare counts the distance from boarding to the end of the route and needs no tap when getting off; a cash metro fare is by station pair."
         },
-        "source": "Decision 3316/QĐ-UBND, Annex I item 3.2.1; Annex II (bus) and Annex III (metro)."
+        "source": "Decision 3316/QĐ-UBND, Annex I item 3.2.1, Annex II (bus) and Annex III (metro)."
       },
       "busHold": {
         "title": "Paying the bus from the wallet",
