@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "PW_HEADED_SLOW=400 playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:report": "playwright test"
+    "test:e2e:report": "playwright test",
+    "test:e2e:headed:report": "PW_HEADED_SLOW=400 playwright test --headed"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^2.1.2",

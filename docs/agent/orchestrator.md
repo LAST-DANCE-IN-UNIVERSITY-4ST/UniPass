@@ -345,7 +345,7 @@ A UI change asked after `approve ui`, at step 3 or 4: set `"ui": "pending"`, sto
 
 Stop until `approve 4`.
 
-Re-run after delivery or mid-coding feedback: prompt `unipass-automation-test <key>` (`rerun` / `dev`) — same script and labels.
+Re-run after delivery or mid-coding feedback: prompt `unipass-automation-test <key>` (`rerun` / `dev`) — same script and labels. Named-function UI auto test (outside a Jira gate): `unipass-automation-test feature <chức năng>` or “Hãy thực hiện auto test cho …” — skill mode **feature**: read code → QA → `docs/testing/TC-*.md` → human `approve tc` → Playwright with `evidenceShot` red rings → fill Result; does not replace step 4 / `KHỚP SPEC`.
 
 ## Step 5 — Deliver
 
