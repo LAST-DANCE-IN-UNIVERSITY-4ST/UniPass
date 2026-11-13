@@ -11,6 +11,7 @@ import org.springframework.session.SessionRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import vn.unipass.service.NotificationSignalListener;
+import vn.unipass.service.RideSignalListener;
 
 /**
  * Keeps the open SSE streams of each account and pushes a "notification" event when Redis signals a new one. A heartbeat
@@ -19,7 +20,7 @@ import vn.unipass.service.NotificationSignalListener;
  */
 @Slf4j
 @Component
-public class NotificationStreamHub implements NotificationSignalListener {
+public class NotificationStreamHub implements NotificationSignalListener, RideSignalListener {
 
     private final Map<UUID, Set<Subscriber>> subscribers = new ConcurrentHashMap<>();
     private final SessionRepository<?> sessionRepository;
@@ -61,6 +62,22 @@ public class NotificationStreamHub implements NotificationSignalListener {
         for (Subscriber subscriber : Set.copyOf(streams)) {
             try {
                 subscriber.emitter().send(SseEmitter.event().name("notification").data("new"));
+            } catch (IOException | IllegalStateException e) {
+                remove(userAccountId, subscriber);
+            }
+        }
+    }
+
+    // Tells every stream of the account that a ride changed; the QR screen then reloads its ride list. Carries no amount.
+    @Override
+    public void onRideChanged(UUID userAccountId) {
+        Set<Subscriber> streams = subscribers.get(userAccountId);
+        if (streams == null) {
+            return;
+        }
+        for (Subscriber subscriber : Set.copyOf(streams)) {
+            try {
+                subscriber.emitter().send(SseEmitter.event().name("ride").data("changed"));
             } catch (IOException | IllegalStateException e) {
                 remove(userAccountId, subscriber);
             }

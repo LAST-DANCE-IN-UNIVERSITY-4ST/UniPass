@@ -24,7 +24,15 @@ export type RouteMapProps = {
   drawLine?: boolean
   /** Height of the map frame. The trip drawer uses a shorter frame than the route board. */
   frameClassName?: string
+  /** Wheel zoom. Off on a long page so the page still scrolls; on inside a trip dialog. */
+  wheelZoom?: boolean
   ariaLabel: string
+}
+
+function stopsKey(stops: readonly RouteMapStop[]): string {
+  return stops
+    .map((stop) => `${stop.id}|${stop.latitude}|${stop.longitude}|${stop.kind ?? ""}|${stop.name}|${stop.code}`)
+    .join(";")
 }
 
 // tile.openstreetmap.org refuses the connection from this network, and CARTO paints "API KEY REQUIRED"
@@ -46,9 +54,12 @@ function escapeHtml(text: string): string {
  * A real map (OpenStreetMap tiles, Leaflet) of the stops of a route or the two stops of a ride, at the coordinates stored
  * for each stop (UNI-79 Q15, Q16, Q20). Leaflet is loaded in the browser only. It never changes any stop: it only draws.
  */
-export function RouteMap({ stops, mode, drawLine = true, frameClassName, ariaLabel }: RouteMapProps) {
+export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZoom = false, ariaLabel }: RouteMapProps) {
   const { t } = useTranslation()
   const holder = useRef<HTMLDivElement | null>(null)
+  const labels = useRef(t)
+  labels.current = t
+  const geometry = stopsKey(stops)
 
   useEffect(() => {
     const element = holder.current
@@ -63,13 +74,14 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, ariaLab
     void import("leaflet").then((leaflet) => {
       if (disposed || !holder.current) return
       const L = leaflet.default ?? leaflet
+      const translate = labels.current
       // Amber bus markers disappear on the light street map. Bus uses the info blue; metro stays green.
       const lineColor = cssColor(mode === "bus" ? "--color-info" : "--color-metro", "currentColor")
       const surface = cssColor("--color-surface", "white")
       const boardColor = cssColor("--color-info", lineColor)
       const alightColor = cssColor("--color-danger", lineColor)
 
-      const map = L.map(holder.current, { scrollWheelZoom: false, zoomControl: true })
+      const map = L.map(holder.current, { scrollWheelZoom: wheelZoom, zoomControl: true })
       L.tileLayer(TILE_URL, { subdomains: "abc", maxZoom: 20, attribution: TILE_ATTRIBUTION }).addTo(map)
 
       if (drawLine && usable.length > 1) {
@@ -92,11 +104,11 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, ariaLab
         const marker = L.marker([s.latitude, s.longitude], { icon, title: s.name, keyboard: true }).addTo(map)
         const role =
           s.kind === "board"
-            ? t("gate.mapBoard", { fallback: "Điểm lên" })
+            ? translate("gate.mapBoard", { fallback: "Điểm lên" })
             : s.kind === "alight"
-              ? t("gate.mapAlight", { fallback: "Điểm xuống" })
+              ? translate("gate.mapAlight", { fallback: "Điểm xuống" })
               : s.kind === "terminal"
-                ? t("gate.diagramTerminal", { fallback: "Cuối tuyến" })
+                ? translate("gate.diagramTerminal", { fallback: "Cuối tuyến" })
                 : ""
         marker.bindPopup(
           `<strong>${escapeHtml(s.name)}</strong><br/><span>${escapeHtml(s.code)}</span>` +
@@ -128,7 +140,9 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, ariaLab
       disposed = true
       cleanup?.()
     }
-  }, [stops, mode, drawLine, t])
+    // geometry, not the stops array: a parent that rebuilds the array every second (the live clock) must not
+    // destroy the map, or each zoom click is thrown away and the tiles load again.
+  }, [geometry, mode, drawLine, wheelZoom])
 
   const hasPoints = drawablePoints(stops).length > 0
   if (!hasPoints) {

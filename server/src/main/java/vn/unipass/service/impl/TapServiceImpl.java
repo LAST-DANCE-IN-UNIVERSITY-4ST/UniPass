@@ -27,6 +27,7 @@ import vn.unipass.dto.response.ticket.TicketActivationResult;
 import vn.unipass.dto.response.wallet.FareHoldResult;
 import vn.unipass.dto.response.wallet.FareMediumLookup;
 import vn.unipass.dto.response.wallet.FareReleaseResult;
+import vn.unipass.entity.Passenger;
 import vn.unipass.entity.Route;
 import vn.unipass.entity.RouteVariant;
 import vn.unipass.entity.RouteVariantStop;
@@ -60,6 +61,10 @@ import vn.unipass.service.RideWalletService;
 import vn.unipass.domain.notification.NotificationEvent;
 import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.RideSignalListener;
+import vn.unipass.repository.PassengerRepository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.SystemLogService;
@@ -95,6 +100,8 @@ public class TapServiceImpl implements TapService {
     SystemLogService systemLogService;
     Clock clock;
     NotificationPublisher notificationPublisher;
+    PassengerRepository passengerRepository;
+    RideSignalListener rideSignalListener;
     TapDenialNotifier tapDenialNotifier;
 
     @Override
@@ -139,6 +146,7 @@ public class TapServiceImpl implements TapService {
                         + (response.rideId() == null ? "" : " ride=" + response.rideId()));
         if (response.allowed()) {
             fraudTravelAlertService.checkAfterTap(medium, tappedAt, priorAllow);
+            signalRideChangedAfterCommit(medium.transitAccountId());
         }
         return response;
     }
@@ -458,6 +466,31 @@ public class TapServiceImpl implements TapService {
         return tapEventJdbcRepository.insert(businessDate, request.getDeviceId(), request.getDeviceSeq(), tappedAt, receivedAt,
                 false, tapType, medium.fareMediumId(), medium.transitAccountId(), ticketId, request.getStopId(), routeVariantId,
                 result, denyReason);
+    }
+
+    // After the tap commits, tells the passenger's open QR screen to reload its ride (display signal only, never fails the tap).
+    private void signalRideChangedAfterCommit(UUID transitAccountId) {
+        Runnable signal = () -> {
+            try {
+                UUID passengerId = passengerIdOf(transitAccountId);
+                if (passengerId == null) {
+                    return;
+                }
+                passengerRepository.findById(passengerId).map(Passenger::getUserAccountId).ifPresent(rideSignalListener::onRideChanged);
+            } catch (RuntimeException e) {
+                log.warn("[TapService.signalRideChanged] skipped: {}", e.getMessage());
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            signal.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                signal.run();
+            }
+        });
     }
 
     private UUID passengerIdOf(UUID transitAccountId) {

@@ -39,20 +39,34 @@ export function buildGateTapBannerItems(
     })
   }
   if (result.rideStatus === "OPEN" && result.fareAmountVnd != null) {
-    items.push({
-      label: t("gate.heldAmount", { fallback: "Đã giữ (đến cuối tuyến)" }),
-      value: formatVnd(result.fareAmountVnd),
-    })
+    if (result.fareAmountVnd === 0) {
+      items.push({
+        label: t("gate.fareAmount", { fallback: "Cước" }),
+        value: t("gate.boardNoWalletCharge", { fallback: "Vé hợp lệ / Miễn cước · Không trừ ví" }),
+      })
+    } else {
+      items.push({
+        label: t("gate.heldAmount", { fallback: "Đã giữ (đến cuối tuyến)" }),
+        value: formatVnd(result.fareAmountVnd),
+      })
+    }
   }
   const closed = result.rideStatus === "COMPLETED" || result.rideStatus === "EXIT_INFERRED"
   if (closed && result.fareAmountVnd != null) {
-    items.push({
-      label:
-        result.rideStatus === "EXIT_INFERRED"
-          ? t("gate.tripFareInferred", { fallback: "Phí chuyến (tính đến cuối tuyến)" })
-          : t("gate.tripFare", { fallback: "Phí chuyến" }),
-      value: formatVnd(result.fareAmountVnd),
-    })
+    if (result.fareAmountVnd === 0 && (result.releasedAmountVnd == null || result.releasedAmountVnd === 0)) {
+      items.push({
+        label: t("gate.tripFare", { fallback: "Phí chuyến" }),
+        value: t("gate.alightNoWalletCharge", { fallback: "Ghi nhận hành trình · Không trừ ví" }),
+      })
+    } else {
+      items.push({
+        label:
+          result.rideStatus === "EXIT_INFERRED"
+            ? t("gate.tripFareInferred", { fallback: "Phí chuyến (tính đến cuối tuyến)" })
+            : t("gate.tripFare", { fallback: "Phí chuyến" }),
+        value: formatVnd(result.fareAmountVnd),
+      })
+    }
   }
   if (closed && result.releasedAmountVnd != null && result.releasedAmountVnd > 0) {
     items.push({

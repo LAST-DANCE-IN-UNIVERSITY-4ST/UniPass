@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatCountdown, groupTickets, ticketGroupOf } from "../../../src/features/tickets/lib/ticketGrouping"
+import { formatCountdown, formatLiveCountdown, groupTickets, ticketGroupOf } from "../../../src/features/tickets/lib/ticketGrouping"
 import type { Translate } from "../../../src/lib/i18n/i18nContext"
 import type { PassengerTicket } from "../../../src/types/ticket"
 
@@ -58,5 +58,23 @@ describe("formatCountdown (UNI-80 U5)", () => {
     { id: "no end time", validTo: null, text: "" },
   ])("U5 $id reads $text", ({ validTo, text }) => {
     expect(formatCountdown(t, validTo, NOW)).toBe(text)
+  })
+})
+
+describe("formatLiveCountdown", () => {
+  it("counts days and a clock down to the second", () => {
+    const validTo = new Date(NOW + (3 * 86_400 + 18 * 3_600 + 7 * 60 + 5) * 1000).toISOString()
+    expect(formatLiveCountdown(t, validTo, NOW)).toBe("3 ngày 18:07:05")
+  })
+
+  it("counts a same-day remainder as hours, minutes and seconds", () => {
+    const validTo = new Date(NOW + (5 * 3_600 + 7 * 60 + 12) * 1000).toISOString()
+    expect(formatLiveCountdown(t, validTo, NOW)).toBe("05:07:12")
+  })
+
+  it("reads the last second and an ended pass", () => {
+    expect(formatLiveCountdown(t, new Date(NOW + 59_000).toISOString(), NOW)).toBe("00:00:59")
+    expect(formatLiveCountdown(t, new Date(NOW - 1000).toISOString(), NOW)).toBe("Đã hết hạn")
+    expect(formatLiveCountdown(t, null, NOW)).toBe("")
   })
 })

@@ -56,3 +56,20 @@ export function formatCountdown(t: Translate, validTo: string | null | undefined
   }
   return t("ticket.countdownMinutes", { minutes, fallback: "{{minutes}} phút" })
 }
+
+/** Remaining time as a clock that moves every second: "05:07:12", or "3 ngày 18:07:05" when a day or more is left. */
+export function formatLiveCountdown(t: Translate, validTo: string | null | undefined, nowMs: number): string {
+  if (!validTo) return ""
+  const end = Date.parse(validTo)
+  if (Number.isNaN(end)) return ""
+  const left = end - nowMs
+  if (left <= 0) return t("ticket.countdownEnded", { fallback: "Đã hết hạn" })
+  const totalSeconds = Math.floor(left / 1000)
+  const days = Math.floor(totalSeconds / 86_400)
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600)
+  const minutes = Math.floor((totalSeconds % 3_600) / 60)
+  const seconds = totalSeconds % 60
+  const clock = [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":")
+  if (days > 0) return t("ticket.countdownLiveDays", { days, clock, fallback: "{{days}} ngày {{clock}}" })
+  return clock
+}

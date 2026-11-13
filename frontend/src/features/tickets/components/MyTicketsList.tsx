@@ -9,14 +9,14 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { cancelTicket, listMyTickets } from "../../../services/ticketOrderService"
 import { TicketDetailModal } from "./TicketDetailModal"
 import { productLabel, ticketStatusLabel } from "../lib/productLabel"
-import { formatCountdown, groupTickets } from "../lib/ticketGrouping"
+import { formatLiveCountdown, groupTickets } from "../lib/ticketGrouping"
 import { formatDateTime } from "../../clearing/lib/clearingFormat"
 import type { PassengerTicket, PassengerTicketStatus } from "../../../types/ticket"
 
 /** The API caps a page at 100 tickets (UNI-72 Q1); one page is enough to group a rider's tickets. */
 const PAGE_SIZE = 100
 const ENDED_PREVIEW = 5
-const CLOCK_TICK_MS = 60_000
+const CLOCK_TICK_MS = 1_000
 
 const STATUS_COLOR: Record<PassengerTicketStatus, string> = {
   ISSUED: "default",
@@ -166,7 +166,7 @@ function TicketGroupSection({ title, empty, tickets, nowMs, cancellingId, onOpen
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {tickets.map((ticket, index) => {
-            const countdown = ticket.status === "ACTIVE" ? formatCountdown(t, ticket.validTo, nowMs) : ""
+            const countdown = ticket.status === "ACTIVE" ? formatLiveCountdown(t, ticket.validTo, nowMs) : ""
             return (
               <li
                 key={ticket.passengerTicketId}
