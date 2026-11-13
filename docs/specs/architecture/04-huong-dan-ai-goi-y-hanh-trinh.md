@@ -351,7 +351,7 @@ Quy trình của repo bắt buộc: dùng `UniBot <jira-key> <task>`, mỗi bư�
 ### Bước 2. Đồ thị mạng lưới
 
 1. Từ `RouteVariantStop` dựng, với mỗi biến thể tuyến, **danh sách điểm dừng có thứ tự** và cự ly tích lũy.
-2. Dựng **liên kết chuyển tuyến**: hai điểm dừng khác tuyến cách nhau ≤ `R` mét (Haversine) là chuyển được, thời gian đi bộ = `mét / 80 m/phút` (tốc độ đi bộ 80 m/phút là giả định `[Q2]`). Nếu điểm dừng cha-con đã có `ParentStop` (bảng `tblStop` có quan hệ cha), ưu tiên dùng quan hệ đó thay vì khoảng cách.
+2. Dựng **liên kết chuyển tuyến**: hai điểm dừng khác tuyến cách nhau ≤ `R` mét (Haversine) là chuyển được, thời gian đi bộ = `mét / 80 m/phút`. 80 m/phút được xác nhận ở tài liệu `05` mục 9.1 (bảng vùng đi bộ của NZTA: 400 m đi 5 phút). Nếu điểm dừng cha-con đã có `ParentStop` (bảng `tblStop` có quan hệ cha), ưu tiên dùng quan hệ đó thay vì khoảng cách.
 3. **Phát hiện thực tế:** các điểm dừng bus và ga metro trong seeder là **các bản ghi riêng** với tọa độ khác nhau (ví dụ `BUS_04_S04 Nguyễn Trãi`), nên không có chuyển tuyến nào trừ khi dựng theo khoảng cách. Hãy chắc chắn dữ liệu demo **có ít nhất một cặp bus và metro đủ gần nhau** để demo có chuyển tuyến. Nếu không, thêm điểm dừng demo qua seeder (việc này đổi dữ liệu seed, không phải schema, nhưng vẫn nên hỏi `[Q8]`).
 
 ### Bước 3. Cài `JourneyPlanner` (hàm thuần, dễ test)
@@ -455,7 +455,7 @@ Nguyên tắc chung đã có trong `10-ai.md §1`: AI **đề xuất và cảnh 
 
 ## 12. Các câu hỏi phải do người quyết định (`[Q#]`)
 
-Theo `CLAUDE.md`, tôi **không tự trả lời**. Mỗi câu cần điền ô Answer vào `SPECS.md` của task trước `approve 1`.
+Theo `CLAUDE.md`, tôi **không tự trả lời**. Mỗi câu cần điền ô Answer vào `SPECS.md` của task trước `approve 1`. **Cập nhật 13/11/2026:** người dùng đã đồng ý với các đề xuất bên dưới; bảng quyết định cuối nằm ở `05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md` mục 9.2 (`Q0` đến `Q10` và các câu thêm `Q11` đến `Q20`).
 
 | Mã | Câu hỏi | Ảnh hưởng | Tôi khuyến nghị (chỉ là gợi ý) |
 |---|---|---|---|
@@ -513,3 +513,22 @@ Theo `CLAUDE.md`, tôi **không tự trả lời**. Mỗi câu cần điền ô 
 - [ ] Nhật ký thay đổi thiết kế trong `docs/database/10-ai.md`, `SPECS.md`, `DELIVERY.md`.
 - [ ] OpenAPI đã export, `docs/api/` đã stage.
 - [ ] Người vận hành tự commit sau `approve 5` (agent không commit).
+
+---
+
+## 16. Ghi chú bổ sung (13/11/2026): hướng 2, thêm "cửa trước" cho tình huống người lạ đường
+
+Giáo viên nêu tình huống: *người không biết đường, có địa chỉ hiện tại, muốn đến vị trí A, AI hỗ trợ chỉ đường.* Đối chiếu với tài liệu này:
+
+| Điều giáo viên cần | Tài liệu này đã có chưa |
+|---|---|
+| Tìm các cách đi giữa hai điểm, có chuyển tuyến | Có (mục 5.1, 7.3: RAPTOR) |
+| Xếp hạng theo khách, có vé tháng và ví | Có (mục 5.2) |
+| Giải thích "vì sao đề xuất" | Có (mục 5.4, mẫu câu) |
+| **Nhập địa chỉ hiện tại và nơi cần đến** | **Chưa.** Đầu vào là `originStopId` và `destinationStopId` (mục 7.2), khách phải biết trước trạm |
+| **Đoạn đi bộ từ chỗ đứng ra trạm và từ trạm cuối đến nơi cần đến** | **Chưa.** Đi bộ chỉ được tính khi chuyển tuyến (mục 8, bước 2) |
+| **Hướng dẫn từng bước dạng câu** | **Chưa.** Kết quả là bảng so sánh phương án |
+
+Hướng 2 được đề xuất: **giữ nguyên lõi ở tài liệu này** và thêm lớp phía trước: nhập điểm đi bằng "Vị trí của tôi", tên địa điểm demo hoặc chọn trạm; tìm vài trạm gần nhất ở hai đầu cùng đoạn đi bộ; truyền tập trạm đó vào `JourneyPlanner`; sinh hướng dẫn từng bước bằng mẫu câu (không LLM). Cách làm chi tiết, luồng dữ liệu, các bước code, ca kiểm thử và câu hỏi cần chốt (`Q11` đến `Q16`) nằm ở **`05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md`**.
+
+Hiện trạng đã kiểm trong repo khi viết ghi chú này: `GET /stops` chưa trả tọa độ (chỉ `stop-sequence` theo tuyến có), chưa có API hoặc bảng địa điểm. Quyết định mở rộng phạm vi (`Q0`) đã chốt ngày 13/11/2026 (xem tài liệu `05` mục 9.2); khi mở task code phải ghi vào nhóm P0 và nhật ký thiết kế theo `CLAUDE.md`.
