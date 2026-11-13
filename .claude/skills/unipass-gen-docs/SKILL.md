@@ -63,15 +63,32 @@ School format (from the university's report guide): numbering by chapter (Bảng
 
 Show the design, not the code. No pasted source. A special algorithm is a flowchart or pseudo-code, a flow between modules is a sequence diagram described in numbered steps. Name a class, table or endpoint only when it clarifies the point.
 
-Read like a person. Before sending a draft, check it against the signs of AI writing (Wikipedia, "Signs of AI writing") and fix the cause, not only the wording:
+Read like a person. The goal is a text that is accurate and sourced, not a text that passes a detector. Detectors are unreliable, and the signs below only point to a possible problem, so fix the cause, not only the wording. Before sending a draft, check it against the signs of AI writing (Wikipedia, "Signs of AI writing", sections 2, 3, 5, 6 and 11; the page is read in part, so re-check it when in doubt):
 - Claims with no source file. Delete the claim or move it to the question table.
-- Inflated words: "đóng vai trò then chốt", "mang tính đột phá", "bước ngoặt", "không chỉ… mà còn…", "góp phần nâng cao" with nothing measured.
-- A trailing clause that adds importance to a plain fact ("…, phản ánh sự phát triển của…").
+- Inflated words about importance: "đóng vai trò then chốt", "đóng vai trò quan trọng", "mang tính đột phá", "bước ngoặt", "là minh chứng cho", "đánh dấu", "góp phần nâng cao", with nothing measured.
+- Stock vocabulary: "đa dạng", "toàn diện", "tận dụng", "nổi bật", "thúc đẩy", "đảm bảo", "hiệu quả vượt trội". Keep a word only when a source or a measurement supports it.
+- A trailing clause that adds importance to a plain fact ("…, phản ánh sự phát triển của…", "…, góp phần…").
+- Vague connection: "gắn liền với", "liên quan đến", "có mối liên hệ với", without saying how.
+- Negative parallelism: "không chỉ… mà còn…", "không phải… mà là…", "chứ không phải…". Say the plain thing once.
+- Three items by habit. Use the number of items the source gives.
+- A lead that treats a list or a broad title as a proper name ("là danh sách theo thứ tự thời gian của…"). Say what the thing is and what it covers.
 - Vague sources: "các chuyên gia cho rằng", "nhiều nghiên cứu cho thấy". Name the file or document.
+- Hedging about sources: "cần lưu ý rằng", "chưa có nhiều tài liệu công bố", "không được ghi nhận rộng rãi", "nên được xem như… thay vì…", "chưa đủ để khẳng định". Either state the limit and the file that shows it, or move it to the question table.
 - A fixed "Thách thức và hướng phát triển" paragraph that ends on a hopeful sentence. Write the real limit.
 - "Là" replaced by "đóng vai trò là", "đảm nhiệm", "sở hữu".
-- Heavy bold, lists with a bold label on every line, emoji, a chatbot opener ("Dưới đây là…").
-- Every paragraph the same length and shape. Vary it. Say the plain thing first.
+- Heavy bold, lists with a bold label on every line, emoji, a chatbot opener ("Dưới đây là…") or closer ("Hy vọng nội dung này hữu ích").
+- Markdown symbols left in the body: `**`, `#`, `---`, `[text](url)`, `contentReference[oaicite:…]`. The script converts only the supported markdown, so check the draft before the dry run.
+- Leftover placeholders: "[…]", "XX/XX/XXXX", "INSERT_", "Mô tả ở đây", a date such as "2026-xx-xx" in an access-date field, and example.com links. Fill them or ask the human; never send them.
+- Vary sentence and paragraph length where the content allows it. This is a house style, not a detection sign.
+
+Citations. Every reference is checked before it enters the reference list:
+- Open each web link. It must work without a login and must not be cut at the start or end (a sign of a copy error). Remove tracking parameters such as `utm_source=`, `referrer=`. Give the access date.
+- A DOI must resolve to the cited paper. An ISBN must have a valid checksum.
+- A book needs page numbers, or a link to the text, to support a specific claim.
+- If a source cannot be checked, put it in the question table. Never keep an unchecked reference, and never invent one. A reference comes only from sources the human gave or that were read in this session.
+- No chatbot text, "↩" or broken citation syntax inside the reference list.
+
+Author check. The person who will defend the thesis must be able to explain each claim and its source. A claim they cannot explain goes to the question table.
 
 State what the system does and where it stops. A limit, an open assumption (`[Q#]`) or a "chưa xây dựng" is a normal sentence in the report, not something to hide.
 
