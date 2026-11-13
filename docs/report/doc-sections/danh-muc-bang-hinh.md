@@ -1,0 +1,18 @@
+# Danh mục bảng và hình đã viết
+
+File đăng ký của skill `unipass-gen-docs` (SKILL.md mục 4c). Không gửi file này vào Doc.
+
+## Bảng
+
+| Nhãn | Tên | File mục | Trong Doc |
+|---|---|---|---|
+| Bảng 1.1 | Các công cụ sử dụng trong dự án | 1-3-1-cac-cong-cu.md | danh mục: đã gửi |
+| Bảng 1.2 | Các công nghệ sử dụng | 1-3-2-cac-cong-nghe.md | danh mục: đã gửi |
+| Bảng 2.1 | Đối tượng sử dụng hệ thống UniPass | 2-1-3-doi-tuong-su-dung.md | danh mục: đã gửi |
+| Bảng 2.2 | Danh sách use case của phân hệ Thu | 2-2-3-danh-sach-use-case-thu.md | danh mục: đã gửi. Đổi từ 2.1 vì trùng, chú thích trong Doc còn ghi 2.1 nếu mục đã dán, sửa tay |
+
+## Hình
+
+| Nhãn | Tên | File mục | Trong Doc |
+|---|---|---|---|
+| Hình 2.1 | Mô hình use case của phân hệ Thu | 2-2-4-mo-hinh-use-case-thu.md | danh mục: đã gửi |

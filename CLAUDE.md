@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # UniPass
 
 Account-based fare system for Hanoi public transport: one identity, one active card, a wallet or a period ticket, tap-in and tap-out, then a two-level revenue split (DTi). Deadline **20/11/2026**. Reply in the user's language (the team writes Vietnamese). Skills, rules and procedure files stay in English.
@@ -79,6 +83,39 @@ Rules in `.claude/rules/` load by file path. They are generated from `.cursor/ru
 | Thesis pages | `unipass-gen-docs` (one owner per turn) and `unipass-overview-docs` |
 | Any endpoint added or changed | `unipass-api-docs`: annotations at step 3, `node scripts/export-openapi.mjs` at step 4, stage `docs/api/` |
 | Merge conflict | `unipass-resolve-conflict` |
+
+## Architecture
+
+- **`server/`**: Spring Boot 3.4, Java 21, one process, package `vn.unipass`. The three modules are feature groups in one package tree that call each other in-process, never over internal HTTP. Packages are split by layer, not by module: `controller`, `service` (interfaces) + `service/impl`, `service/calculator` (pure integer formulas testable without Spring: `FareCalculator`, `RideFareCalculator`, `DtiAllocationCalculator`, `SettlementCalculator`, `Ring1WaiverCalculator`, …), `domain/<area>`, `repository`, `entity`, `dto`, `mapper` (MapStruct).
+- **Database**: PostgreSQL 16. Flyway migrations `server/src/main/resources/db/migration/V<NN>__*.sql` run at startup as `POSTGRES_USER`. The app connects as `unipass_app`, which owns no table and cannot rewrite the ledger. Hibernate is `validate` only, so every entity change needs a migration (take the next free `V` number in that folder).
+- **HTTP**: every route is prefixed by `API_BASE_PATH` (default `/api/v1`), and controllers declare only the resource path (`/fares`). Swagger: `/swagger-ui.html`. `docs/api/` is generated from the running server and must not be edited by hand.
+- **Logs**: `SystemLogService.log(...)` writes the business log `tblSystemLog`, which is separate from the console `@Slf4j` log. The `log-collector` container also writes container events there.
+- **Notifications**: Postgres stores every notification. Redis only carries the "new notification for user X" signal to the SSE stream.
+- **`api/`**: FastAPI (Python 3.12), the one exception to ADR-0003. It scores ticket-recommendation acceptance and never reads or writes money. The server calls it through `AI_RECOMMENDATION_SERVICE_URL`. `domain/` must not import FastAPI, `application/` holds use cases, `app/` holds HTTP.
+- **`frontend/`**: Next.js 16 App Router, Ant Design 6, Tailwind 4, Zustand, vi/en. It shows numbers the API returns and never computes a fare. Next 16 has breaking changes: read `frontend/node_modules/next/dist/docs/` before writing (`frontend/AGENTS.md`). The same app built with `NEXT_PUBLIC_APP_MODE=logview` serves only `/logs` (compose service `logview`, port 3010).
+- **`mobile/`**: Expo SDK 58 passenger app (expo-router, routes in `src/app/`). Add packages with `npx expo install`, never `npm install <pkg>`. Read the versioned Expo docs first (`mobile/AGENTS.md`). Code shared with the web is copied by `npm run sync-shared`.
+- **Docker Compose**: `postgres`, `server`, `mailpit` (every OTP mail, UI on :8025), `redis`, `logview`, `log-collector`.
+
+## Commands
+
+Backend, from Bash (Ubuntu, WSL, Git Bash). The script loads `.env` into its own process and starts Postgres itself:
+
+```bash
+bash scripts/unipass.sh start        # complete .env (init-env.mjs), build and run compose, seeded demo data
+bash scripts/unipass.sh down         # stop containers, keep the Postgres volume (docker compose down -v wipes it)
+bash scripts/unipass.sh              # run the server on the host (mvnw spring-boot:run) in the foreground
+bash scripts/unipass.sh test A,B     # Maven tests, optional class list; full log in server/target/unipass-test.log
+bash scripts/unipass.sh docs         # temporary server, regenerate and check docs/api
+```
+
+- Windows PowerShell: `node scripts\init-env.mjs; docker compose up -d --build --wait postgres mailpit server`. Tests: `.\scripts\unipass-test.ps1 -TestClasses "FareCalculatorTest"`. One method: Maven `-Dtest=Class#method`.
+- Git Bash rewrites `API_BASE_PATH=/api/v1` into a Windows path and the server refuses to start: export `MSYS2_ENV_CONV_EXCL=API_BASE_PATH` (not `MSYS_NO_PATHCONV=1`, which breaks `mvnw`).
+- Scenario tests need Postgres running. They create and drop their own databases (`unipass_*_test`) and leave the main one alone.
+- Frontend (`cd frontend`): `npm run dev` (:3000), `npx tsc --noEmit`, `npm run lint`, `npm test` (Vitest, one file: `npx vitest run <path>`), `npm run test:e2e` (Playwright). Design token check, from the repo root: `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs`. On Windows, run Vitest from PowerShell on the uppercase `D:` path. From Git Bash (`d:`) it fails.
+- Mobile (`cd mobile`): `npx expo start`, `npm run typecheck`, `npm test` (jest-expo).
+- AI (`cd api`): `pip install -e ".[dev]"`, `pytest`, `uvicorn app.main:app --port 8000`.
+- Repo tooling: `node scripts/sync-claude-rules.mjs [--check]`, `node scripts/export-openapi.mjs [--check] [baseUrl]`, `node scripts/test-report.mjs` (fills the TEST.md results at step 4), `node scripts/gdocs.mjs` (thesis Google Doc, writes only with `--yes` after the human confirms).
+- `.cursor/hooks/gate-step.mjs` also runs as a Claude Code `PreToolUse` hook. It matches command text, so before `approve 3` it can deny a command that only mentions tests. That is the gate working, not a bug: use Read/Grep instead.
 
 ## Safety
 

@@ -1,4 +1,11 @@
 {
+  "permissions": {
+    "allow": [
+      "Edit(/.claude/skills/unipass-gen-docs/**)",
+      "Bash(cp .claude/skills/unipass-gen-docs/SKILL.md .cursor/skills/unipass-gen-docs/SKILL.md)",
+      "Bash(cp .claude/skills/unipass-gen-docs/CONTENT-GUIDE.md .cursor/skills/unipass-gen-docs/CONTENT-GUIDE.md)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

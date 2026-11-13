@@ -1,6 +1,6 @@
 ---
 name: unipass-gen-docs
-description: Write UniPass graduation-thesis sections into the team's Google Doc and the matching local markdown. Reads docs/overview first, then specs, database docs and code, writes Vietnamese academic prose that reads like a person wrote it, and inserts it under the exact heading with scripts/gdocs.mjs. Dry run first, write only after the human confirms. Use when asked to write or update a report section.
+description: Write UniPass graduation-thesis sections into the team's Google Doc and the matching local markdown. CONTENT-GUIDE.md says what each heading must contain, where the facts are and what form it takes. Reads docs/overview first, then specs, database docs and code, writes Vietnamese academic prose that reads like a person wrote it, and inserts it under the exact heading with scripts/gdocs.mjs. Dry run first, write only after the human confirms. Use when asked to write or update a report section.
 ---
 
 # Generate thesis sections (Google Doc and local markdown)
@@ -16,11 +16,14 @@ node scripts/gdocs.mjs toc
 node scripts/gdocs.mjs get-url --heading "<exact heading>"
 node scripts/gdocs.mjs insert-after-heading --heading "<exact heading>" --file <section.md>          # dry run
 node scripts/gdocs.mjs insert-after-heading --heading "<exact heading>" --file <section.md> --yes   # writes
+node scripts/gdocs.mjs insert-after-heading --heading "DANH MỤC BẢNG BIỂU" --file <lines.txt> --list   # list page lines, section 4c
+node scripts/gdocs.mjs read-section --heading "<exact heading>"                                      # read-only: text and table rows of a section
+node scripts/gdocs.mjs append-rows --heading "GIẢI THÍCH THUẬT NGỮ" --file <rows.md> [--yes]         # glossary rows, section 4d
 ```
 
 Rules:
 - Never run `--yes` until the human has read the draft and confirmed that exact write. Approval of one section does not cover the next.
-- Inserted text is formatted to the school format by the script (Times New Roman 13, line spacing 1.5, captions centered 12 pt with the label in italics, table text 12 pt). So write captions exactly as `Bảng x.y. Tên` above a table and `Hình x.y. Tên` below a figure, each on its own paragraph; the script finds them by that pattern. Do not pass `--no-format` unless the human asks. `format-section --heading ... [--yes]` applies the same format to text already in a section; it is a dry run until `--yes`, and the same confirmation rule applies.
+- Inserted text is formatted to the school format by the script (Times New Roman 13, line spacing 1.5, captions centered 12 pt with the whole caption line in bold and italics, label and title, table text 12 pt with the first row bold). So write captions exactly as `Bảng x.y. Tên` above a table and `Hình x.y. Tên` below a figure, each on its own paragraph; the script finds them by that pattern: label, number, a period and a space. A sentence that starts "Hình 2.1 cho thấy" is not a caption. Do not pass `--no-format` unless the human asks. `format-section --heading ... [--yes]` applies the same format to text already in a section; it is a dry run until `--yes`, and the same confirmation rule applies.
 - Never use a command that replaces the whole document. The script only adds text and never deletes.
 - "Not signed in" or a missing key: stop and tell the human the setup step. Do not work around it.
 - Tables are supported: a title line "Bảng x.y. ..." above, then a markdown table. The write has two steps; if the second fails, tell the human which empty table to fill or delete.
@@ -41,8 +44,10 @@ CHƯƠNG II. Phân tích và thiết kế
   2.1 Khảo sát   2.2 Phân tích (hiện trạng, actor, use case, phân quyền, hoạt động, yêu cầu phi chức năng)
   2.3 Thiết kế (kiến trúc, thuật toán, sơ đồ tuần tự cho luồng chính)
 CHƯƠNG III. CSDL và giao diện demo (CSDL, bảng P0, giao diện, triển khai, test case)
-CHƯƠNG IV. Kết luận (thời gian, mức hoàn thành, khó khăn, bài học, hướng phát triển, tài liệu tham khảo)
+CHƯƠNG IV. Kết luận và tài liệu tham khảo (thời gian, mức hoàn thành, khó khăn, bài học, hướng phát triển, tài liệu tham khảo ở cuối chương)
 ```
+
+What each heading must contain, its sources and its form are in `CONTENT-GUIDE.md` (same folder). Read the entry for the target heading before writing. SKILL.md decides how to write and send; the guide decides what to write.
 
 Sections that must exist and may be missing: phạm vi nghiên cứu and ý nghĩa thực tiễn (under 1.1), lý do chọn công nghệ (under 1.3.2), yêu cầu phi chức năng (under 2.2), sơ đồ tuần tự for tap-in/tap-out, hold/release and DTi (under 2.3). If `toc` shows no heading for one, ask the human where it goes. Do not create headings.
 
@@ -59,7 +64,7 @@ Locked figures (8,595; 18,625; 4,000; 216,585 + 83,415 = 300,000) are quoted fro
 
 ## 4. Writing rules
 
-School format (from the university's report guide): numbering by chapter (Bảng 2.1, Hình 2.1), table title above the table, figure title below the figure, abbreviations spelled out at first use in the main text, for example "mô hình phân quyền theo vai trò RBAC (Role-Based Access Control)", references sorted A to Z by language, web sources with access date. Common English terms (API, backend, frontend, deploy, database) stay in English.
+School format (from the university's report guide, which is not in the repo, and from the lecturer's blog on citations and layout, confirmed by the human as a school source; section 4b): numbering by chapter (Bảng 2.1, Hình 2.1), table title above the table, figure title below the figure, abbreviations spelled out at first use in the main text, for example "mô hình phân quyền theo vai trò RBAC (Role-Based Access Control)", references sorted A to Z by language, web sources with access date. Common English terms (API, backend, frontend, deploy, database) stay in English.
 
 Show the design, not the code. No pasted source. A special algorithm is a flowchart or pseudo-code, a flow between modules is a sequence diagram described in numbered steps. Name a class, table or endpoint only when it clarifies the point.
 
@@ -92,11 +97,89 @@ Author check. The person who will defend the thesis must be able to explain each
 
 State what the system does and where it stops. A limit, an open assumption (`[Q#]`) or a "chưa xây dựng" is a normal sentence in the report, not something to hide.
 
+## 4b. Citations and layout (school rules)
+
+Source: the lecturer's blog on citations and layout, confirmed by the human as a school source. The text was read through a paraphrasing tool, so check the exact wording in the blog before quoting it in a reply. Where the blog and this skill disagree, or the blog contradicts itself, use section 6 and do not decide.
+
+Citations:
+- Cite every figure, table, formula, definition, statistic, expert judgment, and translated passage taken from another source. A translation is cited too.
+- Marker: `[n]`, where n is the reference number. Put it at the end of the caption, sentence or paragraph, before the punctuation mark. For a formula, cite before the formula. Never put a marker in a heading.
+- When one source is used several times in a section, the author's name may appear in the sentence, for example "Theo John et al. [6], …".
+- Each reference needs: author, title, publisher (book), conference name (conference paper), journal name (journal article), place, date and page numbers. An incomplete entry is not accepted. Web sources need an access date, and unreliable websites are not listed.
+- Reference list: at the end of the report, after the conclusion. Groups: English, Vietnamese, web. Numbers run continuously from 1 across the groups.
+- Author names and sorting (human decision): keep Vietnamese names in the natural Họ + Tên đệm + Tên order. Sort Vietnamese references by the given name (Tên). Sort foreign references by surname. Sort institutional authors by the institution's name. Do not change this convention unless the project's official citation guideline says otherwise. Never infer it or change it silently.
+
+Layout:
+- Body paragraphs start with a first-line indent of one tab (about 1.27 cm, the Google Docs default). Headings, captions, table text and list items do not get this indent. The script `gdocs.mjs` applies it to new inserts (`FORMAT.firstLine`). Text inserted before that change, or with `--no-format`, needs `format-section` or a manual check.
+- Each chapter starts on a new page. Front matter (table of contents, acknowledgements if any) uses lower-case Roman numerals. Body numbering starts at the opening section.
+- Table of contents: headings to level 3 only. Keep separate lists of figures, tables and abbreviations.
+- Figure and table captions stay on the same page as the figure or table. Number them by chapter.
+- Each table or figure has exactly one caption line: "Bảng x.y. Tên" above the table, "Hình x.y. Tên" below the figure. Do not add a second line that repeats the label, such as a sentence starting with "Bảng 2.1 liệt kê…". Mention a table inside a sentence that does not start with its label, for example "các đối tượng và vai trò phân quyền được nêu trong bảng dưới đây".
+- Before writing a table or figure, check the chapter for the same number. A label never repeats within a chapter.
+- Every new table is added to the DANH MỤC BẢNG BIỂU list, and every new figure to DANH MỤC HÌNH ẢNH. This is a step of every section that has a caption (section 5, step 6), not an optional note. Details in section 4c.
+- Formulas are numbered by chapter, in parentheses, right-aligned. The formula itself is centered.
+- Headings are not questions and fit on one line. Headings of the same level share font, size, italic and bold. Level 4 and below use a, b, c, not 2.1.1.3.
+- No first person: "tôi", "em", "paper", "article". Use "luận văn".
+- Each chapter opens with a short introduction of its content and closes with a conclusion that says what the chapter did and leads to the next. Use simple sentences with an explicit subject and predicate. Avoid "Trong chương 1, sẽ trình bày…".
+- The opening section introduces the chapters. It does not thank anyone or explain a shortage of time.
+- Analysis diagrams use standard UML notation, redrawn in Vietnamese where possible, not pasted screenshots. Each diagram has an explanation in the text.
+- No chapter is longer than the other two combined.
+- Check confusable spellings: s/x, ch/tr, r/d, n/l.
+
+## 4c. List pages (DANH MỤC BẢNG BIỂU and DANH MỤC HÌNH ẢNH)
+
+The script cannot read the text of the Doc, so it cannot tell which lines the lists already hold. A local register does that job.
+
+- Register: `docs/report/doc-sections/danh-muc-bang-hinh.md`, created on first use. Two markdown tables, one for Bảng and one for Hình, with columns: Nhãn, Tên, File mục, Trong Doc (`chưa gửi` or `đã gửi`). It is the source of truth for what was sent and for the rule "a label never repeats within a chapter".
+- Collect. After the draft exists (step 3 of section 5), list every caption line in it, "Bảng x.y. Tên" and "Hình x.y. Tên", including a figure whose picture the human inserts by hand. Add a row for each with `chưa gửi`. A label already in the register for a different table or figure (human rule): the section that comes later in the Doc takes the next free number in that chapter, and the one already in the register keeps its number. Example: 2.1 exists and a later section also says 2.1, so the later one becomes 2.2; if 2.2 is taken too, 2.3. Fix the caption in the section file and in every sentence of that file that names the old label, then tell the human which numbers changed and that a section already in the Doc keeps the old caption until it is edited by hand (the script only adds text). "Later" is the order of the headings in `toc`, not the order of writing.
+- Line format: the caption text exactly as in the section, for example `Bảng 2.3. Danh sách use case của phân hệ Thu`. No page number, because the page is not known when the text is inserted. Never invent one. Say in the reply that page numbers are filled by hand at the end.
+- Send files go in the scratchpad directory, not in the repo: one file with the new Bảng lines, one with the new Hình lines, one line per caption. Use the flag `--list`, which makes every line its own paragraph with no caption style and no indent:
+
+```
+node scripts/gdocs.mjs insert-after-heading --heading "DANH MỤC BẢNG BIỂU" --file <bang.txt> --list
+node scripts/gdocs.mjs insert-after-heading --heading "DANH MỤC HÌNH ẢNH" --file <hinh.txt> --list
+```
+
+- Confirm once for the whole turn: show the dry runs of the section and of each list that has new lines, then ask for one confirmation that names every write ("section 2.2.3, 1 bảng vào DANH MỤC BẢNG BIỂU"). Run `--yes` for exactly those writes. After they succeed, set the rows to `đã gửi`.
+- Order. The script appends at the end of the list. If a new label sorts before a line already sent (for example Bảng 2.2 after Bảng 2.5), say so in the reply; the human moves the line by hand. The script never moves or deletes.
+- A section with no caption has no list step. A section sent before this rule: on the human's request, scan the files in `docs/report/doc-sections/` for captions, fill the register, and send only the missing lines.
+- If the Doc has no heading with that name in `toc`, ask the human which heading holds the list. Do not create one.
+
+## 4d. Glossary (GIẢI THÍCH THUẬT NGỮ)
+
+The Doc holds one table under this heading with columns STT, Thuật ngữ, Giải thích, and some empty rows at the bottom. Every section adds the terms it introduces.
+
+- Read first. `node scripts/gdocs.mjs read-section --heading "GIẢI THÍCH THUẬT NGỮ"` is read-only and prints the table rows. A term already there is never added again. The last filled STT gives the next number.
+- Collect. After the draft exists, list each abbreviation in it: capital-letter abbreviations (API, RBAC, OTP, JPA, DTO), abbreviations written like DTi, and short domain terms the committee may not know. Leave out: product and brand names (GitHub, PostgreSQL, MapStruct), role codes, permission names, requirement and use case codes (UP-WAL-01, UC-THU-01), Jira keys, and terms the section already explains in full where they appear and the human did not ask to list.
+- Giải thích. For an English abbreviation, the full English name, followed by a few Vietnamese words only if the meaning is not clear from the name (the existing rows, "UC | Use case" and "QL | Quản lý", show the style). For a domain term, one plain sentence taken from `docs/`. If no file in `docs/` or the official documentation gives the full name or the meaning, do not write one: put the term in the open questions and leave it out of the rows. Example: `docs/database/can-cu-qd-3316.md` §2.7 defines DTi by its formula but gives no spelled-out name, so ask.
+- Rows file in the scratchpad, rows only, no header, no separator line, one line per term, with the STT filled:
+
+```
+| 3 | API | Application Programming Interface |
+| 4 | RBAC | Role-Based Access Control, phân quyền theo vai trò |
+```
+
+- Send with `append-rows`. It fills the empty rows at the bottom of the table first and adds new rows only for the rest. It never changes a filled row:
+
+```
+node scripts/gdocs.mjs append-rows --heading "GIẢI THÍCH THUẬT NGỮ" --file <rows.md>          # dry run, shows how many fill empty rows and how many are new
+node scripts/gdocs.mjs append-rows --heading "GIẢI THÍCH THUẬT NGỮ" --file <rows.md> --yes
+```
+
+- Confirm together with the section and the list pages, in one request that names every write. Terms stay in order of first appearance. Re-sorting the table is done by hand and only if the human says the school wants it.
+- Spelling out at first use in the body (section 4) is still required. The glossary does not replace it.
+- A section with no new term has no glossary step. If the Doc has no table under that heading, create it with `insert-after-heading` and a markdown table that has the three columns, after the human confirms.
+
 ## 5. Steps for one section
 
 1. `toc`. Find the target heading and the next one. Check the section is empty; if it has text, read it and add, never repeat.
-2. Collect facts by section 3. Record what you read.
+2. Read the entry for this heading in `CONTENT-GUIDE.md`. Collect facts by section 3, one source per point of the entry. Record what you read. A point of the entry with no source goes to the open questions.
 3. Write the draft to a local markdown file in `docs/overview/` or `docs/report/`, using only markdown the script supports (headings, paragraphs, lists, bold, inline code). Put open questions in the chat reply, never in this file, so they cannot reach the Doc.
-4. Run the self-check in section 4. Show the draft and the open questions to the human.
-5. After the human confirms: run the dry run and show its output, then run `--yes` only on the human's word.
-6. `get-url` and return the heading link. One owner and one section per turn.
+4. Run the self-check in section 4 and the readiness list in `CONTENT-GUIDE.md` section G. Show the draft and the open questions to the human.
+5. Lists and glossary. If the draft has a caption, do section 4c now: update the register, build the Bảng and Hình lines, and prepare their dry runs with `--list`. If the draft has an abbreviation or a domain term, do section 4d now: read the glossary, build the rows, prepare the `append-rows` dry run. The draft is not ready to confirm until both are done.
+6. After the human confirms: run the dry run of the section, of each list and of the glossary and show the output, then run `--yes` only on the human's word and only for the writes that were named.
+7. Mark the register rows `đã gửi`. `get-url` and return the heading link, and say which list lines and glossary rows were added, that page numbers are still empty, and which terms wait for an answer. One owner and one section per turn.
+
+## 6. Open school questions
+
+None open. Caption format, author names and sorting, and the chapter and page counts are settled as described in section 4b and section 2. The reference list sits at the end of Chương IV, as the Doc's heading "CHƯƠNG IV. KẾT LUẬN VÀ TÀI LIỆU THAM KHẢO" shows. The conclusion follows the outline in section 2.
