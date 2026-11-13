@@ -12,7 +12,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { PageHero } from "../../../components/layout/PageHero"
 import { SettlementTaskCardList } from "../../../features/clearing/components/SettlementTaskCardList"
-import { StaffTapDashboardPanel } from "../../../features/dashboard/components/StaffTapDashboardPanel"
+import { StaffDashboardScreen } from "../../../features/dashboard/components/StaffDashboardScreen"
 import type { Translate } from "../../../lib/i18n/i18nContext"
 
 function roleCopy(t: Translate, roles: readonly string[] = []) {
@@ -77,7 +77,7 @@ export default function DashboardPage() {
         ),
         children: (
           <div className="pt-2">
-            <StaffTapDashboardPanel />
+            <StaffDashboardScreen />
           </div>
         ),
       },

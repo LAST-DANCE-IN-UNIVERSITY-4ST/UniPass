@@ -1686,7 +1686,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.organizations[].lines[].deltaVnd` | integer int64 |  | Later minus earlier, in VND, an integer. example `20000` |
 | `data.organizations[].lines[].fromAmountVnd` | integer int64 |  | Amount in the earlier version, 0 if the line was not there. example `100000` |
 | `data.organizations[].lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares). example `"PASS_PRORATA"` |
+| `data.organizations[].lines[].routeCode` | string |  | Route code, empty for an organization-level line. example `"BUS_01"` |
 | `data.organizations[].lines[].routeId` | integer int32 |  | Empty for an organization-level line |
+| `data.organizations[].lines[].routeName` | string |  | Route name, empty for an organization-level line. example `"Tuyến buýt 01"` |
 | `data.organizations[].lines[].toAmountVnd` | integer int64 |  | Amount in the later version, 0 if the line is gone. example `120000` |
 | `data.organizations[].organizationCode` | string |  | Organization code. example `"TRANSERCO"` |
 | `data.organizations[].organizationId` | integer int32 |  | Organization ID |

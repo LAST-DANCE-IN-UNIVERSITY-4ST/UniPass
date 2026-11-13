@@ -12,6 +12,7 @@ import { listMyRides } from "../../../services/rideService"
 import { fetchRouteStopSequence, listRoutes } from "../../../services/networkCatalogService"
 import type { RideHistory } from "../../../types/ride"
 import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
+import { resolveSecondsPerStage, simulatedPosition } from "../lib/journeySimulation"
 
 const PAGE_SIZE = 10
 const TEXT_DEBOUNCE_MS = 350
@@ -417,6 +418,28 @@ function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
     }
   }, [routeCode, ride.rideId, originCode, originName, destinationCode, destinationName, ride.originLatitude, ride.originLongitude, ride.destinationLatitude, ride.destinationLongitude, t])
 
+  // Estimated vehicle (UNI-89 Q9): from the boarding stop to the end of the route, one stage per configured number of
+  // seconds. After the tap-out the icon stands at the alighting stop. It is a drawing, not a position from the vehicle.
+  const open = ride.status === "OPEN" && ride.alightedAt == null
+  const [sawOpen, setSawOpen] = useState(open)
+  if (open && !sawOpen) setSawOpen(true)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setInterval(() => setNow(Date.now()), 500)
+    return () => window.clearInterval(timer)
+  }, [open])
+  const secondsPerStage = resolveSecondsPerStage(process.env.NEXT_PUBLIC_JOURNEY_SECONDS_PER_STAGE)
+  const vehicle = useMemo(() => {
+    if (stops == null || stops.length < 2 || !(open || sawOpen)) return null
+    const boardAt = stops.findIndex((stop) => stop.kind === "board")
+    const ahead = stops.slice(boardAt < 0 ? 0 : boardAt)
+    const alightAt = open ? -1 : ahead.findIndex((stop) => stop.kind === "alight")
+    if (!open && alightAt < 0) return null
+    const position = simulatedPosition(ahead, now - Date.parse(ride.boardedAt), secondsPerStage, open ? null : alightAt)
+    return position ? { latitude: position.latitude, longitude: position.longitude } : null
+  }, [stops, open, sawOpen, now, ride.boardedAt, secondsPerStage])
+
   if (stops == null) {
     return (
       <p className="m-0 rounded-xl border border-border bg-surface-muted p-4 text-sm text-text-muted">
@@ -426,12 +449,20 @@ function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
   }
   if (stops.length === 0) return null
   return (
-    <RouteMap
-      stops={stops}
-      mode={ride.mode === "METRO" ? "metro" : "bus"}
-      wheelZoom
-      ariaLabel={t("ride.mapAria", { fallback: "Bản đồ điểm lên và điểm xuống của chuyến đi" })}
-    />
+    <>
+      <RouteMap
+        stops={stops}
+        mode={ride.mode === "METRO" ? "metro" : "bus"}
+        wheelZoom
+        vehicle={vehicle}
+        ariaLabel={t("ride.mapAria", { fallback: "Bản đồ điểm lên và điểm xuống của chuyến đi" })}
+      />
+      {vehicle ? (
+        <p className="m-0 mt-1.5 text-xs text-text-muted">
+          {t("ride.simEstimated", { fallback: "Vị trí ước tính, không phải vị trí xe thật." })}
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -536,6 +567,11 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
                 {alightedClock ?? "—"}
                 {alightedDay ? ` · ${alightedDay}` : ""}
               </p>
+              {ride.status === "EXIT_INFERRED" ? (
+                <p className="m-0 mt-0.5 text-xs text-warning">
+                  {t("ride.exitInferredNote", { fallback: "Không ghi nhận lượt quẹt xuống; hệ thống tự đóng chuyến." })}
+                </p>
+              ) : null}
             </div>
           </li>
 

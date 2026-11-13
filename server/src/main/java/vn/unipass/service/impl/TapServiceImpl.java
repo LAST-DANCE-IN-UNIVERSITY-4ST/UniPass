@@ -103,10 +103,36 @@ public class TapServiceImpl implements TapService {
     PassengerRepository passengerRepository;
     RideSignalListener rideSignalListener;
     TapDenialNotifier tapDenialNotifier;
+    TapAttemptRecorder tapAttemptRecorder;
 
     @Override
     @Transactional
     public TapResponse processTap(TapRequest request) {
+        try {
+            return processTapChecked(request);
+        } catch (AppException refusal) {
+            // The refused tap rolls back; its record is written on its own so staff can count and explain refusals (UNI-89 R5 b).
+            recordRefusal(request, refusal);
+            throw refusal;
+        }
+    }
+
+    // The medium is read again, outside the recorder's own transaction, so a QR that cannot be read never spoils the record.
+    private void recordRefusal(TapRequest request, AppException refusal) {
+        UUID mediumId = null;
+        UUID accountId = null;
+        try {
+            FareMediumLookup medium = fareMediumService.findByQr(request.getQrCode().strip());
+            mediumId = medium.fareMediumId();
+            accountId = medium.transitAccountId();
+        } catch (RuntimeException ignored) {
+            log.debug("[TapService.recordRefusal] QR not readable, the refusal is kept without a medium");
+        }
+        tapAttemptRecorder.record(request, refusal, mediumId, accountId);
+    }
+
+    // Processes one tap at a gate; the refusals it throws are recorded by processTap.
+    private TapResponse processTapChecked(TapRequest request) {
         log.info("[TapService.processTap] device {} seq {} direction {}", request.getDeviceId(), request.getDeviceSeq(),
                 request.getDirection());
         OffsetDateTime tappedAt = request.getTappedAt() != null ? request.getTappedAt() : OffsetDateTime.now(clock);

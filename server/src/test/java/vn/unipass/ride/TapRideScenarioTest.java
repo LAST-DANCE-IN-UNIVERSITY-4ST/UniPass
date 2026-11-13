@@ -1,6 +1,7 @@
 package vn.unipass.ride;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -24,6 +25,8 @@ import vn.unipass.entity.AfcDevice;
 import vn.unipass.entity.Route;
 import vn.unipass.entity.Stop;
 import vn.unipass.enums.MediumType;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
 import vn.unipass.network.NetworkScenarioSupport;
 import vn.unipass.repository.AfcDeviceRepository;
 import vn.unipass.repository.FareMediumRepository;
@@ -199,6 +202,97 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
                 .orElseThrow()
                 .getAlertType())
                 .isEqualTo("IMPOSSIBLE_TRAVEL");
+    }
+
+    @Test
+    @DisplayName("UNI-89 T7 a second tap-in while the first ride is open closes the first as EXIT_INFERRED at the held fare and opens a new ride (docs/database/07 section 6 point 8, UNI-58 Q4)")
+    void t7_secondTapInClosesTheFirstAsInferred() {
+        String qr = activatePax02Qr();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+
+        TapResponse first = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        TapResponse second = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+
+        Map<String, Object> closed = admin().queryForMap(
+                "select Status, FareAmountVnd, HeldAmountVnd, ReleasedAmountVnd from tblRide where RideId = ?", first.rideId());
+        assertThat(closed.get("status")).isEqualTo("EXIT_INFERRED");
+        assertThat(closed.get("fareamountvnd")).isEqualTo(closed.get("heldamountvnd"));
+        assertThat(second.rideId()).isNotEqualTo(first.rideId());
+        assertThat(second.closedMissedRouteId()).isEqualTo(bus.getRouteId());
+    }
+
+    @Test
+    @DisplayName("UNI-89 T10 a QR that is not a UniPass code is refused with QR_CODE_INVALID and no ride is written")
+    void t10_invalidQrIsRefused() {
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        UUID account = WalletDemoSeeder.transitAccountId(2);
+
+        assertThatThrownBy(() -> tap(device, "not-a-qr-code", bus.getRouteId(), s1.getStopId(), "BOARD"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QR_CODE_INVALID));
+        assertThat(admin().queryForObject("select count(*) from tblRide where TransitAccountId = ? and Status = 'OPEN'", Long.class, account))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("UNI-89 T110 a refused tap is kept in tblTapAttempt with the error code, the device, the route and the stop, and nothing else is written (R5 b)")
+    void t110_refusedTapIsRecorded() {
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        long seq = DEVICE_SEQ.incrementAndGet();
+        long eventsBefore = admin().queryForObject("select count(*) from tblTapEvent", Long.class);
+
+        assertThatThrownBy(() -> tapService.processTap(tapRequest(device, "not-a-qr-code", bus.getRouteId(), s1.getStopId(), "BOARD", seq)))
+                .isInstanceOf(AppException.class);
+
+        Map<String, Object> row = admin().queryForMap(
+                "select ResultCode, TapType, RouteId, StopId, DeviceId, FareMediumId from tblTapAttempt where DeviceId = ? and DeviceSeq = ?",
+                device.getDeviceId(), seq);
+        assertThat(row.get("resultcode")).isEqualTo("QR_CODE_INVALID");
+        assertThat(row.get("taptype")).isEqualTo("IN");
+        assertThat(row.get("routeid")).isEqualTo(bus.getRouteId());
+        assertThat(row.get("stopid")).isEqualTo(s1.getStopId());
+        assertThat(row.get("faremediumid")).isNull();
+        assertThat(admin().queryForObject("select count(*) from tblTapEvent", Long.class)).isEqualTo(eventsBefore);
+    }
+
+    @Test
+    @DisplayName("UNI-89 T111 an accepted tap writes no attempt row: only refusals are kept there (R5 b)")
+    void t111_acceptedTapWritesNoAttempt() {
+        String qr = activatePax02Qr();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        long before = admin().queryForObject("select count(*) from tblTapAttempt", Long.class);
+
+        tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+
+        assertThat(admin().queryForObject("select count(*) from tblTapAttempt", Long.class)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("UNI-89 T112 a refusal of a readable QR keeps the card and the account of the passenger")
+    void t112_refusalKeepsTheMedium() {
+        String qr = activatePax02Qr();
+        UUID cardId = fareMediumRepository.findActiveCard(WalletDemoSeeder.transitAccountId(2)).orElseThrow().getFareMediumId();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop s2 = stopRepository.findByStopCode("BUS_S02").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        long seq = DEVICE_SEQ.incrementAndGet();
+        // Alight with no open ride and no ride before it: refused with TAP_OUT_WITHOUT_IN when the card has never ridden;
+        // a card with history is answered as a replay, so a refusal is forced here with an unknown route instead.
+        TapRequest request = tapRequest(device, qr, 999_999, s2.getStopId(), "ALIGHT", seq);
+
+        assertThatThrownBy(() -> tapService.processTap(request)).isInstanceOf(AppException.class);
+
+        Map<String, Object> row = admin().queryForMap("select ResultCode, FareMediumId from tblTapAttempt where DeviceId = ? and DeviceSeq = ?",
+                device.getDeviceId(), seq);
+        assertThat(row.get("resultcode")).isEqualTo("ROUTE_NOT_FOUND");
+        assertThat(row.get("faremediumid")).isEqualTo(cardId);
     }
 
     private String activatePax02Qr() {

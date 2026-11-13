@@ -63,6 +63,9 @@ public class RideHistoryResponse {
     @Schema(description = "Fare actually charged for this ride, in VND; null when not yet charged.")
     Long fareAmountVnd;
 
+    @Schema(description = "Amount held from the wallet when boarding, in VND (bus fare through the end of the route); null when nothing was held, e.g. a pass or a free ride (UNI-89 Q10 a).", nullable = true)
+    Long heldAmountVnd;
+
     @Schema(description = "ELECTRONIC or CASH.")
     String paymentClass;
 

@@ -8,11 +8,213 @@ Every response uses the envelope `{ code, message, data }`. `code` equals the HT
 
 ## Dashboard
 
-Đo (Measure): staff tap-in / tap-out overview for /dashboard.
+Đo (Measure): staff tap analytics for /dashboard (UNI-89).
 
 | Method | Path | Summary |
 |---|---|---|
+| GET | `/api/v1/dashboard/exceptions` | Staff items to check |
+| GET | `/api/v1/dashboard/journeys` | Staff journey list |
+| GET | `/api/v1/dashboard/journeys/{rideId}` | Staff journey detail |
+| GET | `/api/v1/dashboard/overview` | Staff tap analytics overview |
+| GET | `/api/v1/dashboard/tap-events` | Staff tap list |
 | GET | `/api/v1/dashboard/tap-stats` | Staff tap & ride stats |
+
+### GET `/api/v1/dashboard/exceptions`
+
+**Staff items to check**
+
+Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Newest first, at most 100. Read only: nothing can be changed here. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/journeys`
+
+**Staff journey list**
+
+Rides of the period and filter, newest first, paged. The passenger is shown masked. status is COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `status (query)` | string |  | COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; omit for all |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/journeys/{rideId}`
+
+**Staff journey detail**
+
+One ride with its fare in three numbers (held, released, recorded) and the taps that made it. The passenger is shown masked. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `rideId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 404 | The ride does not exist or is outside the staff member's mode (RIDE_NOT_FOUND). |
+
+### GET `/api/v1/dashboard/overview`
+
+**Staff tap analytics overview**
+
+Key figures of the period and of the period before, traffic trend, weekday-by-hour heat map, busiest stops, mode and route split, and the most used origin-destination pairs. Rides are counted by ride, not as taps in minus taps out. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  | First day, default today |
+| `to (query)` | string date |  | Last day, default today |
+| `mode (query)` | string |  | ALL, BUS or METRO; ignored for operator staff |
+| `routeIds (query)` | integer int32[] |  | Only these routes |
+| `stopId (query)` | integer int32 |  | Only taps and rides at this stop |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The analytics of the period. |
+| 400 | from is after to (INVALID_KEY). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffAnalyticsResponse |  | Staff tap analytics: key figures, trend, heat map, busiest stops, mode and route split, origin-destination pairs |
+| `data.byMode` | ModeShare[] |  |  |
+| `data.byMode[].fareVnd` | integer int64 |  |  |
+| `data.byMode[].modeCode` | string |  |  |
+| `data.byMode[].modeName` | string |  |  |
+| `data.byMode[].rides` | integer int64 |  |  |
+| `data.from` | string date |  | First day of the period (Vietnam business date) |
+| `data.generatedAt` | string date-time |  | When this answer was computed |
+| `data.granularity` | string |  | HOUR for a one-day period, otherwise DAY |
+| `data.heatmap` | HeatCell[] |  |  |
+| `data.heatmap[].hour` | integer int32 |  |  |
+| `data.heatmap[].taps` | integer int64 |  |  |
+| `data.heatmap[].weekday` | integer int32 |  |  |
+| `data.modeFilterAllowed` | boolean |  | True for staff of the Fare Management Center, who may filter by mode; operator staff are locked to their own mode |
+| `data.overdueAfterHours` | integer int32 |  | Rides open for longer than this many hours count as overdue (configuration unipass.ride.max-open-hours) |
+| `data.previous` | Totals |  |  |
+| `data.previous.eligibleRides` | integer int64 |  | ridesCompleted + ridesOverdue + ridesInferred: the rides that can already be judged. In-progress rides are left out |
+| `data.previous.ridesCompleted` | integer int64 |  | Rides with a recorded tap-out (COMPLETED) |
+| `data.previous.ridesInProgress` | integer int64 |  | Rides still open and not yet overdue |
+| `data.previous.ridesInferred` | integer int64 |  | Rides closed by the system without a tap-out (EXIT_INFERRED) |
+| `data.previous.ridesOverdue` | integer int64 |  | Rides open for longer than the overdue limit |
+| `data.previous.tapDenied` | integer int64 |  | Taps the system refused |
+| `data.previous.tapIn` | integer int64 |  | Accepted taps at boarding |
+| `data.previous.tapOut` | integer int64 |  | Accepted taps at alighting |
+| `data.previous.totalFareVnd` | integer int64 |  | Fares recorded on the finished rides (COMPLETED and EXIT_INFERRED), in VND. Not net revenue |
+| `data.previousFrom` | string date |  | First day of the previous period of the same length |
+| `data.previousTo` | string date |  | Last day of the previous period |
+| `data.scopeCode` | string |  | ALL, BUS or METRO: what the staff member may see |
+| `data.scopeLabel` | string |  | Readable scope, e.g. 'Toàn mạng (bus + metro)' |
+| `data.timeZone` | string |  | Time zone of every day and hour in this response. example `"Asia/Ho_Chi_Minh"` |
+| `data.to` | string date |  | Last day of the period, included |
+| `data.topPairs` | PairCount[] |  |  |
+| `data.topPairs[].destinationName` | string |  |  |
+| `data.topPairs[].originName` | string |  |  |
+| `data.topPairs[].rides` | integer int64 |  |  |
+| `data.topRoutes` | RouteShare[] |  |  |
+| `data.topRoutes[].fareVnd` | integer int64 |  |  |
+| `data.topRoutes[].modeCode` | string |  |  |
+| `data.topRoutes[].rides` | integer int64 |  |  |
+| `data.topRoutes[].routeCode` | string |  |  |
+| `data.topRoutes[].routeId` | integer int32 |  |  |
+| `data.topRoutes[].routeName` | string |  |  |
+| `data.topStopsIn` | StopCount[] |  |  |
+| `data.topStopsIn[].stopCode` | string |  |  |
+| `data.topStopsIn[].stopId` | integer int32 |  |  |
+| `data.topStopsIn[].stopName` | string |  |  |
+| `data.topStopsIn[].taps` | integer int64 |  |  |
+| `data.topStopsOut` | StopCount[] |  |  |
+| `data.topStopsOut[].stopCode` | string |  |  |
+| `data.topStopsOut[].stopId` | integer int32 |  |  |
+| `data.topStopsOut[].stopName` | string |  |  |
+| `data.topStopsOut[].taps` | integer int64 |  |  |
+| `data.totals` | Totals |  |  |
+| `data.totals.eligibleRides` | integer int64 |  | ridesCompleted + ridesOverdue + ridesInferred: the rides that can already be judged. In-progress rides are left out |
+| `data.totals.ridesCompleted` | integer int64 |  | Rides with a recorded tap-out (COMPLETED) |
+| `data.totals.ridesInProgress` | integer int64 |  | Rides still open and not yet overdue |
+| `data.totals.ridesInferred` | integer int64 |  | Rides closed by the system without a tap-out (EXIT_INFERRED) |
+| `data.totals.ridesOverdue` | integer int64 |  | Rides open for longer than the overdue limit |
+| `data.totals.tapDenied` | integer int64 |  | Taps the system refused |
+| `data.totals.tapIn` | integer int64 |  | Accepted taps at boarding |
+| `data.totals.tapOut` | integer int64 |  | Accepted taps at alighting |
+| `data.totals.totalFareVnd` | integer int64 |  | Fares recorded on the finished rides (COMPLETED and EXIT_INFERRED), in VND. Not net revenue |
+| `data.trend` | TrendPoint[] |  |  |
+| `data.trend[].bucket` | string |  | yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR |
+| `data.trend[].tapIn` | integer int64 |  |  |
+| `data.trend[].tapOut` | integer int64 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/tap-events`
+
+**Staff tap list**
+
+Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `type (query)` | string |  | IN or OUT; omit for both |
+| `result (query)` | string |  | ALLOW or DENIED; omit for both |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
 
 ### GET `/api/v1/dashboard/tap-stats`
 
@@ -688,7 +890,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **List identity reviews**
 
-Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.
+Needs IDENTITY:REVIEW (SUPPORT_AGENT / FMC). Optional reviewStatus filter.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -1355,6 +1557,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `to (query)` | string date-time |  | Only rides boarded at or before this instant |
 | `mode (query)` | enum (BUS, METRO, BRT) |  | METRO keeps metro rides; BUS keeps the other modes |
 | `q (query)` | string |  | 2 to 100 characters, matched without letter case against the route code, route name and both stop names |
+| `routeId (query)` | integer int32 |  | Only rides on this route (UNI-89) |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -1381,6 +1584,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].destinationStopName` | string |  | Destination stop name, when known |
 | `data.items[].distanceM` | integer int32 |  | Distance of the ride in metres, when known |
 | `data.items[].fareAmountVnd` | integer int64 |  | Fare actually charged for this ride, in VND; null when not yet charged |
+| `data.items[].heldAmountVnd` | integer,null int64 |  | Amount held from the wallet when boarding, in VND (bus fare through the end of the route); null when nothing was held, e.g. a pass or a free ride (UNI-89 Q10 a) |
 | `data.items[].mode` | string |  | BUS, METRO or BRT |
 | `data.items[].originLatitude` | number,null |  | Latitude of the origin stop in degrees (WGS84, 6 decimals), when the stop is known. example `21.028169` |
 | `data.items[].originLongitude` | number,null |  | Longitude of the origin stop in degrees (WGS84, 6 decimals), when the stop is known. example `105.827364` |

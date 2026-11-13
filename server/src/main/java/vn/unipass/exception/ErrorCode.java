@@ -88,6 +88,7 @@ public enum ErrorCode {
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
+    RIDE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy chuyến đi"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),
     ROUTE_VARIANT_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm trên biến thể lộ trình"),
     ROUTE_OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy nhà vận hành của tuyến tại ngày hỏi"),

@@ -102,6 +102,10 @@
       "name": "SystemLog"
     },
     {
+      "description": "Thu (Collect): wallet balance, top-up and spending statistics.",
+      "name": "Wallet"
+    },
+    {
       "description": "Đo (Measure): passenger profile for entitlements",
       "name": "Passenger"
     },
@@ -116,6 +120,10 @@
     {
       "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
       "name": "Tap"
+    },
+    {
+      "description": "Đo (Measure): staff tap analytics for /dashboard (UNI-89).",
+      "name": "Dashboard"
     },
     {
       "description": "Đo (Measure): staff review of passenger identity photos (UNI-103 Q3 a).",
@@ -1100,6 +1108,565 @@
         "summary": "Reset the password with the code",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v1/dashboard/exceptions": {
+      "get": {
+        "description": "Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Newest first, at most 100. Read only: nothing can be changed here. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "exceptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListStaffExceptionResponse"
+                }
+              }
+            },
+            "description": "from is after to (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff items to check",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/journeys": {
+      "get": {
+        "description": "Rides of the period and filter, newest first, paged. The passenger is shown masked. status is COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "journeys",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "description": "COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; omit for all.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseStaffJourneyResponse"
+                }
+              }
+            },
+            "description": "from is after to (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff journey list",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/journeys/{rideId}": {
+      "get": {
+        "description": "One ride with its fare in three numbers (held, released, recorded) and the taps that made it. The passenger is shown masked. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "journey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rideId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDetail"
+                }
+              }
+            },
+            "description": "The ride does not exist or is outside the staff member's mode (RIDE_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff journey detail",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/overview": {
+      "get": {
+        "description": "Key figures of the period and of the period before, traffic trend, weekday-by-hour heat map, busiest stops, mode and route split, and the most used origin-destination pairs. Rides are counted by ride, not as taps in minus taps out. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "overview",
+        "parameters": [
+          {
+            "description": "First day, default today.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Last day, default today.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "ALL, BUS or METRO; ignored for operator staff.",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only these routes.",
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "description": "Only taps and rides at this stop.",
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffAnalyticsResponse"
+                }
+              }
+            },
+            "description": "The analytics of the period."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffAnalyticsResponse"
+                }
+              }
+            },
+            "description": "from is after to (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff tap analytics overview",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/tap-events": {
+      "get": {
+        "description": "Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "tapEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "description": "IN or OUT; omit for both.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ALLOW or DENIED; omit for both.",
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseStaffTapEventResponse"
+                }
+              }
+            },
+            "description": "from is after to (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff tap list",
+        "tags": [
+          "Dashboard"
         ]
       }
     },
@@ -2285,7 +2852,7 @@
     },
     "/api/v1/identities": {
       "get": {
-        "description": "Needs IDENTITY:REVIEW (OPERATOR_STAFF). Optional reviewStatus filter.",
+        "description": "Needs IDENTITY:REVIEW (SUPPORT_AGENT / FMC). Optional reviewStatus filter.",
         "operationId": "list_2",
         "parameters": [
           {
@@ -5544,6 +6111,16 @@
             }
           },
           {
+            "description": "Only rides on this route (UNI-89).",
+            "in": "query",
+            "name": "routeId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
             "in": "query",
             "name": "page",
             "required": false,
@@ -8491,6 +9068,134 @@
         ]
       }
     },
+    "/api/v1/wallets/{transitAccountId}/spending-summary": {
+      "get": {
+        "description": "Returns, for the days from..to (Vietnam business dates), the totals of the passenger's own wallet, the totals of the previous period of the same length, a chart series (per day for a period of 31 days or shorter, per month otherwise) and the spending per route. Spending is the fares of finished rides paid from the wallet plus ticket purchases; refunds are shown on their own and are not subtracted. A mode or route filter leaves ticket purchases and refunds out. Only the owner of the account may read it. Source: .vibe/UNI-89 SPECS Q12 b, Q14 to Q16; docs/database/05-account-wallet.md §4.5, 07-afc-events-rides.md §4.3.",
+        "operationId": "summarize",
+        "parameters": [
+          {
+            "description": "Transit account that owns the wallet.",
+            "in": "path",
+            "name": "transitAccountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "First day of the period.",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Last day of the period, included.",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "METRO keeps metro rides; BUS keeps the other modes. Leaves tickets out.",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BUS",
+                "METRO",
+                "BRT"
+              ]
+            }
+          },
+          {
+            "description": "Only rides on this route. Leaves tickets out.",
+            "in": "query",
+            "name": "routeId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSpendingSummaryResponse"
+                }
+              }
+            },
+            "description": "The statistics of the period."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSpendingSummaryResponse"
+                }
+              }
+            },
+            "description": "from is after to, or the period is longer than 366 days (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSpendingSummaryResponse"
+                }
+              }
+            },
+            "description": "The caller does not own this transit account (UNAUTHORIZED)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSpendingSummaryResponse"
+                }
+              }
+            },
+            "description": "No wallet exists for this transit account (WALLET_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get spending statistics of a wallet",
+        "tags": [
+          "Wallet"
+        ]
+      }
+    },
     "/api/v1/wallets/{transitAccountId}/top-up": {
       "post": {
         "description": "Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). After the money is stored, the first call mails a receipt to the caller's login email. A mail failure does not undo the top-up, and a repeat of the same key does not send a second mail. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.",
@@ -9041,6 +9746,21 @@
           }
         }
       },
+      "ApiResponseDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Detail"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseEntitlementApplicationResponse": {
         "type": "object",
         "properties": {
@@ -9363,6 +10083,24 @@
           }
         }
       },
+      "ApiResponseListStaffExceptionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffExceptionResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListStopResponse": {
         "type": "object",
         "properties": {
@@ -9582,6 +10320,36 @@
           }
         }
       },
+      "ApiResponsePageResponseStaffJourneyResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseStaffJourneyResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseStaffTapEventResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseStaffTapEventResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePageResponseSystemLogResponse": {
         "type": "object",
         "properties": {
@@ -9711,6 +10479,36 @@
           },
           "data": {
             "$ref": "#/components/schemas/SettlementRunDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseSpendingSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SpendingSummaryResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStaffAnalyticsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StaffAnalyticsResponse"
           },
           "message": {
             "type": "string"
@@ -9956,6 +10754,31 @@
         "required": [
           "reason"
         ]
+      },
+      "Bucket": {
+        "type": "object",
+        "properties": {
+          "bucketStart": {
+            "type": "string",
+            "format": "date",
+            "description": "The day, or the first day of the month when granularity is MONTH."
+          },
+          "busVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bus ride fares in this bucket, in VND."
+          },
+          "metroVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Metro ride fares in this bucket, in VND."
+          },
+          "ticketVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ticket purchases in this bucket, in VND."
+          }
+        }
       },
       "CccdOcrResponse": {
         "type": "object",
@@ -10204,6 +11027,35 @@
           "tapOut": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Detail": {
+        "type": "object",
+        "properties": {
+          "distanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Distance of the ride in metres; null when unknown."
+          },
+          "heldAmountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount held from the wallet when boarding, in VND; null when nothing was held."
+          },
+          "journey": {
+            "$ref": "#/components/schemas/StaffJourneyResponse"
+          },
+          "releasedAmountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount given back on alighting, in VND; null when nothing was given back."
+          },
+          "taps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TapRow"
+            }
           }
         }
       },
@@ -10689,6 +11541,23 @@
           }
         }
       },
+      "HeatCell": {
+        "type": "object",
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "taps": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weekday": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Highlights": {
         "type": "object",
         "properties": {
@@ -10973,10 +11842,20 @@
             ],
             "example": "PASS_PRORATA"
           },
+          "routeCode": {
+            "type": "string",
+            "description": "Route code, empty for an organization-level line.",
+            "example": "BUS_01"
+          },
           "routeId": {
             "type": "integer",
             "format": "int32",
             "description": "Empty for an organization-level line."
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Route name, empty for an organization-level line.",
+            "example": "Tuyến buýt 01"
           },
           "toAmountVnd": {
             "type": "integer",
@@ -11200,6 +12079,25 @@
             "type": "string"
           },
           "rideCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ModeShare": {
+        "type": "object",
+        "properties": {
+          "fareVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modeCode": {
+            "type": "string"
+          },
+          "modeName": {
+            "type": "string"
+          },
+          "rides": {
             "type": "integer",
             "format": "int64"
           }
@@ -11685,6 +12583,60 @@
           }
         }
       },
+      "PageResponseStaffJourneyResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffJourneyResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageResponseStaffTapEventResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTapEventResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PageResponseSystemLogResponse": {
         "type": "object",
         "properties": {
@@ -11709,6 +12661,21 @@
           "totalPages": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PairCount": {
+        "type": "object",
+        "properties": {
+          "destinationName": {
+            "type": "string"
+          },
+          "originName": {
+            "type": "string"
+          },
+          "rides": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -12309,6 +13276,14 @@
             "format": "int64",
             "description": "Fare actually charged for this ride, in VND; null when not yet charged."
           },
+          "heldAmountVnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Amount held from the wallet when boarding, in VND (bus fare through the end of the route); null when nothing was held, e.g. a pass or a free ride (UNI-89 Q10 a)."
+          },
           "mode": {
             "type": "string",
             "description": "BUS, METRO or BRT."
@@ -12361,6 +13336,38 @@
           "status": {
             "type": "string",
             "description": "OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED or FARE_FAILED."
+          }
+        }
+      },
+      "RouteLine": {
+        "type": "object",
+        "properties": {
+          "amountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fares of those rides, in VND."
+          },
+          "mode": {
+            "type": "string",
+            "description": "BUS or METRO."
+          },
+          "rideCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of finished rides on this route."
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Route code, e.g. '07'."
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route identifier."
+          },
+          "routeName": {
+            "type": "string",
+            "description": "Route name."
           }
         }
       },
@@ -12423,6 +13430,32 @@
             "type": "string",
             "description": "ACTIVE / SUSPENDED / CLOSED",
             "example": "ACTIVE"
+          }
+        }
+      },
+      "RouteShare": {
+        "type": "object",
+        "properties": {
+          "fareVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modeCode": {
+            "type": "string"
+          },
+          "rides": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "routeName": {
+            "type": "string"
           }
         }
       },
@@ -13025,6 +14058,61 @@
           }
         }
       },
+      "SpendingSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "byRoute": {
+            "type": "array",
+            "description": "Spending per route, largest first. Ticket purchases are not in it.",
+            "items": {
+              "$ref": "#/components/schemas/RouteLine"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the period (Vietnam business date)."
+          },
+          "granularity": {
+            "type": "string",
+            "description": "DAY when the period is 31 days or shorter, otherwise MONTH. Decides how the series is bucketed."
+          },
+          "previous": {
+            "$ref": "#/components/schemas/Totals",
+            "description": "Totals of the previous period, so the app can show the difference."
+          },
+          "previousFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the previous period of the same length, right before this one."
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the previous period."
+          },
+          "series": {
+            "type": "array",
+            "description": "Spending per day or per month, only the buckets that have a line, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/Bucket"
+            }
+          },
+          "ticketExcludedByFilter": {
+            "type": "boolean",
+            "description": "True when a mode or route filter is set: ticket purchases and refunds are then left out because a ticket is not tied to a route."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the period, included."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals",
+            "description": "Totals of the period."
+          }
+        }
+      },
       "SseEmitter": {
         "type": "object",
         "properties": {
@@ -13034,6 +14122,203 @@
               "null"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "StaffAnalyticsResponse": {
+        "type": "object",
+        "description": "Staff tap analytics: key figures, trend, heat map, busiest stops, mode and route split, origin-destination pairs.",
+        "properties": {
+          "byMode": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModeShare"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the period (Vietnam business date)."
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this answer was computed."
+          },
+          "granularity": {
+            "type": "string",
+            "description": "HOUR for a one-day period, otherwise DAY."
+          },
+          "heatmap": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            }
+          },
+          "modeFilterAllowed": {
+            "type": "boolean",
+            "description": "True for staff of the Fare Management Center, who may filter by mode; operator staff are locked to their own mode."
+          },
+          "overdueAfterHours": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rides open for longer than this many hours count as overdue (configuration unipass.ride.max-open-hours)."
+          },
+          "previous": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "previousFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the previous period of the same length."
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the previous period."
+          },
+          "scopeCode": {
+            "type": "string",
+            "description": "ALL, BUS or METRO: what the staff member may see."
+          },
+          "scopeLabel": {
+            "type": "string",
+            "description": "Readable scope, e.g. 'Toàn mạng (bus + metro)'."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Time zone of every day and hour in this response.",
+            "example": "Asia/Ho_Chi_Minh"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the period, included."
+          },
+          "topPairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PairCount"
+            }
+          },
+          "topRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteShare"
+            }
+          },
+          "topStopsIn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopCount"
+            }
+          },
+          "topStopsOut": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopCount"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            }
+          }
+        }
+      },
+      "StaffExceptionResponse": {
+        "type": "object",
+        "description": "One item for staff to check. Read only.",
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "The reason of the refusal, or the type and severity of the alert."
+          },
+          "deviceSerial": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "TAP_DENIED, RIDE_OVERDUE, RIDE_EXIT_INFERRED or FRAUD_ALERT."
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rideId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ride to open in the journey detail; null for a tap or alert without a ride."
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "stopName": {
+            "type": "string"
+          }
+        }
+      },
+      "StaffJourneyResponse": {
+        "type": "object",
+        "description": "One ride for staff. The passenger code is masked.",
+        "properties": {
+          "alightedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "boardedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "coverageType": {
+            "type": "string",
+            "description": "STORED_VALUE, TIME_PASS, SINGLE_TICKET, FREE_ENTITLEMENT or UNPAID."
+          },
+          "destinationStopName": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutes between boarding and alighting; null while the ride is open."
+          },
+          "fareAmountVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fare recorded for the ride, in VND; null while not yet charged."
+          },
+          "journeyStatus": {
+            "type": "string",
+            "description": "COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER."
+          },
+          "mode": {
+            "type": "string",
+            "description": "BUS or METRO."
+          },
+          "originStopName": {
+            "type": "string"
+          },
+          "passengerMask": {
+            "type": "string",
+            "description": "Masked passenger code, e.g. 'UP-••••1A2B'; null when the ride has no passenger."
+          },
+          "rideId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "routeName": {
+            "type": "string"
           }
         }
       },
@@ -13105,6 +14390,48 @@
             "items": {
               "$ref": "#/components/schemas/RoutePoint"
             }
+          }
+        }
+      },
+      "StaffTapEventResponse": {
+        "type": "object",
+        "description": "One tap event for staff.",
+        "properties": {
+          "denyReason": {
+            "type": "string"
+          },
+          "deviceSerial": {
+            "type": "string"
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "True when the device was offline and sent the tap later."
+          },
+          "resultCode": {
+            "type": "string",
+            "description": "ALLOW or the reason code of the refusal."
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "EVENT for an accepted tap (tblTapEvent), ATTEMPT for a refused one (tblTapAttempt). The id is unique inside one source."
+          },
+          "stopName": {
+            "type": "string"
+          },
+          "tapEventId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapType": {
+            "type": "string",
+            "description": "IN or OUT."
+          },
+          "tappedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -13314,6 +14641,25 @@
             "format": "int64",
             "description": "Total distance in metres (b_i), an integer.",
             "example": 50000
+          }
+        }
+      },
+      "StopCount": {
+        "type": "object",
+        "properties": {
+          "stopCode": {
+            "type": "string"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stopName": {
+            "type": "string"
+          },
+          "taps": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -13529,6 +14875,42 @@
           "tapEventId": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "TapRow": {
+        "type": "object",
+        "properties": {
+          "denyReason": {
+            "type": "string"
+          },
+          "deviceSerial": {
+            "type": "string"
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "True when the device was offline and sent the tap later."
+          },
+          "resultCode": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "stopName": {
+            "type": "string"
+          },
+          "tapEventId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapType": {
+            "type": "string",
+            "description": "IN or OUT."
+          },
+          "tappedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -14122,6 +15504,46 @@
           }
         }
       },
+      "Totals": {
+        "type": "object",
+        "properties": {
+          "busVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fares of finished bus rides paid from the wallet, in VND."
+          },
+          "distanceM": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Distance of those rides, in metres."
+          },
+          "metroVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fares of finished metro rides paid from the wallet, in VND."
+          },
+          "refundVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Refund lines of the period, shown on their own, in VND."
+          },
+          "rideCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of rides counted in busVnd and metroVnd."
+          },
+          "ticketVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ticket purchases, in VND."
+          },
+          "totalVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "busVnd + metroVnd + ticketVnd. Refunds are not subtracted (UNI-89 Q15 a)."
+          }
+        }
+      },
       "TransitAccountResponse": {
         "type": "object",
         "properties": {
@@ -14149,6 +15571,23 @@
             "format": "uuid",
             "description": "Id of the transit account.",
             "example": "7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"
+          }
+        }
+      },
+      "TrendPoint": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR."
+          },
+          "tapIn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapOut": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

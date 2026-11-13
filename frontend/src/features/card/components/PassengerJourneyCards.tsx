@@ -130,6 +130,11 @@ export function ActiveJourneyCard({ ride, onOpenDetail }: { ride: RideHistory; o
               ? t("card.onJourneyFree", { fallback: "Miễn cước" })
               : t("card.onJourneyAwaitingSettle", { fallback: "Đang chờ quyết toán khi xuống xe" })}
         </span>
+        {!isPass && !isFree && ride.heldAmountVnd != null ? (
+          <span className="font-semibold tabular-nums text-text">
+            {t("card.onJourneyHeld", { amount: formatVnd(ride.heldAmountVnd), fallback: "Tạm giữ {{amount}}" })}
+          </span>
+        ) : null}
         <span className="font-semibold text-primary">{t("card.onJourneyOpenDetail", { fallback: "Xem chi tiết và bản đồ" })}</span>
       </div>
     </button>

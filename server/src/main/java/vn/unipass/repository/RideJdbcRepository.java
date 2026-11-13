@@ -228,6 +228,10 @@ public class RideJdbcRepository {
         } else if (filter.mode() != null) {
             where.append(" and ModeId <> 2");
         }
+        if (filter.routeId() != null) {
+            where.append(" and RouteId = ?");
+            args.add(filter.routeId());
+        }
         if (filter.query() != null && !filter.query().isBlank()) {
             String like = "%" + filter.query().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
             where.append(" and (RouteId in (select RouteId from tblRoute where RouteCode ilike ? escape '\\' or RouteName ilike ? escape '\\')")

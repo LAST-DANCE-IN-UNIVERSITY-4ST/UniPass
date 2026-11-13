@@ -1,8 +1,8 @@
 "use client"
 
-import { GateContextForm } from "../../../features/gate/components/GateContextForm"
+import { GateKiosk } from "../../../features/gate/components/GateKiosk"
 
-/** Staff gate: trip wizard board → alight; stops by route; AFC auto (UNI-104). */
+/** Staff gate: the simulated AFC gate as a gate screen, entry or exit switch set by staff (UNI-89 Q18 to Q20). */
 export default function GatePage() {
-  return <GateContextForm />
+  return <GateKiosk />
 }

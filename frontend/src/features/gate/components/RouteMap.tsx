@@ -27,7 +27,12 @@ export type RouteMapProps = {
   /** Wheel zoom. Off on a long page so the page still scrolls; on inside a trip dialog. */
   wheelZoom?: boolean
   ariaLabel: string
+  /** Estimated vehicle position (UNI-89 Q9). The icon moves without the map being rebuilt. */
+  vehicle?: { latitude: number; longitude: number } | null
 }
+
+// The part of a Leaflet marker the vehicle icon needs; avoids importing Leaflet types into the render path.
+type VehicleMarker = { setLatLng: (latlng: [number, number]) => unknown }
 
 function stopsKey(stops: readonly RouteMapStop[]): string {
   return stops
@@ -54,12 +59,19 @@ function escapeHtml(text: string): string {
  * A real map (OpenStreetMap tiles, Leaflet) of the stops of a route or the two stops of a ride, at the coordinates stored
  * for each stop (UNI-79 Q15, Q16, Q20). Leaflet is loaded in the browser only. It never changes any stop: it only draws.
  */
-export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZoom = false, ariaLabel }: RouteMapProps) {
+export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZoom = false, ariaLabel, vehicle = null }: RouteMapProps) {
   const { t } = useTranslation()
   const holder = useRef<HTMLDivElement | null>(null)
   const labels = useRef(t)
   labels.current = t
   const geometry = stopsKey(stops)
+  const vehicleMarker = useRef<VehicleMarker | null>(null)
+  const vehicleNow = useRef(vehicle)
+  // Keep the latest vehicle for the map effect below, which must not rebuild the map on every move.
+  useEffect(() => {
+    vehicleNow.current = vehicle
+  })
+  const hasVehicle = vehicle != null
 
   useEffect(() => {
     const element = holder.current
@@ -123,6 +135,23 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
         })
       })
 
+      const first = vehicleNow.current
+      if (first) {
+        const vehicleSize = 30
+        const vehicleIcon = L.divIcon({
+          className: "",
+          iconSize: [vehicleSize, vehicleSize],
+          iconAnchor: [vehicleSize / 2, vehicleSize / 2],
+          html: `<span style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:${vehicleSize}px;height:${vehicleSize}px;border-radius:9999px;background:${lineColor};border:3px solid ${surface};box-shadow:0 0 0 3px ${lineColor};font-size:16px;line-height:1">${mode === "metro" ? "🚇" : "🚌"}</span>`,
+        })
+        vehicleMarker.current = L.marker([first.latitude, first.longitude], {
+          icon: vehicleIcon,
+          zIndexOffset: 1000,
+          interactive: false,
+          keyboard: false,
+        }).addTo(map)
+      }
+
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 })
       // The diagram sits in a modal that is still sizing itself when Leaflet first measures the box.
       const refreshSize = window.setTimeout(() => map.invalidateSize(), 200)
@@ -132,6 +161,7 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
         window.clearTimeout(refreshSize)
         window.clearTimeout(refreshAfterOpen)
         window.clearTimeout(refreshAfterModal)
+        vehicleMarker.current = null
         map.remove()
       }
     })
@@ -142,7 +172,12 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
     }
     // geometry, not the stops array: a parent that rebuilds the array every second (the live clock) must not
     // destroy the map, or each zoom click is thrown away and the tiles load again.
-  }, [geometry, mode, drawLine, wheelZoom])
+  }, [geometry, mode, drawLine, wheelZoom, hasVehicle])
+
+  // Move the vehicle icon only; the map and the tiles stay as they are.
+  useEffect(() => {
+    if (vehicle) vehicleMarker.current?.setLatLng([vehicle.latitude, vehicle.longitude])
+  }, [vehicle])
 
   const hasPoints = drawablePoints(stops).length > 0
   if (!hasPoints) {
