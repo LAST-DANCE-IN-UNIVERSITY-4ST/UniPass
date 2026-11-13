@@ -108,7 +108,9 @@ describe("NotificationBell", () => {
     // Then
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByText(READ.body)).toBeTruthy()
-    expect(within(dialog).getByText("Đọc lúc")).toBeTruthy()
+    expect(within(dialog).getByText("Nhận lúc")).toBeTruthy()
+    expect(within(dialog).queryByText("Đọc lúc")).toBeNull()
+    expect(within(dialog).queryByText("Đã đọc")).toBeNull()
     expect(calls.some((call) => call.method === "POST")).toBe(false)
   })
 })

@@ -113,6 +113,7 @@ describe("NotificationInbox", () => {
 
     // Then
     expect(dialog.textContent).toContain("Nội dung của Hai")
-    expect(dialog.textContent).toContain("Đã đọc")
+    expect(dialog.textContent).not.toContain("Đã đọc")
+    expect(dialog.textContent).not.toContain("Chưa đọc")
   })
 })
