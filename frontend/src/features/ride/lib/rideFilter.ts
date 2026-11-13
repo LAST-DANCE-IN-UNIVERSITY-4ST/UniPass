@@ -16,6 +16,8 @@ export interface RideQuery {
   to?: string
   mode?: "BUS" | "METRO"
   q?: string
+  /** Only rides on this route (UNI-89). */
+  routeId?: number
 }
 
 const MIN_TEXT_LENGTH = 2

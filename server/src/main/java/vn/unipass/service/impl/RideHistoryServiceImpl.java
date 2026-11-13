@@ -113,6 +113,6 @@ public class RideHistoryServiceImpl implements RideHistoryService {
                     MAX_QUERY_LENGTH);
             throw new AppException(ErrorCode.INVALID_KEY);
         }
-        return new RideHistoryFilter(filter.from(), filter.to(), filter.mode(), text);
+        return new RideHistoryFilter(filter.from(), filter.to(), filter.mode(), text, filter.routeId());
     }
 }

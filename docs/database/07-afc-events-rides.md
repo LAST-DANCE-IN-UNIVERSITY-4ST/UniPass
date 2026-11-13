@@ -126,6 +126,28 @@ Index: `(DeviceSerial, ReceivedAt DESC)`; BRIN `(ReceivedAt)`.
 
 Ràng buộc: `UX (DeviceId, DeviceSeq, BusinessDate)`. Index nóng: `(FareMediumId, TappedAt DESC)`, `(TransitAccountId, TappedAt DESC)`, `(BusinessDate, RouteVariantId)`.
 
+### 4.2b `tblTapAttempt` — lượt quẹt bị từ chối (AC-MIN)
+
+> **Mục đích:** ghi lại mỗi lượt quẹt hệ thống **từ chối** (QR sai hoặc hết hạn, thiếu số dư, không có chuyến đang mở, tuyến hoặc điểm không hợp lệ…). Một lượt quẹt bị từ chối làm giao dịch của nó bị hoàn lại nên không có dòng nào trong `tblTapEvent`; bảng này giữ phần còn lại để nhân viên đếm và giải thích lý do từ chối trên màn thống kê. Bảng **chỉ ghi sự kiện**: không tạo chuyến, không giữ tiền, không hoàn tiền, không có dòng sổ cái. Thêm ngày 13/11/2026 theo UNI-89 (R5 b), người dùng chọn tách bảng riêng để không đụng luồng `tblTapEvent` hiện tại.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| TapAttemptId | bigint identity | NN | PK | |
+| BusinessDate | date | NN | IX | Ngày vận hành (giờ Việt Nam) |
+| AttemptedAt | timestamptz | NN | IX | Thời điểm quẹt |
+| DeviceId | int | NN | | Thiết bị AFC (không FK, như `tblTapEvent`) |
+| DeviceSeq | bigint | NN | | Số thứ tự trên thiết bị; không unique vì gửi lại cùng số là chuyện thường |
+| TapType | varchar(10) | NN | | `IN` hoặc `OUT` |
+| RouteId | int | NULL | IX | Tuyến gửi lên (không FK: có thể là tuyến không tồn tại) |
+| StopId | int | NULL | | Điểm gửi lên (không FK) |
+| FareMediumId | uuid | NULL | | Thẻ, khi đọc được QR |
+| TransitAccountId | uuid | NULL | | Tài khoản của thẻ |
+| ResultCode | varchar(40) | NN | | Tên mã lỗi (`ErrorCode`), ví dụ `QR_CODE_INVALID`, `QR_CODE_EXPIRED`, `INSUFFICIENT_BALANCE`, `TAP_OUT_WITHOUT_IN` |
+| DenyReason | varchar(200) | NULL | | Thông điệp của lỗi |
+| CreatedAt | timestamptz | NN | | |
+
+Ràng buộc: `CK TapType in ('IN','OUT')`. Không khóa ngoại để việc ghi không bao giờ thất bại. Index: `(BusinessDate, RouteId)`, `(AttemptedAt DESC)`. Được ghi bằng một giao dịch riêng (`REQUIRES_NEW`) từ `TapService.processTap` khi nó ném `AppException`; một lỗi khi ghi không che lỗi gốc.
+
 ### 4.3 `tblRide` — chuyến đi đã ghép (AC-MIN, partition)
 
 > **Mục đích:** Bảng này đại diện cho một "chuyến đi" hoàn chỉnh của hành khách — được ghép từ một lượt quẹt vào và (nếu có) lượt quẹt ra tương ứng trong `tblTapEvent` — kèm theo kết quả tính cước cuối cùng (quãng đường, số tiền, hình thức chi trả: ví điện tử, vé lượt, vé thời gian, hay diện miễn phí). Đây chính là "sản phẩm" trung tâm của cả domain: nó trả lời câu hỏi nghiệp vụ "hành khách này đã đi tuyến nào, hết bao nhiêu tiền, ai trả" và là nguồn dữ liệu đầu vào cho bước ghi sổ cái/trừ tiền và cho toàn bộ bài toán bù trừ doanh thu giữa các nhà vận hành (domain 08). Ride được tạo và cập nhật tự động bởi tiến trình ghép chuyến (job chạy theo thời gian thực hoặc định kỳ) ngay sau khi có tap-in/tap-out mới; nhân viên vận hành, hệ thống báo cáo, và module bù trừ sẽ đọc dữ liệu này để đối soát và tính toán.
@@ -188,6 +210,10 @@ Ràng buộc chính:
    - Tap-in: `fare_hold` = cước điểm lên → cuối tuyến. Số dư < hold → `DENY_INSUFFICIENT`. Đủ → `DR FARE_HOLD`, `HeldAmountVnd = fare_hold`, ride `OPEN`.
    - Tap-out: `fare_actual` = cước điểm lên → điểm xuống. `ReleasedAmountVnd = Held − actual`. Ghi `CR FARE_RELEASE` nếu release > 0. `FareAmountVnd = actual`.
    - Quên tap-out: `FareAmountVnd = HeldAmountVnd`, `ReleasedAmountVnd = 0`, `EXIT_INFERRED` (đúng câu “bằng đúng số tiền đã tạm giữ”).
+5b. Ví điện tử, Metro (`STORED_VALUE` không mua vé trước):
+   - Tap-in: kiểm tra ví `ACTIVE` và số dư ≥ cước mở cửa Metro (`8.000 VND`); không đủ → từ chối `INSUFFICIENT_BALANCE`. Đủ → mở cổng, tạo ride `OPEN` với `HeldAmountVnd = NULL`, `FareStatus = PENDING`, **không** ghi `FARE_HOLD`.
+   - Tap-out: bắt buộc quẹt đúng phương tiện thẻ đã quẹt vào trên cùng tuyến Metro; tính `fare_actual` = cước ga vào → ga ra (`8.000 + 850/km`), ghi một dòng `DR FARE_CHARGE` bằng `fare_actual`, cập nhật `FareAmountVnd = fare_actual`, `FareStatus = CHARGED`, `Status = COMPLETED`, mở cổng ra và trả biên lai.
+   - Đang có ride Metro `OPEN` mà quẹt vào lại: từ chối `TAP_ALREADY_IN` (cổng vật lý Metro không áp dụng tự đóng quên xuống như xe buýt).
 6. Tiền mặt trên xe: nhân viên bấm “Vé lượt”, in vé, thu tiền = cước đến cuối tuyến. Không có hold/release, không bắt tap-out. `PaymentClass = CASH`.
 
 **C. Công thức vé lượt (số nguyên)**
@@ -292,6 +318,8 @@ Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến mu�
 
 | Ngày | Task | Thay đổi | Lý do |
 |---|---|---|---|
+| 2026-11-13 | UAT hotfix (admin chốt) | Bổ sung §4.4 B.5b cho Metro PAYG bằng ví (`STORED_VALUE`): tap-in kiểm tra sàn 8.000 VND, mở cổng và tạo ride `OPEN` không `FARE_HOLD`; tap-out ghi một dòng `DR FARE_CHARGE` đúng ga vào → ga ra; quẹt vào lặp khi ride Metro còn `OPEN` trả `TAP_ALREADY_IN` | Sửa đúng nghiệp vụ cổng soát vé Metro khi khách dùng thẻ ảo không mua vé kỳ hạn trước; tách bạch với cơ chế hold/release của xe buýt |
+| 2026-11-13 | UNI-89 (R5 b) | Thêm bảng `tblTapAttempt` (§4.2b, migration V42) vào P0: ghi lượt quẹt bị từ chối; không đổi `tblTapEvent` và logic giữ tiền, hoàn tiền, tính cước | Người dùng chọn phương án b của câu R5: dashboard thống kê quẹt cần đếm và giải thích quẹt bị từ chối, mà các lượt này không có dòng trong `tblTapEvent` (giao dịch bị hoàn). Chọn bảng riêng để không ảnh hưởng luồng tap hiện tại |
 | 2026-11-03 | UNI-100 REVIEW-2 R3 | Job `OPEN` → `EXIT_INFERRED` (buýt ví quên xuống) **thiết kế, chưa code** trong deadline demo; giữ hold, không release — vẫn đúng §6 điểm 8 khi job sau này chạy | Answer human đóng REVIEW-2: demo UNI-100 không bắt buộc job; enum/status giữ chỗ |
 | 2026-11-03 | UNI-100 follow-up | Unique partial index `UX_tblRide_OneOpenPerMedium` trên `FareMediumId` where `Status = 'OPEN'`; tap-in khóa `tblFareMedium FOR UPDATE` trước khi check OPEN | Chống race double `FARE_HOLD` khi hai đầu đọc quẹt cùng thẻ |
 | 2026-10-30 | UNI-58 | B.1: bỏ chữ `ZONE_WAIVER`; miễn RING1 dùng `CoverageType = FREE_ENTITLEMENT` + `FareStatus = WAIVED` | Enum cột không có `ZONE_WAIVER`; Answer Q5 b |

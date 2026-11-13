@@ -46,9 +46,11 @@ public class RideController {
             @RequestParam(required = false) TransportMode mode,
             @Parameter(description = "2 to 100 characters, matched without letter case against the route code, route name and both stop names.")
             @RequestParam(required = false) String q,
+            @Parameter(description = "Only rides on this route (UNI-89).")
+            @RequestParam(required = false) Integer routeId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(ResponseMessage.LIST_RIDE_HISTORY_SUCCESS,
-                rideHistoryService.listMine(new RideHistoryFilter(from, to, mode, q), page, size));
+                rideHistoryService.listMine(new RideHistoryFilter(from, to, mode, q, routeId), page, size));
     }
 }

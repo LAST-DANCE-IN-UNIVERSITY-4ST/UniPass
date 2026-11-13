@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { PlusOutlined, WalletOutlined } from "@ant-design/icons"
 import { Alert, Button, Skeleton, Tabs } from "antd"
@@ -83,6 +84,10 @@ export function WalletPanel() {
         subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })}
         icon={WalletOutlined}
       />
+
+      <Link href="/spending" className="self-start text-sm font-semibold text-primary">
+        {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
+      </Link>
 
       {error ? <Alert type="error" showIcon title={error} /> : null}
 

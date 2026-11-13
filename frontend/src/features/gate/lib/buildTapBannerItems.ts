@@ -38,16 +38,21 @@ export function buildGateTapBannerItems(
       value: String(result.rideId),
     })
   }
-  if (result.rideStatus === "OPEN" && result.fareAmountVnd != null) {
+  if (result.rideStatus === "OPEN") {
     if (result.fareAmountVnd === 0) {
       items.push({
         label: t("gate.fareAmount", { fallback: "Cước" }),
         value: t("gate.boardNoWalletCharge", { fallback: "Vé hợp lệ / Miễn cước · Không trừ ví" }),
       })
-    } else {
+    } else if (result.fareAmountVnd != null && result.fareAmountVnd > 0) {
       items.push({
         label: t("gate.heldAmount", { fallback: "Đã giữ (đến cuối tuyến)" }),
         value: formatVnd(result.fareAmountVnd),
+      })
+    } else {
+      items.push({
+        label: t("gate.fareAmount", { fallback: "Cước" }),
+        value: t("gate.boardSettleAtExit", { fallback: "Chưa trừ ví · Tính tiền khi quẹt ra ga" }),
       })
     }
   }
@@ -82,12 +87,5 @@ export function buildGateTapBannerItems(
       }),
     })
   }
-  if (result.balanceVnd != null) {
-    items.push({
-      label: t("gate.balance", { fallback: "Số dư ví" }),
-      value: formatVnd(result.balanceVnd),
-    })
-  }
-
   return items
 }

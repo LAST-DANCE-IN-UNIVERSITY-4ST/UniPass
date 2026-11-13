@@ -479,7 +479,7 @@ export function MyCardPanel() {
                   </Button>
                 </>
               ) : (
-                <Spin tip={t("card.loadingQr", { fallback: "Đang tạo QR..." })} />
+                <Spin description={t("card.loadingQr", { fallback: "Đang tạo QR..." })} />
               )}
             </div>
           )}

@@ -6,7 +6,7 @@ import { TapResultBanner } from "../../../src/features/gate/components/TapResult
 import { buildGateTapBannerItems } from "../../../src/features/gate/lib/buildTapBannerItems"
 import { SCAN_COOLDOWN_MS } from "../../../src/features/gate/components/QrCameraScanner"
 import { I18nProvider, useTranslation } from "../../../src/lib/i18n/i18nContext"
-import { installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
+import { fail, installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
 import type { TapResponseDto } from "../../../src/types/tap"
 import type { GateDirection } from "../../../src/types/network"
 
@@ -99,6 +99,12 @@ function renderPanel(onTapFeedback?: (r: TapResponseDto, d: GateDirection) => vo
   )
 }
 
+// The send button shows a spinner while a tap is in flight; wait for it to settle before pressing it again.
+async function sendPasted() {
+  await waitFor(() => expect(document.querySelector(".ant-btn-loading")).toBeNull())
+  fireEvent.click(screen.getByRole("button", { name: /Gửi quẹt/ }))
+}
+
 describe("GateTapPanel", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_PATH", "/api/v1")
@@ -134,14 +140,14 @@ describe("GateTapPanel", () => {
     expect(screen.getByText(/55/)).toBeTruthy()
     expect(screen.getByText(/Đã giữ \(đến cuối tuyến\)/)).toBeTruthy()
     expect(screen.getByText(/9\.750/)).toBeTruthy()
-    expect(screen.getByText(/91\.600/)).toBeTruthy()
+    expect(screen.queryByText(/91\.600/)).toBeNull()
     expect(onTapFeedback).toHaveBeenCalledWith(expect.objectContaining({ rideId: 55 }), "BOARD")
 
     const tapCalls = calls.filter((c) => c.url.includes("/taps") && c.method === "POST")
     expect(tapCalls).toHaveLength(1)
     expect(tapCalls[0]?.body).toMatchObject({
       deviceId: 10,
-      deviceSeq: 1,
+      deviceSeq: expect.any(Number),
       qrCode: "UP1.MOCK.QR.FROM.CAMERA",
       routeId: 1,
       stopId: 2,
@@ -149,7 +155,7 @@ describe("GateTapPanel", () => {
     })
   })
 
-  it("shows trip fare, release and balance after ALIGHT", async () => {
+  it("shows trip fare and the amount given back after ALIGHT, not the wallet balance", async () => {
     const alightOk = {
       ...tapOk,
       rideStatus: "COMPLETED",
@@ -167,7 +173,7 @@ describe("GateTapPanel", () => {
     await waitFor(() => expect(screen.getByText(/Phí chuyến/)).toBeTruthy())
     expect(screen.getByText(/5\.700/)).toBeTruthy()
     expect(screen.getByText(/Đã hoàn \(không đi hết tuyến\)/)).toBeTruthy()
-    expect(screen.getByText(/494\.300/)).toBeTruthy()
+    expect(screen.queryByText(/494\.300/)).toBeNull()
   })
 
   it("T5 camera error switches to paste mode", async () => {
@@ -190,7 +196,62 @@ describe("GateTapPanel", () => {
 
     await waitFor(() => expect(screen.getByText(/Mã chuyến/)).toBeTruthy())
     const tapCalls = calls.filter((c) => c.url.includes("/taps"))
-    expect(tapCalls[0]?.body).toMatchObject({ qrCode: "UP1.PASTED", deviceSeq: 1 })
+    expect(tapCalls[0]?.body).toMatchObject({ qrCode: "UP1.PASTED", deviceSeq: expect.any(Number) })
+  })
+
+  it("UNI-89 Q18 a resend after a failed tap keeps the same deviceSeq, so the server never charges it twice (review F1)", async () => {
+    // Only the clock is faked, so the same QR is let through again after its 3.5 second lock.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const calls = installFakeApi({ "POST /api/v1/taps": [fail(500, "Lỗi máy chủ"), ok(tapOk)] })
+    renderPanel()
+    fireEvent.click(screen.getByText("Dán mã"))
+    const input = await screen.findByLabelText("Mã QR hành khách")
+    fireEvent.change(input, { target: { value: "UP1.FIRST" } })
+    await sendPasted()
+    await waitFor(() => expect(calls.filter((c) => c.url.includes("/taps"))).toHaveLength(1))
+
+    vi.setSystemTime(new Date(Date.now() + 4_000))
+    fireEvent.change(input, { target: { value: "UP1.FIRST" } })
+    await sendPasted()
+    await waitFor(() => expect(calls.filter((c) => c.url.includes("/taps"))).toHaveLength(2))
+
+    const [first, second] = calls.filter((c) => c.url.includes("/taps"))
+    expect((second.body as { deviceSeq: number }).deviceSeq).toBe((first.body as { deviceSeq: number }).deviceSeq)
+  })
+
+  it("UNI-89 Q18 a different passenger after a failed tap never takes over the number of the failed one (review G1)", async () => {
+    const calls = installFakeApi({ "POST /api/v1/taps": [fail(500, "Lỗi máy chủ"), ok(tapOk)] })
+    renderPanel()
+    fireEvent.click(screen.getByText("Dán mã"))
+    const input = await screen.findByLabelText("Mã QR hành khách")
+    fireEvent.change(input, { target: { value: "UP1.PASSENGER.A" } })
+    await sendPasted()
+    await waitFor(() => expect(calls.filter((c) => c.url.includes("/taps"))).toHaveLength(1))
+
+    fireEvent.change(input, { target: { value: "UP1.PASSENGER.B" } })
+    await sendPasted()
+    await waitFor(() => expect(calls.filter((c) => c.url.includes("/taps"))).toHaveLength(2))
+
+    const [first, second] = calls.filter((c) => c.url.includes("/taps"))
+    expect((second.body as { deviceSeq: number }).deviceSeq).not.toBe((first.body as { deviceSeq: number }).deviceSeq)
+  })
+
+  it("UNI-89 Q18 after a successful tap the next tap gets a new, larger deviceSeq", async () => {
+    const calls = installFakeApi({ "POST /api/v1/taps": ok(tapOk) })
+    renderPanel()
+    fireEvent.click(screen.getByText("Dán mã"))
+    const input = await screen.findByLabelText("Mã QR hành khách")
+    fireEvent.change(input, { target: { value: "UP1.ONE" } })
+    await sendPasted()
+    await waitFor(() => expect(calls.filter((c) => c.url.includes("/taps"))).toHaveLength(1))
+    await screen.findByText(/Mã chuyến/)
+
+    fireEvent.change(input, { target: { value: "UP1.TWO" } })
+    await sendPasted()
+    await waitFor(() => expect(calls.filter((c) => c.url.includes("/taps"))).toHaveLength(2))
+
+    const [first, second] = calls.filter((c) => c.url.includes("/taps"))
+    expect((second.body as { deviceSeq: number }).deviceSeq).toBeGreaterThan((first.body as { deviceSeq: number }).deviceSeq)
   })
 
   it("T4 double scan while in flight posts only once", async () => {

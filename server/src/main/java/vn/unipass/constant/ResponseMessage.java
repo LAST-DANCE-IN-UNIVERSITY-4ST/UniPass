@@ -41,6 +41,11 @@ public enum ResponseMessage {
     TAP_OUT_SUCCESS("Quẹt thẻ ra ga / xuống xe thành công"),
     LIST_FRAUD_ALERTS_SUCCESS("Lấy danh sách cảnh báo gian lận thành công"),
     STAFF_TAP_DASHBOARD_SUCCESS("Lấy thống kê quẹt thẻ / chuyến đi thành công"),
+    STAFF_ANALYTICS_OVERVIEW_SUCCESS("Lấy tổng quan thống kê quẹt thẻ thành công"),
+    STAFF_JOURNEYS_SUCCESS("Lấy danh sách chuyến đi thành công"),
+    STAFF_JOURNEY_DETAIL_SUCCESS("Lấy chi tiết chuyến đi thành công"),
+    STAFF_TAP_EVENTS_SUCCESS("Lấy danh sách giao dịch quẹt thành công"),
+    STAFF_EXCEPTIONS_SUCCESS("Lấy danh sách mục cần kiểm tra thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
@@ -50,6 +55,7 @@ public enum ResponseMessage {
     LIST_PENDING_TOPUPS_SUCCESS("Lấy danh sách đơn nạp tiền đang chờ thanh toán thành công"),
     CONFIRM_TOPUP_RETURN_SUCCESS("Đã ghi nhận kết quả thanh toán từ cổng"),
     GET_WALLET_LEDGER_SUCCESS("Lấy sao kê ví điện tử thành công"),
+    GET_SPENDING_SUMMARY_SUCCESS("Lấy thống kê chi tiêu thành công"),
     DEBIT_WALLET_SUCCESS("Trừ tiền ví điện tử thành công"),
     CARD_ISSUANCE_SUCCESS("Phát hành thẻ thành công"),
     LIST_FARE_MEDIA_SUCCESS("Lấy danh sách thẻ của tôi thành công"),

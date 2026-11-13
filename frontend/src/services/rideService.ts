@@ -10,5 +10,6 @@ export function listMyRides(page = 0, size = 10, filter: RideQuery = {}): Promis
   if (filter.to) params.set("to", filter.to)
   if (filter.mode) params.set("mode", filter.mode)
   if (filter.q) params.set("q", filter.q)
+  if (filter.routeId != null) params.set("routeId", String(filter.routeId))
   return apiRequest<PageResponse<RideHistory>>(`/rides/mine?${params.toString()}`)
 }
