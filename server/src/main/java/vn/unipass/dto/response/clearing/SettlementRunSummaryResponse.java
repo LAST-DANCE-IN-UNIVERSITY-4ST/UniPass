@@ -79,4 +79,8 @@ public class SettlementRunSummaryResponse {
     String notes;
 
     OffsetDateTime createdAt;
+
+    @Schema(description = "Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; "
+            + "the screen hides the VOID runs while it is false.", example = "true")
+    Boolean voidEnabled;
 }

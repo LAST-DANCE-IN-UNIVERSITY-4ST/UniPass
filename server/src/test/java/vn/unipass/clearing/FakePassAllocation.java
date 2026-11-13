@@ -67,4 +67,12 @@ public class FakePassAllocation implements PassAllocation {
     public void markIncluded(UUID settlementRunId, Collection<UUID> passAllocationIds) {
         marked.addAll(passAllocationIds);
     }
+
+    // Gives back what the run marked, as the real one does when a run is voided (UNI-88 Q8); the windows stay takeable.
+    @Override
+    public int releaseFromRun(UUID settlementRunId) {
+        int released = marked.size();
+        marked.clear();
+        return released;
+    }
 }

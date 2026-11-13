@@ -164,6 +164,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
 
         SettlementRun run = settlementRunRepository.findById(statement.getSettlementRunId())
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (run.getStatus() != SettlementRunStatus.CALCULATED || !statement.getRunVersion().equals(run.getRunVersion())) {
             log.warn("[OperatorStatementService.confirmStatement] Run is {}, statement version is {}, run version is {}",
                     run.getStatus(), statement.getRunVersion(), run.getRunVersion());
@@ -206,6 +207,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
 
         SettlementRun run = settlementRunRepository.findById(statement.getSettlementRunId())
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (run.getStatus() != SettlementRunStatus.CALCULATED || !statement.getRunVersion().equals(run.getRunVersion())) {
             log.warn("[OperatorStatementService.disputeStatement] Run is {}, statement version is {}, run version is {}",
                     run.getStatus(), statement.getRunVersion(), run.getRunVersion());
@@ -247,6 +249,13 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         return getStatement(operatorStatementId);
     }
 
+    // Refuses a write on a statement whose run was voided (UNI-88 Q11).
+    private void requireRunNotVoid(OperatorStatement statement) {
+        SettlementRun run = settlementRunRepository.findById(statement.getSettlementRunId())
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
+    }
+
     // Attaches one file to a DRAFT statement of the caller's organization (srs-08 UP-CLR-29, 33).
     @Override
     @Transactional
@@ -255,6 +264,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         log.info("[OperatorStatementService.uploadEvidence] User {} uploads evidence to statement {}", caller, operatorStatementId);
         OperatorStatement statement = findStatement(operatorStatementId);
         checkOrganizationWriteAccess(statement);
+        requireRunNotVoid(statement);
 
         if (statement.getStatus() != OperatorStatementStatus.DRAFT) {
             log.warn("[OperatorStatementService.uploadEvidence] Statement {} is {}, cannot upload evidence",
@@ -323,6 +333,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         log.info("[OperatorStatementService.deleteEvidence] User {} deletes evidence {} for statement {}", caller, evidenceId, operatorStatementId);
         OperatorStatement statement = findStatement(operatorStatementId);
         checkOrganizationWriteAccess(statement);
+        requireRunNotVoid(statement);
 
         if (statement.getStatus() != OperatorStatementStatus.DRAFT) {
             log.warn("[OperatorStatementService.deleteEvidence] Statement {} is {}, cannot delete evidence",

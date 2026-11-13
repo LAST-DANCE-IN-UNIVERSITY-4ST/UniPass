@@ -11,6 +11,7 @@ export type SettlementRunStatus =
   | "LEVEL_1_APPROVED"
   | "APPROVED"
   | "REJECTED"
+  | "VOID"
 
 export type StatementStatus =
   | "DRAFT"
@@ -56,6 +57,8 @@ export interface SettlementRunSummary {
   periodEnd: string
   runVersion: number
   status: SettlementRunStatus
+  // Whether voiding is switched on, sent on each run of a list; false hides the VOID runs (UNI-88 follow-up).
+  voidEnabled?: boolean
   totalGrossRevenueVnd?: number
   totalSubsidyVnd?: number
   totalCashCollectedVnd?: number
@@ -217,6 +220,8 @@ export interface SettlementComparison {
 }
 
 export interface SettlementRunDetail extends SettlementRunSummary {
+  // True when the server says the caller may void this run now (switch on, permission held, run not VOID). UNI-88 Q9.
+  voidable?: boolean
   inputDataHash?: string
   calculatedBy?: string
   calculatedByName?: string

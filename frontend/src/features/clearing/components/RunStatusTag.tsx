@@ -9,8 +9,10 @@ import {
   SyncOutlined,
   CloseCircleOutlined,
   FileTextOutlined,
+  StopOutlined,
 } from "@ant-design/icons"
 import type { SettlementRunStatus } from "../../../types/clearing"
+import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 interface RunStatusTagProps {
   status: SettlementRunStatus
@@ -18,6 +20,20 @@ interface RunStatusTagProps {
 }
 
 export function RunStatusTag({ status, disputedCount = 0 }: RunStatusTagProps) {
+  const { t } = useTranslation()
+
+  if (status === "VOID") {
+    // A voided run keeps its figures but is read-only; shown before the dispute tag so it is never hidden (UNI-88 Q11).
+    return (
+      <Tag
+        icon={<StopOutlined />}
+        className="!inline-flex !items-center !gap-1.5 !px-2.5 !py-0.5 !rounded-full !text-xs !font-medium"
+      >
+        {t("clearing.statusVoid", { fallback: "Đã hủy" })}
+      </Tag>
+    )
+  }
+
   if (disputedCount > 0 && status !== "APPROVED") {
     return (
       <Tag

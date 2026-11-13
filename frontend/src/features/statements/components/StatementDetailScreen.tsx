@@ -154,6 +154,8 @@ export function StatementDetailScreen() {
 
   const { statement, routeItems = [], evidenceFiles = [] } = data
   const isDraft = statement.status === "DRAFT"
+  // The run of this statement was voided: the statement is read-only (UNI-88 Q11).
+  const runVoided = data.progress?.runStatus === "VOID"
   const versionRun = progressToRun(statement, data.progress)
 
   const totalBoardings = routeItems.reduce((acc, r) => acc + (r.boardingsCount ?? 0), 0)
@@ -202,7 +204,7 @@ export function StatementDetailScreen() {
             }
           />
 
-          {isDraft && canConfirm && (
+          {isDraft && canConfirm && !runVoided && (
             <>
               <Button
                 danger
@@ -225,6 +227,17 @@ export function StatementDetailScreen() {
         </div>
         }
       />
+
+      {runVoided && (
+        <Alert
+          type="warning"
+          showIcon
+          title={t("clearing.voidedRunBanner", { fallback: "Kỳ đã hủy" })}
+          description={t("clearing.voidedRunBannerDesc", {
+            fallback: "Kỳ bù trừ chứa sao kê này đã bị hủy. Chỉ xem được, không xác nhận hay khiếu nại được nữa.",
+          })}
+        />
+      )}
 
       {/* Countdown / Deadline Banner */}
       <StatementCountdown
@@ -333,7 +346,7 @@ export function StatementDetailScreen() {
       <StatementEvidenceSection
         statementId={statementId}
         evidenceFiles={evidenceFiles}
-        isDraft={isDraft}
+        isDraft={isDraft && !runVoided}
         onFilesChanged={() => loadData(false, false)}
       />
 

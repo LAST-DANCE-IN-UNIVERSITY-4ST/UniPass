@@ -28,6 +28,7 @@ const PERMISSION_LABEL: Record<string, { key: string; fallback: string }> = {
   "SETTLEMENT:READ": { key: "profile.permSettlementRead", fallback: "Xem bù trừ" },
   "STATEMENT:CONFIRM": { key: "profile.permStatementConfirm", fallback: "Xác nhận sao kê" },
   "SETTLEMENT:APPROVE": { key: "profile.permSettlementApprove", fallback: "Duyệt bù trừ" },
+  "SETTLEMENT:VOID": { key: "profile.permSettlementVoid", fallback: "Hủy kỳ bù trừ" },
   "FAREPOLICY:MANAGE": { key: "profile.permFarepolicyManage", fallback: "Quản lý chính sách giá vé" },
   "DISPUTE:RESOLVE": { key: "profile.permDisputeResolve", fallback: "Xử lý khiếu nại" },
   "AUDIT:READ": { key: "profile.permAuditRead", fallback: "Xem nhật ký kiểm toán" },
