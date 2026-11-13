@@ -90,15 +90,15 @@ public class RideJdbcRepository {
                 draft.fareStatus().name());
     }
 
-    public void completeRide(long rideId, LocalDate businessDate, long tapOutId, LocalDate tapOutBusinessDate,
+    public void completeRide(long rideId, LocalDate businessDate, Integer routeVariantId, long tapOutId, LocalDate tapOutBusinessDate,
             Integer destinationStopId, OffsetDateTime alightedAt, int distanceM, String distanceSource,
             Long releasedAmountVnd, Long fareAmountVnd, Long fareWeightMilli, RideStatus status, RideFareStatus fareStatus) {
         jdbcTemplate.update(
-                "update tblRide set TapOutId = ?, TapOutBusinessDate = ?, DestinationStopId = ?, AlightedAt = ?, "
+                "update tblRide set RouteVariantId = coalesce(?, RouteVariantId), TapOutId = ?, TapOutBusinessDate = ?, DestinationStopId = ?, AlightedAt = ?, "
                         + "DistanceM = ?, DistanceSource = ?, ReleasedAmountVnd = ?, FareAmountVnd = ?, FareWeightMilli = ?, "
                         + "Status = ?, FareStatus = ?, MatchedAt = now(), ChargedAt = case when ? = 'CHARGED' then now() else ChargedAt end "
                         + "where RideId = ? and BusinessDate = ?",
-                tapOutId, tapOutBusinessDate, destinationStopId, alightedAt, distanceM, distanceSource, releasedAmountVnd,
+                routeVariantId, tapOutId, tapOutBusinessDate, destinationStopId, alightedAt, distanceM, distanceSource, releasedAmountVnd,
                 fareAmountVnd, fareWeightMilli, status.name(), fareStatus.name(), fareStatus.name(), rideId, businessDate);
     }
 
@@ -227,6 +227,10 @@ public class RideJdbcRepository {
             where.append(" and ModeId = 2");
         } else if (filter.mode() != null) {
             where.append(" and ModeId <> 2");
+        }
+        if (filter.routeId() != null) {
+            where.append(" and RouteId = ?");
+            args.add(filter.routeId());
         }
         if (filter.query() != null && !filter.query().isBlank()) {
             String like = "%" + filter.query().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";

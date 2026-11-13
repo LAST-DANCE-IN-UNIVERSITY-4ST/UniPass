@@ -60,10 +60,6 @@ export function TapResultBanner({
   const style = TONE_CLASS[tone]
   const Icon = style.Icon
   const errorStacked = tone === "error" && Boolean(subtitle)
-  const coverRatio =
-    insufficient && insufficient.requiredAmountVnd > 0
-      ? Math.max(0, Math.min(100, Math.round((insufficient.balanceVnd / insufficient.requiredAmountVnd) * 100)))
-      : 0
 
   return (
     <section
@@ -122,46 +118,14 @@ export function TapResultBanner({
             </div>
           </div>
 
-          <div
-            className="h-2 overflow-hidden rounded-full bg-border"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={coverRatio}
-            aria-label={t("gate.balanceCoverRatio", { fallback: "Tỷ lệ số dư so với số tiền cần giữ" })}
-          >
-            <div className="h-full rounded-full bg-danger transition-[width]" style={{ width: `${coverRatio}%` }} />
+          <div className="rounded-md border border-border bg-surface-muted/40 px-3 py-2.5">
+            <p className="m-0 text-xs font-medium text-text-muted">
+              {t("gate.requiredHold", { fallback: "Cần giữ (đến cuối tuyến)" })}
+            </p>
+            <p className="m-0 mt-1 text-lg font-semibold tabular-nums text-text">
+              {formatVnd(insufficient.requiredAmountVnd)}
+            </p>
           </div>
-
-          <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-3">
-            <li className="rounded-md border border-border bg-surface-muted/40 px-3 py-2.5">
-              <p className="m-0 text-xs font-medium text-text-muted">
-                {t("gate.balance", { fallback: "Số dư ví" })}
-              </p>
-              <p className="m-0 mt-1 text-lg font-semibold tabular-nums text-text">
-                {formatVnd(insufficient.balanceVnd)}
-              </p>
-            </li>
-            <li className="rounded-md border border-border bg-surface-muted/40 px-3 py-2.5">
-              <p className="m-0 text-xs font-medium text-text-muted">
-                {t("gate.requiredHold", { fallback: "Cần giữ (đến cuối tuyến)" })}
-              </p>
-              <p className="m-0 mt-1 text-lg font-semibold tabular-nums text-text">
-                {formatVnd(insufficient.requiredAmountVnd)}
-              </p>
-            </li>
-            <li className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5">
-              <p className="m-0 text-xs font-medium text-danger">
-                {t("gate.topUpShortfall", { fallback: "Cần nạp thêm" })}
-              </p>
-              <p className="m-0 mt-1 text-lg font-bold tabular-nums text-danger">
-                {t("gate.topUpShortfallAmount", {
-                  amount: formatVnd(insufficient.shortfallVnd),
-                  fallback: "≥ {{amount}}",
-                })}
-              </p>
-            </li>
-          </ul>
         </div>
       ) : null}
 

@@ -75,9 +75,53 @@ public class NetworkDemoSeeder implements ApplicationRunner {
         }
         // Idempotent: reach 5 bus + 5 metro demo lines (6–9 stops each) without touching locked BUS_01 / METRO_2A figures.
         ensureExtraDemoLines(system);
+        ensureReverseVariants(system);
         applyRealNetwork(system);
         correctLegacyDemoNames();
         ensureDeviceOnEveryStop(system);
+    }
+
+    /**
+     * Ensures every demo route with an OUT variant also has a matching IN (return) variant so passengers can board
+     * at any station — including the terminal — and travel in the reverse direction. Leaves BUS_01 and METRO_2A untouched
+     * because both already have OUT and IN variants.
+     */
+    private void ensureReverseVariants(UUID system) {
+        for (Route route : routeRepository.findAll()) {
+            List<RouteVariant> variants = routeVariantRepository.findByRouteId(route.getRouteId());
+            boolean hasIn = variants.stream().anyMatch(v -> "IN".equalsIgnoreCase(v.getDirectionCode()));
+            if (hasIn) {
+                continue;
+            }
+            RouteVariant out = variants.stream()
+                    .filter(v -> "OUT".equalsIgnoreCase(v.getDirectionCode()))
+                    .findFirst()
+                    .orElse(null);
+            if (out == null) {
+                continue;
+            }
+            List<RouteVariantStop> outStops = routeVariantStopRepository.findByRouteVariantIdOrderBySeqNoAsc(out.getRouteVariantId());
+            if (outStops.size() < 2) {
+                continue;
+            }
+            int totalM = outStops.get(outStops.size() - 1).getCumulativeDistanceM();
+            RouteVariant inVariant = saveVariant(
+                    route.getRouteId(),
+                    "IN",
+                    route.getRouteName() + " chiều về",
+                    out.getVersion() != null ? out.getVersion() : (short) 1,
+                    totalM,
+                    out.getValidFrom() != null ? out.getValidFrom() : LocalDate.now(clock),
+                    system);
+            inVariant.setValidTo(out.getValidTo());
+            routeVariantRepository.save(inVariant);
+            for (int i = 0; i < outStops.size(); i++) {
+                RouteVariantStop src = outStops.get(outStops.size() - 1 - i);
+                int cumM = Math.max(0, totalM - src.getCumulativeDistanceM());
+                link(inVariant.getRouteVariantId(), (short) (i + 1), src.getStopId(), cumM, i == outStops.size() - 1, system);
+            }
+            log.info("[NetworkDemoSeeder.ensureReverseVariants] Added IN return variant for {}", route.getRouteCode());
+        }
     }
 
     /**

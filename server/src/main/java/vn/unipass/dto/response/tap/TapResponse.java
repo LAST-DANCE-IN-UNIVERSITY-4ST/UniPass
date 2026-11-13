@@ -1,5 +1,6 @@
 package vn.unipass.dto.response.tap;
 
+import java.time.OffsetDateTime;
 import lombok.Builder;
 import vn.unipass.enums.RideStatus;
 import vn.unipass.enums.TapResultCode;
@@ -13,7 +14,7 @@ public record TapResponse(
         Long tapEventId,
         Long rideId,
         RideStatus rideStatus,
-        /** On BOARD (wallet): held amount through end of route. On ALIGHT: actual trip fare after release. */
+        /** On BOARD: bus wallet held amount, 0 for pass/free, or null for metro PAYG wallet (settled on ALIGHT). On ALIGHT: actual trip fare. */
         Long fareAmountVnd,
         /** Wallet balance after this tap (after hold on BOARD, after release on ALIGHT). */
         Long balanceVnd,
@@ -23,5 +24,19 @@ public record TapResponse(
          * On BOARD: route of a previous OPEN ride closed as EXIT_INFERRED (missed tap-out / full terminal fare).
          * Staff UI clears that route's pending "quét xuống" state.
          */
-        Integer closedMissedRouteId) {
+        Integer closedMissedRouteId,
+        /** Timestamp recorded by the server for this tap, for the AFC toast/receipt. */
+        OffsetDateTime tappedAt,
+        /** STORED_VALUE, TIME_PASS, SINGLE_TICKET or FREE_ENTITLEMENT. */
+        String coverageType,
+        /** ProductCode of the time pass used (MULTI_DAY, MULTI_WEEK, MULTI_MONTH), or null when not a pass. */
+        String ticketProductCode,
+        /** Boarding stop / entry station name (used by exit gate receipt). */
+        String originStopName,
+        /** Alighting stop / exit station name when completed. */
+        String destinationStopName,
+        /** Travelled distance in metres when completed. */
+        Integer distanceM,
+        /** Resolved variant name / travel direction (e.g. 'Metro 2A chiều về'). */
+        String routeVariantName) {
 }

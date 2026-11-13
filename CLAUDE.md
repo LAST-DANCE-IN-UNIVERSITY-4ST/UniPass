@@ -32,6 +32,7 @@ Money is integer VND. Distance is integer metres. A float fare is a defect: buil
 - Cash: charge the distance through the end of the route, round up to the next 1,000 VND, no tap-out. Electronic fare is never rounded up.
 - Period ticket: tap-in checks expiry only. Tap-out is for statistics and DTi and does not debit the wallet.
 - Electronic bus: `FARE_HOLD` on boarding for the fare through the end of the route. `FARE_RELEASE` returns the surplus on alighting. No tap-out means release is 0 and the hold stays.
+- Metro PAYG wallet (`STORED_VALUE` without an active pass): entry checks active wallet + minimum balance (8,000 VND flag fall) and opens an `OPEN` ride with no `FARE_HOLD`. Exit charges once via `FARE_CHARGE` for the exact station pair.
 - One account has at most one `APP_QR` or `NFC_CARD` in `ACTIVE`.
 - Boarding stop in Ring 1 (`tblStop.ZoneCode`) rides free from 01/07/2026 to 30/06/2027. Tourist buses excluded.
 - `FREE_POOR` concession: age 60 and above (from 60, not above). The virtual-card QR changes every 30 seconds.

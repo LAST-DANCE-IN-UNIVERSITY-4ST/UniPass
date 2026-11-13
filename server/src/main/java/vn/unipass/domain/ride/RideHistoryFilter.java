@@ -11,11 +11,12 @@ import vn.unipass.enums.TransportMode;
  * @param to    rides boarded at or before this instant
  * @param mode  METRO keeps metro rides; BUS keeps every other mode (the same two-way read as the ride mapper)
  * @param query text found in the route code, route name, boarding stop name or alighting stop name, any letter case
+ * @param routeId only rides on this route (UNI-89: the statistics screen lists the rides of the route it filters on)
  */
-public record RideHistoryFilter(OffsetDateTime from, OffsetDateTime to, TransportMode mode, String query) {
+public record RideHistoryFilter(OffsetDateTime from, OffsetDateTime to, TransportMode mode, String query, Integer routeId) {
 
     /** No filter at all. */
     public static RideHistoryFilter none() {
-        return new RideHistoryFilter(null, null, null, null);
+        return new RideHistoryFilter(null, null, null, null, null);
     }
 }

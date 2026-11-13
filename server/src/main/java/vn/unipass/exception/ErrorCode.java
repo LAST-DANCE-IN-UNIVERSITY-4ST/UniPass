@@ -88,10 +88,17 @@ public enum ErrorCode {
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
+    RIDE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy chuyến đi"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),
     ROUTE_VARIANT_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm trên biến thể lộ trình"),
     ROUTE_OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy nhà vận hành của tuyến tại ngày hỏi"),
     INVALID_STOP_SEQUENCE(HttpStatus.UNPROCESSABLE_ENTITY, "Thứ tự điểm dừng không hợp lệ (điểm đến trước điểm đi)"),
+    DEVICE_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Thiết bị soát vé tại ga/trạm này đang tạm ngưng hoạt động"),
+    STOP_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Ga / điểm dừng này hiện đang đóng cửa, chưa phục vụ hành khách"),
+    ROUTE_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Tuyến hiện đã ngưng hoạt động hoặc chưa có chuyến phục vụ"),
+    NO_VALID_DESTINATION(HttpStatus.UNPROCESSABLE_ENTITY, "Ga / điểm dừng này hiện không có điểm đến hợp lệ trên chiều tuyến đang vận hành"),
+    SAME_ORIGIN_DESTINATION(HttpStatus.UNPROCESSABLE_ENTITY, "Điểm quẹt ra trùng với điểm quẹt vào — vui lòng chọn ga/trạm đến trên hành trình"),
+    WRONG_EXIT_ROUTE(HttpStatus.UNPROCESSABLE_ENTITY, "Hành khách đang có chuyến mở trên tuyến khác — vui lòng quẹt ra đúng tuyến đã lên"),
     ACTIVE_CARD_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tài khoản đã có một thẻ APP_QR hoặc NFC_CARD đang ACTIVE"),
     FARE_MEDIUM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thẻ"),
     FARE_MEDIUM_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Thẻ đã bị khóa, báo mất, hết hạn hoặc chưa gắn tài khoản"),

@@ -619,6 +619,7 @@ Thu (Collect): wallet balance and top-up.
 | GET | `/api/v1/wallets/{transitAccountId}/ledger` | Get my wallet statement |
 | GET | `/api/v1/wallets/{transitAccountId}/pin` | Get my wallet PIN status |
 | POST | `/api/v1/wallets/{transitAccountId}/pin` | Set or change my wallet PIN |
+| GET | `/api/v1/wallets/{transitAccountId}/spending-summary` | Get spending statistics of a wallet |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up` | Top up a wallet |
 | GET | `/api/v1/wallets/{transitAccountId}/top-up-requests` | List my open top-up requests |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up-requests` | Ask to top up a wallet through the payment gateway |
@@ -792,6 +793,75 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | WalletPinStatusResponse |  |  |
 | `data.lockedUntil` | string date-time |  | Set only while a lockout from wrong attempts is in effect |
 | `data.pinSet` | boolean |  | True once a PIN has been set at least once |
+| `message` | string |  |  |
+
+### GET `/api/v1/wallets/{transitAccountId}/spending-summary`
+
+**Get spending statistics of a wallet**
+
+Returns, for the days from..to (Vietnam business dates), the totals of the passenger's own wallet, the totals of the previous period of the same length, a chart series (per day for a period of 31 days or shorter, per month otherwise) and the spending per route. Spending is the fares of finished rides paid from the wallet plus ticket purchases; refunds are shown on their own and are not subtracted. A mode or route filter leaves ticket purchases and refunds out. Only the owner of the account may read it. Source: .vibe/UNI-89 SPECS Q12 b, Q14 to Q16; docs/database/05-account-wallet.md §4.5, 07-afc-events-rides.md §4.3.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `from (query)` | string date | yes | First day of the period |
+| `to (query)` | string date | yes | Last day of the period, included |
+| `mode (query)` | enum (BUS, METRO, BRT) |  | METRO keeps metro rides; BUS keeps the other modes. Leaves tickets out |
+| `routeId (query)` | integer int32 |  | Only rides on this route. Leaves tickets out |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The statistics of the period. |
+| 400 | from is after to, or the period is longer than 366 days (INVALID_KEY). |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SpendingSummaryResponse |  |  |
+| `data.byRoute` | RouteLine[] |  | Spending per route, largest first. Ticket purchases are not in it |
+| `data.byRoute[].amountVnd` | integer int64 |  | Fares of those rides, in VND |
+| `data.byRoute[].mode` | string |  | BUS or METRO |
+| `data.byRoute[].rideCount` | integer int64 |  | Number of finished rides on this route |
+| `data.byRoute[].routeCode` | string |  | Route code, e.g. '07' |
+| `data.byRoute[].routeId` | integer int32 |  | Route identifier |
+| `data.byRoute[].routeName` | string |  | Route name |
+| `data.from` | string date |  | First day of the period (Vietnam business date) |
+| `data.granularity` | string |  | DAY when the period is 31 days or shorter, otherwise MONTH. Decides how the series is bucketed |
+| `data.previous` | Totals |  |  |
+| `data.previous.busVnd` | integer int64 |  | Fares of finished bus rides paid from the wallet, in VND |
+| `data.previous.distanceM` | integer int64 |  | Distance of those rides, in metres |
+| `data.previous.metroVnd` | integer int64 |  | Fares of finished metro rides paid from the wallet, in VND |
+| `data.previous.refundVnd` | integer int64 |  | Refund lines of the period, shown on their own, in VND |
+| `data.previous.rideCount` | integer int64 |  | Number of rides counted in busVnd and metroVnd |
+| `data.previous.ticketVnd` | integer int64 |  | Ticket purchases, in VND |
+| `data.previous.totalVnd` | integer int64 |  | busVnd + metroVnd + ticketVnd. Refunds are not subtracted (UNI-89 Q15 a) |
+| `data.previousFrom` | string date |  | First day of the previous period of the same length, right before this one |
+| `data.previousTo` | string date |  | Last day of the previous period |
+| `data.series` | Bucket[] |  | Spending per day or per month, only the buckets that have a line, oldest first |
+| `data.series[].bucketStart` | string date |  | The day, or the first day of the month when granularity is MONTH |
+| `data.series[].busVnd` | integer int64 |  | Bus ride fares in this bucket, in VND |
+| `data.series[].metroVnd` | integer int64 |  | Metro ride fares in this bucket, in VND |
+| `data.series[].ticketVnd` | integer int64 |  | Ticket purchases in this bucket, in VND |
+| `data.ticketExcludedByFilter` | boolean |  | True when a mode or route filter is set: ticket purchases and refunds are then left out because a ticket is not tied to a route |
+| `data.to` | string date |  | Last day of the period, included |
+| `data.totals` | Totals |  |  |
+| `data.totals.busVnd` | integer int64 |  | Fares of finished bus rides paid from the wallet, in VND |
+| `data.totals.distanceM` | integer int64 |  | Distance of those rides, in metres |
+| `data.totals.metroVnd` | integer int64 |  | Fares of finished metro rides paid from the wallet, in VND |
+| `data.totals.refundVnd` | integer int64 |  | Refund lines of the period, shown on their own, in VND |
+| `data.totals.rideCount` | integer int64 |  | Number of rides counted in busVnd and metroVnd |
+| `data.totals.ticketVnd` | integer int64 |  | Ticket purchases, in VND |
+| `data.totals.totalVnd` | integer int64 |  | busVnd + metroVnd + ticketVnd. Refunds are not subtracted (UNI-89 Q15 a) |
 | `message` | string |  |  |
 
 ### POST `/api/v1/wallets/{transitAccountId}/top-up`

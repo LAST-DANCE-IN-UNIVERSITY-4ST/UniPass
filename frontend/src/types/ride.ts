@@ -17,6 +17,8 @@ export interface RideHistory {
   alightedAt: string | null
   distanceM: number | null
   fareAmountVnd: number | null
+  /** Amount held from the wallet on boarding, in VND; null when nothing was held (pass, free ride). UNI-89 Q10 a. */
+  heldAmountVnd: number | null
   paymentClass: "ELECTRONIC" | "CASH" | null
   coverageType: "STORED_VALUE" | "TIME_PASS" | "SINGLE_TICKET" | "FREE_ENTITLEMENT" | "UNPAID"
   status: "OPEN" | "COMPLETED" | "EXIT_INFERRED" | "CANCELLED" | "DISPUTED" | "FARE_FAILED"

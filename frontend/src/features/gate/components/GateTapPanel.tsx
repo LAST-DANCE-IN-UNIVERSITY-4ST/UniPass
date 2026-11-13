@@ -11,6 +11,7 @@ import {
   parseInsufficientBalanceData,
   type InsufficientBalanceData,
 } from "../lib/insufficientBalance"
+import { nextDeviceSeq } from "../lib/deviceSeq"
 import { QrCameraScanner } from "./QrCameraScanner"
 
 export type GateTapContextLabels = {
@@ -25,6 +26,7 @@ type GateTapContext = {
   stopId: number
   direction: GateDirection
   deviceId: number
+  routeDirection?: "OUT" | "IN"
 }
 
 type GateTapPanelProps = {
@@ -57,17 +59,17 @@ export function GateTapPanel({
   const { t } = useTranslation()
   const [inputMode, setInputMode] = useState<InputMode>("camera")
   const [qrCode, setQrCode] = useState("")
-  const [deviceSeq, setDeviceSeq] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlightRef = useRef(false)
-  const deviceSeqRef = useRef(deviceSeq)
   const labelsRef = useRef(contextLabels)
+  // The number of the tap in flight. It stays the same after a failed attempt, so a resend is the same tap to the server and is
+  // never charged twice; it changes only after a success (UNI-89 Q18, review F1; docs/database/07-afc-events-rides.md).
+  // It belongs to one tap only: the same QR, direction, device, route and stop. Another passenger never takes it over, because the
+  // server answers a repeated (device, number, day) with the first result, so a taken-over number would hand A's answer to B.
+  const pendingSeqRef = useRef<{ seq: number; key: string } | null>(null)
   const lastSubmittedQrRef = useRef<{ qr: string; at: number; direction: GateDirection } | null>(null)
 
-  useEffect(() => {
-    deviceSeqRef.current = deviceSeq
-  }, [deviceSeq])
   useEffect(() => {
     labelsRef.current = contextLabels
   }, [contextLabels])
@@ -84,7 +86,11 @@ export function GateTapPanel({
       setSubmitting(true)
       setError(null)
       setQrCode(trimmed)
-      const seq = deviceSeqRef.current
+      // A new number comes from the clock, so a reloaded page never repeats an old one (UNI-89 Q18).
+      const key = `${trimmed}|${context.direction}|${context.deviceId}|${context.routeId}|${context.stopId}|${context.routeDirection ?? ""}`
+      const pending = pendingSeqRef.current
+      const seq = pending && pending.key === key ? pending.seq : nextDeviceSeq()
+      pendingSeqRef.current = { seq, key }
       try {
         const result = await processTap({
           ...context,
@@ -92,7 +98,7 @@ export function GateTapPanel({
           qrCode: trimmed,
         })
         lastSubmittedQrRef.current = { qr: trimmed, at: Date.now(), direction: context.direction }
-        setDeviceSeq((s) => s + 1)
+        pendingSeqRef.current = null
         setError(null)
         onTapFeedback?.(result, context.direction, labelsRef.current)
       } catch (err) {
@@ -170,9 +176,6 @@ export function GateTapPanel({
         </>
       )}
 
-      <Typography.Text type="secondary" className="text-xs">
-        {t("gate.deviceSeq", { fallback: "Số thứ tự thiết bị" })}: {deviceSeq}
-      </Typography.Text>
     </div>
   )
 

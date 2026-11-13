@@ -38,5 +38,8 @@ public class TapRequest {
     @NotBlank
     String direction;
 
+    /** Optional vehicle direction (OUT = outbound, IN = return). Omitted on bidirectional station gates. */
+    String routeDirection;
+
     OffsetDateTime tappedAt;
 }

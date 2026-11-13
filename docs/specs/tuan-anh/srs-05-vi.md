@@ -52,7 +52,7 @@ Tạm giữ là dòng nợ `FARE_HOLD` bằng cước từ điểm lên đến c
 | UP-WAL-04 | Giấy tờ căn cước dùng soát vé miễn phí không tính vào giới hạn một thẻ. | P0 | 05 §4.3 | Test |
 | UP-WAL-05 | Lên buýt điện tử phải ghi `DR` loại `FARE_HOLD` bằng cước đến cuối tuyến. Số dư nhỏ hơn khoản đó thì từ chối. | P0 | 05 §6.1 | Test |
 | UP-WAL-06 | Xuống buýt phải ghi `CR` loại `FARE_RELEASE` bằng phần thừa. Quên xuống thì không có dòng hoàn. Khoản đã giữ là cước cuối. | P0 | 05 §6.1 | Test |
-| UP-WAL-07 | Metro cổng, khi giá đã biết lúc vào, ghi `FARE_CHARGE` một lần. | P0 | 05 §6.1 | Test |
+| UP-WAL-07 | Đi Metro bằng ví (`STORED_VALUE`) không ghi `FARE_HOLD` lúc vào ga (chỉ kiểm tra số dư ≥ 8.000 VND); lúc ra ga ghi `FARE_CHARGE` một lần đúng cự ly ga vào → ga ra. | P0 | 05 §6.1b, 07 §4.4 B.5b | Test |
 | UP-WAL-08 | Hệ thống không được sửa một dòng sổ đã ghi. | P0 | 05 §4.5 | Xem xét |
 
 ### 3.1 Dữ liệu
