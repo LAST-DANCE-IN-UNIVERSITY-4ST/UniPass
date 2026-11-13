@@ -297,12 +297,17 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 ? settlementRunRepository.findAllByOrderByPeriodStartDescCreatedAtDesc(PageRequest.of(page, size))
                 : settlementRunRepository.findOfOrganization(operatorOrganizationId, PageRequest.of(page, size));
         log.info("[SettlementRunService.listRuns] Found {} runs in total", runs.getTotalElements());
+        List<SettlementRunSummaryResponse> items = runs
+                .map(operatorOrganizationId == null ? settlementRunMapper::toSummary : settlementRunMapper::toHeader).getContent();
+        // The screen hides the VOID runs while voiding is switched off, so every run carries the switch (UNI-88 follow-up).
+        boolean voidEnabled = Boolean.TRUE.equals(clearingProperties.voidEnabled());
+        items.forEach(item -> item.setVoidEnabled(voidEnabled));
         return PageResponse.<SettlementRunSummaryResponse>builder()
                 .page(page)
                 .size(size)
                 .totalElements(runs.getTotalElements())
                 .totalPages(runs.getTotalPages())
-                .items(runs.map(operatorOrganizationId == null ? settlementRunMapper::toSummary : settlementRunMapper::toHeader).getContent())
+                .items(items)
                 .build();
     }
 

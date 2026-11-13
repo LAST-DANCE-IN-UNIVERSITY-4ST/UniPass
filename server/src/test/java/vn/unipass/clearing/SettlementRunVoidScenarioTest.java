@@ -320,6 +320,16 @@ class SettlementRunVoidScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
+    @DisplayName("UNI-88 U4 with the switch on, every run of the list carries voidEnabled true (follow-up, Q6)")
+    void uni88_u4_listCarriesSwitchOn() throws Exception {
+        openRun(makerCookie, "2026-10");
+
+        mvc.perform(get(RUNS + "?page=0&size=20", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].voidEnabled").value(true));
+    }
+
+    @Test
     @DisplayName("UNI-88 T20 the auto-confirm job leaves the DRAFT statements of a VOID run alone (B9)")
     void uni88_t20_autoConfirmSkipsVoidRun() throws Exception {
         UUID runId = createAndCalculateRun();

@@ -78,9 +78,13 @@ export async function getSettlementRuns(params?: {
       ? (res as PageResponseDto<SettlementRunSummary>).items
       : []
 
+    // While voiding is switched off the server says so on each run, and a VOID run is not listed (UNI-88 follow-up).
+    // A server that does not send the flag keeps every run in the list.
+    const visibleList = rawList.filter((r) => !(r.status === "VOID" && r.voidEnabled === false))
+
     // Enrich each run with statements count and latest timestamp
     const enriched = await Promise.all(
-      rawList.map(async (r) => {
+      visibleList.map(async (r) => {
         try {
           if (!r.settlementRunId || r.status === "DRAFT" || r.status === "CALCULATING") {
             return {

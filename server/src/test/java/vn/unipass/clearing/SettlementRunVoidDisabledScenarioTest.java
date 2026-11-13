@@ -68,6 +68,16 @@ class SettlementRunVoidDisabledScenarioTest extends AuthScenarioSupport {
         mvc.perform(get(RUNS + "/" + runId, makerCookie)).andExpect(jsonPath("$.data.voidable").value(false));
     }
 
+    @Test
+    @DisplayName("UNI-88 U5 with the switch off, every run of the list carries voidEnabled false (follow-up, Q6)")
+    void uni88_u5_listCarriesSwitchOff() throws Exception {
+        openRun();
+
+        mvc.perform(get(RUNS + "?page=0&size=20", makerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].voidEnabled").value(false));
+    }
+
     private UUID openRun() throws Exception {
         String body = mvc.perform(post(RUNS, Map.of("periodMonth", "2026-10"), makerCookie)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

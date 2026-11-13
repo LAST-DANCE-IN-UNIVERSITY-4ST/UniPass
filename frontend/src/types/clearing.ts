@@ -57,6 +57,8 @@ export interface SettlementRunSummary {
   periodEnd: string
   runVersion: number
   status: SettlementRunStatus
+  // Whether voiding is switched on, sent on each run of a list; false hides the VOID runs (UNI-88 follow-up).
+  voidEnabled?: boolean
   totalGrossRevenueVnd?: number
   totalSubsidyVnd?: number
   totalCashCollectedVnd?: number
