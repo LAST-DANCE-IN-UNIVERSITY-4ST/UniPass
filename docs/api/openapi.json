@@ -70,10 +70,6 @@
       "name": "Auth"
     },
     {
-      "description": "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run.",
-      "name": "SettlementRun"
-    },
-    {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card",
       "name": "FareMedium"
     },
@@ -92,6 +88,10 @@
     {
       "description": "Đo (Measure): published bus terminal departure times for trip suggestion",
       "name": "Timetable"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): open, calculate, void and read a monthly settlement run. Every write on a VOID run (calculate, recalculate, submit, approve, reject, allocation job, decision files) answers 422 SETTLEMENT_RUN_VOIDED.",
+      "name": "SettlementRun"
     },
     {
       "description": "Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence.",
@@ -7868,6 +7868,100 @@
         ]
       }
     },
+    "/api/v1/settlement-runs/{settlementRunId}/void": {
+      "post": {
+        "description": "Needs the SETTLEMENT:VOID permission and the demo switch SETTLEMENT_RUN_VOID_ENABLED turned on. Voids the run from any status: the run becomes VOID (final), the time-pass allocations it took go back to CALCULATED with no run, and a new REGULAR run of the same month can then be opened. Nothing is deleted: statements, lines, approvals and files stay as audit evidence. Any later write on a VOID run answers 422 SETTLEMENT_RUN_VOIDED. Source: .vibe/UNI-88/SPECS.md B1 to B9, Q1, Q4, Q6, Q8, Q12.",
+        "operationId": "voidRun",
+        "parameters": [
+          {
+            "description": "Run to void.",
+            "in": "path",
+            "name": "settlementRunId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run, now VOID, with voidable false."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "Voiding is switched off (SETTLEMENT_RUN_VOID_DISABLED) or the caller lacks SETTLEMENT:VOID."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "No such run (SETTLEMENT_RUN_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSettlementRunDetailResponse"
+                }
+              }
+            },
+            "description": "The run is already VOID (SETTLEMENT_RUN_VOIDED), or an adjustment run that is not VOID still points at it (SETTLEMENT_RUN_HAS_ADJUSTMENT)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Void a settlement run",
+        "tags": [
+          "SettlementRun"
+        ]
+      }
+    },
     "/api/v1/settlement-tasks": {
       "get": {
         "description": "Needs STATEMENT:CONFIRM, SETTLEMENT:RUN or SETTLEMENT:APPROVE. Returns the work for the permissions the caller holds: an operator's accountant sees the statements of their own organization to confirm or dispute, with the deadline; the maker sees runs to calculate, recalculate or submit; an approver sees runs waiting at their level, with the statements the system auto-confirmed. Read-only: nothing is sent to anyone. Source: docs/report/quy-trinh-nghiep-vu-ky-duyet-sao-ke.md §8, §13.1 mục 6.",
@@ -13854,6 +13948,11 @@
             "items": {
               "$ref": "#/components/schemas/OperatorStatementResponse"
             }
+          },
+          "voidable": {
+            "type": "boolean",
+            "description": "True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true.",
+            "example": true
           }
         }
       },

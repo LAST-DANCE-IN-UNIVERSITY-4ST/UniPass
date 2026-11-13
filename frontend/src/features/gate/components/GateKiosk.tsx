@@ -1,14 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Alert, Button, Drawer, Input, Segmented, Select } from "antd"
+import { Alert, Button, Drawer, Input, Segmented, Select, Tag } from "antd"
 import {
-  CheckCircleFilled,
-  CloseCircleFilled,
   NodeIndexOutlined,
   QrcodeOutlined,
   SettingOutlined,
-  WarningFilled,
 } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -21,13 +18,12 @@ import { playBeep } from "../lib/beep"
 import { catalogOptionLabel } from "../lib/direction"
 import { pickDeviceForStop } from "../lib/routeStopFilter"
 import { routesForStaffOrg } from "../lib/routesForStaffOrg"
-import { describeTapError, describeTapOutcome, type TapOutcomeView } from "../lib/tapOutcome"
+import { describeTapError, describeTapOutcome, resolveAfcToastMs, type TapOutcomeView } from "../lib/tapOutcome"
+import { AfcTapToast } from "./AfcTapToast"
 import { GateTapPanel, type GateTapContextLabels } from "./GateTapPanel"
 import { RouteStopDiagramModal } from "./RouteStopDiagramModal"
 
 const STORAGE_KEY = "unipass.gate.device"
-/** How long a result stays on the big screen before the gate says "ready" again. */
-const RESULT_MS = 4_000
 
 type SavedDevice = { routeId: number; stopId: number }
 
@@ -50,13 +46,6 @@ function save(device: SavedDevice | null): void {
   }
 }
 
-const TONE_SHELL: Record<TapOutcomeView["tone"] | "idle", string> = {
-  idle: "border-info bg-info-soft",
-  success: "border-success bg-success-soft",
-  warning: "border-warning bg-warning-soft",
-  denied: "border-danger bg-danger-soft",
-}
-
 function Clock() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -64,29 +53,35 @@ function Clock() {
     return () => window.clearInterval(timer)
   }, [])
   return (
-    <span className="tabular-nums text-lg font-semibold text-text" aria-label="clock">
+    <span className="tabular-nums text-sm font-semibold text-text" aria-label="clock">
       {now.toLocaleTimeString("vi-VN", { hour12: false })}
     </span>
   )
 }
 
 /**
- * The simulated AFC gate for staff, as a gate screen (UNI-89 Q18 to Q20): a top bar with the place, the device and a big
- * "entry gate / exit gate" switch the staff sets and nothing changes by itself; a big status block in the middle that says
- * ready, accepted, warning or refused, with the amounts the server sent, and goes back to ready after a few seconds; a beep for
- * each result. The route and the stop are the device setting, kept in this browser. The server decides every fare.
+ * Simulated AFC gate kiosk for staff (/gate):
+ * - Clean desktop layout with place, device, entry/exit switch, and QR scanner.
+ * - Every scan result (tap-in pass/wallet or tap-out receipt) pops up as a floating AFC toast with green checkmark,
+ *   date/time, route, station/stop, ticket type (Vé ngày / Vé tuần / Vé tháng / Vé cự ly / Vé lượt), and server fare/hold,
+ *   then auto-dismisses after `NEXT_PUBLIC_AFC_TOAST_SECONDS` (5–10s).
  */
 export function GateKiosk() {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const staffUser = useAuthStore((s) => s.user)
+  const toastDurationMs = useMemo(
+    () => resolveAfcToastMs(process.env.NEXT_PUBLIC_AFC_TOAST_SECONDS),
+    [],
+  )
   const [allRoutes, setAllRoutes] = useState<RouteDto[]>([])
   const [devices, setDevices] = useState<AfcDeviceDto[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null) // set to the server message, or an empty string, when the catalog failed
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [routeId, setRouteId] = useState<number | null>(null)
   const [stopId, setStopId] = useState<number | null>(null)
   const [routeStops, setRouteStops] = useState<RouteStopOnRouteDto[]>([])
   const [direction, setDirection] = useState<GateDirection>("BOARD")
+  const [busRouteDirection, setBusRouteDirection] = useState<"AUTO" | "OUT" | "IN">("AUTO")
   const [setupOpen, setSetupOpen] = useState(false)
   const [diagramOpen, setDiagramOpen] = useState(false)
   const [shown, setShown] = useState<{ view: TapOutcomeView; seq: number } | null>(null)
@@ -123,7 +118,6 @@ export function GateKiosk() {
     }
   }, [])
 
-  // The saved device is restored once the routes of this staff member are known; a route they may not use is dropped.
   const [restored, setRestored] = useState(false)
   useEffect(() => {
     if (loading || restored) return
@@ -172,27 +166,40 @@ export function GateKiosk() {
     setShown((previous) => ({ view, seq: (previous?.seq ?? 0) + 1 }))
   }, [])
 
-  // The result goes back to "ready" after a few seconds, so the next passenger sees a clean screen.
   useEffect(() => {
     if (!shown) return
-    const timer = window.setTimeout(() => setShown(null), RESULT_MS)
+    const timer = window.setTimeout(() => setShown(null), toastDurationMs)
     return () => window.clearTimeout(timer)
-  }, [shown])
+  }, [shown, toastDurationMs])
 
   const onFeedback = useCallback(
-    (result: TapResponseDto, tapDirection: GateDirection) => show(describeTapOutcome(t, result, tapDirection)),
-    [show, t],
+    (result: TapResponseDto, tapDirection: GateDirection, tapLabels: GateTapContextLabels | null) =>
+      show(
+        describeTapOutcome(t, result, tapDirection, {
+          mode: tapLabels?.mode,
+          routeLabel: tapLabels?.routeLabel ?? null,
+          stopLabel: tapLabels?.stopLabel ?? null,
+          deviceLabel: tapLabels?.deviceLabel ?? null,
+          locale,
+        }),
+      ),
+    [locale, show, t],
   )
   const onError = useCallback(
-    (message: string, _direction: GateDirection, _labels: GateTapContextLabels | null, insufficient: Parameters<typeof describeTapError>[2]) =>
-      show(describeTapError(t, message, insufficient)),
-    [show, t],
+    (
+      message: string,
+      tapDirection: GateDirection,
+      tapLabels: GateTapContextLabels | null,
+      insufficient: Parameters<typeof describeTapError>[2],
+    ) => show(describeTapError(t, message, insufficient, tapDirection, tapLabels?.mode, locale)),
+    [locale, show, t],
   )
 
   const changeRoute = (next: number) => {
     setRouteId(next)
     setStopId(null)
     setRouteStops([])
+    setBusRouteDirection("AUTO")
     save(null)
   }
   const changeStop = (next: number) => {
@@ -200,41 +207,92 @@ export function GateKiosk() {
     if (routeId != null) save({ routeId, stopId: next })
   }
 
-  const tone = shown?.view.tone ?? "idle"
-  const Icon = tone === "success" ? CheckCircleFilled : tone === "denied" ? CloseCircleFilled : tone === "warning" ? WarningFilled : QrcodeOutlined
-  const iconColor =
-    tone === "success" ? "text-success" : tone === "denied" ? "text-danger" : tone === "warning" ? "text-warning" : "text-info"
+  const isMetro = labels?.mode === "METRO"
+  const firstStopName = routeStops[0]?.stopName
+  const lastStopName = routeStops.length > 1 ? routeStops[routeStops.length - 1]?.stopName : null
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <header className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:p-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
+      <AfcTapToast
+        view={shown?.view ?? null}
+        seq={shown?.seq ?? 0}
+        durationMs={toastDurationMs}
+        onClose={() => setShown(null)}
+      />
+
+      <header className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-card sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="m-0 truncate text-lg font-bold text-text">
-              {labels ? labels.stopLabel : t("gate.kiosk.notConfigured", { fallback: "Chưa cấu hình máy quét" })}
-            </p>
-            <p className="m-0 truncate text-sm text-text-muted">
+            <div className="flex flex-wrap items-center gap-2">
+              {labels ? (
+                <Tag color="processing" className="m-0 font-semibold">
+                  {isMetro
+                    ? t("gate.diagramModeMetro", { fallback: "Metro" })
+                    : t("gate.diagramModeBus", { fallback: "Buýt" })}
+                </Tag>
+              ) : null}
+              <p className="m-0 truncate text-base font-bold text-text">
+                {labels ? labels.stopLabel : t("gate.kiosk.notConfigured", { fallback: "Chưa cấu hình máy quét" })}
+              </p>
+            </div>
+            <p className="m-0 mt-0.5 truncate text-xs text-text-muted sm:text-sm">
               {labels ? `${labels.routeLabel} · ${labels.deviceLabel}` : t("gate.kiosk.pickPlace", { fallback: "Chọn tuyến và điểm đặt máy" })}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Clock />
-            <Button icon={<SettingOutlined aria-hidden />} onClick={() => setSetupOpen(true)}>
+            <Button size="small" icon={<NodeIndexOutlined aria-hidden />} disabled={routeId == null} onClick={() => setDiagramOpen(true)}>
+              {t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
+            </Button>
+            <Button size="small" icon={<SettingOutlined aria-hidden />} onClick={() => setSetupOpen(true)}>
               {t("gate.kiosk.setup", { fallback: "Cấu hình" })}
             </Button>
           </div>
         </div>
         <Segmented<GateDirection>
           block
-          size="large"
+          size="middle"
           value={direction}
           onChange={setDirection}
           aria-label={t("gate.direction", { fallback: "Chiều" })}
           options={[
-            { value: "BOARD", label: t("gate.kiosk.gateIn", { fallback: "MÁY VÀO · Quẹt lên" }) },
-            { value: "ALIGHT", label: t("gate.kiosk.gateOut", { fallback: "MÁY RA · Quẹt xuống" }) },
+            {
+              value: "BOARD",
+              label: isMetro
+                ? t("gate.kiosk.metroGateIn", { fallback: "CỔNG VÀO GA · Quẹt vào" })
+                : t("gate.kiosk.gateIn", { fallback: "MÁY VÀO · Quẹt lên" }),
+            },
+            {
+              value: "ALIGHT",
+              label: isMetro
+                ? t("gate.kiosk.metroGateOut", { fallback: "CỔNG RA GA · Quẹt ra" })
+                : t("gate.kiosk.gateOut", { fallback: "MÁY RA · Quẹt xuống" }),
+            },
           ]}
         />
+        {!isMetro && ready && firstStopName && lastStopName ? (
+          <Segmented<"AUTO" | "OUT" | "IN">
+            block
+            size="small"
+            value={busRouteDirection}
+            onChange={setBusRouteDirection}
+            aria-label={t("gate.kiosk.travelDirection", { fallback: "Chiều di chuyển" })}
+            options={[
+              {
+                value: "AUTO",
+                label: t("gate.kiosk.busDirAuto", { fallback: "Hai chiều tự động" }),
+              },
+              {
+                value: "OUT",
+                label: `${t("gate.kiosk.busDirOut", { fallback: "Chiều đi" })}: ${firstStopName} → ${lastStopName}`,
+              },
+              {
+                value: "IN",
+                label: `${t("gate.kiosk.busDirIn", { fallback: "Chiều về" })}: ${lastStopName} → ${firstStopName}`,
+              },
+            ]}
+          />
+        ) : null}
       </header>
 
       {loadError !== null ? <Alert type="error" showIcon title={t("gate.loadError", { fallback: "Không tải được danh mục mạng. Kiểm tra kết nối máy chủ." })} /> : null}
@@ -246,38 +304,51 @@ export function GateKiosk() {
         />
       ) : null}
 
-      <section
-        role="status"
-        aria-live="assertive"
-        className={`flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border-4 p-6 text-center ${TONE_SHELL[tone]}`}
-      >
-        <Icon className={`text-7xl ${iconColor}`} aria-hidden />
-        <p className="m-0 text-4xl font-extrabold text-text sm:text-5xl">
-          {shown ? shown.view.title : t("gate.kiosk.ready", { fallback: "Sẵn sàng · Đưa mã QR vào" })}
-        </p>
-        {shown?.view.detail ? <p className="m-0 max-w-xl text-lg font-medium text-text">{shown.view.detail}</p> : null}
-        {shown && shown.view.rows.length > 0 ? (
-          <dl className="m-0 mt-2 grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-3">
-            {shown.view.rows.map((row) => (
-              <div key={row.label} className="rounded-lg bg-surface px-3 py-2">
-                <dt className="text-xs font-medium text-text-muted">{row.label}</dt>
-                <dd className={`m-0 mt-0.5 tabular-nums ${row.strong ? "text-3xl font-extrabold text-text" : "text-xl font-semibold text-text"}`}>
-                  {row.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-        {!shown && !ready ? (
-          <p className="m-0 text-base text-text-muted">{t("gate.kiosk.needSetup", { fallback: "Bấm Cấu hình để chọn tuyến và điểm đặt máy." })}</p>
-        ) : null}
-      </section>
+      {!shown ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-info bg-info-soft px-4 py-3">
+          <div className="flex items-center gap-3">
+            <QrcodeOutlined className="text-2xl text-info" aria-hidden />
+            <div className="min-w-0">
+              <p className="m-0 text-base font-bold text-text">
+                {t("gate.kiosk.ready", { fallback: "Sẵn sàng · Đưa mã QR vào" })}
+              </p>
+              {!ready ? (
+                <p className="m-0 mt-0.5 text-sm font-medium text-text">
+                  {t("gate.kiosk.needSetup", { fallback: "Bấm Cấu hình để chọn tuyến và điểm đặt máy." })}
+                </p>
+              ) : (
+                <p className="m-0 mt-0.5 text-sm font-medium text-text">
+                  {isMetro
+                    ? t("gate.kiosk.readyMetroHint", {
+                        fallback: "Phục vụ hai chiều toàn tuyến · Vé lượt tính cước khi ra ga · Vé ngày / tuần / tháng không trừ ví",
+                      })
+                    : t("gate.kiosk.readyBusHint", {
+                        fallback: "Phục vụ hai chiều · Vé cự ly tạm giữ đến cuối tuyến · Vé ngày / tuần / tháng không trừ ví",
+                      })}
+                </p>
+              )}
+            </div>
+          </div>
+          <span className="hidden shrink-0 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-text-muted sm:inline">
+            {t("gate.kiosk.toastTimerHint", {
+              seconds: Math.round(toastDurationMs / 1_000),
+              fallback: "Hiển thị {{seconds}}s",
+            })}
+          </span>
+        </div>
+      ) : null}
 
       <GateTapPanel
         embedded
         context={
           ready && route && stop && device
-            ? { routeId: route.routeId, stopId: stop.stopId, direction, deviceId: device.deviceId }
+            ? {
+                routeId: route.routeId,
+                stopId: stop.stopId,
+                direction,
+                deviceId: device.deviceId,
+                routeDirection: !isMetro && busRouteDirection !== "AUTO" ? busRouteDirection : undefined,
+              }
             : null
         }
         contextLabels={labels}

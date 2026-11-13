@@ -930,15 +930,14 @@ class ClearingSchemaScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T52 an APPROVED run cannot become VOID (Q2)")
-    void t52_approvedRunCannotBeVoided() throws Exception {
+    @DisplayName("T52 an APPROVED run can become VOID: UNI-88 Q1 and Q10 replace the refusal of UNI-64 Q2")
+    void t52_approvedRunCanBeVoided() throws Exception {
         inRolledBackTransaction(c -> {
             Fixture f = approvedRun(c);
 
-            SQLException failure = failure(c,
-                    "update tblSettlementRun set Status = 'VOID' where SettlementRunId = '" + f.run() + "'");
+            execute(c, "update tblSettlementRun set Status = 'VOID' where SettlementRunId = '" + f.run() + "'");
 
-            assertRefused(failure, "cannot move from APPROVED to VOID");
+            assertThat(text(c, "select Status from tblSettlementRun where SettlementRunId = '" + f.run() + "'")).isEqualTo("VOID");
         });
     }
 

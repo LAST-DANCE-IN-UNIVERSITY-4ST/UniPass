@@ -30,6 +30,9 @@ public interface SettlementRunRepository extends JpaRepository<SettlementRun, UU
     boolean existsByRunTypeAndPeriodTypeAndPeriodStartAndStatusNot(SettlementRunType runType, SettlementPeriodType periodType,
             LocalDate periodStart, SettlementRunStatus status);
 
+    // An adjustment run that still counts (not VOID) and points back at this run blocks voiding it (UNI-88 Q12).
+    boolean existsByAdjustsRunIdAndStatusNot(UUID adjustsRunId, SettlementRunStatus status);
+
     // Runs already numbered for this first day, of any type and status (UNI-66 Q7 (d)).
     long countByPeriodStart(LocalDate periodStart);
 

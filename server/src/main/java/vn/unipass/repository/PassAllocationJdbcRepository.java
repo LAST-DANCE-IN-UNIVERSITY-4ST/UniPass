@@ -79,6 +79,14 @@ public class PassAllocationJdbcRepository {
         });
     }
 
+    // Puts the windows taken by a voided run back to CALCULATED with no run and returns how many rows changed (UNI-88 Q8).
+    public int releaseFromRun(UUID settlementRunId, UUID updatedBy, OffsetDateTime now) {
+        return jdbcTemplate.update("update tblPassAllocation set Status = 'CALCULATED', SettlementRunId = null, "
+                        + "UpdatedAt = ?, UpdatedBy = ?, RowVersion = RowVersion + 1 "
+                        + "where SettlementRunId = ? and Status = 'INCLUDED_IN_SETTLEMENT'",
+                now, updatedBy, settlementRunId);
+    }
+
     // Route breakdown of the allocations taken by the run for a given organization (srs-08 UP-CLR-19, Q18; 08 §4.10 dòng 372).
     public List<StatementRouteItemResponse> findRouteBreakdownForRunAndOrganization(UUID settlementRunId, int organizationId) {
         String sql = "select l.RouteId, r.RouteCode, r.RouteName, l.ModeId, m.ModeName, "

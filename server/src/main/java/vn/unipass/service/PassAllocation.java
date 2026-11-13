@@ -25,4 +25,10 @@ public interface PassAllocation {
      * longer CALCULATED and free, or this run's, so the caller's transaction rolls back (UNI-66 Q1 (d)).
      */
     void markIncluded(UUID settlementRunId, Collection<UUID> passAllocationIds);
+
+    /**
+     * Gives back every window this run took: INCLUDED_IN_SETTLEMENT becomes CALCULATED and the run link is cleared, so a new run
+     * of the same month can take them again. Returns how many windows were released. Source: .vibe/UNI-88/SPECS.md B4, Q8.
+     */
+    int releaseFromRun(UUID settlementRunId);
 }

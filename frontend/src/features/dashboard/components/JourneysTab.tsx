@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Alert, Button, Drawer, Empty, Segmented, Skeleton, Table, Tag } from "antd"
+import { useEffect, useRef, useState } from "react"
+import { Alert, Button, Empty, Segmented, Skeleton, Table, Tag } from "antd"
 import { DownloadOutlined } from "@ant-design/icons"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -32,6 +32,10 @@ function errorText(err: unknown, t: Translate): string {
   return err instanceof ApiError && err.message ? err.message : t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." })
 }
 
+function ticketLabel(t: Translate, coverageType: string): string {
+  return t(`ride.coverageType.${coverageType}`, { fallback: coverageType })
+}
+
 // The ride in a drawer: the summary, the timeline of its taps, and the fare in three numbers (UNI-89 SPECS 4.11).
 function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
   const { t } = useTranslation()
@@ -40,8 +44,22 @@ function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Tag color={STATUS_COLOR[journey.journeyStatus]}>{journeyStatusLabel(t, journey.journeyStatus)}</Tag>
+        <Tag>{ticketLabel(t, journey.coverageType)}</Tag>
         <span className="text-sm text-text-muted">#{journey.rideId}</span>
       </div>
+      <section aria-label={t("dashboard.stats.ticket", { fallback: "Loại vé" })}>
+        <h4 className="m-0 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("dashboard.stats.ticket", { fallback: "Loại vé" })}</h4>
+        <p className="m-0 mt-1 text-base font-semibold text-text">{ticketLabel(t, journey.coverageType)}</p>
+        <p className="m-0 mt-0.5 text-sm text-text-muted">
+          {journey.coverageType === "STORED_VALUE" && journey.mode === "METRO"
+            ? t("dashboard.stats.ticketHint.STORED_VALUE_METRO", {
+                fallback: "Đi Metro bằng ví: vào ga mở cổng không giữ tiền, ra ga tính và trừ đúng cước chặng.",
+              })
+            : t(`dashboard.stats.ticketHint.${journey.coverageType}`, {
+                fallback: t("dashboard.stats.ticketHint.OTHER", { fallback: "Quyền đi ghi trên chuyến." }),
+              })}
+        </p>
+      </section>
       <dl className="m-0 grid grid-cols-2 gap-2 text-sm">
         <div>
           <dt className="text-xs text-text-muted">{t("dashboard.stats.col.passenger", { fallback: "Hành khách" })}</dt>
@@ -86,18 +104,20 @@ function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
       <section aria-label={t("dashboard.stats.fareSection", { fallback: "Cước" })}>
         <h4 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("dashboard.stats.fareSection", { fallback: "Cước" })}</h4>
         <dl className="m-0 text-sm">
-          {[
-            [t("dashboard.stats.held", { fallback: "Đã giữ khi lên xe" }), detail.heldAmountVnd],
-            [t("dashboard.stats.released", { fallback: "Đã hoàn khi xuống xe" }), detail.releasedAmountVnd],
-            [t("dashboard.stats.recorded", { fallback: "Cước ghi nhận" }), journey.fareAmountVnd],
-          ].map(([label, value]) => (
+          {(journey.mode === "METRO" && detail.heldAmountVnd == null
+            ? [[t("dashboard.stats.recorded", { fallback: "Cước ghi nhận" }), journey.fareAmountVnd] as const]
+            : ([
+                [t("dashboard.stats.held", { fallback: "Đã giữ khi lên xe" }), detail.heldAmountVnd],
+                [t("dashboard.stats.released", { fallback: "Đã hoàn khi xuống xe" }), detail.releasedAmountVnd],
+                [t("dashboard.stats.recorded", { fallback: "Cước ghi nhận" }), journey.fareAmountVnd],
+              ] as const)
+          ).map(([label, value]) => (
             <div key={String(label)} className="flex justify-between gap-3 py-1.5" style={{ borderBottom: "1px solid var(--color-border)" }}>
               <dt className="text-text-muted">{label}</dt>
               <dd className="m-0 font-semibold tabular-nums text-text">{typeof value === "number" ? formatVnd(value) : "—"}</dd>
             </div>
           ))}
         </dl>
-        <p className="m-0 mt-1 text-xs text-text-muted">{t(`ride.coverageType.${journey.coverageType}`, { fallback: journey.coverageType })}</p>
       </section>
 
       <section aria-label={t("dashboard.stats.taps", { fallback: "Các lần quẹt" })}>
@@ -124,9 +144,10 @@ function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
   )
 }
 
-/** One ride in a drawer, loaded when opened. */
+/** One ride in a centered dialog. A side drawer reads as a menu; a trip record stays in the middle until the operator closes it. */
 export function JourneyDrawer({ rideId, onClose }: { rideId: number | null; onClose: () => void }) {
   const { t } = useTranslation()
+  const panelRef = useRef<HTMLDivElement>(null)
   const [detail, setDetail] = useState<StaffJourneyDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -148,10 +169,39 @@ export function JourneyDrawer({ rideId, onClose }: { rideId: number | null; onCl
     }
   }, [rideId, t])
 
+  useEffect(() => {
+    if (rideId == null) return
+    const panel = panelRef.current
+    if (panel && typeof panel.focus === "function") panel.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [rideId, onClose])
+
+  if (rideId == null) return null
+
   return (
-    <Drawer open={rideId != null} onClose={onClose} size={420} destroyOnHidden title={t("dashboard.stats.journeyDetail", { fallback: "Chi tiết chuyến đi" })}>
-      {error ? <Alert type="error" showIcon title={error} /> : detail && detail.journey.rideId === rideId ? <JourneyDetailBody detail={detail} /> : <Skeleton active paragraph={{ rows: 8 }} />}
-    </Drawer>
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/45 p-4" onMouseDown={onClose}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("dashboard.stats.journeyDetail", { fallback: "Chi tiết chuyến đi" })}
+        tabIndex={-1}
+        className="max-h-[min(90dvh,40rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface p-4 shadow-card outline-none"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="m-0 text-base font-semibold text-text">{t("dashboard.stats.journeyDetail", { fallback: "Chi tiết chuyến đi" })}</h3>
+          <Button type="text" size="small" onClick={onClose}>
+            {t("common.close", { fallback: "Đóng" })}
+          </Button>
+        </div>
+        {error ? <Alert type="error" showIcon title={error} /> : detail && detail.journey.rideId === rideId ? <JourneyDetailBody detail={detail} /> : <Skeleton active paragraph={{ rows: 8 }} />}
+      </div>
+    </div>
   )
 }
 
@@ -251,6 +301,7 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
         pagination={{ current: page + 1, pageSize: PAGE_SIZE, total, showSizeChanger: false, onChange: (next) => setPage(next - 1) }}
         columns={[
           { title: t("dashboard.stats.col.passenger", { fallback: "Hành khách" }), dataIndex: "passengerMask", render: (value: string | null) => value ?? "—" },
+          { title: t("dashboard.stats.ticket", { fallback: "Loại vé" }), dataIndex: "coverageType", render: (value: string) => ticketLabel(t, value) },
           { title: t("dashboard.stats.col.route", { fallback: "Tuyến" }), dataIndex: "routeCode" },
           {
             title: t("dashboard.stats.col.trip", { fallback: "Lên → Xuống" }),

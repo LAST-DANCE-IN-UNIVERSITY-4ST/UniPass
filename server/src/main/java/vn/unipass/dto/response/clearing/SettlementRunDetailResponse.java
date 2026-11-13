@@ -1,5 +1,6 @@
 package vn.unipass.dto.response.clearing;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Collections;
 import java.util.List;
 import lombok.*;
@@ -21,4 +22,8 @@ public class SettlementRunDetailResponse {
 
     @Builder.Default
     List<SettlementLineResponse> lines = Collections.emptyList();
+
+    @Schema(description = "True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID "
+            + "and the run is not VOID yet. The screen shows the Void action only when this is true.", example = "true")
+    Boolean voidable;
 }

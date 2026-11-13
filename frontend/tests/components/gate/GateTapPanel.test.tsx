@@ -140,7 +140,7 @@ describe("GateTapPanel", () => {
     expect(screen.getByText(/55/)).toBeTruthy()
     expect(screen.getByText(/Đã giữ \(đến cuối tuyến\)/)).toBeTruthy()
     expect(screen.getByText(/9\.750/)).toBeTruthy()
-    expect(screen.getByText(/91\.600/)).toBeTruthy()
+    expect(screen.queryByText(/91\.600/)).toBeNull()
     expect(onTapFeedback).toHaveBeenCalledWith(expect.objectContaining({ rideId: 55 }), "BOARD")
 
     const tapCalls = calls.filter((c) => c.url.includes("/taps") && c.method === "POST")
@@ -155,7 +155,7 @@ describe("GateTapPanel", () => {
     })
   })
 
-  it("shows trip fare, release and balance after ALIGHT", async () => {
+  it("shows trip fare and the amount given back after ALIGHT, not the wallet balance", async () => {
     const alightOk = {
       ...tapOk,
       rideStatus: "COMPLETED",
@@ -173,7 +173,7 @@ describe("GateTapPanel", () => {
     await waitFor(() => expect(screen.getByText(/Phí chuyến/)).toBeTruthy())
     expect(screen.getByText(/5\.700/)).toBeTruthy()
     expect(screen.getByText(/Đã hoàn \(không đi hết tuyến\)/)).toBeTruthy()
-    expect(screen.getByText(/494\.300/)).toBeTruthy()
+    expect(screen.queryByText(/494\.300/)).toBeNull()
   })
 
   it("T5 camera error switches to paste mode", async () => {

@@ -93,6 +93,12 @@ public enum ErrorCode {
     ROUTE_VARIANT_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm trên biến thể lộ trình"),
     ROUTE_OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy nhà vận hành của tuyến tại ngày hỏi"),
     INVALID_STOP_SEQUENCE(HttpStatus.UNPROCESSABLE_ENTITY, "Thứ tự điểm dừng không hợp lệ (điểm đến trước điểm đi)"),
+    DEVICE_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Thiết bị soát vé tại ga/trạm này đang tạm ngưng hoạt động"),
+    STOP_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Ga / điểm dừng này hiện đang đóng cửa, chưa phục vụ hành khách"),
+    ROUTE_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Tuyến hiện đã ngưng hoạt động hoặc chưa có chuyến phục vụ"),
+    NO_VALID_DESTINATION(HttpStatus.UNPROCESSABLE_ENTITY, "Ga / điểm dừng này hiện không có điểm đến hợp lệ trên chiều tuyến đang vận hành"),
+    SAME_ORIGIN_DESTINATION(HttpStatus.UNPROCESSABLE_ENTITY, "Điểm quẹt ra trùng với điểm quẹt vào — vui lòng chọn ga/trạm đến trên hành trình"),
+    WRONG_EXIT_ROUTE(HttpStatus.UNPROCESSABLE_ENTITY, "Hành khách đang có chuyến mở trên tuyến khác — vui lòng quẹt ra đúng tuyến đã lên"),
     ACTIVE_CARD_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tài khoản đã có một thẻ APP_QR hoặc NFC_CARD đang ACTIVE"),
     FARE_MEDIUM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thẻ"),
     FARE_MEDIUM_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Thẻ đã bị khóa, báo mất, hết hạn hoặc chưa gắn tài khoản"),
@@ -121,6 +127,10 @@ public enum ErrorCode {
     SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
     SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại"),
     SETTLEMENT_ALLOCATION_JOB_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Job phân bổ doanh thu vé tháng thất bại"),
+    // UNI-88: void a run (SPECS Q1, Q6, Q10, Q11, Q12).
+    SETTLEMENT_RUN_VOID_DISABLED(HttpStatus.FORBIDDEN, "Chức năng hủy kỳ quyết toán đang tắt"),
+    SETTLEMENT_RUN_VOIDED(HttpStatus.UNPROCESSABLE_ENTITY, "Kỳ quyết toán đã bị hủy, không thao tác được"),
+    SETTLEMENT_RUN_HAS_ADJUSTMENT(HttpStatus.UNPROCESSABLE_ENTITY, "Còn kỳ điều chỉnh trỏ về kỳ này, hãy hủy kỳ điều chỉnh trước"),
 
     // --- UNI-67: STATEMENTS & EVIDENCE ---
     STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),

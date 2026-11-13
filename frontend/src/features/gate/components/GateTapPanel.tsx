@@ -26,6 +26,7 @@ type GateTapContext = {
   stopId: number
   direction: GateDirection
   deviceId: number
+  routeDirection?: "OUT" | "IN"
 }
 
 type GateTapPanelProps = {
@@ -86,7 +87,7 @@ export function GateTapPanel({
       setError(null)
       setQrCode(trimmed)
       // A new number comes from the clock, so a reloaded page never repeats an old one (UNI-89 Q18).
-      const key = `${trimmed}|${context.direction}|${context.deviceId}|${context.routeId}|${context.stopId}`
+      const key = `${trimmed}|${context.direction}|${context.deviceId}|${context.routeId}|${context.stopId}|${context.routeDirection ?? ""}`
       const pending = pendingSeqRef.current
       const seq = pending && pending.key === key ? pending.seq : nextDeviceSeq()
       pendingSeqRef.current = { seq, key }

@@ -89,13 +89,14 @@ describe("GateKiosk (UNI-89 Q18 to Q20)", () => {
     expect(processTap.mock.calls[0][0]).toMatchObject({ direction: "ALIGHT", deviceId: 10, routeId: 1, stopId: 2 })
   })
 
-  it("T83 a successful tap-in shows the welcome and the amount held on the big screen", async () => {
+  it("T83 a successful tap-in pops up the AFC toast with welcome, ticket type and the held amount, never the wallet balance", async () => {
     render(screenUnderTest())
     fireEvent.click(await screen.findByText("scan-A"))
 
     expect(await screen.findByText("Mời lên xe")).toBeTruthy()
+    expect(screen.getAllByText("Vé cự ly").length).toBeGreaterThan(0)
     expect(screen.getByText("9.750 ₫")).toBeTruthy()
-    expect(screen.getByText("90.250 ₫")).toBeTruthy()
+    expect(screen.queryByText("90.250 ₫")).toBeNull()
   })
 
   it("T84 a refused tap shows the refusal and the server's reason", async () => {
@@ -107,13 +108,15 @@ describe("GateKiosk (UNI-89 Q18 to Q20)", () => {
     expect(screen.getByText("Vé hết hạn")).toBeTruthy()
   })
 
-  it("T85 the screen goes back to ready by itself a few seconds after the result", async () => {
+  it("T85 the screen goes back to ready by itself after the configured AFC toast window", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AFC_TOAST_SECONDS", "5")
     render(screenUnderTest())
     fireEvent.click(await screen.findByText("scan-A"))
     await screen.findByText("Mời lên xe")
 
-    await waitFor(() => expect(screen.getByText("Sẵn sàng · Đưa mã QR vào")).toBeTruthy(), { timeout: 7_000 })
-  }, 10_000)
+    await waitFor(() => expect(screen.getByText("Sẵn sàng · Đưa mã QR vào")).toBeTruthy(), { timeout: 7_500 })
+    vi.unstubAllEnvs()
+  }, 12_000)
 
   it("a gate with no saved device asks for the setting and does not offer a scan", async () => {
     window.localStorage.clear()

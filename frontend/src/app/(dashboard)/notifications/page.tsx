@@ -1,20 +1,11 @@
-"use client"
+import Screen from "./NotificationsHome"
 
-import { BellOutlined } from "@ant-design/icons"
-import { PageHero } from "../../../components/layout/PageHero"
-import { NotificationInbox } from "../../../features/notifications/components/NotificationInbox"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+/**
+ * The shared layout waits for the session before it renders a page, so this page cannot show instantly; it opts out of
+ * instant-navigation validation (Next 16 `instant` route segment config, a Server Component export only).
+ */
+export const instant = false
 
-export default function NotificationsPage() {
-  const { t } = useTranslation()
-  return (
-    <div className="flex flex-col gap-4">
-      <PageHero
-        title={t("notifications.title", { fallback: "Thông báo" })}
-        subtitle={t("notifications.subtitle", { fallback: "Thông báo về hồ sơ, vé, chuyến đi, ví và công việc duyệt của bạn." })}
-        icon={BellOutlined}
-      />
-      <NotificationInbox />
-    </div>
-  )
+export default function Page() {
+  return <Screen />
 }

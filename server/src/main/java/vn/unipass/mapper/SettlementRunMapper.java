@@ -29,7 +29,8 @@ import vn.unipass.service.calculator.SettlementVersionComparator.OrganizationDel
 @Mapper(componentModel = "spring", imports = OperatorStatementStatus.class)
 public interface SettlementRunMapper {
 
-    // Header and totals of a run (08 §4.8, UNI-66 Q11).
+    // Header and totals of a run (08 §4.8, UNI-66 Q11). voidEnabled is set by the list service, not read from the run.
+    @Mapping(target = "voidEnabled", ignore = true)
     SettlementRunSummaryResponse toSummary(SettlementRun run);
 
     // Header only, for an operator accountant: no network-wide totals, hash, maker or notes (UNI-73 B25, Q18).
@@ -41,6 +42,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "inputDataHash", ignore = true)
     @Mapping(target = "calculatedBy", ignore = true)
     @Mapping(target = "notes", ignore = true)
+    @Mapping(target = "voidEnabled", ignore = true)
     SettlementRunSummaryResponse toHeader(SettlementRun run);
 
     // A statement with the code and name of its organization (08 §4.10, UNI-66 Q11 (b)).

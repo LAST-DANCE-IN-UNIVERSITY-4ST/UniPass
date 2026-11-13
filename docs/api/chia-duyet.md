@@ -1055,7 +1055,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ## SettlementRun
 
-Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
+Chia & Duyệt (Clearing): open, calculate, void and read a monthly settlement run. Every write on a VOID run (calculate, recalculate, submit, approve, reject, allocation job, decision files) answers 422 SETTLEMENT_RUN_VOIDED.
 
 | Method | Path | Summary |
 |---|---|---|
@@ -1075,6 +1075,7 @@ Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run
 | POST | `/api/v1/settlement-runs/{settlementRunId}/reject` | Reject a settlement run |
 | GET | `/api/v1/settlement-runs/{settlementRunId}/statements` | List statements of a settlement run |
 | POST | `/api/v1/settlement-runs/{settlementRunId}/submit` | Submit settlement run for approval |
+| POST | `/api/v1/settlement-runs/{settlementRunId}/void` | Void a settlement run |
 
 ### GET `/api/v1/settlement-runs`
 
@@ -1220,6 +1221,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### GET `/api/v1/settlement-runs/{settlementRunId}`
@@ -1311,6 +1313,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### POST `/api/v1/settlement-runs/{settlementRunId}/allocation-jobs`
@@ -1402,6 +1405,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### GET `/api/v1/settlement-runs/{settlementRunId}/approvals`
@@ -1553,6 +1557,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### POST `/api/v1/settlement-runs/{settlementRunId}/calculations`
@@ -1647,6 +1652,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### GET `/api/v1/settlement-runs/{settlementRunId}/comparisons`
@@ -1929,6 +1935,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### POST `/api/v1/settlement-runs/{settlementRunId}/reject`
@@ -2030,6 +2037,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ### GET `/api/v1/settlement-runs/{settlementRunId}/statements`
@@ -2171,6 +2179,101 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
 | `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
 | `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
+| `message` | string |  |  |
+
+### POST `/api/v1/settlement-runs/{settlementRunId}/void`
+
+**Void a settlement run**
+
+Needs the SETTLEMENT:VOID permission and the demo switch SETTLEMENT_RUN_VOID_ENABLED turned on. Voids the run from any status: the run becomes VOID (final), the time-pass allocations it took go back to CALCULATED with no run, and a new REGULAR run of the same month can then be opened. Nothing is deleted: statements, lines, approvals and files stay as audit evidence. Any later write on a VOID run answers 422 SETTLEMENT_RUN_VOIDED. Source: .vibe/UNI-88/SPECS.md B1 to B9, Q1, Q4, Q6, Q8, Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `settlementRunId (path)` | string uuid | yes | Run to void |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The run, now VOID, with voidable false. |
+| 403 | Voiding is switched off (SETTLEMENT_RUN_VOID_DISABLED) or the caller lacks SETTLEMENT:VOID. |
+| 404 | No such run (SETTLEMENT_RUN_NOT_FOUND). |
+| 422 | The run is already VOID (SETTLEMENT_RUN_VOIDED), or an adjustment run that is not VOID still points at it (SETTLEMENT_RUN_HAS_ADJUSTMENT). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SettlementRunDetailResponse |  |  |
+| `data.lines` | SettlementLineResponse[] |  |  |
+| `data.lines[].aiBoardings` | integer,null int32 |  | Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides behind the line. Null when no figure exists. example `16` |
+| `data.lines[].amountVnd` | integer int64 |  | Amount, in VND, an integer, always above 0. example `216585` |
+| `data.lines[].direction` | enum (CR, DR) |  | example `"CR"` |
+| `data.lines[].fundingSource` | enum (PASSENGER_FARE, STATE_SUBSIDY, OPERATOR_CASH_KEPT) |  | example `"PASSENGER_FARE"` |
+| `data.lines[].operatorStatementId` | string uuid |  |  |
+| `data.lines[].organizationCode` | string |  | Operator organization code. example `"TRANSERCO"` |
+| `data.lines[].organizationId` | integer int32 |  |  |
+| `data.lines[].organizationName` | string |  | Operator organization display name. example `"Tổng Công ty Vận tải Hà Nội (Transerco)"` |
+| `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
+| `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
+| `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
+| `data.lines[].routeId` | integer int32 |  |  |
+| `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
+| `data.lines[].settlementLineId` | integer int64 |  |  |
+| `data.lines[].sourcePassAllocationId` | string uuid |  | Allocation window behind a PASS_PRORATA line |
+| `data.lines[].sourceRideBusinessDate` | string date |  | Business date of a SINGLE_RIDE line. example `"2026-10-05"` |
+| `data.lines[].ticketName` | string |  | Product / ticket name. example `"Vé tháng liên thông đa phương thức"` |
+| `data.lines[].ticketNo` | string |  | Ticket number / code from ticket sales or pass allocation. example `"TK-202610-001"` |
+| `data.lines[].totalDistanceM` | integer,null int64 |  | Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is null when the allocation recorded no distance. example `22000` |
+| `data.lines[].unitPriceModeText` | string |  | Unit price according to transit mode. example `"Bus: 3.000đ + 450đ/km"` |
+| `data.run` | SettlementRunSummaryResponse |  |  |
+| `data.run.calculatedAt` | string date-time |  | When the run was calculated; empty while DRAFT |
+| `data.run.calculatedBy` | string uuid |  | The maker: the user who created the run, the only one allowed to calculate it |
+| `data.run.createdAt` | string date-time |  |  |
+| `data.run.formulaVersion` | string |  | Formula version of the run. example `"DTI_QD3316_2025_v1"` |
+| `data.run.inputDataHash` | string |  | SHA-256 (hex) of the allocation and ride ids the run took. 64 zeros until the run is calculated. example `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"` |
+| `data.run.notes` | string |  | Notes or latest rejection reason |
+| `data.run.periodEnd` | string date |  | Last day of the period, included. example `"2026-10-31"` |
+| `data.run.periodStart` | string date |  | First day of the period. example `"2026-10-01"` |
+| `data.run.periodType` | enum (DAILY, MONTHLY) |  | Always MONTHLY in this release. example `"MONTHLY"` |
+| `data.run.runNo` | string |  | Run number CLR-<first day yyyyMMdd>-<3-digit counter>. example `"CLR-20261001-001"` |
+| `data.run.runType` | enum (REGULAR, ADJUSTMENT) |  | Always REGULAR in this release. example `"REGULAR"` |
+| `data.run.runVersion` | integer int32 |  | Version of the run; 1 until the run is recalculated. example `1` |
+| `data.run.settlementRunId` | string uuid |  |  |
+| `data.run.status` | enum (DRAFT, CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED, PAYOUT_IN_PROGRESS, CLOSED, VOID) |  | DRAFT when created, CALCULATED after the calculation. example `"CALCULATED"` |
+| `data.run.totalCashCollectedVnd` | integer int64 |  | Cash the operators kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalDeductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
+| `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
+| `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements` | OperatorStatementResponse[] |  |  |
+| `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
+| `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].confirmComment` | string |  | Comment or dispute reason from the operator. example `"Số lượt không khớp hệ thống nội bộ"` |
+| `data.statements[].confirmDeadlineAt` | string date-time |  | When the operator must answer by: the run's calculation time plus the configured days. Empty for a statement of an earlier run version. The client counts down to it while the status is DRAFT |
+| `data.statements[].confirmedAt` | string date-time |  | Timestamp when confirmed or disputed |
+| `data.statements[].confirmedBy` | string uuid |  | The operator's accountant who confirmed or disputed |
+| `data.statements[].deductionVnd` | integer int64 |  | Deductions, in VND, an integer. Always 0 in this release. example `0` |
+| `data.statements[].grossRevenueVnd` | integer int64 |  | Sum of the organization's CR lines, in VND, an integer. example `83415` |
+| `data.statements[].netPayableVnd` | integer int64 |  | Gross + subsidy - cash - deductions, in VND, an integer. example `83415` |
+| `data.statements[].operatorStatementId` | string uuid |  |  |
+| `data.statements[].organizationCode` | string |  | example `"TRANSERCO"` |
+| `data.statements[].organizationId` | integer int32 |  |  |
+| `data.statements[].organizationName` | string |  |  |
+| `data.statements[].runVersion` | integer int32 |  | example `1` |
+| `data.statements[].settlementRunId` | string uuid |  | The settlement run this statement belongs to (for the run's progress and version comparison) |
+| `data.statements[].statementNo` | string |  | Statement number <RunNo>-<organization code>-V<version>. example `"CLR-20261001-001-TRANSERCO-V1"` |
+| `data.statements[].status` | enum (DRAFT, CONFIRMED, AUTO_CONFIRMED, DISPUTED, SUPERSEDED, FINAL, PAYOUT_SCHEDULED, PAID, PARTIALLY_PAID) |  | DRAFT until the operator's accountant confirms or disputes it. example `"DRAFT"` |
+| `data.statements[].subsidyRevenueVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.voidable` | boolean |  | True when the caller may void this run now: voiding is switched on, the caller holds SETTLEMENT:VOID and the run is not VOID yet. The screen shows the Void action only when this is true. example `true` |
 | `message` | string |  |  |
 
 ## SettlementTask

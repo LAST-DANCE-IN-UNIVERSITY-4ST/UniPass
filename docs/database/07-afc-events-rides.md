@@ -210,6 +210,10 @@ Ràng buộc chính:
    - Tap-in: `fare_hold` = cước điểm lên → cuối tuyến. Số dư < hold → `DENY_INSUFFICIENT`. Đủ → `DR FARE_HOLD`, `HeldAmountVnd = fare_hold`, ride `OPEN`.
    - Tap-out: `fare_actual` = cước điểm lên → điểm xuống. `ReleasedAmountVnd = Held − actual`. Ghi `CR FARE_RELEASE` nếu release > 0. `FareAmountVnd = actual`.
    - Quên tap-out: `FareAmountVnd = HeldAmountVnd`, `ReleasedAmountVnd = 0`, `EXIT_INFERRED` (đúng câu “bằng đúng số tiền đã tạm giữ”).
+5b. Ví điện tử, Metro (`STORED_VALUE` không mua vé trước):
+   - Tap-in: kiểm tra ví `ACTIVE` và số dư ≥ cước mở cửa Metro (`8.000 VND`); không đủ → từ chối `INSUFFICIENT_BALANCE`. Đủ → mở cổng, tạo ride `OPEN` với `HeldAmountVnd = NULL`, `FareStatus = PENDING`, **không** ghi `FARE_HOLD`.
+   - Tap-out: bắt buộc quẹt đúng phương tiện thẻ đã quẹt vào trên cùng tuyến Metro; tính `fare_actual` = cước ga vào → ga ra (`8.000 + 850/km`), ghi một dòng `DR FARE_CHARGE` bằng `fare_actual`, cập nhật `FareAmountVnd = fare_actual`, `FareStatus = CHARGED`, `Status = COMPLETED`, mở cổng ra và trả biên lai.
+   - Đang có ride Metro `OPEN` mà quẹt vào lại: từ chối `TAP_ALREADY_IN` (cổng vật lý Metro không áp dụng tự đóng quên xuống như xe buýt).
 6. Tiền mặt trên xe: nhân viên bấm “Vé lượt”, in vé, thu tiền = cước đến cuối tuyến. Không có hold/release, không bắt tap-out. `PaymentClass = CASH`.
 
 **C. Công thức vé lượt (số nguyên)**
@@ -314,6 +318,7 @@ Khi `tblBusinessDateLock` đã khóa ngày D mà sự kiện offline đến mu�
 
 | Ngày | Task | Thay đổi | Lý do |
 |---|---|---|---|
+| 2026-11-13 | UAT hotfix (admin chốt) | Bổ sung §4.4 B.5b cho Metro PAYG bằng ví (`STORED_VALUE`): tap-in kiểm tra sàn 8.000 VND, mở cổng và tạo ride `OPEN` không `FARE_HOLD`; tap-out ghi một dòng `DR FARE_CHARGE` đúng ga vào → ga ra; quẹt vào lặp khi ride Metro còn `OPEN` trả `TAP_ALREADY_IN` | Sửa đúng nghiệp vụ cổng soát vé Metro khi khách dùng thẻ ảo không mua vé kỳ hạn trước; tách bạch với cơ chế hold/release của xe buýt |
 | 2026-11-13 | UNI-89 (R5 b) | Thêm bảng `tblTapAttempt` (§4.2b, migration V42) vào P0: ghi lượt quẹt bị từ chối; không đổi `tblTapEvent` và logic giữ tiền, hoàn tiền, tính cước | Người dùng chọn phương án b của câu R5: dashboard thống kê quẹt cần đếm và giải thích quẹt bị từ chối, mà các lượt này không có dòng trong `tblTapEvent` (giao dịch bị hoàn). Chọn bảng riêng để không ảnh hưởng luồng tap hiện tại |
 | 2026-11-03 | UNI-100 REVIEW-2 R3 | Job `OPEN` → `EXIT_INFERRED` (buýt ví quên xuống) **thiết kế, chưa code** trong deadline demo; giữ hold, không release — vẫn đúng §6 điểm 8 khi job sau này chạy | Answer human đóng REVIEW-2: demo UNI-100 không bắt buộc job; enum/status giữ chỗ |
 | 2026-11-03 | UNI-100 follow-up | Unique partial index `UX_tblRide_OneOpenPerMedium` trên `FareMediumId` where `Status = 'OPEN'`; tap-in khóa `tblFareMedium FOR UPDATE` trước khi check OPEN | Chống race double `FARE_HOLD` khi hai đầu đọc quẹt cùng thẻ |

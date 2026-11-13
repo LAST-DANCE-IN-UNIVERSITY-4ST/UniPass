@@ -78,9 +78,13 @@ export async function getSettlementRuns(params?: {
       ? (res as PageResponseDto<SettlementRunSummary>).items
       : []
 
+    // While voiding is switched off the server says so on each run, and a VOID run is not listed (UNI-88 follow-up).
+    // A server that does not send the flag keeps every run in the list.
+    const visibleList = rawList.filter((r) => !(r.status === "VOID" && r.voidEnabled === false))
+
     // Enrich each run with statements count and latest timestamp
     const enriched = await Promise.all(
-      rawList.map(async (r) => {
+      visibleList.map(async (r) => {
         try {
           if (!r.settlementRunId || r.status === "DRAFT" || r.status === "CALCULATING") {
             return {
@@ -210,6 +214,7 @@ function normalizeSettlementRunDetail(res: unknown): SettlementRunDetail {
     disputedStatementsCount: runHeader.disputedStatementsCount ?? disputedCount,
     statements,
     lines: rawLines,
+    voidable: Boolean(raw.voidable ?? data?.voidable),
   }
 }
 
@@ -261,6 +266,14 @@ export async function prepareAndRecalculateSettlementRun(id: string): Promise<Se
 
 export async function submitSettlementRun(id: string): Promise<SettlementRunDetail> {
   const res = await apiRequest<unknown>(`/settlement-runs/${id}/submit`, {
+    method: "POST",
+  })
+  return normalizeSettlementRunDetail(res)
+}
+
+/** Voids the run from any status; the server answers 403/404/422 when it cannot (UNI-88 B1, B2). */
+export async function voidSettlementRun(id: string): Promise<SettlementRunDetail> {
+  const res = await apiRequest<unknown>(`/settlement-runs/${id}/void`, {
     method: "POST",
   })
   return normalizeSettlementRunDetail(res)

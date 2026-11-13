@@ -161,6 +161,7 @@ public abstract class EntitlementScenarioSupport {
         registry.add("unipass.clearing.auto-confirm-days", () -> envOr("STATEMENT_AUTO_CONFIRM_DAYS", "5"));
         registry.add("unipass.clearing.auto-confirm-scan-interval",
                 () -> envOr("STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL", "PT5M"));
+        registry.add("unipass.clearing.void-enabled", () -> envOr("SETTLEMENT_RUN_VOID_ENABLED", "false"));
     }
 
     @BeforeEach

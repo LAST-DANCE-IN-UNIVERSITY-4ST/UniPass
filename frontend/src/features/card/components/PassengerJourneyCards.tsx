@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { CheckCircleFilled, ClockCircleOutlined, DownloadOutlined, QrcodeOutlined } from "@ant-design/icons"
-import { App, Button, Modal, Tag } from "antd"
+import { App, Button, Tag } from "antd"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import type { RideHistory } from "../../../types/ride"
 import { downloadReceiptPng } from "../lib/downloadReceiptPng"
@@ -128,7 +128,9 @@ export function ActiveJourneyCard({ ride, onOpenDetail }: { ride: RideHistory; o
             ? t("card.onJourneyPassValid", { fallback: "Vé hợp lệ · Không trừ ví" })
             : isFree
               ? t("card.onJourneyFree", { fallback: "Miễn cước" })
-              : t("card.onJourneyAwaitingSettle", { fallback: "Đang chờ quyết toán khi xuống xe" })}
+              : ride.mode === "METRO"
+                ? t("card.onJourneyMetroAwaitingExit", { fallback: "Chưa trừ ví · Sẽ tính cước khi quẹt ra ga" })
+                : t("card.onJourneyAwaitingSettle", { fallback: "Đang chờ quyết toán khi xuống xe" })}
         </span>
         {!isPass && !isFree && ride.heldAmountVnd != null ? (
           <span className="font-semibold tabular-nums text-text">
@@ -150,10 +152,25 @@ export function TapOutReceiptModal({ ride, onClose }: { ride: RideHistory | null
   const { t, locale } = useTranslation()
   const { message } = App.useApp()
   const [saving, setSaving] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
 
-  if (!ride) {
-    return null
-  }
+  useEffect(() => {
+    if (!ride) return
+    const panel = panelRef.current
+    if (panel && typeof panel.focus === "function") panel.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", onKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [ride, onClose])
+
+  if (!ride) return null
 
   const isPass = ride.coverageType === "TIME_PASS"
   const isFree = ride.coverageType === "FREE_ENTITLEMENT"
@@ -211,17 +228,17 @@ export function TapOutReceiptModal({ ride, onClose }: { ride: RideHistory | null
   }
 
   return (
-    <Modal
-      open
-      centered
-      width={440}
-      onCancel={onClose}
-      title={null}
-      footer={null}
-      destroyOnHidden
-      aria-label={t("card.receiptTitle", { fallback: "Biên lai chuyến đi" })}
-    >
-      <div className="flex flex-col gap-3 pt-2" role="status" aria-live="polite">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/45 p-4" onMouseDown={onClose}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("card.receiptTitle", { fallback: "Biên lai chuyến đi" })}
+        tabIndex={-1}
+        className="max-h-[min(90dvh,40rem)] w-full max-w-[440px] overflow-y-auto rounded-2xl bg-surface p-4 shadow-card outline-none"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="flex flex-col gap-3 pt-2" role="status" aria-live="polite">
         <div className="flex flex-col items-center text-center">
           <span className="text-xs font-bold uppercase tracking-widest text-primary">UniPass</span>
           <CheckCircleFilled className="mt-2 text-4xl text-success" aria-hidden />
@@ -267,7 +284,8 @@ export function TapOutReceiptModal({ ride, onClose }: { ride: RideHistory | null
             </Link>
           </div>
         </div>
+        </div>
       </div>
-    </Modal>
+    </div>
   )
 }

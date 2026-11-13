@@ -93,6 +93,7 @@ public enum ResponseMessage {
     EVIDENCE_URL_SUCCESS("Lấy đường dẫn xem tệp thành công"),
     SETTLEMENT_SUBMITTED_SUCCESS("Trình duyệt đợt quyết toán thành công"),
     SETTLEMENT_REJECTED_SUCCESS("Từ chối đợt quyết toán thành công"),
+    SETTLEMENT_VOIDED_SUCCESS("Hủy kỳ quyết toán thành công"),
     SETTLEMENT_APPROVAL_LIST_SUCCESS("Lấy danh sách lượt phê duyệt thành công"),
     DECISION_EVIDENCE_UPLOADED_SUCCESS("Tải lên tệp đính kèm quyết định thành công"),
     DECISION_EVIDENCE_DELETED_SUCCESS("Xóa tệp đính kèm quyết định thành công"),

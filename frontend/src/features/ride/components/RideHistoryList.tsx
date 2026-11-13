@@ -310,7 +310,6 @@ export function RideDetailModal({
         </Button>
       }
       centered
-      destroyOnHidden
       width={640}
     >
       {ride ? <RideDetail ride={ride} tag={tag} t={t} /> : null}
@@ -432,8 +431,14 @@ function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
   const secondsPerStage = resolveSecondsPerStage(process.env.NEXT_PUBLIC_JOURNEY_SECONDS_PER_STAGE)
   const vehicle = useMemo(() => {
     if (stops == null || stops.length < 2 || !(open || sawOpen)) return null
-    const boardAt = stops.findIndex((stop) => stop.kind === "board")
-    const ahead = stops.slice(boardAt < 0 ? 0 : boardAt)
+    const boardIndex = stops.findIndex((stop) => stop.kind === "board")
+    const alightIndex = stops.findIndex((stop) => stop.kind === "alight")
+    const reverse =
+      (!open && boardIndex >= 0 && alightIndex >= 0 && alightIndex < boardIndex) ||
+      (open && boardIndex === stops.length - 1)
+    const ordered = reverse ? [...stops].reverse() : stops
+    const startAt = ordered.findIndex((stop) => stop.kind === "board")
+    const ahead = ordered.slice(startAt < 0 ? 0 : startAt)
     const alightAt = open ? -1 : ahead.findIndex((stop) => stop.kind === "alight")
     if (!open && alightAt < 0) return null
     const position = simulatedPosition(ahead, now - Date.parse(ride.boardedAt), secondsPerStage, open ? null : alightAt)

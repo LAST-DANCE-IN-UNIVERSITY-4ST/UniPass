@@ -126,23 +126,61 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-100 T6 metro wallet G1→G2: hold terminal then release; net 8595")
+    @DisplayName("UNI-100 T6 metro wallet station 1→2: entry holds nothing, exit charges 8595 once via FARE_CHARGE")
     void T6() {
         String qr = activatePax02Qr();
         Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
-        Stop g1 = stopRepository.findByStopCode("METRO_G01").orElseThrow();
-        Stop g2 = stopRepository.findByStopCode("METRO_G02").orElseThrow();
+        Stop g1 = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G01").orElseThrow());
+        Stop g2 = stopRepository.findByStopCode("METRO_2A_LA_THANH").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G02").orElseThrow());
         AfcDevice device = afcDeviceRepository.findAll().get(0);
         UUID account = WalletDemoSeeder.transitAccountId(2);
         long before = balance(account);
 
-        tap(device, qr, metro.getRouteId(), g1.getStopId(), "BOARD");
+        TapResponse in = tap(device, qr, metro.getRouteId(), g1.getStopId(), "BOARD");
+        assertThat(in.allowed()).isTrue();
+        assertThat(in.fareAmountVnd()).isNull();
+        assertThat(balance(account)).isEqualTo(before);
+        assertThat(ledgerForRide(in.rideId())).isEmpty();
+
         TapResponse out = tap(device, qr, metro.getRouteId(), g2.getStopId(), "ALIGHT");
 
         assertThat(out.fareAmountVnd()).isEqualTo(8595L);
+        assertThat(out.releasedAmountVnd()).isNull();
         List<Map<String, Object>> lines = ledgerForRide(out.rideId());
-        assertThat(lines).extracting(row -> row.get("entrytype")).contains("FARE_HOLD", "FARE_RELEASE");
+        assertThat(lines).extracting(row -> row.get("entrytype")).containsExactly("FARE_CHARGE");
         assertThat(balance(account)).isEqualTo(before - 8595L);
+    }
+
+    @Test
+    @DisplayName("Metro bidirectional: tap-in at terminal station 12 (Yên Nghĩa) and tap-out at station 1 (Cát Linh) settles 18,625 VND on IN variant")
+    void metroReverseFromTerminalAndIntermediate() {
+        String qr = activatePax02Qr();
+        Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
+        Stop g1 = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G01").orElseThrow());
+        Stop g2 = stopRepository.findByStopCode("METRO_2A_LA_THANH").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G02").orElseThrow());
+        Stop g12 = stopRepository.findByStopCode("METRO_2A_YEN_NGHIA").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G12").orElseThrow());
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        UUID account = WalletDemoSeeder.transitAccountId(2);
+        long before = balance(account);
+
+        TapResponse inFromTerminal = tap(device, qr, metro.getRouteId(), g12.getStopId(), "BOARD");
+        assertThat(inFromTerminal.allowed()).isTrue();
+        TapResponse outAtOrigin = tap(device, qr, metro.getRouteId(), g1.getStopId(), "ALIGHT");
+        assertThat(outAtOrigin.fareAmountVnd()).isEqualTo(18625L);
+        assertThat(balance(account)).isEqualTo(before - 18625L);
+
+        // Intermediate station (La Thành) travelling backward to Cát Linh: 700 m = 8,595 VND.
+        String qr2 = activatePax02Qr();
+        TapResponse inFromMiddle = tap(device, qr2, metro.getRouteId(), g2.getStopId(), "BOARD");
+        assertThat(inFromMiddle.allowed()).isTrue();
+        TapResponse outBackward = tap(device, qr2, metro.getRouteId(), g1.getStopId(), "ALIGHT");
+        assertThat(outBackward.fareAmountVnd()).isEqualTo(8595L);
+        assertThat(balance(account)).isEqualTo(before - 18625L - 8595L);
     }
 
     @Test
