@@ -46,7 +46,7 @@ const TONE = {
  */
 export function TopUpOutcome(props: TopUpOutcomeProps) {
   const { t } = useTranslation()
-  const { kind, amountVnd, appTransId, paidAt, balanceVnd, sandbox } = props
+  const { kind, amountVnd, appTransId, paidAt, balanceVnd } = props
   const [copied, setCopied] = useState<"ok" | "fail" | null>(null)
   const tone = TONE[kind]
 
@@ -93,12 +93,6 @@ export function TopUpOutcome(props: TopUpOutcomeProps) {
         {formatVnd(amountVnd)}
       </p>
       <p className="m-0 mt-2 max-w-sm text-sm leading-relaxed text-text-muted">{note}</p>
-
-      {sandbox ? (
-        <span className="mt-3 rounded-full bg-warning-soft px-3 py-0.5 text-xs font-semibold text-warning">
-          {t("wallet.outcome.sandboxBadge", { fallback: "Giao dịch thử nghiệm · tiền giả lập" })}
-        </span>
-      ) : null}
 
       <dl className="m-0 mt-6 w-full divide-y divide-border rounded-xl border border-border bg-surface px-4 text-left">
         <Row label={t("wallet.outcome.method", { fallback: "Nguồn tiền" })} value="ZaloPay" />

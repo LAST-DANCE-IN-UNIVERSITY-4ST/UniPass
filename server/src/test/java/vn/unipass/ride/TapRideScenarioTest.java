@@ -259,6 +259,62 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
         assertThat(closed.get("fareamountvnd")).isEqualTo(closed.get("heldamountvnd"));
         assertThat(second.rideId()).isNotEqualTo(first.rideId());
         assertThat(second.closedMissedRouteId()).isEqualTo(bus.getRouteId());
+        assertThat(second.closedMissedRouteName()).isEqualTo(bus.getRouteName());
+        assertThat(second.closedMissedFareVnd()).isEqualTo(((Number) closed.get("fareamountvnd")).longValue());
+    }
+
+    @Test
+    @DisplayName("bus tap-in with no tap-out, then metro tap-in, keeps the bus hold to the terminal and reports the forgotten alight")
+    void busTapInThenMetroTapInChargesTheBusToTheTerminal() {
+        String qr = activatePax02Qr();
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop busStop = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
+        Stop metroStop = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G01").orElseThrow());
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+
+        TapResponse busBoard = tap(device, qr, bus.getRouteId(), busStop.getStopId(), "BOARD");
+        TapResponse metroBoard = tap(device, qr, metro.getRouteId(), metroStop.getStopId(), "BOARD");
+
+        Map<String, Object> closed = admin().queryForMap(
+                "select Status, FareAmountVnd, HeldAmountVnd, ReleasedAmountVnd from tblRide where RideId = ?", busBoard.rideId());
+        assertThat(closed.get("status")).isEqualTo("EXIT_INFERRED");
+        assertThat(((Number) closed.get("releasedamountvnd")).longValue()).isZero();
+        assertThat(closed.get("fareamountvnd")).isEqualTo(closed.get("heldamountvnd"));
+        assertThat(((Number) closed.get("fareamountvnd")).longValue()).isPositive();
+        assertThat(metroBoard.allowed()).isTrue();
+        assertThat(metroBoard.rideStatus().name()).isEqualTo("OPEN");
+        assertThat(metroBoard.closedMissedRouteId()).isEqualTo(bus.getRouteId());
+        assertThat(metroBoard.closedMissedRouteName()).isEqualTo(bus.getRouteName());
+        assertThat(metroBoard.closedMissedFareVnd()).isEqualTo(((Number) closed.get("fareamountvnd")).longValue());
+        assertThat(metroBoard.closedMissedMode()).isEqualTo("BUS");
+    }
+
+    @Test
+    @DisplayName("metro tap-in with no tap-out, then a bus tap-in, charges the metro fare through the terminal (station 1 to 12 is 18,625 VND)")
+    void metroTapInThenBusTapInChargesTheMetroToTheTerminal() {
+        String qr = activatePax02Qr();
+        Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
+        Stop metroStop = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseGet(
+                () -> stopRepository.findByStopCode("METRO_G01").orElseThrow());
+        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
+        Stop busStop = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        AfcDevice device = afcDeviceRepository.findAll().get(0);
+
+        TapResponse metroBoard = tap(device, qr, metro.getRouteId(), metroStop.getStopId(), "BOARD");
+        TapResponse busBoard = tap(device, qr, bus.getRouteId(), busStop.getStopId(), "BOARD");
+
+        Map<String, Object> closed = admin().queryForMap(
+                "select Status, FareAmountVnd, ReleasedAmountVnd from tblRide where RideId = ?", metroBoard.rideId());
+        assertThat(closed.get("status")).isEqualTo("EXIT_INFERRED");
+        assertThat(((Number) closed.get("fareamountvnd")).longValue()).isEqualTo(18_625L);
+        assertThat(ledgerForRide(metroBoard.rideId())).extracting(row -> row.get("entrytype")).containsExactly("FARE_CHARGE");
+        assertThat(busBoard.allowed()).isTrue();
+        assertThat(busBoard.rideStatus().name()).isEqualTo("OPEN");
+        assertThat(busBoard.closedMissedRouteId()).isEqualTo(metro.getRouteId());
+        assertThat(busBoard.closedMissedMode()).isEqualTo("METRO");
+        assertThat(busBoard.closedMissedFareVnd()).isEqualTo(18_625L);
     }
 
     @Test

@@ -93,11 +93,6 @@ export function TopUpReceipt({ posted, onClose, sandbox = false, direct = false,
         <p className="m-0 text-xs text-text-muted">{t("wallet.receiptBrand", { fallback: "UniPass · Vé liên thông" })}</p>
         <p className="m-0 text-3xl font-bold text-primary">{amount == null ? balance : formatVnd(amount)}</p>
         <p className="m-0 text-sm text-text">{summary}</p>
-        {sandbox ? (
-          <p className="m-0 mt-1 rounded-full bg-warning-soft px-3 py-0.5 text-xs font-semibold text-warning">
-            {t("wallet.receiptSandbox", { fallback: "SANDBOX · TIỀN GIẢ LẬP" })}
-          </p>
-        ) : null}
         {direct ? (
           <p className="m-0 mt-1 rounded-full bg-warning-soft px-3 py-0.5 text-xs font-semibold text-warning">
             {t("wallet.receiptDirectDemo", { fallback: "Nạp trực tiếp (chế độ demo)" })}

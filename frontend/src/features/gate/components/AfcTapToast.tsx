@@ -5,7 +5,6 @@ import {
   CheckCircleFilled,
   CloseCircleFilled,
   CloseOutlined,
-  InfoCircleOutlined,
   WarningFilled,
 } from "@ant-design/icons"
 import { Button, Tag } from "antd"
@@ -174,12 +173,6 @@ export function AfcTapToast({ view, seq, durationMs, onClose }: AfcTapToastProps
             </dl>
           ) : null}
 
-          {view.footerNote ? (
-            <div className="flex items-start gap-2 rounded-xl border border-primary-border bg-primary-soft px-3.5 py-2.5 text-sm font-semibold leading-snug text-text">
-              <InfoCircleOutlined className="mt-0.5 shrink-0 text-base text-primary" aria-hidden />
-              <span>{view.footerNote}</span>
-            </div>
-          ) : null}
         </div>
 
         <div className="h-1.5 w-full bg-surface-muted" aria-hidden>

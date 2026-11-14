@@ -177,7 +177,29 @@ export function describeTapOutcome(
 
     if (result.closedMissedRouteId != null) {
       tone = "warning"
-      detail = t("gate.kiosk.closedPrevious", { fallback: "Chuyến trước chưa quẹt xuống nên được chốt đến cuối tuyến." })
+      const charged = result.closedMissedFareVnd
+      if (charged != null && charged > 0) {
+        const missedMetro = result.closedMissedMode === "METRO"
+        const routeName = result.closedMissedRouteName?.trim()
+          || t(missedMetro ? "gate.kiosk.metroRouteFallback" : "gate.kiosk.busRouteFallback", {
+            fallback: missedMetro ? "metro" : "xe buýt",
+          })
+        detail = t(missedMetro ? "gate.kiosk.missedMetroCharge" : "gate.kiosk.missedBusCharge", {
+          route: routeName,
+          amount: formatVnd(charged),
+          fallback: missedMetro
+            ? "Bạn chưa quẹt ra ở tuyến metro {{route}}. Hệ thống đã tính cước đến hết chặng: {{amount}}."
+            : "Bạn chưa quẹt xuống tuyến xe buýt {{route}}. Hệ thống đã tính cước đến hết chặng: {{amount}}.",
+        })
+        rows.unshift({
+          label: t(missedMetro ? "gate.kiosk.missedMetroFare" : "gate.kiosk.missedBusFare", {
+            fallback: missedMetro ? "Cước metro đến hết chặng" : "Cước xe buýt đến hết chặng",
+          }),
+          value: formatVnd(charged),
+        })
+      } else {
+        detail = t("gate.kiosk.closedPrevious", { fallback: "Chuyến trước chưa quẹt xuống nên được chốt đến cuối tuyến." })
+      }
     }
 
     return {
@@ -193,9 +215,7 @@ export function describeTapOutcome(
       heroLabel,
       heroValue,
       detail,
-      footerNote: isMetro
-        ? t("gate.kiosk.metroBoardNote", { fallback: "Chú ý: Dùng đúng thẻ / mã QR này để quẹt tại cổng ra ga đến." })
-        : t("gate.kiosk.busBoardNote", { fallback: "Chú ý: Quẹt lại thẻ / mã QR này khi xuống xe để chốt đúng cước chặng." }),
+      footerNote: null,
       rows,
     }
   }
@@ -254,7 +274,7 @@ export function describeTapOutcome(
     heroLabel,
     heroValue,
     detail,
-    footerNote: t("gate.kiosk.receiptFooterNote", { fallback: "Hành trình đã hoàn tất · Cảm ơn quý khách đã sử dụng UniPass." }),
+    footerNote: null,
     rows,
   }
 }
@@ -288,7 +308,7 @@ export function describeTapError(
     heroLabel: rows[0]?.label ?? null,
     heroValue: rows[0]?.value ?? null,
     detail: message,
-    footerNote: t("gate.kiosk.deniedFooterNote", { fallback: "Chú ý: Chưa phát sinh giao dịch hành trình hay trừ tiền." }),
+    footerNote: null,
     rows,
   }
 }

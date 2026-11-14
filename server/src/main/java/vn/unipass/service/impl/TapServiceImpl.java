@@ -215,17 +215,23 @@ public class TapServiceImpl implements TapService {
         if (!rideJdbcRepository.lockFareMedium(medium.fareMediumId())) {
             throw new AppException(ErrorCode.FARE_MEDIUM_NOT_FOUND);
         }
-        // Forgotten bus tap-out: close previous OPEN bus ride as full trip to terminal, then allow this BOARD.
-        // Metro gates physically require tap-out to exit, so an OPEN metro ride refuses a second BOARD with TAP_ALREADY_IN.
+        // Forgotten tap-out: a new BOARD on another mode closes the open ride through the end of its route.
+        // A second metro BOARD stays TAP_ALREADY_IN — the station gate still requires a tap-out.
         Integer closedMissedRouteId = null;
+        String closedMissedRouteName = null;
+        Long closedMissedFareVnd = null;
+        String closedMissedMode = null;
         Optional<RideRecord> previousOpen = rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId());
         if (previousOpen.isPresent()) {
             RideRecord open = previousOpen.get();
-            if (open.modeId() == 2) {
+            boolean openMetro = open.modeId() == 2;
+            if (openMetro && route.getModeId() == 2) {
                 throw new AppException(ErrorCode.TAP_ALREADY_IN);
             }
-            closeMissedAlight(open, tappedAt);
+            closedMissedFareVnd = openMetro ? closeMissedMetro(open, tappedAt) : closeMissedAlight(open, tappedAt);
             closedMissedRouteId = open.routeId();
+            closedMissedRouteName = routeRepository.findById(open.routeId()).map(Route::getRouteName).orElse(null);
+            closedMissedMode = openMetro ? "METRO" : "BUS";
         }
         int seqNo = stop.getSeqNo();
         TransportMode mode = route.getModeId() == 2 ? TransportMode.METRO : TransportMode.BUS;
@@ -313,7 +319,11 @@ public class TapServiceImpl implements TapService {
 
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(rideId)
                 .rideStatus(RideStatus.OPEN).fareAmountVnd(fareAmount).balanceVnd(balance).releasedAmountVnd(null)
-                .closedMissedRouteId(closedMissedRouteId).tappedAt(tappedAt)
+                .closedMissedRouteId(closedMissedRouteId)
+                .closedMissedRouteName(closedMissedRouteName)
+                .closedMissedFareVnd(closedMissedFareVnd)
+                .closedMissedMode(closedMissedMode)
+                .tappedAt(tappedAt)
                 .coverageType(decision.coverage().name())
                 .ticketProductCode(ticketProductCodeOf(decision.ticketId()))
                 .originStopName(stopNameOrNull(stop.getStopId()))
@@ -430,10 +440,45 @@ public class TapServiceImpl implements TapService {
     }
 
     /**
+     * Missed metro tap-out when the passenger boards a bus: charge the wallet once for the entry station through
+     * the terminal (FARE_CHARGE), then close the ride. A period pass or free ride is closed without a debit.
+     *
+     * @return fare charged, or 0 when the ride was not a pay-as-you-go wallet
+     */
+    private long closeMissedMetro(RideRecord open, OffsetDateTime closedAt) {
+        if (open.coverageType() != CoverageType.STORED_VALUE || open.heldAmountVnd() != null) {
+            return closeMissedAlight(open, closedAt);
+        }
+        if (open.routeVariantId() == null || open.originStopId() == null || open.transitAccountId() == null) {
+            throw new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND);
+        }
+        RouteVariantStop terminal = routeVariantStopRepository
+                .findByRouteVariantIdAndIsTerminalTrue(open.routeVariantId())
+                .orElseThrow(() -> new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND));
+        RouteVariantStop origin = routeVariantStopRepository
+                .findByRouteVariantIdAndStopId(open.routeVariantId(), open.originStopId())
+                .orElseThrow(() -> new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND));
+        Route metroRoute = routeRepository.findById(open.routeId())
+                .orElseThrow(() -> new AppException(ErrorCode.ROUTE_NOT_FOUND));
+        FareChargeResult charge = chargeMetroAtExit(open.transitAccountId(), open, open.routeVariantId(),
+                origin.getSeqNo(), terminal.getSeqNo(), metroRoute, terminal, closedAt);
+        int distance = networkQuery.distanceMetres(open.routeVariantId(), origin.getSeqNo(), terminal.getSeqNo());
+        FareWeightRateResponse rate = fareService.getFareWeightRate(TransportMode.METRO, open.businessDate());
+        long weightMilli = DtiAllocationCalculator.weightMilli(1, distance, rate.getBaseFareVnd(), rate.getPerKmVnd());
+        rideJdbcRepository.closeAsExitInferred(open.rideId(), open.businessDate(), terminal.getStopId(), closedAt,
+                distance, charge.chargedAmountVnd(), weightMilli, RideFareStatus.CHARGED);
+        log.info("[TapService.closeMissedMetro] Closed ride {} as EXIT_INFERRED, charged {} VND to terminal {}",
+                open.rideId(), charge.chargedAmountVnd(), terminal.getStopId());
+        return charge.chargedAmountVnd();
+    }
+
+    /**
      * Missed alight on a new BOARD: keep the full hold (release 0), destination = terminal of the open ride's variant.
      * Source: docs/database/07-afc-events-rides.md §6 point 5–8 (EXIT_INFERRED).
+     *
+     * @return fare kept on the closed ride (the bus hold, or 0 when the ride was not a wallet charge)
      */
-    private void closeMissedAlight(RideRecord open, OffsetDateTime closedAt) {
+    private long closeMissedAlight(RideRecord open, OffsetDateTime closedAt) {
         if (open.routeVariantId() == null || open.originStopId() == null) {
             throw new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND);
         }
@@ -469,6 +514,7 @@ public class TapServiceImpl implements TapService {
                 terminal.getStopId());
         systemLogService.log("TapService", "closeMissedAlight", "INFO",
                 "ride=" + open.rideId() + " EXIT_INFERRED terminalStop=" + terminal.getStopId() + " fare=" + fareAmount);
+        return fareAmount;
     }
 
     private TapResponse toIdempotentAlightResponse(RideRecord ride) {

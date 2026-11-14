@@ -121,12 +121,13 @@ describe("WalletTopUpForm", () => {
     expect(topUpCallsOf(calls)).toHaveLength(0)
   })
 
-  it("UNI-80 Q18 says the money is simulated from the channel the server names, before any amount is typed", async () => {
+  it("the top-up form does not label the payment as simulated money", async () => {
     setCsrfCookie()
     installFakeApi({ [`GET /api/v1/wallets/${ACCOUNT_ID}/pin`]: ok(PIN_SET) })
     render(<WalletTopUpForm transitAccountId={ACCOUNT_ID} channel="GATEWAY_SANDBOX" />)
+    await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
-    expect(await screen.findByText(/SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật/)).toBeTruthy()
+    expect(screen.queryByText(/SANDBOX|giả lập/)).toBeNull()
   })
 
   it("UNI-80 Q18 does not say the money is simulated when the channel is the live gateway", async () => {

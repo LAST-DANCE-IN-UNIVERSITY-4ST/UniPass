@@ -15,6 +15,12 @@ export type TapResponseDto = {
   releasedAmountVnd: number | null
   /** BOARD: previous OPEN ride on this medium was closed as EXIT_INFERRED; clear that route's pending alight UI. */
   closedMissedRouteId?: number | null
+  /** Name of the route closed as a missed tap-out. */
+  closedMissedRouteName?: string | null
+  /** Fare kept on that closed ride (bus hold, or metro charge through the terminal). */
+  closedMissedFareVnd?: number | null
+  /** BUS or METRO when a previous open ride was closed on this tap-in. */
+  closedMissedMode?: "BUS" | "METRO" | string | null
   /** ISO timestamp recorded by the server for this tap. */
   tappedAt?: string | null
   /** STORED_VALUE, TIME_PASS, SINGLE_TICKET or FREE_ENTITLEMENT. */
