@@ -4,6 +4,13 @@
 //   node scripts/gdocs.mjs toc                                     list headings
 //   node scripts/gdocs.mjs get-url --heading "2.2.3. ..."          link to one heading
 //   node scripts/gdocs.mjs insert-after-heading --heading "..." --file section.md [--yes]
+//   ... --list   for DANH MỤC BẢNG BIỂU / HÌNH ẢNH: one line per paragraph, no caption style, no indent
+//   node scripts/gdocs.mjs read-section --heading "..."                read-only: paragraphs and table rows of one section
+//   node scripts/gdocs.mjs append-rows --heading "..." --file rows.md [--yes]   add rows below the last table of a section
+//   node scripts/gdocs.mjs add-column --heading "..." --file col.md [--yes]      add one column at the right end of the last table
+//   node scripts/gdocs.mjs set-cells --heading "..." --file cells.md [--yes]      replace the text of named cells (the only command that replaces text)
+//   node scripts/gdocs.mjs fit-table --heading "..." --widths 7,14,29,50 [--yes]   set column widths as percentages of the text width
+//   (add-column also takes --widths, one percentage per column including the new one)
 //   node scripts/gdocs.mjs format-section --heading "..." [--yes]    apply the school format to text already in a section
 // insert-after-heading and format-section are dry runs until --yes is given. Inserted text gets the school format
 // (see FORMAT below) unless --no-format is passed.
@@ -186,16 +193,20 @@ function inline(text) {
 }
 
 // School report format (university guide on graduation reports): Times New Roman 13, line spacing 1.5,
-// 6 pt around paragraphs. Table and figure captions and table text are 12 pt. Captions are centered, with the
-// label ("Bảng 2.1", "Hình 2.1") in italics. Sub-headings are 14 pt bold. Change the numbers here, nowhere else.
+// 6 pt around paragraphs. Table and figure captions and table text are 12 pt. Captions are centered and the whole
+// caption line is bold and italic, label and title. Sub-headings are 14 pt bold. Change the numbers here, nowhere else.
 // Pass --no-format to keep the Doc's own styles instead.
-export const FORMAT = { font: "Times New Roman", body: 13, small: 12, heading: 14, lineSpacing: 150, bodySpace: 6, captionSpace: 12, cellSpace: 4 };
+export const FORMAT = { font: "Times New Roman", body: 13, small: 12, heading: 14, lineSpacing: 150, bodySpace: 6, captionSpace: 12, cellSpace: 4, firstLine: 36 };
 const pt = (n) => ({ magnitude: n, unit: "PT" });
 const fontStyle = (size) => ({ weightedFontFamily: { fontFamily: FORMAT.font }, fontSize: pt(size) });
-const CAPTION = /^(Bảng|Hình) \d+(\.\d+)*\./;
+// A caption is "Bảng 2.1. Tên" or "Hình 2.1. Tên": a period and a space after the number. A sentence such as
+// "Hình 2.1 cho thấy…" or a list line such as "Bảng 2.1 Tên" is not a caption.
+const CAPTION = /^(Bảng|Hình) \d+(\.\d+)*\.\s/;
 
 // Builds one atomic batchUpdate. Text goes in with a single insertText, then styles are set by range.
-export function buildRequests(blocks, insertAt, format = true) {
+// list = true is for the lines of DANH MỤC BẢNG BIỂU and DANH MỤC HÌNH ẢNH: body font, no first-line indent,
+// and a line that starts with "Bảng x.y" is not treated as a caption (no centering, no italics).
+export function buildRequests(blocks, insertAt, format = true, list = false) {
   const paragraphs = blocks.map((b) => ({ ...b, ...inline(b.text) }));
   const text = "\n" + paragraphs.map((p) => p.plain).join("\n");
   const requests = [{ insertText: { location: { index: insertAt }, text } }];
@@ -207,13 +218,14 @@ export function buildRequests(blocks, insertAt, format = true) {
     const start = pos;
     const end = pos + p.plain.length;
     const named = p.type === "heading" ? `HEADING_${p.level}` : "NORMAL_TEXT";
-    const caption = p.type === "paragraph" ? p.plain.match(CAPTION) : null;
+    const caption = p.type === "paragraph" && !list ? p.plain.match(CAPTION) : null;
     let paragraphStyle = { namedStyleType: named };
     let fields = "namedStyleType";
     if (format) {
       const space = caption ? FORMAT.captionSpace : FORMAT.bodySpace;
       paragraphStyle = { ...paragraphStyle, lineSpacing: caption ? 100 : FORMAT.lineSpacing, spaceAbove: pt(space), spaceBelow: pt(space) };
       fields += ",lineSpacing,spaceAbove,spaceBelow";
+      if (p.type === "paragraph" && !caption && !list) { paragraphStyle.indentFirstLine = pt(FORMAT.firstLine); fields += ",indentFirstLine"; }
       if (caption) {
         paragraphStyle.alignment = "CENTER";
         fields += ",alignment";
@@ -225,7 +237,7 @@ export function buildRequests(blocks, insertAt, format = true) {
       const size = caption ? FORMAT.small : p.type === "heading" ? FORMAT.heading : FORMAT.body;
       const textStyle = p.type === "heading" ? { ...fontStyle(size), bold: true } : fontStyle(size);
       requests.push({ updateTextStyle: { range: range(start, end), textStyle, fields: "weightedFontFamily,fontSize" + (p.type === "heading" ? ",bold" : "") } });
-      if (caption) requests.push({ updateTextStyle: { range: range(start, start + caption[0].length - 1), textStyle: { italic: true }, fields: "italic" } });
+      if (caption) requests.push({ updateTextStyle: { range: range(start, end), textStyle: { bold: true, italic: true }, fields: "bold,italic" } });
     }
     const listKind = p.type === "bullet" || p.type === "number" ? p.type : null;
     if (listKind && run?.kind === listKind) run.end = end + 1;
@@ -242,7 +254,7 @@ export function buildRequests(blocks, insertAt, format = true) {
 
 // Step 1 of a write: text segments and empty tables, all at the end of the section, in one atomic batch.
 // Every piece goes in at the same index, so pieces are sent last to first and end up in document order.
-export function buildPlan(blocks, insertAt, format = true) {
+export function buildPlan(blocks, insertAt, format = true, list = false) {
   const segments = [];
   for (const b of blocks) {
     if (b.type === "table") segments.push({ table: b });
@@ -255,7 +267,7 @@ export function buildPlan(blocks, insertAt, format = true) {
   for (const seg of segments.reverse()) {
     if (seg.table) requests.push({ insertTable: { location: { index: insertAt }, rows: seg.table.rows.length, columns: seg.table.cols } });
     else {
-      const built = buildRequests(seg.text, insertAt, format);
+      const built = buildRequests(seg.text, insertAt, format, list);
       requests.push(...built.requests);
       paragraphs += built.paragraphs;
       chars += built.chars;
@@ -295,6 +307,134 @@ export function buildTableFill(doc, heading, tables, format = true) {
   return requests;
 }
 
+// The last table of a section, or undefined.
+const lastTable = (doc, heading) => {
+  const headings = findHeadings(doc);
+  const h = headings.find((x) => norm(x.text) === norm(heading.text));
+  const next = headings.find((x) => x.start > h.start);
+  return doc.body.content.filter((el) => el.table && el.startIndex >= h.end && (!next || el.endIndex <= next.start)).at(-1);
+};
+
+const cellText = (cell) => cell.content.map((p) => (p.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "").join("")).join("").replace(/\n/g, " ").trim();
+
+// Read-only view of one section: paragraphs as text, tables as "a | b | c" rows.
+export function describeSection(doc, heading, next) {
+  const lines = [];
+  for (const el of doc.body.content) {
+    if (el.startIndex < heading.end || (next && el.endIndex > next.start)) continue;
+    if (el.paragraph) {
+      const text = el.paragraph.elements.map((e) => e.textRun?.content ?? "").join("").trim();
+      if (text) lines.push(text);
+    } else if (el.table) {
+      lines.push(`[table ${el.table.rows} rows x ${el.table.columns} columns]`);
+      for (const row of el.table.tableRows) lines.push("  " + row.tableCells.map(cellText).join(" | "));
+    }
+  }
+  return lines;
+}
+
+// append-rows step 1. Rows that are already empty at the bottom of the section's last table are used first;
+// only the rest are added, below the last row.
+export function buildRowInsert(doc, heading, count) {
+  const table = lastTable(doc, heading);
+  if (!table) throw new Error("This section has no table. Use insert-after-heading with a markdown table to create one.");
+  const tableRows = table.table.tableRows;
+  let trailingEmpty = 0;
+  while (trailingEmpty < tableRows.length - 1 && tableRows.at(-1 - trailingEmpty).tableCells.every((c) => !cellText(c))) trailingEmpty++;
+  const added = Math.max(0, count - trailingEmpty);
+  const last = table.table.rows - 1;
+  const requests = Array.from({ length: added }, () => ({ insertTableRow: { tableCellLocation: { tableStartLocation: { index: table.startIndex }, rowIndex: last, columnIndex: 0 }, insertBelow: true } }));
+  return { requests, columns: table.table.columns, rowsBefore: table.table.rows, fillFrom: table.table.rows - trailingEmpty, reused: Math.min(count, trailingEmpty), added };
+}
+
+// append-rows step 2: fill the target rows. Cells go last to first so positions do not move.
+export function buildRowFill(doc, heading, fillFrom, expectedRows, rows, format = true) {
+  const table = lastTable(doc, heading);
+  if (!table || table.table.rows !== expectedRows) throw new Error("The rows were not found where expected. Check the Doc.");
+  const requests = [];
+  for (let r = rows.length - 1; r >= 0; r--) {
+    for (let c = rows[r].length - 1; c >= 0; c--) {
+      const text = inline(rows[r][c]).plain;
+      if (!text) continue;
+      const index = table.table.tableRows[fillFrom + r].tableCells[c].content[0].startIndex;
+      requests.push({ insertText: { location: { index }, text } });
+      const range = { startIndex: index, endIndex: index + text.length };
+      requests.push({ updateTextStyle: { range, textStyle: { ...(format ? fontStyle(FORMAT.small) : {}), bold: false }, fields: (format ? "weightedFontFamily,fontSize," : "") + "bold" } });
+      if (format) requests.push({ updateParagraphStyle: { range, paragraphStyle: { lineSpacing: 100, spaceAbove: pt(FORMAT.cellSpace), spaceBelow: pt(FORMAT.cellSpace) }, fields: "lineSpacing,spaceAbove,spaceBelow" } });
+    }
+  }
+  return requests;
+}
+
+// add-column step 1: one empty column to the right of the last column of the section's last table.
+export function buildColumnInsert(doc, heading) {
+  const table = lastTable(doc, heading);
+  if (!table) throw new Error("This section has no table.");
+  const columns = table.table.columns;
+  return { request: { insertTableColumn: { tableCellLocation: { tableStartLocation: { index: table.startIndex }, rowIndex: 0, columnIndex: columns - 1 }, insertRight: true } }, rows: table.table.rows, columns };
+}
+
+// add-column step 2: fill the new column, one text per row, first row bold. Last to first so positions do not move.
+export function buildColumnFill(doc, heading, columnsBefore, cells, format = true) {
+  const table = lastTable(doc, heading);
+  if (!table || table.table.columns !== columnsBefore + 1 || table.table.rows !== cells.length) throw new Error("The new column was not found where expected. Check the Doc.");
+  const requests = [];
+  for (let r = cells.length - 1; r >= 0; r--) {
+    const text = inline(cells[r]).plain;
+    if (!text) continue;
+    const index = table.table.tableRows[r].tableCells[columnsBefore].content[0].startIndex;
+    requests.push({ insertText: { location: { index }, text } });
+    const range = { startIndex: index, endIndex: index + text.length };
+    requests.push({ updateTextStyle: { range, textStyle: { ...(format ? fontStyle(FORMAT.small) : {}), bold: r === 0 }, fields: (format ? "weightedFontFamily,fontSize," : "") + "bold" } });
+    if (format) requests.push({ updateParagraphStyle: { range, paragraphStyle: { lineSpacing: 100, spaceAbove: pt(FORMAT.cellSpace), spaceBelow: pt(FORMAT.cellSpace) }, fields: "lineSpacing,spaceAbove,spaceBelow" } });
+  }
+  return requests;
+}
+
+// set-cells: replace the text of the named cells (row and column count from 1) in the section's last table.
+// Each edit deletes the old text of that one cell and writes the new text. Last cell first so positions do not move.
+export function buildCellEdits(doc, heading, edits, format = true) {
+  const table = lastTable(doc, heading);
+  if (!table) throw new Error("This section has no table.");
+  for (const e of edits) {
+    if (e.row < 1 || e.row > table.table.rows || e.col < 1 || e.col > table.table.columns) throw new Error(`Cell row ${e.row}, column ${e.col} is outside the table (${table.table.rows} x ${table.table.columns}).`);
+  }
+  const before = [];
+  const requests = [];
+  for (const e of [...edits].sort((a, b) => b.row - a.row || b.col - a.col)) {
+    const cell = table.table.tableRows[e.row - 1].tableCells[e.col - 1];
+    const startIndex = cell.content[0].startIndex;
+    const endIndex = cell.content.at(-1).endIndex - 1;
+    before.push({ ...e, old: cellText(cell) });
+    if (endIndex > startIndex) requests.push({ deleteContentRange: { range: { startIndex, endIndex } } });
+    const text = inline(e.text).plain;
+    requests.push({ insertText: { location: { index: startIndex }, text } });
+    const range = { startIndex, endIndex: startIndex + text.length };
+    requests.push({ updateTextStyle: { range, textStyle: { ...(format ? fontStyle(FORMAT.small) : {}), bold: e.row === 1 }, fields: (format ? "weightedFontFamily,fontSize," : "") + "bold" } });
+  }
+  return { requests, before: before.reverse() };
+}
+
+// fit-table: set the width of every column of the section's last table as a percentage of the text area
+// (page width minus the left and right margins), so the table never runs past the margins.
+export function buildTableFit(doc, heading, percents) {
+  const table = lastTable(doc, heading);
+  if (!table) throw new Error("This section has no table.");
+  if (percents.length !== table.table.columns) throw new Error(`--widths has ${percents.length} numbers, the table has ${table.table.columns} columns.`);
+  const sum = percents.reduce((a, b) => a + b, 0);
+  if (percents.some((p) => !(p > 0)) || Math.abs(sum - 100) > 0.5) throw new Error(`--widths must be positive numbers that add up to 100 (got ${sum}).`);
+  const style = doc.documentStyle ?? {};
+  const [page, left, right] = [style.pageSize?.width?.magnitude, style.marginLeft?.magnitude, style.marginRight?.magnitude];
+  if (![page, left, right].every(Number.isFinite)) throw new Error("The page width or the margins were not found in the document.");
+  const usable = page - left - right;
+  const current = (table.table.tableStyle?.tableColumnProperties ?? []).map((p) => p.width?.magnitude ?? null);
+  const widths = percents.map((p) => Math.round(usable * p / 10) / 10);
+  const requests = widths.map((width, i) => ({
+    updateTableColumnProperties: { tableStartLocation: { index: table.startIndex }, columnIndices: [i], tableColumnProperties: { widthType: "FIXED_WIDTH", width: { magnitude: width, unit: "PT" } }, fields: "width,widthType" },
+  }));
+  return { requests, usable, current, widths };
+}
+
 // Applies the school format to text already in one section (between its heading and the next heading).
 // It changes font, size, spacing and caption alignment only. It never changes words.
 export function buildFormatRequests(doc, heading, next) {
@@ -317,13 +457,14 @@ export function buildFormatRequests(doc, heading, next) {
       }
       requests.push({ updateParagraphStyle: { range: range(el.startIndex, el.endIndex), paragraphStyle, fields } });
       requests.push({ updateTextStyle: { range: range(el.startIndex, el.startIndex + text.length), textStyle: fontStyle(caption ? FORMAT.small : FORMAT.body), fields: "weightedFontFamily,fontSize" } });
-      if (caption) requests.push({ updateTextStyle: { range: range(el.startIndex, el.startIndex + caption[0].length - 1), textStyle: { italic: true }, fields: "italic" } });
+      if (caption) requests.push({ updateTextStyle: { range: range(el.startIndex, el.startIndex + text.length), textStyle: { bold: true, italic: true }, fields: "bold,italic" } });
       paragraphs++;
     } else if (el.table) {
-      for (const row of el.table.tableRows) for (const c of row.tableCells) for (const cp of c.content) {
+      // The first row of a table holds the column titles and is bold; the other rows are not.
+      for (const [rowIndex, row] of el.table.tableRows.entries()) for (const c of row.tableCells) for (const cp of c.content) {
         const len = (cp.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "").length;
         if (!len) continue;
-        requests.push({ updateTextStyle: { range: range(cp.startIndex, cp.startIndex + len), textStyle: fontStyle(FORMAT.small), fields: "weightedFontFamily,fontSize" } });
+        requests.push({ updateTextStyle: { range: range(cp.startIndex, cp.startIndex + len), textStyle: { ...fontStyle(FORMAT.small), bold: rowIndex === 0 }, fields: "weightedFontFamily,fontSize,bold" } });
         requests.push({ updateParagraphStyle: { range: range(cp.startIndex, cp.endIndex), paragraphStyle: { lineSpacing: 100, spaceAbove: pt(FORMAT.cellSpace), spaceBelow: pt(FORMAT.cellSpace) }, fields: "lineSpacing,spaceAbove,spaceBelow" } });
         tableCells++;
       }
@@ -360,6 +501,109 @@ async function main() {
     console.log(`https://docs.google.com/document/d/${doc.documentId}/edit#heading=${h.id}`);
     return;
   }
+  if (cmd === "read-section") {
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const heading = pickHeading(headings, flag(args, "heading") ?? "");
+    const next = headings.find((h) => h.start > heading.start);
+    console.log(`Heading : ${heading.text}\n`);
+    for (const line of describeSection(doc, heading, next)) console.log(line);
+    return;
+  }
+  if (cmd === "append-rows") {
+    const file = flag(args, "file");
+    if (!file) throw new Error("--file is required.");
+    // The file holds table rows only, one "| a | b |" line per row. No header, no separator line.
+    const rows = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !isTableRule(l)).map(tableCells);
+    if (!rows.length) throw new Error("The file has no table rows.");
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const heading = pickHeading(headings, flag(args, "heading") ?? "");
+    const plan = buildRowInsert(doc, heading, rows.length);
+    const bad = rows.findIndex((r) => r.length !== plan.columns);
+    if (bad >= 0) throw new Error(`Row ${bad + 1} has ${rows[bad].length} cells, the table has ${plan.columns} columns.`);
+    console.log(`Heading : ${heading.text}`);
+    console.log(`Adds    : ${rows.length} row(s) to the last table (${plan.rowsBefore} rows now): ${plan.reused} fill empty rows at the bottom, ${plan.added} are new rows. Nothing is deleted.`);
+    for (const r of rows.slice(0, 8)) console.log("  " + r.join(" | "));
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    const format = !args.includes("--no-format");
+    const send = (requests, revision) => docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: revision } }) });
+    if (plan.requests.length) await send(plan.requests, doc.revisionId);
+    const after = await getDoc();
+    try { await send(buildRowFill(after, heading, plan.fillFrom, plan.rowsBefore + plan.added, rows, format), after.revisionId); }
+    catch (e) { throw new Error(`Empty rows were added, but filling them failed: ${e.message}\nFill or delete the empty rows by hand.`); }
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "add-column") {
+    const file = flag(args, "file");
+    if (!file) throw new Error("--file is required.");
+    // The file holds one cell per line, "| text |": the first line is the column title, then one line per row.
+    const cells = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !isTableRule(l)).map((l) => tableCells(l)[0]);
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const heading = pickHeading(headings, flag(args, "heading") ?? "");
+    const plan = buildColumnInsert(doc, heading);
+    const widthsArg = flag(args, "widths") ? flag(args, "widths").split(",").map((x) => Number(x.trim())) : null;
+    if (widthsArg && (widthsArg.length !== plan.columns + 1 || widthsArg.some((x) => !(x > 0)) || Math.abs(widthsArg.reduce((a, b) => a + b, 0) - 100) > 0.5)) throw new Error(`--widths needs ${plan.columns + 1} positive numbers that add up to 100.`);
+    if (cells.length !== plan.rows) throw new Error(`The file has ${cells.length} lines, the table has ${plan.rows} rows (title row included).`);
+    console.log(`Heading : ${heading.text}`);
+    console.log(`Adds    : one column at the right end of the last table (${plan.columns} columns now, ${plan.columns + 1} after). Nothing is deleted.`);
+    cells.slice(0, 20).forEach((c, i) => console.log(`  row ${i + 1}: ${c}`));
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    const format = !args.includes("--no-format");
+    const send = (requests, revision) => docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: revision } }) });
+    await send([plan.request], doc.revisionId);
+    const after = await getDoc();
+    try { await send(buildColumnFill(after, heading, plan.columns, cells, format), after.revisionId); }
+    catch (e) { throw new Error(`The empty column was added, but filling it failed: ${e.message}\nFill or delete the empty column by hand.`); }
+    if (widthsArg) {
+      const fitted = await getDoc();
+      try { await send(buildTableFit(fitted, heading, widthsArg).requests, fitted.revisionId); }
+      catch (e) { throw new Error(`The column was added and filled, but the widths were not set: ${e.message}\nRun fit-table.`); }
+      console.log("\nWritten. Column widths set.");
+    } else console.log("\nWritten. The new column has the Doc's default width and the table may run past the margins: run fit-table.");
+    return;
+  }
+  if (cmd === "set-cells") {
+    const file = flag(args, "file");
+    if (!file) throw new Error("--file is required.");
+    // Each line: "| row | column | new text |", row and column counted from 1.
+    const edits = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !isTableRule(l)).map((l) => {
+      const [row, col, ...text] = tableCells(l);
+      return { row: Number(row), col: Number(col), text: text.join(" | ") };
+    });
+    if (!edits.length || edits.some((e) => !Number.isInteger(e.row) || !Number.isInteger(e.col) || !e.text)) throw new Error('Each line must be "| row | column | new text |" with whole numbers and a non-empty text.');
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const heading = pickHeading(headings, flag(args, "heading") ?? "");
+    const format = !args.includes("--no-format");
+    const plan = buildCellEdits(doc, heading, edits, format);
+    console.log(`Heading : ${heading.text}`);
+    console.log(`Replaces: ${edits.length} cell(s) of the last table. Only the named cells change.`);
+    for (const b of plan.before) console.log(`  row ${b.row}, col ${b.col}: "${b.old}" -> "${b.text}"`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: plan.requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "fit-table") {
+    const widths = (flag(args, "widths") ?? "").split(",").map((x) => Number(x.trim()));
+    if (!widths.length || widths.some((x) => !Number.isFinite(x))) throw new Error('--widths "a,b,c,d" is required: percentages of the text width, one per column, adding up to 100.');
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const heading = pickHeading(headings, flag(args, "heading") ?? "");
+    const plan = buildTableFit(doc, heading, widths);
+    const total = plan.current.reduce((a, b) => a + (b ?? 0), 0);
+    console.log(`Heading : ${heading.text}`);
+    console.log(`Text area: ${plan.usable.toFixed(1)} pt wide`);
+    console.log(`Now     : ${plan.current.map((w) => (w == null ? "?" : w.toFixed(1))).join(" + ")} = ${total.toFixed(1)} pt${total > plan.usable + 0.5 ? "  (wider than the text area)" : ""}`);
+    console.log(`After   : ${plan.widths.map((w) => w.toFixed(1)).join(" + ")} = ${plan.widths.reduce((a, b) => a + b, 0).toFixed(1)} pt`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: plan.requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
   if (cmd === "format-section") {
     const doc = await getDoc();
     const headings = findHeadings(doc);
@@ -377,13 +621,17 @@ async function main() {
   if (cmd === "insert-after-heading") {
     const file = flag(args, "file");
     if (!file) throw new Error("--file is required.");
-    const blocks = parseMarkdown(readFileSync(file, "utf8"));
+    const list = args.includes("--list");
+    const source = readFileSync(file, "utf8");
+    // --list: every non-empty line is its own paragraph, so "Bảng 2.1 Tên" lines are not merged into one.
+    const blocks = list ? source.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((text) => ({ type: "paragraph", text })) : parseMarkdown(source);
+    if (!blocks.length) throw new Error("The file has no text.");
     const doc = await getDoc();
     const headings = findHeadings(doc);
     const heading = pickHeading(headings, flag(args, "heading") ?? "");
     const { insertAt, next, bodyParagraphs } = sectionEnd(doc, headings, heading);
     const format = !args.includes("--no-format");
-    const plan = buildPlan(blocks, insertAt, format);
+    const plan = buildPlan(blocks, insertAt, format, list);
     console.log(`Heading : ${heading.text}`);
     console.log(`Before  : ${next ? next.text : "(end of document)"}`);
     console.log(`Adds    : ${plan.paragraphs} paragraphs, ${plan.chars} characters, ${plan.tables.length} table(s). Nothing is deleted.`);
@@ -400,7 +648,7 @@ async function main() {
     console.log("\nWritten.");
     return;
   }
-  throw new Error("Usage: node scripts/gdocs.mjs login | toc | get-url --heading <text> | insert-after-heading --heading <text> --file <md> [--yes] [--no-format] | format-section --heading <text> [--yes]");
+  throw new Error("Usage: node scripts/gdocs.mjs login | toc | get-url --heading <text> | insert-after-heading --heading <text> --file <md> [--yes] [--no-format] [--list] | read-section --heading <text> | append-rows --heading <text> --file <md> [--yes] | add-column --heading <text> --file <md> [--yes] | set-cells --heading <text> --file <md> [--yes] | fit-table --heading <text> --widths <a,b,..> [--yes] | format-section --heading <text> [--yes]");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

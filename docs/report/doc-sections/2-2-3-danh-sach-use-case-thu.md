@@ -1,6 +1,6 @@
 Phân hệ Thu (Collect) lo phần tiền vào của hệ thống: tính giá, giữ ví, bán vé và cấp thẻ. Danh sách dưới đây gom các use case của phân hệ này theo từng tác nhân. Mã UC-THU chỉ dùng trong báo cáo để các mục sau gọi lại. Cột trạng thái ghi theo tình hình đến ngày 28/10/2026.
 
-Bảng 2.1. Danh sách use case của phân hệ Thu
+Bảng 2.2. Danh sách use case của phân hệ Thu
 
 | Mã | Use case | Tác nhân | Yêu cầu SRS | Trạng thái |
 |---|---|---|---|---|
