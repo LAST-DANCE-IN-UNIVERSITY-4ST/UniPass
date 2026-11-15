@@ -22,7 +22,7 @@ Check each one that the function touches.
 - Ring 1 free ride: boarding stop `ZoneCode`, window 01/07/2026–30/06/2027 inclusive, tourist buses excluded. Check both date ends and the time zone.
 - `FREE_POOR`: age ≥ 60 (from 60). Check the birthday boundary and the date source.
 - Virtual-card QR rotates every 30 seconds. Time comes from an injected clock, not `now()` inline.
-- Clearing: operations center then department of construction. The maker cannot approve their own run. Check both approval APIs and the order.
+- Clearing: operations center then department of transport (Sở Giao thông Vận tải). The maker cannot approve their own run. Check both approval APIs and the order.
 - AI may suggest and alert. Any code path where AI output becomes an amount: Blocker.
 - DTi: line totals equal the ticket price. 216,585 + 83,415 = 300,000 for weights 651,200 and 250,800. A remainder rule is applied only after the human confirmed it.
 

@@ -36,7 +36,7 @@ Money is integer VND. Distance is integer metres. A float fare is a defect: buil
 - One account has at most one `APP_QR` or `NFC_CARD` in `ACTIVE`.
 - Boarding stop in Ring 1 (`tblStop.ZoneCode`) rides free from 01/07/2026 to 30/06/2027. Tourist buses excluded.
 - `FREE_POOR` concession: age 60 and above (from 60, not above). The virtual-card QR changes every 30 seconds.
-- Clearing has two approvers: the operations center, then the department of construction. The maker cannot approve their own run.
+- Clearing has two approvers: the operations center, then the department of transport (Sở Giao thông Vận tải, renamed from Sở Xây dựng on 04/11/2026, UNI-73). The maker cannot approve their own run.
 - AI may suggest a ticket and raise a fraud alert. AI never writes an amount.
 
 Mandatory figures. Cite them, never recompute them into new expected values:
