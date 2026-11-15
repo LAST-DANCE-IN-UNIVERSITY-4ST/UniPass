@@ -1,0 +1,357 @@
+{
+  "project": "UniPass - Module Do (Bao)",
+  "diagrams": [
+    {
+      "id": "uc-00-tong-quan",
+      "name": "UC tong quan - Module Do",
+      "type": "usecase",
+      "system": "UniPass - Module Đo",
+      "actors": [
+        { "id": "hk", "name": "Hành khách" },
+        { "id": "qtm", "name": "Quản trị mạng lưới" },
+        { "id": "nvdx", "name": "Nhân viên đối soát" },
+        { "id": "cong", "name": "Người vận hành cổng" },
+        { "id": "nvgs", "name": "Nhân viên giám sát" },
+        { "id": "tb", "name": "Thiết bị AFC" },
+        { "id": "job", "name": "Job hệ thống", "side": "right" },
+        { "id": "thu", "name": "Module Thu", "side": "right" },
+        { "id": "chia", "name": "Module Chia & Duyệt", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "f1", "name": "F1. Quản lý mạng lưới" },
+        { "id": "f2", "name": "F2. Quản lý hành khách & ưu đãi" },
+        { "id": "f3", "name": "F3. Quẹt thẻ & ghi nhận chuyến đi" },
+        { "id": "f4", "name": "F4. Cảnh báo gian lận", "col": 0 }
+      ],
+      "links": [
+        { "type": "association", "from": "qtm", "to": "f1" },
+        { "type": "association", "from": "hk", "to": "f2" },
+        { "type": "association", "from": "nvdx", "to": "f2" },
+        { "type": "association", "from": "hk", "to": "f3" },
+        { "type": "association", "from": "cong", "to": "f3" },
+        { "type": "association", "from": "tb", "to": "f3" },
+        { "type": "association", "from": "nvgs", "to": "f4" },
+        { "type": "association", "from": "thu", "to": "f1" },
+        { "type": "association", "from": "chia", "to": "f1" },
+        { "type": "association", "from": "job", "to": "f2" },
+        { "type": "association", "from": "thu", "to": "f2" },
+        { "type": "association", "from": "thu", "to": "f3" },
+        { "type": "association", "from": "chia", "to": "f3" },
+        { "type": "extend", "from": "f4", "to": "f3" }
+      ]
+    },
+    {
+      "id": "uc-01-mang-luoi",
+      "name": "UC F1 - Mang luoi",
+      "type": "usecase",
+      "system": "F1. Mạng lưới (tuyến, điểm, thiết bị)",
+      "actors": [
+        { "id": "qtm", "name": "Quản trị mạng lưới" },
+        { "id": "thu", "name": "Module Thu", "side": "right" },
+        { "id": "chia", "name": "Module Chia & Duyệt", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "net01", "name": "UC-NET-01 Quản lý tổ chức & tuyến" },
+        { "id": "net02", "name": "UC-NET-02 Quản lý điểm dừng & vùng" },
+        { "id": "net03", "name": "UC-NET-03 Quản lý thiết bị AFC" },
+        { "id": "net04", "name": "UC-NET-04 Truy vấn mạng (NetworkQuery)" },
+        { "id": "variant", "name": "Tạo biến thể lộ trình mới" },
+        { "id": "operator", "name": "Gắn nhà vận hành theo ngày" }
+      ],
+      "links": [
+        { "type": "association", "from": "qtm", "to": "net01" },
+        { "type": "association", "from": "qtm", "to": "net02" },
+        { "type": "association", "from": "qtm", "to": "net03" },
+        { "type": "association", "from": "thu", "to": "net04" },
+        { "type": "association", "from": "chia", "to": "net04" },
+        { "type": "include", "from": "net01", "to": "operator" },
+        { "type": "extend", "from": "variant", "to": "net01" }
+      ]
+    },
+    {
+      "id": "uc-02-hanh-khach",
+      "name": "UC F2 - Hanh khach va uu dai",
+      "type": "usecase",
+      "system": "F2. Hành khách & ưu đãi",
+      "actors": [
+        { "id": "hk", "name": "Hành khách" },
+        { "id": "nvdx", "name": "Nhân viên đối soát" },
+        { "id": "job", "name": "Job hệ thống", "side": "right" },
+        { "id": "thu", "name": "Module Thu", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "pax01", "name": "UC-PAX-01 Đăng ký / cập nhật hồ sơ" },
+        { "id": "pax02", "name": "UC-PAX-02 Gắn đối tượng ưu đãi" },
+        { "id": "pax03", "name": "UC-PAX-03 Mở / đóng ưu đãi theo mốc tuổi" },
+        { "id": "pax04", "name": "UC-PAX-04 Tra ưu đãi (Entitlement)" },
+        { "id": "pii", "name": "Mã hóa & che số giấy tờ" },
+        { "id": "docs", "name": "Xem giấy tờ hành khách" }
+      ],
+      "links": [
+        { "type": "association", "from": "hk", "to": "pax01" },
+        { "type": "association", "from": "nvdx", "to": "pax02" },
+        { "type": "association", "from": "job", "to": "pax03" },
+        { "type": "association", "from": "thu", "to": "pax04" },
+        { "type": "include", "from": "pax01", "to": "pii" },
+        { "type": "include", "from": "pax02", "to": "docs" }
+      ]
+    },
+    {
+      "id": "uc-03-quet-chuyen-di",
+      "name": "UC F3 - Quet the va chuyen di",
+      "type": "usecase",
+      "system": "F3. Quẹt thẻ & chuyến đi",
+      "actors": [
+        { "id": "hk", "name": "Hành khách" },
+        { "id": "cong", "name": "Người vận hành cổng" },
+        { "id": "tb", "name": "Thiết bị AFC" },
+        { "id": "thu", "name": "Module Thu", "side": "right" },
+        { "id": "chia", "name": "Module Chia & Duyệt", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "ride00", "name": "UC-RIDE-00 Chọn ngữ cảnh cổng" },
+        { "id": "ride01", "name": "UC-RIDE-01 Quẹt lên / xuống" },
+        { "id": "ride04", "name": "UC-RIDE-04 Xem lịch sử chuyến" },
+        { "id": "ride05", "name": "UC-RIDE-05 Cung cấp RideQuery" },
+        { "id": "ride02", "name": "UC-RIDE-02 Ghép chuyến & tính cự ly" },
+        { "id": "ride03", "name": "UC-RIDE-03 Tạm giữ / hoàn cước ví buýt" },
+        { "id": "pass", "name": "Kiểm tra vé thời gian" },
+        { "id": "ring1", "name": "Miễn cước Vành đai 1" },
+        { "id": "missed", "name": "Đóng chuyến quên quẹt xuống" }
+      ],
+      "links": [
+        { "type": "association", "from": "cong", "to": "ride00" },
+        { "type": "association", "from": "cong", "to": "ride01" },
+        { "type": "association", "from": "hk", "to": "ride01" },
+        { "type": "association", "from": "hk", "to": "ride04" },
+        { "type": "association", "from": "tb", "to": "ride01" },
+        { "type": "association", "from": "thu", "to": "ride03" },
+        { "type": "association", "from": "thu", "to": "ride05" },
+        { "type": "association", "from": "chia", "to": "ride05" },
+        { "type": "include", "from": "ride01", "to": "ride02" },
+        { "type": "include", "from": "ride01", "to": "ride03" },
+        { "type": "extend", "from": "pass", "to": "ride01" },
+        { "type": "extend", "from": "ring1", "to": "ride01" },
+        { "type": "extend", "from": "missed", "to": "ride01" }
+      ]
+    },
+    {
+      "id": "uc-04-canh-bao-gian-lan",
+      "name": "UC F4 - Canh bao gian lan",
+      "type": "usecase",
+      "system": "F4. Cảnh báo gian lận",
+      "actors": [
+        { "id": "nvgs", "name": "Nhân viên giám sát" },
+        { "id": "hk", "name": "Hành khách" },
+        { "id": "tb", "name": "Thiết bị AFC" }
+      ],
+      "useCases": [
+        { "id": "ai02", "name": "UC-AI-02 Xem danh sách cảnh báo" },
+        { "id": "tap", "name": "Quẹt lên / xuống (F3)" },
+        { "id": "ai01", "name": "UC-AI-01 Phát hiện hai quẹt không kịp" },
+        { "id": "detail", "name": "Xem chi tiết cảnh báo" }
+      ],
+      "links": [
+        { "type": "association", "from": "nvgs", "to": "ai02" },
+        { "type": "association", "from": "hk", "to": "tap" },
+        { "type": "association", "from": "tb", "to": "tap" },
+        { "type": "extend", "from": "ai01", "to": "tap" },
+        { "type": "extend", "from": "detail", "to": "ai02" }
+      ]
+    },
+    {
+      "id": "seq-01-quet-len-xuong",
+      "name": "Seq F3 - Quet len xuong",
+      "type": "sequence",
+      "participants": [
+        { "id": "hk", "name": "Hành khách", "kind": "actor" },
+        { "id": "do", "name": "Module Đo" },
+        { "id": "net", "name": "NetworkQuery" },
+        { "id": "thu", "name": "Module Thu" }
+      ],
+      "steps": [
+        { "from": "hk", "to": "do", "text": "Quẹt lên (QR + ngữ cảnh cổng)" },
+        { "from": "do", "to": "do", "text": "Ghi TapEvent (chống trùng)" },
+        { "from": "do", "to": "thu", "text": "FareMedium.resolve(QR)" },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "vé thời gian",
+              "steps": [
+                { "from": "do", "to": "thu", "text": "TicketLifecycle kiểm hạn / kích hoạt" },
+                { "from": "do", "to": "do", "text": "Mở Ride OPEN, không hold ví" }
+              ]
+            },
+            {
+              "guard": "ví buýt + RING1 trong kỳ miễn",
+              "steps": [
+                { "from": "do", "to": "net", "text": "zoneCode(điểm lên)" },
+                { "from": "do", "to": "do", "text": "Ride cước 0, WAIVED, không hold" }
+              ]
+            },
+            {
+              "guard": "ví buýt thường",
+              "steps": [
+                { "from": "do", "to": "net", "text": "distanceToTerminalMetres" },
+                { "from": "do", "to": "thu", "text": "FareQuote + Wallet.hold" },
+                { "from": "do", "to": "do", "text": "Mở Ride OPEN + HeldAmount" }
+              ]
+            },
+            {
+              "guard": "metro ví",
+              "steps": [
+                { "from": "do", "to": "thu", "text": "FareQuote + Wallet.charge một lần" },
+                { "from": "do", "to": "do", "text": "Mở / đóng theo quy tắc metro" }
+              ]
+            }
+          ]
+        },
+        { "from": "hk", "to": "do", "text": "Quẹt xuống" },
+        { "from": "do", "to": "do", "text": "Ghép Ride OPEN, đóng, DistanceM" },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "vé thời gian / miễn phí",
+              "steps": [
+                { "from": "do", "to": "do", "text": "Không trừ ví, vẫn lưu chuyến cho DTi" }
+              ]
+            },
+            {
+              "guard": "ví buýt",
+              "steps": [
+                { "from": "do", "to": "thu", "text": "FareQuote thực tế + Wallet.release" }
+              ]
+            }
+          ]
+        },
+        { "note": "Quên xuống: không release, cước = khoản đã giữ", "over": "do" }
+      ]
+    },
+    {
+      "id": "class-01-module-do",
+      "name": "Class - Module Do",
+      "type": "class",
+      "classes": [
+        {
+          "id": "ride",
+          "name": "Ride",
+          "attributes": ["-rideId: UUID", "-routeVariantId: UUID", "-organizationId: UUID", "-distanceM: int", "-heldAmountVnd: long", "-status: RideStatus"],
+          "operations": ["+openFromTapIn(tapIn: TapEvent): Ride", "+closeOnTapOut(tapOut: TapEvent, distanceM: int): void"]
+        },
+        {
+          "id": "tap",
+          "name": "TapEvent",
+          "attributes": ["-tapEventId: UUID", "-deviceId: UUID", "-seqNo: long", "-businessDate: LocalDate", "-direction: TapDirection"],
+          "operations": ["+isDuplicate(deviceId: UUID, seqNo: long, businessDate: LocalDate): boolean"]
+        },
+        {
+          "id": "passenger",
+          "name": "Passenger",
+          "attributes": ["-passengerId: UUID", "-dateOfBirth: LocalDate"],
+          "operations": ["+activeEntitlements(onDate: LocalDate): List"]
+        },
+        {
+          "id": "entitlement",
+          "name": "PassengerEntitlement",
+          "attributes": ["-typeCode: String", "-validFrom: LocalDate", "-validTo: LocalDate"],
+          "operations": []
+        },
+        {
+          "id": "stop",
+          "name": "Stop",
+          "attributes": ["-stopId: UUID", "-zoneCode: ZoneCode"],
+          "operations": []
+        },
+        {
+          "id": "fraud",
+          "name": "FraudAlert",
+          "attributes": ["-alertId: UUID", "-ruleCode: String", "-tapEventId1: UUID", "-tapEventId2: UUID"],
+          "operations": ["+raiseImpossibleTravel(tap1: TapEvent, tap2: TapEvent): FraudAlert"]
+        }
+      ],
+      "relations": [
+        { "type": "association", "from": "ride", "to": "tap" },
+        { "type": "association", "from": "ride", "to": "passenger" },
+        { "type": "association", "from": "passenger", "to": "entitlement" },
+        { "type": "association", "from": "tap", "to": "stop" },
+        { "type": "association", "from": "fraud", "to": "tap" }
+      ]
+    },
+    {
+      "id": "erd-01-module-do",
+      "name": "ERD - Module Do P0",
+      "type": "erd",
+      "tables": [
+        {
+          "id": "org",
+          "name": "tblOrganization",
+          "columns": ["OrganizationId uuid PK", "OrgCode varchar(32)", "OrgName varchar(200)"]
+        },
+        {
+          "id": "route",
+          "name": "tblRoute",
+          "columns": ["RouteId uuid PK", "RouteCode varchar(32)", "ModeCode varchar(16)"]
+        },
+        {
+          "id": "stop",
+          "name": "tblStop",
+          "columns": ["StopId uuid PK", "StopCode varchar(32)", "ZoneCode varchar(16)"]
+        },
+        {
+          "id": "variant",
+          "name": "tblRouteVariant",
+          "columns": ["RouteVariantId uuid PK", "RouteId uuid FK", "VersionNo integer"]
+        },
+        {
+          "id": "rvs",
+          "name": "tblRouteVariantStop",
+          "columns": ["RouteVariantId uuid PK", "StopId uuid PK", "SeqNo integer", "CumulativeDistanceM integer"]
+        },
+        {
+          "id": "device",
+          "name": "tblAfcDevice",
+          "columns": ["DeviceId uuid PK", "DeviceCode varchar(64)", "StopId uuid FK"]
+        },
+        {
+          "id": "passenger",
+          "name": "tblPassenger",
+          "columns": ["PassengerId uuid PK", "DateOfBirth date NULL"]
+        },
+        {
+          "id": "ent",
+          "name": "tblPassengerEntitlement",
+          "columns": ["PassengerEntitlementId uuid PK", "PassengerId uuid FK", "EntitlementTypeCode varchar(32)", "ValidFrom date", "ValidTo date NULL"]
+        },
+        {
+          "id": "tap",
+          "name": "tblTapEvent",
+          "columns": ["TapEventId uuid PK", "DeviceId uuid FK", "SeqNo bigint", "BusinessDate date", "StopId uuid FK"]
+        },
+        {
+          "id": "ride",
+          "name": "tblRide",
+          "columns": ["RideId uuid PK", "TapInId uuid FK", "TapOutId uuid FK NULL", "RouteVariantId uuid FK", "DistanceM integer NULL", "Status varchar(16)"]
+        },
+        {
+          "id": "fraud",
+          "name": "tblFraudAlert",
+          "columns": ["FraudAlertId uuid PK", "RuleCode varchar(64)", "TapEventId1 uuid FK", "TapEventId2 uuid FK"]
+        }
+      ],
+      "relations": [
+        { "child": "variant", "parent": "route" },
+        { "child": "rvs", "parent": "variant" },
+        { "child": "rvs", "parent": "stop" },
+        { "child": "device", "parent": "stop" },
+        { "child": "ent", "parent": "passenger" },
+        { "child": "tap", "parent": "device" },
+        { "child": "tap", "parent": "stop" },
+        { "child": "ride", "parent": "tap" },
+        { "child": "ride", "parent": "variant" },
+        { "child": "fraud", "parent": "tap" }
+      ]
+    }
+  ]
+}

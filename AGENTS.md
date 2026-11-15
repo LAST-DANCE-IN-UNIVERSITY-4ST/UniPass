@@ -281,6 +281,8 @@ Approved on 2026-10-07 as conventions. Do not scaffold an empty app until a task
 
 Approved on 2026-10-14 for the `frontend/` app stack: Next.js App Router, Ant Design (`antd`, `@ant-design/nextjs-registry`, `@ant-design/cssinjs`), Tailwind CSS, Zustand. TypeScript strict with no `any`. See `.cursor/rules/unipass-frontend.mdc`.
 
+Approved on 2026-11-13 for documentation diagrams only: Visual Paradigm Community Edition 17.2, installed locally, driven by its command line (`ImportXML`, `ExportDiagramImage`) through skill `unipass-uc-vpp`. Not part of the build.
+
 Do not paste *Clean Code* or *Clean Architecture*, and do not paste GitHub book-note repos. Cite the Dependency Rule. No third-party agent repository is adopted.
 
 ## Code shape
@@ -384,6 +386,7 @@ The human commits. The agent proposes the message and stages the task files afte
 | Spec review | `.cursor/skills/unipass-review/` | Before the human confirms step 3 or step 4 |
 | Unit tests from behavior | `.cursor/skills/unipass-unit-test/` | Step 2 design, step 4 encode |
 | Merge conflicts | `.cursor/skills/unipass-resolve-conflict/` | When a pull or merge leaves conflict markers |
+| Use-case diagrams | `.cursor/skills/unipass-uc-vpp/` | JSON source → Visual Paradigm `.vpp` + PNG for a module's use cases |
 | Same skills | `.claude/skills/` and `.cursor/skills/` | Step skills plus `unipass-gen-docs`, `unipass-overview-docs`, `unipass-review`, `unipass-unit-test`, `unipass-resolve-conflict` |
 | Claude entry | `CLAUDE.md` | Short pointer |
 | UniBot | `.claude/agents/unibot.md` + skill `unibot` | Same five gates, auto mode |
