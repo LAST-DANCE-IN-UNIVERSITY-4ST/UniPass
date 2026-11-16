@@ -222,7 +222,12 @@ public enum ErrorCode {
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo"),
     NOTIFICATION_CHANNEL_NOT_CONFIGURABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Kênh này không thể bật hoặc tắt"),
     NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY(HttpStatus.FORBIDDEN, "Chỉ hành khách mới có cài đặt kênh thông báo"),
-    NOTIFICATION_TEMPLATE_VARIABLE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Mẫu thông báo thiếu giá trị cho một biến");
+    NOTIFICATION_TEMPLATE_VARIABLE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Mẫu thông báo thiếu giá trị cho một biến"),
+
+    // --- JOURNEY (UNI-91) ---
+    JOURNEY_SAME_POINT(HttpStatus.BAD_REQUEST, "Điểm đi và điểm đến trùng nhau"),
+    JOURNEY_POINT_INVALID(HttpStatus.BAD_REQUEST, "Điểm đi hoặc điểm đến thiếu thông tin cho loại đã chọn"),
+    JOURNEY_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy trạm");
 
     private final int code;
     private final String message;

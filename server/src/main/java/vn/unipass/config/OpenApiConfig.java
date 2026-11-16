@@ -131,7 +131,7 @@ public class OpenApiConfig {
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
                 .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/timetables/**",
-                        base + "/metro-timetables/**", base + "/afc-devices/**", base + "/afc/**",
+                        base + "/metro-timetables/**", base + "/afc-devices/**", base + "/afc/**", base + "/journeys/**",
                         base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**", base + "/rides/**",
                         base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**",
                         base + "/dashboard/**")

@@ -236,6 +236,7 @@ export function BuyTicketFlow({
     <TicketFlowCard steps={steps} current={payResult ? 5 : phaseIndex.confirm}>
       <OrderSummary
         order={order}
+        transitAccountId={step.transitAccountId}
         paying={paying}
         payResult={payResult}
         errorMessage={errorMessage}

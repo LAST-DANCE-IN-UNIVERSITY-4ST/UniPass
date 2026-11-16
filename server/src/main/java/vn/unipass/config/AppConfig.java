@@ -32,7 +32,8 @@ import org.springframework.web.client.RestTemplate;
         TapProperties.class,
         ZaloPayProperties.class,
         PaymentProperties.class,
-        NotificationProperties.class
+        NotificationProperties.class,
+        JourneyProperties.class
 })
 public class AppConfig {
 

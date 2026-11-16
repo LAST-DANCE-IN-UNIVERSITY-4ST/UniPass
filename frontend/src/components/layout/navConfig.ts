@@ -10,6 +10,7 @@ import {
   ScheduleOutlined,
   HomeOutlined,
   CompassOutlined,
+  NodeIndexOutlined,
   WalletOutlined,
   UserOutlined,
   SafetyCertificateOutlined,
@@ -120,6 +121,13 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.home",
     fallbackLabel: "Trang chủ",
     icon: HomeOutlined,
+  },
+  {
+    key: "directions",
+    href: "/journey",
+    labelKey: "nav.directions",
+    fallbackLabel: "Tìm đường",
+    icon: NodeIndexOutlined,
   },
   {
     key: "tickets",

@@ -132,7 +132,10 @@ public enum ResponseMessage {
     NOTIFICATION_READ_SUCCESS("Đánh dấu đã đọc thành công"),
     NOTIFICATION_READ_ALL_SUCCESS("Đánh dấu tất cả đã đọc thành công"),
     NOTIFICATION_PREFERENCE_LIST_SUCCESS("Lấy cài đặt thông báo thành công"),
-    NOTIFICATION_PREFERENCE_UPDATE_SUCCESS("Cập nhật cài đặt thông báo thành công");
+    NOTIFICATION_PREFERENCE_UPDATE_SUCCESS("Cập nhật cài đặt thông báo thành công"),
+
+    // --- UNI-91: JOURNEY ---
+    JOURNEY_RECOMMEND_SUCCESS("Gợi ý hành trình thành công");
 
     private final String message;
 

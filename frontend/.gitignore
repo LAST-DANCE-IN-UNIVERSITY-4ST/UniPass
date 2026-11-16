@@ -19,6 +19,9 @@
 
 # next.js
 /.next/
+
+# Local HTTPS certificates made by `next dev --experimental-https`
+/certificates/
 /out/
 
 # production

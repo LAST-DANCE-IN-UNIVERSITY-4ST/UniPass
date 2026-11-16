@@ -17,6 +17,9 @@ export type StopDto = {
   stopKind: string
   zoneCode: string
   status: string
+  /** Degrees, six decimals; the journey screen draws and searches by them (UNI-91). */
+  latitude: number
+  longitude: number
 }
 
 /** One seeded AFC device from GET /afc-devices (UNI-59). */

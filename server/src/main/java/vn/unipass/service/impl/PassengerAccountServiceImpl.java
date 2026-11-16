@@ -2,6 +2,7 @@ package vn.unipass.service.impl;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,18 @@ public class PassengerAccountServiceImpl implements PassengerAccountService {
         return transitAccountRepository.findFirstByPassengerIdAndStatusNotOrderByOpenedAtDesc(passengerId, TransitAccountStatus.CLOSED)
                 .map(transitAccountMapper::toResponse)
                 .orElseGet(() -> openAccount(passengerId, userId));
+    }
+
+    // Looks the caller's open account up without opening one; anyone who is not a logged-in passenger gets empty (UNI-91 Q17, Q19).
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findMyOpenAccountId() {
+        log.info("[PassengerAccountService.findMyOpenAccountId] read only");
+        return currentUserService.currentUser()
+                .flatMap(user -> passengerRepository.findByUserAccountId(user.userAccountId()))
+                .flatMap(passenger -> transitAccountRepository.findFirstByPassengerIdAndStatusNotOrderByOpenedAtDesc(
+                        passenger.getPassengerId(), TransitAccountStatus.CLOSED))
+                .map(TransitAccount::getTransitAccountId);
     }
 
     // Opens the passenger's first account. A concurrent call racing on UX_tblTransitAccount_Open reads back the winner.

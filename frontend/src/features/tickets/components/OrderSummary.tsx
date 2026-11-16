@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Alert, Button, Descriptions, Input, Modal, Tag } from "antd"
 import { CheckCircleOutlined } from "@ant-design/icons"
 import Link from "next/link"
@@ -9,11 +9,16 @@ import { PurchaseStepShell } from "./PurchaseStepShell"
 import { PurchaseSuccess } from "./PurchaseSuccess"
 import { productLabel } from "../lib/productLabel"
 import { listLegalBasis } from "../../../services/ticketOrderService"
+import { getWalletPinStatus } from "../../../services/walletService"
 import type { LegalDocumentDto, PayTicketOrderResult, TicketOrder } from "../../../types/ticket"
+import type { WalletPinStatusDto } from "../../../types/wallet"
 import { formatDateTime } from "../../clearing/lib/clearingFormat"
+import { WalletSetupRequiredModal } from "../../wallet/components/WalletSetupRequiredModal"
 
 export interface OrderSummaryProps {
   order: TicketOrder
+  /** The account that pays; its wallet PIN is read here so a missing PIN can be set without leaving the step (UNI-91 Q25). */
+  transitAccountId: string
   paying: boolean
   payResult: PayTicketOrderResult | null
   errorMessage: string | null
@@ -31,6 +36,7 @@ const RIDER_CLASS_LABEL: Record<string, { key: string; fallback: string }> = {
 /** T16a step 2-3: the server-fixed price, pay, and the result — every amount shown is server data, nothing is computed here. */
 export function OrderSummary({
   order,
+  transitAccountId,
   paying,
   payResult,
   errorMessage,
@@ -59,6 +65,23 @@ export function OrderSummary({
   }, [])
   // A free order (0 VND, FREE_POOR) has no payment step and no PIN; the issue call is still made (UNI-90 Q16).
   const needsPin = order.totalAmountVnd > 0
+  // Whether the wallet has a PIN yet. Unknown (still loading or the read failed) shows the PIN box as before; the server
+  // still refuses a wrong PIN (UNI-91 Q25).
+  const [pinStatus, setPinStatus] = useState<WalletPinStatusDto | null>(null)
+  const loadPinStatus = useCallback(async () => {
+    try {
+      setPinStatus(await getWalletPinStatus(transitAccountId))
+    } catch {
+      setPinStatus(null)
+    }
+  }, [transitAccountId])
+  useEffect(() => {
+    if (needsPin) void loadPinStatus()
+  }, [needsPin, loadPinStatus])
+  const needsPinSetup = needsPin && pinStatus !== null && !pinStatus.pinSet
+  // The wallet has no PIN yet: the buyer is asked once to set it up on the wallet page (UNI-91 Q25).
+  const [setupModalDismissed, setSetupModalDismissed] = useState(false)
+  const setupModalOpen = needsPinSetup && !setupModalDismissed
 
   if (payResult) {
     const ticket = payResult.tickets[0]
@@ -123,7 +146,7 @@ export function OrderSummary({
             type="primary"
             size="large"
             loading={paying}
-            disabled={needsPin && pin.length !== 6}
+            disabled={needsPin && (needsPinSetup || pin.length !== 6)}
             onClick={() => onPay(pin)}
             className="h-12 min-w-56 rounded-full font-semibold"
           >
@@ -203,7 +226,18 @@ export function OrderSummary({
         ) : null}
       </section>
 
-      {needsPin ? (
+      {needsPinSetup ? (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            title={t("ticket.purchase.pinRequired", {
+              fallback: "Ví của bạn chưa được khởi tạo. Khởi tạo ví để thanh toán vé.",
+            })}
+          />
+          <WalletSetupRequiredModal open={setupModalOpen} onClose={() => setSetupModalDismissed(true)} />
+        </>
+      ) : needsPin ? (
         <label className="flex flex-col items-center gap-2 text-sm text-text">
           {t("ticket.purchase.pinLabel", { fallback: "Nhập mã PIN ví để thanh toán" })}
           <Input.OTP length={6} mask value={pin} onChange={setPin} formatter={(value) => value.replace(/\D/g, "")} />

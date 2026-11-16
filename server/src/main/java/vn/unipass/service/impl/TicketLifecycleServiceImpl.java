@@ -62,6 +62,15 @@ public class TicketLifecycleServiceImpl implements TicketLifecycle {
         return withRetry("isUsable", () -> isUsableOnce(transitAccountId, at));
     }
 
+    // Same rule as isUsable without the EXPIRED write, for read-only callers (UP-AI-04; UNI-91 Q21).
+    @Override
+    public boolean hasUsablePassReadOnly(UUID transitAccountId, OffsetDateTime at) {
+        log.info("[TicketLifecycle.hasUsablePassReadOnly] Checking account {} at {}", transitAccountId, at);
+        return pickTicket(transitAccountId, at)
+                .map(ticket -> TicketLifecycleCalculator.isUsable(ticket.getStatus(), ticket.getValidTo(), at))
+                .orElse(false);
+    }
+
     // Moves ISSUED to ACTIVE on the first valid tap; an already ACTIVE ticket is returned unchanged (UP-SALE-09, Q1, Q2 b).
     @Override
     public TicketActivationResult activateOnFirstTap(UUID transitAccountId, OffsetDateTime at) {
