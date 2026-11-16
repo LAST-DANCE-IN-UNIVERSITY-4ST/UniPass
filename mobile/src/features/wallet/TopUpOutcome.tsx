@@ -90,13 +90,6 @@ export function TopUpOutcome(props: TopUpOutcomeProps) {
       <Text variant="muted" align="center">
         {note}
       </Text>
-      {sandbox ? (
-        <View style={styles.badge}>
-          <Text variant="caption" color={colors.warning} style={{ fontWeight: "700" }}>
-            {t("wallet.outcome.sandboxBadge", { fallback: "Giao dịch thử nghiệm · tiền giả lập" })}
-          </Text>
-        </View>
-      ) : null}
 
       <View style={styles.list}>
         <FieldList>

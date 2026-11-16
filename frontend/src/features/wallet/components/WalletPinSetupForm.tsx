@@ -47,7 +47,7 @@ export function WalletPinSetupForm({ transitAccountId, isSet, onDone }: WalletPi
       </FormPanelTitle>
       <div className="p-4 sm:p-5">
         <p className="mt-0 mb-3 text-sm" style={{ color: "var(--color-text-muted)" }}>
-          {t("wallet.pin.setupHint", { fallback: "Mã PIN 6 số dùng để xác nhận mỗi lần nạp tiền vào ví, giống các ví điện tử khác." })}
+          {t("wallet.pin.setupHint", { fallback: "Mã PIN 6 số dùng để xác nhận mỗi lần nạp tiền và thanh toán vé từ ví." })}
         </p>
         {error ? <Alert type="error" showIcon title={error} className="mb-3" /> : null}
         <Form<FormValues> form={form} layout="vertical" onFinish={(values) => void onFinish(values)} requiredMark={false}>

@@ -1,6 +1,6 @@
 # Căn cứ hệ thống AFC — QĐ 3680/QĐ-UBND
 
-Đọc ngày 17/10/2026 từ file PDF Kiên gửi (bản tải từ LuatVietnam, có dấu "Hiệu lực: Đã biết"). Bản PDF bị cắt mất phần cuối bên phải nhiều dòng. Mục dưới chỉ ghi ý đọc được trọn. Chỗ nào chữ bị cắt thì ghi "(bị cắt)".
+Đọc ngày 17/10/2026 từ file PDF Kiên gửi (bản tải từ LuatVietnam, có dấu "Hiệu lực: Đã biết"). Bản PDF bị cắt mất phần cuối bên phải nhiều dòng. Mục dưới chỉ ghi ý đọc được trọn. Chỗ nào chữ bị cắt thì ghi "(bị cắt)". **Cập nhật 16/11/2026 (UNI-90):** người vận hành dán toàn văn Quyết định và Quy định, nên các chỗ "(bị cắt)" đã được điền lại theo bản đầy đủ. Hai chỗ điền là Điều 13.1.c ("phân tích") và Điều 19.1 ("tập trung"). Chữ ký: Phó Chủ tịch Nguyễn Mạnh Quyền.
 
 ## 1. Văn bản
 
@@ -12,7 +12,7 @@
 | Tên | Ban hành Quy định về việc quản lý và hướng dẫn áp dụng các tiêu chuẩn kỹ thuật cho hệ thống thu soát vé tự động (AFC) liên thông dùng trong giao thông công cộng trên địa bàn thành phố Hà Nội |
 | Hiệu lực | Từ ngày ký. Thay thế QĐ 3978/QĐ-UBND ngày 13/08/2015 (Điều 2) |
 | Đề nghị | Sở Giao thông vận tải, Tờ trình 363 ngày 12/04/2024 và Văn bản 4319/SGTVT-QLCLCTGT ngày 11/07/2024 |
-| Người ký | KT. Chủ tịch, Phó Chủ tịch. Tên bị cắt ("Nguyễn Mạnh Q…") |
+| Người ký | KT. Chủ tịch, Phó Chủ tịch. Nguyễn Mạnh Quyền (toàn văn bản đã đọc 16/11/2026) |
 
 Bản Quy định kèm theo có 4 chương, 20 điều.
 
@@ -34,12 +34,12 @@ Bản Quy định kèm theo có 4 chương, 20 điều.
 | 12.8.d | Xác thực đa nhân tố khi truy cập, quản trị máy chủ quan trọng | Nhân viên nhập mật khẩu và OTP qua email ở mỗi lần đăng nhập (srs-01 UP-IAM-21). Bắt OTP lại riêng cho từng thao tác nhạy cảm vẫn để trên giấy. Chế độ demo `AUTH_STAFF_LOGIN_OTP_ENABLED=false` bỏ OTP đăng nhập và **lệch** điều này, chỉ dùng để trình diễn (UNI-76) |
 | 12.8.đ | **Vô hiệu hóa tài khoản nếu đăng nhập sai nhiều lần** vượt quy định. Văn bản không ghi số lần | srs-01 UP-IAM-12: 5 lần, 15 phút (Q20) |
 | 12.8.e | Giới hạn số kết nối đồng thời | Mỗi nhân viên một phiên còn hiệu lực (srs-01 UP-IAM-23, `tblUserSession`) |
-| 13.1.c | FMC quản lý thanh toán bù trừ: thu thập, tổng hợp, (bị cắt) thanh toán bù trừ giữa các đơn vị cung cấp dịch vụ và cơ quan quản lý Nhà nước | Module Chia |
+| 13.1.c | FMC quản lý thanh toán bù trừ: thu thập, tổng hợp, phân tích và thanh toán bù trừ giữa các đơn vị cung cấp dịch vụ và cơ quan quản lý Nhà nước | Module Chia |
 | 13.1.đ | FMC quản lý các quy định, chính sách của hệ thống AFC, thay đổi chính sách khi cơ quan có thẩm quyền yêu cầu | `FormulaVersion` |
 | 13.3.b | Phần mềm FMC đáp ứng TCVN 12849:2020 (ISO/IEC/IEEE 29119:2013) về kiểm thử phần mềm | Chương kiểm thử của báo cáo |
 | 14 | Chủ thể: đơn vị quản trị hệ thống, các đơn vị vận hành (buýt, BRT, đường sắt đô thị…), đơn vị cung ứng dịch vụ, hành khách | Người dùng trong srs-01 |
 | 15 | AFC liên thông do **một cơ quan quản lý Nhà nước có thẩm quyền** quản lý và vận hành. Khoản 4: hệ thống thanh toán giao dịch quản lý doanh thu toàn hệ thống đa phương thức và **phân tích bù trừ doanh thu để phân chia chính xác cho từng tuyến, từng đơn vị vận hành** | Phân bổ theo tuyến (srs-08 UP-CLR-03, 12) |
-| 19.1 | Sở Giao thông vận tải quản lý nhà nước toàn bộ AFC liên thông. **Trung tâm quản lý và điều hành giao thông thành phố tổ chức vận hành Trung tâm (phòng) thanh toán bù trừ, thực hiện thanh toán (bị cắt) với các đơn vị vận hành** các hệ thống AFC | Vai trò `CLEARING_CENTER`, `CLEARING_OPERATOR` |
+| 19.1 | Sở Giao thông vận tải quản lý nhà nước toàn bộ AFC liên thông. **Trung tâm quản lý và điều hành giao thông thành phố tổ chức vận hành Trung tâm (phòng) thanh toán bù trừ, thực hiện thanh toán tập trung với các đơn vị vận hành** các hệ thống AFC | Vai trò `CLEARING_CENTER`, `CLEARING_OPERATOR` |
 | 19.2–19.4 | Sở Thông tin và Truyền thông, Sở Khoa học và Công nghệ thẩm định thiết kế. Sở Nội vụ thẩm định tổ chức bộ máy | Chỉ nêu trong báo cáo |
 
 QĐ 3680 (2024) giao Sở Giao thông vận tải. QĐ 3316 (2025) giao các việc về giá vé cho Sở Xây dựng (Điều 3). Trong thiết kế, `REGULATOR` là Sở Giao thông Vận tải (từ 04/11/2026, UNI-73; trước đó là Sở Xây dựng), theo QĐ 3316 là văn bản mới hơn.

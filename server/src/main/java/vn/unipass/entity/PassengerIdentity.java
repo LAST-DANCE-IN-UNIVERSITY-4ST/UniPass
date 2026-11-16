@@ -55,6 +55,16 @@ public class PassengerIdentity extends BaseEntity {
     @Column(name = "ExpiryDate")
     LocalDate expiryDate;
 
+    /** Name, date of birth and place of origin the server read from the ID photos; the proof of a fare concession is checked against them. */
+    @Column(name = "IdFullName", length = 150)
+    String idFullName;
+
+    @Column(name = "IdDateOfBirth")
+    LocalDate idDateOfBirth;
+
+    @Column(name = "IdPlaceOfOrigin", length = 200)
+    String idPlaceOfOrigin;
+
     @Column(name = "VerifiedAt")
     OffsetDateTime verifiedAt;
 

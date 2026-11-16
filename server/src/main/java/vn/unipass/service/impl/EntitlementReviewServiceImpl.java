@@ -117,6 +117,13 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         if (!"PENDING".equals(entitlement.getApprovalStatus())) {
             throw new AppException(ErrorCode.ENTITLEMENT_NOT_PENDING);
         }
+        // An application filed in the app carries the rider's face photo as evidence; staff cannot approve without it (UNI-90, 16/11/2026).
+        if ("APP".equals(entitlement.getSourceChannel()) && entitlementEvidenceRepository
+                .findByPassengerEntitlementIdOrderByEvidenceIdAsc(passengerEntitlementId).stream()
+                .noneMatch(e -> "FACE_PHOTO".equals(e.getDocumentType()))) {
+            log.warn("[EntitlementReviewService.approve] {} has no face photo yet", passengerEntitlementId);
+            throw new AppException(ErrorCode.ENTITLEMENT_FACE_PHOTO_REQUIRED);
+        }
         EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
         LocalDate today = LocalDate.now(clock);
@@ -180,8 +187,8 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     private static String validityLine(PassengerEntitlement entitlement) {
         String from = NotificationFormats.date(entitlement.getValidFrom());
         return entitlement.getValidTo() == null
-                ? " Ưu đãi có hiệu lực từ " + from + ", không giới hạn thời hạn."
-                : " Ưu đãi có hiệu lực từ " + from + " đến " + NotificationFormats.date(entitlement.getValidTo()) + ".";
+                ? " Miễn giảm có hiệu lực từ " + from + ", không giới hạn thời hạn."
+                : " Miễn giảm có hiệu lực từ " + from + " đến " + NotificationFormats.date(entitlement.getValidTo()) + ".";
     }
 
     private void ensureStaff(UUID userAccountId) {

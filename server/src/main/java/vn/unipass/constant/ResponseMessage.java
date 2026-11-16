@@ -27,6 +27,7 @@ public enum ResponseMessage {
     RESET_OTP_SENT_IF_EXISTS("Nếu email đã đăng ký, mã OTP đặt lại mật khẩu đã được gửi"),
     RESET_OTP_VALID("Mã OTP hợp lệ"),
     PASSWORD_RESET_SUCCESS("Đặt lại mật khẩu thành công"),
+    FACE_PHOTOS_SAVED("Đã lưu ảnh khuôn mặt"),
     UPDATE_PROFILE_SUCCESS("Cập nhật thông tin tài khoản thành công"),
 
     // --- TÍNH CƯỚC & CHUYẾN ĐI (FARE & TRANSIT) ---
@@ -39,6 +40,9 @@ public enum ResponseMessage {
     FARE_RELEASE_SUCCESS("Quyết toán cước và giải phóng số tiền giữ thành công"),
     TAP_IN_SUCCESS("Quẹt thẻ vào ga / lên xe thành công"),
     TAP_OUT_SUCCESS("Quẹt thẻ ra ga / xuống xe thành công"),
+    VEHICLE_SHIFT_STARTED("Mở ca cho xe thành công"),
+    VEHICLE_SHIFT_ENDED("Đóng ca của xe thành công"),
+    VEHICLE_SHIFT_LOADED("Lấy ca đang chạy của xe thành công"),
     LIST_FRAUD_ALERTS_SUCCESS("Lấy danh sách cảnh báo gian lận thành công"),
     STAFF_TAP_DASHBOARD_SUCCESS("Lấy thống kê quẹt thẻ / chuyến đi thành công"),
     STAFF_ANALYTICS_OVERVIEW_SUCCESS("Lấy tổng quan thống kê quẹt thẻ thành công"),
@@ -101,6 +105,7 @@ public enum ResponseMessage {
     SETTLEMENT_TASK_LIST_SUCCESS("Lấy danh sách việc chờ thành công"),
 
     // --- UNI-102: ENTITLEMENT ---
+    LEGAL_BASIS_SUCCESS("Lấy căn cứ pháp lý của giá vé thành công"),
     ENTITLEMENT_TYPES_SUCCESS("Lấy danh mục đối tượng ưu tiên/miễn phí thành công"),
     ENTITLEMENT_LIST_SUCCESS("Lấy danh sách hồ sơ miễn giảm thành công"),
     ENTITLEMENT_DETAIL_SUCCESS("Lấy chi tiết hồ sơ miễn giảm thành công"),

@@ -66,6 +66,8 @@ class IdentityVerificationUnitTest {
     SystemLogService systemLogService;
     @Mock
     StaffRepository staffRepository;
+    @Mock
+    vn.unipass.service.CccdOcrService cccdOcrService;
 
     IdNumberHasher idNumberHasher;
     IdNumberEncryptor idNumberEncryptor;
@@ -74,6 +76,10 @@ class IdentityVerificationUnitTest {
 
     @BeforeEach
     void setUp() {
+        // The reader returns a card whose number is the one the tests type, in date (UNI-90 Q27 reads the card at submit).
+        org.mockito.Mockito.lenient().when(cccdOcrService.extract(any(), any())).thenReturn(
+                vn.unipass.dto.response.identity.CccdOcrResponse.builder().idNumber(CCCD).fullName("Nguyen Van A")
+                        .dateOfBirth("01/01/1990").expiryDate("01/01/2040").build());
         PassengerPiiProperties pii = new PassengerPiiProperties(
                 "test-passenger-phone-pepper-32chars!!",
                 Base64.getEncoder().encodeToString(new byte[32]));
@@ -89,7 +95,9 @@ class IdentityVerificationUnitTest {
                 idNumberEncryptor,
                 passengerIdentityMapper,
                 systemLogService,
-                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class),
+                cccdOcrService,
+                CLOCK);
         reviewService = new IdentityReviewServiceImpl(
                 passengerIdentityRepository,
                 passengerRepository,
@@ -102,8 +110,8 @@ class IdentityVerificationUnitTest {
     }
 
     @Test
-    @DisplayName("U1 EMAIL_OTP submit → PENDING; VerificationLevel stays EMAIL_OTP")
-    void u1_submitKeepsEmailOtp() {
+    @DisplayName("U1 Q27: a matching card is approved at once as EKYC_OCR and the passenger becomes EKYC_ID")
+    void u1_submitApprovesByEkyc() {
         UUID userId = UUID.randomUUID();
         Passenger pax = passenger(userId, PassengerVerificationLevel.EMAIL_OTP);
         when(passengerRepository.findByUserAccountId(userId)).thenReturn(Optional.of(pax));
@@ -112,23 +120,21 @@ class IdentityVerificationUnitTest {
         when(passengerIdentityRepository.findByIdentityTypeAndIdNumberHash(eq(IdentityType.CCCD), any()))
                 .thenReturn(Optional.empty());
         when(photoStorageService.storeAll(any())).thenReturn(java.util.List.of("photo.png", "photo.png"));
-        when(passengerIdentityRepository.saveAndFlush(any())).thenAnswer(inv -> {
+        ArgumentCaptor<PassengerIdentity> saved = ArgumentCaptor.forClass(PassengerIdentity.class);
+        when(passengerIdentityRepository.saveAndFlush(saved.capture())).thenAnswer(inv -> {
             PassengerIdentity row = inv.getArgument(0);
             row.setPassengerIdentityId(9L);
             return row;
         });
-        when(passengerIdentityMapper.toStatusResponse(any(), eq(PassengerVerificationLevel.EMAIL_OTP), eq(false)))
-                .thenAnswer(inv -> PassengerIdentityStatusResponse.builder()
-                        .verificationLevel(PassengerVerificationLevel.EMAIL_OTP)
-                        .reviewStatus(IdentityReviewStatus.PENDING)
-                        .passengerIdentityId(9L)
-                        .idNumberLast4("8901")
-                        .build());
+        when(passengerIdentityMapper.toStatusResponse(any(), eq(PassengerVerificationLevel.EKYC_ID), eq(true)))
+                .thenReturn(PassengerIdentityStatusResponse.builder().reviewStatus(IdentityReviewStatus.APPROVED).build());
 
         PassengerIdentityStatusResponse status = applicationService.submit(userId, CCCD, png(), png());
-        assertThat(status.getReviewStatus()).isEqualTo(IdentityReviewStatus.PENDING);
-        assertThat(status.getVerificationLevel()).isEqualTo(PassengerVerificationLevel.EMAIL_OTP);
-        verify(passengerRepository, never()).save(any());
+
+        assertThat(status.getReviewStatus()).isEqualTo(IdentityReviewStatus.APPROVED);
+        assertThat(pax.getVerificationLevel()).isEqualTo(PassengerVerificationLevel.EKYC_ID);
+        assertThat(saved.getValue().getReviewStatus()).isEqualTo(IdentityReviewStatus.APPROVED);
+        assertThat(saved.getValue().getVerifiedMethod()).isEqualTo(vn.unipass.enums.IdentityVerifiedMethod.EKYC_OCR);
     }
 
     @Test
@@ -255,8 +261,8 @@ class IdentityVerificationUnitTest {
         });
         when(passengerIdentityMapper.toStatusResponse(
                         any(PassengerIdentity.class),
-                        eq(PassengerVerificationLevel.EMAIL_OTP),
-                        eq(false)))
+                        eq(PassengerVerificationLevel.EKYC_ID),
+                        eq(true)))
                 .thenReturn(PassengerIdentityStatusResponse.builder().build());
 
         applicationService.submit(userId, CCCD, png(), png());

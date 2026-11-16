@@ -33,6 +33,8 @@ import vn.unipass.dto.response.wallet.FareHoldResult;
 import vn.unipass.dto.response.wallet.FareMediumLookup;
 import vn.unipass.dto.response.wallet.FareReleaseResult;
 import vn.unipass.dto.response.wallet.InsufficientBalanceData;
+import vn.unipass.entity.PassengerEntitlement;
+import vn.unipass.entity.EntitlementEvidence;
 import vn.unipass.entity.AfcDevice;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerTicket;
@@ -42,6 +44,7 @@ import vn.unipass.entity.RouteVariantStop;
 import vn.unipass.entity.Stop;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.entity.TransitAccount;
+import vn.unipass.enums.RiderClass;
 import vn.unipass.enums.CoverageType;
 import vn.unipass.enums.DistanceSource;
 import vn.unipass.enums.PaymentClass;
@@ -56,6 +59,7 @@ import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.repository.AccountBalanceJdbcRepository;
 import vn.unipass.repository.AfcDeviceRepository;
+import vn.unipass.repository.EntitlementEvidenceRepository;
 import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerTicketRepository;
 import vn.unipass.repository.RideJdbcRepository;
@@ -84,7 +88,15 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TapService;
 import vn.unipass.service.TicketLifecycle;
 import vn.unipass.service.calculator.DtiAllocationCalculator;
+import vn.unipass.config.TapProperties;
+import vn.unipass.entity.Vehicle;
+import vn.unipass.entity.VehicleAssignment;
+import vn.unipass.repository.VehicleAssignmentRepository;
+import vn.unipass.repository.VehicleRepository;
+import vn.unipass.service.calculator.GpsStopMatcher;
 import vn.unipass.service.calculator.Ring1WaiverCalculator;
+import vn.unipass.service.calculator.TapSessionResolver;
+import vn.unipass.service.calculator.TripKeyCalculator;
 
 /** Tap-in/out orchestration calling module Thu wallet and ticket interfaces. Source: docs/database/07-afc-events-rides.md §4.4. */
 @Slf4j
@@ -106,6 +118,7 @@ public class TapServiceImpl implements TapService {
     RouteVariantStopRepository routeVariantStopRepository;
     AfcDeviceRepository afcDeviceRepository;
     PassengerEntitlementRepository passengerEntitlementRepository;
+    EntitlementEvidenceRepository entitlementEvidenceRepository;
     PassengerTicketRepository passengerTicketRepository;
     TicketProductRepository ticketProductRepository;
     TransitAccountRepository transitAccountRepository;
@@ -119,6 +132,10 @@ public class TapServiceImpl implements TapService {
     RideSignalListener rideSignalListener;
     TapDenialNotifier tapDenialNotifier;
     TapAttemptRecorder tapAttemptRecorder;
+    VehicleAssignmentRepository vehicleAssignmentRepository;
+    VehicleRepository vehicleRepository;
+    TripKeyResolver tripKeyResolver;
+    TapProperties tapProperties;
 
     @Override
     @Transactional
@@ -169,6 +186,11 @@ public class TapServiceImpl implements TapService {
         if (!"ACTIVE".equalsIgnoreCase(device.getStatus())) {
             throw new AppException(ErrorCode.DEVICE_NOT_OPERATIONAL);
         }
+        boolean alightTap = "ALIGHT".equalsIgnoreCase(request.getDirection());
+        VehicleReader vehicleReader = device.getVehicleId() != null ? resolveVehicleReader(device, request, alightTap) : null;
+        if (vehicleReader == null && (request.getRouteId() == null || request.getStopId() == null)) {
+            throw new AppException(ErrorCode.TAP_FIELDS_REQUIRED);
+        }
         Route route = routeRepository.findById(request.getRouteId())
                 .orElseThrow(() -> new AppException(ErrorCode.ROUTE_NOT_FOUND));
         if (!isRouteOperational(route, businessDate)) {
@@ -190,22 +212,99 @@ public class TapServiceImpl implements TapService {
 
         TapType tapType = "ALIGHT".equalsIgnoreCase(request.getDirection()) ? TapType.OUT : TapType.IN;
         TapResponse response = tapType == TapType.IN
-                ? tapIn(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium)
-                : tapOut(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium);
+                ? tapIn(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium, vehicleReader)
+                : tapOut(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium, vehicleReader);
 
         systemLogService.log("TapService", "processTap", response.allowed() ? "INFO" : "WARN",
                 request.getDirection() + " route=" + request.getRouteId() + " stop=" + request.getStopId()
                         + " result=" + response.resultCode()
                         + (response.rideId() == null ? "" : " ride=" + response.rideId()));
-        if (response.allowed()) {
+        if (response.allowed() && !response.repeatTap()) {
             fraudTravelAlertService.checkAfterTap(medium, tappedAt, priorAllow);
             signalRideChangedAfterCommit(medium.transitAccountId());
+        }
+        return response.allowed() ? withGatePortrait(response, medium, businessDate) : response;
+    }
+
+    // Adds the face photo of a concession rider so the gate staff can look at the person who tapped; free rides use a FREE
+    // concession, a ride on a priority-rate ticket a PRIORITY one, a full-fare wallet ride none. Source: UNI-90 job 2 (answers of 16/11/2026).
+    private TapResponse withGatePortrait(TapResponse response, FareMediumLookup medium, LocalDate businessDate) {
+        boolean free = CoverageType.FREE_ENTITLEMENT.name().equals(response.coverageType());
+        UUID passengerId = passengerIdOf(medium.transitAccountId());
+        if (passengerId == null || (!free && !ridesOnPriorityTicket(response, businessDate))) {
+            return response;
+        }
+        for (PassengerEntitlement entitlement : passengerEntitlementRepository
+                .findActiveByPassengerAndClass(passengerId, free ? "FREE" : "PRIORITY", businessDate)) {
+            Optional<EntitlementEvidence> photo = entitlementEvidenceRepository
+                    .findByPassengerEntitlementIdOrderByEvidenceIdAsc(entitlement.getPassengerEntitlementId()).stream()
+                    .filter(e -> "FACE_PHOTO".equals(e.getDocumentType())).reduce((first, second) -> second);
+            if (photo.isPresent()) {
+                return TapResponse.builder().allowed(response.allowed()).resultCode(response.resultCode())
+                        .denyReason(response.denyReason()).tapEventId(response.tapEventId()).rideId(response.rideId())
+                        .rideStatus(response.rideStatus()).fareAmountVnd(response.fareAmountVnd()).balanceVnd(response.balanceVnd())
+                        .releasedAmountVnd(response.releasedAmountVnd()).closedMissedRouteId(response.closedMissedRouteId())
+                        .tappedAt(response.tappedAt()).coverageType(response.coverageType())
+                        .ticketProductCode(response.ticketProductCode()).originStopName(response.originStopName())
+                        .destinationStopName(response.destinationStopName()).distanceM(response.distanceM())
+                        .routeVariantName(response.routeVariantName()).routeName(response.routeName()).tripKey(response.tripKey())
+                        .tripDepartTime(response.tripDepartTime()).vehiclePlate(response.vehiclePlate())
+                        .repeatTap(response.repeatTap()).portraitEntitlementId(entitlement.getPassengerEntitlementId())
+                        .portraitEvidenceId(photo.get().getEvidenceId()).build();
+            }
         }
         return response;
     }
 
+    // True only when this ride is covered by a ticket sold at the priority rate; a wallet ride at the full fare shows no portrait.
+    private boolean ridesOnPriorityTicket(TapResponse response, LocalDate businessDate) {
+        if (response.rideId() == null) {
+            return false;
+        }
+        return rideJdbcRepository.findById(response.rideId(), businessDate)
+                .map(RideRecord::passengerTicketId)
+                .flatMap(passengerTicketRepository::findById)
+                .map(ticket -> ticket.getRiderClassApplied() == RiderClass.PRIORITY)
+                .orElse(false);
+    }
+
+    /** The shift, route variant and trip behind a reader bolted to a bus door. Source: UNI-90 U1, U2, U4. */
+    private record VehicleReader(AfcDevice device, VehicleAssignment shift, RouteVariant variant, Vehicle vehicle, String tripKey) {
+    }
+
+    // A bus reader sends no route or stop: the route comes from the vehicle's running shift, the stop from the GPS fix, and the door
+    // must match the direction of the tap. Source: UNI-90 U2 (nearest stop in GPS_STOP_RADIUS_METERS), U3 (two doors), U4.
+    private VehicleReader resolveVehicleReader(AfcDevice device, TapRequest request, boolean alightTap) {
+        String door = device.getDoorRole();
+        if (door != null && !(alightTap ? "ALIGHTING" : "BOARDING").equals(door)) {
+            throw new AppException(ErrorCode.WRONG_DOOR);
+        }
+        VehicleAssignment shift = vehicleAssignmentRepository.findActiveByVehicleId(device.getVehicleId())
+                .orElseThrow(() -> new AppException(ErrorCode.DEVICE_NO_ACTIVE_SHIFT));
+        RouteVariant variant = routeVariantRepository.findById(shift.getRouteVariantId())
+                .orElseThrow(() -> new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND));
+        Vehicle vehicle = vehicleRepository.findById(device.getVehicleId())
+                .orElseThrow(() -> new AppException(ErrorCode.VEHICLE_NOT_FOUND));
+        if (request.getLat() == null || request.getLng() == null) {
+            throw new AppException(ErrorCode.TAP_FIELDS_REQUIRED);
+        }
+        List<RouteVariantStop> variantStops = routeVariantStopRepository.findByRouteVariantIdOrderBySeqNoAsc(variant.getRouteVariantId());
+        List<GpsStopMatcher.Candidate> candidates = new ArrayList<>();
+        for (RouteVariantStop variantStop : variantStops) {
+            stopRepository.findById(variantStop.getStopId()).ifPresent(stop -> candidates.add(new GpsStopMatcher.Candidate(
+                    stop.getStopId(), stop.getLatitude().doubleValue(), stop.getLongitude().doubleValue())));
+        }
+        GpsStopMatcher.Candidate nearest = GpsStopMatcher
+                .nearestStop(request.getLat(), request.getLng(), candidates, tapProperties.gpsStopRadiusMeters())
+                .orElseThrow(() -> new AppException(ErrorCode.STOP_NOT_FOUND_BY_GPS));
+        request.setRouteId(variant.getRouteId());
+        request.setStopId(nearest.stopId());
+        request.setRouteDirection(variant.getDirectionCode());
+        return new VehicleReader(device, shift, variant, vehicle, TripKeyCalculator.busTripKey(shift.getVehicleAssignmentId()));
+    }
+
     private TapResponse tapIn(TapRequest request, LocalDate businessDate, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
-            Route route, List<RouteVariant> activeVariants, FareMediumLookup medium) {
+            Route route, List<RouteVariant> activeVariants, FareMediumLookup medium, VehicleReader vehicleReader) {
         // Resolve a valid travel direction before creating any tap or ride. Terminal stations depart on the opposite variant.
         BoardingResolution boarding = resolveBoardingVariant(activeVariants, request.getStopId(), request.getRouteDirection());
         RouteVariant variant = boarding.variant();
@@ -215,28 +314,44 @@ public class TapServiceImpl implements TapService {
         if (!rideJdbcRepository.lockFareMedium(medium.fareMediumId())) {
             throw new AppException(ErrorCode.FARE_MEDIUM_NOT_FOUND);
         }
-        // Forgotten bus tap-out: close previous OPEN bus ride as full trip to terminal, then allow this BOARD.
-        // Metro gates physically require tap-out to exit, so an OPEN metro ride refuses a second BOARD with TAP_ALREADY_IN.
+        // Same trip tapped again: one ride, one hold (Q3, Q4). Another trip, route or station while a ride is OPEN: the tap-out was
+        // forgotten, so the old ride closes (bus: hold stays, metro: one charge to the end of the route, pass: no money) and a new
+        // ride opens (Q5 to Q8). Source: .vibe/UNI-90/SPECS.md; docs/database/07-afc-events-rides.md §6.
         Integer closedMissedRouteId = null;
+        Optional<String> tripKey = vehicleReader != null ? Optional.of(vehicleReader.tripKey())
+                : route.getModeId() == 2 ? tripKeyResolver.metroTripKey(
+                        stopRepository.findById(request.getStopId()).orElseThrow(() -> new AppException(ErrorCode.STOP_NOT_FOUND)),
+                        variant, tappedAt) : Optional.empty();
         Optional<RideRecord> previousOpen = rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId());
         if (previousOpen.isPresent()) {
             RideRecord open = previousOpen.get();
-            if (open.modeId() == 2) {
-                throw new AppException(ErrorCode.TAP_ALREADY_IN);
+            String openTripKey = rideJdbcRepository.findTripKey(open.rideId(), open.businessDate()).orElse(null);
+            TapSessionResolver.Decision decision = TapSessionResolver.decideTapIn(open.routeId(), open.originStopId(), openTripKey,
+                    open.boardedAt(), route.getRouteId(), request.getStopId(), vehicleReader != null, tripKey, tappedAt,
+                    tapProperties.sameTripMinutes());
+            // The open ride runs on the wallet but the rider now holds a usable pass (bought after boarding): this is not the same
+            // ride. The old one closes like a forgotten one and a new ride opens on the pass. Source: UNI-90, answer of 16/11/2026 (rule A).
+            if (decision == TapSessionResolver.Decision.REPLAY && open.coverageType() == CoverageType.STORED_VALUE
+                    && ticketLifecycle.isUsable(medium.transitAccountId(), tappedAt)) {
+                log.info("[TapService.tapIn] Ride {} runs on the wallet and a pass is usable now: closing it, opening a ride on the pass",
+                        open.rideId());
+                decision = TapSessionResolver.Decision.CLOSE_AND_OPEN;
             }
-            closeMissedAlight(open, tappedAt);
+            if (decision == TapSessionResolver.Decision.REPLAY) {
+                return replayTapIn(request, businessDate, tappedAt, receivedAt, route, variant, medium, open, tripKey, vehicleReader);
+            }
+            closeForgottenRide(open, tappedAt);
             closedMissedRouteId = open.routeId();
         }
         int seqNo = stop.getSeqNo();
         TransportMode mode = route.getModeId() == 2 ? TransportMode.METRO : TransportMode.BUS;
         int organizationId = networkQuery.operatorOrganizationId(route.getRouteId(), businessDate);
-        String zone = networkQuery.zoneCode(request.getStopId());
         UUID passengerId = passengerIdOf(medium.transitAccountId());
 
-        CoverageDecision decision = decideCoverage(route, zone, businessDate, passengerId, medium, tappedAt, mode, variant, seqNo);
+        CoverageDecision decision = decideCoverage(route, businessDate, passengerId, medium, tappedAt, mode, variant, seqNo);
 
         long tapId = writeTap(request, TapType.IN, businessDate, tappedAt, receivedAt, medium, decision.ticketId(),
-                TapResultCode.ALLOW, null, variant.getRouteVariantId());
+                TapResultCode.ALLOW, null, variant.getRouteVariantId(), vehicleReader, tripKey.orElse(null), false);
 
         RideRecord draft = new RideRecord(
                 0L,
@@ -279,6 +394,7 @@ public class TapServiceImpl implements TapService {
             // Concurrent BOARD after another thread re-opened; surface the same business error.
             throw new AppException(ErrorCode.TAP_ALREADY_IN);
         }
+        tripKey.ifPresent(key -> rideJdbcRepository.updateTripKey(rideId, businessDate, key));
         Long fareAmount = decision.fareAmountVnd();
         Long balance = null;
 
@@ -318,11 +434,46 @@ public class TapServiceImpl implements TapService {
                 .ticketProductCode(ticketProductCodeOf(decision.ticketId()))
                 .originStopName(stopNameOrNull(stop.getStopId()))
                 .routeVariantName(variant.getVariantName())
+                .routeName(route.getRouteName())
+                .tripKey(tripKey.orElse(null))
+                .tripDepartTime(departTimeOf(tripKey.orElse(null), vehicleReader))
+                .vehiclePlate(vehicleReader == null ? null : vehicleReader.vehicle().getPlateNo())
                 .build();
     }
 
+    // The same trip tapped in again: answer with the open ride, hold and charge nothing, and keep the tap as a repeat. Source: UNI-90 Q3, Q4.
+    private TapResponse replayTapIn(TapRequest request, LocalDate businessDate, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
+            Route route, RouteVariant variant, FareMediumLookup medium, RideRecord open, Optional<String> tripKey,
+            VehicleReader vehicleReader) {
+        long tapId = writeTap(request, TapType.IN, businessDate, tappedAt, receivedAt, medium, open.passengerTicketId(),
+                TapResultCode.ALLOW, null, open.routeVariantId() != null ? open.routeVariantId() : variant.getRouteVariantId(),
+                vehicleReader, tripKey.orElse(null), true);
+        log.info("[TapService.replayTapIn] Repeated tap-in of ride {} inside the same trip, nothing held or charged", open.rideId());
+        systemLogService.log("TapService", "replayTapIn", "INFO", "ride=" + open.rideId() + " tripKey=" + tripKey.orElse("window"));
+        return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(open.rideId())
+                .rideStatus(RideStatus.OPEN).fareAmountVnd(open.heldAmountVnd()).balanceVnd(currentBalanceOrNull(medium.transitAccountId()))
+                .tappedAt(tappedAt).coverageType(open.coverageType().name())
+                .ticketProductCode(ticketProductCodeOf(open.passengerTicketId()))
+                .originStopName(stopNameOrNull(open.originStopId()))
+                .routeVariantName(variant.getVariantName())
+                .routeName(route.getRouteName())
+                .tripKey(tripKey.orElse(null))
+                .tripDepartTime(departTimeOf(tripKey.orElse(null), vehicleReader))
+                .vehiclePlate(vehicleReader == null ? null : vehicleReader.vehicle().getPlateNo())
+                .repeatTap(true)
+                .build();
+    }
+
+    // The scheduled departure shown on the AFC screen: the shift's for a bus, the trailing HH:mm of a metro key. Source: UNI-90 Q1.
+    private static String departTimeOf(String tripKey, VehicleReader vehicleReader) {
+        if (vehicleReader != null) {
+            return vehicleReader.shift().getDepartTime().toString().substring(0, 5);
+        }
+        return tripKey != null && tripKey.length() >= 5 ? tripKey.substring(tripKey.length() - 5) : null;
+    }
+
     private TapResponse tapOut(TapRequest request, LocalDate businessDate, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
-            Route route, List<RouteVariant> activeVariants, FareMediumLookup medium) {
+            Route route, List<RouteVariant> activeVariants, FareMediumLookup medium, VehicleReader vehicleReader) {
         Optional<RideRecord> openOpt = rideJdbcRepository.findOpenByFareMedium(medium.fareMediumId());
         if (openOpt.isEmpty()) {
             // Idempotent ALIGHT: same QR after a successful tap-out returns the closed ride, no second DB write.
@@ -334,7 +485,13 @@ public class TapServiceImpl implements TapService {
         if (Duration.between(open.boardedAt(), tappedAt).toHours() > rideProperties.maxOpenHours()) {
             throw new AppException(ErrorCode.TAP_OUT_WITHOUT_IN);
         }
-        if (open.routeId() != route.getRouteId()) {
+        if (vehicleReader != null) {
+            // A bus reader of another trip cannot close this ride: the old ride was closed by the new tap-in (UNI-90 Q24).
+            Optional<String> openTrip = rideJdbcRepository.findTripKey(open.rideId(), open.businessDate());
+            if (open.routeId() != route.getRouteId() || (openTrip.isPresent() && !openTrip.get().equals(vehicleReader.tripKey()))) {
+                throw new AppException(ErrorCode.INVALID_TAP_OUT_LOCATION);
+            }
+        } else if (open.routeId() != route.getRouteId()) {
             throw new AppException(ErrorCode.WRONG_EXIT_ROUTE);
         }
         if (request.getStopId().equals(open.originStopId())) {
@@ -352,12 +509,14 @@ public class TapServiceImpl implements TapService {
         long weightMilli = DtiAllocationCalculator.weightMilli(1, distance, rate.getBaseFareVnd(), rate.getPerKmVnd());
 
         long tapId = writeTap(request, TapType.OUT, businessDate, tappedAt, receivedAt, medium, open.passengerTicketId(),
-                TapResultCode.ALLOW, null, variant.getRouteVariantId());
+                TapResultCode.ALLOW, null, variant.getRouteVariantId(), vehicleReader,
+                rideJdbcRepository.findTripKey(open.rideId(), open.businessDate()).orElse(null), false);
 
         Long released = null;
         long fareAmount = 0L;
         Long balance = null;
         RideFareStatus fareStatus = open.fareStatus();
+        boolean ring1Waived = false;
 
         if (open.coverageType() == CoverageType.STORED_VALUE) {
             if (mode == TransportMode.METRO && open.heldAmountVnd() == null) {
@@ -369,12 +528,17 @@ public class TapServiceImpl implements TapService {
                 fareStatus = RideFareStatus.CHARGED;
             } else {
                 long heldVnd = open.heldAmountVnd() != null ? open.heldAmountVnd() : 0L;
+                // The whole trip inside Ring 1 on a subsidised bus: the hold is given back in full and the ride becomes a waived
+                // free ride (NQ 68/2026 Điều 8 khoản 1; UNI-90 R1 b, O1 a).
+                ring1Waived = Ring1WaiverCalculator.qualifiesForRing1Waiver(Boolean.TRUE.equals(route.getIsSubsidized()),
+                        networkQuery.zoneCode(open.originStopId()), networkQuery.zoneCode(alight.getStopId()),
+                        open.businessDate(), isTouristRoute(route));
                 FareReleaseResult release = releaseBusHoldAtExit(open, variant.getRouteVariantId(),
-                        origin.getSeqNo(), alight.getSeqNo());
+                        origin.getSeqNo(), alight.getSeqNo(), ring1Waived);
                 released = release.releasedAmountVnd();
                 fareAmount = heldVnd - released;
                 balance = release.balanceVnd();
-                fareStatus = RideFareStatus.CHARGED;
+                fareStatus = ring1Waived ? RideFareStatus.WAIVED : RideFareStatus.CHARGED;
             }
         } else if (open.coverageType() == CoverageType.TIME_PASS) {
             fareStatus = RideFareStatus.COVERED_BY_PASS;
@@ -387,6 +551,9 @@ public class TapServiceImpl implements TapService {
         rideJdbcRepository.completeRide(open.rideId(), open.businessDate(), variant.getRouteVariantId(), tapId, businessDate,
                 alight.getStopId(), tappedAt, distance, DistanceSource.TAP_PAIR.name(), released, fareAmount, weightMilli,
                 RideStatus.COMPLETED, fareStatus);
+        if (ring1Waived) {
+            rideJdbcRepository.markRing1Waived(open.rideId(), open.businessDate());
+        }
 
         if (open.coverageType() == CoverageType.STORED_VALUE) {
             notifyRideCharged(medium.transitAccountId(), fareAmount, released, balance, route, origin.getStopId(), alight.getStopId(),
@@ -396,12 +563,15 @@ public class TapServiceImpl implements TapService {
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(open.rideId())
                 .rideStatus(RideStatus.COMPLETED).fareAmountVnd(fareAmount).balanceVnd(balance)
                 .releasedAmountVnd(released).tappedAt(tappedAt)
-                .coverageType(open.coverageType().name())
+                .coverageType(ring1Waived ? CoverageType.FREE_ENTITLEMENT.name() : open.coverageType().name())
                 .ticketProductCode(ticketProductCodeOf(open.passengerTicketId()))
                 .originStopName(stopNameOrNull(origin.getStopId()))
                 .destinationStopName(stopNameOrNull(alight.getStopId()))
                 .distanceM(distance)
                 .routeVariantName(variant.getVariantName())
+                .routeName(route.getRouteName())
+                .tripKey(rideJdbcRepository.findTripKey(open.rideId(), open.businessDate()).orElse(null))
+                .vehiclePlate(vehicleReader == null ? null : vehicleReader.vehicle().getPlateNo())
                 .build();
     }
 
@@ -433,7 +603,7 @@ public class TapServiceImpl implements TapService {
      * Missed alight on a new BOARD: keep the full hold (release 0), destination = terminal of the open ride's variant.
      * Source: docs/database/07-afc-events-rides.md §6 point 5–8 (EXIT_INFERRED).
      */
-    private void closeMissedAlight(RideRecord open, OffsetDateTime closedAt) {
+    private void closeForgottenRide(RideRecord open, OffsetDateTime closedAt) {
         if (open.routeVariantId() == null || open.originStopId() == null) {
             throw new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND);
         }
@@ -450,9 +620,16 @@ public class TapServiceImpl implements TapService {
 
         long fareAmount = 0L;
         RideFareStatus fareStatus = open.fareStatus();
-        if (open.coverageType() == CoverageType.STORED_VALUE) {
+        if (open.coverageType() == CoverageType.STORED_VALUE && open.heldAmountVnd() == null) {
+            // Metro wallet ride: no hold exists, so one FARE_CHARGE for the station pair up to the end of the route, never rounded
+            // (UNI-90 Q6, Q7; QĐ 3316 Phụ lục III prices every pair of stations).
+            FareChargeResult charge = rideWalletService.chargeFare(new ChargeFareCommand(open.transitAccountId(), open.rideId(),
+                    open.businessDate(), open.routeVariantId(), origin.getSeqNo(), terminal.getSeqNo(), open.businessDate()));
+            fareAmount = charge.chargedAmountVnd();
+            fareStatus = RideFareStatus.CHARGED;
+        } else if (open.coverageType() == CoverageType.STORED_VALUE) {
             // No FARE_RELEASE — hold stands as the charged fare through end of route.
-            fareAmount = open.heldAmountVnd() != null ? open.heldAmountVnd() : 0L;
+            fareAmount = open.heldAmountVnd();
             fareStatus = RideFareStatus.CHARGED;
         } else if (open.coverageType() == CoverageType.TIME_PASS) {
             fareStatus = RideFareStatus.COVERED_BY_PASS;
@@ -465,9 +642,9 @@ public class TapServiceImpl implements TapService {
 
         rideJdbcRepository.closeAsExitInferred(
                 open.rideId(), open.businessDate(), terminal.getStopId(), closedAt, distance, fareAmount, weightMilli, fareStatus);
-        log.info("[TapService.closeMissedAlight] Closed ride {} as EXIT_INFERRED at terminal stop {}", open.rideId(),
+        log.info("[TapService.closeForgottenRide] Closed ride {} as EXIT_INFERRED at terminal stop {}", open.rideId(),
                 terminal.getStopId());
-        systemLogService.log("TapService", "closeMissedAlight", "INFO",
+        systemLogService.log("TapService", "closeForgottenRide", "INFO",
                 "ride=" + open.rideId() + " EXIT_INFERRED terminalStop=" + terminal.getStopId() + " fare=" + fareAmount);
     }
 
@@ -499,16 +676,9 @@ public class TapServiceImpl implements TapService {
         return balance.isPresent() ? balance.getAsLong() : null;
     }
 
-    private CoverageDecision decideCoverage(Route route, String zone, LocalDate businessDate, UUID passengerId,
+    // Coverage at boarding. The Ring 1 waiver is not decided here: it needs the alighting stop, so it is settled at tap-out (UNI-90 R1 b).
+    private CoverageDecision decideCoverage(Route route, LocalDate businessDate, UUID passengerId,
             FareMediumLookup medium, OffsetDateTime tappedAt, TransportMode mode, RouteVariant variant, int seqNo) {
-        if (Ring1WaiverCalculator.qualifiesForRing1Waiver(
-                Boolean.TRUE.equals(route.getIsSubsidized()),
-                zone,
-                businessDate,
-                isTouristRoute(route))) {
-            int distanceM = networkQuery.distanceToTerminalMetres(variant.getRouteVariantId(), seqNo);
-            return CoverageDecision.waived(distanceM, weightFor(mode, businessDate, distanceM));
-        }
         if (hasFreeEntitlement(passengerId, businessDate)) {
             int distanceM = networkQuery.distanceToTerminalMetres(variant.getRouteVariantId(), seqNo);
             return CoverageDecision.free(distanceM, weightFor(mode, businessDate, distanceM));
@@ -547,11 +717,6 @@ public class TapServiceImpl implements TapService {
             Long heldAmountVnd,
             Long fareAmountVnd,
             Long fareWeightMilli) {
-
-        static CoverageDecision waived(int distanceM, long weight) {
-            return new CoverageDecision(CoverageType.FREE_ENTITLEMENT, RideFareStatus.WAIVED, null, distanceM,
-                    DistanceSource.TERMINAL_DEFAULT.name(), null, null, null, null, null, 0L, weight);
-        }
 
         static CoverageDecision free(int distanceM, long weight) {
             return new CoverageDecision(CoverageType.FREE_ENTITLEMENT, RideFareStatus.COVERED_BY_FREE, null, distanceM,
@@ -616,10 +781,10 @@ public class TapServiceImpl implements TapService {
 
     private long writeTap(TapRequest request, TapType tapType, LocalDate businessDate, OffsetDateTime tappedAt,
             OffsetDateTime receivedAt, FareMediumLookup medium, UUID ticketId, TapResultCode result, String denyReason,
-            Integer routeVariantId) {
+            Integer routeVariantId, VehicleReader vehicleReader, String tripKey, boolean repeat) {
         return tapEventJdbcRepository.insert(businessDate, request.getDeviceId(), request.getDeviceSeq(), tappedAt, receivedAt,
                 false, tapType, medium.fareMediumId(), medium.transitAccountId(), ticketId, request.getStopId(), routeVariantId,
-                result, denyReason);
+                result, denyReason, vehicleReader == null ? null : vehicleReader.device().getVehicleId(), tripKey, repeat);
     }
 
     // After the tap commits, tells the passenger's open QR screen to reload its ride (display signal only, never fails the tap).
@@ -814,10 +979,11 @@ public class TapServiceImpl implements TapService {
         throw new AppException(ErrorCode.NO_VALID_DESTINATION);
     }
 
-    private FareReleaseResult releaseBusHoldAtExit(RideRecord open, int routeVariantId, int originSeqNo, int alightSeqNo) {
+    private FareReleaseResult releaseBusHoldAtExit(RideRecord open, int routeVariantId, int originSeqNo, int alightSeqNo,
+            boolean waiveWhole) {
         try {
             return rideWalletService.releaseFare(new ReleaseFareCommand(
-                    open.rideId(), open.businessDate(), routeVariantId, originSeqNo, alightSeqNo, open.fareRuleId()));
+                    open.rideId(), open.businessDate(), routeVariantId, originSeqNo, alightSeqNo, open.fareRuleId(), waiveWhole));
         } catch (AppException ex) {
             if (ex.getErrorCode() == ErrorCode.FARE_EXCEEDS_HOLD) {
                 throw new AppException(

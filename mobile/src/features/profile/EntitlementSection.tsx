@@ -14,7 +14,7 @@ function toneOf(status: string): Tone {
 }
 
 /** Concession application: pick the type, fill the person's data, attach the proof photo; staff review it (UNI-83 Q14, web EntitlementApplyForm). */
-export function EntitlementSection({ identityApproved }: { identityApproved: boolean }) {
+export function EntitlementSection({ identityApproved, onPendingChange }: { identityApproved: boolean; onPendingChange?: (pendingApplicationId: string | null) => void }) {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const [types, setTypes] = useState<EntitlementTypeDto[]>([])
@@ -44,6 +44,10 @@ export function EntitlementSection({ identityApproved }: { identityApproved: boo
   }, [load])
 
   const pending = mine.find((row) => row.approvalStatus === "PENDING")
+  const pendingId = pending?.passengerEntitlementId ?? null
+  useEffect(() => {
+    onPendingChange?.(pendingId)
+  }, [pendingId, onPendingChange])
   const valid = code !== "" && fullName.trim() !== "" && /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) && /^\d{9,11}$/.test(phone.trim()) && evidence != null
 
   const submit = async () => {

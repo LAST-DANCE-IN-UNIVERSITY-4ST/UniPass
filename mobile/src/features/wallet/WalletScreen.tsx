@@ -5,6 +5,7 @@ import { AlertBox, Button, Card, Screen, Segmented, Skeleton, Text } from "../..
 import { ApiError } from "../../lib/api/apiClient"
 import { useTranslation } from "../../lib/i18n/i18nContext"
 import { fetchMyTransitAccount } from "../../services/transitAccountService"
+import { getMyIdentityStatus } from "../../services/identityService"
 import { getWalletBalance } from "../../services/walletService"
 import { colors } from "../../theme/tokens"
 import type { TopUpChannel, WalletBalanceDto } from "../../types/wallet"
@@ -18,6 +19,13 @@ type Tab = "ledger" | "topup"
 export function WalletScreen() {
   const { t } = useTranslation()
   const router = useRouter()
+  const [identityVerified, setIdentityVerified] = useState<boolean | null>(null)
+  // The QR code for riding with the wallet comes after the citizen ID check (UNI-90, answer of 16/11/2026).
+  useEffect(() => {
+    void getMyIdentityStatus()
+      .then((status) => setIdentityVerified(status.reviewStatus === "APPROVED" || status.verifiedEnoughForEntitlement))
+      .catch(() => setIdentityVerified(false))
+  }, [])
   const params = useLocalSearchParams<{ tab?: string; restartAmount?: string }>()
   const [tab, setTab] = useState<Tab>(params.tab === "topup" || params.restartAmount ? "topup" : "ledger")
   const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
@@ -70,6 +78,17 @@ export function WalletScreen() {
 
   return (
     <Screen title={t("wallet.title", { fallback: "Ví" })} subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })} icon="wallet" onRefresh={refresh} refreshing={refreshing}>
+      {identityVerified === false ? (
+        <Card>
+          <AlertBox
+            kind="warning"
+            message={t("identity.requiredForQrBody", {
+              fallback: "Số dư trong ví chỉ dùng để đi xe khi tài khoản đã có mã QR. Chọn một loại vé ở trang chủ, hệ thống sẽ hướng dẫn xác thực căn cước ở bước 2; xong là có mã QR ngay.",
+            })}
+          />
+          <Button kind="primary" title={t("identity.requiredForQrAction", { fallback: "Xác thực ngay" })} onPress={() => router.push("/verify-identity")} />
+        </Card>
+      ) : null}
       {error ? <AlertBox kind="error" message={error} /> : null}
       {loading ? (
         <Card>

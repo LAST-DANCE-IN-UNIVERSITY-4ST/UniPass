@@ -63,7 +63,10 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
   const { t } = useTranslation()
   const holder = useRef<HTMLDivElement | null>(null)
   const labels = useRef(t)
-  labels.current = t
+  // The latest translator for the map effect below, kept in an effect so no ref is written while rendering.
+  useEffect(() => {
+    labels.current = t
+  })
   const geometry = stopsKey(stops)
   const vehicleMarker = useRef<VehicleMarker | null>(null)
   const vehicleNow = useRef(vehicle)

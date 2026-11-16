@@ -37,8 +37,10 @@ class TicketPriceScenarioTest extends FareScenarioSupport {
     @TestConfiguration
     static class FakeEntitlementConfig {
 
-        // The stand-in for module Đo (03-giao-dien-module.md §3): confirms P1 on D0 only.
+        // The stand-in for module Đo (03-giao-dien-module.md §3): confirms P1 on D0 only. @Primary because the real
+        // EntitlementServiceImpl is a bean now, and the scenario needs a rider that is confirmed on D0 only.
         @Bean
+        @org.springframework.context.annotation.Primary
         EntitlementService fakeEntitlementService() {
             return (passengerId, onDate) -> P1.equals(passengerId) && D0.equals(onDate);
         }

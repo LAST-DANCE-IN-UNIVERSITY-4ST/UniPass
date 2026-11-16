@@ -15,6 +15,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -32,6 +33,13 @@ import vn.unipass.service.SystemLogService;
 public class GlobalExceptionHandler {
 
     private final SystemLogService systemLogService;
+
+    // A browser closed the notification stream (tab closed, page reloaded): nothing failed, and no response can be written any more,
+    // so it is neither an error row in tblSystemLog nor an ERROR line in the console (UNI-90).
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientGone(AsyncRequestNotUsableException exception) {
+        log.debug("Client closed the connection: {}", exception.getMessage());
+    }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleUncategorizedException(Exception exception) {

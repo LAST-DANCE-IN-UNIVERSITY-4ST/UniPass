@@ -128,7 +128,7 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
     }
 
     protected ResultActions payOrderOverHttp(Cookie session, String idempotencyKey, UUID ticketOrderId) throws Exception {
-        return post(session, "/api/v1/ticket-orders/" + ticketOrderId + "/payments", idempotencyKey, "{\"method\":\"WALLET\"}");
+        return post(session, "/api/v1/ticket-orders/" + ticketOrderId + "/payments", idempotencyKey, "{\"method\":\"WALLET\",\"pin\":\"" + PIN + "\"}");
     }
 
     // Places an order over HTTP and returns its id.

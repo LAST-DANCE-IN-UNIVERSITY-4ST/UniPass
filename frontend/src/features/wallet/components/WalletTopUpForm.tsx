@@ -242,26 +242,6 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
     <FormPanel>
       <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
-        {channel === "GATEWAY_SANDBOX" ? (
-          <Alert
-            type="info"
-            showIcon
-            title={t("wallet.sandboxNotice", {
-              fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật.",
-            })}
-            className="mb-3"
-          />
-        ) : null}
-        {channel === "DIRECT_DEMO" ? (
-          <Alert
-            type="warning"
-            showIcon
-            title={t("wallet.directDemoNotice", {
-              fallback: "Chế độ demo: tiền được cộng ngay, không qua cổng thanh toán.",
-            })}
-            className="mb-3"
-          />
-        ) : null}
         {redirecting ? (
           <Alert
             type="success"

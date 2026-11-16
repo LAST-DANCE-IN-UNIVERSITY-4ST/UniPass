@@ -41,8 +41,8 @@ public class ClearingDemoSeeder implements CommandLineRunner {
     private static final String TRANSIT_ACCOUNT = "8103";
     private static final String PASSENGER = "8104";
 
-    public static final String BUS_ROUTE_CODE = "DEMO-BUS-01";
-    public static final String METRO_ROUTE_CODE = "DEMO-METRO-01";
+    public static final String BUS_ROUTE_CODE = "01";
+    public static final String METRO_ROUTE_CODE = "METRO_2A";
 
     // Transport modes of V18 and the flag fall / price per km of the electronic fare rules (V18; 08 §7).
     private static final short BUS = 1;
@@ -115,8 +115,8 @@ public class ClearingDemoSeeder implements CommandLineRunner {
             return;
         }
         Map<String, Integer> routeIds = Map.of(
-                BUS_ROUTE_CODE, ensureRoute(BUS_ROUTE_CODE, "Tuyến buýt đối soát", BUS, "BUS_CITY"),
-                METRO_ROUTE_CODE, ensureRoute(METRO_ROUTE_CODE, "Tuyến metro đối soát", METRO, "METRO_LINE"));
+                BUS_ROUTE_CODE, realRouteId(BUS_ROUTE_CODE),
+                METRO_ROUTE_CODE, realRouteId(METRO_ROUTE_CODE));
         createHolder();
         int productId = jdbcTemplate.queryForObject("select TicketProductId from tblTicketProduct where ProductCode = 'MULTI_MONTH'",
                 Integer.class);
@@ -125,13 +125,13 @@ public class ClearingDemoSeeder implements CommandLineRunner {
         systemLogService.log("ClearingDemoSeeder", "run", "INFO", "Clearing demo data created: " + CASES.size() + " tickets");
     }
 
-    // A temporary route found by its fixed code; RouteId is an identity column, so it is never forced (Q12 (b)).
-    private int ensureRoute(String routeCode, String routeName, short modeId, String routeKind) {
-        UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
-        jdbcTemplate.update("insert into tblRoute (RouteCode, RouteName, ModeId, RouteKind, IsSubsidized, OpenedDate, Status, "
-                + "CreatedBy, UpdatedBy) values (?, ?, ?, ?, false, ?, 'ACTIVE', ?, ?) on conflict (RouteCode) do nothing",
-                routeCode, routeName, modeId, routeKind, WINDOW_START, system, system);
-        return jdbcTemplate.queryForObject("select RouteId from tblRoute where RouteCode = ?", Integer.class, routeCode);
+    // A real route of the seeded network (Transerco 01, Metro 2A) found by its code; RealNetworkSeeder runs first (UNI-90 S2).
+    private int realRouteId(String routeCode) {
+        List<Integer> ids = jdbcTemplate.queryForList("select RouteId from tblRoute where RouteCode = ?", Integer.class, routeCode);
+        if (ids.isEmpty()) {
+            throw new IllegalStateException("Route " + routeCode + " is not seeded; RealNetworkSeeder must run before ClearingDemoSeeder");
+        }
+        return ids.get(0);
     }
 
     // The holder the month pass requires: a passenger without a login and a stored-value wallet (V08 trigger; Q15).

@@ -1,5 +1,15 @@
 package vn.unipass.service.impl;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import vn.unipass.service.CccdOcrService;
+import vn.unipass.service.calculator.IdentityMatchCalculator;
+import vn.unipass.enums.IdentityVerifiedMethod;
+import vn.unipass.dto.response.identity.CccdOcrResponse;
+import java.time.format.DateTimeParseException;
+import java.time.format.DateTimeFormatter;
+import java.time.OffsetDateTime;
+import java.time.LocalDate;
+import java.time.Clock;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -60,6 +70,8 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     PassengerIdentityMapper passengerIdentityMapper;
     SystemLogService systemLogService;
     NotificationPublisher notificationPublisher;
+    CccdOcrService cccdOcrService;
+    Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -144,6 +156,10 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             }
         }
 
+        // The server reads both photos before anything is stored. The number must equal the one typed and the card must be in date;
+        // otherwise nothing is kept and the rider is asked to take the photos again. No staff step (UNI-90, Q27).
+        CccdOcrResponse card = readCard(photoFront, photoBack, normalizedId);
+
         // Both sides go to the store at the same time, not one after the other (UNI-86 Q5).
         List<String> photoKeys = photoStorageService.storeAll(List.of(photoFront, photoBack));
         String frontKey = photoKeys.get(0);
@@ -166,6 +182,7 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             identity.setVerifiedMethod(null);
             identity.setVerifiedBy(null);
             identity.setUpdatedBy(userAccountId);
+            keepCardFacts(identity, card);
         } else {
             identity = PassengerIdentity.builder()
                     .passengerId(passenger.getPassengerId())
@@ -182,28 +199,76 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
                     .createdBy(userAccountId)
                     .updatedBy(userAccountId)
                     .build();
+            keepCardFacts(identity, card);
         }
-        identity = passengerIdentityRepository.saveAndFlush(identity);
+        try {
+            identity = passengerIdentityRepository.saveAndFlush(identity);
+        } catch (DataIntegrityViolationException ex) {
+            // Two accounts sent the same ID number at the same moment: the unique key (IdentityType, IdNumberHash) let one through.
+            log.warn("[PassengerIdentityApplicationService.submit] ID number already bound to another account (unique key)");
+            throw new AppException(ErrorCode.IDENTITY_ID_NUMBER_TAKEN);
+        }
 
-        // Tells the staff who review identities that a new application waits (UNI-81 B15, Q7; permission IDENTITY:REVIEW).
-        notificationPublisher.publishToPermissionHolders("IDENTITY:REVIEW", NotificationTemplateCode.IDENTITY_SUBMITTED,
-                Map.of("passengerName", displayName(passenger.getFullName()), "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
-                        "submittedAt", NotificationFormats.dateTime(identity.getUpdatedAt())),
-                Map.of("passengerIdentityId", identity.getPassengerIdentityId()));
-        // Confirms to the passenger that the application was received (UNI-81 B15; in the app only, like the top-up).
-        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_RECEIVED, passenger.getPassengerId(),
-                Map.of("idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
-                        "submittedAt", NotificationFormats.dateTime(identity.getUpdatedAt())),
-                Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
-        systemLogService.log("PassengerIdentityApplicationService", "submit", "INFO",
-                "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
-        log.info("[PassengerIdentityApplicationService.submit] created {}", identity.getPassengerIdentityId());
-        return toStatus(passenger, identity);
+        return approveByEkyc(passenger, identity, userAccountId, card);
     }
 
-    // The passenger name for a staff notification; "một hành khách" when the profile has no name yet.
-    private static String displayName(String fullName) {
-        return fullName == null || fullName.isBlank() ? "một hành khách" : fullName.strip();
+    // Reads both photos on the server (the browser's values are not trusted): the number must equal the one typed and the card must
+    // not be expired. A failed read keeps its own error (unreadable photo, wrong side, service down). Source: UNI-90 Q27.
+    private CccdOcrResponse readCard(MultipartFile photoFront, MultipartFile photoBack, String normalizedId) {
+        CccdOcrResponse ocr = cccdOcrService.extract(photoFront, photoBack);
+        String read = ocr.getIdNumber() == null ? "" : ocr.getIdNumber().replaceAll("\\D", "");
+        if (!read.equals(normalizedId)) {
+            log.info("[PassengerIdentityApplicationService.readCard] the number read from the photo differs from the one typed");
+            throw new AppException(ErrorCode.IDENTITY_NOT_MATCHED);
+        }
+        boolean expired = IdentityMatchCalculator.parseDate(ocr.getExpiryDate())
+                .map(date -> date.isBefore(LocalDate.now(clock))).orElse(false);
+        if (expired) {
+            throw new AppException(ErrorCode.IDENTITY_CARD_EXPIRED);
+        }
+        return ocr;
+    }
+
+    // Keeps what was read from the card: a proof of a fare concession is later compared with these. Source: UNI-90 Q27.
+    private static void keepCardFacts(PassengerIdentity identity, CccdOcrResponse card) {
+        identity.setIdFullName(card.getFullName() == null || card.getFullName().isBlank() ? null : card.getFullName().strip());
+        identity.setIdDateOfBirth(IdentityMatchCalculator.parseDate(card.getDateOfBirth()).orElse(null));
+        identity.setIdPlaceOfOrigin(card.getPlaceOfOrigin() == null || card.getPlaceOfOrigin().isBlank() ? null : card.getPlaceOfOrigin().strip());
+        identity.setIssuedDate(IdentityMatchCalculator.parseDate(card.getIssueDate()).orElse(null));
+        identity.setExpiryDate(IdentityMatchCalculator.parseDate(card.getExpiryDate()).orElse(null));
+    }
+
+    // Approves the identity as eKYC and lifts the passenger to EKYC_ID; tells the passenger, not the staff. Source: UNI-90.
+    private PassengerIdentityStatusResponse approveByEkyc(Passenger passenger, PassengerIdentity identity, UUID userAccountId,
+            CccdOcrResponse card) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        identity.setReviewStatus(IdentityReviewStatus.APPROVED);
+        identity.setRejectReason(null);
+        identity.setVerifiedAt(now);
+        identity.setVerifiedMethod(IdentityVerifiedMethod.EKYC_OCR);
+        identity.setVerifiedBy(null);
+        identity.setUpdatedBy(userAccountId);
+        passengerIdentityRepository.clearPrimaryForPassenger(passenger.getPassengerId());
+        identity.setPrimary(true);
+        passengerIdentityRepository.saveAndFlush(identity);
+        passenger.setVerificationLevel(PassengerVerificationLevel.EKYC_ID);
+        // The name and the date of birth come from the card, not from what was typed; the date of birth locks once set.
+        if (identity.getIdFullName() != null) {
+            passenger.setFullName(identity.getIdFullName());
+        }
+        if (passenger.getDateOfBirth() == null && identity.getIdDateOfBirth() != null) {
+            passenger.setDateOfBirth(identity.getIdDateOfBirth());
+        }
+        passenger.setUpdatedBy(userAccountId);
+        passengerRepository.saveAndFlush(passenger);
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
+                Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
+                        "nextStep", "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm."),
+                Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
+        systemLogService.log("PassengerIdentityApplicationService", "approveByEkyc", "INFO",
+                "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
+        return toStatus(passenger, identity);
     }
 
     private PassengerIdentityStatusResponse toStatus(Passenger passenger, PassengerIdentity identity) {

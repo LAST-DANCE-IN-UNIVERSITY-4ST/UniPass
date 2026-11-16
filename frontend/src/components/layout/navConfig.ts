@@ -13,7 +13,6 @@ import {
   WalletOutlined,
   UserOutlined,
   SafetyCertificateOutlined,
-  IdcardOutlined,
 } from "@ant-design/icons"
 import type { CurrentUser, UserType } from "../../types/auth"
 
@@ -111,15 +110,6 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     permission: "ENTITLEMENT:REVIEW",
     roles: ["SUPPORT_AGENT"],
   },
-  {
-    key: "identity-review",
-    href: "/identity/review",
-    labelKey: "nav.identityReview",
-    fallbackLabel: "Duyệt danh tính",
-    icon: IdcardOutlined,
-    permission: "IDENTITY:REVIEW",
-    roles: ["SUPPORT_AGENT"],
-  },
 ]
 
 /** Passenger menu (UNI-80 Q2): home, tickets, wallet, trips, profile. One icon per feature (Q14). */
@@ -135,7 +125,7 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     key: "tickets",
     href: "/tickets",
     labelKey: "nav.tickets",
-    fallbackLabel: "Vé",
+    fallbackLabel: "Vé của tôi",
     icon: ScheduleOutlined,
   },
   {
@@ -158,6 +148,14 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.profile",
     fallbackLabel: "Hồ sơ cá nhân",
     icon: UserOutlined,
+  },
+  {
+    key: "verify-identity",
+    href: "/verify-identity",
+    labelKey: "nav.verifyIdentity",
+    fallbackLabel: "Xác thực căn cước",
+    icon: SafetyCertificateOutlined,
+    hidden: true,
   },
 ]
 

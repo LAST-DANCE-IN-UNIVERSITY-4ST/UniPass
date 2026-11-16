@@ -39,6 +39,8 @@ import vn.unipass.service.SystemLogService;
  */
 @Import(SettlementApprovalScenarioTest.ClearingTestBeans.class)
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.wallet-demo.enabled=false",
         "spring.data.redis.port=1",
         "spring.data.redis.connect-timeout=300ms",

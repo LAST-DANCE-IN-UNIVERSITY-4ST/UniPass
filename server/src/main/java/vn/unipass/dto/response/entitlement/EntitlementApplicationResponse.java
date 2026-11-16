@@ -56,5 +56,8 @@ public class EntitlementApplicationResponse {
 
     String rejectReason;
 
+    @Schema(description = "Result of comparing the proof with the citizen ID, one line per check; null when it was not compared")
+    String matchNote;
+
     List<EntitlementEvidenceResponse> evidenceFiles;
 }

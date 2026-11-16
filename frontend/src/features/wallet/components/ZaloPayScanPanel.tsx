@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { QRCodeSVG } from "@rc-component/qrcode"
 import { CopyOutlined } from "@ant-design/icons"
-import { Alert, Button, Collapse } from "antd"
+import { Button } from "antd"
 import { FormPanel } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
@@ -196,14 +196,6 @@ export function ZaloPayScanPanel({
   return (
     <FormPanel>
       <div className="p-4 sm:p-5">
-        {sandbox ? (
-          <Alert
-            type="info"
-            showIcon
-            title={t("wallet.sandboxNotice", { fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật." })}
-            className="mb-4"
-          />
-        ) : null}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:items-start">
           <div className="flex flex-col items-center text-center">
             <div className="w-full max-w-72 bg-surface">
@@ -245,7 +237,7 @@ export function ZaloPayScanPanel({
               {t("wallet.zalopayScanGuide", { fallback: "Hướng dẫn thanh toán:" })}
             </p>
             <ol className="m-0 list-decimal space-y-2 pl-5 text-sm text-text-muted">
-              <li>{t("wallet.zalopayScanStep1", { fallback: "Bước 1: Mở ứng dụng ZaloPay Sandbox" })}</li>
+              <li>{t("wallet.zalopayScanStep1", { fallback: "Bước 1: Mở ứng dụng ZaloPay" })}</li>
               <li>
                 {t("wallet.zalopayScanStep2", { fallback: "Bước 2: Trong app, chọn “Thanh Toán” và quét mã này" })} <ScanMark />
               </li>
@@ -257,25 +249,6 @@ export function ZaloPayScanPanel({
                   "Đang cầm điện thoại này? Chụp màn hình mã QR rồi quét ảnh trong app. Đừng dùng camera sẵn của điện thoại: camera đó mở trang cổng và hiện mã ngân hàng.",
               })}
             </p>
-            {sandbox ? (
-              <Collapse
-                className="mt-4"
-                size="small"
-                items={[
-                  {
-                    key: "sandbox",
-                    label: t("wallet.scan.sandboxHelpTitle", { fallback: "Lần đầu dùng ZaloPay Sandbox?" }),
-                    children: (
-                      <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-text-muted">
-                        <li>{t("wallet.scan.sandboxHelp1", { fallback: "Cài app ZaloPay Sandbox từ trang developers.zalopay.vn, không dùng app ZaloPay thật." })}</li>
-                        <li>{t("wallet.scan.sandboxHelp2", { fallback: "Đăng nhập bằng số điện thoại; mã OTP mặc định theo trang ví thử của ZaloPay là 111111." })}</li>
-                        <li>{t("wallet.scan.sandboxHelp3", { fallback: "Định danh trong app, rồi nạp tiền thử ở mục Deposit trước khi quét, vì ví mới chưa có số dư." })}</li>
-                      </ul>
-                    ),
-                  },
-                ]}
-              />
-            ) : null}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button type="primary" loading={checking} onClick={() => void payNow()}>
                 {t("wallet.zalopayScanDone", { fallback: "Tôi đã thanh toán" })}

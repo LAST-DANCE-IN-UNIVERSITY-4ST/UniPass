@@ -88,6 +88,8 @@ class EntitlementApplicationUnitTest {
                 evidenceStorage,
                 passengerEntitlementMapper,
                 phoneHasher,
+                org.mockito.Mockito.mock(vn.unipass.service.EntitlementOcrService.class),
+                org.mockito.Mockito.mock(vn.unipass.repository.PassengerIdentityRepository.class),
                 phoneEncryptor,
                 systemLogService,
                 CLOCK,

@@ -1,22 +1,20 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
-import { AlertBox, Button, Card, Field, FieldList, Screen, Segmented, Tag, Text } from "../../components/ui"
+import { AlertBox, Button, Card, Field, FieldList, Screen, Tag } from "../../components/ui"
 import { useTranslation } from "../../lib/i18n/i18nContext"
-import { useLocaleSwitch } from "../../lib/i18n/PersistentI18n"
 import { logout } from "../../services/authService"
 import { useAuthStore } from "../../stores/authStore"
 import { resetCsrfToken } from "../../lib/api/apiClient"
-import { EntitlementSection } from "./EntitlementSection"
-import { IdentitySection } from "./IdentitySection"
+import { ProfileBenefits } from "./ProfileBenefits"
+import { ProfileEditor } from "./ProfileEditor"
+import { ProfilePin } from "./ProfilePin"
 
 /** The rider's profile: account data, language, identity and concession applications, change password and logout (UNI-83 Q14). */
 export function ProfileScreen() {
   const { t } = useTranslation()
-  const { locale, change: setLocale } = useLocaleSwitch()
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
-  const [identityApproved, setIdentityApproved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   if (!user) return null
@@ -50,12 +48,9 @@ export function ProfileScreen() {
           <Field label={t("profile.email", { fallback: "Email đăng ký" })}>{user.email}</Field>
         </FieldList>
       </Card>
-      <Card style={{ gap: 8 }}>
-        <Text variant="label">{t("common.chooseLanguage", { fallback: "Chọn ngôn ngữ" })}</Text>
-        <Segmented<"vi" | "en"> value={locale === "en" ? "en" : "vi"} onChange={setLocale} options={[{ value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }]} />
-      </Card>
-      <IdentitySection onChanged={(status) => setIdentityApproved(status.reviewStatus === "APPROVED")} />
-      <EntitlementSection identityApproved={identityApproved} />
+      <ProfileEditor />
+      <ProfileBenefits />
+      <ProfilePin />
       <Button icon="lock" title={t("auth.changePassword.title", { fallback: "Đổi mật khẩu" })} onPress={() => router.push("/change-password")} />
       <Button kind="danger" icon="logout" title={t("auth.logout", { fallback: "Đăng xuất" })} onPress={() => void signOut()} loading={busy} />
     </Screen>

@@ -116,7 +116,7 @@ public class TicketLifecycleServiceImpl implements TicketLifecycle {
         // Tells the ticket holder the pass is active; an account with no passenger has no one to tell (UNI-81 Q20 A).
         transitAccountRepository.findById(transitAccountId).map(account -> account.getPassengerId()).ifPresent(passengerId ->
                 notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_ACTIVATED, passengerId,
-                        Map.of("productName", product.getProductCode(), "activatedAt", NotificationFormats.dateTime(at),
+                        Map.of("productName", NotificationFormats.passName(product.getProductCode()), "activatedAt", NotificationFormats.dateTime(at),
                                 "validTo", NotificationFormats.dateTime(validTo)),
                         Map.of(), Map.of("passengerTicketId", ticket.getPassengerTicketId().toString()))));
         systemLogService.log("TicketLifecycle", "activateOnFirstTap", "INFO",
