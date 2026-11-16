@@ -14,7 +14,7 @@ import { basename, dirname, join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import { buildClassDiagram } from "./lib/classes.mjs"
 import { buildErDiagram } from "./lib/erd.mjs"
-import { buildSequenceDiagram } from "./lib/sequence.mjs"
+import { SEQUENCE_STEREOTYPES, buildSequenceDiagram } from "./lib/sequence.mjs"
 import { USE_CASE_STEREOTYPES, buildUseCaseDiagram } from "./lib/usecase.mjs"
 import { findVpHome, runVpCommand } from "./lib/vp.mjs"
 import { SharedModels, SpecError, escapeXml, fail } from "./lib/xml.mjs"
@@ -84,7 +84,9 @@ function validateSpec(spec) {
 function buildProjectXml(spec) {
   const shared = new SharedModels()
   const parts = spec.diagrams.map((diagram, i) => BUILDERS[diagram.type ?? "usecase"](diagram, `d${i}_`, shared))
-  const stereotypes = spec.diagrams.some((d) => (d.type ?? "usecase") === "usecase") ? USE_CASE_STEREOTYPES : ""
+  const stereotypes =
+    (spec.diagrams.some((d) => (d.type ?? "usecase") === "usecase") ? USE_CASE_STEREOTYPES : "") +
+    (spec.diagrams.some((d) => d.type === "sequence") ? SEQUENCE_STEREOTYPES : "")
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Project name="${escapeXml(spec.project)}" umlVersion="2.x" xmlns="http://www.visual-paradigm.com/product/vpuml/modelexporter">
 \t<Models>

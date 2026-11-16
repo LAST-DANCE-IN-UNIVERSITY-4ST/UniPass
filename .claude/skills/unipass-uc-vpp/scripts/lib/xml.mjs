@@ -1,7 +1,13 @@
 export const CHAR_W = 6.6
 export const LABEL_H = 15
-export const COLOR_FILL = "Cr:255,255,204,255"
 export const COLOR_WHITE = "Cr:255,255,255,255"
+
+/**
+ * Straight connector that Visual Paradigm rebuilds on import. Without the rebuild the
+ * export draws composition / aggregation diamonds bent and drops generalization triangles.
+ */
+export const STRAIGHT_CONNECTOR =
+  '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="true"/></DiagramElementProperties>'
 
 /** Forces the diagram canvas (including actor margins) to opaque white in VP and in PNG export. */
 export const DIAGRAM_BACKGROUND_WHITE =
@@ -29,7 +35,11 @@ export function textWidth(text) {
   return String(text).length * CHAR_W
 }
 
-export function fillXml(color = COLOR_FILL) {
+/**
+ * Shapes keep Visual Paradigm's default fill (light blue UML shapes, orange ER tables), the
+ * look of the thesis template. Only the white canvas and spacer notes set a color.
+ */
+export function fillXml(color) {
   return `<FillColor color="${color}" style="1" transparency="0" type="1"/>`
 }
 
@@ -50,6 +60,29 @@ export function rectEdge(node, toward) {
   if (dx === 0 && dy === 0) return { x: round(c.x), y: round(c.y) }
   const scale = 1 / Math.max(Math.abs(dx) / (node.w / 2), Math.abs(dy) / (node.h / 2))
   return { x: round(c.x + dx * scale), y: round(c.y + dy * scale) }
+}
+
+/**
+ * Points for a line between two boxes of a grid layout. Boxes in the same row with another box
+ * between them get a detour under the row, so the line never runs through the box in the middle.
+ * `lanes` counts detours per row so that two detours under one row do not overlap.
+ */
+export function boxRoute(a, b, boxes, lanes) {
+  const between = a.y === b.y && boxes.some((o) => o !== a && o !== b && o.y === a.y && o.x > Math.min(a.x, b.x) && o.x < Math.max(a.x, b.x))
+  if (!between) return [rectEdge(a, center(b)), rectEdge(b, center(a))]
+  const lane = lanes.get(a.y) ?? 0
+  lanes.set(a.y, lane + 1)
+  const rowBottom = Math.max(...boxes.filter((o) => o.y === a.y).map((o) => o.y + o.h))
+  const laneY = round(rowBottom + 22 + lane * 14)
+  const offset = (lane % 3) * 14 - 14
+  const ax = round(center(a).x + offset)
+  const bx = round(center(b).x - offset)
+  return [
+    { x: ax, y: round(a.y + a.h) },
+    { x: ax, y: laneY },
+    { x: bx, y: laneY },
+    { x: bx, y: round(b.y + b.h) },
+  ]
 }
 
 export function connectorXml({ id, modelId, shapeType, from, to, points, caption = "", props = "" }) {

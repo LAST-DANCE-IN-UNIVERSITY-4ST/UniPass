@@ -3,7 +3,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fail } from "./xml.mjs"
 
-const DEFAULT_VP_HOMES = ["C:/Program Files/Visual Paradigm CE 17.2", "C:/Program Files/Visual Paradigm 18.0"]
+const DEFAULT_VP_HOMES = [
+  "C:/Program Files/Visual Paradigm CE 18.1",
+  "C:/Program Files/Visual Paradigm CE 17.2",
+  "C:/Program Files/Visual Paradigm 18.0",
+]
 
 export function findVpHome(explicit) {
   const candidates = explicit ? [explicit] : DEFAULT_VP_HOMES
@@ -24,6 +28,17 @@ export function runVpCommand(vpHome, command, args) {
     { cwd: join(vpHome, "bin"), encoding: "utf8" },
   )
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`
-  if (result.status !== 0 || /Exception|failed!/i.test(output)) fail(`${command} failed:\n${output}`)
+  if (result.status !== 0 || /Exception|failed!/i.test(withoutHostProbeNoise(output))) fail(`${command} failed:\n${output}`)
   return output
+}
+
+/**
+ * Visual Paradigm runs "wmic" to read the machine id. Windows 11 no longer ships it, so every
+ * command prints an IOException stack trace and still succeeds. Drop that trace before judging.
+ */
+function withoutHostProbeNoise(output) {
+  return output
+    .split(/\r?\n/)
+    .filter((line) => !/wmic|CreateProcess error=2|^\s+at |^\s+\.\.\. \d+ more/.test(line))
+    .join("\n")
 }
