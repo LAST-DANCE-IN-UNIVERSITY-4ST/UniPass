@@ -1,4 +1,4 @@
-import { COLOR_FILL, DIAGRAM_BACKGROUND_WHITE, captionXml, center, connectorXml, escapeXml, fail, fillXml, rectEdge, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+import { DIAGRAM_BACKGROUND_WHITE, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
 
 const HEADER_H = 26
 const ROW_H = 18
@@ -6,38 +6,44 @@ const H_GAP = 120
 const V_GAP = 80
 const MAX_PER_ROW = 4
 
-/** Type names Visual Paradigm CE renders as written; any other name is drawn as "integer". */
-const VP_TYPES = new Set(["integer", "bigint", "smallint", "varchar", "char", "numeric", "decimal", "date", "timestamp", "bit", "binary"])
+/**
+ * Type names Visual Paradigm renders as written (checked in the exported PNG on 15/11/2026).
+ * Any other name (text, boolean, datetime, uuid, ...) is drawn as "integer", so it is not native.
+ */
+const VP_TYPES = new Set([
+  "integer", "bigint", "smallint", "tinyint", "varchar", "char", "numeric", "decimal", "float", "double",
+  "date", "time", "timestamp", "bit", "binary",
+])
 const SAME_TYPE = { int: "integer", int4: "integer", int8: "bigint", int2: "smallint", nvarchar: "varchar", nchar: "char" }
-const FLAGS = new Set(["PK", "FK", "NULL"])
+const FLAGS = new Set(["PK", "FK", "NULL", "U"])
 
-/** "RideId bigint PK" or { name, type, pk, nullable } */
+/** "RideId bigint PK", "email varchar(50) U" or { name, type, pk, nullable, unique } */
 function parseColumn(column, where) {
   if (typeof column === "object") {
     if (!column.name || !column.type) fail(`${where}: column needs a name and a type`)
-    return { name: column.name, type: column.type, pk: Boolean(column.pk), nullable: Boolean(column.nullable) }
+    return { name: column.name, type: column.type, pk: Boolean(column.pk), nullable: Boolean(column.nullable), unique: Boolean(column.unique) }
   }
   const [name, type, ...flags] = String(column).trim().split(/\s+/)
-  if (!name || !type) fail(`${where}: column "${column}" must be "Name type [PK] [FK] [NULL]"`)
+  if (!name || !type) fail(`${where}: column "${column}" must be "Name type [PK] [FK] [U] [NULL]"`)
   for (const flag of flags) if (!FLAGS.has(flag.toUpperCase())) fail(`${where}: column "${column}" has unknown flag "${flag}"`)
   const upper = flags.map((f) => f.toUpperCase())
-  return { name, type, pk: upper.includes("PK"), nullable: upper.includes("NULL") }
+  return { name, type, pk: upper.includes("PK"), nullable: upper.includes("NULL"), unique: upper.includes("U") }
 }
 
-/** Returns the Visual Paradigm type and length, or null when Visual Paradigm cannot draw this type. */
+/** Returns the Visual Paradigm type, length and scale, or null when Visual Paradigm cannot draw this type. */
 function nativeType(type) {
-  const match = type.toLowerCase().match(/^([a-z0-9]+)(?:\((\d+)\))?$/)
+  const match = type.toLowerCase().match(/^([a-z0-9]+)(?:\((\d+)(?:,(\d+))?\))?$/)
   if (!match) return null
   const base = SAME_TYPE[match[1]] ?? match[1]
   if (!VP_TYPES.has(base)) return null
-  return { type: base, length: match[2] ? Number(match[2]) : null }
+  return { type: base, length: match[2] ? Number(match[2]) : null, scale: match[3] ? Number(match[3]) : null }
 }
 
 function columnXml(id, column, native) {
   const typeXml = native
-    ? `<StringProperty name="type" value="${native.type}"/>${native.length ? `<IntegerProperty name="length" value="${native.length}"/>` : ""}`
+    ? `<StringProperty name="type" value="${native.type}"/>${native.length ? `<IntegerProperty name="length" value="${native.length}"/>` : ""}${native.scale !== null ? `<IntegerProperty name="scale" value="${native.scale}"/>` : ""}`
     : ""
-  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.label)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.label)}"/>${typeXml}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="nullable" value="${column.nullable}"/></ModelProperties></Model>\n`
+  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.label)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.label)}"/>${typeXml}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
 }
 
 function layout(tables) {
@@ -93,29 +99,33 @@ export function buildErDiagram(diagram, prefix, shared) {
   const byId = new Map(tables.map((t) => [t.id, t]))
   let models = ""
   let connectors = ""
+  let bottom = Math.max(...tables.map((t) => t.y + t.h))
+  const lanes = new Map()
   relations.forEach((r, i) => {
     const relId = `${prefix}fk${i}`
     // Visual Paradigm stores a foreign key from the referenced (parent) table to the referencing (child) table.
     const parent = byId.get(r.parent)
     const child = byId.get(r.child)
     models += `\t\t<Model id="m_${relId}" modelType="DBForeignKey"><ModelProperties><ModelRefProperty name="from"><ModelRef id="${modelId(parent.id)}"/></ModelRefProperty><ModelRefProperty name="to"><ModelRef id="${modelId(child.id)}"/></ModelRefProperty><StringProperty name="fromMultiplicity" value="${escapeXml(r.parentMult ?? "1")}"/><StringProperty name="toMultiplicity" value="${escapeXml(r.childMult ?? "0..*")}"/></ModelProperties></Model>\n`
+    const points = boxRoute(parent, child, tables, lanes)
+    bottom = Math.max(bottom, ...points.map((p) => p.y))
     connectors += connectorXml({
       id: `c_${relId}`,
       modelId: `m_${relId}`,
       shapeType: "DBForeignKey",
       from: shapeId(parent.id),
       to: shapeId(child.id),
-      points: [rectEdge(parent, center(child)), rectEdge(child, center(parent))],
+      points,
     })
   })
 
-  const spacer = watermarkSpacer(prefix, Math.max(...tables.map((t) => t.x + t.w)), Math.max(...tables.map((t) => t.y + t.h)))
+  const spacer = watermarkSpacer(prefix, Math.max(...tables.map((t) => t.x + t.w)), bottom)
   models += spacer.model
   const shapes =
     tables
       .map(
         (t) =>
-          `\t\t\t\t<Shape id="${shapeId(t.id)}" model="${modelId(t.id)}" shapeType="DBTable" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}">${captionXml(0, 0, t.w, 15, "FreeMove")}${fillXml(COLOR_FILL)}</Shape>\n`,
+          `\t\t\t\t<Shape id="${shapeId(t.id)}" model="${modelId(t.id)}" shapeType="DBTable" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}">${captionXml(0, 0, t.w, 15, "FreeMove")}</Shape>\n`,
       )
       .join("") + spacer.shape
   const diagramXml = `\t\t<Diagram diagramType="ERDiagram" id="${prefix}diagram" name="${escapeXml(diagram.name)}">

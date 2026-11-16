@@ -73,7 +73,7 @@ Money is an integer number of VND. Distance is metres. A float fare is a defect.
 - Bus fare is free when the boarding stop is inside Ring 1 (`tblStop.ZoneCode`), from 01/07/2026 through 30/06/2027. Tourist buses are excluded.
 - Concession `FREE_POOR` exists. Age 60 and above qualifies. The threshold is from 60, not above 60. National ID or a virtual card is enough.
 - The virtual-card QR changes every 30 seconds.
-- Clearing has two approvers: the operations center, then the department of construction. The maker cannot approve their own run.
+- Clearing has two approvers: the operations center, then the department of transport (Sở Giao thông Vận tải, renamed from Sở Xây dựng on 04/11/2026, UNI-73). The maker cannot approve their own run.
 - AI may suggest a ticket and raise a fraud alert. AI must not write an amount.
 
 Mandatory figures, do not recompute them into new "expected" values:

@@ -1,113 +1,144 @@
 ---
 name: unipass-uc-vpp
-description: Turn UniPass use-case, sequence, class, and ER diagrams into a Visual Paradigm project (.vpp) and Visual Paradigm-rendered PNG images, from one JSON source per module. Use when the user asks to draw, convert, export, or capture UC / sequence / class / ERD in Visual Paradigm, after generating overview docs that contain diagrams, or to put diagram images into docs or the thesis.
+description: Turn UniPass use-case, sequence, class, and ER diagrams into a Visual Paradigm project (.vpp) and Visual Paradigm-rendered PNG images, from one JSON source per module, drawn in the PTIT thesis template style (overview UC with system box and actor generalization, detail UC with extension points and a scenario table, boundary/control/entity sequence with returns and activations, entity class diagram with composition/aggregation, ERD with PK/FK/U/N). Use when the user asks to draw, convert, export, or capture UC / sequence / class / ERD in Visual Paradigm, after generating overview docs that contain diagrams, or to put diagram images into docs or the thesis.
 ---
 
 # Diagrams to Visual Paradigm
 
 One JSON file describes the diagrams of one module (use case, sequence, class, ERD). A script turns it into a `.vpp` project and one **white-background** PNG per diagram. Visual Paradigm itself draws the PNG.
 
-Approved tool: Visual Paradigm Community Edition 17.2 at `C:\Program Files\Visual Paradigm CE 17.2` (user decision 13/11/2026). Also finds `C:\Program Files\Visual Paradigm 18.0`, or `--vp-home` / `VP_HOME`.
+Approved tool: Visual Paradigm Community Edition 17.2 at `C:\Program Files\Visual Paradigm CE 17.2` (user decision 13/11/2026). The script also finds `C:\Program Files\Visual Paradigm 18.0`, or `--vp-home` / `VP_HOME`.
+
+## Thesis template
+
+The diagrams follow the PTIT report layout the team uses as its model. **Read [template.md](template.md) before writing a JSON**: which figure goes in which chapter, captions, colors, the scenario table after each detail use case, and the lifeline order of a sequence diagram. Short form:
+
+| Figure | JSON |
+|---|---|
+| Overview use case (chapter 3) | `usecase` **with** `system`, actor `generalization`, role use cases with `extensionPoints` |
+| Detail use case per function (chapter 3) + scenario table | `usecase` **without** `system`, function use case with `extensionPoints`, each one an `extend` with `point` |
+| Analysis entity classes (chapter 3) | `class`, attributes only, `composition` / `aggregation` / `association` with multiplicities |
+| Database design (chapter 4) | `erd`, `type(length)`, `PK` `FK` `U` `NULL` |
+| Sequence per main function (chapter 4) | `sequence`, `actor` → `boundary` → `control` → `entity`, a `return` for every call that returns data |
+
+Colors are Visual Paradigm defaults (light blue UML shapes, orange ER tables), as in the template. Do not set fills.
 
 ## When to run
 
 Run this skill **after** writing or updating function docs that include diagrams (`unipass-overview-docs`, module UC markdown, thesis figures):
 
-1. Update `docs/specs/<owner>/uc/<name>.uc.json` (or create it).
+1. Update `docs/specs/<owner>/uc/<name>.uc.json` (or create it). Only the owner of the module edits its JSON.
 2. Run the script below.
-3. Embed `img/<diagram-id>.png` in the markdown. Replace Mermaid UC / sequence / class / ER blocks with the VP images when the JSON has them.
+3. Embed `img/<diagram-id>.png` in the markdown with its `Hình` caption. Replace Mermaid UC / sequence / class / ER blocks with the VP images when the JSON has them.
 
-Do not invent a use case, class, table, or message that no SRS / database doc / Answer cell supports.
+Do not invent a use case, class, table, message, or extension point that no SRS / database doc / Answer cell supports.
 
 ## 1. JSON source
 
-Path: `docs/specs/<owner>/uc/<name>.uc.json`. One file per module. Put the overview use-case diagram first, then detail UC, then sequence / class / ERD for that module.
+Path: `docs/specs/<owner>/uc/<name>.uc.json`. One file per module: `{ "project": "<name>", "diagrams": [ ... ] }`. Put the overview use-case diagram first, then detail UC, then sequence / class / ERD for that module.
 
-Every diagram needs `id`, `name` (ascii file-safe), and `type`:
+Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-safe), and `type`:
 
-| `type` | Required fields |
-|---|---|
-| `usecase` (default) | `system`, `actors`, `useCases`, `links` |
-| `sequence` | `participants`, `steps` |
-| `class` | `classes`, optional `relations` |
-| `erd` | `tables`, optional `relations` |
+| `type` | Required fields | Optional |
+|---|---|---|
+| `usecase` (default) | `actors`, `useCases`, `links` | `system`, `notes` |
+| `sequence` | `participants`, `steps` | `activations` |
+| `class` | `classes` | `relations` |
+| `erd` | `tables` | `relations` |
 
 ### Use case
 
 ```json
 {
-  "id": "uc-01-mang-luoi",
-  "name": "UC F1 - Mang luoi",
+  "id": "uc-02-tao-cong-viec",
+  "name": "UC chi tiet tao cong viec",
   "type": "usecase",
-  "system": "F1. Mạng lưới",
-  "actors": [
-    { "id": "qtm", "name": "Quản trị mạng lưới" },
-    { "id": "thu", "name": "Module Thu", "side": "right" }
-  ],
+  "actors": [{ "id": "emp", "name": "Nhà tuyển dụng" }],
   "useCases": [
-    { "id": "net01", "name": "UC-NET-01 Quản lý tổ chức & tuyến" }
+    { "id": "login", "name": "Đăng nhập" },
+    { "id": "page", "name": "Trang đăng tin" },
+    { "id": "create", "name": "Tạo công việc", "extensionPoints": ["Thiếu thông tin", "Kiểm tra dữ liệu"] },
+    { "id": "missing", "name": "Thiếu thông tin" },
+    { "id": "check", "name": "Kiểm tra dữ liệu" }
   ],
+  "notes": [{ "id": "n1", "text": "Tin hợp lệ được lưu ở trạng thái ACTIVE" }],
   "links": [
-    { "type": "association", "from": "qtm", "to": "net01" },
-    { "type": "include", "from": "net01", "to": "operator" },
-    { "type": "extend", "from": "variant", "to": "net01" }
+    { "type": "association", "from": "emp", "to": "login" },
+    { "type": "include", "from": "page", "to": "login" },
+    { "type": "include", "from": "create", "to": "page" },
+    { "type": "extend", "from": "missing", "to": "create", "point": "Thiếu thông tin" },
+    { "type": "extend", "from": "check", "to": "create", "point": "Kiểm tra dữ liệu" }
   ]
 }
 ```
 
-`links[].type`: `association` (actor → UC), `include` (base → included), `extend` (extension → base). Same actor `id` across diagrams shares one model.
+- `system`: the boundary name. Give it on the **overview** diagram only. Without it no box is drawn (detail diagram).
+- `links[].type`: `association` (actor → UC), `generalization` (child actor → parent actor, triangle at the parent), `include` (base → included), `extend` (extension → base, optional `point`).
+- `extensionPoints`: shown in the ellipse under "extension points". Visual Paradigm lists only points that an `extend` names, so the script refuses an unused one.
+- `actors[].side`: `left` (default) or `right`. A parent actor of a generalization stands one column further out.
+- `useCases[].col`: `0` or `1` to force a column. By default, use cases of a left actor go in column 0, included / extending ones in column 1.
+- Same actor `id` across diagrams shares one model.
 
 ### Sequence
 
 ```json
 {
-  "id": "seq-01-quet-len-xuong",
-  "name": "Seq F3 - Quet len xuong",
+  "id": "seq-01-dang-nhap",
+  "name": "Seq dang nhap",
   "type": "sequence",
   "participants": [
-    { "id": "hk", "name": "Hành khách / Cổng", "kind": "actor" },
-    { "id": "do", "name": "Module Đo" },
-    { "id": "thu", "name": "Module Thu" }
+    { "id": "user", "name": "Người dùng", "kind": "actor" },
+    { "id": "ui", "name": "LoginPage", "kind": "boundary" },
+    { "id": "ctl", "name": "AuthController", "kind": "control" },
+    { "id": "svc", "name": "AuthService", "kind": "control" },
+    { "id": "acc", "name": "Account", "kind": "entity" }
   ],
   "steps": [
-    { "from": "hk", "to": "do", "text": "Quẹt lên" },
+    { "from": "user", "to": "ui", "text": "Nhập email, mật khẩu" },
+    { "from": "ui", "to": "ctl", "text": "POST /api/v1/auth/login" },
+    { "from": "ctl", "to": "svc", "text": "login(email, password)" },
+    { "from": "svc", "to": "acc", "text": "findByEmail(email)" },
+    { "from": "acc", "to": "svc", "text": "return account", "type": "return" },
     {
       "fragment": "alt",
       "operands": [
-        { "guard": "vé thời gian", "steps": [{ "from": "do", "to": "thu", "text": "TicketLifecycle" }] },
-        { "guard": "ví buýt", "steps": [{ "from": "do", "to": "thu", "text": "Wallet.hold" }] }
+        { "guard": "thông tin hợp lệ", "steps": [{ "from": "svc", "to": "ctl", "text": "return token", "type": "return" }] },
+        { "guard": "else", "steps": [{ "from": "svc", "to": "ctl", "text": "return error", "type": "return" }] }
       ]
     },
-    { "note": "Quên xuống: không release", "over": "do" }
+    { "from": "ctl", "to": "ui", "text": "response", "type": "return" },
+    { "from": "ui", "to": "user", "text": "Hiển thị kết quả", "type": "return" },
+    { "note": "<ghi chú lấy từ SRS>", "over": "svc" }
   ]
 }
 ```
 
-`fragment`: `alt` | `opt` | `loop` | `par` | `break` | `critical`. Self-message: same `from` and `to`.
+- `kind`: `actor` | `boundary` | `control` | `entity` | `lifeline` (plain box, default). Boundary / control / entity draw the robustness icon of the template.
+- Message `type`: `call` (default, solid arrow) or `return` (dashed). Self-message: same `from` and `to`.
+- `fragment`: `alt` | `opt` | `loop` | `par` | `break` | `critical`; guard `else` for the last branch.
+- Activation bars are added on every non-actor lifeline, from its first to its last message. `"activations": false` turns them off.
 
 ### Class
 
 ```json
 {
-  "id": "class-01-module-do",
-  "name": "Class - Module Do",
+  "id": "class-01-thuc-the",
+  "name": "Class thuc the",
   "type": "class",
   "classes": [
-    {
-      "id": "ride",
-      "name": "Ride",
-      "attributes": ["-rideId: UUID", "-distanceM: int"],
-      "operations": ["+openFromTapIn(tapIn: TapEvent): Ride"]
-    }
+    { "id": "user", "name": "User", "attributes": ["-id: Long", "-email: String", "-role: Role"] },
+    { "id": "role", "name": "Role", "attributes": ["-id: Long", "-name: String"] },
+    { "id": "blog", "name": "Blog", "attributes": ["-id: Long", "-title: String"] }
   ],
   "relations": [
-    { "type": "association", "from": "ride", "to": "tap" },
-    { "type": "generalization", "from": "child", "to": "parent" }
+    { "type": "aggregation", "from": "role", "to": "user", "fromMult": "1", "toMult": "0..*" },
+    { "type": "composition", "from": "user", "to": "blog", "fromMult": "1", "toMult": "0..*" }
   ]
 }
 ```
 
-Attribute / operation strings use UML visibility (`-` private, `+` public).
+- Attribute / operation strings use UML visibility (`-` private, `+` public, `#` protected, `~` package). Operations look like `+name(param: Type): Return`. Analysis entity classes have no operations.
+- Relation `type`: `association` (default), `aggregation` (hollow diamond at `from`, the whole), `composition` (filled diamond at `from`), `generalization` (`from` child → `to` parent). Optional `name`, `fromMult`, `toMult`.
 
 ### ERD
 
@@ -117,19 +148,19 @@ Attribute / operation strings use UML visibility (`-` private, `+` public).
   "name": "ERD - Module Do P0",
   "type": "erd",
   "tables": [
-    {
-      "id": "ride",
-      "name": "tblRide",
-      "columns": ["RideId uuid PK", "TapInId uuid FK", "DistanceM integer NULL"]
-    }
+    { "id": "ride", "name": "tblRide", "columns": ["RideId bigint PK", "TapInId bigint FK", "Code varchar(20) U", "DistanceM integer NULL", "FareVnd bigint"] }
   ],
   "relations": [{ "child": "ride", "parent": "tap" }]
 }
 ```
 
-Column flags: `PK`, `FK`, `NULL`. Prefer Visual Paradigm-known types (`integer`, `bigint`, `varchar(n)`, `date`, `timestamp`, `uuid` is shown as `Name : uuid` because CE has no uuid native type).
+- Column: `Name type [PK] [FK] [U] [NULL]` (no space inside the type), or `{ "name", "type", "pk", "nullable", "unique" }`.
+- Types Visual Paradigm draws as written: `integer` (`int`), `bigint`, `smallint`, `tinyint`, `varchar(n)`, `char(n)`, `numeric`, `decimal(p,s)`, `float`, `double`, `date`, `time`, `timestamp`, `bit`, `binary`. Any other type (`uuid`, `text`, `boolean`, `datetime`, `jsonb`) switches the whole diagram to `Name : type` labels so no column shows a wrong type.
+- `relations[]`: `child` holds the FK, `parent` is referenced. Optional `parentMult` (default `1`) and `childMult` (default `0..*`).
 
 ## 2. Generate
+
+From the repo root:
 
 ```bash
 node .cursor/skills/unipass-uc-vpp/scripts/uc-to-vpp.mjs docs/specs/<owner>/uc/<name>.uc.json
@@ -137,41 +168,44 @@ node .cursor/skills/unipass-uc-vpp/scripts/uc-to-vpp.mjs docs/specs/<owner>/uc/<
 
 Output next to the JSON:
 
-- `<name>.vpp` — rebuilt from scratch each run; edit the JSON, not the `.vpp`
-- `img/<diagram-id>.png` — white canvas (`diagramBackground` + `png_with_background` + flatten); actors share the same white as the System box
+- `<name>.vpp`: rebuilt from scratch each run. Edit the JSON, not the `.vpp`.
+- `img/<diagram-id>.png`: white canvas (`diagramBackground` + `png_with_background` + flatten).
 
-`--xml-only` writes the intermediate XML. `--out DIR` changes the output folder.
+`--xml-only` writes the intermediate XML. `--out DIR` changes the output folder (use a scratch folder to try a change without touching a teammate's images).
+
+On Windows 11 Visual Paradigm prints a `wmic` IOException on every command. That is noise: the script ignores it and checks the real result.
 
 ## 3. Check the images
 
-Open every new or changed PNG with the Read tool. Look for: cut-off labels, black/transparent background around actors, overlapping fragments, wrong FK, actor renamed with a digit. Fix the JSON and run again.
+Open every new or changed PNG with the Read tool. Look for: cut-off labels, a line through a shape, a missing extension point, a call without its return, black or transparent background around actors, overlapping fragments, wrong FK, an actor renamed with a digit. Fix the JSON and run again.
 
-Community Edition stamps "Powered By Visual Paradigm Community Edition" on every image.
+Watermarks: Community Edition stamps "Powered By Visual Paradigm Community Edition" in the bottom-right corner (a blank band is left for it). An **evaluation** copy of Visual Paradigm 18.0 stamps "Visual Paradigm Enterprise [evaluation copy]" diagonally across the whole image: do not put those images in the thesis. Use Community Edition or a licensed copy for the final images.
 
 ## 4. Embed in markdown
 
 ```markdown
-![UC tổng quan](uc/img/uc-00-tong-quan.png)
-![Sequence quẹt](uc/img/seq-01-quet-len-xuong.png)
-![Class Module Đo](uc/img/class-01-module-do.png)
-![ERD P0](uc/img/erd-01-module-do.png)
+![Hình 3.1 Sơ đồ use-case tổng quan của hệ thống](uc/img/uc-00-tong-quan.png)
+
+*Hình 3.1 Sơ đồ use-case tổng quan của hệ thống*
 ```
 
-Link the `.vpp` and the JSON in the markdown header. Keep Mermaid only for diagram kinds this skill does not cover yet (activity, state).
+After each detail use case image, add its scenario table (template in [template.md](template.md)). Link the `.vpp` and the JSON in the markdown header. Keep Mermaid only for diagram kinds this skill does not cover (activity, state).
 
 ## Limits
 
-- Use case: association, include, extend. No generalization of actors yet.
-- Sequence: messages, self-messages, notes, combined fragments. No create/destroy message, no duration constraint.
-- Class: attributes, operations, association, generalization.
-- ERD: tables, columns, FK lines. Physical data model.
-- Layout is automatic. Fine placement in Visual Paradigm is lost on the next run.
+- Use case: association, actor generalization, include, extend with extension points, notes. No use-case generalization, no note anchor line.
+- Sequence: calls, returns, self-messages, notes, combined fragments, one activation bar per lifeline. No create/destroy message, no nested activation, no duration constraint.
+- Class: attributes, operations, association, aggregation, composition, generalization, multiplicity.
+- ERD: tables, columns, PK / FK / unique / nullable, FK lines. Physical data model.
+- Layout is automatic. Lines between two boxes of one row with a box in between detour under the row. Fine placement in Visual Paradigm is lost on the next run.
 - Recipe details: [reference.md](reference.md).
 
 ## References
 
 | Item | Source |
 |---|---|
-| Visual Paradigm CLI | `C:\Program Files\Visual Paradigm CE 17.2\scripts\*.bat` |
+| Thesis layout | [template.md](template.md), from the PTIT report "Hệ thống tuyển dụng thông minh" (2025) |
+| Visual Paradigm CLI | `C:\Program Files\Visual Paradigm CE 17.2\scripts\*.bat` (or `Visual Paradigm 18.0`) |
+| Property names and values | `lib\openapi.jar` of the install, read with `javap -constants` (`IAssociationEnd`, `IConnectorUIModel`, `IUseCaseUIModel`, `IMessage`, `IDBColumn`) |
 | XML format | `ExportXML` of Visual Paradigm samples + ImportXML probes |
 | UML 2.5.1 | https://www.omg.org/spec/UML/2.5.1 |

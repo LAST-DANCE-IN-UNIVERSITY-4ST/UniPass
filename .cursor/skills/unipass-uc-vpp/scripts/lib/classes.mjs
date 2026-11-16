@@ -1,4 +1,8 @@
-import { COLOR_FILL, DIAGRAM_BACKGROUND_WHITE, captionXml, center, connectorXml, escapeXml, fail, fillXml, rectEdge, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+
+/** Diamond at the whole ("from") end. Values from com.vp.plugin.model.IAssociationEnd. */
+const AGGREGATION_KIND = { association: null, aggregation: "Aggregation", composition: "Composited" }
+const RELATION_TYPES = new Set([...Object.keys(AGGREGATION_KIND), "generalization"])
 
 const ROW_H = 18
 const NAME_H = 26
@@ -129,7 +133,7 @@ export function buildClassDiagram(diagram, prefix, shared) {
   const relations = diagram.relations ?? []
   for (const r of relations) {
     if (!ids.has(r.from) || !ids.has(r.to)) fail(`${where}: relation ${r.from} -> ${r.to} uses an unknown class`)
-    if (r.type !== "association" && r.type !== "generalization") fail(`${where}: relation type must be association or generalization`)
+    if (!RELATION_TYPES.has(r.type ?? "association")) fail(`${where}: relation type must be one of ${[...RELATION_TYPES].join(", ")}`)
   }
   for (const cls of classes) {
     shared.add(`m_class_${cls.id}`, JSON.stringify(diagram.classes.find((c) => c.id === cls.id)), () => classModelXml(cls))
@@ -141,6 +145,13 @@ export function buildClassDiagram(diagram, prefix, shared) {
 
   let models = ""
   let connectors = ""
+  let bottom = Math.max(...classes.map((c) => c.y + c.h))
+  const lanes = new Map()
+  const route = (a, b) => {
+    const points = boxRoute(a, b, classes, lanes)
+    bottom = Math.max(bottom, ...points.map((p) => p.y))
+    return points
+  }
   relations.forEach((r, i) => {
     const relId = `${prefix}rel${i}`
     if (r.type === "generalization") {
@@ -154,36 +165,40 @@ export function buildClassDiagram(diagram, prefix, shared) {
         shapeType: "Generalization",
         from: shapeId(parent.id),
         to: shapeId(child.id),
-        points: [rectEdge(child, center(parent)), rectEdge(parent, center(child))],
+        points: route(parent, child),
+        props: STRAIGHT_CONNECTOR,
       })
       return
     }
     const from = byId.get(r.from)
     const to = byId.get(r.to)
-    const end = (suffix, cls, multiplicity) =>
-      `<Model id="m_${relId}_${suffix}" modelType="AssociationEnd" composite="true"><ModelProperties><ModelRefProperty name="EndModelElement"><ModelRef id="${modelId(cls.id)}"/></ModelRefProperty>${multiplicity ? `<StringProperty name="multiplicity" value="${escapeXml(multiplicity)}"/>` : ""}</ModelProperties></Model>`
+    const kind = AGGREGATION_KIND[r.type ?? "association"]
+    const end = (suffix, cls, multiplicity, aggregation) =>
+      `<Model id="m_${relId}_${suffix}" modelType="AssociationEnd" composite="true"><ModelProperties><ModelRefProperty name="EndModelElement"><ModelRef id="${modelId(cls.id)}"/></ModelRefProperty>${multiplicity ? `<StringProperty name="multiplicity" value="${escapeXml(multiplicity)}"/>` : ""}${aggregation ? `<StringProperty name="aggregationKind" value="${aggregation}"/>` : ""}</ModelProperties></Model>`
     const name = r.name ? `<StringProperty name="name" value="${escapeXml(r.name)}"/>` : ""
-    models += `\t\t<Model id="m_${relId}" modelType="Association"${r.name ? ` name="${escapeXml(r.name)}"` : ""}><ModelProperties>${name}<ModelRefProperty name="endRelationshipFromMetaModelElement"><ModelRef id="${modelId(from.id)}"/></ModelRefProperty><ModelRefProperty name="endRelationshipToMetaModelElement"><ModelRef id="${modelId(to.id)}"/></ModelRefProperty></ModelProperties><FromEnd>${end("a", from, r.fromMult)}</FromEnd><ToEnd>${end("b", to, r.toMult)}</ToEnd></Model>\n`
-    const start = rectEdge(from, center(to))
-    const stop = rectEdge(to, center(from))
+    models += `\t\t<Model id="m_${relId}" modelType="Association"${r.name ? ` name="${escapeXml(r.name)}"` : ""}><ModelProperties>${name}<ModelRefProperty name="endRelationshipFromMetaModelElement"><ModelRef id="${modelId(from.id)}"/></ModelRefProperty><ModelRefProperty name="endRelationshipToMetaModelElement"><ModelRef id="${modelId(to.id)}"/></ModelRefProperty></ModelProperties><FromEnd>${end("a", from, r.fromMult, kind)}</FromEnd><ToEnd>${end("b", to, r.toMult, null)}</ToEnd></Model>\n`
+    const points = route(from, to)
+    const start = points[0]
+    const stop = points[points.length - 1]
     connectors += connectorXml({
       id: `c_${relId}`,
       modelId: `m_${relId}`,
       shapeType: "Association",
       from: shapeId(from.id),
       to: shapeId(to.id),
-      points: [start, stop],
+      points,
       caption: r.name ? captionXml((start.x + stop.x) / 2 - textWidth(r.name) / 2, (start.y + stop.y) / 2 - 20, textWidth(r.name) + 10, 15) : "",
+      props: STRAIGHT_CONNECTOR,
     })
   })
 
-  const spacer = watermarkSpacer(prefix, Math.max(...classes.map((c) => c.x + c.w)), Math.max(...classes.map((c) => c.y + c.h)))
+  const spacer = watermarkSpacer(prefix, Math.max(...classes.map((c) => c.x + c.w)), bottom)
   models += spacer.model
   const shapes =
     classes
       .map(
         (c) =>
-          `\t\t\t\t<Shape id="${shapeId(c.id)}" model="${modelId(c.id)}" shapeType="Class" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}">${captionXml(0, 0, c.w, 15, "FreeMove")}${fillXml(COLOR_FILL)}</Shape>\n`,
+          `\t\t\t\t<Shape id="${shapeId(c.id)}" model="${modelId(c.id)}" shapeType="Class" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}">${captionXml(0, 0, c.w, 15, "FreeMove")}</Shape>\n`,
       )
       .join("") + spacer.shape
   const diagramXml = `\t\t<Diagram diagramType="ClassDiagram" id="${prefix}diagram" name="${escapeXml(diagram.name)}">
