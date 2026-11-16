@@ -1,6 +1,8 @@
 services:
   postgres:
     image: postgres:16-alpine
+    # The scenario suites keep many Spring contexts (one connection pool each) open at once; the default 100 connections is too few.
+    command: ["postgres", "-c", "max_connections=400"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -52,7 +54,8 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       SEED_STAFF_EMAIL_DOMAIN: ${SEED_STAFF_EMAIL_DOMAIN}
       SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD}
-      SEED_NETWORK_DEMO: ${SEED_NETWORK_DEMO:-false}
+      GPS_STOP_RADIUS_METERS: ${GPS_STOP_RADIUS_METERS}
+      TAP_SAME_TRIP_MINUTES: ${TAP_SAME_TRIP_MINUTES}
       SEED_WALLET_DEMO: ${SEED_WALLET_DEMO:-false}
       SEED_TICKET_DEMO: ${SEED_TICKET_DEMO:-false}
       SEED_ENTITLEMENT_CATALOG: ${SEED_ENTITLEMENT_CATALOG:-false}
@@ -100,7 +103,7 @@ services:
       STATEMENT_AUTO_CONFIRM_DAYS: ${STATEMENT_AUTO_CONFIRM_DAYS}
       STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL: ${STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL}
       SETTLEMENT_RUN_VOID_ENABLED: ${SETTLEMENT_RUN_VOID_ENABLED:-false}
-      AI_RECOMMENDATION_SERVICE_URL: ${AI_RECOMMENDATION_SERVICE_URL}
+      AI_RECOMMENDATION_SERVICE_URL: http://ai:8000
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -126,6 +129,8 @@ services:
         condition: service_started
       redis:
         condition: service_started
+      ai:
+        condition: service_started
     read_only: true
     tmpfs:
       - /tmp
@@ -142,6 +147,15 @@ services:
       timeout: 3s
       retries: 12
       start_period: 60s
+
+  # Ticket-recommendation scorer (FastAPI). It never reads or writes money; the server falls back to a neutral score if it is down.
+  ai:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: unipass-ai:local
+    ports:
+      - "127.0.0.1:8000:8000"
 
   # Dev SMTP server that keeps every OTP mail (srs-01 UP-IAM-16, UNI-11 Q26).
   # v1.31.4 (2026-10-03) is the newest tag released at least two weeks before UNI-13.

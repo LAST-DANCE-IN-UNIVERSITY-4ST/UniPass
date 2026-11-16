@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -124,6 +125,26 @@ public class RideJdbcRepository {
                 "update tblRide set HeldAmountVnd = ?, FareRuleId = ?, FareStatus = ?, FareAmountVnd = ?, FareWeightMilli = ? "
                         + "where RideId = ? and BusinessDate = ?",
                 heldAmountVnd, fareRuleId, fareStatus.name(), fareAmountVnd, fareWeightMilli, rideId, businessDate);
+    }
+
+    /** Stores the trip a new ride belongs to (bus shift or metro departure); null when no schedule applies. Source: UNI-90 Q1. */
+    public void updateTripKey(long rideId, LocalDate businessDate, String tripKey) {
+        jdbcTemplate.update("update tblRide set TripKey = ? where RideId = ? and BusinessDate = ?", tripKey, rideId, businessDate);
+    }
+
+    /** The trip key of a ride, empty when the ride has none. Source: UNI-90 Q1, Q24. */
+    public Optional<String> findTripKey(long rideId, LocalDate businessDate) {
+        return jdbcTemplate.query("select TripKey from tblRide where RideId = ? and BusinessDate = ?",
+                (rs, rowNum) -> rs.getString("TripKey"), rideId, businessDate).stream().filter(Objects::nonNull).findFirst();
+    }
+
+    /**
+     * A wallet bus ride that turned out to lie entirely inside Ring 1 becomes a waived free ride: the hold stays on the row as the
+     * record of what was held and given back. Source: UNI-90 O1 (a); NQ 68/2026 Điều 8 khoản 1.
+     */
+    public void markRing1Waived(long rideId, LocalDate businessDate) {
+        jdbcTemplate.update("update tblRide set CoverageType = 'FREE_ENTITLEMENT', PaymentClass = null "
+                + "where RideId = ? and BusinessDate = ?", rideId, businessDate);
     }
 
     /**

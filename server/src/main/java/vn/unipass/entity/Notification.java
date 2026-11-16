@@ -80,4 +80,8 @@ public class Notification {
 
     @Column(name = "AttemptCount", nullable = false)
     short attemptCount;
+
+    /** Set when the row is deleted softly; null while it is live. The column exists on every table (V48, UNI-90). */
+    @Column(name = "DeletedAt")
+    OffsetDateTime deletedAt;
 }

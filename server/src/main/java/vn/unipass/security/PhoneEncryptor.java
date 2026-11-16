@@ -34,6 +34,22 @@ public class PhoneEncryptor {
         this.key = decoded;
     }
 
+    /** Reads back the phone text of PhoneNumberEnc; the profile shows it masked. Source: UNI-90 profile screen. */
+    public String decrypt(byte[] encrypted) {
+        try {
+            ByteBuffer buffer = ByteBuffer.wrap(encrypted);
+            byte[] iv = new byte[IV_LENGTH];
+            buffer.get(iv);
+            byte[] cipherText = new byte[buffer.remaining()];
+            buffer.get(cipherText);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, iv));
+            return new String(cipher.doFinal(cipherText), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException exception) {
+            throw new IllegalStateException("AES-GCM decrypt failed", exception);
+        }
+    }
+
     /** Encrypts the phone text; returns opaque bytes for PhoneNumberEnc. */
     public byte[] encrypt(String phoneNumber) {
         try {

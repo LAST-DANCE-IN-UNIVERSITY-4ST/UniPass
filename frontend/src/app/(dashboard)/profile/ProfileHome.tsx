@@ -8,15 +8,14 @@ import {
   CheckCircleFilled,
   IdcardOutlined,
   KeyOutlined,
-  LockOutlined,
   MailOutlined,
-  PhoneOutlined,
-  SafetyCertificateOutlined,
   UserOutlined,
 } from "@ant-design/icons"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { PassengerVerifyWizard } from "../../../features/profile/components/PassengerVerifyWizard"
+import { ProfileBenefitsCard } from "../../../features/profile/components/ProfileBenefitsCard"
+import { ProfileEditor } from "../../../features/profile/components/ProfileEditor"
+import { ProfilePinCard } from "../../../features/profile/components/ProfilePinCard"
 import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
 
 export default function ProfilePage() {
@@ -104,6 +103,7 @@ export default function ProfilePage() {
               {user.userAccountId}
             </code>
           </Descriptions.Item>
+          {isStaff ? (
           <Descriptions.Item label={t("profile.accountType", { fallback: "Loại tài khoản" })}>
             <span className="text-text font-medium">
               {isStaff
@@ -111,6 +111,8 @@ export default function ProfilePage() {
                 : t("layout.userTypePassenger", { fallback: "Hành khách" })}
             </span>
           </Descriptions.Item>
+          ) : null}
+          {isStaff ? (
           <Descriptions.Item label={t("profile.organization", { fallback: "Đơn vị / Tổ chức" })}>
             <span className="text-text">
               {user.organizationId
@@ -120,6 +122,8 @@ export default function ProfilePage() {
                   : "Cá nhân (Hành khách công cộng)"}
             </span>
           </Descriptions.Item>
+          ) : null}
+          {isStaff ? (
           <Descriptions.Item label={t("profile.roles", { fallback: "Nhóm vai trò" })}>
             <div className="flex flex-wrap gap-1.5">
               {user.roles && user.roles.length > 0 ? (
@@ -133,7 +137,8 @@ export default function ProfilePage() {
               )}
             </div>
           </Descriptions.Item>
-          {user.permissions && user.permissions.length > 0 ? (
+          ) : null}
+          {isStaff && user.permissions && user.permissions.length > 0 ? (
             <Descriptions.Item label={t("profile.permissions", { fallback: "Quyền hạn hệ thống" })}>
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
                 {user.permissions.map((perm) => (
@@ -147,71 +152,14 @@ export default function ProfilePage() {
         </Descriptions>
       </Card>
 
-      {!isStaff ? <PassengerVerifyWizard /> : null}
+      {!isStaff ? <ProfileEditor /> : null}
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card
-          title={
-            <Space size={8}>
-              <SafetyCertificateOutlined className="text-primary text-base" />
-              <span className="font-semibold text-text">
-                {t("profile.securitySettings", { fallback: "An toàn & Bảo mật" })}
-              </span>
-            </Space>
-          }
-          className="rounded-lg border-border bg-surface h-full"
-        >
-          <div className="space-y-3 text-xs sm:text-sm">
-            <div className="p-3 rounded-xl bg-surface-muted border border-border flex items-start gap-3">
-              <LockOutlined className="text-primary text-lg mt-0.5 shrink-0" />
-              <div>
-                <div className="font-semibold text-text">Mật khẩu tài khoản</div>
-                <div className="text-xs text-text-muted mt-0.5">
-                  Bảo vệ bằng chuẩn mã hóa một chiều an toàn (bcrypt). Khuyến nghị đổi định kỳ.
-                </div>
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-surface-muted border border-border flex items-start gap-3">
-              <CheckCircleFilled className="text-primary text-lg mt-0.5 shrink-0" />
-              <div>
-                <div className="font-semibold text-text">Xác thực 2 lớp (OTP)</div>
-                <div className="text-xs text-text-muted mt-0.5">
-                  Mã xác thực 6 chữ số gửi qua hộp thư điện tử nhằm ngăn ngừa truy cập trái phép.
-                </div>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <Card
-          title={
-            <Space size={8}>
-              <PhoneOutlined className="text-primary text-base" />
-              <span className="font-semibold text-text">
-                {t("profile.supportTitle", { fallback: "Hỗ trợ kỹ thuật" })}
-              </span>
-            </Space>
-          }
-          className="rounded-lg border-border bg-surface h-full"
-        >
-          <div className="p-3 rounded-xl bg-surface-muted border border-border space-y-2 text-xs sm:text-sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-text-muted">Tổng đài:</span>
-              <span className="font-semibold text-primary font-mono">1900 6886</span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-text-muted">Email hỗ trợ:</span>
-              <span className="font-medium text-text">hotro@unipass.hanoi.gov.vn</span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-text-muted">Cơ quan:</span>
-              <span className="font-medium text-text text-right truncate max-w-[200px]">
-                Trung tâm QL&ĐH Giao thông TP Hà Nội
-              </span>
-            </div>
-          </div>
-        </Card>
-      </div>
+      {!isStaff ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <ProfileBenefitsCard />
+          <ProfilePinCard />
+        </div>
+      ) : null}
     </div>
   )
 }

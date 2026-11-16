@@ -11,6 +11,8 @@ import { RideDetailModal } from "../../ride/components/RideHistoryList"
 import { pickQrTicket } from "../lib/pickQrTicket"
 import { productLabel, ticketStatusLabel, ticketStatusNote } from "../../tickets/lib/productLabel"
 import { formatLiveCountdown } from "../../tickets/lib/ticketGrouping"
+import { IdentityRequiredNotice } from "../../identity/components/IdentityRequiredNotice"
+import { useIdentityVerified } from "../../identity/hooks/useIdentityVerified"
 import { activateAppQr, fetchCurrentQr, listMyFareMedia } from "../../../services/fareMediumService"
 import { apiBasePath } from "../../../lib/api/apiClient"
 import { listMyRides } from "../../../services/rideService"
@@ -53,6 +55,7 @@ function formatCountdown(totalSeconds: number): string {
 
 /** The virtual card: QR that rotates, and the ticket in use, or the wallet balance when the rider holds no ticket (UNI-80 Q5). */
 export function MyCardPanel() {
+  const identityVerified = useIdentityVerified()
   const { t, locale } = useTranslation()
   const { message: toast } = App.useApp()
   const [cards, setCards] = useState<FareMediumDto[]>([])
@@ -419,7 +422,8 @@ export function MyCardPanel() {
                       fallback: "Chưa có tài khoản liên thông. Nạp ví hoặc mua vé trước.",
                     })}
               </Typography.Text>
-              {transitAccountId ? (
+              {transitAccountId && identityVerified === false ? <IdentityRequiredNotice /> : null}
+              {transitAccountId && identityVerified === true ? (
                 <Button type="primary" block className="max-w-xs" loading={activating} onClick={() => void onActivate()}>
                   {t("card.activate", { fallback: "Kích hoạt thẻ ảo" })}
                 </Button>

@@ -32,7 +32,7 @@ class SalesQueryScenarioTest extends TicketSalesScenarioSupport {
                 .lines(List.of(TicketOrderLineRequest.builder().productCode(productCode).quantity(1).build())).build();
         var placed = asRider(w, () -> orders.createOrder(request, clientKey()).body());
         asRider(w, () -> orders.payOrder(placed.getTicketOrderId(),
-                PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).build(), clientKey()).body());
+                PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).pin(PIN).build(), clientKey()).body());
         return w.transitAccountId();
     }
 

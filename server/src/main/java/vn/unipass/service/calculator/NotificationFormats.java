@@ -46,4 +46,20 @@ public final class NotificationFormats {
     public static String maskedId(String last4) {
         return last4 == null || last4.isBlank() ? "không rõ" : "****" + last4.strip();
     }
+
+    /** The name a rider reads for a time pass instead of its product code (Vé ngày, tuần, tháng liên thông; UNI-90). */
+    public static String productName(String productCode) {
+        return switch (productCode) {
+            case "MULTI_DAY" -> "Vé ngày liên thông";
+            case "MULTI_WEEK" -> "Vé tuần liên thông";
+            case "MULTI_MONTH" -> "Vé tháng liên thông";
+            default -> productCode;
+        };
+    }
+
+    /** The same name without the word "Vé", for a sentence that already says "Vé {name}" (the activation notice). */
+    public static String passName(String productCode) {
+        String name = productName(productCode);
+        return name.startsWith("Vé ") ? name.substring(3) : name;
+    }
 }

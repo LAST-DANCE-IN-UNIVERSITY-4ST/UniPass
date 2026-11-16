@@ -41,6 +41,8 @@ import vn.unipass.service.ZaloPayGatewayClient.QueryResult;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TopUpWebSocketScenarioTest.GatewayBeans.class)
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.payment.direct-top-up-enabled=false",
         "unipass.zalopay.enabled=true",
         "unipass.zalopay.app-id=553",

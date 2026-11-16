@@ -28,6 +28,8 @@ export type TapOutcomeView = {
   detail: string | null
   footerNote: string | null
   rows: OutcomeRow[]
+  /** API path (after the base path) of the concession rider's face photo, for the staff to look at; null when there is none. */
+  portraitPath: string | null
 }
 
 export const DEFAULT_AFC_TOAST_SECONDS = 7
@@ -103,6 +105,20 @@ export function describeTapOutcome(
   direction: GateDirection,
   modeOrCtx?: "BUS" | "METRO" | "BRT" | string | TapOutcomeContext,
 ): TapOutcomeView {
+  const view = describeTapOutcomeBody(t, result, direction, modeOrCtx)
+  const portraitPath =
+    result.allowed && result.portraitEntitlementId && result.portraitEvidenceId != null
+      ? `/afc/portraits/${result.portraitEntitlementId}/${result.portraitEvidenceId}`
+      : null
+  return { ...view, portraitPath }
+}
+
+function describeTapOutcomeBody(
+  t: Translate,
+  result: TapResponseDto,
+  direction: GateDirection,
+  modeOrCtx?: "BUS" | "METRO" | "BRT" | string | TapOutcomeContext,
+): Omit<TapOutcomeView, "portraitPath"> {
   const ctx: TapOutcomeContext =
     typeof modeOrCtx === "string" || modeOrCtx == null ? { mode: modeOrCtx } : modeOrCtx
 
@@ -157,12 +173,6 @@ export function describeTapOutcome(
     }
 
     rows.push({ label: t("gate.kiosk.ticketType", { fallback: "Loại vé" }), value: ticketBadge })
-    if (ctx.routeLabel) {
-      rows.push({ label: t("gate.route", { fallback: "Tuyến" }), value: ctx.routeLabel })
-    }
-    if (result.routeVariantName) {
-      rows.push({ label: t("gate.kiosk.travelDirection", { fallback: "Chiều di chuyển" }), value: result.routeVariantName })
-    }
     const boardStop = ctx.stopLabel ?? result.originStopName
     if (boardStop) {
       rows.push({
@@ -170,14 +180,22 @@ export function describeTapOutcome(
         value: boardStop,
       })
     }
-    rows.push({ label: t("gate.kiosk.tapTime", { fallback: "Thời gian quẹt" }), value: tappedAtText })
-    if (result.rideId != null) {
-      rows.push({ label: t("gate.rideId", { fallback: "Mã chuyến" }), value: `#${result.rideId}` })
+    if (result.vehiclePlate) {
+      rows.push({
+        label: t("gate.shift.vehicle", { fallback: "Xe" }),
+        value: result.tripDepartTime ? `${result.vehiclePlate} · ${result.tripDepartTime}` : result.vehiclePlate,
+      })
     }
+    rows.push({ label: t("gate.kiosk.tapTime", { fallback: "Thời gian quẹt" }), value: tappedAtText })
 
     if (result.closedMissedRouteId != null) {
       tone = "warning"
       detail = t("gate.kiosk.closedPrevious", { fallback: "Chuyến trước chưa quẹt xuống nên được chốt đến cuối tuyến." })
+    }
+    if (result.repeatTap) {
+      detail = t("gate.kiosk.repeatTap", {
+        fallback: "Thẻ đã quẹt lên chuyến này rồi. Không tính thêm tiền, vẫn là một chuyến.",
+      })
     }
 
     return {
@@ -193,9 +211,7 @@ export function describeTapOutcome(
       heroLabel,
       heroValue,
       detail,
-      footerNote: isMetro
-        ? t("gate.kiosk.metroBoardNote", { fallback: "Chú ý: Dùng đúng thẻ / mã QR này để quẹt tại cổng ra ga đến." })
-        : t("gate.kiosk.busBoardNote", { fallback: "Chú ý: Quẹt lại thẻ / mã QR này khi xuống xe để chốt đúng cước chặng." }),
+      footerNote: null,
       rows,
     }
   }
@@ -211,20 +227,10 @@ export function describeTapOutcome(
     rows.push({ label: t("gate.kiosk.released", { fallback: "Hoàn lại" }), value: formatVnd(result.releasedAmountVnd) })
   }
   rows.push({ label: t("gate.kiosk.ticketType", { fallback: "Loại vé" }), value: ticketBadge })
-  if (ctx.routeLabel) {
-    rows.push({ label: t("gate.route", { fallback: "Tuyến" }), value: ctx.routeLabel })
-  }
-  if (result.routeVariantName) {
-    rows.push({ label: t("gate.kiosk.travelDirection", { fallback: "Chiều di chuyển" }), value: result.routeVariantName })
-  }
-  if (result.originStopName) {
-    rows.push({
-      label: isMetro ? t("gate.kiosk.entryStation", { fallback: "Ga vào" }) : t("gate.kiosk.boardStop", { fallback: "Trạm lên" }),
-      value: result.originStopName,
-    })
-  }
   const alightStop = ctx.stopLabel ?? result.destinationStopName
-  if (alightStop) {
+  if (result.originStopName && alightStop) {
+    rows.push({ label: t("gate.kiosk.journey", { fallback: "Hành trình" }), value: `${result.originStopName} → ${alightStop}` })
+  } else if (alightStop) {
     rows.push({
       label: isMetro ? t("gate.kiosk.exitStation", { fallback: "Ga ra" }) : t("gate.kiosk.alightStop", { fallback: "Trạm xuống" }),
       value: alightStop,
@@ -247,14 +253,14 @@ export function describeTapOutcome(
     title: isMetro
       ? t("gate.kiosk.metroAlightOk", { fallback: "Mời qua cổng ra ga" })
       : t("gate.kiosk.alightOk", { fallback: "Quẹt xuống thành công" }),
-    subtitle: t("gate.kiosk.receiptTitle", { fallback: "Biên lai lượt đi tại máy AFC" }),
+    subtitle: t("gate.kiosk.receiptTitle", { fallback: "Biên lai" }),
     ticketBadge,
     tappedAtText,
     receiptCode: formatReceiptCode(result.rideId, result.tappedAt),
     heroLabel,
     heroValue,
     detail,
-    footerNote: t("gate.kiosk.receiptFooterNote", { fallback: "Hành trình đã hoàn tất · Cảm ơn quý khách đã sử dụng UniPass." }),
+    footerNote: null,
     rows,
   }
 }
@@ -288,7 +294,8 @@ export function describeTapError(
     heroLabel: rows[0]?.label ?? null,
     heroValue: rows[0]?.value ?? null,
     detail: message,
-    footerNote: t("gate.kiosk.deniedFooterNote", { fallback: "Chú ý: Chưa phát sinh giao dịch hành trình hay trừ tiền." }),
+    footerNote: null,
     rows,
+    portraitPath: null,
   }
 }

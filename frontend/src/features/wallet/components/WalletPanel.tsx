@@ -11,6 +11,8 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { TopUpChannel } from "../../../types/wallet"
+import { IdentityRequiredNotice } from "../../identity/components/IdentityRequiredNotice"
+import { useIdentityVerified } from "../../identity/hooks/useIdentityVerified"
 import { formatVnd } from "../lib/ledgerLabel"
 import { WalletLedgerList } from "./WalletLedgerList"
 import { WalletTopUpForm } from "./WalletTopUpForm"
@@ -28,6 +30,7 @@ export function WalletPanel() {
   const router = useRouter()
   const params = useSearchParams()
   const active = walletTabOf(params.get("tab"))
+  const identityVerified = useIdentityVerified()
   const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
   const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
   const [openHoldVnd, setOpenHoldVnd] = useState<number | null>(null)
@@ -88,6 +91,8 @@ export function WalletPanel() {
       <Link href="/spending" className="self-start text-sm font-semibold text-primary">
         {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
       </Link>
+
+      {identityVerified === false ? <IdentityRequiredNotice /> : null}
 
       {error ? <Alert type="error" showIcon title={error} /> : null}
 

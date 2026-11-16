@@ -1,8 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Alert, Button, Drawer, Input, Segmented, Select, Tag } from "antd"
+import { Alert, Button, Drawer, Input, Segmented, Select } from "antd"
 import {
+  EnvironmentOutlined,
+  LoginOutlined,
+  LogoutOutlined,
   NodeIndexOutlined,
   QrcodeOutlined,
   SettingOutlined,
@@ -14,12 +17,15 @@ import { fetchRouteStopSequence, listDevices, listRoutes } from "../../../servic
 import type { AfcDeviceDto, GateDirection, RouteDto } from "../../../types/network"
 import type { RouteStopOnRouteDto } from "../../../types/routeDiagram"
 import type { TapResponseDto } from "../../../types/tap"
+import type { VehicleShiftDto } from "../../../types/vehicleShift"
 import { playBeep } from "../lib/beep"
 import { catalogOptionLabel } from "../lib/direction"
+import { doorDeviceId, isVehicleRoute, vehiclesOfRoute } from "../lib/busReader"
 import { pickDeviceForStop } from "../lib/routeStopFilter"
 import { routesForStaffOrg } from "../lib/routesForStaffOrg"
 import { describeTapError, describeTapOutcome, resolveAfcToastMs, type TapOutcomeView } from "../lib/tapOutcome"
 import { AfcTapToast } from "./AfcTapToast"
+import { BusShiftPanel } from "./BusShiftPanel"
 import { GateTapPanel, type GateTapContextLabels } from "./GateTapPanel"
 import { RouteStopDiagramModal } from "./RouteStopDiagramModal"
 
@@ -53,7 +59,7 @@ function Clock() {
     return () => window.clearInterval(timer)
   }, [])
   return (
-    <span className="tabular-nums text-sm font-semibold text-text" aria-label="clock">
+    <span className="tabular-nums text-lg font-bold text-text-inverse sm:text-xl" aria-label="clock">
       {now.toLocaleTimeString("vi-VN", { hour12: false })}
     </span>
   )
@@ -85,6 +91,9 @@ export function GateKiosk() {
   const [setupOpen, setSetupOpen] = useState(false)
   const [diagramOpen, setDiagramOpen] = useState(false)
   const [shown, setShown] = useState<{ view: TapOutcomeView; seq: number } | null>(null)
+  // A city bus carries its readers on the vehicle: the driver's shift gives the route and the trip, the GPS fix gives the stop (UNI-90).
+  const [shift, setShift] = useState<VehicleShiftDto | null>(null)
+  const [gpsStopId, setGpsStopId] = useState<number | null>(null)
 
   const routes = useMemo(
     () =>
@@ -95,6 +104,9 @@ export function GateKiosk() {
       }),
     [allRoutes, staffUser?.organizationType, staffUser?.organizationCode, staffUser?.email],
   )
+
+  const route = routes.find((item) => item.routeId === routeId)
+  const busMode = route !== undefined && isVehicleRoute(route)
 
   useEffect(() => {
     let cancelled = false
@@ -134,7 +146,7 @@ export function GateKiosk() {
   useEffect(() => {
     if (routeId == null) return
     let cancelled = false
-    void fetchRouteStopSequence(routeId)
+    void fetchRouteStopSequence(routeId, busMode ? shift?.directionCode : undefined)
       .then((sequence) => {
         if (!cancelled) setRouteStops(sequence.stops)
       })
@@ -144,22 +156,39 @@ export function GateKiosk() {
     return () => {
       cancelled = true
     }
-  }, [routeId])
+  }, [routeId, busMode, shift?.directionCode])
 
-  const route = routes.find((item) => item.routeId === routeId)
-  const stop = routeStops.find((item) => item.stopId === stopId)
-  const device = stopId != null ? pickDeviceForStop(devices, stopId) : undefined
-  const ready = route !== undefined && stop !== undefined && device !== undefined
+  // The bus starts at the first stop of its direction; the driver moves the simulated GPS fix with the list in the setup drawer.
+  useEffect(() => {
+    if (busMode && shift && gpsStopId == null && routeStops.length > 0) setGpsStopId(routeStops[0].stopId)
+  }, [busMode, shift, gpsStopId, routeStops])
+
+  const vehicles = useMemo(() => (route && busMode ? vehiclesOfRoute(devices, route.routeCode) : []), [route, busMode, devices])
+  const vehicle = vehicles.find((item) => item.vehicleId === shift?.vehicleId)
+  const stop = routeStops.find((item) => item.stopId === (busMode ? gpsStopId : stopId))
+  const doorId = doorDeviceId(vehicle, direction)
+  const device = busMode
+    ? devices.find((item) => item.deviceId === doorId)
+    : stopId != null
+      ? pickDeviceForStop(devices, stopId)
+      : undefined
+  const ready = route !== undefined && stop !== undefined && device !== undefined && (!busMode || shift !== null)
 
   const labels: GateTapContextLabels | null = useMemo(() => {
     if (!route || !stop || !device) return null
     return {
       routeLabel: catalogOptionLabel(route.routeCode, route.routeName),
       stopLabel: catalogOptionLabel(stop.stopCode, stop.stopName),
-      deviceLabel: `${device.deviceSerial} (${device.deviceType})`,
+      deviceLabel: busMode
+        ? `${device.vehiclePlate ?? device.deviceSerial} · ${
+            device.doorRole === "ALIGHTING"
+              ? t("gate.shift.doorAlighting", { fallback: "cửa xuống" })
+              : t("gate.shift.doorBoarding", { fallback: "cửa lên" })
+          }`
+        : `${device.deviceSerial} (${device.deviceType})`,
       mode: route.modeId === 2 ? "METRO" : "BUS",
     }
-  }, [route, stop, device])
+  }, [route, stop, device, busMode, t])
 
   const show = useCallback((view: TapOutcomeView) => {
     playBeep(view.tone)
@@ -195,8 +224,15 @@ export function GateKiosk() {
     [locale, show, t],
   )
 
+  const changeShift = (next: VehicleShiftDto | null) => {
+    setShift(next)
+    setGpsStopId(null)
+    if (next && routeId != null) save({ routeId, stopId: 0 })
+  }
   const changeRoute = (next: number) => {
     setRouteId(next)
+    setShift(null)
+    setGpsStopId(null)
     setStopId(null)
     setRouteStops([])
     setBusRouteDirection("AUTO")
@@ -220,79 +256,76 @@ export function GateKiosk() {
         onClose={() => setShown(null)}
       />
 
-      <header className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-card sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              {labels ? (
-                <Tag color="processing" className="m-0 font-semibold">
-                  {isMetro
-                    ? t("gate.diagramModeMetro", { fallback: "Metro" })
-                    : t("gate.diagramModeBus", { fallback: "Buýt" })}
-                </Tag>
-              ) : null}
-              <p className="m-0 truncate text-base font-bold text-text">
+      <header className="overflow-hidden rounded-2xl shadow-popover">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-text-inverse sm:px-6 sm:py-5" style={{ background: "var(--gradient-hero)" }}>
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface/15 text-2xl sm:h-14 sm:w-14 sm:text-3xl">
+              <EnvironmentOutlined aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="m-0 truncate text-xs font-semibold uppercase tracking-wider opacity-85">
+                {labels
+                  ? `${isMetro ? t("gate.diagramModeMetro", { fallback: "Metro" }) : t("gate.diagramModeBus", { fallback: "Buýt" })} · ${labels.routeLabel}`
+                  : t("gate.kiosk.pickPlace", { fallback: "Chọn tuyến và điểm đặt máy" })}
+              </p>
+              <p className="m-0 truncate text-xl font-extrabold leading-tight sm:text-3xl">
                 {labels ? labels.stopLabel : t("gate.kiosk.notConfigured", { fallback: "Chưa cấu hình máy quét" })}
               </p>
+              {shift ? (
+                <p className="m-0 mt-0.5 truncate text-sm font-semibold opacity-90">
+                  {`${shift.plateNo} · ${t("gate.shift.departTime", { fallback: "Giờ xuất bến" })} ${shift.departTime}`}
+                </p>
+              ) : null}
             </div>
-            <p className="m-0 mt-0.5 truncate text-xs text-text-muted sm:text-sm">
-              {labels ? `${labels.routeLabel} · ${labels.deviceLabel}` : t("gate.kiosk.pickPlace", { fallback: "Chọn tuyến và điểm đặt máy" })}
-            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Clock />
-            <Button size="small" icon={<NodeIndexOutlined aria-hidden />} disabled={routeId == null} onClick={() => setDiagramOpen(true)}>
-              {t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
-            </Button>
-            <Button size="small" icon={<SettingOutlined aria-hidden />} onClick={() => setSetupOpen(true)}>
-              {t("gate.kiosk.setup", { fallback: "Cấu hình" })}
-            </Button>
+            <Button
+              shape="circle"
+              icon={<NodeIndexOutlined aria-hidden />}
+              disabled={routeId == null}
+              onClick={() => setDiagramOpen(true)}
+              aria-label={t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
+              title={t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
+            />
+            <Button
+              shape="circle"
+              icon={<SettingOutlined aria-hidden />}
+              onClick={() => setSetupOpen(true)}
+              aria-label={t("gate.kiosk.setup", { fallback: "Cấu hình" })}
+              title={t("gate.kiosk.setup", { fallback: "Cấu hình" })}
+            />
           </div>
         </div>
-        <Segmented<GateDirection>
-          block
-          size="middle"
-          value={direction}
-          onChange={setDirection}
-          aria-label={t("gate.direction", { fallback: "Chiều" })}
-          options={[
-            {
-              value: "BOARD",
-              label: isMetro
-                ? t("gate.kiosk.metroGateIn", { fallback: "CỔNG VÀO GA · Quẹt vào" })
-                : t("gate.kiosk.gateIn", { fallback: "MÁY VÀO · Quẹt lên" }),
-            },
-            {
-              value: "ALIGHT",
-              label: isMetro
-                ? t("gate.kiosk.metroGateOut", { fallback: "CỔNG RA GA · Quẹt ra" })
-                : t("gate.kiosk.gateOut", { fallback: "MÁY RA · Quẹt xuống" }),
-            },
-          ]}
-        />
-        {!isMetro && ready && firstStopName && lastStopName ? (
-          <Segmented<"AUTO" | "OUT" | "IN">
+        <div className="bg-surface p-2.5 sm:p-3">
+          <Segmented<GateDirection>
             block
-            size="small"
-            value={busRouteDirection}
-            onChange={setBusRouteDirection}
-            aria-label={t("gate.kiosk.travelDirection", { fallback: "Chiều di chuyển" })}
+            size="large"
+            value={direction}
+            onChange={setDirection}
+            aria-label={t("gate.direction", { fallback: "Chiều" })}
             options={[
               {
-                value: "AUTO",
-                label: t("gate.kiosk.busDirAuto", { fallback: "Hai chiều tự động" }),
+                value: "BOARD",
+                label: (
+                  <span className="inline-flex items-center gap-2 py-1 font-bold">
+                    <LoginOutlined aria-hidden />
+                    {isMetro ? t("gate.kiosk.enterStation", { fallback: "Vào ga" }) : t("gate.kiosk.boardBus", { fallback: "Lên xe" })}
+                  </span>
+                ),
               },
               {
-                value: "OUT",
-                label: `${t("gate.kiosk.busDirOut", { fallback: "Chiều đi" })}: ${firstStopName} → ${lastStopName}`,
-              },
-              {
-                value: "IN",
-                label: `${t("gate.kiosk.busDirIn", { fallback: "Chiều về" })}: ${lastStopName} → ${firstStopName}`,
+                value: "ALIGHT",
+                label: (
+                  <span className="inline-flex items-center gap-2 py-1 font-bold">
+                    <LogoutOutlined aria-hidden />
+                    {isMetro ? t("gate.kiosk.exitStation", { fallback: "Ra ga" }) : t("gate.kiosk.alightBus", { fallback: "Xuống xe" })}
+                  </span>
+                ),
               },
             ]}
           />
-        ) : null}
+        </div>
       </header>
 
       {loadError !== null ? <Alert type="error" showIcon title={t("gate.loadError", { fallback: "Không tải được danh mục mạng. Kiểm tra kết nối máy chủ." })} /> : null}
@@ -305,36 +338,13 @@ export function GateKiosk() {
       ) : null}
 
       {!shown ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-info bg-info-soft px-4 py-3">
-          <div className="flex items-center gap-3">
-            <QrcodeOutlined className="text-2xl text-info" aria-hidden />
-            <div className="min-w-0">
-              <p className="m-0 text-base font-bold text-text">
-                {t("gate.kiosk.ready", { fallback: "Sẵn sàng · Đưa mã QR vào" })}
-              </p>
-              {!ready ? (
-                <p className="m-0 mt-0.5 text-sm font-medium text-text">
-                  {t("gate.kiosk.needSetup", { fallback: "Bấm Cấu hình để chọn tuyến và điểm đặt máy." })}
-                </p>
-              ) : (
-                <p className="m-0 mt-0.5 text-sm font-medium text-text">
-                  {isMetro
-                    ? t("gate.kiosk.readyMetroHint", {
-                        fallback: "Phục vụ hai chiều toàn tuyến · Vé lượt tính cước khi ra ga · Vé ngày / tuần / tháng không trừ ví",
-                      })
-                    : t("gate.kiosk.readyBusHint", {
-                        fallback: "Phục vụ hai chiều · Vé cự ly tạm giữ đến cuối tuyến · Vé ngày / tuần / tháng không trừ ví",
-                      })}
-                </p>
-              )}
-            </div>
-          </div>
-          <span className="hidden shrink-0 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-text-muted sm:inline">
-            {t("gate.kiosk.toastTimerHint", {
-              seconds: Math.round(toastDurationMs / 1_000),
-              fallback: "Hiển thị {{seconds}}s",
-            })}
-          </span>
+        <div className="flex items-center gap-3 rounded-2xl border border-primary-border bg-primary-soft px-4 py-3.5">
+          <QrcodeOutlined className="text-3xl text-primary" aria-hidden />
+          <p className="m-0 text-base font-bold text-text sm:text-lg">
+            {ready
+              ? t("gate.kiosk.ready", { fallback: "Sẵn sàng · Đưa mã QR vào" })
+              : t("gate.kiosk.needSetup", { fallback: "Bấm biểu tượng bánh răng để chọn tuyến và điểm đặt máy." })}
+          </p>
         </div>
       ) : null}
 
@@ -343,11 +353,12 @@ export function GateKiosk() {
         context={
           ready && route && stop && device
             ? {
-                routeId: route.routeId,
-                stopId: stop.stopId,
+                ...(busMode
+                  ? { lat: stop.latitude, lng: stop.longitude }
+                  : { routeId: route.routeId, stopId: stop.stopId }),
                 direction,
                 deviceId: device.deviceId,
-                routeDirection: !isMetro && busRouteDirection !== "AUTO" ? busRouteDirection : undefined,
+                routeDirection: !isMetro && !busMode && busRouteDirection !== "AUTO" ? busRouteDirection : undefined,
               }
             : null
         }
@@ -373,28 +384,64 @@ export function GateKiosk() {
               onChange={changeRoute}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm text-text">
-            {t("gate.kiosk.place", { fallback: "Điểm đặt máy (ga / điểm dừng)" })}
-            <Select
-              showSearch={{ optionFilterProp: "label" }}
-              disabled={routeId == null}
-              value={stopId ?? undefined}
-              placeholder={routeId == null ? t("gate.stopNeedRoute", { fallback: "Chọn tuyến trước" }) : t("gate.stopPlaceholder", { fallback: "Chọn điểm" })}
-              options={routeStops.map((item) => ({ value: item.stopId, label: catalogOptionLabel(item.stopCode, item.stopName) }))}
-              onChange={changeStop}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-text">
-            {t("gate.device", { fallback: "Thiết bị AFC" })}
-            <Input
-              readOnly
-              value={device ? `${device.deviceSerial} (${device.deviceType})` : ""}
-              placeholder={t("gate.deviceAutoPlaceholder", { fallback: "Chọn điểm dừng để gắn thiết bị" })}
-            />
-          </label>
-          {stopId != null && device === undefined ? (
-            <Alert type="warning" showIcon title={t("gate.deviceMissing", { fallback: "Điểm này chưa có thiết bị AFC." })} />
-          ) : null}
+          {route && busMode ? (
+            <>
+              <BusShiftPanel route={route} devices={devices} shift={shift} onShiftChange={changeShift} />
+              {shift ? (
+                <label className="flex flex-col gap-1 text-sm text-text">
+                  {t("gate.shift.gps", { fallback: "Vị trí xe (mô phỏng GPS)" })}
+                  <Select
+                    showSearch={{ optionFilterProp: "label" }}
+                    value={gpsStopId ?? undefined}
+                    options={routeStops.map((item) => ({ value: item.stopId, label: catalogOptionLabel(item.stopCode, item.stopName) }))}
+                    onChange={setGpsStopId}
+                  />
+                </label>
+              ) : null}
+            </>
+          ) : (
+            <>
+            <label className="flex flex-col gap-1 text-sm text-text">
+              {t("gate.kiosk.place", { fallback: "Điểm đặt máy (ga / điểm dừng)" })}
+              <Select
+                showSearch={{ optionFilterProp: "label" }}
+                disabled={routeId == null}
+                value={stopId ?? undefined}
+                placeholder={routeId == null ? t("gate.stopNeedRoute", { fallback: "Chọn tuyến trước" }) : t("gate.stopPlaceholder", { fallback: "Chọn điểm" })}
+                options={routeStops.map((item) => ({ value: item.stopId, label: catalogOptionLabel(item.stopCode, item.stopName) }))}
+                onChange={changeStop}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-text">
+              {t("gate.device", { fallback: "Thiết bị AFC" })}
+              <Input
+                readOnly
+                value={device ? `${device.deviceSerial} (${device.deviceType})` : ""}
+                placeholder={t("gate.deviceAutoPlaceholder", { fallback: "Chọn điểm dừng để gắn thiết bị" })}
+              />
+            </label>
+            {!isMetro && ready && firstStopName && lastStopName ? (
+              <label className="flex flex-col gap-1 text-sm text-text">
+                {t("gate.kiosk.travelDirection", { fallback: "Chiều di chuyển" })}
+                <Segmented<"AUTO" | "OUT" | "IN">
+                  block
+                  size="small"
+                  value={busRouteDirection}
+                  onChange={setBusRouteDirection}
+                  options={[
+                    { value: "AUTO", label: t("gate.kiosk.busDirAuto", { fallback: "Hai chiều tự động" }) },
+                    { value: "OUT", label: t("gate.kiosk.busDirOut", { fallback: "Chiều đi" }) },
+                    { value: "IN", label: t("gate.kiosk.busDirIn", { fallback: "Chiều về" }) },
+                  ]}
+                />
+                <span className="text-xs text-text-muted">{`${firstStopName} ⇄ ${lastStopName}`}</span>
+              </label>
+            ) : null}
+            {stopId != null && device === undefined ? (
+              <Alert type="warning" showIcon title={t("gate.deviceMissing", { fallback: "Điểm này chưa có thiết bị AFC." })} />
+            ) : null}
+            </>
+          )}
           <Button icon={<NodeIndexOutlined aria-hidden />} onClick={() => setDiagramOpen(true)}>
             {t("gate.diagramButton", { fallback: "Xem sơ đồ trạm dừng" })}
           </Button>

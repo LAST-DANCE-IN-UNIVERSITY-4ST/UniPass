@@ -43,7 +43,7 @@ class TicketLifecycleScenarioTest extends TicketSalesScenarioSupport {
                 .lines(List.of(line(productCode))).build();
         TicketOrderResponse placed = asRider(w, () -> orders.createOrder(request, clientKey()).body());
         asRider(w, () -> orders.payOrder(placed.getTicketOrderId(),
-                PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).build(), clientKey()).body());
+                PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).pin(PIN).build(), clientKey()).body());
         return w.transitAccountId();
     }
 

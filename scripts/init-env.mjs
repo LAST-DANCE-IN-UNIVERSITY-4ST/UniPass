@@ -83,7 +83,9 @@ const KEYS = [
   ["NOTIFICATION_REDIS_CHANNEL", "unipass.notification", "Redis channel of the new-notification signal (UNI-81 Q13)"],
   ["NOTIFICATION_TIMEZONE", "Asia/Ho_Chi_Minh", "Time zone of passenger quiet hours (UNI-81 Q10, 11 DEFAULT_TZ)"],
   // Seed flags (CommandLineRunner, off unless true). Default true here so one command gets a fully seeded dev database.
-  ["SEED_NETWORK_DEMO", "true", "Seed demo routes, stops and AFC devices (UNI-59). Set to false to skip"],
+  // Tap tuning (UNI-90): demo assumptions, no document gives these numbers. The real network is seeded without a flag.
+  ["GPS_STOP_RADIUS_METERS", "100", "Radius in metres within which a GPS fix of a bus reader matches a stop (UNI-90 U2)"],
+  ["TAP_SAME_TRIP_MINUTES", "30", "Minutes window of \"same trip\" when no timetable applies, metro and BRT only (UNI-90 T3)"],
   ["SEED_WALLET_DEMO", "true", "Seed demo passengers and wallets (UNI-26). Set to false to skip"],
   ["SEED_TICKET_DEMO", "true", "Seed 20 demo tickets for passenger pax02 (UNI-72). Set to false to skip"],
   ["SEED_ENTITLEMENT_CATALOG", "true", "Seed the concession entitlement catalog. Set to false to skip"],

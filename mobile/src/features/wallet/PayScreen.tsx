@@ -233,7 +233,6 @@ export function PayScreen() {
 
   return (
     <Screen title={title} icon="wallet">
-      {sandbox ? <AlertBox kind="info" message={t("wallet.sandboxNotice", { fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật." })} /> : null}
       <Card style={styles.qrCard}>
         <View style={styles.qrFrame} accessibilityLabel={t("wallet.zalopayScanByQr", { fallback: "bằng mã QR" })}>
           <QRCode value={orderUrl} size={248} ecl="H" quietZone={8} />
@@ -263,7 +262,7 @@ export function PayScreen() {
       <Card style={{ gap: 10 }}>
         <Text variant="heading">{`${t("wallet.zalopayScanWith", { fallback: "Thanh toán với" })} ZaloPay ${t("wallet.zalopayScanByQr", { fallback: "bằng mã QR" })}`}</Text>
         <Text variant="label">{t("wallet.zalopayScanGuide", { fallback: "Hướng dẫn thanh toán:" })}</Text>
-        <Text variant="muted">{`1. ${t("wallet.zalopayScanStep1", { fallback: "Bước 1: Mở ứng dụng ZaloPay Sandbox" })}`}</Text>
+        <Text variant="muted">{`1. ${t("wallet.zalopayScanStep1", { fallback: "Bước 1: Mở ứng dụng ZaloPay" })}`}</Text>
         <Text variant="muted">{`2. ${t("wallet.zalopayScanStep2", { fallback: "Bước 2: Trong app, chọn “Thanh Toán” và quét mã này" })}`}</Text>
         <Text variant="muted">{`3. ${t("wallet.zalopayScanStep3", { fallback: "Bước 3: Xác nhận thanh toán ở ứng dụng" })}`}</Text>
         <Text variant="body">
@@ -272,14 +271,6 @@ export function PayScreen() {
               "Đang cầm điện thoại này? Chụp màn hình mã QR rồi quét ảnh trong app. Đừng dùng camera sẵn của điện thoại: camera đó mở trang cổng và hiện mã ngân hàng.",
           })}
         </Text>
-        {sandbox ? (
-          <View style={styles.help}>
-            <Text variant="label">{t("wallet.scan.sandboxHelpTitle", { fallback: "Lần đầu dùng ZaloPay Sandbox?" })}</Text>
-            <Text variant="caption">{`• ${t("wallet.scan.sandboxHelp1", { fallback: "Cài app ZaloPay Sandbox từ trang developers.zalopay.vn, không dùng app ZaloPay thật." })}`}</Text>
-            <Text variant="caption">{`• ${t("wallet.scan.sandboxHelp2", { fallback: "Đăng nhập bằng số điện thoại; mã OTP mặc định theo trang ví thử của ZaloPay là 111111." })}`}</Text>
-            <Text variant="caption">{`• ${t("wallet.scan.sandboxHelp3", { fallback: "Định danh trong app, rồi nạp tiền thử ở mục Deposit trước khi quét, vì ví mới chưa có số dư." })}`}</Text>
-          </View>
-        ) : null}
         <Button kind="primary" loading={checking} title={t("wallet.zalopayScanDone", { fallback: "Tôi đã thanh toán" })} onPress={() => void payNow()} />
         <Button title={t("wallet.scan.backToWallet", { fallback: "Về ví" })} onPress={backToWallet} />
         <Button

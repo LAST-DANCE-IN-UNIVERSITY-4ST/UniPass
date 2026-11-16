@@ -1,6 +1,6 @@
 import { apiRequest, ApiError } from "../lib/api/apiClient"
 import type { PageResponse } from "../types/page"
-import type { PassengerTicket, PayTicketOrderResult, TicketOrder } from "../types/ticket"
+import type { PassengerTicket, PayTicketOrderResult, TicketOrder, LegalDocumentDto } from "../types/ticket"
 
 /** Narrows `data` of `POST /ticket-orders` (`TicketOrderResponse.java`). Server-fixed fields only; no price is computed here. */
 function toTicketOrder(data: unknown): TicketOrder {
@@ -24,7 +24,7 @@ function toPayResult(data: unknown): PayTicketOrderResult {
   if (result === null || typeof result !== "object" || !result.order || !Array.isArray(result.tickets)) {
     throw new ApiError(0, "")
   }
-  return { order: toTicketOrder(result.order), tickets: result.tickets }
+  return { order: toTicketOrder(result.order), tickets: result.tickets, payment: result.payment ?? null, balanceAfterVnd: result.balanceAfterVnd ?? null }
 }
 
 /**
@@ -44,11 +44,12 @@ export async function placeTicketOrder(transitAccountId: string, productCode: st
 }
 
 /** Pays an AWAITING_PAYMENT order from the wallet and receives the issued tickets. Same `idempotencyKey` contract as above. */
-export async function payTicketOrder(ticketOrderId: string, idempotencyKey: string): Promise<PayTicketOrderResult> {
+export async function payTicketOrder(ticketOrderId: string, idempotencyKey: string, pin?: string): Promise<PayTicketOrderResult> {
   return toPayResult(
     await apiRequest<unknown>(`/ticket-orders/${ticketOrderId}/payments`, {
       method: "POST",
-      body: { method: "WALLET" },
+      // The wallet PIN confirms a payment above 0 VND; the server checks it and ignores it for a free order (UNI-90 Q15, Q16).
+      body: { method: "WALLET", ...(pin ? { pin } : {}) },
       headers: { "Idempotency-Key": idempotencyKey },
     }),
   )
@@ -69,4 +70,9 @@ export function cancelTicket(passengerTicketId: string, idempotencyKey: string):
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
   })
+}
+
+/** The official legal documents the ticket prices rest on, for the "Căn cứ pháp lý" lines of the order confirmation (UNI-90 Q14). */
+export function listLegalBasis(): Promise<LegalDocumentDto[]> {
+  return apiRequest<LegalDocumentDto[]>("/fares/legal-basis")
 }

@@ -21,6 +21,8 @@ Ngày 26/10/2026 phần bù trừ chia đôi giữa Tuấn Anh và Kiên, theo c
 
 Bảo giữ nguyên module Đo.
 
+**Đổi ngày 16/11/2026 (UNI-90, câu Q25, theo lời người vận hành):** Tuấn Anh đảm nhận module Đo (tuyến, điểm dừng, quẹt vào, quẹt ra, chuyến đi). Bảo chỉ còn phần xác minh (xác thực căn cước, duyệt đối tượng miễn giảm), màn staff thống kê quẹt vào quẹt ra và tìm chuyến đi. Câu Q26 cùng ngày: Bảo giữ thêm phần hành khách và đối tượng miễn giảm, cảnh báo gian lận, và màn tìm tuyến, điểm dừng cho khách.
+
 Chi tiết từng module ở `docs/specs/<người>/00-module-*.md`. Giao diện giữa ba module: [03-giao-dien-module.md](../specs/architecture/03-giao-dien-module.md).
 
 ## Báo cáo gồm những file nào

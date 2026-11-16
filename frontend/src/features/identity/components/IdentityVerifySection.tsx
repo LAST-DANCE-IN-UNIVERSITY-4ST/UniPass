@@ -1,129 +1,29 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Alert, App, Button, Form, Input, Progress, Spin, Tag, Typography, Upload } from "antd"
+import { Alert, App, Button, Card, Form, Input, Progress, Spin, Tag, Typography } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
-import { DeleteOutlined, InboxOutlined, IdcardOutlined, ReloadOutlined } from "@ant-design/icons"
+import {
+  BulbOutlined,
+  CameraOutlined,
+  CheckCircleOutlined,
+  FormOutlined,
+  IdcardOutlined,
+  LockOutlined,
+  QrcodeOutlined,
+  SafetyCertificateOutlined,
+  ScanOutlined,
+  SendOutlined,
+  FileSearchOutlined,
+} from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
-import { compressImageForUpload } from "../../../lib/images/compressImage"
 import { getMyIdentityStatus, ocrCccdPhotos, submitIdentityVerification } from "../../../services/identityService"
 import type { PassengerIdentityStatusDto } from "../../../types/identity"
-
-async function withPreview(files: UploadFile[]): Promise<UploadFile[]> {
-  const file = files.slice(-1)[0]
-  if (!file?.originFileObj) return files.slice(-1)
-  const compressed = await compressImageForUpload(file.originFileObj as File)
-  const url = URL.createObjectURL(compressed)
-  return [
-    {
-      ...file,
-      name: compressed.name,
-      type: compressed.type,
-      size: compressed.size,
-      originFileObj: compressed as UploadFile["originFileObj"],
-      preview: url,
-      thumbUrl: url,
-    },
-  ]
-}
-
-function revokePreviews(files: UploadFile[]) {
-  for (const file of files) {
-    const url = typeof file.preview === "string" ? file.preview : file.thumbUrl
-    if (typeof url === "string" && url.startsWith("blob:")) {
-      URL.revokeObjectURL(url)
-    }
-  }
-}
-
-type CccdPhotoFieldProps = {
-  label: string
-  hint: string
-  fileList: UploadFile[]
-  disabled?: boolean
-  onChange: (next: UploadFile[]) => void
-  replaceLabel: string
-  removeLabel: string
-}
-
-function CccdPhotoField({
-  label,
-  hint,
-  fileList,
-  disabled,
-  onChange,
-  replaceLabel,
-  removeLabel,
-}: CccdPhotoFieldProps) {
-  const preview = fileList[0]?.preview || fileList[0]?.thumbUrl
-  const fileName = fileList[0]?.name
-
-  return (
-    <Form.Item label={label} required>
-      {preview ? (
-        <div className="space-y-2">
-          <div className="overflow-hidden rounded-md border border-border bg-surface-muted">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={preview}
-              alt={fileName || label}
-              className="max-h-56 w-full object-contain bg-white"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
-            <span className="truncate max-w-[220px]">{fileName}</span>
-            <Upload
-              accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-              maxCount={1}
-              showUploadList={false}
-              beforeUpload={() => false}
-              disabled={disabled}
-              onChange={({ fileList: next }) => {
-                revokePreviews(fileList)
-                void withPreview(next).then(onChange)
-              }}
-            >
-              <Button size="small" icon={<ReloadOutlined />} disabled={disabled}>
-                {replaceLabel}
-              </Button>
-            </Upload>
-            <Button
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              disabled={disabled}
-              onClick={() => {
-                revokePreviews(fileList)
-                onChange([])
-              }}
-            >
-              {removeLabel}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Upload.Dragger
-          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-          maxCount={1}
-          fileList={fileList}
-          showUploadList={false}
-          beforeUpload={() => false}
-          disabled={disabled}
-          onChange={({ fileList: next }) => {
-            void withPreview(next).then(onChange)
-          }}
-        >
-          <p className="ant-upload-drag-icon">
-            <InboxOutlined />
-          </p>
-          <p className="ant-upload-text">{hint}</p>
-        </Upload.Dragger>
-      )}
-    </Form.Item>
-  )
-}
+import { revokePreviews } from "../lib/photoPreview"
+import { CccdPhotoCard } from "./CccdPhotoCard"
+import { VerifyStepper, type VerifyStepItem } from "./VerifyStepper"
 
 type FormValues = {
   idNumber: string
@@ -144,9 +44,11 @@ type Props = {
   forceResubmit?: boolean
   /** Bump to re-fetch status (e.g. after FMC approve via live notification). */
   refreshKey?: number
+  /** Shows the four-step process bar on top: used by the stand-alone check, not inside the ticket flow that has its own bar. */
+  stepper?: boolean
 }
 
-export function IdentityVerifySection({ onStatusChange, forceResubmit = false, refreshKey = 0 }: Props) {
+export function IdentityVerifySection({ onStatusChange, forceResubmit = false, refreshKey = 0, stepper = false }: Props) {
   const { t } = useTranslation()
   const { message: toast, modal } = App.useApp()
   const [form] = Form.useForm<FormValues>()
@@ -296,7 +198,11 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
       })
       applyStatus(next)
       // Keep photos + form values so the passenger can still review what was submitted.
-      toast.success(t("identity.submitSuccess", { fallback: "Đã nộp ảnh. Chờ nhân viên duyệt." }))
+      toast.success(
+        next.verifiedEnoughForEntitlement
+          ? t("identity.autoVerified", { fallback: "Căn cước đã được xác thực." })
+          : t("identity.submitSuccess", { fallback: "Đã nộp ảnh. Hồ sơ chờ nhân viên kiểm tra." }),
+      )
     } catch (err) {
       showError(
         err instanceof ApiError
@@ -308,30 +214,42 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
     }
   }
 
+  // The four steps of the check, shown by the process bar (UNI-90).
+  const stepItems: readonly VerifyStepItem[] = [
+    { key: "photos", title: t("identity.flow.step1Title", { fallback: "Chụp 2 mặt căn cước" }), hint: t("identity.flow.step1Hint", { fallback: "Mặt trước và mặt sau" }), icon: <CameraOutlined aria-hidden /> },
+    { key: "read", title: t("identity.flow.step2Title", { fallback: "Đọc thông tin" }), hint: t("identity.flow.step2Hint", { fallback: "Hệ thống tự đọc" }), icon: <ScanOutlined aria-hidden /> },
+    { key: "confirm", title: t("identity.flow.step3Title", { fallback: "Kiểm tra và xác nhận" }), hint: t("identity.flow.step3Hint", { fallback: "Soát lại thông tin" }), icon: <FileSearchOutlined aria-hidden /> },
+    { key: "qr", title: t("identity.flow.step4Title", { fallback: "Nhận mã QR" }), hint: t("identity.flow.step4Hint", { fallback: "Đi xe bằng số dư ví" }), icon: <QrcodeOutlined aria-hidden /> },
+  ]
+
   if (loading) {
     return <Typography.Text type="secondary">{t("common.loading", { fallback: "Đang tải..." })}</Typography.Text>
   }
 
   if (status?.verifiedEnoughForEntitlement && !forceResubmit) {
     return (
-      <div className="space-y-2">
-        <Alert
-          type="success"
-          showIcon
-          message={t("identity.verifiedTitle", { fallback: "Danh tính đã xác thực" })}
-          description={t("identity.verifiedHint", {
-            fallback: "Bạn có thể nộp hồ sơ miễn giảm bên dưới.",
-          })}
-        />
-        <div className="flex flex-wrap gap-2 items-center text-sm">
-          <Tag color="green">{status.verificationLevel}</Tag>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+        {stepper ? <VerifyStepper items={stepItems} current={stepItems.length} /> : null}
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-3 rounded-2xl border border-success bg-success-soft px-6 py-8 text-center">
+        <SafetyCertificateOutlined className="text-5xl text-success" aria-hidden />
+        <h3 className="m-0 text-lg font-bold text-text">
+          {t("identity.verifiedTitle", { fallback: "Danh tính đã xác thực" })}
+        </h3>
+        <p className="m-0 max-w-md text-sm text-text-muted">
+          {t("identity.verifiedHint", { fallback: "Thông tin căn cước đã được duyệt. Bạn có thể tiếp tục." })}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+          <Tag color="green" className="m-0">
+            {status.verificationLevel}
+          </Tag>
           {status.idNumberLast4 ? (
-            <span className="text-text-muted">
+            <span className="font-mono text-text">
               {t("identity.last4", { fallback: "CCCD ····" })}
               {status.idNumberLast4}
             </span>
           ) : null}
         </div>
+      </div>
       </div>
     )
   }
@@ -342,14 +260,24 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
   const uploadLocked = pending || ocrLoading || saving
   const ocrTip = t("identity.ocrRunning", { fallback: "Đang đọc thông tin trên CCCD…" })
 
+  const hasPhotos = frontList.length > 0 && backList.length > 0
+  // 0 photos, 1 reading the card, 2 check and confirm (also while sending or waiting for staff).
+  const stage = ocrLoading ? 1 : hasPhotos || pending ? 2 : 0
+
   return (
-    <div className="space-y-4">
-      <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
-        {t("identity.applyHint", {
-          fallback:
-            "Tải đúng 1 ảnh mặt trước và 1 ảnh mặt sau CCCD (đúng ô). Ảnh khác hoặc đổi chỗ mặt sẽ bị từ chối. Hệ thống tự đọc và điền thông tin.",
-        })}
-      </Typography.Paragraph>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      {stepper ? (
+        <div className="rounded-2xl border border-border bg-surface px-3 py-5 shadow-card sm:px-6">
+          <VerifyStepper items={stepItems} current={stage} busy={ocrLoading || saving} />
+        </div>
+      ) : (
+        <p className="m-0 text-center text-sm text-text-muted">
+          {t("identity.applyHint", {
+            fallback:
+              "Tải đúng 1 ảnh mặt trước và 1 ảnh mặt sau CCCD (đúng ô). Ảnh khác hoặc đổi chỗ mặt sẽ bị từ chối. Hệ thống tự đọc và điền thông tin.",
+          })}
+        </p>
+      )}
 
       {pending ? (
         <Alert
@@ -399,71 +327,131 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
           onFinish={(v) => void onFinish(v)}
           disabled={formLocked}
           aria-busy={ocrLoading}
-          className="max-w-xl"
+          className="flex flex-col gap-5"
         >
-          <CccdPhotoField
-            label={t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
-            hint={t("identity.photoFrontHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt trước." })}
-            fileList={frontList}
-            disabled={uploadLocked}
-            replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
-            removeLabel={t("common.delete", { fallback: "Xóa" })}
-            onChange={(next) => {
-              ocrKeyRef.current = ""
-              setFrontList(next)
-            }}
-          />
-          <CccdPhotoField
-            label={t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
-            hint={t("identity.photoBackHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt sau." })}
-            fileList={backList}
-            disabled={uploadLocked}
-            replaceLabel={t("identity.replacePhoto", { fallback: "Đổi ảnh" })}
-            removeLabel={t("common.delete", { fallback: "Xóa" })}
-            onChange={(next) => {
-              ocrKeyRef.current = ""
-              setBackList(next)
-            }}
-          />
+          <section className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-6">
+            <h3 className="m-0 mb-4 inline-flex items-center gap-2 text-base font-bold text-text">
+              <CameraOutlined className="text-primary" aria-hidden />
+              {t("identity.sectionPhotos", { fallback: "Ảnh căn cước công dân" })}
+            </h3>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <CccdPhotoCard
+                step={1}
+                side="front"
+                label={t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
+                hint={t("identity.photoFrontHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt trước." })}
+                fileList={frontList}
+                disabled={uploadLocked}
+                onChange={(next) => {
+                  ocrKeyRef.current = ""
+                  setFrontList(next)
+                }}
+              />
+              <CccdPhotoCard
+                step={2}
+                side="back"
+                label={t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
+                hint={t("identity.photoBackHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt sau." })}
+                fileList={backList}
+                disabled={uploadLocked}
+                onChange={(next) => {
+                  ocrKeyRef.current = ""
+                  setBackList(next)
+                }}
+              />
+            </div>
+            <ul className="m-0 mt-5 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-3">
+              {[
+                { icon: <BulbOutlined aria-hidden />, text: t("identity.flow.tipLight", { fallback: "Đủ sáng, không bị lóa" }) },
+                { icon: <ScanOutlined aria-hidden />, text: t("identity.flow.tipCorners", { fallback: "Thấy rõ bốn góc thẻ" }) },
+                { icon: <CheckCircleOutlined aria-hidden />, text: t("identity.flow.tipValid", { fallback: "Căn cước còn hạn sử dụng" }) },
+              ].map((tip) => (
+                <li key={tip.text} className="flex items-center gap-2 rounded-xl bg-primary-soft px-3 py-2 text-xs font-semibold text-text">
+                  <span className="text-base text-primary">{tip.icon}</span>
+                  {tip.text}
+                </li>
+              ))}
+            </ul>
+          </section>
 
-          <Form.Item
-            name="idNumber"
-            label={t("identity.idNumber", { fallback: "Số CCCD" })}
-            rules={[{ required: true, message: t("identity.idNumberRequired", { fallback: "Nhập số CCCD" }) }]}
+          <Card
+            size="small"
+            className={`rounded-2xl border-border shadow-card ${hasPhotos || pending ? "" : "hidden"}`}
+            title={
+              <span className="inline-flex items-center gap-2 font-semibold text-text">
+                <FormOutlined className="text-primary" aria-hidden />
+                {t("identity.sectionInfo", { fallback: "Thông tin trên căn cước" })}
+              </span>
+            }
+            extra={
+              <span className="hidden text-xs text-text-muted sm:inline">
+                {t("identity.flow.infoNote", { fallback: "Kiểm tra lại, sửa nếu hệ thống đọc chưa đúng" })}
+              </span>
+            }
           >
-            <Input maxLength={12} placeholder="012345678901" />
-          </Form.Item>
-          <Form.Item name="fullName" label={t("identity.fullName", { fallback: "Họ và tên" })}>
-            <Input maxLength={150} />
-          </Form.Item>
-          <Form.Item name="dateOfBirth" label={t("identity.dateOfBirth", { fallback: "Ngày sinh" })}>
-            <Input placeholder="dd/MM/yyyy" />
-          </Form.Item>
-          <Form.Item name="sex" label={t("identity.sex", { fallback: "Giới tính" })}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="nationality" label={t("identity.nationality", { fallback: "Quốc tịch" })}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="placeOfOrigin" label={t("identity.placeOfOrigin", { fallback: "Quê quán" })}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="placeOfResidence" label={t("identity.placeOfResidence", { fallback: "Thường trú" })}>
-            <Input.TextArea rows={2} />
-          </Form.Item>
-          <Form.Item name="issueDate" label={t("identity.issueDate", { fallback: "Ngày cấp" })}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="expiryDate" label={t("identity.expiryDate", { fallback: "Có giá trị đến" })}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="features" label={t("identity.features", { fallback: "Đặc điểm nhận dạng" })}>
-            <Input.TextArea rows={2} />
-          </Form.Item>
+            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+              <Form.Item
+                name="idNumber"
+                label={t("identity.idNumber", { fallback: "Số CCCD" })}
+                rules={[{ required: true, message: t("identity.idNumberRequired", { fallback: "Nhập số CCCD" }) }]}
+              >
+                <Input maxLength={12} placeholder="012345678901" />
+              </Form.Item>
+              <Form.Item name="fullName" label={t("identity.fullName", { fallback: "Họ và tên" })}>
+                <Input maxLength={150} />
+              </Form.Item>
+              <Form.Item name="dateOfBirth" label={t("identity.dateOfBirth", { fallback: "Ngày sinh" })}>
+                <Input placeholder="dd/MM/yyyy" />
+              </Form.Item>
+              <Form.Item name="sex" label={t("identity.sex", { fallback: "Giới tính" })}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="nationality" label={t("identity.nationality", { fallback: "Quốc tịch" })}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="issueDate" label={t("identity.issueDate", { fallback: "Ngày cấp" })}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="expiryDate" label={t("identity.expiryDate", { fallback: "Có giá trị đến" })}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="placeOfOrigin" label={t("identity.placeOfOrigin", { fallback: "Quê quán" })}>
+                <Input />
+              </Form.Item>
+              <Form.Item
+                name="placeOfResidence"
+                label={t("identity.placeOfResidence", { fallback: "Nơi thường trú" })}
+                className="md:col-span-2"
+              >
+                <Input.TextArea rows={2} />
+              </Form.Item>
+              <Form.Item
+                name="features"
+                label={t("identity.features", { fallback: "Đặc điểm nhận dạng" })}
+                className="md:col-span-2"
+              >
+                <Input.TextArea rows={2} />
+              </Form.Item>
+            </div>
+          </Card>
 
-          <Button type="primary" htmlType="submit" loading={saving} disabled={pending || ocrLoading}>
-            {t("identity.submit", { fallback: "Gửi xác thực" })}
-          </Button>
+          <div className="flex flex-col items-center gap-2">
+            <Button
+              type="primary"
+              size="large"
+              htmlType="submit"
+              icon={<SendOutlined aria-hidden />}
+              loading={saving}
+              disabled={pending || ocrLoading || !hasPhotos}
+              className="h-12 w-full max-w-sm rounded-full font-semibold"
+            >
+              {t("identity.submit", { fallback: "Gửi xác thực" })}
+            </Button>
+            <p className="m-0 inline-flex items-center gap-1.5 text-xs text-text-muted">
+              <LockOutlined aria-hidden />
+              {t("identity.flow.privacy", { fallback: "Ảnh chỉ dùng để xác thực danh tính của bạn." })}
+            </p>
+          </div>
         </Form>
       </Spin>
     </div>

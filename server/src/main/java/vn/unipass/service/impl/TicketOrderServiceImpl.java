@@ -73,6 +73,7 @@ import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TicketOrderService;
+import vn.unipass.service.WalletPinService;
 import vn.unipass.service.TicketPriceService;
 import vn.unipass.service.calculator.IdempotencyKeys;
 import vn.unipass.service.calculator.TicketNumbers;
@@ -98,6 +99,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     TicketNumberJdbcRepository numberCounters;
     TicketPriceService ticketPriceService;
     IdempotencyService idempotencyService;
+    WalletPinService walletPinService;
     LedgerService ledgerService;
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
@@ -142,6 +144,14 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         if (request.getMethod() != PaymentMethod.WALLET) {
             log.warn("[TicketOrderService.payOrder] method {} is not supported", request.getMethod());
             throw new AppException(ErrorCode.PAYMENT_METHOD_NOT_SUPPORTED);
+        }
+
+        // The wallet PIN confirms the payment (UNI-90 Q15). A free order (0 VND, FREE_POOR) has no payment step (Q16).
+        if (order.getTotalAmountVnd() != null && order.getTotalAmountVnd() > 0) {
+            if (request.getPin() == null || request.getPin().isBlank()) {
+                throw new AppException(ErrorCode.WALLET_PIN_INCORRECT);
+            }
+            walletPinService.verifyPin(order.getBuyerTransitAccountId(), request.getPin());
         }
 
         IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.PAYMENT, userId, idempotencyKey,
@@ -289,7 +299,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         ticketOrderRepository.saveAndFlush(order);
 
         // Tells the buyer the purchase went through: items, amount, tickets issued and the balance left (UNI-81, request of 2026-11-11).
-        String items = lines.stream().map(line -> line.getQuantity() + " × " + products.get(line.getTicketProductId()).getProductCode())
+        String items = lines.stream().map(line -> line.getQuantity() + " × " + NotificationFormats.productName(products.get(line.getTicketProductId()).getProductCode()))
                 .collect(Collectors.joining(", "));
         transitAccountRepository.findById(order.getBuyerTransitAccountId()).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
                 notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_PURCHASED, passengerId,
@@ -306,6 +316,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                 .order(ticketOrderMapper.toOrderResponse(order, lines, codes))
                 .payment(ticketOrderMapper.toPaymentResponse(payment))
                 .tickets(tickets.stream().map(ticket -> ticketOrderMapper.toTicketResponse(ticket, codes)).toList())
+                .balanceAfterVnd(entry.balanceAfterVnd())
                 .build();
     }
 

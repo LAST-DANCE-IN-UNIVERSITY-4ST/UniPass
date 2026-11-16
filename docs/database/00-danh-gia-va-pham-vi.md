@@ -16,7 +16,7 @@ Thiết kế **chưa chuẩn vận hành** ở ba điểm so với quy trình Tr
 
 Ba điểm nữa cần có trong dữ liệu, không phải sai công thức:
 
-- Miễn cước xe buýt khi **điểm lên nằm trong Vành đai 1**, 01/07/2026–30/06/2027 (không gồm xe buýt du lịch). `tblStop.ZoneCode`.
+- Miễn cước xe buýt khi **điểm lên nằm trong Vành đai 1**, 01/07/2026–30/06/2027 (không gồm xe buýt du lịch). `tblStop.ZoneCode`. Căn cứ: NQ 68/2026/NQ-HĐND Điều 8 khoản 1 (15/06/2026). Điều 8 viết "hành trình di chuyển trong phạm vi khu vực Vành đai 1". Đã chốt 16/11/2026 (UNI-90 R1 b): miễn chỉ khi **cả điểm lên và điểm xuống** trong Vành đai 1 (9 phường, NQ 57/2025 Điều 3 khoản 6).
 - Thêm đối tượng **hộ nghèo** (`FREE_POOR`). Người ≥ 60 tuổi dùng CCCD hoặc thẻ ảo — ngưỡng là **từ 60**, không phải “trên 60”.
 - QR thẻ ảo **đổi mỗi 30 giây**.
 

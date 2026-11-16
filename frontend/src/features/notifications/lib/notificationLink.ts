@@ -57,7 +57,7 @@ export function notificationHref(notification: NotificationDto): string | null {
     case "ENTITLEMENT_RECEIVED":
       return "/profile"
     case "IDENTITY_SUBMITTED":
-      return "/identity/review"
+      return "/entitlements/review"
     case "ENTITLEMENT_SUBMITTED":
       return "/entitlements/review"
     default:

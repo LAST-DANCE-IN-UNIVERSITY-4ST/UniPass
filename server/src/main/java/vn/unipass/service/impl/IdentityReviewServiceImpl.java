@@ -144,7 +144,7 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
                 Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
                         "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
-                        "nextStep", "Bạn đã có thể nộp hồ sơ ưu đãi trên ứng dụng."),
+                        "nextStep", "Bạn đã có thể nộp hồ sơ miễn giảm trên ứng dụng."),
                 Map.of(), Map.of("passengerIdentityId", passengerIdentityId)));
         systemLogService.log("IdentityReviewService", "approve", "INFO",
                 "identity=" + passengerIdentityId + " passenger=" + passenger.getPassengerId());

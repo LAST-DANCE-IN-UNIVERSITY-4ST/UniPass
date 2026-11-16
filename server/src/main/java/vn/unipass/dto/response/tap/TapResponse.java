@@ -38,5 +38,19 @@ public record TapResponse(
         /** Travelled distance in metres when completed. */
         Integer distanceM,
         /** Resolved variant name / travel direction (e.g. 'Metro 2A chiều về'). */
-        String routeVariantName) {
+        String routeVariantName,
+        /** Name of the route of the ride, for the AFC screen (UNI-90 Q1). */
+        String routeName,
+        /** Stored trip key of the ride: bus SHIFT:id, metro line:direction:HH:mm, or null when no schedule applies. */
+        String tripKey,
+        /** Scheduled departure time (HH:mm) of the trip, for "chuyến này bắt đầu lúc mấy giờ" (UNI-90 Q1). */
+        String tripDepartTime,
+        /** Label of the vehicle of a bus reader (Xe 01-01), null at a gate. */
+        String vehiclePlate,
+        /** True for a tap-in repeated inside one trip: same ride, no new hold, no new charge (UNI-90 Q4). */
+        boolean repeatTap,
+        /** Application of the approved concession whose face photo the gate staff may see, or null (UNI-90 job 2). */
+        java.util.UUID portraitEntitlementId,
+        /** Evidence id of that face photo, fetched from /afc/portraits/{entitlementId}/{evidenceId}. */
+        Long portraitEvidenceId) {
 }

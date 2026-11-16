@@ -16,4 +16,6 @@ public class PayTicketOrderResponse {
     TicketOrderResponse order;
     PaymentResponse payment;
     List<PassengerTicketResponse> tickets;
+    /** Wallet balance right after the payment, for the confirmation screen. */
+    Long balanceAfterVnd;
 }

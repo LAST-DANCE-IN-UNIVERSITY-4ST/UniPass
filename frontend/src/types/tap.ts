@@ -29,14 +29,33 @@ export type TapResponseDto = {
   distanceM?: number | null
   /** Resolved variant name / travel direction (e.g. 'Metro 2A chiều về'). */
   routeVariantName?: string | null
+  /** Name of the route of the ride, for the AFC screen (UNI-90 Q1). */
+  routeName?: string | null
+  /** Trip key: bus SHIFT:id, metro line:direction:HH:mm, null when no schedule applies. */
+  tripKey?: string | null
+  /** Scheduled departure of the trip, HH:mm: "chuyến này bắt đầu lúc mấy giờ" (UNI-90 Q1). */
+  tripDepartTime?: string | null
+  /** Demo label of the bus, null at a gate. */
+  vehiclePlate?: string | null
+  /** True when the same trip was tapped in again: same ride, nothing held or charged (UNI-90 Q4). */
+  repeatTap?: boolean
+  /** Application of the approved concession whose face photo the gate staff see (UNI-90 job 2). */
+  portraitEntitlementId?: string | null
+  /** Evidence id of that face photo. */
+  portraitEvidenceId?: number | null
 }
 
 export type TapRequestDto = {
   deviceId: number
   deviceSeq: number
   qrCode: string
-  routeId: number
-  stopId: number
+  /** Gate at a stop: required. A bus reader leaves it out; the route comes from the vehicle's shift (UNI-90 U4). */
+  routeId?: number
+  /** Gate at a stop: required. A bus reader leaves it out; the stop comes from the GPS fix (UNI-90 U2). */
+  stopId?: number
+  /** GPS fix of a bus reader, in degrees. */
+  lat?: number
+  lng?: number
   direction: GateDirection
   /** Optional vehicle direction ('OUT' | 'IN') for bus validators; omitted for bidirectional station gates. */
   routeDirection?: "OUT" | "IN"

@@ -55,8 +55,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(orgAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(financeViewer).contains("SETTLEMENT:READ");
-        // FRAUD:VIEW is sensitive since V23 (UNI-100, module Đo).
-        assertThat(sensitive).containsExactlyInAnyOrder("SETTLEMENT:APPROVE", "FAREPOLICY:MANAGE", "FRAUD:VIEW");
+        // FRAUD:VIEW is sensitive since V23 (UNI-100, module Đo); SETTLEMENT:VOID since V42 (UNI-88).
+        assertThat(sensitive).containsExactlyInAnyOrder("SETTLEMENT:APPROVE", "FAREPOLICY:MANAGE", "FRAUD:VIEW", "SETTLEMENT:VOID");
     }
 
     @Test

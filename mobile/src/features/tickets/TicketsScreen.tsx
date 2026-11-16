@@ -1,34 +1,34 @@
-import { useLocalSearchParams } from "expo-router"
+import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Screen, Segmented } from "../../components/ui"
 import { useTranslation } from "../../lib/i18n/i18nContext"
-import { BuyTicket } from "./BuyTicket"
+import { MyQrPanel } from "../card/MyQrPanel"
 import { MyTickets } from "./MyTickets"
 
-type Tab = "mine" | "buy"
+type Tab = "qr" | "bought"
 
-/** Two tabs: the rider's tickets and buying a new one (UNI-80 Q2). Route search and the timetable are on the Trips tab. */
+/** "Vé của tôi": the ride QR code first, the tickets already bought beside it, the same as the web. Buying is on the home screen (UNI-90). */
 export function TicketsScreen() {
   const { t } = useTranslation()
-  const params = useLocalSearchParams<{ tab?: string }>()
-  const [tab, setTab] = useState<Tab>(params.tab === "buy" ? "buy" : "mine")
+  const router = useRouter()
+  const [tab, setTab] = useState<Tab>("qr")
   const [refreshToken, setRefreshToken] = useState(0)
   return (
     <Screen
-      title={t("ticket.pageTitle", { fallback: "Vé" })}
-      subtitle={t("ticket.pageSubtitle", { fallback: "Vé ngày, tuần hoặc tháng dùng chung xe buýt và metro, thanh toán từ ví." })}
-      icon="schedule"
+      title={t("ticket.myTicketsTitle", { fallback: "Vé của tôi" })}
+      subtitle={t("ticket.myTicketsSubtitle", { fallback: "Mở mã QR để quẹt khi lên tàu, xe, hoặc xem lại các vé đã mua." })}
+      icon="qrcode"
       onRefresh={() => setRefreshToken((value) => value + 1)}
     >
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
         options={[
-          { value: "mine", label: t("ticket.myTicketsTab", { fallback: "Vé của tôi" }) },
-          { value: "buy", label: t("ticket.buyTab", { fallback: "Mua vé" }) },
+          { value: "qr", label: t("ticket.tabQr", { fallback: "Mã QR đi xe" }) },
+          { value: "bought", label: t("ticket.tabBought", { fallback: "Vé đã mua" }) },
         ]}
       />
-      {tab === "mine" ? <MyTickets refreshToken={refreshToken} onBuy={() => setTab("buy")} /> : <BuyTicket onBought={() => setRefreshToken((value) => value + 1)} />}
+      {tab === "qr" ? <MyQrPanel refreshToken={refreshToken} /> : <MyTickets refreshToken={refreshToken} onBuy={() => router.push("/home")} />}
     </Screen>
   )
 }

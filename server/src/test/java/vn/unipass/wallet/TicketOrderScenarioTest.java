@@ -24,7 +24,7 @@ import vn.unipass.exception.ErrorCode;
  */
 class TicketOrderScenarioTest extends TicketSalesScenarioSupport {
 
-    private static final PayTicketOrderRequest WALLET = PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).build();
+    private static final PayTicketOrderRequest WALLET = PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).pin(PIN).build();
 
     private static TicketOrderLineRequest line(String productCode, int quantity) {
         return TicketOrderLineRequest.builder().productCode(productCode).quantity(quantity).build();

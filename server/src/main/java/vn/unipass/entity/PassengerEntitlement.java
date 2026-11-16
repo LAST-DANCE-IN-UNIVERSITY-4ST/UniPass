@@ -60,4 +60,8 @@ public class PassengerEntitlement extends BaseEntity {
 
     @Column(name = "RejectReason", length = 300)
     String rejectReason;
+
+    /** Result of comparing the proof with the citizen ID (name, date of birth, place), for the staff who decide. */
+    @Column(name = "MatchNote", length = 400)
+    String matchNote;
 }
