@@ -2,42 +2,57 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-29
-Nguồn tham chiếu: `.vibe/UNI-29/SPECS.md`, `docs/specs/shared/srs-11-nen-tang.md` UP-PLT-01, `docs/specs/tuan-anh/srs-06-ban-ve.md` UP-SALE-05, `docs/database/11-system-audit.md` §4.3, `docs/database/06-ticket-sales.md`
+Nguồn tham chiếu: Đặc tả Nền tảng hệ thống (UP-PLT-01), Đặc tả Bán vé (UP-SALE-05), thiết kế cơ sở dữ liệu nhóm Hệ thống nền mục 4.3, bảng câu hỏi nghiệp vụ của chức năng (`.vibe/UNI-29/SPECS.md`)
 
-# Chương 1 — Khóa chống gửi trùng
+# Chương 1 — Khóa chống gửi trùng cho lệnh tạo đơn và thanh toán
 
-Phần này nói vì sao lệnh tạo đơn và lệnh thanh toán cần một khóa chống gửi trùng, và khóa đó giải quyết việc gì.
+Phần này mô tả sự cố trừ tiền hai lần khi ứng dụng gửi lại một lệnh, quy tắc của hệ thống để chặn sự cố đó, các mục tiêu của chức năng và phạm vi đã làm.
 
-## 1.1. Khảo sát
+## 1.1. Bài toán
 
-### 1.1.1. Vì sao có thể bị trừ tiền hai lần
+Ứng dụng của hành khách gửi lệnh thanh toán lên máy chủ qua mạng điện thoại. Khi mạng chậm hoặc ngắt giữa chừng, ứng dụng không biết lệnh đã được xử lý hay chưa, nên gửi lại. Người dùng cũng có thể bấm nút thanh toán hai lần liên tiếp. Nếu máy chủ coi mỗi lần gửi là một lệnh mới thì ví bị trừ tiền hai lần, hoặc một hành khách có hai đơn vé giống nhau [3].
 
-Ứng dụng của hành khách gửi lệnh thanh toán lên máy chủ. Mạng điện thoại có thể chậm hoặc ngắt giữa chừng, nên ứng dụng không biết lệnh đã được xử lý hay chưa và gửi lại. Người dùng cũng có thể bấm nút hai lần. Nếu máy chủ coi mỗi lần gửi là một lệnh mới thì ví bị trừ tiền hai lần, hoặc một khách có hai đơn vé giống nhau ([11-system-audit.md](../../../database/11-system-audit.md) §4.3).
+Chức năng này giải quyết sự cố đó bằng một khóa chống gửi trùng (idempotency key): ứng dụng gắn một mã vào mỗi lệnh, và máy chủ nhận ra lệnh đã xử lý khi gặp lại mã đó. Yêu cầu của hệ thống là lệnh tạo đơn và lệnh thanh toán đều có khóa này, và gửi lại cùng khóa thì không tạo thêm đơn, không trừ tiền lần nữa [1][2].
 
-### 1.1.2. Yêu cầu
+## 1.2. Căn cứ pháp lý và quy định
 
-| Mã | Nội dung |
-|---|---|
-| UP-PLT-01 | Hệ thống phải lưu khóa idempotency cho lệnh tạo đơn và thanh toán |
-| UP-SALE-05 | Gửi lại cùng khóa của lệnh tạo đơn hoặc thanh toán không được tạo thêm đơn và không trừ tiền lần nữa |
+Chức năng không dựa vào văn bản pháp luật. Căn cứ là hai yêu cầu của đặc tả và các quyết định thiết kế đã được người phụ trách trả lời.
 
-Ca kiểm tra đã chốt: gọi thanh toán hai lần cùng khóa thì chỉ trừ tiền một lần.
+Bảng 1.1. Quy tắc của khóa chống gửi trùng
 
-## 1.2. Khóa chống gửi trùng là gì
+| Quy định | Nội dung | Căn cứ |
+|---|---|---|
+| Lưu khóa | Hệ thống lưu khóa cho lệnh tạo đơn và lệnh thanh toán | [1] |
+| Gửi lại cùng khóa | Không tạo thêm đơn, không trừ tiền lần nữa; trả lại kết quả của lần đầu | [2][3] |
+| Cùng khóa, khác nội dung | Bị từ chối bằng mã 409 (xung đột) | [3] |
+| Lần đầu còn đang chạy | Lần gửi thứ hai nhận mã 409 ngay, không chờ | [4] |
+| Lần đầu lỗi (ví dụ thiếu số dư) | Khóa không còn; gửi lại cùng khóa thì xử lý lại từ đầu | [4] |
+| Thời hạn khóa | 7 ngày; khóa quá hạn coi như chưa có | [4] |
+| Độ dài khóa của ứng dụng | Tối đa 70 ký tự, để khóa lưu không vượt 120 ký tự của cột lưu | [3][4] |
+| Hai người dùng cùng mã | Hai lệnh độc lập, không nhận kết quả của nhau | [4] |
 
-Khóa là một mã do ứng dụng khách tự sinh và gửi kèm lệnh. Cùng mã thì máy chủ hiểu là cùng một lệnh. Lần đầu máy chủ xử lý và lưu kết quả cùng mã đó. Lần sau gặp lại mã, máy chủ trả đúng kết quả đã lưu, không xử lý lại.
+Ca kiểm tra đã chốt trong đặc tả: gọi thanh toán hai lần cùng khóa thì chỉ trừ tiền một lần [2].
 
-## 1.3. Những tình huống phải xử lý
+## 1.3. Mục tiêu của chức năng
 
-| Tình huống | Hệ thống làm gì |
-|---|---|
-| Gửi lại cùng khóa, cùng nội dung, lần đầu đã xong | Trả lại kết quả lần đầu, không trừ tiền lần nữa |
-| Cùng khóa nhưng nội dung khác (ví dụ số tiền khác) | Từ chối 409; không đổi gì |
-| Lần đầu còn đang chạy thì lần hai đến | Từ chối 409 ngay, không chờ |
-| Lần đầu lỗi (ví dụ thiếu số dư) | Không lưu gì; sau khi khách nạp tiền, gửi lại cùng khóa thì xử lý bình thường |
-| Hai người dùng gửi cùng mã | Hai lệnh độc lập, không lộ kết quả cho nhau |
-| Khóa quá 7 ngày | Coi như chưa có |
+1. Gửi lại cùng khóa và cùng nội dung thì nhận kết quả lần đầu và không trừ tiền lần nữa (mục 2.2 và 3.3).
+2. Cùng khóa nhưng nội dung khác, hoặc lần đầu còn đang chạy, thì bị từ chối ngay bằng mã 409 (mục 2.2 và 3.3).
+3. Lệnh lỗi không để lại dấu vết, nên gửi lại cùng khóa được xử lý lại (mục 2.4 và 3.3).
+4. Hai người dùng cùng mã không nhìn thấy kết quả của nhau (mục 2.3 và 3.3).
 
-## 1.4. Công nghệ
+## 1.4. Phạm vi và giới hạn
 
-PostgreSQL 16 giữ bảng `tblIdempotencyKey` (có sẵn từ migration V12). Việc chặn hai lần gửi đồng thời dùng khóa tư vấn (advisory lock) của PostgreSQL. SHA-256 của JDK dùng để tạo dấu vân tay của lệnh. Không thêm thư viện.
+Đã xây dựng: dịch vụ khóa chống gửi trùng dùng chung cho các chức năng bán vé, chạy trong một giao dịch (transaction) cùng phần việc của người gọi [4].
+
+Đã thiết kế nhưng chưa xây dựng: tiến trình dọn các dòng khóa quá hạn [3]; việc nối dịch vụ vào lệnh tạo đơn và thanh toán vé thật, vì hai lệnh đó thuộc phần bán vé chưa làm [4].
+
+Điểm này chưa được chốt: hai chỗ chống trùng riêng của ví (nạp ví theo mã giao dịch của cổng thanh toán, giữ cước theo chuyến đi) có chuyển sang dịch vụ này hay không. Spec không nêu phần này.
+
+**Kết đoạn.** Phần này nêu sự cố trừ tiền hai lần, tám quy tắc của khóa chống gửi trùng, bốn mục tiêu và phạm vi đã làm của chức năng.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu phần Nền tảng hệ thống, mục 3, yêu cầu UP-PLT-01. (docs/specs/shared/srs-11-nen-tang.md)
+[2] Đặc tả yêu cầu phần Bán vé và đăng ký thẻ cứng, yêu cầu UP-SALE-05 và bảng ca kiểm tra mục 4. (docs/specs/tuan-anh/srs-06-ban-ve.md)
+[3] Thiết kế cơ sở dữ liệu nhóm 11, Hệ thống nền, mục 4.3 (bảng khóa chống gửi trùng). (docs/database/11-system-audit.md)
+[4] Bảng câu hỏi nghiệp vụ của chức năng khóa chống gửi trùng, các câu trả lời của người phụ trách ngày 29/10/2026. (.vibe/UNI-29/SPECS.md)

@@ -19,6 +19,8 @@ import { USE_CASE_STEREOTYPES, buildUseCaseDiagram } from "./lib/usecase.mjs"
 import { lintSpec } from "./lib/lint.mjs"
 import { findVpHome, runVpCommand } from "./lib/vp.mjs"
 import { SharedModels, SpecError, escapeXml, fail } from "./lib/xml.mjs"
+import { findRepoRoot } from "./lib/sources.mjs"
+import { diagramHash, pngProblems, sha256, verifySource } from "./verify-diagrams.mjs"
 
 /**
  * Composite the PNG onto opaque white. png_with_background is usually enough; this
@@ -52,7 +54,7 @@ const BUILDERS = {
 }
 
 function parseArgs(argv) {
-  const args = { spec: null, out: null, vpHome: process.env.VP_HOME ?? null, xmlOnly: false, lintOnly: false, strict: false }
+  const args = { spec: null, out: null, vpHome: process.env.VP_HOME ?? null, xmlOnly: false, lintOnly: false, strict: false, skipSourceCheck: false }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === "--out") args.out = argv[++i]
@@ -60,10 +62,11 @@ function parseArgs(argv) {
     else if (arg === "--xml-only") args.xmlOnly = true
     else if (arg === "--lint-only") args.lintOnly = true
     else if (arg === "--strict") args.strict = true
+    else if (arg === "--skip-source-check") args.skipSourceCheck = true
     else if (!args.spec) args.spec = arg
     else fail(`Unknown argument: ${arg}`)
   }
-  if (!args.spec) fail("Usage: uc-to-vpp.mjs <spec.json> [--out DIR] [--vp-home DIR] [--xml-only] [--lint-only] [--strict]")
+  if (!args.spec) fail("Usage: uc-to-vpp.mjs <spec.json> [--out DIR] [--vp-home DIR] [--xml-only] [--lint-only] [--strict] [--skip-source-check]")
   return args
 }
 
@@ -119,10 +122,11 @@ function exportImages(vpHome, vppPath, spec, imgDir, name) {
   // With a single diagram Visual Paradigm writes the image to the -out path itself.
   const single = existsSync(exportOut) && statSync(exportOut).isFile()
   const images = []
+  const missing = []
   for (const diagram of spec.diagrams) {
     const exported = single ? exportOut : join(exportOut, `${diagram.name}.png`)
     if (!existsSync(exported)) {
-      console.warn(`No image exported for "${diagram.name}"`)
+      missing.push(diagram.id)
       continue
     }
     const target = join(imgDir, `${diagram.id}.png`)
@@ -131,6 +135,24 @@ function exportImages(vpHome, vppPath, spec, imgDir, name) {
     images.push(target)
   }
   rmSync(exportOut, { recursive: true, force: true })
+  // A missing picture is a failed run, not a warning: the thesis would silently keep an old image.
+  if (missing.length) fail(`Visual Paradigm exported no image for: ${missing.join(", ")}`)
+  return images
+}
+
+/** img/manifest.json ties every PNG to the exact JSON it was drawn from, so a stale or hand-edited image is found. */
+function writeManifest(imgDir, spec, vpHome, images) {
+  const edition = /Visual Paradigm CE/i.test(vpHome) ? "ce" : "non-ce"
+  const diagrams = {}
+  for (const diagram of spec.diagrams) {
+    const png = join(imgDir, `${diagram.id}.png`)
+    const data = readFileSync(png)
+    const problems = pngProblems(data)
+    if (problems.length) fail(`Rendered image "${diagram.id}" is not usable: ${problems.join("; ")}`)
+    diagrams[diagram.id] = { name: diagram.name, type: diagram.type ?? "usecase", specSha256: diagramHash(diagram), pngSha256: sha256(data), renderedAt: new Date().toISOString() }
+  }
+  writeFileSync(join(imgDir, "manifest.json"), `${JSON.stringify({ edition, vpHome, diagrams }, null, 2)}\n`, "utf8")
+  if (edition !== "ce") console.warn("WARN rendered with a non-Community copy: an evaluation copy stamps a watermark. Do not use these images in the thesis.")
   return images
 }
 
@@ -144,6 +166,11 @@ function main() {
   for (const e of errors) console.error(`ERROR ${e}`)
   console.log(`Lint: ${errors.length} error(s), ${warnings.length} warning(s)`)
   if (errors.length || (args.strict && warnings.length)) fail("Fix the lint findings above (rules: template.md), then run again")
+  if (!args.skipSourceCheck) {
+    const report = verifySource(spec, findRepoRoot(dirname(specPath)))
+    for (const line of [...report.warnings, ...report.errors]) console.error(line)
+    if (report.errors.length) fail(`${report.errors.length} source error(s): the diagram says something the repo does not. Fix the JSON, or the source if the source is wrong. Nothing was drawn.`)
+  }
   if (args.lintOnly) return
   const name = basename(specPath).replace(/\.(uc|vpp)\.json$|\.json$/, "")
   const outDir = resolve(args.out ?? dirname(specPath))
@@ -167,6 +194,7 @@ function main() {
   removeBackups(vppPath)
 
   const images = exportImages(vpHome, vppPath, spec, imgDir, name)
+  writeManifest(imgDir, spec, vpHome, images)
   removeBackups(vppPath)
   rmSync(xmlPath, { force: true })
   console.log(`VP project: ${vppPath}`)

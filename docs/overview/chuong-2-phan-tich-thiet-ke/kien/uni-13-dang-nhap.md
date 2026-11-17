@@ -2,136 +2,126 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Chia & Duyệt (Clearing) - Kiên
 Người phụ trách: Kiên
 Mã Jira: UNI-13
-Nguồn tham chiếu: `.vibe/UNI-13/SPECS.md`, `.vibe/UNI-13/PLAN.md`, `docs/specs/kien/srs-01-dang-nhap.md` v0.5, `docs/database/01-iam-rbac.md`
+Nguồn tham chiếu: Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5 [docs/specs/kien/srs-01-dang-nhap.md]; Thiết kế cơ sở dữ liệu miền định danh và phân quyền [docs/database/01-iam-rbac.md]; Kế hoạch cài đặt đăng nhập phía máy chủ [.vibe/UNI-13/PLAN.md]
 
 # Chương 2 — Phân tích và thiết kế chức năng đăng nhập
 
-## 2.1. Yêu cầu chức năng
+Chương này nêu các tác nhân và yêu cầu, quy tắc có ví dụ số, luồng xử lý của từng lời gọi chính, và dữ liệu mà chức năng lưu.
 
-### 2.1.1. Hành khách
-- Đăng ký bằng họ tên, email, mật khẩu; nhận mã OTP qua email; nhập mã để kích hoạt tài khoản và vào hệ thống ngay (UP-IAM-18).
-- Xin gửi lại mã đăng ký (UP-IAM-22).
-- Đăng nhập bằng email và mật khẩu, không cần OTP (UP-IAM-02, UP-IAM-26).
+## 2.1. Tác nhân và yêu cầu
 
-### 2.1.2. Nhân viên
-- Đăng nhập hai bước: email và mật khẩu, rồi mã OTP qua email (UP-IAM-21). Chế độ demo (UNI-76): `AUTH_STAFF_LOGIN_OTP_ENABLED=false` thì đúng mật khẩu là có phiên ngay, phản hồi `otpRequired = false`; đăng ký và quên mật khẩu vẫn cần OTP.
-- Bấm "Gửi lại" ở màn nhập OTP (UNI-13 Q64b).
-- Đổi mật khẩu bắt buộc ở lần đăng nhập đầu khi có `MustChangePassword` (UP-IAM-27).
+Chức năng có ba tác nhân: hành khách, nhân viên (kể cả quản trị viên toàn hệ thống và quản trị viên của từng tổ chức), và dịch vụ email gửi mã OTP [1].
 
-### 2.1.3. Dùng chung
-- Quên mật khẩu: nhập email → nhập mã OTP → nhập mật khẩu mới (UP-IAM-13, UNI-13 Q65, Q79).
-- Xem người đang đăng nhập, đăng xuất, đổi mật khẩu (UP-IAM-04, 25, 27).
-- Lấy token CSRF trước request đổi dữ liệu đầu tiên (UP-IAM-14, Q73).
+Bảng 2.1. Yêu cầu chức năng của đăng nhập
 
-Các chức năng quản trị (tạo nhân viên, khóa, gán vai trò, UP-IAM-19, 20) chưa làm trong UNI-13 (Q63).
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
+|---|---|---|---|
+| UP-IAM-18 | Đăng ký bằng họ tên, email, mật khẩu; nhận mã OTP qua email; nhập mã để kích hoạt tài khoản và vào hệ thống ngay | Hành khách | [2] |
+| UP-IAM-22 | Xin gửi lại mã đăng ký | Hành khách | [3] |
+| UP-IAM-26 | Đăng nhập bằng email và mật khẩu; hành khách không cần OTP | Hành khách, nhân viên | [4] |
+| UP-IAM-21 | Nhân viên đăng nhập hai bước: email và mật khẩu, rồi mã OTP. Ở chế độ trình diễn, đúng mật khẩu là có phiên ngay; đăng ký và quên mật khẩu vẫn cần OTP | Nhân viên | [5] |
+| UP-IAM-22 | Nhân viên bấm "Gửi lại" ở màn nhập OTP; lời gọi gửi lại chỉ cần email | Nhân viên | [3][12] |
+| UP-IAM-27 | Lần đăng nhập đầu của tài khoản có cờ buộc đổi mật khẩu phải đổi mật khẩu trước khi dùng chức năng khác | Nhân viên | [6] |
+| UP-IAM-13 | Quên mật khẩu: nhập email, nhập mã OTP, nhập mật khẩu mới | Hành khách, nhân viên | [7][12] |
+| UP-IAM-25 | Đăng xuất và đổi mật khẩu khi đang đăng nhập | Hành khách, nhân viên | [8] |
+| UP-IAM-04 | Xem người đang đăng nhập cùng vai trò và quyền | Hành khách, nhân viên | [9] |
+| UP-IAM-14 | Lấy mã chống giả mạo yêu cầu (CSRF) trước request đổi dữ liệu đầu tiên | Hành khách, nhân viên | [10] |
 
-## 2.2. Xác định yêu cầu
+Các chức năng quản trị (tạo nhân viên, khóa, gán vai trò, yêu cầu UP-IAM-19 và UP-IAM-20) chưa làm trong nhiệm vụ này [12].
 
-### 2.2.1. Quy tắc nghiệp vụ
+Yêu cầu về hệ thống:
+- Mọi thời hạn và ngưỡng đọc từ biến môi trường; thiếu biến thì máy chủ không khởi động [10].
+- Mật khẩu và mã OTP chỉ được lưu dưới dạng bản băm BCrypt. Mật khẩu của tài khoản tạo sẵn đọc từ cấu hình lúc tạo, không nằm trong mã nguồn hay trong tệp cấu trúc dữ liệu [11].
+- Lý do xóa một phiên (đăng xuất, đăng nhập nơi khác, tài khoản bị khóa, đổi mật khẩu) được ghi vào nhật ký hệ thống [8].
+- Phản hồi không cho biết email có tồn tại hay không, và không cho biết loại tài khoản trước khi mật khẩu đúng [4][7].
 
-| Quy tắc | Giá trị | Nguồn |
-|---|---|---|
-| Mật khẩu mới | 8–64 ký tự, có chữ hoa, chữ thường, chữ số, ký tự đặc biệt; không quá 72 byte UTF-8 | UP-IAM-28, Q53, Q75 |
-| Khóa tài khoản | Sai 5 lần liên tiếp (mật khẩu, hoặc OTP đăng nhập của nhân viên) thì khóa 15 phút, hết giờ tự mở | UP-IAM-12, Q67 |
-| Mã OTP | 6 chữ số, hạn 3 phút, sai 5 lần thì hủy, một mã chờ cho mỗi tài khoản, đúng mục đích mới nhận | UP-IAM-13, 22 |
-| Gửi lại mã | Cách nhau ít nhất 60 giây, tối đa 5 lần trong 15 phút | UP-IAM-22 |
-| Phiên nhân viên | Cookie không hạn, 30 phút không thao tác, tối đa 8 giờ, một phiên | UP-IAM-23 |
-| Phiên hành khách | Cookie 30 ngày, không giới hạn số phiên | UP-IAM-24, Q47, Q74 |
-| Email | Bỏ khoảng trắng hai đầu, không phân biệt hoa thường, duy nhất toàn hệ thống | UP-IAM-26, Q80 |
-| Đăng ký lại | Chỉ khi tài khoản hành khách `PENDING` đã quá 24 giờ | UP-IAM-26, Q42 |
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-### 2.2.2. Yêu cầu hệ thống
-- Mọi thời hạn và ngưỡng đọc từ biến môi trường; thiếu biến thì máy chủ không khởi động (UP-IAM-14).
-- Mật khẩu và mã OTP chỉ lưu bản băm BCrypt; mật khẩu tài khoản seed không nằm trong mã nguồn hay migration (UP-IAM-02, 17).
-- Lý do xóa phiên (`LOGOUT`, `NEW_LOGIN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGED`) ghi vào `tblSystemLog` (UP-IAM-25).
-- Phản hồi không tiết lộ email có tồn tại hay không, và không tiết lộ loại tài khoản trước khi đúng mật khẩu (UP-IAM-13, 26, Q68).
+Mật khẩu mới dài từ 8 đến 64 ký tự, có ít nhất một chữ hoa, một chữ thường, một chữ số và một ký tự đặc biệt, tức là một ký tự không phải chữ cái và không phải chữ số [13]. Máy chủ còn từ chối mật khẩu dài hơn 72 byte UTF-8, vì thuật toán BCrypt chỉ băm 72 byte đầu; giới hạn này được thêm theo thông báo bảo mật của Spring (CVE-2025-22228) và được duyệt trong đặc tả nhiệm vụ [12]. Ví dụ trong đặc tả: mật khẩu Abcdef1! (8 ký tự, đủ bốn loại) được nhận; Abcde1! (7 ký tự), abcdef1! (thiếu chữ hoa), Abcdefg! (thiếu chữ số) và Abcdefg1 (thiếu ký tự đặc biệt) bị từ chối [14].
 
-## 2.3. Phân tích
+Tài khoản bị khóa 15 phút sau 5 lần sai liên tiếp. Một lần sai là sai mật khẩu, hoặc, với nhân viên, sai mã OTP đăng nhập. Khi đang khóa, hệ thống từ chối cả mật khẩu lẫn mã OTP, kể cả khi đúng; hết giờ thì tự mở [15]. Ví dụ trong đặc tả: nhân viên đúng mật khẩu nhưng nhập sai mã OTP 5 lần thì mã bị hủy và tài khoản bị khóa 15 phút [14].
 
-### 2.3.1. Phân tích tĩnh
+Mã OTP có 6 chữ số, hạn 3 phút, dùng được một lần, nhập sai 5 lần thì bị hủy [7]. Mỗi tài khoản chỉ có một mã đang chờ; sinh mã mới, với bất kỳ mục đích nào, thì mã cũ bị thay. Mã chỉ được nhận đúng mục đích và đúng tài khoản đã sinh ra nó [3]. Gửi lại mã phải cách lần trước ít nhất 60 giây và tối đa 5 lần trong 15 phút, áp dụng cho cả ba mục đích: đăng ký, đăng nhập và đặt lại mật khẩu [3].
 
-Tác nhân: Hành khách, Nhân viên (kể cả `SYS_ADMIN`, `ORG_ADMIN`), Hệ thống mail (Mailpit ở môi trường phát triển).
+Phiên của nhân viên hết hạn sau 30 phút không thao tác hoặc sau 8 giờ kể từ lúc tạo, và mỗi nhân viên chỉ có một phiên: đăng nhập ở nơi mới thì phiên cũ bị hủy [16]. Phiên của hành khách hết hạn sau 30 ngày kể từ lúc tạo và không giới hạn số phiên cùng lúc [17]. Đăng xuất xóa phiên ngay. Đặt lại mật khẩu bằng OTP xóa mọi phiên. Đổi mật khẩu khi đang đăng nhập xóa mọi phiên khác và giữ phiên đang dùng [8].
 
-```mermaid
-flowchart LR
-  HK((Hành khách)) --> DK[Đăng ký + xác minh OTP]
-  HK --> DN[Đăng nhập chung]
-  NV((Nhân viên)) --> DN
-  DN --> OTP[Nhập OTP đăng nhập<br/>chỉ nhân viên]
-  HK --> QMK[Quên / đặt lại mật khẩu]
-  NV --> QMK
-  HK --> ME[Xem thông tin, đăng xuất, đổi mật khẩu]
-  NV --> ME
-  DK -.gửi mã.-> MAIL((Mail))
-  OTP -.gửi mã.-> MAIL
-  QMK -.gửi mã.-> MAIL
-```
+Email được bỏ khoảng trắng hai đầu và so sánh không phân biệt hoa thường, nên một email chỉ thuộc một tài khoản dù là nhân viên hay hành khách [4]. Đăng ký lại bằng một email chỉ được phép khi tài khoản hành khách đang chờ xác minh đã tạo quá 24 giờ [4].
 
-Khái niệm chính: Tài khoản (`tblUserAccount`), Hồ sơ nhân viên (`tblStaff`), Hồ sơ hành khách (`tblPassenger`), Phương thức nhận mã (`tblMfaFactor`), Vai trò và quyền (`tblRole`, `tblPermission`, `tblUserRole`), Phiên (`tblUserSession`).
+## 2.3. Luồng xử lý
 
-### 2.3.2. Phân tích động
+Sơ đồ đầu tiên mô tả đăng nhập. Hành khách và nhân viên cùng thực hiện use case Đăng nhập. Nhánh xác thực OTP của nhân viên mở rộng use case này và bao gồm việc gửi mã OTP, do dịch vụ email thực hiện. Ba nhánh còn lại cũng mở rộng use case Đăng nhập: sai email hoặc mật khẩu, khóa tài khoản tạm thời, và đổi mật khẩu bắt buộc [18].
 
-Đăng nhập chung (UP-IAM-21, 24, 26):
+![Sơ đồ](../../../specs/kien/uc/img/uc-01-dang-nhap.png)
 
-```mermaid
-sequenceDiagram
-  participant C as Trình duyệt
-  participant A as AuthController
-  participant S as AuthServiceImpl
-  participant O as OtpService
-  participant U as UserSessionService
-  participant DB as PostgreSQL
-  C->>A: POST /api/v1/auth/login (email, mật khẩu)
-  A->>S: login
-  S->>DB: tìm tài khoản theo email
-  alt đang khóa
-    S-->>C: 403 ACCOUNT_LOCKED
-  else sai mật khẩu
-    S->>DB: FailedLoginCount + 1
-    S-->>C: 401 LOGIN_FAILED
-  else nhân viên
-    S->>O: issueAndSend(LOGIN)
-    O->>DB: lưu bản băm mã
-    S-->>C: 200 otpRequired = true
-    C->>A: POST /api/v1/auth/login/verify-otp (email, mã)
-    A->>S: verifyLoginOtp
-    S->>U: startSession (xóa phiên cũ, NEW_LOGIN)
-    U->>DB: tblUserSession
-    S-->>C: 200 + cookie SESSION
-  else hành khách
-    S->>U: startSession (cookie 30 ngày)
-    S-->>C: 200 otpRequired = false + thông tin người dùng
-  end
-```
+Hình 2.1. Use case chi tiết đăng nhập. Nguồn: sơ đồ use case đăng nhập của module Chia [18].
 
-Quên mật khẩu (UP-IAM-13, Q79): `forgot-password` gửi mã `RESET_PASSWORD` (thay mọi mã đang chờ) → `forgot-password/verify-otp` kiểm mã nhưng chưa dùng → `reset-password` kiểm lại mã, đặt mật khẩu mới, mở khóa, xóa mọi phiên.
+Sơ đồ tiếp theo mô tả đăng ký của hành khách. Use case Đăng ký tài khoản bao gồm việc gửi mã OTP. Nó có bốn nhánh mở rộng: email đã được đăng ký, mật khẩu không hợp lệ, xác minh OTP đăng ký, và gửi lại mã OTP; nhánh gửi lại cũng bao gồm việc gửi mã [18].
 
-Mỗi request có phiên đi qua `SessionCheckFilter`: kiểm tuổi tối đa của phiên, kiểm tài khoản còn `ACTIVE`, nạp quyền từ vai trò còn hiệu lực, chặn mọi API trừ đổi mật khẩu và đăng xuất khi `MustChangePassword`.
+![Sơ đồ](../../../specs/kien/uc/img/uc-02-dang-ky.png)
 
-## 2.4. Thiết kế
+Hình 2.2. Use case chi tiết đăng ký tài khoản. Nguồn: sơ đồ use case đăng nhập của module Chia [18].
 
-### 2.4.1. Lớp thiết kế
+Sơ đồ cuối mô tả quên mật khẩu, dùng chung cho nhân viên và hành khách. Use case Quên mật khẩu bao gồm việc gửi mã OTP và có ba nhánh mở rộng: xác minh mã OTP, mã OTP sai hoặc hết hạn, và đặt mật khẩu mới [18].
 
-| Tầng | Lớp |
-|---|---|
-| Controller | `AuthController` (mọi endpoint `/api/v1/auth/...`) |
-| Service | `AuthService` / `AuthServiceImpl` (đăng nhập, đăng ký, quên mật khẩu, người đang đăng nhập); `OtpService`; `UserSessionService`; `CurrentUserService` (giao diện `AuthZ` cho module khác) |
-| Domain (không phụ thuộc Spring) | `OtpState`, `LoginAttempts`, `SessionLifetime`, `RoleGrantValidity`, `EmailAddress`, cổng `OtpSender` |
-| Validator | `@StrongPassword` + `PasswordValidator` |
-| Security | `SessionCheckFilter`, `RestSecurityErrorHandler`, `SpaCsrfTokenRequestHandler`, `AuthenticatedUser`, `MailOtpSender` (adapter của `OtpSender`), `OtpMailTemplate` (dựng tiêu đề, bản HTML và bản văn bản thuần của mail OTP từ mẫu `mail/otp.html`, UNI-52) |
-| Repository, Entity | `UserAccount`, `Staff`, `Passenger`, `MfaFactor`, `Role`, `Permission`, `UserRole`, `Organization` |
+![Sơ đồ](../../../specs/kien/uc/img/uc-03-quen-mat-khau.png)
 
-### 2.4.2. Lược đồ cơ sở dữ liệu
+Hình 2.3. Use case chi tiết quên mật khẩu. Nguồn: sơ đồ use case đăng nhập của module Chia [18].
 
-| Bảng | Vai trò trong chức năng | Thay đổi ở UNI-13 |
-|---|---|---|
-| `tblUserAccount` | Tài khoản, băm mật khẩu, bộ đếm khóa | Giữ `UX (LoginIdentifier)` toàn bảng (Q80); seed `SYSTEM` |
-| `tblMfaFactor` | Một dòng `EMAIL_OTP` mỗi tài khoản, giữ mã chờ, mục đích, bộ đếm gửi lại | Mới (V15) |
-| `tblUserSession`, `tblUserSession_ATTRIBUTES` | Phiên của Spring Session, `PRINCIPAL_NAME` = `UserAccountId` | Mới (V16) |
-| `tblRole`, `tblPermission`, `tblRolePermission` | 11 vai trò, 17 quyền, ma trận của 01 §7 | Seed (V17) |
-| `tblOrganization` | Năm tổ chức | Seed (V17) |
-| `tblStaff`, `tblUserRole` | 16 nhân viên seed và vai trò | Seed lúc khởi động (`StaffSeeder`) |
-| `tblPassenger` | Hồ sơ hành khách sau khi xác minh email | Thêm mức `EMAIL_OTP` |
-| `tblSystemLog` | Lý do xóa phiên, sự kiện đăng nhập | Không đổi |
+Luồng đăng nhập chung, theo thứ tự xử lý của máy chủ [4][5]:
+1. Trình duyệt gửi email và mật khẩu. Máy chủ tìm tài khoản theo email [4].
+2. Nếu tài khoản đang bị khóa, máy chủ từ chối với mã báo tài khoản bị khóa [15].
+3. Nếu mật khẩu sai, máy chủ tăng bộ đếm sai lên một và trả lỗi đăng nhập chung. Lỗi này giống nhau cho email lạ, tài khoản hệ thống và mật khẩu sai [4][15].
+4. Nếu là hành khách và mật khẩu đúng, máy chủ tạo phiên sống 30 ngày và trả thông tin người dùng, không gửi OTP [4][17].
+5. Nếu là nhân viên và mật khẩu đúng, máy chủ sinh mã OTP mục đích đăng nhập, gửi qua email, lưu bản băm của mã và trả phản hồi báo phải nhập OTP; chưa có phiên [5].
+6. Nhân viên gửi email và mã. Nếu mã đúng và còn hạn, máy chủ xóa phiên cũ của người này, tạo phiên mới và đặt cookie phiên [5][16]. Nếu sai, bộ đếm của mã và bộ đếm sai của tài khoản cùng tăng [5].
 
-Kết đoạn: thiết kế gom mọi luồng đăng nhập vào một controller và một service, đặt quy tắc thời gian và bộ đếm vào lớp domain thuần để kiểm thử độc lập, và dùng phiên máy chủ để thu hồi phiên ngay khi cần.
+Luồng quên mật khẩu [7][12]:
+1. Người dùng nhập email. Máy chủ luôn trả cùng một phản hồi, dù email có tồn tại hay không [7].
+2. Nếu tài khoản tồn tại, máy chủ gửi mã mục đích đặt lại mật khẩu và thay mọi mã đang chờ của tài khoản [7].
+3. Người dùng nhập mã. Máy chủ kiểm mã nhưng chưa dùng mã [12].
+4. Người dùng nhập mật khẩu mới. Máy chủ kiểm lại mã, đặt mật khẩu, mở khóa tài khoản, xóa mọi phiên và hủy mã [7][8][12].
+
+Mỗi request mang cookie phiên đều đi qua một bước kiểm trước khi vào chức năng nghiệp vụ. Bước này kiểm tuổi tối đa của phiên, kiểm tài khoản còn hoạt động, nạp quyền từ các vai trò còn hiệu lực, và chặn mọi chức năng trừ đổi mật khẩu và đăng xuất khi tài khoản bị buộc đổi mật khẩu [16][9][6].
+
+## 2.4. Dữ liệu liên quan
+
+Hệ thống lưu các dữ kiện sau [19]:
+- Tài khoản đăng nhập: loại tài khoản (nhân viên, hành khách hoặc dịch vụ), email chuẩn hóa dùng để đăng nhập, bản băm mật khẩu, bộ đếm lần sai và thời điểm hết khóa [19][4].
+- Hồ sơ nhân viên: gắn mỗi nhân viên với đúng một tổ chức [19].
+- Hồ sơ hành khách: chỉ được tạo sau khi hành khách xác minh email bằng OTP, với mức xác minh là OTP qua email [2].
+- Phương thức nhận mã: mỗi tài khoản có một dòng, giữ bản băm của mã đang chờ, mục đích của mã, hạn, bộ đếm nhập sai và bộ đếm gửi lại [3].
+- Vai trò, quyền và việc gán vai trò cho nhân viên, có thời hạn hiệu lực [9][19].
+- Phiên đăng nhập, lưu ở máy chủ và gắn với mã định danh của tài khoản chứ không gắn với email, vì email đổi được còn mã định danh thì không [10].
+- Tổ chức: năm tổ chức ban đầu, mỗi nhân viên thuộc một tổ chức [20].
+- Nhật ký hệ thống: ghi lý do xóa phiên và các sự kiện đăng nhập [8].
+
+Quan hệ: một tài khoản nhân viên có đúng một hồ sơ nhân viên; một tổ chức có nhiều nhân viên, mỗi nhân viên thuộc một tổ chức; một nhân viên có thể giữ nhiều vai trò, mỗi vai trò có nhiều quyền [19][20].
+
+## 2.5. Điểm chưa chốt
+
+Không có điểm chưa chốt trong phạm vi đã xây dựng. Phần quản trị tài khoản nhân viên chưa xây dựng, như nêu ở mục 2.1 [12].
+
+**Kết đoạn.** Mục 2.1 đến 2.5 nêu yêu cầu và tác nhân, các quy tắc về mật khẩu, khóa, OTP, phiên và email kèm ví dụ, ba sơ đồ use case cùng hai luồng xử lý bằng lời, và các dữ liệu liên quan.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu Đăng nhập và phân quyền (UP-SRS-01), bản 0.5, 23/10/2026, mục 1.3 (người dùng) và mục 1.2 (phạm vi). (docs/specs/kien/srs-01-dang-nhap.md)
+[2] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-18 (đăng ký hành khách).
+[3] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-22 (mã OTP đang chờ, gửi lại).
+[4] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-26 (email duy nhất, một lời gọi đăng nhập chung).
+[5] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-21 (nhân viên đăng nhập hai bước, chế độ trình diễn).
+[6] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-27 (đổi mật khẩu bắt buộc).
+[7] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-13 (quên mật khẩu).
+[8] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-25 (đăng xuất, thu hồi phiên, ghi lý do).
+[9] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-04 và UP-IAM-09 (kiểm quyền, vai trò còn hiệu lực).
+[10] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-14 (phiên lưu ở máy chủ, cookie, CSRF, cấu hình từ biến môi trường).
+[11] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-02 và UP-IAM-17 (băm mật khẩu, mật khẩu tài khoản tạo sẵn).
+[12] Đặc tả nhiệm vụ đăng nhập phía máy chủ, phiên bản đã duyệt 23/10/2026, mục 1 và bảng câu hỏi (lời gọi gửi lại OTP, quên mật khẩu hai bước, giới hạn 72 byte, phần quản trị chưa làm). (.vibe/UNI-13/SPECS.md)
+[13] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-28 (chính sách mật khẩu).
+[14] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 4 (bảng kiểm tra, các dòng của UP-IAM-12 và UP-IAM-28).
+[15] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-12 (khóa tài khoản).
+[16] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-23 (phiên nhân viên).
+[17] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-24 (phiên hành khách).
+[18] Sơ đồ use case đăng nhập của module Chia, năm hình uc-00 đến uc-04, vẽ từ tệp nguồn. (docs/specs/kien/uc/uc-dang-nhap.uc.json)
+[19] Thiết kế cơ sở dữ liệu miền định danh và phân quyền (01-iam-rbac), mục 4, và đặc tả đăng nhập mục 3.1 (dữ liệu). (docs/database/01-iam-rbac.md)
+[20] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3.3 (dữ liệu tạo sẵn: năm tổ chức, nhân viên, vai trò).

@@ -2,65 +2,88 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-25
-Nguồn tham chiếu: `.vibe/UNI-25/SPECS.md`, `.vibe/UNI-25/PLAN.md`, `docs/specs/tuan-anh/srs-04-gia.md`, `docs/specs/tuan-anh/srs-06-ban-ve.md`, `docs/specs/architecture/03-giao-dien-module.md`
+Nguồn tham chiếu: đặc tả yêu cầu phần Giá vé và phần Bán vé, bảng giao diện giữa các module, thiết kế cơ sở dữ liệu phần sản phẩm vé và đối tượng ưu tiên (`docs/specs/tuan-anh/srs-04-gia.md`, `docs/specs/tuan-anh/srs-06-ban-ve.md`, `docs/specs/architecture/03-giao-dien-module.md`, `docs/database/04-fare-product-catalog.md`, `docs/database/03-passenger-identity-entitlement.md`)
 
 # Chương 2 — Phân tích và thiết kế tra giá vé thời gian
 
-## 2.1. Yêu cầu chức năng
+Phần này nêu yêu cầu, quy tắc chọn hạng giá và dòng giá, điều kiện còn hiệu lực của đối tượng ưu tiên, luồng xử lý, dữ liệu dùng và các điểm chưa chốt.
 
-- Tra giá vé thời gian theo mã sản phẩm, hành khách, hạng giá và ngày (UP-FARE-05).
-- Hạng giá `PRIORITY` chỉ dùng khi sản phẩm cho phép và `Entitlement` xác nhận khách còn hiệu lực (UP-SALE-03).
-- Kết quả mang mã dòng giá để bên bán vé chốt giá lên dòng đơn (UP-SALE-02).
+## 2.1. Tác nhân và yêu cầu
 
-## 2.2. Chọn hạng giá
+Bảng 2.1. Yêu cầu của chức năng tra giá vé thời gian
 
-Người gọi có thể để trống hạng giá để hệ thống tự chọn, hoặc nêu rõ `STANDARD` hay `PRIORITY`.
-
-| Hạng yêu cầu | Sản phẩm cho ưu tiên | Khách được xác nhận | Kết quả |
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
 |---|---|---|---|
-| trống | có | có | `PRIORITY` |
-| trống | có | không | `STANDARD` |
-| trống | không | bất kỳ | `STANDARD` |
-| `STANDARD` | bất kỳ | bất kỳ | `STANDARD` |
-| `PRIORITY` | có | có | `PRIORITY` |
-| `PRIORITY` | không, hoặc khách không được xác nhận | | Báo lỗi `PRIORITY_PRICE_NOT_ALLOWED` (422), **không** tự chuyển sang `STANDARD` |
+| UP-FARE-05 | Tra giá vé thời gian theo mã sản phẩm, hành khách, hạng giá và ngày | Phần bán vé | [1] |
+| UP-SALE-03 | Hạng ưu tiên chỉ dùng khi sản phẩm cho phép và phần quản lý đối tượng xác nhận khách còn hiệu lực | Phần bán vé, phần quản lý đối tượng của Bảo | [2][3] |
+| UP-SALE-02 | Kết quả mang mã dòng giá để chốt giá lên dòng đơn | Phần bán vé | [2] |
 
-Khách không có mã hành khách thì coi như không được xác nhận. Hệ thống chỉ hỏi `Entitlement` khi câu trả lời có thể đổi hạng giá.
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-## 2.3. Điều kiện "còn hiệu lực" của đối tượng ưu tiên
+Người gọi có thể để trống hạng giá để hệ thống tự chọn, hoặc nêu rõ phổ thông hay ưu tiên [4].
 
-Giao diện `EntitlementService.hasValidPriorityEntitlement(passengerId, ngày)` của Bảo trả `true` khi hành khách có một dòng `tblPassengerEntitlement` với:
-- `ApprovalStatus = APPROVED`,
-- loại đối tượng có `EntitlementClass = PRIORITY` (nhóm miễn phí không tính),
-- `ValidFrom` không muộn hơn ngày hỏi, và `ValidTo` rỗng hoặc chưa qua ngày hỏi (ngày `ValidTo` vẫn còn hiệu lực).
+Bảng 2.2. Cách chọn hạng giá
 
-Ngày hỏi chính là ngày tra giá, nên khách được xác nhận hôm nay chưa chắc được xác nhận vào ngày mai.
+| Hạng người gọi nêu | Sản phẩm cho ưu tiên | Khách được xác nhận | Kết quả |
+|---|---|---|---|
+| để trống | có | có | ưu tiên |
+| để trống | có | không | phổ thông |
+| để trống | không | bất kỳ | phổ thông |
+| phổ thông | bất kỳ | bất kỳ | phổ thông |
+| ưu tiên | có | có | ưu tiên |
+| ưu tiên | không, hoặc khách chưa được xác nhận | | lỗi 422, không tự chuyển sang phổ thông |
 
-## 2.4. Chọn dòng giá
+Căn cứ của bảng: người gọi chọn hạng, hoặc để trống để tự chọn [4]. Khách không có mã hành khách coi như chưa được xác nhận, và hệ thống chỉ hỏi phần quản lý đối tượng khi câu trả lời có thể đổi hạng giá [5].
 
-Dòng giá được chọn theo ba điều kiện: sản phẩm, hạng giá và ngày nằm trong khoảng hiệu lực. Ràng buộc loại trừ của cơ sở dữ liệu bảo đảm tối đa một dòng khớp. Ngày trống thì lấy hôm nay theo giờ Việt Nam.
+Một khách được xác nhận khi phần quản lý đối tượng thấy ba điều: hồ sơ đối tượng đã được duyệt, loại đối tượng thuộc nhóm ưu tiên (nhóm miễn vé không tính), và ngày hỏi nằm trong thời hạn của hồ sơ, tính cả ngày cuối [4]. Ngày hỏi là ngày tra giá, nên khách được xác nhận hôm nay chưa chắc được xác nhận vào ngày mai [4].
 
-| Tình huống | Kết quả |
-|---|---|
-| Không có sản phẩm, hoặc sản phẩm ngừng bán | Lỗi `TICKET_PRODUCT_NOT_FOUND` (404) |
-| Không có dòng giá tại ngày hỏi | Lỗi `TICKET_PRICE_NOT_FOUND` (404) |
-| Khách được xác nhận nhưng thiếu dòng giá `PRIORITY` | Lỗi `TICKET_PRICE_NOT_FOUND` (404), **không** lùi về giá thường |
+Dòng giá được chọn theo ba điều kiện: sản phẩm, hạng giá và ngày nằm trong khoảng hiệu lực. Cơ sở dữ liệu có ràng buộc loại trừ để tối đa một dòng khớp [1][6]. Ngày để trống thì lấy ngày hôm nay theo giờ Việt Nam [4].
 
-## 2.5. Thiết kế lớp
+Các lỗi: sản phẩm không có hoặc ngừng bán trả lỗi 404; không có dòng giá tại ngày hỏi trả lỗi 404; khách được xác nhận nhưng thiếu dòng giá ưu tiên cũng trả lỗi 404 và không lùi về giá thường [4].
 
-| Lớp | Việc |
-|---|---|
-| `TicketPriceServiceImpl` | Tra sản phẩm, hỏi `Entitlement` khi cần, chọn hạng, tra giá, ghi nhật ký `tblSystemLog` |
-| `RiderClassSelector` | Quy tắc chọn hạng giá (hàm thuần, không Spring) |
-| `TicketPriceRepository`, `TicketProductRepository` | Đọc `tblTicketPrice`, `tblTicketProduct` (lọc ngày bằng SQL) |
-| `EntitlementService` | Giao diện của Bảo |
-| `DenyAllEntitlementService` | Bản mặc định của production, không xác nhận ai |
-| `TicketPriceQuote` | Kết quả: mã dòng giá, mã sản phẩm, hạng thực áp, số tiền, ngày |
+Vé ngày và vé tuần chỉ có hạng phổ thông. Chỉ vé tháng cho phép giá ưu tiên [6].
 
-Chức năng là hàm trong tầng `service` cho phần bán vé dùng, không có endpoint HTTP và không đổi tài liệu API.
+Ví dụ có số. Vé tháng phổ thông là 500.000 đ; vé tháng ưu tiên là 250.000 đ, bằng một nửa giá thường của chính sản phẩm đó. Mã chỉ đọc con số 250.000 từ dòng giá, không tự nhân 0,5 [2][4][7].
 
-## 2.6. Điểm cần xác nhận
+## 2.3. Luồng xử lý
 
-- Bản thật của `EntitlementService` thuộc Bảo; chữ ký đã ghi trong tài liệu giao nhận.
-- Vé tháng metro một tháng theo QĐ 3553 (280.000 / 140.000) và vé dài hạn chưa có dữ liệu giá, nên chưa tra được.
-- Bên bán vé phải tự chặn mã hành khách trống khi bán vé thời gian, vì vé thời gian cần chủ vé định danh.
+Một lời gọi tra giá đi theo các bước sau [4].
+
+1. Phần bán vé gửi mã sản phẩm, mã hành khách (có thể trống), hạng giá (có thể trống) và ngày (có thể trống).
+2. Hệ thống tìm sản phẩm theo mã. Không có hoặc ngừng bán thì trả lỗi 404.
+3. Hệ thống xác định ngày; nếu trống thì lấy ngày hôm nay theo giờ Việt Nam.
+4. Nếu câu trả lời có thể đổi hạng giá, hệ thống hỏi phần quản lý đối tượng của Bảo xem khách có được xác nhận vào ngày đó không.
+5. Hệ thống chọn hạng giá theo bảng 2.2. Yêu cầu ưu tiên mà không đủ điều kiện thì trả lỗi 422.
+6. Hệ thống tìm dòng giá theo sản phẩm, hạng và ngày. Không có thì trả lỗi 404.
+7. Hệ thống ghi một dòng nhật ký nghiệp vụ và trả mã dòng giá, mã sản phẩm, hạng thực áp, số tiền và ngày.
+
+Chức năng là một hàm trong chương trình máy chủ cho phần bán vé gọi, không có lời gọi qua HTTP [4].
+
+## 2.4. Dữ liệu liên quan
+
+Chức năng chỉ đọc hai danh mục: sản phẩm vé và giá của sản phẩm. Một sản phẩm có nhiều mức giá, mỗi mức giá thuộc một sản phẩm và một hạng [6]. Sản phẩm cho biết có cho phép giá ưu tiên hay không và còn bán hay không [6].
+
+Hồ sơ đối tượng ưu tiên của hành khách thuộc module Đo (Bảo). Module Thu không đọc dữ liệu này mà chỉ hỏi qua một giao diện do Bảo cung cấp [3][4]. Khi giao diện thật chưa có, chương trình dùng một bản mặc định không xác nhận ai [4].
+
+## 2.5. Điểm chưa chốt
+
+Bản thật của giao diện hỏi đối tượng ưu tiên thuộc Bảo. Theo đặc tả, đến khi bản thật được nối, chưa khách nào nhận giá ưu tiên [4][8].
+
+Giá vé tháng metro một tháng theo Quyết định 3553 (280.000 đ phổ thông, 140.000 đ ưu tiên) và vé dài hạn chưa có dữ liệu giá nên chưa tra được [4][8].
+
+Hàm tin mã hành khách do người gọi đưa vào. Khi có lời gọi qua HTTP, mã này cần lấy từ phiên đăng nhập để tránh một người xem giá của người khác [8].
+
+Nếu giá đổi đúng ngày giữa lúc hiển thị và lúc tạo đơn, hai giá có thể khác nhau. Đề xuất là bên bán vé tra lại giá ngay trong giao dịch tạo đơn [8].
+
+**Kết đoạn.** Mục 2.1 đến 2.5 nêu ba yêu cầu, bảng chọn hạng giá, điều kiện còn hiệu lực của đối tượng ưu tiên, bảy bước của một lời gọi, dữ liệu chỉ đọc và bốn điểm chưa chốt.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu phần Giá vé, mã UP-SRS-04, yêu cầu UP-FARE-05 (`docs/specs/tuan-anh/srs-04-gia.md`).
+[2] Đặc tả yêu cầu phần Bán vé, mã UP-SRS-06, yêu cầu UP-SALE-02 và UP-SALE-03 (`docs/specs/tuan-anh/srs-06-ban-ve.md`).
+[3] Bảng giao diện giữa các module, mục 2 và 3, dòng giao diện đối tượng ưu tiên (`docs/specs/architecture/03-giao-dien-module.md`).
+[4] Bản đặc tả nhiệm vụ tra giá vé thời gian đã được duyệt ngày 27/10/2026, mục 1 và các câu trả lời ở mục 4 của người phụ trách (`.vibe/UNI-25/SPECS.md`).
+[5] Bản ghi kiểm thử của nhiệm vụ tra giá vé thời gian, các ca về khách không có mã hành khách (`.vibe/UNI-25/TEST.md`).
+[6] Thiết kế cơ sở dữ liệu, quy tắc giá, sản phẩm vé và điều chỉnh giá, mục 4.4 và 4.5 (`docs/database/04-fare-product-catalog.md`).
+[7] Thiết kế cơ sở dữ liệu, quy tắc giá, mục 4.5, và dữ liệu giá đã nạp ở chức năng danh mục giá (`docs/database/04-fare-product-catalog.md`).
+[8] Bản đặc tả nhiệm vụ tra giá vé thời gian, mục 2 và các đề xuất bổ sung ở mục 6.3 (`.vibe/UNI-25/SPECS.md`).

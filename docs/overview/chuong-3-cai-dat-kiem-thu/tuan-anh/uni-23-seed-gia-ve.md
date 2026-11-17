@@ -2,68 +2,79 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-23
-Nguồn tham chiếu: `.vibe/UNI-23/SPECS.md` §6, `.vibe/UNI-23/PLAN.md`, `.vibe/UNI-23/TEST.md`
+Nguồn tham chiếu: bản đặc tả, kế hoạch triển khai và bản ghi kiểm thử của nhiệm vụ seed giá vé (`.vibe/UNI-23/SPECS.md`, `.vibe/UNI-23/PLAN.md`, `.vibe/UNI-23/TEST.md`)
 
 # Chương 3 — Cài đặt và thử nghiệm danh mục giá
 
-## 3.1. Kiến trúc
+Phần này mô tả cách danh mục giá được nạp vào cơ sở dữ liệu, kết quả 17 ca kiểm thử và các điểm còn lại.
 
-### 3.1.1. Website
-Spec không nêu phần này.
+## 3.1. Cách triển khai
 
-### 3.1.2. Backend
-Không thêm lớp Java.
+Giao diện. Chức năng không có màn hình. Spec không nêu phần này [3].
 
-### 3.1.3. PostgreSQL
-PostgreSQL 16 chạy bằng `docker compose`. Flyway áp V01–V18 khi máy chủ Spring Boot khởi động; container `postgres` chỉ tạo vai trò `unipass_app`, không tạo bảng.
+Máy chủ. Không thêm lớp chương trình nào. Toàn bộ chức năng là một bản cập nhật cơ sở dữ liệu [3][5].
 
-## 3.2. Cài đặt phía server
+Cơ sở dữ liệu. PostgreSQL 16 chạy bằng Docker Compose. Công cụ quản lý phiên bản (Flyway) áp các bản cập nhật khi máy chủ khởi động. Bản cập nhật mới tạo hai danh mục (văn bản căn cứ, phương thức vận tải), thêm ba liên kết kèm ba chỉ mục, rồi nạp 15 dòng: 2 văn bản, 2 phương thức, 4 quy tắc giá, 3 sản phẩm, 4 mức giá [5]. Các bản cập nhật cũ không bị sửa vì Flyway kiểm tra mã băm của tệp đã chạy [5]. Hai tài liệu phạm vi được sửa để ghi thêm hai bảng mới vào danh sách phạm vi code [5].
 
-### 3.2.1. Khởi tạo
-Một migration mới: `server/src/main/resources/db/migration/V18__fare_catalog_seed.sql`. Không sửa V03 và V06 vì Flyway kiểm checksum của file đã chạy. Hai tài liệu thiết kế `00-danh-gia-va-pham-vi.md` và `README.md` được sửa để P0 có 44 bảng.
+## 3.2. Giao diện và giao tiếp
 
-### 3.2.2. Các API
-Không thêm hay đổi API.
+Chức năng không thêm màn hình và không thêm hay đổi lời gọi nào giữa giao diện và máy chủ [3][5]. Việc đọc giá thuộc nhiệm vụ tính cước, trình bày ở chức năng khác.
 
-### 3.2.3. Cơ sở dữ liệu và kết nối
-V18 tạo `tblLegalDocument`, `tblTransportMode`, thêm ba khóa ngoại và ba chỉ mục, rồi insert 15 dòng: 2 văn bản, 2 phương thức, 4 quy tắc giá, 3 sản phẩm, 4 mức giá. Dòng con tìm dòng cha theo mã, không gõ số id.
+## 3.3. Kiểm thử
 
-## 3.3. Cài đặt phía client
-Spec không nêu phần này.
+Các ca kiểm thử chạy trên cơ sở dữ liệu PostgreSQL 16.13 thật bằng Docker, trong một cơ sở dữ liệu riêng tạo mới mỗi lần chạy, bằng công cụ Maven trên Linux với JDK 21 [4]. Lần chạy ngày 27/10/2026 cho 24 test đạt trên 24 test, trong đó có 17 ca kịch bản của chức năng này [4].
 
-## 3.4. Chạy thử nghiệm
+Bảng 3.1. Kết quả kiểm thử danh mục giá
 
-**Môi trường:** Linux, JDK 21, PostgreSQL 16.13 (`postgres:16-alpine`) chạy bằng Docker, cổng 5435. Test dùng database riêng `unipass_schema_test`, tạo mới mỗi lần chạy. Lệnh (từ `server/`, sau khi nạp `.env`): `sh ./mvnw -B -Dtest=SchemaMigrationTest test`. Kết quả ngày 27/10/2026: **24/24 test đạt**.
+| Tình huống | Kết quả mong đợi | Nguồn của giá trị mong đợi | Kết quả quan sát | Kết luận |
+|---|---|---|---|---|
+| Chạy cập nhật trên cơ sở dữ liệu trống, rồi chạy lần hai | Lần một lên phiên bản 18 không lỗi; lần hai không áp gì, số dòng giữ nguyên (2 văn bản, 2 phương thức, 4 quy tắc, 3 sản phẩm, 4 giá) | [3] | Đúng như mong đợi, 27/10/2026 | Đạt |
+| Đọc ba sản phẩm vé theo thời gian | Ba sản phẩm ngày, tuần, tháng, đều dùng chung buýt và metro, hạn 1, 7, 30 ngày; chỉ vé tháng cho phép giá ưu tiên | [2][3] | Đúng như mong đợi | Đạt |
+| Đọc bốn mức giá vé theo thời gian | 50.000, 200.000, 500.000 (phổ thông) và 250.000 (ưu tiên, chỉ vé tháng) | [1][3] | Đúng như mong đợi | Đạt |
+| Đọc bốn quy tắc giá vé lượt | Buýt 3.000 + 450 đ/km, metro 8.000 + 850 đ/km, mỗi phương tiện có hai cách trả tiền | [2][3] | Đúng như mong đợi | Đạt |
+| Đọc cách tính cự ly và làm tròn của bốn quy tắc | Điện tử: lên đến xuống, không làm tròn; tiền mặt buýt: đến cuối tuyến, làm tròn lên 1.000; tiền mặt metro: cặp ga, làm tròn lên 1.000 | [3] | Đúng như mong đợi | Đạt |
+| Đọc trạng thái và hiệu lực của quy tắc và giá | Bốn quy tắc ở trạng thái đang áp dụng; cả tám dòng có hiệu lực từ 27/06/2025, không ngày kết thúc | [3] | Đúng như mong đợi | Đạt |
+| Đọc hai văn bản căn cứ và hai phương thức | Hai quyết định 3316 và 3553 ở trạng thái chính thức; xe buýt mã 1, đường sắt đô thị mã 2 | [3] | Đúng như mong đợi | Đạt |
+| Kiểm tra mọi dòng giá gắn với văn bản nào | Bốn quy tắc và bốn giá đều gắn Quyết định 3316, không dòng nào gắn Quyết định 3553 | [3] | Đúng như mong đợi | Đạt |
+| Chèn dòng có phương thức hoặc văn bản không tồn tại | Cả ba lần chèn bị từ chối bởi ràng buộc liên kết | [2][3] | Đúng như mong đợi | Đạt |
+| Xóa phương thức xe buýt hoặc Quyết định 3316 khi còn dòng con | Cả hai lần xóa bị từ chối | [2][3] | Đúng như mong đợi | Đạt |
+| Kiểm tra chỉ mục và người tạo | Có ba chỉ mục cho ba liên kết; mọi dòng nạp do tài khoản hệ thống tạo | [3] | Đúng như mong đợi | Đạt |
+| Đối chiếu dữ liệu nạp với công thức tại các số cố định | Metro điện tử 8.595 đ và 18.625 đ; buýt tiền mặt 1 km là 3.450 đ trước khi làm tròn lên 4.000 đ | [2] | Đúng như mong đợi | Đạt |
 
-**Ca kịch bản (17 ca, TEST.md):**
+Tổng cộng 17 ca: 17 đạt, 0 không đạt, 0 chưa chạy [4]. Nhiệm vụ không thêm hàm chương trình nên không có ca kiểm thử đơn vị. Ca của chương trình tính cước (8.595 / 18.625 / 4.000) và của chia doanh thu (216.585 + 83.415) thuộc nhiệm vụ khác của cùng người phụ trách [4].
 
-| Nhóm | Ca | Nội dung chính | Kết quả |
-|---|---|---|---|
-| Migration | T1, T16 | Migrate trên database trống lên phiên bản 18; lần hai không áp gì, số dòng giữ nguyên | Đạt |
-| Sản phẩm và giá vé thời gian | T2–T5 | 3 sản phẩm `MULTIMODAL` hiệu lực 1, 7, 30 ngày; 4 giá 50.000 / 200.000 / 500.000 / 250.000; chỉ vé tháng có giá ưu tiên | Đạt |
-| Quy tắc giá vé lượt | T6–T8, T17 | 4 dòng 3.000 + 450 và 8.000 + 850; cự ly và làm tròn từng cách trả; `ACTIVE`, hiệu lực từ 27/06/2025; số khóa 8.595 / 18.625 (metro) và 3.450 trước làm tròn (buýt tiền mặt) | Đạt |
-| Văn bản và phương thức | T9–T11 | QĐ 3316 và 3553 `OFFICIAL`; mọi giá gắn QĐ 3316; `BUS` = 1, `METRO` = 2 | Đạt |
-| Ràng buộc | T12, T13, T15 | Khóa ngoại từ chối giá trị lạ; không xóa được dòng còn được dùng; có đủ chỉ mục | Đạt |
-| Audit | T14 | Mọi dòng seed do `SYSTEM` tạo | Đạt |
+## 3.4. Kết quả đối chiếu với đặc tả
 
-Task không có logic Java nên không có hàng kiểm thử đơn vị. Ca engine 8.595 / 18.625 / 4.000 và chia 216.585 + 83.415 thuộc task khác của Tuấn Anh.
+Mục tiêu 1, số tiền nằm trong dữ liệu: đạt. Các quy tắc và mức giá được đọc ra từ cơ sở dữ liệu ở các ca về quy tắc giá và giá vé [4].
 
-**Đối chiếu spec** (chép từ SPECS.md §6). Kết luận: `KHỚP SPEC`.
+Mục tiêu 2, lưu đủ hai văn bản và hai phương thức: đạt, theo ca đọc văn bản và phương thức [4].
 
-| Spec | Mã | Ca test | Kết quả bước 4 |
-|---|---|---|---|
-| §1.1 migration mới | `V18__fare_catalog_seed.sql` | T1, T16 | Đạt |
-| §1.3 văn bản pháp lý | V18, `tblLegalDocument` | T9, T12, T13 | Đạt |
-| §1.4 phương thức vận tải | V18, `tblTransportMode` | T11, T12, T13 | Đạt |
-| §1.5, §1.6 quy tắc giá | V18, `tblFareRule` | T6, T7, T8 | Đạt |
-| §1.7 sản phẩm vé | V18, `tblTicketProduct` | T2, T3 | Đạt |
-| §1.8 giá vé | V18, `tblTicketPrice` | T4, T5 | Đạt |
-| §1.9 căn cứ và hiệu lực | V18 | T8, T10 | Đạt |
-| §1.10 người tạo | V18 | T14 | Đạt |
-| Chỉ mục khóa ngoại | V18 | T15 | Đạt |
-| Số khóa 8.595 / 18.625 / 3.450 | dữ liệu `tblFareRule` | T17 | Đạt |
+Mục tiêu 3, đúng giá trị của bảng 1.1: đạt, theo các ca về sản phẩm, giá vé và quy tắc giá [4].
 
-## 3.5. Các giao diện kết quả
-Spec không nêu phần này.
+Mục tiêu 4, mỗi dòng giá chỉ về một văn bản và không bị xóa nhầm: đạt, theo ca kiểm tra văn bản gắn và ca xóa [4]. Kết luận đối chiếu của bản đặc tả: khớp [3][4].
 
-Kết đoạn: 17 ca kịch bản của danh mục giá đều đạt trên PostgreSQL 16 thật, và migration V18 khớp spec ở phạm vi UNI-23. Hai điểm còn chờ người duyệt (ngày hiệu lực giá vé thời gian và giá buýt cũ) ghi ở mục 2.4 chương 2.
+## 3.5. Giới hạn
+
+Chức năng chỉ tạo và nạp danh mục. Chương trình tính cước, giao diện đọc giá, bảng giá sinh sẵn theo cặp ga và mô phỏng điều chỉnh giá chưa xây dựng [3]. Giá buýt cũ và ngày hiệu lực của giá vé theo thời gian còn chờ người duyệt, đã nêu ở mục 2.5 chương 2 [3].
+
+## 3.6. Tham chiếu mã nguồn
+
+| Khái niệm | Tên trong mã | Vị trí |
+|---|---|---|
+| Bản cập nhật cơ sở dữ liệu nạp danh mục giá | `V18__fare_catalog_seed.sql` | `server/src/main/resources/db/migration/` |
+| Danh mục văn bản căn cứ | `tblLegalDocument` | bản cập nhật V18 |
+| Danh mục phương thức vận tải | `tblTransportMode` | bản cập nhật V18 |
+| Quy tắc giá vé lượt | `tblFareRule` | `V06__fare.sql`, dữ liệu ở V18 |
+| Sản phẩm vé theo thời gian | `tblTicketProduct` | `V06__fare.sql`, dữ liệu ở V18 |
+| Mức giá của sản phẩm | `tblTicketPrice` | `V06__fare.sql`, dữ liệu ở V18 |
+| Lớp kiểm thử cập nhật | `SchemaMigrationTest` | `server/src/test/java/vn/unipass/SchemaMigrationTest.java` |
+
+**Kết đoạn.** Mục 3.1 đến 3.6 nêu cách nạp danh mục, giao diện không có, kết quả 17 ca đạt, đối chiếu bốn mục tiêu, giới hạn và bảng tên trong mã.
+
+## Tài liệu tham chiếu
+
+[1] Quyết định 3316/QĐ-UBND ngày 27/06/2025 của UBND Thành phố Hà Nội, Phụ lục IV (`docs/database/can-cu-qd-3316.md`, mục 3.3).
+[2] Thiết kế cơ sở dữ liệu, quy tắc giá, sản phẩm vé và điều chỉnh giá, mục 1 và 5 (`docs/database/04-fare-product-catalog.md`).
+[3] Bản đặc tả nhiệm vụ seed giá vé đã được duyệt ngày 27/10/2026, mục 1, 2, 3 và đối chiếu ở mục 6 (`.vibe/UNI-23/SPECS.md`).
+[4] Bản ghi kiểm thử của nhiệm vụ seed giá vé, 17 ca kịch bản và lần chạy ngày 27/10/2026 (`.vibe/UNI-23/TEST.md`).
+[5] Kế hoạch triển khai nhiệm vụ seed giá vé, mục 1 và 2 (`.vibe/UNI-23/PLAN.md`).

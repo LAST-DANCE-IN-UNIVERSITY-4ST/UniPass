@@ -160,8 +160,8 @@ Kinh điển, trích theo trí nhớ, **chưa kiểm chứng trong phiên này**
 
 8. Dijkstra, E. W. (1959). *A note on two problems in connexion with graphs*. Numerische Mathematik 1, 269–271.
 9. Hart, P., Nilsson, N., Raphael, B. (1968). *A formal basis for the heuristic determination of minimum cost paths*. IEEE Trans. SSC 4(2), 100–107.
-10. Ben-Akiva, M., Lerman, S. (1985). *Discrete Choice Analysis*. MIT Press.
-11. Burges, C. J. C. (2010). *From RankNet to LambdaRank to LambdaMART: An Overview*. MSR-TR-2010-82.
+10. Ben-Akiva, M., Lerman, S. (1985). *Discrete Choice Analysis: Theory and Application to Travel Demand*. MIT Press, ISBN 9780262022170. (Đã đối chiếu thông tin xuất bản qua danh mục nhà xuất bản; chưa mở toàn văn.)
+11. Burges, C. J. C. (2010). *From RankNet to LambdaRank to LambdaMART: An Overview*. Microsoft Research, MSR-TR-2010-82. [Trang Microsoft Research](https://www.microsoft.com/en-us/research/?p=159784). (Đã xác nhận có bản PDF; chưa đọc toàn văn.)
 12. Aggarwal, C. C. (2016). *Recommender Systems: The Textbook*. Springer. (Đã được trích trong `uni-37-kien-thuc-goi-y-ve.md`.)
 
 ---

@@ -26,6 +26,23 @@ public class EmailNotificationSender {
     JavaMailSender mailSender;
     AuthProperties authProperties;
 
+    // Mails an HTML body with a plain-text alternative; returns the mail's message id. Source: UNI-90 SPECS 4b R8.
+    public String sendHtml(String destination, String subject, String html, String text) {
+        MimeMessage message = mailSender.createMimeMessage();
+        try {
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(authProperties.mailFrom());
+            helper.setTo(destination);
+            helper.setSubject(subject);
+            helper.setText(text, html);
+            mailSender.send(message);
+            log.info("[EmailNotificationSender.sendHtml] html notification mailed");
+            return message.getMessageID();
+        } catch (MessagingException e) {
+            throw new MailPreparationException("Cannot build the html notification mail", e);
+        }
+    }
+
     // Mails the title as subject and the body as text; returns the mail's message id for ProviderMsgId. Source: UNI-81 B9.
     public String send(String destination, String title, String body) {
         MimeMessage message = mailSender.createMimeMessage();

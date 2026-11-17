@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- Refund bill mailed by NotificationDispatchService. Placeholders are filled and HTML-escaped by RefundReceiptMailTemplate. -->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{subject}}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f6f9f8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f9f8;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px; background-color:#ffffff; border:1px solid #e4ebe8; border-radius:8px; font-family:Arial, Helvetica, sans-serif;">
+        <tr>
+          <td style="background-color:#006b45; padding:24px 32px; border-radius:8px 8px 0 0;">
+            <div style="font-size:24px; font-weight:700; line-height:30px; color:#ffffff;">UniPass</div>
+            <div style="font-size:13px; line-height:20px; color:#ccebd9;">Vé liên thông giao thông công cộng Hà Nội</div>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:28px 32px 8px 32px;">
+            <div style="font-size:16px; font-weight:700; line-height:24px; color:#159957;">Hoàn tiền chênh lệch vé tháng</div>
+            <div style="margin-top:8px; font-size:32px; font-weight:700; line-height:40px; color:#006b45;">+{{total}}</div>
+            <div style="margin-top:4px; font-size:13px; line-height:20px; color:#718582;">Đã hoàn vào ví UniPass lúc {{approvedAt}}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 32px 0 32px; font-size:14px; line-height:22px; color:#26332f;">
+            Xin chào {{holder}}, hồ sơ miễn giảm <strong>{{entitlement}}</strong> của bạn đã được duyệt. Bạn đã mua vé tháng trước khi hồ sơ được duyệt, nên UniPass hoàn phần chênh lệch giá cho những ngày còn lại kể từ ngày duyệt.
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 32px 8px 32px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #e4ebe8; font-size:14px; line-height:22px; color:#26332f;">
+              <tr><td style="padding:10px 0; color:#718582;">Số hóa đơn</td><td align="right" style="padding:10px 0; font-weight:700;">{{receiptNo}}</td></tr>
+              <tr><td style="padding:10px 0; color:#718582; border-top:1px solid #eef3f1;">Người nhận</td><td align="right" style="padding:10px 0; border-top:1px solid #eef3f1;">{{holder}}</td></tr>
+              <tr><td style="padding:10px 0; color:#718582; border-top:1px solid #eef3f1;">Nhóm miễn giảm</td><td align="right" style="padding:10px 0; border-top:1px solid #eef3f1;">{{entitlement}}</td></tr>
+              <tr><td style="padding:10px 0; color:#718582; border-top:1px solid #eef3f1;">Căn cứ</td><td align="right" style="padding:10px 0; border-top:1px solid #eef3f1;">{{legalBasis}}</td></tr>
+              <tr><td style="padding:10px 0; color:#718582; border-top:1px solid #eef3f1;">Số dư ví sau hoàn tiền</td><td align="right" style="padding:10px 0; border-top:1px solid #eef3f1; font-weight:700;">{{balance}}</td></tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:8px 32px 0 32px;">
+            <div style="font-size:14px; font-weight:700; line-height:22px; color:#26332f; padding-bottom:6px;">Chi tiết từng vé</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px; line-height:20px; color:#26332f; border:1px solid #e4ebe8;">
+              <tr style="background-color:#f1f6f4;">
+                <td style="padding:8px 10px; font-weight:700;">Vé</td>
+                <td align="right" style="padding:8px 10px; font-weight:700;">Giá trước</td>
+                <td align="right" style="padding:8px 10px; font-weight:700;">Giá miễn giảm</td>
+                <td align="right" style="padding:8px 10px; font-weight:700;">Ngày hoàn</td>
+                <td align="right" style="padding:8px 10px; font-weight:700;">Hoàn</td>
+              </tr>
+              {{lines}}
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:12px 32px 0 32px; font-size:12px; line-height:18px; color:#718582;">
+            Cách tính: chênh lệch giá × số ngày còn lại từ ngày duyệt ÷ tổng số ngày của vé, làm tròn xuống đến đồng. Vé chưa quét lần đầu được hoàn đủ chênh lệch. Phần đã đi trước khi hồ sơ được duyệt không được hoàn.
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:24px 32px 8px 32px;">
+            <a href="{{link}}" style="display:inline-block; background-color:#006b45; color:#ffffff; font-size:15px; font-weight:700; line-height:20px; text-decoration:none; padding:12px 28px; border-radius:6px;">Xem hóa đơn hoàn tiền</a>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:16px 32px 28px 32px; font-size:12px; line-height:18px; color:#718582;">
+            Đây là email tự động, vui lòng không trả lời.<br>© 2026 UniPass
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

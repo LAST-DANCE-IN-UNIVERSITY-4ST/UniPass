@@ -229,3 +229,69 @@ Ngoài hai câu trên, mọi việc đã có câu trả lời trong SPECS.
 ## 10. Chỉ thiết kế, chưa làm ("designed, not built")
 
 QĐ 5290 mục 2 vé lượt theo cự ly tuyến (R4), giảm giá chuyển tuyến bus ↔ metro bằng ví (Q22), `tblVehicleAssignment` nguồn `SCHEDULE` và `MANUAL` (chỉ `DRIVER_LOGIN` được làm), đối soát GPS thật (demo bấm bản đồ), EMV, PostGIS, partition, treasury payout.
+
+---
+
+# Phần B — Hoàn tiền miễn giảm sau khi mua vé tháng (UNI-90, 17/11/2026)
+
+Nguồn: `SPECS.md` mục 4b, 4c (R1 đến R15, `approve 1` ngày 17/11). Chỉ tạm dùng cho vé tháng (`DurationUnit = MONTH`), mọi loại kể cả đa phương thức.
+
+## B1. Quy tắc chốt (trích SPECS 4c, không thêm số mới)
+
+- Điều kiện vé: `ISSUED` hoặc `ACTIVE`, còn hiệu lực đến ngày duyệt, `RiderClassApplied = STANDARD`, `RefundedVnd = 0`, mua sau lúc khách nộp hồ sơ (`tblPassengerEntitlement.CreatedAt`) và trước lúc duyệt (R1, R3).
+- Giá nhóm miễn giảm: hồ sơ `PRIORITY` thì giá `PRIORITY` của sản phẩm tại **ngày mua** (`tblTicketPrice`); hồ sơ `FREE` thì 0 (R2). Chênh lệch = giá đã trả − giá nhóm miễn giảm (không âm).
+- Hoàn `R`: `ISSUED` = chênh lệch; `ACTIVE` = `FLOOR(chênh lệch × N ÷ T)` (R2 FLOOR, SPECS 4c). `N` = số ngày hiệu lực từ ngày duyệt trở đi tính cả ngày duyệt (ngày giờ Việt Nam), `T` = `ValidityDays`.
+- Hoàn vào ví (`REFUND` ledger + `tblPayment` OUT, như `cancelTicket`), tự động cùng giao dịch với việc duyệt (R4, R5). Hoàn lỗi (ví không hoạt động...) thì bỏ qua vé đó, ghi log, **không** chặn việc duyệt.
+- Mỗi vé một dòng, các dòng của một lần duyệt nằm trong một hóa đơn (R10). Khóa chống hoàn đôi: duy nhất `(PassengerTicketId, PassengerEntitlementId)` trên dòng hóa đơn.
+- Phân bổ: phần tháng = giá chia theo ngày − phần hoàn của tháng; phần hoàn của tháng = `R` chia theo số ngày từ ngày hiệu lực hoàn (`RefundEffectiveFrom`) trở đi, số dư lớn nhất, hòa thì tháng sớm hơn (SPECS 4c, R12). Không đổi công thức DTi. Tháng nào bị trừ vượt phần tháng thì chặn ở phần tháng (không âm) và ghi log.
+- Phần ngân sách bù nằm ngoài vé (R14), "designed, not built". Ca dư (R15): "designed, not built".
+
+## B2. Functions
+
+| Function | Nơi | Việc |
+|---|---|---|
+| `ConcessionRefundCalculator.refundVnd`, `daysFromApproval`, `refundShareByWindow` | `service/calculator` | Công thức số nguyên ở B1, không Spring |
+| `ConcessionRefundService.refundOnApproval` | `service/impl` | Tìm vé đủ điều kiện, hoàn ví, ghi hóa đơn, publish thông báo |
+| `ConcessionRefundService.getMyReceipt` | `service/impl` | Khách xem hóa đơn của chính mình |
+| `ConcessionRefundService.mailViewOf` | `service/impl` | Dữ liệu dựng mail HTML cho hóa đơn |
+| `RefundReceiptMailTemplate.render` | `security` | Dựng mail HTML + bản text từ `mail/refund-receipt.html` |
+| `PassAllocationServiceImpl.allocateDueWindows` (sửa) | `service/impl` | Trừ phần hoàn của từng tháng |
+
+## B3. Files
+
+Backend (`server/src/main/java/vn/unipass/`):
+- Mới: `service/calculator/ConcessionRefundCalculator.java`, `service/ConcessionRefundService.java`, `service/impl/ConcessionRefundServiceImpl.java`, `entity/ConcessionRefundReceipt.java`, `entity/ConcessionRefundLine.java`, `repository/ConcessionRefundReceiptRepository.java`, `repository/ConcessionRefundLineRepository.java`, `dto/response/refund/ConcessionRefundReceiptResponse.java`, `mapper/ConcessionRefundReceiptMapper.java`, `controller/ConcessionRefundReceiptController.java`, `security/RefundReceiptMailTemplate.java`.
+- Sửa: `entity/PassengerTicket.java` (+ `refundedVnd`, `refundEffectiveFrom`), `repository/PassengerTicketRepository.java`, `service/impl/EntitlementReviewServiceImpl.java` (gọi hoàn sau khi duyệt), `dto/response/allocation/TimePassForAllocation.java`, `service/impl/SalesQueryServiceImpl.java`, `service/impl/PassAllocationServiceImpl.java`, `enums/NotificationTemplateCode.java`, `service/impl/EmailNotificationSender.java` (gửi HTML), `service/impl/NotificationDispatchServiceImpl.java` (mail HTML cho mã hoàn), `exception/ErrorCode.java`, `constant/ResponseMessage.java`, `config/OpenApiConfig.java` (đưa đường dẫn mới vào nhóm Thu), `service/calculator/NotificationFormats.java` nếu cần.
+- Resource: `server/src/main/resources/mail/refund-receipt.html`.
+- Migration **V49** (số tiếp theo; V47 chưa dùng): thêm 2 cột vào `tblPassengerTicket` rồi chuyển `DeletedAt`, `CreatedBy`, `UpdatedBy` về cuối bảng (quy tắc V48); bảng `tblConcessionRefundReceipt`, `tblConcessionRefundLine`, sequence số hóa đơn; 2 mẫu thông báo `TICKET_CONCESSION_REFUND` (IN_APP, EMAIL).
+
+Frontend (`frontend/src/`): `features/refund/` (`components/RefundReceiptView.tsx`, `hooks/useRefundReceipt.ts`, `lib/refundReceiptApi.ts`, `types/refund.ts`), `app/(dashboard)/receipts/[id]/page.tsx`, `features/notifications/lib/notificationLink.ts` và `notificationMeta.ts` (mã mới), `features/ticket` buy flow: ghi chú chính sách hoàn tiền (`ConcessionRefundPolicyNote.tsx` đặt ở bước chọn miễn giảm và xác nhận đơn), vi/en dictionaries.
+
+Mobile: **không làm** trong UNI-90. Mobile chưa có màn danh sách thông báo (chỉ có từ điển) nên không có chỗ để "bấm thông báo". Ghi "designed, not built".
+
+## B4. Mapper
+
+`ConcessionRefundReceiptMapper` (MapStruct): entity hóa đơn + dòng + tên sản phẩm → `ConcessionRefundReceiptResponse`. Chuỗi tiền/ngày là việc của giao diện; response chỉ mang số nguyên VND và ngày.
+
+## B5. API docs
+
+`GET /refund-receipts/{id}`: `@Tag`, `@Operation`, `@ApiResponses` (404 không thấy hoặc không phải của khách, 401, 403). Cuối bước 4 chạy `scripts/unipass.sh docs`.
+
+## B6. Test (bước 4)
+
+`ConcessionRefundCalculatorTest`, `PassAllocationRefundTest` (phân bổ trừ đúng tháng), `ConcessionRefundServiceTest` (mock repo), `RefundReceiptMailTemplateTest`, `ConcessionRefundScenarioTest` (cần Postgres), cập nhật `SchemaMigrationTest` (phiên bản 49). Frontend: `refundReceiptView.test.tsx`, `notificationLink` có mã mới.
+
+## B7. Overview (viết ở bước 4)
+
+`docs/overview/chuong-1-co-so/tuan-anh/uni-90-hoan-tien-mien-giam.md`, `chuong-2-phan-tich-thiet-ke/tuan-anh/uni-90-hoan-tien-mien-giam.md`, `chuong-3-cai-dat-kiem-thu/tuan-anh/uni-90-hoan-tien-mien-giam.md`; công thức vào `docs/database/08-revenue-clearing.md` và `docs/specs/kien/`; nhật ký thiết kế `docs/database/06`, `docs/database/08`.
+
+## B8. Chỉ thiết kế, chưa làm ("designed, not built")
+
+Luật chỉ mở kỳ cho tháng đã kết thúc (R15); dòng điều chỉnh âm cho kỳ clearing; luồng trợ giá ngân sách (R14); màn hóa đơn và thông báo trên mobile; tải PDF hóa đơn.
+
+### B3a. Files added to the plan while coding (17/11/2026)
+
+Backend: `service/calculator/TicketNumbers.java` (+ `refundReceiptNo`), `repository/TicketNumberJdbcRepository.java` (+ `nextRefundReceiptSequence`), `entity/TicketProduct.java` (maps the existing `DurationUnit` column, read only), `test/.../notification/NotificationUnitTest.java` (constructor of the dispatch service gained two parameters).
+Frontend: `types/refund.ts`, `services/refundReceiptService.ts`, `features/refund/components/RefundReceiptView.tsx`, `app/(dashboard)/receipts/[receiptId]/page.tsx`, `features/tickets/components/ConcessionRefundPolicyNote.tsx`, `components/layout/navConfig.ts` (hidden passenger item so staff cannot open the page), `PurchaseBenefitStep.tsx`, `OrderSummary.tsx`, vi and en dictionaries.
+Design choices: the mail button uses the first value of `CORS_ALLOWED_ORIGINS` as the web origin (no new variable). For a pass not yet tapped, `RefundEffectiveFrom` is left empty and means "from the activation day", because that day is not known yet.
+Added 17/11/2026: `db/migration/V50__entitlement_vietnamese_names.sql` and `database/EntitlementCatalogSeeder.java` (Vietnamese names for the seven groups instead of the code). The schema test then expects version 50.

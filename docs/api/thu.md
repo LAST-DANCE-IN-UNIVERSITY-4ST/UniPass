@@ -6,13 +6,96 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
-## Fare
+## ConcessionRefundReceipt
 
-Thu (Collect): fare quote from mode and distance
+Thu (Collect): the refund bill of a concession approved after month passes were bought.
 
 | Method | Path | Summary |
 |---|---|---|
+| GET | `/api/v1/refund-receipts/{receiptId}` | Read my refund bill |
+
+### GET `/api/v1/refund-receipts/{receiptId}`
+
+**Read my refund bill**
+
+Returns the refund bill the logged-in passenger opens from the refund notification: bill number, the concession, each refunded month pass with the standard price, the concession price, the days covered and the amount refunded (rounded down), the total and the wallet balance after. A bill of another passenger answers 404. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: .vibe/UNI-90/SPECS.md 4b R6 to R9, 4c.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `receiptId (path)` | string uuid | yes | Refund bill id, carried in the notification payload as refundReceiptId |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The refund bill. |
+| 404 | No such bill, or it is not the caller's own (REFUND_RECEIPT_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | ConcessionRefundReceiptResponse |  | Refund bill of a concession approved after month passes were bought |
+| `data.approvedAt` | string date-time |  | When the concession was approved |
+| `data.balanceAfterVnd` | integer int64 |  | Wallet balance after the refund, VND |
+| `data.entitlementName` | string |  | Name of the approved concession |
+| `data.holderName` | string |  | Full name of the ticket holder |
+| `data.legalBasis` | string |  | Legal document the concession rests on, empty when unknown |
+| `data.lines` | Line[] |  |  |
+| `data.lines[].concessionPriceVnd` | integer int64 |  | Price of the concession class, VND |
+| `data.lines[].differenceVnd` | integer int64 |  | Standard price minus concession price, VND |
+| `data.lines[].effectiveFrom` | string date |  | First day the concession applies |
+| `data.lines[].productCode` | string |  | Product code of the pass |
+| `data.lines[].refundDays` | integer int32 |  | Days on or after the approval day that the refund covers |
+| `data.lines[].refundVnd` | integer int64 |  | Refunded for this pass, VND (rounded down) |
+| `data.lines[].standardPriceVnd` | integer int64 |  | Price the rider paid, VND |
+| `data.lines[].ticketNo` | string |  | Ticket number |
+| `data.lines[].validityDays` | integer int32 |  | Days of validity of the pass |
+| `data.receiptId` | string uuid |  |  |
+| `data.receiptNo` | string |  | Readable bill number, HT-YYYYMM-######. example `"HT-202611-000001"` |
+| `data.totalRefundVnd` | integer int64 |  | Total refunded to the wallet, VND. example `30000` |
+| `message` | string |  |  |
+
+## Fare
+
+Thu (Collect): the legal documents the ticket prices rest on (UNI-90).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/fares/legal-basis` | Legal documents behind the ticket prices |
 | POST | `/api/v1/fares/quote` | Quote a single-ride fare |
+
+### GET `/api/v1/fares/legal-basis`
+
+**Legal documents behind the ticket prices**
+
+Official documents from tblLegalDocument that at least one ticket price rests on. Public, like the fare catalog.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Document list, newest first. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | LegalDocumentResponse[] |  |  |
+| `data[].documentCode` | string |  | Stable document code. example `"QD_3316_2025"` |
+| `data[].documentNo` | string |  | Official number of the document. example `"3316/QĐ-UBND"` |
+| `data[].effectiveDate` | string date |  | Date the document takes effect |
+| `data[].issuingBody` | string |  | Body that issued the document |
+| `data[].title` | string |  | Title of the document |
+| `message` | string |  |  |
 
 ### POST `/api/v1/fares/quote`
 
@@ -273,7 +356,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Cancel my own ticket and refund it**
 
-Cancels a ticket the logged-in passenger owns and refunds its PricePaidVnd to the wallet in full, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
+Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -451,6 +534,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `method` | enum (WALLET, PAYMENT_GATEWAY, CASH, BANK_CARD_EMV, BANK_TRANSFER) | yes | How to pay. Only WALLET is supported for now. example `"WALLET"` |
+| `pin` | string |  | The 6-digit wallet PIN. Required for an order above 0 VND, ignored for a free order. example `"123456"` |
 
 **Responses**
 
@@ -469,6 +553,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | PayTicketOrderResponse |  |  |
+| `data.balanceAfterVnd` | integer int64 |  |  |
 | `data.order` | TicketOrderResponse |  |  |
 | `data.order.channel` | enum (APP, COUNTER, TVM, WEB) |  |  |
 | `data.order.currencyCode` | string |  | example `"VND"` |

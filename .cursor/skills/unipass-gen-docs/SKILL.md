@@ -57,7 +57,7 @@ Sections that must exist and may be missing: phạm vi nghiên cứu and ý ngh�
 | Section | Read in this order | Never |
 |---|---|---|
 | Chapter I | Only what the human already put in the Doc and `docs/` decisions. Missing fact: ask the human, who gives the website to read | Search the web for the project's facts, invent a reason or a member role |
-| Chapters II to IV | 1. `docs/overview/` for the function. 2. `docs/specs/` (SRS). 3. `docs/database/`, P0 only (`00-danh-gia-va-pham-vi.md`). 4. Code: controller, `service/impl`, `service/calculator`, entity, `frontend/src/app/`. 5. `TEST.md` and tests | Describe a behavior that no file states |
+| Chapters II to IV | 1. `docs/overview/` for the function (written in plain Vietnamese with a cited reference list, see `unipass-overview-docs`; take its sentences and its sources, not the code names). 2. `docs/specs/` (SRS). 3. `docs/database/`, P0 only (`00-danh-gia-va-pham-vi.md`). 4. Code: controller, `service/impl`, `service/calculator`, entity, `frontend/src/app/`. 5. `TEST.md` and tests | Describe a behavior that no file states |
 
 When overview and specs disagree, or a file is silent, list it as an open question in your reply and stop on that point. The same applies to a number. Non-functional figures (response time, uptime, concurrent users) are not in `docs/`; ask, never set them.
 
@@ -67,7 +67,9 @@ Locked figures (8,595; 18,625; 4,000; 216,585 + 83,415 = 300,000) are quoted fro
 
 School format (from the university's report guide, which is not in the repo, and from the lecturer's blog on citations and layout, confirmed by the human as a school source; section 4b): numbering by chapter (Bảng 2.1, Hình 2.1), table title above the table, figure title below the figure, abbreviations spelled out at first use in the main text, for example "mô hình phân quyền theo vai trò RBAC (Role-Based Access Control)", references sorted A to Z by language, web sources with access date. Common English terms (API, backend, frontend, deploy, database) stay in English.
 
-Show the design, not the code. No pasted source. A special algorithm is a flowchart or pseudo-code, a flow between modules is a sequence diagram described in numbered steps. Name a class, table or endpoint only when it clarifies the point.
+Show the design, not the code. No pasted source. A special algorithm is a flowchart or pseudo-code, a flow between modules is a sequence diagram described in numbered steps.
+
+Reader rules. The reader is a lecturer who has never seen the code. A code identifier (a constant like `FARE_HOLD`, a class, a method, an enum value, a permission code, a path, a Jira key, a `Q` number) never stands in running text: say the idea in plain Vietnamese and give the technical word once in brackets at first use, for example "tạm giữ cước khi lên xe (hold)". Table and column names appear only in the database sections (3.1, 3.2 of the Doc outline), where the section is about the schema, and in an endpoint or class table that has its purpose in plain words first. Each rule, figure, date or limit carries a citation `[n]` to a named source (decision number and article, SRS title and section, official documentation with access date); an internal file path may follow once in brackets but is never the only name. The test for every paragraph: could a reader who has not seen the code explain it to a third person? If not, rewrite from the rule and its source, not from the code.
 
 Read like a person. The goal is a text that is accurate and sourced, not a text that passes a detector. Detectors are unreliable, and the signs below only point to a possible problem, so fix the cause, not only the wording. Before sending a draft, check it against the signs of AI writing (Wikipedia, "Signs of AI writing", sections 2, 3, 5, 6 and 11; the page is read in part, so re-check it when in doubt):
 - Claims with no source file. Delete the claim or move it to the question table.
@@ -171,13 +173,50 @@ node scripts/gdocs.mjs append-rows --heading "GIẢI THÍCH THUẬT NGỮ" --fil
 - Spelling out at first use in the body (section 4) is still required. The glossary does not replace it.
 - A section with no new term has no glossary step. If the Doc has no table under that heading, create it with `insert-after-heading` and a markdown table that has the four columns, after the human confirms. If a table has fewer than four columns (an older layout), `add-column` adds one at the right end from a file with the column title first and one line per row, and `set-cells` replaces named cells (`| row | column | new text |`, counted from 1). Both are dry runs until `--yes`. A new column makes the table wider than the text area (the page width minus the margins), so `add-column` is always given `--widths` with one percentage per column including the new one, adding up to 100, or followed by `fit-table`. The dry run of `fit-table` prints the current total width and the text area; a table wider than the text area is a defect to fix before the section is shown. A glossary of four columns uses `--widths 7,14,29,50` as a starting point (STT narrow, Giải thích widest); the human may change it. `set-cells` is the only command that replaces text, so use it only on a request from the human and show the old and new text first.
 
+## 4e. Diagram accuracy pipeline (every figure)
+
+A figure is generated from a source file that is checked against the repo, the text beside it is generated from the same source, and the picture is tied to the source by a hash. Nothing is drawn from memory and nothing is accepted by eye alone. Tools: skill `unipass-uc-vpp`, `scripts/verify-diagrams.mjs` (runs on Linux and Windows, needs no Visual Paradigm) and `scripts/uc-to-vpp.mjs` (needs Visual Paradigm Community Edition, Windows).
+
+1. Ask the human: which figure, where, draw or not (section 1). No figure without a yes.
+2. Pick the source of truth for the kind of figure:
+   - ERD: write the table JSON with `verify-diagrams.mjs --scaffold-erd tblA,tblB`, which reads the Flyway migrations. Never type columns by hand.
+   - Use case: every use case carries `srs` (a requirement code that must exist under `docs/specs/`) or a code in its name.
+   - Sequence: messages that are HTTP calls use the exact `METHOD /path` of `docs/api/openapi.json`; a message `method(...)` to a Java participant must exist in that class.
+   - Class: a class bound to code carries `entity`; its attributes and operations must exist in the Java file. A purely analysis class without `entity` stays a WARN and is named as such in the reply.
+   - Activity and state diagrams: not covered by the tool. Write numbered steps from the SRS, draw by hand or Mermaid, and say in the reply that nothing checked it.
+3. Edit `docs/specs/<owner>/uc/<name>.uc.json`. Only the owner of the module edits it; if the check finds a defect in another person's file, report it and stop.
+4. `node .cursor/skills/unipass-uc-vpp/scripts/verify-diagrams.mjs <json>`: 0 errors. Every WARN is explained or fixed in the reply.
+5. Render with `uc-to-vpp.mjs` on Windows (it repeats step 4, draws nothing on an error, fails when an image is missing, writes `img/manifest.json`). On a machine without Visual Paradigm (Linux) say so and stop: an unrendered figure is not sent.
+6. Look at every PNG with the Read tool and the checklist of `unipass-uc-vpp` section 3.
+7. `verify-diagrams.mjs <json> --check-images --final`: 0 errors. This proves the PNG is the one drawn from the current JSON, has a white background, is not blank and came from Community Edition.
+8. Text: `verify-diagrams.mjs <json> --describe` prints what the figure draws. Write the explanation paragraph from that list; mention everything drawn and nothing else. Relations of an ERD are read as "Một X có nhiều Y, mỗi Y thuộc một X".
+9. Markdown: embed the image with its caption, then `verify-diagrams.mjs <json> --md <section.md>` checks that the file exists, is fresh and has one caption `Hình x.y. Tên` whose number is unique.
+10. Register and list pages (section 4c). The human inserts the picture into the Doc; never say it was inserted.
+
+Any later change to the JSON, a migration, `openapi.json` or an entity invalidates steps 4 and 7: run them again. Before the final export of the thesis, run step 7 for every spec file.
+
+## 5b. Flow from code to the report
+
+```text
+code task (UniBot step 4)
+  -> docs/overview/chuong-1,2,3/<owner>/<function>.md   plain Vietnamese, cited, readability check passed
+  -> docs/specs/<owner>/uc/*.uc.json                    diagram sources, verify-diagrams.mjs passed, PNG + manifest
+owner asks for a report heading
+  -> toc (real heading) -> CONTENT-GUIDE entry -> facts (section 3) -> local draft in docs/report/doc-sections/
+  -> figures by section 4e, caption register and glossary (4c, 4d)
+  -> self-check of section 4 and CONTENT-GUIDE section G
+  -> dry run of every write -> the human reads and names each write -> --yes -> register rows "đã gửi"
+```
+
+Two gates stand between code and the Doc: the readability check on the overview page and the diagram checks of section 4e. A page that fails either is not a source for the Doc.
+
 ## 5. Steps for one section
 
 1. `toc`. Find the target heading and the next one. Check the section is empty; if it has text, read it and add, never repeat.
 2. Read the entry for this heading in `CONTENT-GUIDE.md`. Collect facts by section 3, one source per point of the entry. Record what you read. A point of the entry with no source goes to the open questions.
 3. Write the draft to a local markdown file in `docs/overview/` or `docs/report/`, using only markdown the script supports (headings, paragraphs, lists, bold, inline code). Put open questions in the chat reply, never in this file, so they cannot reach the Doc.
 4. Run the self-check in section 4 and the readiness list in `CONTENT-GUIDE.md` section G. Show the draft and the open questions to the human.
-5. Lists and glossary. If the draft has a caption, do section 4c now: update the register, build the Bảng and Hình lines, and prepare their dry runs with `--list`. If the draft has an abbreviation or a domain term, do section 4d now: read the glossary, build the rows, prepare the `append-rows` dry run. The draft is not ready to confirm until both are done.
+5. Figures, lists and glossary. A figure goes through section 4e before the draft is shown. If the draft has a caption, do section 4c now: update the register, build the Bảng and Hình lines, and prepare their dry runs with `--list`. If the draft has an abbreviation or a domain term, do section 4d now: read the glossary, build the rows, prepare the `append-rows` dry run. The draft is not ready to confirm until both are done.
 6. After the human confirms: run the dry run of the section, of each list and of the glossary and show the output, then run `--yes` only on the human's word and only for the writes that were named.
 7. Mark the register rows `đã gửi`. `get-url` and return the heading link, and say which list lines and glossary rows were added, that page numbers are still empty, and which terms wait for an answer. One owner and one section per turn.
 

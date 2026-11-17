@@ -353,7 +353,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                 .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
     }
 
-    // Cancels the caller's own ISSUED ticket and refunds PricePaidVnd in full. Source: UNI-75 Q1, Q2, Q3.
+    // Cancels the caller's own ISSUED ticket and refunds what is still paid (PricePaidVnd minus RefundedVnd). Source: UNI-75 Q1, Q2, Q3; UNI-90 SPECS 4c.
     @Override
     public IdempotentResult<PassengerTicketResponse> cancelTicket(UUID passengerTicketId, String idempotencyKey) {
         UUID userId = currentUserService.currentUserId();
@@ -381,7 +381,9 @@ public class TicketOrderServiceImpl implements TicketOrderService {
             throw new AppException(ErrorCode.TICKET_ALLOCATION_LOCKED);
         }
 
-        long amount = ticket.getPricePaidVnd();
+        // A pass already refunded the concession difference gets back only what is still paid, so the wallet never receives more than was
+        // collected (UNI-90 review B1; SPECS 4c).
+        long amount = ticket.getPricePaidVnd() - ticket.getRefundedVnd();
         OffsetDateTime now = OffsetDateTime.now(clock);
         Long ledgerEntryId = null;
         Long balanceAfter = null;
@@ -419,7 +421,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         // Tells the ticket owner the ticket is cancelled and what came back to the wallet (UNI-81, request of 2026-11-11).
         String refundLine = amount > 0
                 ? " Đã hoàn " + NotificationRenderer.formatMoney(amount) + " vào ví. Số dư hiện tại: " + NotificationRenderer.formatMoney(balanceAfter) + "."
-                : " Vé miễn phí nên không có khoản hoàn.";
+                : ticket.getRefundedVnd() > 0 ? " Vé đã được hoàn đủ trước đó nên không còn khoản hoàn." : " Vé miễn phí nên không có khoản hoàn.";
         String cancelledProduct = ticketProductRepository.findById(ticket.getTicketProductId()).map(TicketProduct::getProductCode).orElse("vé");
         transitAccountRepository.findById(transitAccountId).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
                 notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_CANCELLED, passengerId,

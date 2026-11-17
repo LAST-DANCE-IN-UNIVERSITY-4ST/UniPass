@@ -2,193 +2,80 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Chia & Duyệt (Clearing) - Kiên
 Người phụ trách: Kiên
 Mã Jira: UNI-68
-Nguồn tham chiếu: `.vibe/UNI-68/SPECS.md`, `.vibe/UNI-68/PLAN.md`, `docs/database/08-revenue-clearing.md` §4.8, §4.11, §4.12, `docs/specs/kien/srs-08-bu-tru.md` UP-CLR-06, 07, 15, 16, 22, 26, 27, 28, `docs/specs/kien/srs-01-dang-nhap.md` UP-IAM-04, 10
+Nguồn tham chiếu: Đặc tả yêu cầu "Chia doanh thu và duyệt" (UP-SRS-08), mục 3.3 [docs/specs/kien/srs-08-bu-tru.md]; Đặc tả yêu cầu "Đăng nhập và phân quyền" (UP-SRS-01) [docs/specs/kien/srs-01-dang-nhap.md]; Thiết kế cơ sở dữ liệu miền doanh thu và bù trừ, mục 4.8, 4.11, 4.12 [docs/database/08-revenue-clearing.md]
 
-# Chương 2 — Phân tích và thiết kế quy trình trình duyệt và phê duyệt thanh toán bù trừ
+# Chương 2 — Phân tích và thiết kế: trình duyệt và phê duyệt kỳ quyết toán
 
-## 2.1. Yêu cầu chức năng
+## 2.1. Tác nhân và yêu cầu
 
-| Ca sử dụng | Tác nhân | Yêu cầu nghiệp vụ |
-|---|---|---|
-| Trình duyệt kỳ quyết toán | Người tạo kỳ (`CLEARING_OPERATOR`, maker) | UP-CLR-07, UP-CLR-26: Kỳ phải ở `CALCULATED`, mọi sao kê phiên bản hiện tại phải ở `CONFIRMED`, mã băm `InputDataHash` phải khớp; chuyển kỳ sang `PENDING_APPROVAL`. |
-| Phê duyệt Cấp 1 | Cán bộ Trung tâm ĐHBTT (`CLEARING_APPROVER`) | UP-CLR-06, UP-CLR-15, UP-CLR-27: Kiểm tra khác người tạo kỳ; khớp vai trò và tổ chức FMC; kiểm tra hash; ghi nhận bản ghi duyệt, chuyển kỳ sang `LEVEL_1_APPROVED`. |
-| Phê duyệt Cấp 2 (Cơ quan quản lý) | Cán bộ Sở Giao thông Vận tải (`REGULATOR_APPROVER`) | UP-CLR-06, UP-CLR-27, UP-CLR-28: Kỳ đang `LEVEL_1_APPROVED`; khớp chính sách cấp 2. Nếu kỳ không có trợ giá, chuyển sang `APPROVED`, chốt toàn bộ sao kê sang `FINAL`. |
-| Phê duyệt Cấp 2 (Cơ quan tài chính) | Cán bộ Sở Tài chính (`FINANCE_APPROVER`) | UP-CLR-06, UP-CLR-27, UP-CLR-28: Áp dụng khi kỳ có trợ giá (`TotalSubsidyVnd > 0`). Yêu cầu cả Sở Giao thông Vận tải và Sở Tài chính cùng duyệt cấp 2 thì kỳ mới chuyển sang `APPROVED`. |
-| Từ chối phê duyệt kỳ | Cán bộ phê duyệt Cấp 1 hoặc Cấp 2 | UP-CLR-22, UP-CLR-26: Bắt buộc cung cấp lý do từ chối (tối đa 500 ký tự); chuyển kỳ sang `REJECTED`, cập nhật `Notes`; cho phép maker tính lại kỳ. |
-| Tra cứu lịch sử phê duyệt | Cán bộ điều hành (`SETTLEMENT:RUN`), Cán bộ duyệt (`SETTLEMENT:APPROVE`) | UP-CLR-26: Trả về danh sách chi tiết các lượt phê duyệt/từ chối theo từng cấp và phiên bản; từ chối kế toán nhà vận hành (`403 UNAUTHORIZED`). |
+Chức năng có bốn nhóm người dùng: người lập kỳ, cán bộ duyệt cấp 1, cán bộ duyệt cấp 2 và cán bộ điều hành xem lịch sử. Bảng 2.1 liệt kê yêu cầu của từng nhóm.
 
-## 2.2. Xác định yêu cầu
+Bảng 2.1. Tác nhân và yêu cầu của chức năng trình duyệt và phê duyệt
 
-### 2.2.1. Quy tắc nghiệp vụ
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
+|---|---|---|---|
+| Trình duyệt kỳ | Kỳ phải ở trạng thái đã tính, mọi sao kê của phiên bản hiện tại đã được xác nhận, mã băm đầu vào không đổi. Khi đủ điều kiện, kỳ chuyển sang chờ duyệt | Người lập kỳ | [1] UP-CLR-07, UP-CLR-26; [4] |
+| Duyệt cấp 1 | Cán bộ Trung tâm Quản lý và Điều hành duyệt. Kỳ chuyển sang đã duyệt cấp 1 | Cán bộ duyệt cấp 1 | [1] UP-CLR-27; [2] UP-IAM-10 |
+| Duyệt cấp 2 | Cán bộ Sở Giao thông Vận tải duyệt. Kỳ có trợ giá cần thêm cán bộ Sở Tài chính duyệt | Cán bộ duyệt cấp 2 | [1] UP-CLR-06, UP-CLR-28 |
+| Từ chối | Người duyệt từ chối kèm lý do. Kỳ chuyển sang trạng thái từ chối. Người lập tính lại kỳ | Cán bộ duyệt cấp 1 hoặc cấp 2 | [1] UP-CLR-22 |
+| Xem lịch sử duyệt | Trả về các lượt duyệt và từ chối của kỳ. Kế toán nhà vận hành chưa được xem | Người lập kỳ, cán bộ duyệt | [4] |
 
-| Quy tắc | Nguồn tham chiếu |
-|---|---|
-| Chỉ người tạo kỳ (`run.calculatedBy.equals(caller)`) mới có quyền gọi API trình duyệt kỳ (`submitRun`) | UP-CLR-07, srs-08 §3.3 |
-| Điều kiện trình duyệt: Kỳ ở trạng thái `CALCULATED`; 100% sao kê của phiên bản hiện tại ở trạng thái `CONFIRMED`. Nếu có sao kê `DRAFT` hoặc `DISPUTED` thì trả về HTTP 409 `SETTLEMENT_STATEMENTS_NOT_CONFIRMED` | UP-CLR-07, UP-CLR-14, B3 |
-| Kiểm tra toàn vẹn khi trình duyệt: Tính lại `InputDataHash`; nếu sai lệch so với dữ liệu tính toán ban đầu, kỳ bị giữ ở `CALCULATED`, trả về HTTP 409 `SETTLEMENT_INPUT_DATA_CHANGED` | UP-CLR-26, B4 |
-| Người tạo kỳ tuyệt đối không được duyệt hoặc từ chối kỳ (`MAKER_CANNOT_APPROVE` - 422). Kiểm tra này được thực hiện trước tiên, trước khi kiểm tra vai trò | UP-CLR-07, Q4 |
-| Kỳ chỉ có thể được phê duyệt hoặc từ chối khi đang ở trạng thái `PENDING_APPROVAL` (duyệt cấp 1) hoặc `LEVEL_1_APPROVED` (duyệt cấp 2). Các trạng thái khác trả về HTTP 409 `SETTLEMENT_RUN_NOT_AWAITING_APPROVAL` | UP-CLR-26, Q4, B12 |
-| Tự động từ chối khi lệch hash lúc chờ duyệt: Nếu dữ liệu đầu vào bị đổi khi đang `PENDING_APPROVAL` hoặc `LEVEL_1_APPROVED`, hệ thống tự động cập nhật `Status = REJECTED`, `Notes = "dữ liệu đầu vào đã đổi"` trong giao dịch độc lập, và trả về HTTP 409 `SETTLEMENT_INPUT_DATA_CHANGED` | UP-CLR-26, Q1 |
-| Mọi người duyệt trong cùng một `RunVersion` phải là các cá nhân khác nhau (`APPROVER_ALREADY_DECIDED` - 409) | UP-CLR-15, B14 |
-| Người duyệt phải khớp đúng vai trò và loại tổ chức theo `tblApprovalPolicy` của cấp hiện tại. Không khớp trả về HTTP 403 `APPROVAL_POLICY_NOT_MATCHED` | UP-CLR-28, UP-IAM-10, B13 |
-| Kỳ không có trợ giá (`TotalSubsidyVnd = 0`): Chỉ cần Sở Giao thông Vận tải duyệt cấp 2 là hoàn tất phê duyệt (`APPROVED`) | UP-CLR-06, B9 |
-| Kỳ có trợ giá (`TotalSubsidyVnd > 0`): Bắt buộc cả Sở Giao thông Vận tải và Sở Tài chính cùng duyệt cấp 2 (không phụ thuộc thứ tự ai duyệt trước). Nếu chỉ có Sở Giao thông Vận tải duyệt thì chưa chuyển sang `APPROVED` | UP-CLR-06, UP-CLR-28, Q93, B8 |
-| Khi kỳ chuyển sang `APPROVED`, toàn bộ sao kê của phiên bản hiện tại chuyển sang trạng thái `FINAL` | UP-CLR-16, B19 |
-| Từ chối phê duyệt bắt buộc phải có lý do (tối đa 500 ký tự, không rỗng). Nếu thiếu trả về HTTP 400 `APPROVAL_REJECT_REASON_REQUIRED` | UP-CLR-22, B20 |
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-### 2.2.2. Mô hình máy trạng thái của kỳ quyết toán (`SettlementRun`)
+Điều kiện trình duyệt. Chỉ người đã tạo kỳ mới trình được kỳ đó [4]. Kỳ phải đang ở trạng thái đã tính [4]. Mọi sao kê của phiên bản hiện tại phải ở trạng thái đã xác nhận. Còn một sao kê ở trạng thái nháp hoặc đang tranh chấp thì kỳ bị từ chối trình [4]. Hệ thống tính lại mã băm của dữ liệu đầu vào. Mã băm khác với lúc tính thì kỳ ở lại trạng thái đã tính và người lập phải tính lại phiên bản mới [1][4].
 
-```mermaid
-stateDiagram-v2
-    [*] --> DRAFT : Mở kỳ mới
-    DRAFT --> CALCULATED : Tính toán doanh thu (v1)
-    CALCULATED --> PENDING_APPROVAL : Trình duyệt (mọi sao kê CONFIRMED, hash khớp)
-    CALCULATED --> CALCULATED : Lệch hash khi trình (ở lại CALCULATED)
-    
-    PENDING_APPROVAL --> LEVEL_1_APPROVED : Cấp 1 FMC duyệt
-    PENDING_APPROVAL --> REJECTED : Cấp 1 từ chối / Tự động REJECTED khi lệch hash
-    
-    LEVEL_1_APPROVED --> APPROVED : Cấp 2 SGTVT (+ STC nếu có trợ giá) duyệt đủ (sao kê chuyển FINAL)
-    LEVEL_1_APPROVED --> REJECTED : Cấp 2 từ chối / Tự động REJECTED khi lệch hash
-    
-    REJECTED --> CALCULATED : Người tạo kỳ tính lại (RunVersion tăng 1, sao kê v2 DRAFT)
-    APPROVED --> [*] : Chuyển sang thanh toán giải ngân (PAYOUT)
-```
+Điều kiện duyệt. Người lập kỳ bấm duyệt hoặc từ chối thì bị từ chối ngay, và kiểm tra này chạy trước kiểm tra vai trò [4]. Kỳ phải đang chờ duyệt (cấp 1) hoặc đã duyệt cấp 1 (cấp 2). Kỳ ở trạng thái khác bị từ chối [4]. Người duyệt chưa có quyết định nào trong phiên bản hiện tại của kỳ. Một người duyệt cấp 1 rồi không duyệt được cấp 2 [1][4]. Người duyệt phải khớp vai trò và loại tổ chức của một dòng cấu hình đang áp dụng cho cấp hiện tại. Cán bộ Sở Giao thông Vận tải duyệt cấp 1 hoặc cán bộ Trung tâm duyệt cấp 2 đều bị từ chối [2][4]. Mỗi dòng cấu hình có tối đa một lượt duyệt trên một phiên bản [1][4].
 
-## 2.3. Phân tích tĩnh
+Chuyển trạng thái. Kỳ lên đã duyệt cấp 1 khi mọi dòng cấp 1 áp dụng đã duyệt. Kỳ lên đã duyệt khi mọi dòng cấp 2 áp dụng đã duyệt [1]. Kỳ không có trợ giá chỉ cần Sở Giao thông Vận tải duyệt ở cấp 2 [4]. Kỳ có trợ giá cần cả Sở Giao thông Vận tải và Sở Tài chính, thứ tự nào cũng được. Nếu chỉ Sở Giao thông Vận tải duyệt thì kỳ chưa được duyệt hẳn [1][4]. Khi kỳ được duyệt hẳn, mọi sao kê đã xác nhận của phiên bản hiện tại chuyển sang trạng thái chốt [4].
 
-Mô hình cấu trúc dữ liệu và thực thể liên quan đến quy trình phê duyệt:
+Từ chối và mã băm lệch. Từ chối phải có lý do, tối đa 500 ký tự [4]. Trước mỗi lượt duyệt hoặc từ chối, hệ thống tính lại mã băm. Nếu mã băm lệch khi kỳ đang chờ duyệt hoặc đã duyệt cấp 1, hệ thống không ghi lượt duyệt của người dùng. Hệ thống lưu kỳ ở trạng thái từ chối với ghi chú "dữ liệu đầu vào đã đổi", ghi nhật ký hệ thống và trả lỗi xung đột. Việc lưu được commit trong một giao dịch riêng để lỗi trả về không làm mất nó [1][4]. Kỳ bị từ chối được tính lại với phiên bản tăng lên [1].
 
-```mermaid
-erDiagram
-    tblSettlementRun ||--o{ tblSettlementApproval : "lưu trữ lịch sử các lượt duyệt"
-    tblSettlementRun ||--o{ tblOperatorStatement : "quản lý sao kê các đơn vị"
-    tblApprovalPolicy ||--o{ tblSettlementApproval : "quy định điều kiện áp dụng cho từng lượt duyệt"
-    tblUserAccount ||--o{ tblSettlementApproval : "người thực hiện quyết định"
+Ví dụ có số. Ví dụ lấy từ hai ca kiểm thử của hàm xác định người phải duyệt. Cấu hình có ba dòng: cấp 1 Trung tâm, cấp 2 Sở Giao thông Vận tải, cấp 2 Sở Tài chính chỉ khi có trợ giá [3][4]. Kỳ có trợ giá bằng 0 đồng chỉ áp dụng hai dòng đầu, nên cần hai lượt duyệt. Kỳ có trợ giá bằng 100.000 đồng áp dụng cả ba dòng, nên cần ba lượt duyệt, trong đó cấp 2 cần hai [4][5].
 
-    tblApprovalPolicy {
-        smallint ApprovalPolicyId PK
-        varchar PolicyCode
-        smallint StepNo "1 hoặc 2"
-        varchar RequiredRoleCode "CLEARING_APPROVER, REGULATOR_APPROVER, FINANCE_APPROVER"
-        varchar RequiredOrganizationType "CLEARING_CENTER, REGULATOR, FINANCE_AUTHORITY"
-        boolean IsMandatory "Bắt buộc duyệt"
-        varchar AppliesWhen "ALWAYS hoặc HAS_SUBSIDY"
-    }
+## 2.3. Luồng xử lý
 
-    tblSettlementApproval {
-        bigint SettlementApprovalId PK
-        uuid SettlementRunId FK
-        smallint ApprovalPolicyId FK
-        smallint StepNo
-        smallint RunVersion
-        varchar Decision "APPROVED hoặc REJECTED"
-        uuid DecidedBy FK
-        timestamptz DecidedAt
-        varchar Comment "Lý do khi từ chối hoặc ghi chú khi duyệt"
-    }
+Bảng 2.2 cho thấy các bước chuyển trạng thái của kỳ.
 
-    tblSettlementRun {
-        uuid SettlementRunId PK
-        varchar RunNo
-        smallint RunVersion
-        varchar Status "CALCULATED, PENDING_APPROVAL, LEVEL_1_APPROVED, APPROVED, REJECTED"
-        bigint TotalGrossRevenueVnd
-        bigint TotalSubsidyVnd
-        varchar InputDataHash "SHA-256 mã băm dữ liệu đầu vào"
-        text Notes "Lý do từ chối gần nhất hoặc ghi chú"
-        uuid CalculatedBy FK "Người tạo kỳ / maker"
-    }
+Bảng 2.2. Chuyển trạng thái của kỳ quyết toán trong quá trình trình duyệt và phê duyệt
 
-    tblOperatorStatement {
-        uuid OperatorStatementId PK
-        uuid SettlementRunId FK
-        smallint RunVersion
-        int OrganizationId FK
-        varchar Status "DRAFT, CONFIRMED, DISPUTED, SUPERSEDED, FINAL"
-    }
-```
+| Từ trạng thái | Sang trạng thái | Điều kiện | Người thực hiện |
+|---|---|---|---|
+| Đã tính | Chờ duyệt | Mọi sao kê đã xác nhận và mã băm không đổi | Người lập kỳ [1] |
+| Đã tính | Đã tính | Mã băm lệch, kỳ ở lại và phải tính lại | Hệ thống [4] |
+| Chờ duyệt | Đã duyệt cấp 1 | Mọi dòng cấp 1 áp dụng đã duyệt | Cán bộ Trung tâm [1] |
+| Đã duyệt cấp 1 | Đã duyệt | Mọi dòng cấp 2 áp dụng đã duyệt | Cán bộ Sở Giao thông Vận tải, và Sở Tài chính nếu có trợ giá [1] |
+| Chờ duyệt hoặc đã duyệt cấp 1 | Từ chối | Một lượt từ chối có lý do | Người duyệt lượt đó [1] |
+| Chờ duyệt hoặc đã duyệt cấp 1 | Từ chối | Mã băm lệch, ghi chú "dữ liệu đầu vào đã đổi" | Hệ thống [1] |
+| Từ chối | Nháp rồi đã tính | Tính lại, phiên bản tăng, bộ sao kê mới ở trạng thái nháp | Người lập kỳ [1] |
 
-## 2.4. Phân tích động
+Luồng trình duyệt gồm bốn bước. Người lập kỳ gửi yêu cầu trình. Hệ thống kiểm tra người gửi là người đã tạo kỳ và kỳ đang ở trạng thái đã tính. Hệ thống kiểm tra mọi sao kê đã xác nhận, rồi tính lại mã băm. Nếu đủ điều kiện, kỳ chuyển sang chờ duyệt và hệ thống ghi nhật ký [4].
 
-### 2.4.1. Quy trình trình duyệt kỳ quyết toán (`submitRun`)
+Luồng duyệt gồm bảy bước. Người duyệt gửi yêu cầu duyệt kèm ghi chú tùy chọn. Hệ thống kiểm tra người duyệt không phải người lập kỳ. Hệ thống kiểm tra kỳ đang chờ duyệt. Hệ thống tính lại mã băm. Nếu mã băm lệch thì kỳ sang trạng thái từ chối và hệ thống trả lỗi xung đột. Nếu mã băm khớp, hệ thống kiểm tra người duyệt chưa quyết định lần nào, rồi khớp vai trò và tổ chức với dòng cấu hình. Cuối cùng hệ thống ghi lượt duyệt, kiểm tra cấp đã đủ chưa và chuyển trạng thái tương ứng [4].
 
-```mermaid
-sequenceDiagram
-    actor Maker as Người tạo kỳ (FMC-003)
-    participant C as SettlementRunController
-    participant S as SettlementRunServiceImpl
-    participant Calc as SettlementApprovalCalculator
-    participant StRepo as OperatorStatementRepository
-    participant DB as PostgreSQL
+## 2.4. Dữ liệu liên quan
 
-    Maker->>C: POST /settlement-runs/{id}/submit
-    C->>S: submitRun(runId)
-    S->>DB: findForUpdate(runId)
-    Note over S: Kiểm tra quyền: caller == run.calculatedBy (403 nếu sai)
-    Note over S: Kiểm tra trạng thái: run.status == CALCULATED (409 nếu sai)
-    S->>StRepo: findByRunIdAndVersion(runId, version)
-    Note over S: Kiểm tra 100% sao kê đã CONFIRMED (409 nếu còn DRAFT/DISPUTED)
-    S->>S: recomputeInputDataHash(run)
-    Note over S: So khớp mã băm đầu vào (409 nếu sai lệch)
-    S->>DB: run.setStatus(PENDING_APPROVAL)
-    S->>DB: Ghi tblSystemLog
-    S-->>C: Trả về SettlementRunDetailResponse
-    C-->>Maker: 200 OK (Kỳ chuyển sang PENDING_APPROVAL)
-```
+Cấu hình bước duyệt lưu từng dòng gồm cấp duyệt, vai trò bắt buộc, loại tổ chức bắt buộc, tính chất bắt buộc và điều kiện áp dụng (luôn áp dụng hoặc chỉ khi có trợ giá). Cấu hình có ba dòng và chỉ sửa bằng cập nhật cơ sở dữ liệu, không có màn hình quản trị [3].
 
-### 2.4.2. Quy trình phê duyệt hai cấp (`approveRun`)
+Nhật ký duyệt lưu mỗi quyết định gồm kỳ, dòng cấu hình, cấp, phiên bản của kỳ, quyết định duyệt hoặc từ chối, người quyết định, thời điểm và ghi chú. Ghi chú bắt buộc khi từ chối. Mỗi dòng cấu hình có tối đa một lượt duyệt trên một phiên bản. Nhật ký chỉ thêm, không sửa, không xóa [3].
 
-```mermaid
-sequenceDiagram
-    actor Approver as Cán bộ duyệt
-    participant C as SettlementRunController
-    participant S as SettlementRunServiceImpl
-    participant Calc as SettlementApprovalCalculator
-    participant Helper as SettlementRunRejectHelper
-    participant DB as PostgreSQL
+Kỳ quyết toán lưu trạng thái, phiên bản, mã băm đầu vào, tổng trợ giá, người tạo kỳ và ghi chú lý do từ chối gần nhất. Sao kê nhà vận hành có trạng thái riêng và chuyển sang trạng thái chốt khi kỳ được duyệt hẳn [3][4].
 
-    Approver->>C: POST /settlement-runs/{id}/approve (comment)
-    C->>S: approveRun(runId, request)
-    S->>DB: findById(runId)
-    Note over S: 1. Kiểm tra: caller != run.calculatedBy (422 MAKER_CANNOT_APPROVE)
-    Note over S: 2. Kiểm tra: status in (PENDING_APPROVAL, LEVEL_1_APPROVED) (409)
-    S->>S: recomputeInputDataHash(run)
-    alt Mã băm bị sai lệch (Dữ liệu đầu vào biến động)
-        S->>Helper: rejectDueToDataChanged(runId, "dữ liệu đầu vào đã đổi")
-        Note over Helper,DB: Transaction REQUIRES_NEW commit REJECTED và Notes
-        S-->>C: Ném AppException(SETTLEMENT_INPUT_DATA_CHANGED - 409)
-        C-->>Approver: 409 Conflict
-    else Mã băm toàn vẹn khớp đúng
-        Note over S: 3. Kiểm tra: caller chưa từng duyệt trong version này (409)
-        S->>Calc: matchPolicy(stepPolicies, callerRoles, callerOrgType)
-        Note over S: 4. Kiểm tra: khớp vai trò và tổ chức của cấp (403 nếu không khớp)
-        S->>DB: Lưu tblSettlementApproval (decision = APPROVED)
-        S->>Calc: isStepFullyApproved(stepNo, applicablePolicies, approvals)
-        alt Cấp 1 đủ điều kiện
-            S->>DB: run.setStatus(LEVEL_1_APPROVED)
-        else Cấp 2 đủ điều kiện (SGTVT + STC nếu có trợ giá)
-            S->>DB: run.setStatus(APPROVED)
-            S->>DB: Cập nhật mọi sao kê CONFIRMED sang FINAL
-        end
-        S->>DB: Ghi tblSystemLog
-        S-->>C: Trả về SettlementRunDetailResponse
-        C-->>Approver: 200 OK (Kỳ cập nhật trạng thái tương ứng)
-    end
-```
+Quan hệ: một kỳ có nhiều lượt duyệt, mỗi lượt thuộc một kỳ. Một dòng cấu hình có nhiều lượt duyệt, mỗi lượt thuộc một dòng. Một kỳ có nhiều sao kê, mỗi sao kê thuộc một kỳ. Một tài khoản có nhiều lượt quyết định, mỗi lượt do một tài khoản thực hiện [3].
 
-## 2.5. Thiết kế chi tiết thành phần phần mềm
+## 2.5. Điểm chưa chốt
 
-### 2.5.1. Hàm thuần `SettlementApprovalCalculator`
+Không có điểm chưa chốt trong phạm vi chức năng này [4]. Từ ngày 04/11/2026, đặc tả yêu cầu bổ sung ít nhất một tệp đính kèm khi từ chối và cho phép tự xác nhận sao kê quá hạn. Hai thay đổi đó thuộc chức năng khác nên chương này không mô tả chúng [1].
 
-Lớp logic thuần túy không phụ thuộc framework, cung cấp 5 phương thức cốt lõi:
-1. `applicablePolicies(List<ApprovalPolicy>, long totalSubsidyVnd)`: Lọc các chính sách áp dụng cho kỳ dựa trên mức trợ giá (`ALWAYS` hoặc `HAS_SUBSIDY`).
-2. `policiesForStep(List<ApprovalPolicy>, short stepNo)`: Lọc chính sách theo cấp duyệt tương ứng (cấp 1 hoặc cấp 2).
-3. `requiredStepForStatus(SettlementRunStatus)`: Ánh xạ trạng thái kỳ sang cấp duyệt: `PENDING_APPROVAL -> 1`, `LEVEL_1_APPROVED -> 2`. Ném ngoại lệ 409 nếu ở trạng thái khác.
-4. `matchPolicy(List<ApprovalPolicy>, Set<String> roles, String orgType)`: Tìm kiếm chính sách khớp với vai trò và loại tổ chức của người gọi trong cấp duyệt hiện tại.
-5. `isStepFullyApproved(short stepNo, List<ApprovalPolicy>, List<SettlementApproval>)`: Kiểm tra toàn bộ các chính sách bắt buộc của cấp `stepNo` đã có quyết định `APPROVED` trong phiên bản hiện tại hay chưa. Đảm bảo nếu kỳ có trợ giá mà chỉ có Sở Giao thông Vận tải duyệt thì trả về `false`.
+**Kết đoạn.** Chương này nêu bốn nhóm tác nhân và yêu cầu, các quy tắc kèm một ví dụ có số, bảng chuyển trạng thái cùng hai luồng xử lý, dữ liệu liên quan và các thay đổi đặc tả nằm ngoài phạm vi.
 
-### 2.5.2. Helper xử lý giao dịch độc lập `SettlementRunRejectHelper`
+## Tài liệu tham chiếu
 
-Cung cấp phương thức `rejectDueToDataChanged(UUID settlementRunId, String reason)` được đánh dấu `@Transactional(propagation = Propagation.REQUIRES_NEW)`. Khi phát hiện mã băm đầu vào sai lệch trong quá trình gọi API duyệt hoặc từ chối, helper này được gọi để cập nhật trạng thái `REJECTED` và `Notes` vào CSDL trong một giao dịch độc lập được commit ngay lập tức, trước khi phương thức chính ném ra `AppException(SETTLEMENT_INPUT_DATA_CHANGED)` làm rollback giao dịch ngoài.
+[1] Đặc tả yêu cầu phần mềm "Chia doanh thu và duyệt" (UP-SRS-08), mục 3 (yêu cầu UP-CLR-06, 07, 15, 16, 22, 26, 27, 28) và mục 3.3 (máy trạng thái), phiên bản 0.4 ngày 04/11/2026. (docs/specs/kien/srs-08-bu-tru.md)
 
+[2] Đặc tả yêu cầu phần mềm "Đăng nhập và phân quyền" (UP-SRS-01), các yêu cầu UP-IAM-04 và UP-IAM-10. (docs/specs/kien/srs-01-dang-nhap.md)
+
+[3] Thiết kế cơ sở dữ liệu miền doanh thu và bù trừ, mục 4.8 (kỳ quyết toán), 4.11 (cấu hình bước duyệt), 4.12 (nhật ký duyệt). (docs/database/08-revenue-clearing.md)
+
+[4] Bảng hành vi và câu trả lời của người phụ trách cho chức năng trình duyệt và duyệt, phê duyệt ngày 01/11/2026, mục 1 và mục 4. (.vibe/UNI-68/SPECS.md)
+
+[5] Hồ sơ kiểm thử của chức năng, ca kiểm thử đơn vị về lọc dòng cấu hình theo trợ giá, chạy ngày 01/11/2026. (.vibe/UNI-68/TEST.md)

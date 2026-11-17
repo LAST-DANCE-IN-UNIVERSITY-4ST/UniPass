@@ -53,8 +53,8 @@ class SchemaMigrationTest {
         flyway.migrate();
         // UNI-23 TEST T1: every migration applied on an empty database (SPECS §1.1, §1.11); V19 added by UNI-30 (Q6),
         // V20 by UNI-64 (TEST T1, Q1), V21 by UNI-37 (tblAiModelRegistry), V22 route_operator (UNI-59),
-        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90).
-        assertEquals("48", flyway.info().current().getVersion().getVersion());
+        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90).
+        assertEquals("50", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }
@@ -100,6 +100,20 @@ class SchemaMigrationTest {
                     assertEquals("deletedat", columns.get(size - 3), table + ": DeletedAt is not just before CreatedBy");
                 }
             }
+        }
+    }
+
+    @Test
+    @DisplayName("V49 UNI-90: tblPassengerTicket has RefundedVnd (default 0) and RefundEffectiveFrom, and the refund bill tables exist")
+    void concessionRefundColumnsAndTablesExist() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement();
+                java.sql.ResultSet rs = statement.executeQuery("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND ((table_name = 'tblpassengerticket' AND column_name IN ('refundedvnd', 'refundeffectivefrom')) "
+                        + "OR (table_name = 'tblconcessionrefundreceipt' AND column_name = 'receiptno') "
+                        + "OR (table_name = 'tblconcessionrefundline' AND column_name = 'refundvnd'))")) {
+            assertTrue(rs.next());
+            assertEquals(4, rs.getInt(1));
         }
     }
 

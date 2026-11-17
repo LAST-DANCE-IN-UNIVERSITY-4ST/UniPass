@@ -2,93 +2,115 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-32
-Nguồn tham chiếu: `.vibe/UNI-32/SPECS.md` §6, `.vibe/UNI-32/PLAN.md`, `.vibe/UNI-32/TEST.md`
+Nguồn tham chiếu: Đặc tả Bù trừ, Đặc tả Bán vé, kế hoạch triển khai, báo cáo kiểm thử và hai báo cáo đánh giá của chức năng (`.vibe/UNI-32/`)
 
-# Chương 3 — Cài đặt và thử nghiệm hồ sơ thẻ cứng và phân bổ DTi
+# Chương 3 — Cài đặt và thử nghiệm hồ sơ thẻ cứng và phân bổ doanh thu
 
-## 3.1. Kiến trúc
+Phần này mô tả cách cài đặt, lệnh gọi nhận hồ sơ, kết quả 17 ca kịch bản và 11 hàng đơn vị, các sửa đổi sau đánh giá và các giới hạn còn lại.
 
-### 3.1.1. Website
+## 3.1. Cách triển khai
 
-Spec không nêu phần này. Task này chỉ có backend.
+Giao diện: chức năng chưa có màn hình. Spec không nêu phần này.
 
-### 3.1.2. Backend
+Máy chủ: một bộ điều khiển nhận hồ sơ thẻ cứng dạng nhiều phần (multipart). Hai dịch vụ phía Thu không có bộ điều khiển và được gọi trực tiếp giữa các thành phần: dịch vụ đọc vé thời gian đã kích hoạt, và dịch vụ phân bổ phục vụ bộ phận bù trừ [1]. Quy tắc thuần (trọng số, chia phần dư lớn nhất, cửa sổ theo tháng, chia theo ngày) nằm trong một lớp tính toán không phụ thuộc cơ sở dữ liệu [1]. Một lớp băm số căn cước và một dịch vụ lưu ảnh cục bộ hoàn thiện phần hồ sơ; hai mã lỗi mới là thiếu địa chỉ giao hàng và ảnh sai định dạng [1][2]. Giao diện lấy chuyến của vé có bản mặc định từ chối vì phần đo chuyến đi chưa có mã [1].
 
-Spring Boot 3.4, Java 21. `PhysicalCardRequestController` nhận hồ sơ (multipart). `SalesQueryServiceImpl`, `PassAllocationServiceImpl` không có controller — gọi trực tiếp giữa bean. Quy tắc thuần ở `service.calculator.DtiAllocationCalculator` (trọng số, chia phần dư lớn nhất, cửa sổ theo tháng, chia theo ngày).
+Cơ sở dữ liệu: PostgreSQL 16. Không có bản di chuyển mới; chức năng dùng lại bảng hồ sơ thẻ, bảng phân bổ và bảng dòng phân bổ [1]. Mỗi lần nộp hồ sơ hoặc tính một cửa sổ chạy trong một giao dịch. Tiến trình phân bổ kiểm cửa sổ đã có trước khi ghi, khớp ràng buộc duy nhất của cơ sở dữ liệu [1].
 
-### 3.1.3. PostgreSQL
+## 3.2. Giao diện và giao tiếp
 
-PostgreSQL 16. Không migration mới; dùng lại `tblPhysicalCardRequest` (V08), `tblPassAllocation`, `tblPassAllocationLine` (V11).
+Chức năng có một lệnh gọi từ ngoài vào. Các dịch vụ còn lại gọi nhau trong cùng tiến trình [1].
 
-## 3.2. Cài đặt phía server
-
-### 3.2.1. Khởi tạo
-
-Bốn enum mới (`PhysicalCardRequestStatus`, `PhysicalCardChannel`, `CardDeliveryMethod`, `RequestedRiderClass`, `PassAllocationStatus`, `AllocationBucket`), ba entity mới (`PhysicalCardRequest`, `PassAllocation`, `PassAllocationLine`), hai cấu hình `.env` mới (`PhysicalCardProperties`), một lớp băm riêng (`IdNumberHasher`), một dịch vụ lưu ảnh (`LocalPhotoStorageService`), hai mã lỗi mới (`DELIVERY_ADDRESS_REQUIRED`, `INVALID_PHOTO_FORMAT` — thêm sau `auto-review` vòng 1, xem dưới). Giao diện mới `RideQuery` (mặc định ném lỗi, `NotConnectedRideQuery`), `SalesQuery`, `PassAllocationService` (giao diện `PassAllocation` cho Kiên).
-
-### 3.2.2. Các API
-
-Một endpoint `POST /physical-card-requests`, nhóm `1-thu`, công khai. Tài liệu ở `docs/api/thu.md` và `docs/api/openapi.json`, `check=ok`.
-
-### 3.2.3. Cơ sở dữ liệu và kết nối
-
-Mỗi lần nộp hồ sơ hoặc tính một cửa sổ chạy trong một giao dịch. Job phân bổ bỏ qua cửa sổ đã có bằng một truy vấn `existsBy...` trước khi ghi, khớp đúng ràng buộc duy nhất đã có ở CSDL (`UX_tblPassAllocation_Window`).
-
-## 3.3. Cài đặt phía client
-
-Spec không nêu phần này.
-
-## 3.4. Chạy thử nghiệm
-
-**Môi trường:** Linux, JDK 21, PostgreSQL 16 chạy bằng Docker, database `unipass_wallet_test`. Module Đo (RideQuery) và module Chia & Duyệt (SettlementRun thật) đều chưa có mã, nên test gọi trực tiếp các bean và tự dựng tối thiểu dữ liệu tuyến/kỳ cần cho khóa ngoại. Lệnh chạy: `scripts/unipass.sh test`. Cả bộ: 574 test, 0 lỗi (sau khi sửa theo `auto-review` vòng 1, xem bên dưới).
-
-| Nhóm | Ca | Nội dung chính | Kết quả |
-|---|---|---|---|
-| Hồ sơ thẻ | T1-T3 | Giao tận nơi có/thiếu địa chỉ, nhận tại 1 Kim Mã | Đạt |
-| Lưu ảnh, băm CCCD | T4, T5 | Ảnh lưu đúng byte trên đĩa; CCCD không lưu dạng gốc | Đạt |
-| `SalesQuery` | T6 | Chỉ trả vé đã kích hoạt | Đạt |
-| Chia DTi (số đã chốt) | T7, T8 | 300.000→216.585+83.415; 500.000 buýt/metro→209.924+290.076 (qua U1-U5) | Đạt |
-| Cửa sổ theo tháng, có chuyến | T9, T11 | Chuyến tháng 11 vào đúng cửa sổ 01/11-13/11; tổng dòng bằng phần giá | Đạt |
-| Cửa sổ không có chuyến | T10 | Vào quỹ chưa chia, không sinh dòng tuyến | Đạt |
-| Không trùng cửa sổ | T12 | Gọi job hai lần không ghi thêm | Đạt |
-| Giao diện cho Kiên | T13 | Đọc theo kỳ, đánh dấu đã vào kỳ, đọc lại không còn | Đạt |
-| Ảnh giả mạo, tên tệp path traversal | T14 | `photoFront` sai magic byte, tên tệp `../../../../tmp/evil.jpg` → `400 INVALID_PHOTO_FORMAT`, không có tệp ghi ra ngoài `UPLOAD_DIR` | Đạt |
-| `SalesQuery` loại vé đã hủy | T15 | Vé đã kích hoạt rồi bị đặt `Status = CANCELLED` bằng tay → không được trả về | Đạt |
-| `findForPeriod` loại `VOID` | T16 | Phân bổ bị đặt `Status = VOID` dù `WindowEnd` vẫn trong kỳ → không được trả về | Đạt |
-| `markIncludedInSettlement` không cướp phân bổ của kỳ khác | T17 | Phân bổ 1 đã thuộc kỳ A; đánh dấu lô gồm phân bổ 1 và 2 sang kỳ B → phân bổ 1 vẫn thuộc kỳ A, phân bổ 2 thuộc kỳ B | Đạt |
-
-**Hàng kiểm thử đơn vị (12 test cho U1 đến U11 — Calculator 9 + hai Mapper 3):**
-
-| Hàng | Nội dung | Kết quả |
+| Mục đích | Cách gọi | Ai được gọi |
 |---|---|---|
-| U1, U2 | Trọng số milli-VND của buýt và metro | Đạt |
-| U3, U4 | Chia theo trọng số, hai số đã chốt (300k, 500k) | Đạt |
-| U5 | Hòa phần dư chọn theo `RouteId` | Đạt |
-| U6, U7 | Cửa sổ theo tháng: vé ngày một cửa sổ; vé tháng hai cửa sổ 17+13 ngày | Đạt |
-| U8 | Chia theo ngày, số đã chốt (283.333+216.667) | Đạt |
-| U9 | Hòa phần dư chọn theo `WindowStart` | Đạt |
-| U10, U11 | Hai mapper chép đúng trường, không tính lại | Đạt |
+| Nộp hồ sơ thẻ cứng, trả 201 | POST /physical-card-requests | Hành khách, công khai, không cần đăng nhập |
 
-Chạy riêng từng lớp: `DtiAllocationCalculatorTest` 9/9, `PhysicalCardRequestMapperTest` 1/1, `PassAllocationMapperTest` 2/2, `PhysicalCardRequestScenarioTest` 6/6, `SalesQueryScenarioTest` 2/2, `PassAllocationScenarioTest` 6/6, cả bộ 574/574, 0 lỗi. `scripts/unipass.sh docs`: export=ok, check=ok (không có endpoint nào thay đổi ở vòng sửa review).
+Tài liệu API nằm trong nhóm Thu và đã được xuất lại [2].
 
-### Sửa theo `auto-review` vòng 1
+## 3.3. Kiểm thử
 
-`REVIEW.md` vòng 1 ban đầu kết luận `KHÔNG KHỚP`: một Blocker mức Nghi ngờ (nghi path traversal khi ghi ảnh hồ sơ thẻ cứng), hai Major xác nhận (chưa kiểm nội dung ảnh thật; `SalesQuery` thiếu lọc `Status`), hai Minor xác nhận (múi giờ UTC thay vì giờ Việt Nam; N+1 ở `findForPeriod`), và hai câu hỏi CRITICAL (R1: `findForPeriod` có nên trả phân bổ `VOID`; R2: `markIncludedInSettlement` có nên được phép âm thầm cướp một phân bổ đã thuộc kỳ khác). Người dùng trả lời cả R1 và R2 "làm theo đề xuất hết" (02/11/2026). Đã sửa cả năm phát hiện và theo đúng hai đề xuất, thêm T14-T17 chứng minh:
+Các ca sinh từ đặc tả và chạy trên PostgreSQL 16 thật trong Docker, Linux, JDK 21. Phần đo chuyến đi và phần kỳ bù trừ thật chưa có mã, nên kiểm thử gọi trực tiếp các thành phần và tự dựng dữ liệu tuyến, kỳ tối thiểu cần cho khóa ngoại [2]. Báo cáo kiểm thử không ghi ngày chạy; đặc tả được duyệt ngày 02/11/2026 [3].
 
-| # | Phát hiện | Sửa | Ca test thêm |
-|---|---|---|---|
-| F1 | Blocker — khóa ảnh dựng từ tên tệp client, có thể ghi ra ngoài `UPLOAD_DIR` | `LocalPhotoStorageService.store`: khóa luôn là `UUID.randomUUID()` + đuôi suy từ loại ảnh server xác nhận, không đọc tên tệp client | T14 |
-| F2 | Major — không kiểm nội dung ảnh thật | Thêm so khớp magic byte JPEG/PNG trước khi ghi, từ chối `400 INVALID_PHOTO_FORMAT` (mã lỗi mới) | T14 |
-| F3 | Major — `SalesQuery` không lọc `Status`, có thể trả vé `CANCELLED`/`REFUNDED` vào phân bổ | Thêm lọc `Status in (ACTIVE, EXHAUSTED, EXPIRED)` ở `PassengerTicketRepository`/`SalesQueryServiceImpl`, đúng câu B3 | T15 |
-| F4 | Minor — `activationCutoff` dùng `ZoneOffset.UTC` | Đổi sang `LedgerBusinessDate.VIETNAM`, đúng quy ước toàn repo | — (đọc mã) |
-| F5 | Minor — N+1 ở `findForPeriod` | Gộp một truy vấn `findByPassAllocationIdIn` thay cho gọi lặp theo từng phân bổ | — (đọc mã) |
-| R1 | CRITICAL — phân bổ `VOID` có bị `findForPeriod` trả về không | `PassAllocationRepository.findForPeriod` loại trừ tường minh `Status = VOID` | T16 |
-| R2 | CRITICAL — `markIncludedInSettlement` có cướp phân bổ của kỳ khác không | Bỏ qua (không ghi đè) phân bổ đã `INCLUDED_IN_SETTLEMENT` dưới một kỳ khác, ghi log `WARN`, phần còn lại của lô vẫn được đánh dấu | T17 |
+Bảng 3.1. Kết quả các ca kịch bản
 
-Chạy lại sau khi sửa: `PhysicalCardRequestScenarioTest` 6/6, `SalesQueryScenarioTest` 2/2, `PassAllocationScenarioTest` 6/6, cả bộ 574/574, 0 lỗi.
+| Tình huống | Kết quả mong đợi | Nguồn của giá trị mong đợi | Kết quả quan sát | Kết luận |
+|---|---|---|---|---|
+| Nộp hồ sơ giao tận nơi, có địa chỉ | 201; trạng thái đã nộp; kênh web; địa chỉ lưu đúng; cột quyền lợi trống | UP-SALE-06, 07 [4]; câu trả lời về quyền lợi [3] | Đạt | Đạt |
+| Nộp hồ sơ giao tận nơi, không có địa chỉ | 400; không ghi dòng nào | UP-SALE-06, 07 [4] | Đạt | Đạt |
+| Nộp hồ sơ nhận tại 1 Kim Mã, không có địa chỉ | 201; trạng thái đã nộp; địa chỉ trống | UP-SALE-06, 07 [4] | Đạt | Đạt |
+| Nộp hồ sơ với ba tệp ảnh | Ba khóa lưu là đường dẫn dưới thư mục lưu ảnh; đọc lại tệp thấy đúng byte đã gửi | Câu trả lời về nơi lưu ảnh [3] | Đạt | Đạt |
+| Nộp hồ sơ có số căn cước | Lưu giá trị băm 32 byte, không lưu số gốc; không cột hay nhật ký nào chứa số gốc | Thiết kế hồ sơ thẻ [5] | Đạt | Đạt |
+| Tài khoản có một vé đã phát hành chưa quẹt và một vé đang dùng | Chỉ trả vé đang dùng | Phạm vi đọc vé cần phân bổ [3] | Đạt | Đạt |
+| Vé 300.000 đồng, trọng số 651.200 và 250.800 | 216.585 và 83.415, tổng 300.000 | UP-CLR-04 [6]; số bắt buộc của dự án [7] | Đạt, qua hàng đơn vị chia theo trọng số | Đạt |
+| Vé 500.000 đồng, buýt 20 lượt 50.000 m, metro 10 lượt 40.000 m | Trọng số 82.500.000 và 114.000.000; chia 209.924 và 290.076, tổng 500.000 | UP-CLR-04, bảng ca kiểm tra [6] | Đạt, qua các hàng đơn vị về trọng số và chia | Đạt |
+| Vé tháng 500.000 đồng kích hoạt 15/10, có chuyến ngày 05/11 | Chuyến thuộc cửa sổ 01/11 đến 13/11; phần giá cửa sổ 216.667; nhóm chia theo tuyến | UP-CLR-09 [6] | Đạt | Đạt |
+| Vé tháng khác kích hoạt 15/10, cửa sổ tháng 11 không có chuyến | Nhóm quỹ chưa chia; tổng trọng số 0; không có dòng theo tuyến | UP-CLR-11 [6] | Đạt | Đạt |
+| Cửa sổ của ca có chuyến buýt và metro | Tổng số tiền các dòng bằng giá của cửa sổ; tổng trọng số các dòng bằng tổng trọng số của cửa sổ | UP-CLR-05 [6] | Đạt | Đạt |
+| Gọi tiến trình phân bổ hai lần cho cùng cửa sổ | Lần hai không ghi thêm dòng nào, không lỗi | Ràng buộc duy nhất của phân bổ [8] | Đạt | Đạt |
+| Bộ phận bù trừ đọc theo kỳ rồi đánh dấu đã vào kỳ | Đọc đúng phân bổ có ngày kết thúc cửa sổ trong kỳ; sau đánh dấu, trạng thái đã vào kỳ; đọc lại không trả phân bổ đó nữa | UP-CLR-11 [6] | Đạt | Đạt |
+| Ảnh sai dấu nhận dạng, tên tệp có đường dẫn lùi thư mục | 400 ảnh sai định dạng; không có tệp nào ghi ra ngoài thư mục lưu ảnh | Báo cáo đánh giá vòng một [9] | Đạt | Đạt |
+| Vé đã kích hoạt rồi bị đặt trạng thái hủy bằng tay | Không được trả về cho phân bổ | Phạm vi đọc vé cần phân bổ [3][9] | Đạt | Đạt |
+| Phân bổ bị đặt trạng thái vô hiệu dù ngày kết thúc cửa sổ vẫn trong kỳ | Không được trả về cho bộ phận bù trừ | Câu trả lời của người phụ trách [9] | Đạt | Đạt |
+| Phân bổ 1 đã thuộc kỳ A; đánh dấu lô gồm phân bổ 1 và 2 sang kỳ B | Phân bổ 1 vẫn thuộc kỳ A; phân bổ 2 thuộc kỳ B | Câu trả lời của người phụ trách [9] | Đạt | Đạt |
 
-### Sửa theo `auto-review-round2`
+Bảng 3.2. Kết quả các hàng kiểm thử đơn vị (12 test cho 11 hàng: 9 của lớp tính toán, 3 của hai bộ chuyển đổi)
 
-`REVIEW-2.md` cho điểm 2/3, không chặn `approve 4`, hai ghi chú Minor đã sửa: (G1) `PhysicalCardRequestController` chưa ghi `INVALID_PHOTO_FORMAT` vào mô tả lỗi 400 — đã sửa, chạy lại `scripts/unipass.sh docs` (export=ok, check=ok, `docs/api/thu.md`/`openapi.json` đã có); (G2) `PassengerEntitlementId = NULL` (A5) chưa có assertion test — đã thêm vào ca T1 có sẵn, không cần ca mới. Chạy lại: cả bộ 574/574, 0 lỗi.
+| Tình huống | Kết quả mong đợi | Nguồn của giá trị mong đợi | Kết quả quan sát | Kết luận |
+|---|---|---|---|---|
+| Trọng số buýt: 20 lượt, 50.000 m, giá mở cửa 3.000 đồng, 450 đồng mỗi km | 82.500.000 | UP-CLR-04, bảng ca kiểm tra [6] | Đạt | Đạt |
+| Trọng số metro: 10 lượt, 40.000 m, 8.000 đồng, 850 đồng mỗi km | 114.000.000 | UP-CLR-04, bảng ca kiểm tra [6] | Đạt | Đạt |
+| Chia 300.000 theo trọng số 651.200 và 250.800 | 216.585 và 83.415, tổng 300.000 | UP-CLR-04 [6][7] | Đạt | Đạt |
+| Chia 500.000 theo trọng số 82.500.000 và 114.000.000 | 209.924 và 290.076, tổng 500.000 | UP-CLR-04 [6] | Đạt | Đạt |
+| Hai trọng số bằng nhau, phần dư bằng nhau | Tuyến có mã nhỏ hơn nhận phần dư | Luật làm tròn phần dư lớn nhất [5] | Đạt | Đạt |
+| Cửa sổ của vé ngày kích hoạt 15/10/2026 | Một cửa sổ, ngày bắt đầu và kết thúc đều là 15/10 | UP-CLR-09 [6] | Đạt | Đạt |
+| Cửa sổ của vé tháng kích hoạt 15/10/2026, 30 ngày | Hai cửa sổ: tháng 10 từ 15 đến 31 (17 ngày), tháng 11 từ 1 đến 13 (13 ngày) | UP-CLR-09 [6] | Đạt | Đạt |
+| Chia 500.000 theo 17 ngày và 13 ngày | 283.333 và 216.667, tổng 500.000 | UP-CLR-09 [6] | Đạt | Đạt |
+| Hai cửa sổ bằng số ngày, phần dư bằng nhau | Cửa sổ có ngày bắt đầu sớm hơn nhận phần dư | Luật làm tròn phần dư lớn nhất [5] | Đạt | Đạt |
+| Bộ chuyển đổi hồ sơ thẻ chép năm trường kết quả | Bằng đúng giá trị trên bản ghi, không tính lại | Quy tắc chuyển đổi [3] | Đạt | Đạt |
+| Hai hàm chuyển đổi phân bổ và dòng phân bổ | Bằng đúng giá trị trên bản ghi | Quy tắc chuyển đổi [3] | Đạt | Đạt |
 
-**Đối chiếu spec** (chép từ SPECS.md §6). Kết luận: `KHỚP SPEC`.
+Tổng hợp: 17 ca kịch bản đạt, 0 không đạt, 0 chưa chạy; 11 hàng đơn vị đạt. Cả bộ dự án có 574 test, 0 lỗi, 0 thất bại [2].
+
+Sửa đổi sau vòng đánh giá thứ nhất. Báo cáo đánh giá ban đầu kết luận chưa khớp: một lỗi chặn mức nghi ngờ (khóa lưu ảnh dựng từ tên tệp do khách gửi, có thể ghi ra ngoài thư mục lưu ảnh), hai lỗi lớn (chưa kiểm nội dung ảnh; đọc vé thiếu lọc trạng thái), hai lỗi nhỏ (múi giờ UTC thay vì giờ Việt Nam; truy vấn lặp theo từng phân bổ) và hai câu hỏi nghiệp vụ. Người phụ trách chọn cả hai theo đề xuất ngày 02/11/2026. Cả năm phát hiện và hai đề xuất đã được sửa, và bốn ca kiểm thử cuối của bảng 3.1 được thêm vào [9]. Vòng đánh giá thứ hai cho 2 trên 3 tiêu chí, không chặn bước duyệt; hai ghi chú nhỏ đã sửa: mô tả lỗi 400 trong tài liệu API, và kiểm quyền lợi để trống trong ca nộp hồ sơ đầu tiên [10].
+
+## 3.4. Kết quả đối chiếu với đặc tả
+
+Mục tiêu 1 (nhận hồ sơ không cần đăng nhập, từ chối khi thiếu địa chỉ): đạt, ba ca nộp hồ sơ. Mục tiêu 2 (chia theo trọng số, ra 216.585 và 83.415): đạt, ca vé 300.000 đồng. Mục tiêu 3 (chia theo ngày, ra 283.333 và 216.667): đạt, hàng đơn vị chia theo ngày. Mục tiêu 4 (lưu phân bổ không trùng, bộ phận bù trừ đọc được): đạt, các ca gọi hai lần, đọc theo kỳ và đánh dấu [2]. Kết luận đối chiếu: khớp đặc tả sau khi sửa theo vòng đánh giá [3][9].
+
+## 3.5. Giới hạn
+
+Chưa có duyệt, sản xuất, giao thẻ cứng [3]. Tiến trình phân bổ chưa có lịch chạy tự động [3]. Phần đo chuyến đi và phần kỳ bù trừ thật chưa có mã nên chuỗi từ chuyến thật đến phân bổ chưa được thử bằng dữ liệu thật [2][3]. Kiểm ảnh chỉ dừng ở dấu nhận dạng đầu tệp [9]. Ca vé 500.000 đồng buýt và metro được kiểm bằng các hàng đơn vị, không lặp lại qua cơ sở dữ liệu [2].
+
+## 3.6. Tham chiếu mã nguồn
+
+| Khái niệm | Tên trong mã | Vị trí |
+|---|---|---|
+| Bộ điều khiển nhận hồ sơ thẻ | PhysicalCardRequestController | server/src/main/java/vn/unipass/controller |
+| Dịch vụ đọc vé thời gian đã kích hoạt | SalesQueryServiceImpl | server/src/main/java/vn/unipass/service/impl |
+| Dịch vụ phân bổ cho bộ phận bù trừ | PassAllocationServiceImpl, hàm allocateDueWindows, findForPeriod, markIncludedInSettlement | server/src/main/java/vn/unipass/service/impl |
+| Quy tắc thuần: trọng số, chia, cửa sổ, chia theo ngày | DtiAllocationCalculator (weightMilli, splitByWeight, monthlyWindows, splitByDays) | server/src/main/java/vn/unipass/service/calculator |
+| Giao diện lấy chuyến của vé trong cửa sổ | RideQuery, NotConnectedRideQuery, ridesOfTicketInWindow | server/src/main/java/vn/unipass/service |
+| Giao diện đọc vé | SalesQuery, timePassesActivatedBy | server/src/main/java/vn/unipass/service |
+| Băm số căn cước | IdNumberHasher | server/src/main/java/vn/unipass |
+| Lưu ảnh cục bộ | LocalPhotoStorageService | server/src/main/java/vn/unipass/service/impl |
+| Cấu hình thư mục ảnh và khóa băm | PhysicalCardProperties, PHYSICAL_CARD_UPLOAD_DIR, PHYSICAL_CARD_ID_NUMBER_PEPPER | Tệp cấu hình môi trường của máy chủ |
+| Hồ sơ thẻ, phân bổ, dòng phân bổ | PhysicalCardRequest, PassAllocation, PassAllocationLine | server/src/main/java/vn/unipass/entity |
+| Mã lỗi mới | DELIVERY_ADDRESS_REQUIRED, INVALID_PHOTO_FORMAT | server/src/main/java/vn/unipass/exception/ErrorCode.java |
+| Bảng hồ sơ thẻ, phân bổ, dòng phân bổ | tblPhysicalCardRequest, tblPassAllocation, tblPassAllocationLine | server/src/main/resources/db/migration (bản 08 và 11) |
+| Ràng buộc duy nhất của cửa sổ | UX_tblPassAllocation_Window | server/src/main/resources/db/migration (bản 11) |
+| Bộ chuyển đổi | PhysicalCardRequestMapper, PassAllocationMapper | server/src/main/java/vn/unipass/mapper |
+| Kiểm thử | DtiAllocationCalculatorTest, PhysicalCardRequestScenarioTest, SalesQueryScenarioTest, PassAllocationScenarioTest, PhysicalCardRequestMapperTest, PassAllocationMapperTest | server/src/test |
+
+**Kết đoạn.** Phần này nêu cách cài đặt, lệnh gọi nhận hồ sơ, 17 ca kịch bản và 11 hàng đơn vị đều đạt, các sửa đổi sau đánh giá, đối chiếu bốn mục tiêu, các giới hạn và bảng tham chiếu mã nguồn của chức năng.
+
+## Tài liệu tham chiếu
+
+[1] Kế hoạch triển khai của chức năng hồ sơ thẻ cứng và phân bổ doanh thu. (.vibe/UNI-32/PLAN.md)
+[2] Báo cáo chạy kiểm thử của chức năng, bảng ca kịch bản, hàng đơn vị và kết quả chạy cả bộ. (.vibe/UNI-32/TEST.md)
+[3] Bảng câu hỏi nghiệp vụ và đặc tả hành vi của chức năng, các câu trả lời ngày 02/11/2026. (.vibe/UNI-32/SPECS.md)
+[4] Đặc tả yêu cầu phần Bán vé và đăng ký thẻ cứng, yêu cầu UP-SALE-06 và UP-SALE-07. (docs/specs/tuan-anh/srs-06-ban-ve.md)
+[5] Thiết kế cơ sở dữ liệu nhóm 06, Bán vé, mục 4.6, và nhóm 08, Phân bổ doanh thu, mục 4.3 và 4.4. (docs/database/06-ticket-sales.md, docs/database/08-revenue-clearing.md)
+[6] Đặc tả yêu cầu phần Bù trừ, yêu cầu UP-CLR-04, UP-CLR-05, UP-CLR-09, UP-CLR-11 và bảng ca kiểm tra. (docs/specs/kien/srs-08-bu-tru.md)
+[7] Quy tắc nghiệp vụ đã chốt của dự án, bảng số bắt buộc. (CLAUDE.md)
+[8] Mục E3 của bảng câu hỏi nghiệp vụ: ràng buộc duy nhất của phân bổ theo vé và cửa sổ. (.vibe/UNI-32/SPECS.md)
+[9] Báo cáo đánh giá vòng một của chức năng, các phát hiện và hai câu hỏi. (.vibe/UNI-32/REVIEW.md)
+[10] Báo cáo đánh giá vòng hai của chức năng. (.vibe/UNI-32/REVIEW-2.md)
