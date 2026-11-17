@@ -2,9 +2,9 @@
 
 | Mục | Giá trị |
 |---|---|
-| Vai trò | Tài liệu **đề xuất và hướng dẫn từng bước**, viết cho người làm code và người bảo vệ đồ án. Không phải SRS. Mọi câu hỏi `[Q#]` đã có quyết định ngày 13/11/2026, ghi ở mục 9.2; khi mở task code, chép các quyết định đó vào ô Answer của `SPECS.md` |
+| Vai trò | Tài liệu **đề xuất và hướng dẫn từng bước**, viết cho người làm code và người bảo vệ đồ án. Không phải SRS. Mọi câu hỏi `[Q#]` từ Q0 đến Q20 đã có quyết định ngày 13/11/2026, ghi ở mục 9.2 (chỉ còn Q21 về hệ số mô hình xếp hạng); khi mở task code, chép các quyết định đó vào ô Answer của `SPECS.md` |
 | Ngày | 13/11/2026. Hạn nộp 20/11/2026 |
-| Đọc kèm | `04-huong-dan-ai-goi-y-hanh-trinh.md` (phần lõi: tìm đường và xếp hạng). Tài liệu này chỉ thêm **cửa trước**: nhận địa chỉ hiện tại và nơi cần đến, thêm đoạn đi bộ, và viết hướng dẫn từng bước |
+| Đọc kèm | `06-bai-tap-giai-thuat-goi-y-hanh-trinh.md` (bài tập và lời giải từng thuật toán để hiểu và bảo vệ); `04-huong-dan-ai-goi-y-hanh-trinh.md` (phần lõi: tìm đường và xếp hạng). Tài liệu này chỉ thêm **cửa trước**: nhận địa chỉ hiện tại và nơi cần đến, thêm đoạn đi bộ, và viết hướng dẫn từng bước |
 | Khóa cứng | AI không ghi số tiền. Công thức cước chỉ ở Spring Boot (`FareCalculator`). Tiền là số nguyên đồng, cự ly là số nguyên mét |
 
 ---
@@ -108,6 +108,8 @@ Giữ nguyên như tài liệu `04` mục 5.2: mỗi cách đi có một điểm
 
 Kết quả: một cách đi được gắn "Gợi ý cho bạn", hai cách còn lại là phương án thay thế.
 
+**Mô hình, thuật toán, dữ liệu vào và ra của bước này được mô tả đầy đủ ở mục 3A.**
+
 ### Bước 6. Viết hướng dẫn từng bước
 
 Đây là điểm trả lời **thẳng** câu hỏi của giáo viên ("đi như thế nào"). Hướng dẫn được sinh từ mẫu câu có tham số, mọi con số lấy từ kết quả bước 2 đến 5, **không dùng LLM**, nên không thể bịa:
@@ -125,6 +127,274 @@ Gợi ý cho bạn · khoảng 40 phút · 23.110đ · 1 lần chuyển
 Mẫu câu có hai ngôn ngữ vi/en trong từ điển giao diện (quy tắc `unipass-frontend`). Thời gian luôn kèm chữ "khoảng" (ước tính); cước là số chính xác.
 
 ---
+
+## 3A. Chi tiết mô hình AI ở bước 5 (xếp hạng theo khách)
+
+Mục này mô tả **đầy đủ** phần AI duy nhất của tính năng: bản chất mô hình, thuật toán, dữ liệu đi vào, cách xử lý từng bước, dữ liệu đi ra, cách đặt tham số, kiểm thử và giới hạn. Ví dụ số dùng lại bài E3 của `06-bai-tap-giai-thuat-goi-y-hanh-trinh.md` (hệ số minh họa; hệ số thật theo quyết định Q3).
+
+### 3A.1 Bản chất của mô hình
+
+| Câu hỏi | Trả lời |
+|---|---|
+| Tên | **Mô hình lựa chọn rời rạc đa thức** (Multinomial Logit, viết tắt MNL). Mã model dự kiến trong `tblAiModelRegistry`: `JOURNEY_RANK_MNL` |
+| Loại | Mô hình **thống kê có tham số**. Không phải mạng nơ-ron, không phải cây quyết định, không phải LLM |
+| Mô hình trả lời câu hỏi gì? | "Trong các cách đi hợp lệ, **khách này nhiều khả năng ưa cách nào nhất?**" Không phải "cách nào tối ưu tuyệt đối" |
+| Vì sao gọi là AI? | Vì nó **dự đoán lựa chọn của con người** từ đặc điểm của các phương án và hồ sơ của khách, bằng một mô hình xác suất có tham số ước lượng từ dữ liệu hoặc văn liệu |
+| Nó **không** làm gì | Không tìm đường, không tính cước, không đọc tiền của khách, không tự học khi đang chạy. Cùng đầu vào luôn cho cùng đầu ra (không có yếu tố ngẫu nhiên) |
+| Tham số là gì | Một vectơ hệ số `β` (độ "khó chịu" của mỗi đơn vị thời gian trên xe, chờ, đi bộ, mỗi lần chuyển, mỗi nghìn đồng). Đây là toàn bộ "kiến thức" của mô hình |
+
+**Ý tưởng khoa học (lý thuyết độ hữu dụng ngẫu nhiên).** Mỗi cách đi `j` mang lại cho khách một độ hữu dụng thật `U_j = V_j + ε_j`. `V_j` là phần đo được (tính từ các đặc trưng), `ε_j` là phần không đo được (sở thích riêng, tâm trạng). Nếu `ε_j` độc lập và cùng theo phân phối Gumbel thì xác suất khách chọn cách `j` là công thức softmax: `P_j = e^{V_j} / Σ_k e^{V_k}`. Ta chỉ cần tính `V_j` (viết là `U_j` ở các mục sau) bằng tổng tuyến tính các đặc trưng nhân hệ số.
+
+**Vì sao chọn mô hình này:** là chuẩn của ngành giao thông, giải thích chính xác được (đóng góp của từng yếu tố bằng `β × giá trị`), chạy được khi chưa có dữ liệu lớn vì hệ số có thể lấy từ văn liệu, chạy trong vài micro-giây, và dễ kiểm thử.
+
+**Giới hạn cố hữu cần biết:** tính chất "độc lập với phương án không liên quan" (IIA). Hai cách đi gần như giống nhau sẽ **chia nhau** xác suất. Giảm bằng cách gộp các cách đi trùng nhau và chỉ giữ tối đa 5 ứng viên sau lọc Pareto. Hướng nâng cấp là mô hình lồng nhau (nested logit), ghi "designed, not built".
+
+### 3A.2 Dữ liệu vào: đặc trưng của mỗi cách đi và hồ sơ khách
+
+**Từ bộ tìm đường (bước 3) và bộ tính cước (bước 4), với mỗi ứng viên:**
+
+| Đặc trưng | Kiểu | Lấy từ đâu | Ghi chú |
+|---|---|---|---|
+| `inVehicleMin` | số nguyên phút | Tổng thời gian ngồi trên xe của các chặng bus và metro | Ước tính từ cự ly và tốc độ (Q2) |
+| `waitMin` | số nguyên phút | Tổng thời gian chờ chuyến (từ giãn cách hoặc lịch) | Ước tính |
+| `walkMin` | số nguyên phút | Đi bộ ra trạm đầu, chuyển tuyến, từ trạm cuối đến đích | Cự ly mét ÷ 80, làm tròn thường |
+| `transfers` | số nguyên | Số lần lên xe trừ 1 | Đi bộ chuyển trạm không tính thêm |
+| `effectiveCostVnd` | số nguyên đồng | Tổng cước các chặng xe **khách phải trả bằng ví**, lấy từ `FareCalculator` | Chặng nằm trong vé tháng hoặc được miễn (Ring 1) tính **0** |
+
+**Hồ sơ khách:**
+
+| Trường | Giá trị | Nguồn |
+|---|---|---|
+| `priority` | `FAST` (nhanh nhất), `BALANCED` (cân bằng), `CHEAP` (tiết kiệm) | Thanh ưu tiên trên màn hình |
+| `hasPeriodTicket` | đúng/sai | Hệ thống biết khách đang giữ vé thời gian nào (quyết định Q4) |
+| `walletLow` | đúng/sai | Số dư ví so với ngưỡng "ví thấp" (ngưỡng chưa chốt, mục Q21) |
+
+Không đưa vào mô hình: tuổi, giới tính, mã khách, số dư cụ thể (quyết định Q4: không cá nhân hóa theo tuổi). Đầu vào **không** chứa tên hay mã định danh của khách.
+
+**Lưu ý về kiểu dữ liệu.** Tài liệu `04` mục 7.5 viết `effectiveCostK` (nghìn đồng, số thập phân). Đề xuất điều chỉnh: **gửi `effectiveCostVnd` là số nguyên đồng**, và chia 1.000 **bên trong mô hình** để đưa về cùng thang đo với các đặc trưng khác. Như vậy không có số thập phân nào của tiền đi qua giao diện giữa hai dịch vụ; số thập phân chỉ là phép co giãn nội bộ để cộng với phút, **không bao giờ** được trả ra thành tiền. Chốt ở `SPECS.md` khi làm.
+
+**Kiểm tra đầu vào (trước khi tính):**
+
+| Điều kiện | Nếu sai |
+|---|---|
+| Có từ 1 đến 5 ứng viên | FastAPI trả 422; Java dùng xếp hạng mặc định |
+| Mọi đặc trưng là số nguyên không âm | 422 |
+| `id` của ứng viên không trùng nhau | 422 |
+| `priority` thuộc ba giá trị cho phép | 422 |
+
+### 3A.3 Tham số: hệ số `β` và cách hồ sơ khách điều chỉnh chúng
+
+**Bộ hệ số cơ sở** (giá trị minh họa dùng trong tài liệu `06`; giá trị thật theo Q3):
+
+| Đặc trưng | Hệ số | Đơn vị |
+|---|---|---|
+| Thời gian trên xe | 0,05 | mỗi phút |
+| Thời gian chờ | 0,08 | mỗi phút (nặng hơn ngồi trên xe) |
+| Thời gian đi bộ | 0,09 | mỗi phút (nặng nhất) |
+| Chuyển tuyến | 0,5 | mỗi lần |
+| Cước | 0,1 | mỗi 1.000 đồng |
+
+**Điều chỉnh theo hồ sơ** (hệ số nhân lên hệ số cơ sở; giá trị nhân dùng trong bài E3, giá trị chốt cuối ở Q21):
+
+| Hồ sơ | Tác động |
+|---|---|
+| `BALANCED` | Giữ nguyên |
+| `FAST` | Ba hệ số thời gian (trên xe, chờ, đi bộ) nhân 3 |
+| `CHEAP` | Hệ số cước nhân 2 |
+| `walletLow` | Hệ số cước nhân 2 |
+| `hasPeriodTicket` | Không đổi hệ số: tác động nằm ở **dữ liệu vào**, vì cước các chặng nằm trong vé đã được tính là 0 (xem 3A.2). Bài E2 là trường hợp mọi chặng nằm trong vé |
+
+Khi nhiều điều kiện cùng đúng, các hệ số nhân **nhân dồn** (ví dụ `CHEAP` cùng `walletLow` thì hệ số cước nhân 4). Cách gộp này cũng thuộc Q21.
+
+**Nơi lưu:** hệ số cơ sở và hệ số nhân đọc từ **cấu hình** (không viết cứng trong mã), cùng một bản cho Java và Python. Thông tin mô hình (mã, phiên bản, thuật toán, trạng thái) nằm ở `tblAiModelRegistry`. Đổi hệ số = **một phiên bản mới** (dòng mới qua migration Flyway), không sửa dòng đã dùng để chấm điểm (`docs/database/10-ai.md`).
+
+### 3A.4 Luồng xử lý khi dữ liệu đi vào mô hình
+
+```text
+          (Spring Boot đã có: các ứng viên + đặc trưng + hồ sơ khách)
+                              │
+   POST /journeys/rank  ──────▼───────────────────────────────────────────────
+   1. Nhận và KIỂM TRA đầu vào (3A.2)         ─ sai → 422 (Java rơi về mặc định)
+   2. ĐIỀU CHỈNH HỆ SỐ theo hồ sơ (3A.3)      → bộ hệ số hiệu lực β*
+   3. CO GIÃN: cước đồng ÷ 1.000 → nghìn đồng
+   4. TÍNH ĐỘ HỮU DỤNG mỗi ứng viên:
+        U_j = −( β*_time·inVehicle + β*_wait·wait + β*_walk·walk
+               + β*_transfer·transfers + β*_cost·cost_nghìn )
+   5. ỔN ĐỊNH SỐ: m = max(U_j); e_j = exp(U_j − m)      (tránh tràn số khi U rất âm)
+   6. SOFTMAX: P_j = e_j / Σ e_k                        (P_j từ 0 đến 1, tổng bằng 1)
+   7. ĐÓNG GÓP từng yếu tố: contrib_ij = −β*_i · x_ij   (số âm: càng âm càng "khó chịu")
+   8. SẮP XẾP giảm dần theo P_j; hòa thì: ít chuyển hơn, rồi tổng phút (trên xe + chờ + đi bộ) ít hơn, rồi `id` tăng dần
+   9. TRẢ KẾT QUẢ: hạng, điểm, độ hữu dụng, đóng góp, thông tin mô hình
+   ───────────────────────────────────────────────────────────────────────────
+                              │
+          (Spring Boot ghép: cước từ FareCalculator, câu giải thích, hướng dẫn)
+```
+
+**Vì sao bước 5 quan trọng:** nếu `U` rất âm (ví dụ −1.000 và −1.001), `exp(U)` làm tròn thành 0 và phép chia 0 ÷ 0 sinh lỗi. Trừ đi giá trị lớn nhất `m` trước khi lấy mũ không làm đổi kết quả softmax nhưng tránh tràn số.
+
+**Độ phức tạp:** mỗi ứng viên cần vài phép nhân và cộng; với tối đa 5 ứng viên và 5 đặc trưng là vài micro-giây. Không có vòng lặp học, không đọc cơ sở dữ liệu.
+
+### 3A.5 Ví dụ chạy từng bước (khách cân bằng, ba ứng viên)
+
+**Đầu vào** (Spring Boot gửi):
+
+```json
+{
+  "requestId": "r-001",
+  "candidates": [
+    {"id": "A", "inVehicleMin": 22, "waitMin": 5, "walkMin": 6, "transfers": 1, "effectiveCostVnd": 19150},
+    {"id": "B", "inVehicleMin": 45, "waitMin": 3, "walkMin": 2, "transfers": 0, "effectiveCostVnd": 7050},
+    {"id": "C", "inVehicleMin": 34, "waitMin": 6, "walkMin": 4, "transfers": 1, "effectiveCostVnd": 12600}
+  ],
+  "profile": {"priority": "BALANCED", "hasPeriodTicket": false, "walletLow": false}
+}
+```
+
+**Bước 1–3:** hợp lệ; hồ sơ cân bằng nên hệ số giữ nguyên; cước đổi sang nghìn đồng: 19,15; 7,05; 12,60.
+
+**Bước 4, đóng góp từng yếu tố (số dương là mức "khó chịu"):**
+
+| Ứng viên | Trên xe | Chờ | Đi bộ | Chuyển | Cước | Tổng → U |
+|---|---|---|---|---|---|---|
+| A | 0,05×22 = 1,100 | 0,08×5 = 0,400 | 0,09×6 = 0,540 | 0,5×1 = 0,500 | 0,1×19,15 = 1,915 | 4,455 → **U = −4,455** |
+| B | 0,05×45 = 2,250 | 0,08×3 = 0,240 | 0,09×2 = 0,180 | 0,5×0 = 0,000 | 0,1×7,05 = 0,705 | 3,375 → **U = −3,375** |
+| C | 0,05×34 = 1,700 | 0,08×6 = 0,480 | 0,09×4 = 0,360 | 0,5×1 = 0,500 | 0,1×12,60 = 1,260 | 4,300 → **U = −4,300** |
+
+**Bước 5–6:** lớn nhất `m = −3,375` (B). `e_A = e^{−1,080} = 0,3395`; `e_B = e^0 = 1`; `e_C = e^{−0,925} = 0,3965`; tổng = 1,7360. Xác suất: `P_A = 0,196`; `P_B = 0,576`; `P_C = 0,228` (tổng bằng 1,000).
+
+**Bước 8:** sắp xếp giảm dần: **B (0,576), C (0,228), A (0,196)**.
+
+**Đầu ra** (FastAPI trả về):
+
+```json
+{
+  "ranking": [
+    {"id": "B", "rank": 1, "score": 0.576, "utility": -3.375,
+     "contrib": {"time": -2.25, "wait": -0.24, "walk": -0.18, "transfer": 0.0, "cost": -0.705}},
+    {"id": "C", "rank": 2, "score": 0.228, "utility": -4.3,
+     "contrib": {"time": -1.7, "wait": -0.48, "walk": -0.36, "transfer": -0.5, "cost": -1.26}},
+    {"id": "A", "rank": 3, "score": 0.196, "utility": -4.455,
+     "contrib": {"time": -1.1, "wait": -0.4, "walk": -0.54, "transfer": -0.5, "cost": -1.915}}
+  ],
+  "model": {"code": "JOURNEY_RANK_MNL", "version": "1.0.0"},
+  "fallback": false
+}
+```
+
+**Đối chiếu với các loại khách khác** (cùng ba ứng viên, bài E3): ví thấp cho B đứng đầu với 0,752; đi gấp cho A đứng đầu với 0,442; có vé tháng (mọi chặng nằm trong vé, cước 0) cho A đứng đầu với 0,402. Cùng dữ liệu cách đi, **hồ sơ khách khác nhau cho thứ hạng khác nhau**: đó là điều mô hình làm.
+
+### 3A.5b Ý nghĩa của từng trường ở đầu ra
+
+| Trường | Ý nghĩa | Spring Boot dùng để |
+|---|---|---|
+| `rank` | Thứ hạng, 1 là đáng đề xuất nhất | Chọn `recommended` = hạng 1; hạng 2, 3 là phương án thay thế |
+| `score` | Xác suất khách chọn cách đó, từ 0 đến 1, tổng các cách bằng 1 | Hiển thị "mức phù hợp" (không phải số tiền, không phải thời gian) |
+| `utility` | Độ hữu dụng thô (âm; gần 0 hơn là tốt hơn) | Ghi nhật ký, kiểm thử, đối chiếu Java và Python |
+| `contrib` | Đóng góp từng yếu tố vào `utility` | `JourneyExplainer` chọn hai yếu tố chênh lệch nhất giữa hạng 1 và hạng 2 để viết câu "vì sao" |
+| `model.code`, `model.version` | Mô hình và phiên bản đã chấm | Ghi nhật ký và hiển thị ở trang quản trị |
+| `fallback` | Có phải bản xếp hạng mặc định của Java không | Hiển thị, ghi nhật ký, đếm tỷ lệ rơi về mặc định (trang quản trị) |
+
+**Điều mô hình không bao giờ trả ra:** số tiền, thời gian, tuyến, trạm. Những thứ đó Spring Boot đã có từ các bước trước và giữ nguyên. Mô hình chỉ trả **thứ tự và điểm phù hợp**. Vì vậy dù mô hình sai, đường đi và cước hiển thị vẫn đúng.
+
+### 3A.6 Hai nơi chạy cùng một công thức, và khi nào dùng cái nào
+
+| | Java (`JourneyUtilityCalculator`) | FastAPI (`api/domain/journey_ranking.py`) |
+|---|---|---|
+| Vai trò | Xếp hạng **mặc định** (fallback) và nguồn chuẩn để đối chiếu | Xếp hạng **chính** khi dịch vụ AI chạy |
+| Công thức | Giống hệt (cùng hệ số từ cấu hình) | Giống hệt |
+| Gọi | Hàm thuần, không I/O | Spring Boot gọi `POST /journeys/rank`, thời gian chờ tối đa **2 giây** |
+
+Trình tự trong Spring Boot (`JourneyRecommendationService`):
+
+```text
+1. Đọc trạng thái model trong tblAiModelRegistry:  Status ≠ ACTIVE  → dùng Java, fallback=true
+2. Gọi FastAPI (≤ 2 giây)
+3. Thành công                          → dùng kết quả, fallback=false
+4. Hết thời gian / lỗi 5xx / lỗi 422   → dùng Java, fallback=true (ghi nhật ký lý do)
+5. Gắn cước từ FareCalculator, câu giải thích, hướng dẫn → trả cho giao diện
+```
+
+Vì hai bản dùng cùng công thức và cùng hệ số, **thứ hạng không đổi** khi dịch vụ AI không chạy; khác biệt duy nhất là cờ `fallback`. Test đối chiếu chéo (3A.9) giữ điều đó đúng.
+
+### 3A.7 Cách có được hệ số `β` (hiệu chuẩn và ước lượng)
+
+| Cách | Mô tả | Dùng ở đâu |
+|---|---|---|
+| (1) Từ văn liệu | Lấy giá trị thời gian, phạt chuyển tuyến từ nghiên cứu (tài liệu `04` mục 5.2), quy về thang của mô hình. Mở bài gốc, ghi trang | **Bản mặc định của đợt này** (quyết định Q3) |
+| (2) Khảo sát nhỏ | 20 đến 30 người chọn giữa 3 phương án (stated preference), rồi ước lượng | Nếu còn thời gian; cần xin phép vì thu thập dữ liệu người |
+| (3) Mô phỏng có kiểm soát | Sinh nhóm khách tổng hợp có hệ số ẩn, kiểm tra thuật toán ước lượng tìm lại được hệ số | Chứng minh phương pháp ước lượng đúng, **không** chứng minh hệ số đúng với người Hà Nội |
+
+**Thuật toán ước lượng (khi có dữ liệu lựa chọn): cực đại hóa khả năng (maximum likelihood).** Với mỗi lựa chọn đã quan sát, xác suất mô hình gán cho cách khách thực sự chọn là `P_chosen`. Ta tìm `β` làm tổng `Σ ln P_chosen` lớn nhất (thêm phạt L2 để tránh hệ số quá lớn; ràng buộc mọi hệ số không âm để "nhiều thời gian hơn thì khó chịu hơn").
+
+**Ví dụ minh họa một hệ số.** Chỉ để cước `β_cost` thay đổi, các hệ số khác như bài E1. Quan sát một sinh viên chọn **J2** (rẻ, chậm) thay vì J1:
+
+| `β_cost` | Chênh lệch U(J2) − U(J1) | `P(J2)` | `ln P(J2)` |
+|---|---|---|---|
+| 0,05 | −0,045 | 0,489 | −0,716 |
+| 0,10 | +0,560 | 0,636 | −0,452 |
+| 0,20 | +1,770 | 0,855 | −0,157 |
+
+`ln P` tăng khi `β_cost` tăng: dữ liệu "sinh viên chọn cách rẻ" **kéo hệ số cước lên**. Đạo hàm cũng cho kết luận đó: `∂(ln P_chosen)/∂β_cost = −(cước_của_cách_đã_chọn − cước_kỳ_vọng)`. Tại `β_cost = 0,1`: cước kỳ vọng `= 0,3635×19,15 + 0,6365×7,05 = 11,45` (nghìn đồng), cước cách đã chọn `= 7,05` nên đạo hàm `= +4,40 > 0`, tức tăng `β_cost` sẽ tăng khả năng. Với **một** quan sát, `ln P` tăng mãi khi `β_cost` tăng; đó là lý do cần **nhiều** quan sát và phạt L2.
+
+**Công cụ:** script ước lượng ngoại tuyến tùy chọn `api/scripts/fit_journey_utility.py`; kết quả là một bộ hệ số mới, ghi thành **phiên bản mới** trong `tblAiModelRegistry`. Không có "học trực tuyến" khi đang chạy. Hướng nâng cấp khi đủ dữ liệu: học từ lượt khách bấm chọn (bandit, LambdaMART), ghi "designed, not built".
+
+### 3A.8 Từ đầu ra đến câu "Vì sao đề xuất"
+
+`JourneyExplainer` lấy `contrib` của hạng 1 và hạng 2, tính chênh lệch từng yếu tố, chọn hai yếu tố lệch nhiều nhất, rồi đổ **số thật** (phút, đồng, số lần chuyển do Spring Boot đã có) vào mẫu câu. Ví dụ B so với C ở trên: cước rẻ hơn `12.600 − 7.050 = 5.550` đồng, ít hơn 1 lần chuyển, chậm hơn `45 − 34 = 11` phút. Câu: "Đề xuất B: rẻ hơn 5.550đ và ít hơn 1 lần chuyển so với phương án C, nhưng chậm hơn khoảng 11 phút." Mọi con số trong câu đến từ kết quả tính, nên không thể bịa.
+
+### 3A.9 Kiểm thử cho bước này (kỳ vọng lấy từ chính tài liệu này, không tự tính lại)
+
+| Ca | Kỳ vọng |
+|---|---|
+| Ví dụ 3A.5, khách cân bằng | Thứ hạng B, C, A; điểm 0,576; 0,228; 0,196 (sai số 0,001); tổng bằng 1 (sai số 1e-9) |
+| Cùng ba ứng viên, khách ví thấp | Hạng 1 là B với điểm 0,752 |
+| Cùng ba ứng viên, khách đi gấp | Hạng 1 là A với điểm 0,442 |
+| Cùng ba ứng viên, khách có vé tháng (cước 0) | Hạng 1 là A với điểm 0,402 |
+| Một ứng viên | Điểm bằng 1, hạng 1 |
+| Hai ứng viên giống hệt | Điểm bằng nhau (0,5 mỗi cái); hạng xác định theo `id` |
+| Thuộc tính đơn điệu | Giảm cước của một ứng viên (giữ nguyên các thứ khác) **không bao giờ** làm điểm của nó giảm |
+| Ổn định số | Độ hữu dụng rất âm (ví dụ −1.000 và −1.001) vẫn ra xác suất hợp lệ, không NaN |
+| Đầu vào sai | 0 hoặc 6 ứng viên, số âm, `id` trùng, `priority` lạ: FastAPI 422, Java dùng mặc định |
+| Đối chiếu Java và Python | Cùng vectơ đặc trưng cho cùng thứ hạng và điểm lệch không quá 1e-6 |
+| Mô hình bị tắt hoặc FastAPI quá 2 giây | Vẫn có kết quả, `fallback=true`, thứ hạng bằng bản Java |
+| Bất biến tiền | Gọi gợi ý không tạo dòng sổ cái, không đổi số dư |
+
+### 3A.10 Giới hạn và những điều phải nói thẳng
+
+| Giới hạn | Cách nói / cách giảm |
+|---|---|
+| Hệ số lấy từ văn liệu nước ngoài và một số nghiên cứu Hà Nội, không phải từ khách của UniPass | Nói rõ nguồn; đo độ nhạy ±30% (bài E4) để chứng minh thứ hạng không quá nhạy |
+| Thời gian là ước tính | Luôn ghi "khoảng"; cước và cự ly là số nguyên chính xác |
+| IIA: hai cách giống nhau chia xác suất | Gộp cách đi trùng, tối đa 5 ứng viên |
+| Mô hình tuyến tính: không bắt được tương tác (ví dụ "chuyển tuyến lúc trời mưa") | Chấp nhận ở mức đồ án; hướng nâng cấp ghi rõ |
+| Không học từ hành vi thật khi đang chạy | Là thiết kế có chủ ý để kết quả tất định và kiểm thử được; học ngoại tuyến khi có dữ liệu |
+| "Hơn hai cơ sở" trong đánh giá chỉ chứng minh cá nhân hóa có ích **nếu** giả định hành vi đúng | Báo cáo nói rõ (tài liệu `06` mục 9) |
+
+### 3A.11 Tóm tắt một trang
+
+```text
+VÀO : tối đa 5 cách đi (mỗi cách: phút trên xe, phút chờ, phút đi bộ, số lần chuyển, cước đồng nguyên)
+      + hồ sơ khách (ưu tiên, có vé tháng, ví thấp)
+LÀM : kiểm tra → điều chỉnh hệ số theo hồ sơ → độ hữu dụng U (tổng tuyến tính, dấu trừ)
+      → softmax (xác suất) → sắp xếp → đóng góp từng yếu tố
+RA  : thứ hạng + điểm phù hợp (0..1, tổng 1) + đóng góp + mã và phiên bản mô hình + cờ fallback
+KHÔNG RA : số tiền, thời gian, tuyến, trạm (do Spring Boot giữ)
+LỖI : tắt model / quá 2 giây / lỗi → Spring Boot tự xếp hạng bằng cùng công thức, fallback=true
+```
+
+### 3A.12 Tài liệu tham khảo cho mô hình này
+
+Danh mục đầy đủ, có phân loại mức kiểm chứng, nằm ở `06-bai-tap-giai-thuat-goi-y-hanh-trinh.md` mục 14 (các mục 6 đến 11 liên quan trực tiếp). Tóm tắt:
+
+| Nội dung trong 3A | Nguồn |
+|---|---|
+| Softmax trên độ hữu dụng (MNL, conditional logit) | McFadden (1974); McFadden (2001), bài giảng Nobel, [toàn văn](https://eml.berkeley.edu/~mcfadden/nobel/final-nobel.pdf) |
+| Ước lượng hệ số bằng cực đại hợp lý, IIA | Train (2009), [các chương](https://eml.berkeley.edu/books/choice2.html); Ben-Akiva và Lerman (1985) |
+| Giới hạn IIA (phương án gần giống nhau) | Debreu (1960); Luce (1959) |
+| Đối chiếu mức hợp lý của β (đi bộ, chờ so với trên xe) | Wardman (2004), [bản tác giả](https://eprints.whiterose.ac.uk/id/eprint/3393/) |
+| Đánh giá xếp hạng (NDCG, MRR) | Järvelin và Kekäläinen (2002); Voorhees (1999) |
+
+Các nguồn mới xác nhận thông tin xuất bản, chưa đọc toàn văn. Hệ số β của dự án là cấu hình, chưa phải kết quả ước lượng từ nguồn nào.
 
 ## 4. Luồng dữ liệu giữa các thành phần
 
@@ -253,7 +523,7 @@ Ca riêng của tính năng này, kỳ vọng do người duyệt ghi vào `SPEC
 
 ## 9. Câu hỏi và quyết định
 
-Mã `Q0` đến `Q10` của tài liệu `04` và `Q11` đến `Q20` của tài liệu này **đều đã có quyết định** (mục 9.2). `Q11` và `Q12` có căn cứ ở mục 9.1.
+Mã `Q0` đến `Q10` của tài liệu `04` và `Q11` đến `Q20` của tài liệu này **đều đã có quyết định** (mục 9.2). Riêng `Q21` (hệ số của mô hình xếp hạng, mục 3A.3) còn mở vì chưa có nguồn cho các con số. `Q11` và `Q12` có căn cứ ở mục 9.1.
 
 ### 9.1 Căn cứ cho Q11 và Q12
 
@@ -329,6 +599,7 @@ Người dùng đồng ý với các đề xuất của tài liệu `04` mục 1
 | Q18 | Mục riêng "Mô hình AI" trong menu nhân viên hệ thống |
 | Q19 | Lịch sử bật/tắt chỉ ghi `tblSystemLog`, không thêm bảng |
 | Q20 | "Trạng thái chạy" (số lần gọi, tỷ lệ lỗi, tỷ lệ `fallback`) làm **nếu còn thời gian**; là phần cắt đầu tiên |
+| Q21 (**còn mở**) | Hệ số của mô hình xếp hạng (mục 3A.3): ngưỡng "ví thấp" (số dư bao nhiêu thì tính là thấp), các hệ số nhân cho `FAST` và `CHEAP` (đề xuất 3 và 2), và cách gộp khi nhiều điều kiện cùng đúng (đề xuất nhân dồn). Chưa có nguồn trong repo cho các con số này, nên không tự chốt: điền ô Answer của `SPECS.md` khi mở task, kèm nguồn |
 
 ## 10. Rủi ro
 
