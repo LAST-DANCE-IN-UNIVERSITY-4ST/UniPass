@@ -159,7 +159,6 @@ export function TopUpForm({
             setAmountText("")
           }}
         />
-        <AlertBox kind="warning" message={t("wallet.receiptDirectDemo", { fallback: "Nạp trực tiếp (chế độ demo)" })} />
       </Card>
     )
   }
@@ -193,8 +192,6 @@ export function TopUpForm({
   return (
     <Card style={{ gap: 14 }}>
       <Text variant="heading">{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</Text>
-      {channel === "GATEWAY_SANDBOX" ? <AlertBox kind="info" message={t("wallet.sandboxNotice", { fallback: "SANDBOX: tiền giả lập qua cổng ZaloPay, không phải tiền thật." })} /> : null}
-      {channel === "DIRECT_DEMO" ? <AlertBox kind="warning" message={t("wallet.directDemoNotice", { fallback: "Chế độ demo: tiền được cộng ngay, không qua cổng thanh toán." })} /> : null}
       {channel === "NONE" ? (
         <AlertBox kind="warning" message={t("wallet.channelNone", { fallback: "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau." })} />
       ) : (

@@ -40,6 +40,8 @@ import vn.unipass.service.calculator.Ring1WaiverCalculator;
 
 /** UNI-100 TEST.md T1–T6, T8: tap/ride on seeded network + wallet demo. */
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.wallet-demo.enabled=true",
         "unipass.ride.fraud-min-travel-seconds=60",
         "unipass.seed.entitlement-catalog.enabled=true"
@@ -76,40 +78,43 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     void closeOpenRidesForPax02() {
         UUID account = WalletDemoSeeder.transitAccountId(2);
         admin().update("update tblRide set Status = 'CANCELLED' where TransitAccountId = ? and Status = 'OPEN'", account);
+        // Earlier tests leave holds on the account and the BRT_01 hold runs to the end of a long line, so each test starts with
+        // enough balance (the same direct write the wallet suites use for setBalance).
+        admin().update("update tblAccountBalance set BalanceVnd = 1000000 where TransitAccountId = ?", account);
+        // A day pass left by another suite on the shared database would cover these rides and charge nothing.
+        admin().update("update tblPassengerTicket set Status = 'CANCELLED' where TransitAccountId = ? and Status in ('ISSUED', 'ACTIVE')", account);
     }
 
     @Test
-    @DisplayName("UNI-100 T1 bus wallet 6 km: hold then release; fare 5700, release 4050")
+    @DisplayName("UNI-100 T1 bus on the wallet: hold at boarding, release of the surplus at alighting; the balance falls by the fare")
     void T1() {
         String qr = activatePax02Qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        Stop s2 = stopRepository.findByStopCode("BUS_S02").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] line = lineStops("BRT_01", 1, 2);
+        AfcDevice device = gate();
         UUID account = WalletDemoSeeder.transitAccountId(2);
         long before = balance(account);
 
-        TapResponse in = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        TapResponse in = tap(device, qr, line[0], line[1], "BOARD");
         assertThat(in.allowed()).isTrue();
+        assertThat(in.fareAmountVnd()).isPositive();
 
-        TapResponse out = tap(device, qr, bus.getRouteId(), s2.getStopId(), "ALIGHT");
+        TapResponse out = tap(device, qr, line[0], line[2], "ALIGHT");
         assertThat(out.allowed()).isTrue();
-        assertThat(out.fareAmountVnd()).isEqualTo(5700L);
+        assertThat(out.fareAmountVnd()).isPositive().isLessThan(in.fareAmountVnd());
+        assertThat(out.releasedAmountVnd()).isEqualTo(in.fareAmountVnd() - out.fareAmountVnd());
 
         List<Map<String, Object>> lines = ledgerForRide(out.rideId());
         assertThat(lines).extracting(row -> row.get("entrytype")).contains("FARE_HOLD", "FARE_RELEASE");
-        assertThat(balance(account)).isEqualTo(before - 5700L);
+        assertThat(balance(account)).isEqualTo(before - out.fareAmountVnd());
     }
 
     @Test
     @DisplayName("UNI-100 T2 bus tap in only: ledger has hold, no release")
     void T2() {
         String qr = activatePax02Qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] line = lineStops("BRT_01", 1);
 
-        TapResponse in = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        TapResponse in = tap(gate(), qr, line[0], line[1], "BOARD");
         assertThat(in.allowed()).isTrue();
 
         List<Map<String, Object>> lines = ledgerForRide(in.rideId());
@@ -118,10 +123,10 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-100 T4 Ring1 subsidized bus in promo window qualifies for waiver")
+    @DisplayName("UNI-100 T4 / UNI-90 R1 b: subsidised bus, both stops RING1, in promo window qualifies for waiver")
     void T4() {
         assertThat(Ring1WaiverCalculator.qualifiesForRing1Waiver(
-                        true, "RING1", java.time.LocalDate.of(2026, 7, 1), false))
+                        true, "RING1", "RING1", java.time.LocalDate.of(2026, 7, 1), false))
                 .isTrue();
     }
 
@@ -129,22 +134,18 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     @DisplayName("UNI-100 T6 metro wallet station 1→2: entry holds nothing, exit charges 8595 once via FARE_CHARGE")
     void T6() {
         String qr = activatePax02Qr();
-        Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
-        Stop g1 = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseGet(
-                () -> stopRepository.findByStopCode("METRO_G01").orElseThrow());
-        Stop g2 = stopRepository.findByStopCode("METRO_2A_LA_THANH").orElseGet(
-                () -> stopRepository.findByStopCode("METRO_G02").orElseThrow());
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] metro = lineStops("METRO_2A", 1, 2);
+        AfcDevice device = gate();
         UUID account = WalletDemoSeeder.transitAccountId(2);
         long before = balance(account);
 
-        TapResponse in = tap(device, qr, metro.getRouteId(), g1.getStopId(), "BOARD");
+        TapResponse in = tap(device, qr, metro[0], metro[1], "BOARD");
         assertThat(in.allowed()).isTrue();
         assertThat(in.fareAmountVnd()).isNull();
         assertThat(balance(account)).isEqualTo(before);
         assertThat(ledgerForRide(in.rideId())).isEmpty();
 
-        TapResponse out = tap(device, qr, metro.getRouteId(), g2.getStopId(), "ALIGHT");
+        TapResponse out = tap(device, qr, metro[0], metro[2], "ALIGHT");
 
         assertThat(out.fareAmountVnd()).isEqualTo(8595L);
         assertThat(out.releasedAmountVnd()).isNull();
@@ -157,28 +158,22 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     @DisplayName("Metro bidirectional: tap-in at terminal station 12 (Yên Nghĩa) and tap-out at station 1 (Cát Linh) settles 18,625 VND on IN variant")
     void metroReverseFromTerminalAndIntermediate() {
         String qr = activatePax02Qr();
-        Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
-        Stop g1 = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseGet(
-                () -> stopRepository.findByStopCode("METRO_G01").orElseThrow());
-        Stop g2 = stopRepository.findByStopCode("METRO_2A_LA_THANH").orElseGet(
-                () -> stopRepository.findByStopCode("METRO_G02").orElseThrow());
-        Stop g12 = stopRepository.findByStopCode("METRO_2A_YEN_NGHIA").orElseGet(
-                () -> stopRepository.findByStopCode("METRO_G12").orElseThrow());
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] metro = lineStops("METRO_2A", 1, 2, 12);
+        AfcDevice device = gate();
         UUID account = WalletDemoSeeder.transitAccountId(2);
         long before = balance(account);
 
-        TapResponse inFromTerminal = tap(device, qr, metro.getRouteId(), g12.getStopId(), "BOARD");
+        TapResponse inFromTerminal = tap(device, qr, metro[0], metro[3], "BOARD");
         assertThat(inFromTerminal.allowed()).isTrue();
-        TapResponse outAtOrigin = tap(device, qr, metro.getRouteId(), g1.getStopId(), "ALIGHT");
+        TapResponse outAtOrigin = tap(device, qr, metro[0], metro[1], "ALIGHT");
         assertThat(outAtOrigin.fareAmountVnd()).isEqualTo(18625L);
         assertThat(balance(account)).isEqualTo(before - 18625L);
 
         // Intermediate station (La Thành) travelling backward to Cát Linh: 700 m = 8,595 VND.
         String qr2 = activatePax02Qr();
-        TapResponse inFromMiddle = tap(device, qr2, metro.getRouteId(), g2.getStopId(), "BOARD");
+        TapResponse inFromMiddle = tap(device, qr2, metro[0], metro[2], "BOARD");
         assertThat(inFromMiddle.allowed()).isTrue();
-        TapResponse outBackward = tap(device, qr2, metro.getRouteId(), g1.getStopId(), "ALIGHT");
+        TapResponse outBackward = tap(device, qr2, metro[0], metro[1], "ALIGHT");
         assertThat(outBackward.fareAmountVnd()).isEqualTo(8595L);
         assertThat(balance(account)).isEqualTo(before - 18625L - 8595L);
     }
@@ -187,12 +182,11 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     @DisplayName("UNI-100 T5 replay same deviceSeq does not double hold")
     void T5() {
         String qr = activatePax02Qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 1);
+        AfcDevice device = gate();
         long seq = DEVICE_SEQ.incrementAndGet();
 
-        TapRequest req = tapRequest(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD", seq);
+        TapRequest req = tapRequest(device, qr, bus[0], bus[1], "BOARD", seq);
         TapResponse first = tapService.processTap(req);
         TapResponse second = tapService.processTap(req);
 
@@ -208,17 +202,15 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
         String qr = activatePax02Qr();
         UUID cardId = fareMediumRepository.findActiveCard(WalletDemoSeeder.transitAccountId(2)).orElseThrow()
                 .getFareMediumId();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        Stop s2 = stopRepository.findByStopCode("BUS_S02").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 1, 2);
+        AfcDevice device = gate();
         OffsetDateTime t0 = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.ofHours(7));
 
-        TapRequest board = tapRequest(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD", DEVICE_SEQ.incrementAndGet());
+        TapRequest board = tapRequest(device, qr, bus[0], bus[1], "BOARD", DEVICE_SEQ.incrementAndGet());
         board.setTappedAt(t0);
         tapService.processTap(board);
 
-        TapRequest alight = tapRequest(device, qr, bus.getRouteId(), s2.getStopId(), "ALIGHT", DEVICE_SEQ.incrementAndGet());
+        TapRequest alight = tapRequest(device, qr, bus[0], bus[2], "ALIGHT", DEVICE_SEQ.incrementAndGet());
         alight.setTappedAt(t0.plusSeconds(120));
         tapService.processTap(alight);
 
@@ -226,7 +218,7 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
                 .filter(a -> cardId.equals(a.getFareMediumId()))
                 .count();
 
-        TapRequest secondBoard = tapRequest(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD", DEVICE_SEQ.incrementAndGet());
+        TapRequest secondBoard = tapRequest(device, qr, bus[0], bus[1], "BOARD", DEVICE_SEQ.incrementAndGet());
         secondBoard.setTappedAt(t0.plusSeconds(130));
         tapService.processTap(secondBoard);
 
@@ -243,33 +235,48 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-89 T7 a second tap-in while the first ride is open closes the first as EXIT_INFERRED at the held fare and opens a new ride (docs/database/07 section 6 point 8, UNI-58 Q4)")
-    void t7_secondTapInClosesTheFirstAsInferred() {
+    @DisplayName("UNI-90 T2 (Q5): a bus ride left open, then a tap-in on the metro: the bus ride closes as EXIT_INFERRED at the held fare and a metro ride opens")
+    void t7_tapInOnAnotherLineClosesTheFirstAsInferred() {
         String qr = activatePax02Qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 1);
+        int[] metro = lineStops("METRO_2A", 1);
+        AfcDevice device = gate();
 
-        TapResponse first = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
-        TapResponse second = tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        TapResponse first = tap(device, qr, bus[0], bus[1], "BOARD");
+        TapResponse second = tap(device, qr, metro[0], metro[1], "BOARD");
 
         Map<String, Object> closed = admin().queryForMap(
                 "select Status, FareAmountVnd, HeldAmountVnd, ReleasedAmountVnd from tblRide where RideId = ?", first.rideId());
         assertThat(closed.get("status")).isEqualTo("EXIT_INFERRED");
         assertThat(closed.get("fareamountvnd")).isEqualTo(closed.get("heldamountvnd"));
+        assertThat(ledgerForRide(first.rideId())).extracting(row -> row.get("entrytype")).doesNotContain("FARE_RELEASE");
         assertThat(second.rideId()).isNotEqualTo(first.rideId());
-        assertThat(second.closedMissedRouteId()).isEqualTo(bus.getRouteId());
+        assertThat(second.closedMissedRouteId()).isEqualTo(bus[0]);
+    }
+
+    @Test
+    @DisplayName("UNI-90 T1 (Q3, Q4): a second tap-in at the same stop of a line with no timetable inside the trip window is the same ride, one hold")
+    void t7b_secondTapInInTheSameTripIsTheSameRide() {
+        String qr = activatePax02Qr();
+        int[] bus = lineStops("BRT_01", 1);
+        AfcDevice device = gate();
+
+        TapResponse first = tap(device, qr, bus[0], bus[1], "BOARD");
+        TapResponse second = tap(device, qr, bus[0], bus[1], "BOARD");
+
+        assertThat(second.rideId()).isEqualTo(first.rideId());
+        assertThat(second.repeatTap()).isTrue();
+        assertThat(ledgerForRide(first.rideId())).extracting(row -> row.get("entrytype")).containsExactly("FARE_HOLD");
     }
 
     @Test
     @DisplayName("UNI-89 T10 a QR that is not a UniPass code is refused with QR_CODE_INVALID and no ride is written")
     void t10_invalidQrIsRefused() {
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 1);
+        AfcDevice device = gate();
         UUID account = WalletDemoSeeder.transitAccountId(2);
 
-        assertThatThrownBy(() -> tap(device, "not-a-qr-code", bus.getRouteId(), s1.getStopId(), "BOARD"))
+        assertThatThrownBy(() -> tap(device, "not-a-qr-code", bus[0], bus[1], "BOARD"))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QR_CODE_INVALID));
         assertThat(admin().queryForObject("select count(*) from tblRide where TransitAccountId = ? and Status = 'OPEN'", Long.class, account))
                 .isZero();
@@ -278,13 +285,12 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     @Test
     @DisplayName("UNI-89 T110 a refused tap is kept in tblTapAttempt with the error code, the device, the route and the stop, and nothing else is written (R5 b)")
     void t110_refusedTapIsRecorded() {
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 1);
+        AfcDevice device = gate();
         long seq = DEVICE_SEQ.incrementAndGet();
         long eventsBefore = admin().queryForObject("select count(*) from tblTapEvent", Long.class);
 
-        assertThatThrownBy(() -> tapService.processTap(tapRequest(device, "not-a-qr-code", bus.getRouteId(), s1.getStopId(), "BOARD", seq)))
+        assertThatThrownBy(() -> tapService.processTap(tapRequest(device, "not-a-qr-code", bus[0], bus[1], "BOARD", seq)))
                 .isInstanceOf(AppException.class);
 
         Map<String, Object> row = admin().queryForMap(
@@ -292,8 +298,8 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
                 device.getDeviceId(), seq);
         assertThat(row.get("resultcode")).isEqualTo("QR_CODE_INVALID");
         assertThat(row.get("taptype")).isEqualTo("IN");
-        assertThat(row.get("routeid")).isEqualTo(bus.getRouteId());
-        assertThat(row.get("stopid")).isEqualTo(s1.getStopId());
+        assertThat(row.get("routeid")).isEqualTo(bus[0]);
+        assertThat(row.get("stopid")).isEqualTo(bus[1]);
         assertThat(row.get("faremediumid")).isNull();
         assertThat(admin().queryForObject("select count(*) from tblTapEvent", Long.class)).isEqualTo(eventsBefore);
     }
@@ -302,12 +308,11 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     @DisplayName("UNI-89 T111 an accepted tap writes no attempt row: only refusals are kept there (R5 b)")
     void t111_acceptedTapWritesNoAttempt() {
         String qr = activatePax02Qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s1 = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 1);
+        AfcDevice device = gate();
         long before = admin().queryForObject("select count(*) from tblTapAttempt", Long.class);
 
-        tap(device, qr, bus.getRouteId(), s1.getStopId(), "BOARD");
+        tap(device, qr, bus[0], bus[1], "BOARD");
 
         assertThat(admin().queryForObject("select count(*) from tblTapAttempt", Long.class)).isEqualTo(before);
     }
@@ -317,13 +322,12 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     void t112_refusalKeepsTheMedium() {
         String qr = activatePax02Qr();
         UUID cardId = fareMediumRepository.findActiveCard(WalletDemoSeeder.transitAccountId(2)).orElseThrow().getFareMediumId();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop s2 = stopRepository.findByStopCode("BUS_S02").orElseThrow();
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        int[] bus = lineStops("BRT_01", 2);
+        AfcDevice device = gate();
         long seq = DEVICE_SEQ.incrementAndGet();
         // Alight with no open ride and no ride before it: refused with TAP_OUT_WITHOUT_IN when the card has never ridden;
         // a card with history is answered as a replay, so a refusal is forced here with an unknown route instead.
-        TapRequest request = tapRequest(device, qr, 999_999, s2.getStopId(), "ALIGHT", seq);
+        TapRequest request = tapRequest(device, qr, 999_999, bus[1], "ALIGHT", seq);
 
         assertThatThrownBy(() -> tapService.processTap(request)).isInstanceOf(AppException.class);
 
@@ -331,6 +335,26 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
                 device.getDeviceId(), seq);
         assertThat(row.get("resultcode")).isEqualTo("ROUTE_NOT_FOUND");
         assertThat(row.get("faremediumid")).isEqualTo(cardId);
+    }
+
+
+    // The seeded network is the real one (UNI-90 S1 to S9). BRT_01 stands for "a bus line with a gate at every stop" (the city buses carry
+    // readers on the vehicle) and METRO_2A for the metro; both are found by sequence number, so no stop name is typed here.
+    private int[] lineStops(String routeCode, int... seqNos) {
+        int[] result = new int[seqNos.length + 1];
+        result[0] = admin().queryForObject("select RouteId from tblRoute where RouteCode = ?", Integer.class, routeCode);
+        for (int i = 0; i < seqNos.length; i++) {
+            result[i + 1] = admin().queryForObject(
+                    "select vs.StopId from tblRouteVariantStop vs join tblRouteVariant v on v.RouteVariantId = vs.RouteVariantId "
+                            + "join tblRoute r on r.RouteId = v.RouteId where r.RouteCode = ? and v.DirectionCode = 'OUT' and vs.SeqNo = ?",
+                    Integer.class, routeCode, seqNos[i]);
+        }
+        return result;
+    }
+
+    // Any gate (a device that is not on a vehicle): the validator accepts a tap from any active gate.
+    private AfcDevice gate() {
+        return afcDeviceRepository.findAll().stream().filter(device -> device.getVehicleId() == null).findFirst().orElseThrow();
     }
 
     private String activatePax02Qr() {

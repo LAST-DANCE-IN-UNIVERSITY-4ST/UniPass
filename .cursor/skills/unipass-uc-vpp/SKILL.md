@@ -158,6 +158,35 @@ Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-
 - Types Visual Paradigm draws as written: `integer` (`int`), `bigint`, `smallint`, `tinyint`, `varchar(n)`, `char(n)`, `numeric`, `decimal(p,s)`, `float`, `double`, `date`, `time`, `timestamp`, `bit`, `binary`. Any other type (`uuid`, `text`, `boolean`, `datetime`, `jsonb`) switches the whole diagram to `Name : type` labels so no column shows a wrong type.
 - `relations[]`: `child` holds the FK, `parent` is referenced. Optional `parentMult` (default `1`) and `childMult` (default `0..*`).
 
+## 1b. Make the diagram match the repo
+
+The JSON may say only what the repo says. `scripts/verify-diagrams.mjs` checks it with no Visual Paradigm, on Linux and Windows:
+
+```bash
+node .cursor/skills/unipass-uc-vpp/scripts/verify-diagrams.mjs docs/specs/<owner>/uc/<name>.uc.json
+```
+
+| Kind | Checked against | Fails when |
+|---|---|---|
+| `erd` | Flyway migrations `V*.sql` | a table or column is not in a migration; type, length, PK, FK or NULL differs; a column is left out and the table is not `"partial": true`; a drawn relation has no foreign key |
+| `sequence` | `docs/api/openapi.json`, server Java | a message `METHOD /path` is not an endpoint; a message `name(...)` to a Java participant has no such method; a participant named `…Controller`, `…Service` has no class |
+| `class` | server Java | a class with `"entity": "JavaName"` has an attribute or operation the file lacks |
+| `usecase` | `docs/specs/` | a use case with `"srs": "UP-XXX-NN"` (or a code in its name) names a code found in no spec; a `"source"` path does not exist |
+
+Every diagram is also linted against the notation rules of the Visual Paradigm guides (`scripts/lib/notation.mjs`, rules and sources in [reference.md](reference.md), "Notation rules and sources"): an actor with no use case, include or extend between non-use-cases, an attribute with no visibility symbol, a fragment `alt` with one operand, an empty guard, a table with no primary key and a class generalization cycle are ERRORs; a missing multiplicity, a call with no return, participants out of first-use order, more than 20 use cases and a reserved word as column name are WARNs.
+
+Extra optional fields the checker reads (the drawing script ignores them): `srs` and `source` on a use case, `entity` on a class, `partial` on an ERD table. Warnings (an analysis class with no `entity`, a use case with no code, a foreign key whose line is not drawn) do not fail but are reported and named in the reply.
+
+An ERD is written from the migrations, never typed:
+
+```bash
+node .cursor/skills/unipass-uc-vpp/scripts/verify-diagrams.mjs --scaffold-erd tblStop,tblRouteVariant,tblRouteVariantStop
+```
+
+Use the real type names (`integer`, `bigint`, `uuid`, `timestamptz`). A type Visual Paradigm cannot draw switches the diagram to `Name : type` labels, which is correct, so do not rewrite a type to make it look native.
+
+`--describe` prints a reading guide of every diagram from the JSON; write the paragraph under the figure from it.
+
 ## 2. Generate
 
 From the repo root:
@@ -170,6 +199,18 @@ Output next to the JSON:
 
 - `<name>.vpp`: rebuilt from scratch each run. Edit the JSON, not the `.vpp`.
 - `img/<diagram-id>.png`: white canvas (`diagramBackground` + `png_with_background` + flatten).
+- `img/manifest.json`: for every diagram the SHA-256 of its JSON and of its PNG, the render time and the edition (`ce` for Community Edition). It proves that a PNG was drawn from the current JSON.
+
+The script runs the source check of section 1b first and draws nothing when it finds an error (`--skip-source-check` exists for a draft that is not going into the thesis). A missing exported image, a blank image or a non-white corner fails the run. Visual Paradigm exists only on the Windows machines of the team; on Linux only `--xml-only` and `verify-diagrams.mjs` run.
+
+After rendering and before embedding, prove the picture is current:
+
+```bash
+node .cursor/skills/unipass-uc-vpp/scripts/verify-diagrams.mjs docs/specs/<owner>/uc/<name>.uc.json --check-images --final
+node .cursor/skills/unipass-uc-vpp/scripts/verify-diagrams.mjs docs/specs/<owner>/uc/<name>.uc.json --md docs/report/doc-sections/<section>.md
+```
+
+`--final` also rejects a manifest that was not made by Community Edition. Images drawn before the manifest existed have no entry: render them again.
 
 `--xml-only` writes the intermediate XML. `--out DIR` changes the output folder (use a scratch folder to try a change without touching a teammate's images).
 
@@ -198,6 +239,8 @@ After each detail use case image, add its scenario table (template in [template.
 - Class: attributes, operations, association, aggregation, composition, generalization, multiplicity.
 - ERD: tables, columns, PK / FK / unique / nullable, FK lines. Physical data model.
 - Layout is automatic. Lines between two boxes of one row with a box in between detour under the row. Fine placement in Visual Paradigm is lost on the next run.
+- Activity, state machine and data flow diagrams are not drawn by this tool and are not checked; their notation rules and sources are in [reference.md](reference.md).
+- The checks cover facts (names, types, keys, endpoints, methods, codes). Layout and legibility are still read by eye (section 3).
 - Recipe details: [reference.md](reference.md).
 
 ## References
@@ -209,3 +252,4 @@ After each detail use case image, add its scenario table (template in [template.
 | Property names and values | `lib\openapi.jar` of the install, read with `javap -constants` (`IAssociationEnd`, `IConnectorUIModel`, `IUseCaseUIModel`, `IMessage`, `IDBColumn`) |
 | XML format | `ExportXML` of Visual Paradigm samples + ImportXML probes |
 | UML 2.5.1 | https://www.omg.org/spec/UML/2.5.1 |
+| Visual Paradigm guides (use case, class, sequence, activity, state machine, DFD, ERD) | https://www.visual-paradigm.com/guide/ , read 17/11/2026, details in [reference.md](reference.md) |

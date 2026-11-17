@@ -63,6 +63,7 @@ public class SecurityConfig {
             "/physical-card-requests/**",
             "/routes/**",
             "/stops/**",
+            "/journeys/**",
             "/timetables",
             "/timetables/**",
             "/metro-timetables",

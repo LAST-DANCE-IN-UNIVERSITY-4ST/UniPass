@@ -37,6 +37,10 @@ public class AfcDevice extends BaseEntity {
     @Column(name = "VehicleId")
     Integer vehicleId;
 
+    /** BOARDING or ALIGHTING for a reader on a bus door; null for a gate at a stop. Source: UNI-90 U3. */
+    @Column(name = "DoorRole", length = 10)
+    String doorRole;
+
     @Column(name = "FirmwareVersion", length = 20)
     String firmwareVersion;
 

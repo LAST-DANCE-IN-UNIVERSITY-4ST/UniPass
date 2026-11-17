@@ -30,4 +30,10 @@ public class StopResponse {
 
     @Schema(description = "ACTIVE / …", example = "ACTIVE")
     String status;
+
+    @Schema(description = "Latitude in degrees, six decimals. Used to find stops near a point (UNI-91).", example = "21.028169")
+    Double latitude;
+
+    @Schema(description = "Longitude in degrees, six decimals. Used to find stops near a point (UNI-91).", example = "105.827364")
+    Double longitude;
 }

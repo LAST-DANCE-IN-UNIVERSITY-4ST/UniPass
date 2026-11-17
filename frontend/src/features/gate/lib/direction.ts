@@ -7,7 +7,7 @@ export function directionLabelKey(direction: GateDirection): "gate.directionBoar
   return direction === "BOARD" ? "gate.directionBoard" : "gate.directionAlight"
 }
 
-/** Select option label: `CODE — name`. Source: UNI-71 U1. */
+/** Select option label: the Vietnamese name only; the long code (BRT_01_BEN_XE_YEN_NGHIA) is left out, and shows only when there is no name. UNI-90. */
 export function catalogOptionLabel(code: string, name: string): string {
-  return `${code} — ${name}`
+  return name.trim() === "" ? code : name
 }

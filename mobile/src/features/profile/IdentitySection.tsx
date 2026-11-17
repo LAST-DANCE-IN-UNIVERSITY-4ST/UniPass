@@ -9,7 +9,7 @@ import { PhotoPicker } from "./PhotoPicker"
 import { asUploadFile, type PickedPhoto } from "./pickPhoto"
 
 /** Identity (CCCD) submit and status: ID number plus a front and a back photo; staff review it (UNI-83 Q14, web IdentityVerifySection). */
-export function IdentitySection({ onChanged }: { onChanged?: (status: PassengerIdentityStatusDto) => void }) {
+export function IdentitySection({ onChanged, onStage }: { onChanged?: (status: PassengerIdentityStatusDto) => void; onStage?: (stage: number) => void }) {
   const { t } = useTranslation()
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
   const [editing, setEditing] = useState(false)
@@ -33,6 +33,11 @@ export function IdentitySection({ onChanged }: { onChanged?: (status: PassengerI
   }, [load])
 
   const review = status?.reviewStatus
+  // Where the rider is on the process bar: 0 photos, 1 reading and sending, 2 ready to confirm, 4 verified (UNI-90).
+  const verifiedNow = review === "APPROVED" && !editing
+  useEffect(() => {
+    onStage?.(verifiedNow ? 4 : busy ? 1 : front != null && back != null ? 2 : 0)
+  }, [verifiedNow, busy, front, back, onStage])
   const tone: Tone = review === "APPROVED" ? "success" : review === "PENDING" ? "warning" : review === "REJECTED" ? "danger" : "neutral"
   const statusText =
     review === "APPROVED"

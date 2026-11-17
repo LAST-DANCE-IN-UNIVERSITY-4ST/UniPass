@@ -1,6 +1,8 @@
 services:
   postgres:
     image: postgres:16-alpine
+    # The scenario suites keep many Spring contexts (one connection pool each) open at once; the default 100 connections is too few.
+    command: ["postgres", "-c", "max_connections=400"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -52,7 +54,8 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       SEED_STAFF_EMAIL_DOMAIN: ${SEED_STAFF_EMAIL_DOMAIN}
       SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD}
-      SEED_NETWORK_DEMO: ${SEED_NETWORK_DEMO:-false}
+      GPS_STOP_RADIUS_METERS: ${GPS_STOP_RADIUS_METERS}
+      TAP_SAME_TRIP_MINUTES: ${TAP_SAME_TRIP_MINUTES}
       SEED_WALLET_DEMO: ${SEED_WALLET_DEMO:-false}
       SEED_TICKET_DEMO: ${SEED_TICKET_DEMO:-false}
       SEED_ENTITLEMENT_CATALOG: ${SEED_ENTITLEMENT_CATALOG:-false}
@@ -100,7 +103,7 @@ services:
       STATEMENT_AUTO_CONFIRM_DAYS: ${STATEMENT_AUTO_CONFIRM_DAYS}
       STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL: ${STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL}
       SETTLEMENT_RUN_VOID_ENABLED: ${SETTLEMENT_RUN_VOID_ENABLED:-false}
-      AI_RECOMMENDATION_SERVICE_URL: ${AI_RECOMMENDATION_SERVICE_URL}
+      AI_RECOMMENDATION_SERVICE_URL: http://ai:8000
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -112,6 +115,29 @@ services:
       NOTIFICATION_REDIS_CHANNEL: ${NOTIFICATION_REDIS_CHANNEL}
       NOTIFICATION_TIMEZONE: ${NOTIFICATION_TIMEZONE}
       AI_RECOMMENDATION_TIMEOUT_MS: ${AI_RECOMMENDATION_TIMEOUT_MS}
+      JOURNEY_SEARCH_RADIUS_1_M: ${JOURNEY_SEARCH_RADIUS_1_M}
+      JOURNEY_SEARCH_RADIUS_2_M: ${JOURNEY_SEARCH_RADIUS_2_M}
+      JOURNEY_MAX_NEARBY_STOPS: ${JOURNEY_MAX_NEARBY_STOPS}
+      JOURNEY_TRANSFER_RADIUS_M: ${JOURNEY_TRANSFER_RADIUS_M}
+      JOURNEY_FAR_WALK_M: ${JOURNEY_FAR_WALK_M}
+      JOURNEY_WALK_M_PER_MIN: ${JOURNEY_WALK_M_PER_MIN}
+      JOURNEY_BUS_KMH: ${JOURNEY_BUS_KMH}
+      JOURNEY_METRO_KMH: ${JOURNEY_METRO_KMH}
+      JOURNEY_BUS_HEADWAY_MIN: ${JOURNEY_BUS_HEADWAY_MIN}
+      JOURNEY_METRO_HEADWAY_MIN: ${JOURNEY_METRO_HEADWAY_MIN}
+      JOURNEY_MAX_TRANSFERS: ${JOURNEY_MAX_TRANSFERS}
+      JOURNEY_MAX_CANDIDATES: ${JOURNEY_MAX_CANDIDATES}
+      JOURNEY_MAX_RESULTS: ${JOURNEY_MAX_RESULTS}
+      JOURNEY_LOW_WALLET_VND: ${JOURNEY_LOW_WALLET_VND}
+      JOURNEY_W_IN_VEHICLE: ${JOURNEY_W_IN_VEHICLE}
+      JOURNEY_W_WAIT: ${JOURNEY_W_WAIT}
+      JOURNEY_W_WALK: ${JOURNEY_W_WALK}
+      JOURNEY_W_TRANSFER: ${JOURNEY_W_TRANSFER}
+      JOURNEY_W_COST_PER_VND: ${JOURNEY_W_COST_PER_VND}
+      JOURNEY_PRIORITY_FASTEST_PCT: ${JOURNEY_PRIORITY_FASTEST_PCT}
+      JOURNEY_PRIORITY_BALANCED_PCT: ${JOURNEY_PRIORITY_BALANCED_PCT}
+      JOURNEY_PRIORITY_SAVER_PCT: ${JOURNEY_PRIORITY_SAVER_PCT}
+      JOURNEY_LOW_WALLET_COST_PCT: ${JOURNEY_LOW_WALLET_COST_PCT}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_OCR_MODEL: ${GEMINI_OCR_MODEL:-gemini-3.5-flash-lite}
       GEMINI_OCR_FALLBACK_MODELS: ${GEMINI_OCR_FALLBACK_MODELS:-gemini-3.8-flash}
@@ -125,6 +151,8 @@ services:
       mailpit:
         condition: service_started
       redis:
+        condition: service_started
+      ai:
         condition: service_started
     read_only: true
     tmpfs:
@@ -142,6 +170,15 @@ services:
       timeout: 3s
       retries: 12
       start_period: 60s
+
+  # Ticket-recommendation scorer (FastAPI). It never reads or writes money; the server falls back to a neutral score if it is down.
+  ai:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: unipass-ai:local
+    ports:
+      - "127.0.0.1:8000:8000"
 
   # Dev SMTP server that keeps every OTP mail (srs-01 UP-IAM-16, UNI-11 Q26).
   # v1.31.4 (2026-10-03) is the newest tag released at least two weeks before UNI-13.

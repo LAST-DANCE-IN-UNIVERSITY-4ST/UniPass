@@ -18,14 +18,6 @@
   ],
   "tags": [
     {
-      "description": "Đo (Measure): the logged-in passenger's own ride history.",
-      "name": "Ride"
-    },
-    {
-      "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role.",
-      "name": "SettlementTask"
-    },
-    {
       "description": "Thu (Collect): place a ticket order, pay it from the wallet, and receive the tickets.",
       "name": "TicketOrder"
     },
@@ -42,16 +34,8 @@
       "name": "TicketRecommendation"
     },
     {
-      "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role",
-      "name": "SettlementTask"
-    },
-    {
-      "description": "Chia & Duyệt: live signal that the caller has a new notification (UNI-81 Q14).",
-      "name": "Notification"
-    },
-    {
-      "description": "Đo (Measure): counter identity verification via ID photo",
-      "name": "Identity"
+      "description": "Face photos kept as concession evidence, the gate portrait and the ID portrait for review staff (UNI-90).",
+      "name": "Passenger"
     },
     {
       "description": "Chia & Duyệt (Clearing): confirm, dispute, read operator statements and manage dispute evidence",
@@ -62,10 +46,6 @@
       "name": "Entitlement"
     },
     {
-      "description": "Đo (Measure): seeded routes, stops and AFC devices for the demo",
-      "name": "Network"
-    },
-    {
       "description": "Chia & Duyệt (Clearing): session login, staff email OTP, passenger sign-up, password reset, current user",
       "name": "Auth"
     },
@@ -74,16 +54,8 @@
       "name": "FareMedium"
     },
     {
-      "description": "Monitor and interact",
-      "externalDocs": {
-        "description": "Spring Boot Actuator Web API Documentation",
-        "url": "https://docs.spring.io/spring-boot/docs/current/actuator-api/html/"
-      },
-      "name": "Actuator"
-    },
-    {
-      "description": "Đo (Measure): published Hanoi Metro station departure times",
-      "name": "MetroTimetable"
+      "description": "Thu (Collect): the refund bill of a concession approved after month passes were bought.",
+      "name": "ConcessionRefundReceipt"
     },
     {
       "description": "Đo (Measure): published bus terminal departure times for trip suggestion",
@@ -98,10 +70,6 @@
       "name": "OperatorStatement"
     },
     {
-      "description": "Read-only staff view of tblSystemLog. No delete.",
-      "name": "SystemLog"
-    },
-    {
       "description": "Thu (Collect): wallet balance, top-up and spending statistics.",
       "name": "Wallet"
     },
@@ -110,28 +78,16 @@
       "name": "Passenger"
     },
     {
-      "description": "Đo (Measure): passenger entitlement applications and catalog (UNI-102).",
-      "name": "Entitlement"
-    },
-    {
       "description": "Chia & Duyệt: in-app inbox of the logged-in account (UNI-81 Q15, Q16).",
       "name": "Notification"
     },
     {
+      "description": "Đo (Measure): bus and metro journey suggestions from a start to an end (UNI-91).",
+      "name": "Journey"
+    },
+    {
       "description": "Module Đo: gate tap-in and tap-out (UNI-100).",
       "name": "Tap"
-    },
-    {
-      "description": "Đo (Measure): staff tap analytics for /dashboard (UNI-89).",
-      "name": "Dashboard"
-    },
-    {
-      "description": "Đo (Measure): staff review of passenger identity photos (UNI-103 Q3 a).",
-      "name": "Identity"
-    },
-    {
-      "description": "Thu (Collect): balance and top-up",
-      "name": "Wallet"
     },
     {
       "description": "Thu (Collect): place a ticket order, pay it from the wallet, receive the tickets",
@@ -140,10 +96,6 @@
     {
       "description": "Đo (Measure): staff tap-in / tap-out overview for /dashboard.",
       "name": "Dashboard"
-    },
-    {
-      "description": "Passenger profile (UNI-100 Q3 a).",
-      "name": "Passenger"
     },
     {
       "description": "Đo (Measure): fraud alerts from tap rules",
@@ -158,6 +110,86 @@
       "name": "PassengerTicket"
     },
     {
+      "description": "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run",
+      "name": "SettlementRun"
+    },
+    {
+      "description": "Đo (Measure): fraud alerts from tap rules (UNI-100 Q2 a). Staff FRAUD:VIEW only.",
+      "name": "Fraud"
+    },
+    {
+      "description": "Đo (Measure): the logged-in passenger's own ride history",
+      "name": "Ride"
+    },
+    {
+      "description": "Thu (Collect): the logged-in passenger's own transit account.",
+      "name": "TransitAccount"
+    },
+    {
+      "description": "Đo (Measure): the logged-in passenger's own ride history.",
+      "name": "Ride"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role.",
+      "name": "SettlementTask"
+    },
+    {
+      "description": "Module Đo: gate tap-in and tap-out, and the driver shift of an on-vehicle bus reader (UNI-90).",
+      "name": "Tap"
+    },
+    {
+      "description": "Chia & Duyệt (Clearing): the work waiting for the caller, by role",
+      "name": "SettlementTask"
+    },
+    {
+      "description": "Chia & Duyệt: live signal that the caller has a new notification (UNI-81 Q14).",
+      "name": "Notification"
+    },
+    {
+      "description": "Đo (Measure): counter identity verification via ID photo",
+      "name": "Identity"
+    },
+    {
+      "description": "Passenger profile: read it, add, change or remove details (UNI-100 Q3 a, UNI-90).",
+      "name": "Passenger"
+    },
+    {
+      "description": "Đo (Measure): seeded routes, stops and AFC devices for the demo",
+      "name": "Network"
+    },
+    {
+      "description": "Monitor and interact",
+      "externalDocs": {
+        "description": "Spring Boot Actuator Web API Documentation",
+        "url": "https://docs.spring.io/spring-boot/docs/current/actuator-api/html/"
+      },
+      "name": "Actuator"
+    },
+    {
+      "description": "Đo (Measure): published Hanoi Metro station departure times",
+      "name": "MetroTimetable"
+    },
+    {
+      "description": "Read-only staff view of tblSystemLog. No delete.",
+      "name": "SystemLog"
+    },
+    {
+      "description": "Đo (Measure): passenger entitlement applications and catalog (UNI-102).",
+      "name": "Entitlement"
+    },
+    {
+      "description": "Đo (Measure): staff tap analytics for /dashboard (UNI-89).",
+      "name": "Dashboard"
+    },
+    {
+      "description": "Thu (Collect): the legal documents the ticket prices rest on (UNI-90).",
+      "name": "Fare"
+    },
+    {
+      "description": "Thu (Collect): balance and top-up",
+      "name": "Wallet"
+    },
+    {
       "description": "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.",
       "name": "Auth"
     },
@@ -170,28 +202,12 @@
       "name": "Fare"
     },
     {
-      "description": "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run",
-      "name": "SettlementRun"
-    },
-    {
       "description": "Thu (Collect): fare quotes from transport mode, payment class, distance and day.",
       "name": "Fare"
     },
     {
-      "description": "Đo (Measure): fraud alerts from tap rules (UNI-100 Q2 a). Staff FRAUD:VIEW only.",
-      "name": "Fraud"
-    },
-    {
-      "description": "Đo (Measure): the logged-in passenger's own ride history",
-      "name": "Ride"
-    },
-    {
       "description": "Đo (Measure): passenger counter identity verification via ID photo (UNI-103).",
       "name": "Identity"
-    },
-    {
-      "description": "Thu (Collect): the logged-in passenger's own transit account.",
-      "name": "TransitAccount"
     },
     {
       "description": "Thu (Collect): the rider's cards and the 30-second QR of the virtual card.",
@@ -442,6 +458,89 @@
         "summary": "List AFC devices",
         "tags": [
           "Network"
+        ]
+      }
+    },
+    "/api/v1/afc/portraits/{passengerEntitlementId}/{evidenceId}": {
+      "get": {
+        "description": "Needs GATE:TAP. Only a face photo of an approved concession.",
+        "operationId": "gatePortrait",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidenceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Portrait of an approved concession rider, for the gate screen",
+        "tags": [
+          "Passenger"
         ]
       }
     },
@@ -1815,7 +1914,7 @@
     "/api/v1/entitlements": {
       "get": {
         "description": "Needs ENTITLEMENT:REVIEW. Optional approvalStatus filter (PENDING, APPROVED, REJECTED). Source: UNI-102 Q3 b, Q7 c.",
-        "operationId": "list_4",
+        "operationId": "list_3",
         "parameters": [
           {
             "description": "Optional ApprovalStatus filter.",
@@ -1972,7 +2071,7 @@
     "/api/v1/entitlements/{passengerEntitlementId}/approve": {
       "post": {
         "description": "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.",
-        "operationId": "approve_1",
+        "operationId": "approve",
         "parameters": [
           {
             "in": "path",
@@ -2065,7 +2164,7 @@
     "/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download": {
       "get": {
         "description": "Needs ENTITLEMENT:REVIEW. Source: UNI-102 Q3 b, Q10 a.",
-        "operationId": "download_1",
+        "operationId": "download",
         "parameters": [
           {
             "in": "path",
@@ -2258,10 +2357,92 @@
         ]
       }
     },
+    "/api/v1/entitlements/{passengerEntitlementId}/id-photo/{side}": {
+      "get": {
+        "description": "Needs ENTITLEMENT:REVIEW. side is front or back.",
+        "operationId": "downloadId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "side",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download the citizen ID photo of the rider behind an application",
+        "tags": [
+          "Passenger"
+        ]
+      }
+    },
     "/api/v1/entitlements/{passengerEntitlementId}/reject": {
       "post": {
         "description": "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.",
-        "operationId": "reject_1",
+        "operationId": "reject",
         "parameters": [
           {
             "in": "path",
@@ -2703,6 +2884,58 @@
         ]
       }
     },
+    "/api/v1/fares/legal-basis": {
+      "get": {
+        "description": "Official documents from tblLegalDocument that at least one ticket price rests on. Public, like the fare catalog.",
+        "operationId": "listLegalBasis",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListLegalDocumentResponse"
+                }
+              }
+            },
+            "description": "Document list, newest first."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Legal documents behind the ticket prices",
+        "tags": [
+          "Fare"
+        ]
+      }
+    },
     "/api/v1/fares/quote": {
       "post": {
         "description": "Fare = flag fall + price per kilometre x distance, in integer VND, using the ACTIVE fare rule of the mode and payment class on the day (srs-04 UP-FARE-01..04). Electronic fares are not rounded up; cash fares are rounded up to the next 1,000 VND. BRT is priced as BUS. Nothing is charged.",
@@ -2769,7 +3002,7 @@
     "/api/v1/fraud-alerts": {
       "get": {
         "description": "Newest first, paged. Requires FRAUD:VIEW.",
-        "operationId": "list_3",
+        "operationId": "list_2",
         "parameters": [
           {
             "in": "query",
@@ -2850,360 +3083,15 @@
         ]
       }
     },
-    "/api/v1/identities": {
-      "get": {
-        "description": "Needs IDENTITY:REVIEW (SUPPORT_AGENT / FMC). Optional reviewStatus filter.",
-        "operationId": "list_2",
-        "parameters": [
-          {
-            "description": "Optional ReviewStatus filter.",
-            "in": "query",
-            "name": "reviewStatus",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListIdentityReviewResponse"
-                }
-              }
-            },
-            "description": "Review list."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "List identity reviews",
-        "tags": [
-          "Identity"
-        ]
-      }
-    },
-    "/api/v1/identities/{passengerIdentityId}": {
-      "get": {
-        "description": "Needs ENTITLEMENT:REVIEW. Source: UNI-103 Q3 a.",
-        "operationId": "get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "passengerIdentityId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
-                }
-              }
-            },
-            "description": "Review detail."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
-                }
-              }
-            },
-            "description": "Not found (IDENTITY_NOT_FOUND)."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Get one identity review",
-        "tags": [
-          "Identity"
-        ]
-      }
-    },
-    "/api/v1/identities/{passengerIdentityId}/approve": {
+    "/api/v1/journeys/recommend": {
       "post": {
-        "description": "Sets COUNTER_VERIFIED and VerifiedMethod=COUNTER_MANUAL. Does not invent EKYC_ID. Source: UNI-103 Q9 a.",
-        "operationId": "approve",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "passengerIdentityId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
-                }
-              }
-            },
-            "description": "Approved."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
-                }
-              }
-            },
-            "description": "Not PENDING (IDENTITY_NOT_PENDING)."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Approve identity verification",
-        "tags": [
-          "Identity"
-        ]
-      }
-    },
-    "/api/v1/identities/{passengerIdentityId}/photo/download": {
-      "get": {
-        "description": "Needs IDENTITY:REVIEW. Loads from PhotoStorageService (the configured file store, streamed). The answer carries Cache-Control: private so the browser may keep the photo for a short time. Source: UNI-103 Q2 a; UNI-86 Q12, Q14.",
-        "operationId": "download",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "passengerIdentityId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "description": "front or back",
-            "in": "query",
-            "name": "side",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "front"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            },
-            "description": "Image bytes."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            },
-            "description": "Photo missing (EVIDENCE_NOT_FOUND)."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Download identity photo",
-        "tags": [
-          "Identity"
-        ]
-      }
-    },
-    "/api/v1/identities/{passengerIdentityId}/reject": {
-      "post": {
-        "description": "RejectReason required. Source: UNI-103 Q6 a.",
-        "operationId": "reject",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "passengerIdentityId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
+        "description": "Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to three, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. Source: UNI-91 SPECS.",
+        "operationId": "recommend",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RejectIdentityRequest"
+                "$ref": "#/components/schemas/JourneyRecommendRequest"
               }
             }
           },
@@ -3214,51 +3102,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                  "$ref": "#/components/schemas/ApiResponseJourneyRecommendResponse"
                 }
               }
             },
-            "description": "Rejected."
+            "description": "Journeys, or an empty list with emptyReason when none was found."
           },
           "400": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
+                  "$ref": "#/components/schemas/ApiResponseJourneyRecommendResponse"
                 }
               }
             },
-            "description": "Missing reason (IDENTITY_REJECT_REASON_REQUIRED)."
+            "description": "The start equals the end, or a point lacks the field its type needs."
           },
-          "401": {
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseJourneyRecommendResponse"
                 }
               }
             },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseIdentityReviewResponse"
-                }
-              }
-            },
-            "description": "Not PENDING (IDENTITY_NOT_PENDING)."
+            "description": "The stop id does not exist."
           },
           "500": {
             "content": {
@@ -3271,9 +3139,10 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Reject identity verification",
+        "security": [],
+        "summary": "Recommend journeys",
         "tags": [
-          "Identity"
+          "Journey"
         ]
       }
     },
@@ -4682,7 +4551,7 @@
     },
     "/api/v1/passenger-tickets/{passengerTicketId}/cancel": {
       "post": {
-        "description": "Cancels a ticket the logged-in passenger owns and refunds its PricePaidVnd to the wallet in full, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.",
+        "description": "Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.",
         "operationId": "cancel",
         "parameters": [
           {
@@ -5338,6 +5207,120 @@
         ]
       }
     },
+    "/api/v1/passengers/me/entitlements/{passengerEntitlementId}/face-photos": {
+      "post": {
+        "description": "1 to 3 JPEG or PNG images, 5 MB each, sent as the parts named photos. Stored as FACE_PHOTO evidence of the application.",
+        "operationId": "upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passengerEntitlementId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": [
+                  "photos"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInteger"
+                }
+              }
+            },
+            "description": "Photos stored; data is how many."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInteger"
+                }
+              }
+            },
+            "description": "The application is not the caller's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInteger"
+                }
+              }
+            },
+            "description": "The application was rejected."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Add face photos to my pending or approved concession application",
+        "tags": [
+          "Passenger"
+        ]
+      }
+    },
     "/api/v1/passengers/me/identity": {
       "get": {
         "description": "Returns VerificationLevel and latest ReviewStatus. Source: UNI-103 Q4 a, Q10 a.",
@@ -5781,38 +5764,19 @@
       }
     },
     "/api/v1/passengers/me/profile": {
-      "patch": {
-        "operationId": "updateProfile",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePassengerProfileRequest"
-              }
-            }
-          },
-          "required": true
-        },
+      "get": {
+        "description": "Name, date of birth, gender, login email, masked phone, language and verification level.",
+        "operationId": "getProfile",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
+                  "$ref": "#/components/schemas/ApiResponsePassengerProfileResponse"
                 }
               }
             },
             "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
           },
           "401": {
             "content": {
@@ -5845,7 +5809,87 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Update my profile (date of birth for entitlements)",
+        "summary": "My profile",
+        "tags": [
+          "Passenger"
+        ]
+      },
+      "patch": {
+        "description": "Send only the fields to change: gender, phone, language, and the date of birth once. An empty phone or gender removes it.",
+        "operationId": "updateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePassengerProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerProfileResponse"
+                }
+              }
+            },
+            "description": "Profile updated."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerProfileResponse"
+                }
+              }
+            },
+            "description": "Nothing to update, or a value is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePassengerProfileResponse"
+                }
+              }
+            },
+            "description": "The date of birth is locked."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Add, change or remove my profile details",
         "tags": [
           "Passenger"
         ]
@@ -6062,6 +6106,90 @@
         ]
       }
     },
+    "/api/v1/refund-receipts/{receiptId}": {
+      "get": {
+        "description": "Returns the refund bill the logged-in passenger opens from the refund notification: bill number, the concession, each refunded month pass with the standard price, the concession price, the days covered and the amount refunded (rounded down), the total and the wallet balance after. A bill of another passenger answers 404. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: .vibe/UNI-90/SPECS.md 4b R6 to R9, 4c.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Refund bill id, carried in the notification payload as refundReceiptId.",
+            "in": "path",
+            "name": "receiptId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseConcessionRefundReceiptResponse"
+                }
+              }
+            },
+            "description": "The refund bill."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseConcessionRefundReceiptResponse"
+                }
+              }
+            },
+            "description": "No such bill, or it is not the caller's own (REFUND_RECEIPT_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Read my refund bill",
+        "tags": [
+          "ConcessionRefundReceipt"
+        ]
+      }
+    },
     "/api/v1/rides/mine": {
       "get": {
         "description": "Returns the logged-in passenger's own rides, newest boarding first, paged, optionally filtered by date range, mode and text (UNI-80 Q8). Any authenticated passenger may read their own history, the same 'mine' convention as GET /passenger-tickets/mine — no extra permission gate. Source: docs/database/07-afc-events-rides.md §4.3; UNI-75 Q7.",
@@ -6244,6 +6372,15 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "description": "OUT or IN. Omitted: the first variant of the route",
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -8744,6 +8881,274 @@
         ]
       }
     },
+    "/api/v1/vehicle-shifts": {
+      "post": {
+        "description": "Opens the shift of one scheduled departure of a vehicle on a route variant. A shift the vehicle still runs closes as AUTO_ENDED. Requires GATE:TAP.",
+        "operationId": "startShift",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartShiftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "Shift opened."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "Vehicle or route variant not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "The departure is not in the published timetable of this route and direction."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Driver logs in a shift",
+        "tags": [
+          "Tap"
+        ]
+      }
+    },
+    "/api/v1/vehicle-shifts/active": {
+      "get": {
+        "description": "The shift of the vehicle the reader belongs to. Requires GATE:TAP.",
+        "operationId": "activeShift",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "deviceId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "Shift found."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "The vehicle has no running shift."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Running shift of a bus reader",
+        "tags": [
+          "Tap"
+        ]
+      }
+    },
+    "/api/v1/vehicle-shifts/{shiftId}/end": {
+      "post": {
+        "description": "Closes the shift as LOGOUT. Requires GATE:TAP.",
+        "operationId": "endShift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shiftId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "Shift closed."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "Shift not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVehicleShiftResponse"
+                }
+              }
+            },
+            "description": "Shift already ended."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Driver logs out of a shift",
+        "tags": [
+          "Tap"
+        ]
+      }
+    },
     "/api/v1/wallets/{transitAccountId}/balance": {
       "get": {
         "description": "Returns the balance and overdraft limit of one transit account. Only the owner of the account may read it (UNI-26 spec 1.7). Source: docs/database/05-account-wallet.md §4.2.",
@@ -9776,6 +10181,11 @@
             "description": "Device type",
             "example": "BUS_VALIDATOR"
           },
+          "doorRole": {
+            "type": "string",
+            "description": "BOARDING or ALIGHTING for a bus door reader; null for a gate",
+            "example": "BOARDING"
+          },
           "organizationId": {
             "type": "integer",
             "format": "int32",
@@ -9792,6 +10202,17 @@
             "format": "int32",
             "description": "Stop id when fixed at a stop",
             "example": 1
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Vehicle id when the reader is bolted to a bus; null for a gate at a stop",
+            "example": 12
+          },
+          "vehiclePlate": {
+            "type": "string",
+            "description": "Label of the vehicle (a demo label, not a real plate); null for a gate",
+            "example": "Xe 01-01"
           }
         }
       },
@@ -9804,6 +10225,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/CccdOcrResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseConcessionRefundReceiptResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ConcessionRefundReceiptResponse"
           },
           "message": {
             "type": "string"
@@ -9930,21 +10366,6 @@
           }
         }
       },
-      "ApiResponseIdentityReviewResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/IdentityReviewResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseInteger": {
         "type": "object",
         "properties": {
@@ -9955,6 +10376,21 @@
           "data": {
             "type": "integer",
             "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseJourneyRecommendResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/JourneyRecommendResponse"
           },
           "message": {
             "type": "string"
@@ -10033,7 +10469,7 @@
           }
         }
       },
-      "ApiResponseListIdentityReviewResponse": {
+      "ApiResponseListLegalDocumentResponse": {
         "type": "object",
         "properties": {
           "code": {
@@ -10043,7 +10479,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/IdentityReviewResponse"
+              "$ref": "#/components/schemas/LegalDocumentResponse"
             }
           },
           "message": {
@@ -10474,6 +10910,21 @@
           }
         }
       },
+      "ApiResponsePassengerProfileResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PassengerProfileResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePassengerTicketResponse": {
         "type": "object",
         "properties": {
@@ -10774,6 +11225,21 @@
           }
         }
       },
+      "ApiResponseVehicleShiftResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/VehicleShiftResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseVoid": {
         "type": "object",
         "properties": {
@@ -10949,6 +11415,55 @@
           "currentPassword",
           "newPassword"
         ]
+      },
+      "ConcessionRefundReceiptResponse": {
+        "type": "object",
+        "description": "Refund bill of a concession approved after month passes were bought.",
+        "properties": {
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the concession was approved."
+          },
+          "balanceAfterVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wallet balance after the refund, VND."
+          },
+          "entitlementName": {
+            "type": "string",
+            "description": "Name of the approved concession."
+          },
+          "holderName": {
+            "type": "string",
+            "description": "Full name of the ticket holder."
+          },
+          "legalBasis": {
+            "type": "string",
+            "description": "Legal document the concession rests on, empty when unknown."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptNo": {
+            "type": "string",
+            "description": "Readable bill number, HT-YYYYMM-######.",
+            "example": "HT-202611-000001"
+          },
+          "totalRefundVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total refunded to the wallet, VND.",
+            "example": 30000
+          }
+        }
       },
       "ConfirmStatementRequest": {
         "type": "object",
@@ -11214,6 +11729,10 @@
           },
           "issuerReference": {
             "type": "string"
+          },
+          "matchNote": {
+            "type": "string",
+            "description": "Result of comparing the proof with the citizen ID, one line per check; null when it was not compared"
           },
           "passengerEntitlementId": {
             "type": "string",
@@ -11635,6 +12154,58 @@
           }
         }
       },
+      "GuideStepResponse": {
+        "type": "object",
+        "description": "One step of the guide. The screen writes the sentence in the user's language from the code and these numbers.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Kind of step.",
+            "enum": [
+              "WALK_TO_STOP",
+              "RIDE_BUS",
+              "RIDE_METRO",
+              "TAP_OUT_REMINDER",
+              "TRANSFER_WALK",
+              "WALK_TO_DESTINATION"
+            ],
+            "example": "WALK_TO_STOP"
+          },
+          "distanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Metres of the leg. 0 when the step has no distance.",
+            "example": 220
+          },
+          "fromName": {
+            "type": "string",
+            "description": "Name of the stop the step starts at. Empty when not used.",
+            "example": "Hà Đông"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Estimated minutes of the leg. 0 when the step has no time.",
+            "example": 3
+          },
+          "routeCode": {
+            "type": "string",
+            "description": "Route code on a ride or tap-out reminder. Empty otherwise.",
+            "example": "BUS_04"
+          },
+          "stopCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stops passed on a ride. 0 for other steps.",
+            "example": 6
+          },
+          "toName": {
+            "type": "string",
+            "description": "Name of the stop the step ends at. Empty when not used.",
+            "example": "Nguyễn Trãi"
+          }
+        }
+      },
       "HeatCell": {
         "type": "object",
         "properties": {
@@ -11696,88 +12267,398 @@
           }
         }
       },
-      "IdentityReviewResponse": {
+      "JourneyComparisonResponse": {
         "type": "object",
-        "description": "Identity row for staff review (UNI-103).",
+        "description": "How the recommended journey differs from the next one; every number is the next journey minus the recommended one",
         "properties": {
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "CreatedAt of the identity row."
-          },
-          "hasPhotoBack": {
-            "type": "boolean",
-            "description": "True when the CCCD back photo key is stored."
-          },
-          "hasPhotoFront": {
-            "type": "boolean",
-            "description": "True when the CCCD front photo key is stored."
-          },
-          "idNumberLast4": {
-            "type": "string",
-            "description": "Last 4 digits of ID number."
-          },
-          "identityType": {
-            "type": "string",
-            "description": "Identity type (demo: CCCD).",
-            "enum": [
-              "CCCD",
-              "CMND",
-              "PASSPORT",
-              "BIRTH_CERT",
-              "OTHER"
-            ]
-          },
-          "passengerFullName": {
-            "type": "string",
-            "description": "Passenger full name."
-          },
-          "passengerId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "PassengerId."
-          },
-          "passengerIdentityId": {
+          "fareDifferenceVnd": {
             "type": "integer",
             "format": "int64",
-            "description": "PassengerIdentityId."
+            "description": "Fare difference in VND, an integer. Negative when the recommended journey costs more.",
+            "example": -6000
           },
-          "rejectReason": {
-            "type": "string",
-            "description": "Reject reason when REJECTED."
+          "minutesFaster": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Minutes the recommended journey saves. Negative when it is slower.",
+            "example": 15
           },
-          "reviewStatus": {
+          "transfersDifference": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Transfer difference. Negative when the recommended journey has more transfers.",
+            "example": -1
+          }
+        }
+      },
+      "JourneyEndpointResponse": {
+        "type": "object",
+        "description": "A resolved journey start or end",
+        "properties": {
+          "label": {
             "type": "string",
-            "description": "Review queue status.",
+            "description": "Name shown to the passenger: a stop, a place, or the coordinate text.",
+            "example": "Hồ Gươm"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude the search used, in degrees.",
+            "example": 21.028511
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude the search used, in degrees.",
+            "example": 105.852
+          }
+        }
+      },
+      "JourneyLegResponse": {
+        "type": "object",
+        "description": "One leg of a journey: a walk, a bus ride or a metro ride",
+        "properties": {
+          "coveredByPass": {
+            "type": "boolean",
+            "description": "True when the rider's time pass covers this ride.",
+            "example": false
+          },
+          "distanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Metres of the leg, an integer.",
+            "example": 12500
+          },
+          "farWalk": {
+            "type": "boolean",
+            "description": "True for a walk longer than the far-walk limit (500 m).",
+            "example": false
+          },
+          "fareVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "VND the rider pays for a ride, an integer; 0 when Ring 1 waives it or a pass covers it. Absent for a walk.",
+            "example": 18625
+          },
+          "fromLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Start latitude in degrees, for the map.",
+            "example": 21.0285
+          },
+          "fromLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Start longitude in degrees, for the map.",
+            "example": 105.8542
+          },
+          "fromName": {
+            "type": "string",
+            "description": "Name of the start. For an access walk this is empty (the passenger's own point).",
+            "example": "Ga 1"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Estimated minutes on the leg (walking or riding), an integer.",
+            "example": 21
+          },
+          "mode": {
+            "type": "string",
+            "description": "WALK, BUS (BRT is a bus) or METRO.",
             "enum": [
-              "PENDING",
-              "APPROVED",
-              "REJECTED"
-            ]
+              "WALK",
+              "BUS",
+              "METRO"
+            ],
+            "example": "METRO"
           },
-          "verificationLevel": {
+          "routeCode": {
             "type": "string",
-            "description": "Passenger VerificationLevel.",
-            "enum": [
-              "NONE",
-              "EMAIL_OTP",
-              "PHONE_OTP",
-              "EKYC_ID",
-              "COUNTER_VERIFIED"
-            ]
+            "description": "Route code. Empty for a walk.",
+            "example": "METRO_2A"
           },
-          "verifiedAt": {
+          "routeName": {
+            "type": "string",
+            "description": "Route name. Empty for a walk.",
+            "example": "Metro 2A Cát Linh–Yên Nghĩa"
+          },
+          "standardFareVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "VND the fare formula gives for the ride, an integer, before any waiver or pass. Absent for a walk.",
+            "example": 18625
+          },
+          "stopCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stops passed on a ride. 0 for a walk.",
+            "example": 11
+          },
+          "stops": {
+            "type": "array",
+            "description": "Stops passed on a ride, from boarding to alighting, in order. Empty for a walk.",
+            "items": {
+              "$ref": "#/components/schemas/LegStopResponse"
+            }
+          },
+          "toLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "End latitude in degrees, for the map.",
+            "example": 21.0245
+          },
+          "toLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "End longitude in degrees, for the map.",
+            "example": 105.8412
+          },
+          "toName": {
+            "type": "string",
+            "description": "Name of the end. For an egress walk this is empty (the passenger's own point).",
+            "example": "Ga 12"
+          },
+          "towards": {
+            "type": "string",
+            "description": "Name of the last stop of the route direction, which tells the rider which vehicle to board. Empty for a walk.",
+            "example": "Yên Nghĩa"
+          },
+          "waitMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Estimated wait at the boarding stop before a ride, in minutes. 0 for a walk.",
+            "example": 3
+          },
+          "waivedRing1": {
+            "type": "boolean",
+            "description": "True when the Ring 1 waiver makes this ride free.",
+            "example": false
+          }
+        }
+      },
+      "JourneyPointRequest": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Latitude in degrees when type is COORDINATE. Used only for this request and never stored.",
+            "example": 21.028511,
+            "maximum": 90,
+            "minimum": -90
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Longitude in degrees when type is COORDINATE. Used only for this request and never stored.",
+            "example": 105.804817,
+            "maximum": 180,
+            "minimum": -180
+          },
+          "stopId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Stop id when type is STOP.",
+            "example": 12
+          },
+          "type": {
+            "type": "string",
+            "description": "How the point is given. STOP needs stopId, COORDINATE needs latitude and longitude.",
+            "enum": [
+              "STOP",
+              "COORDINATE"
+            ],
+            "example": "STOP"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "JourneyRecommendRequest": {
+        "type": "object",
+        "properties": {
+          "departAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Departure time, ISO 8601 with offset. Defaults to now. Its date picks the Ring 1 waiver and the fare rule.",
+            "example": "2026-11-16T07:30:00+07:00"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/JourneyPointRequest",
+            "description": "Where the journey ends."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/JourneyPointRequest",
+            "description": "Where the journey starts."
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How the passenger weighs the fare against time. Defaults to BALANCED.",
+            "enum": [
+              "FASTEST",
+              "BALANCED",
+              "SAVER"
+            ],
+            "example": "BALANCED"
+          }
+        },
+        "required": [
+          "destination",
+          "origin"
+        ]
+      },
+      "JourneyRecommendResponse": {
+        "type": "object",
+        "description": "Journeys suggested from the start to the end. Times are estimates; fares are exact integers in VND.",
+        "properties": {
+          "departAt": {
             "type": "string",
             "format": "date-time",
-            "description": "VerifiedAt when approved."
+            "description": "Departure time the search used."
           },
-          "verifiedMethod": {
+          "destination": {
+            "$ref": "#/components/schemas/JourneyEndpointResponse",
+            "description": "The end as resolved."
+          },
+          "emptyReason": {
             "type": "string",
-            "description": "VerifiedMethod when approved.",
+            "description": "Why no journey was found, NONE when journeys is not empty.",
             "enum": [
-              "EKYC_CHIP_NFC",
-              "COUNTER_MANUAL"
-            ]
+              "NONE",
+              "NO_NEARBY_ORIGIN_STOP",
+              "NO_NEARBY_DESTINATION_STOP",
+              "NOT_CONNECTED"
+            ],
+            "example": "NONE"
+          },
+          "hasPass": {
+            "type": "boolean",
+            "description": "True when the logged-in passenger's time pass covers the rides. False for a guest.",
+            "example": false
+          },
+          "journeys": {
+            "type": "array",
+            "description": "Up to three journeys, best first. Empty when none was found; that is not an error.",
+            "items": {
+              "$ref": "#/components/schemas/JourneyResponse"
+            }
+          },
+          "lowWallet": {
+            "type": "boolean",
+            "description": "True when the passenger's wallet balance is below the low-wallet limit. False for a guest.",
+            "example": false
+          },
+          "origin": {
+            "$ref": "#/components/schemas/JourneyEndpointResponse",
+            "description": "The start as resolved."
+          },
+          "priority": {
+            "type": "string",
+            "description": "Priority the ranking used.",
+            "enum": [
+              "FASTEST",
+              "BALANCED",
+              "SAVER"
+            ],
+            "example": "BALANCED"
+          }
+        }
+      },
+      "JourneyResponse": {
+        "type": "object",
+        "description": "One suggested journey with its legs, totals and guide",
+        "properties": {
+          "comparison": {
+            "$ref": "#/components/schemas/JourneyComparisonResponse",
+            "description": "Difference from the next journey. Present only on the recommended journey when there are two or more."
+          },
+          "farWalk": {
+            "type": "boolean",
+            "description": "True when any walk is longer than the far-walk limit (500 m).",
+            "example": false
+          },
+          "guide": {
+            "type": "array",
+            "description": "Turn-by-turn steps in travel order.",
+            "items": {
+              "$ref": "#/components/schemas/GuideStepResponse"
+            }
+          },
+          "insufficientBalance": {
+            "type": "boolean",
+            "description": "True when the logged-in passenger's wallet balance is below totalFareVnd. A warning only; nothing is blocked. False for a guest.",
+            "example": false
+          },
+          "legs": {
+            "type": "array",
+            "description": "Legs in travel order.",
+            "items": {
+              "$ref": "#/components/schemas/JourneyLegResponse"
+            }
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Position after ranking, 1 is best.",
+            "example": 1
+          },
+          "recommended": {
+            "type": "boolean",
+            "description": "True for the journey marked 'recommended for you' (rank 1).",
+            "example": true
+          },
+          "standardFareVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total VND the fare formula gives before waivers and passes, an integer.",
+            "example": 18625
+          },
+          "totalDistanceM": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total metres of the journey, walking and riding, an integer.",
+            "example": 5300
+          },
+          "totalFareVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total VND the rider pays, an integer: the sum of the ride legs' fareVnd.",
+            "example": 18625
+          },
+          "totalMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Estimated total minutes: walking, waiting and riding. An estimate, an integer.",
+            "example": 24
+          },
+          "transfers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of transfers between vehicles.",
+            "example": 0
+          },
+          "walkMetres": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total metres walked, an integer.",
+            "example": 0
           }
         }
       },
@@ -11904,6 +12785,105 @@
               "TICKET",
               "TRIP"
             ]
+          }
+        }
+      },
+      "LegStopResponse": {
+        "type": "object",
+        "description": "A stop a ride passes, for drawing the route on a map",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude in degrees.",
+            "example": 20.977742
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude in degrees.",
+            "example": 105.784762
+          },
+          "name": {
+            "type": "string",
+            "description": "Stop name.",
+            "example": "Văn Quán"
+          }
+        }
+      },
+      "LegalDocumentResponse": {
+        "type": "object",
+        "properties": {
+          "documentCode": {
+            "type": "string",
+            "description": "Stable document code",
+            "example": "QD_3316_2025"
+          },
+          "documentNo": {
+            "type": "string",
+            "description": "Official number of the document",
+            "example": "3316/QĐ-UBND"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the document takes effect"
+          },
+          "issuingBody": {
+            "type": "string",
+            "description": "Body that issued the document"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the document"
+          }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "concessionPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Price of the concession class, VND."
+          },
+          "differenceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Standard price minus concession price, VND."
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "First day the concession applies."
+          },
+          "productCode": {
+            "type": "string",
+            "description": "Product code of the pass."
+          },
+          "refundDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days on or after the approval day that the refund covers."
+          },
+          "refundVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Refunded for this pass, VND (rounded down)."
+          },
+          "standardPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Price the rider paid, VND."
+          },
+          "ticketNo": {
+            "type": "string",
+            "description": "Ticket number."
+          },
+          "validityDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days of validity of the pass."
           }
         }
       },
@@ -12833,6 +13813,7 @@
             "description": "VerifiedMethod when approved.",
             "enum": [
               "EKYC_CHIP_NFC",
+              "EKYC_OCR",
               "COUNTER_MANUAL"
             ]
           }
@@ -12889,6 +13870,41 @@
           "verifiedEnoughForEntitlement": {
             "type": "boolean",
             "description": "True when level is EKYC_ID or COUNTER_VERIFIED."
+          }
+        }
+      },
+      "PassengerProfileResponse": {
+        "type": "object",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of birth, null until set; locked once set"
+          },
+          "email": {
+            "type": "string",
+            "description": "Login email, not editable here"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name, taken from the citizen ID once verified"
+          },
+          "gender": {
+            "type": "string",
+            "description": "MALE, FEMALE, OTHER or null"
+          },
+          "phoneMasked": {
+            "type": "string",
+            "description": "Phone with all but the last 3 digits masked, null when none",
+            "example": "*******678"
+          },
+          "preferredLanguage": {
+            "type": "string",
+            "description": "vi or en"
+          },
+          "verificationLevel": {
+            "type": "string",
+            "description": "NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID or COUNTER_VERIFIED"
           }
         }
       },
@@ -13025,6 +14041,11 @@
               "BANK_TRANSFER"
             ],
             "example": "WALLET"
+          },
+          "pin": {
+            "type": "string",
+            "description": "The 6-digit wallet PIN. Required for an order above 0 VND, ignored for a free order.",
+            "example": "123456"
           }
         },
         "required": [
@@ -13034,6 +14055,10 @@
       "PayTicketOrderResponse": {
         "type": "object",
         "properties": {
+          "balanceAfterVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
           "order": {
             "$ref": "#/components/schemas/TicketOrderResponse"
           },
@@ -13246,21 +14271,6 @@
           "rejectReason": {
             "type": "string",
             "example": "Ảnh thẻ sinh viên không rõ",
-            "maxLength": 300,
-            "minLength": 0
-          }
-        },
-        "required": [
-          "rejectReason"
-        ]
-      },
-      "RejectIdentityRequest": {
-        "type": "object",
-        "description": "Reject a pending identity review (UNI-103 Q6 a).",
-        "properties": {
-          "rejectReason": {
-            "type": "string",
-            "description": "Mandatory reject reason, max 300 characters.",
             "maxLength": 300,
             "minLength": 0
           }
@@ -14077,6 +15087,11 @@
             "format": "int64",
             "description": "State subsidy, in VND, an integer. Always 0 in this release.",
             "example": 0
+          },
+          "voidEnabled": {
+            "type": "boolean",
+            "description": "Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false.",
+            "example": true
           }
         }
       },
@@ -14534,6 +15549,36 @@
           }
         }
       },
+      "StartShiftRequest": {
+        "type": "object",
+        "properties": {
+          "departTime": {
+            "type": "string",
+            "description": "Published terminal departure the driver picks, HH:mm",
+            "example": "08:00",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "routeVariantId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Route variant (route and direction) the vehicle is about to run",
+            "example": 7,
+            "minimum": 1
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id of the vehicle whose reader the driver logs in on",
+            "example": 1,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "departTime",
+          "routeVariantId",
+          "vehicleId"
+        ]
+      },
       "StatementDetailResponse": {
         "type": "object",
         "properties": {
@@ -14766,6 +15811,18 @@
         "type": "object",
         "description": "One seeded stop or station",
         "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude in degrees, six decimals. Used to find stops near a point (UNI-91).",
+            "example": 21.028169
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude in degrees, six decimals. Used to find stops near a point (UNI-91).",
+            "example": 105.827364
+          },
           "status": {
             "type": "string",
             "description": "ACTIVE / …",
@@ -14891,9 +15948,24 @@
             "type": "string",
             "minLength": 1
           },
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90
+          },
+          "lng": {
+            "type": "number",
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180
+          },
           "qrCode": {
             "type": "string",
             "minLength": 1
+          },
+          "routeDirection": {
+            "type": "string"
           },
           "routeId": {
             "type": "integer",
@@ -14914,9 +15986,7 @@
           "deviceId",
           "deviceSeq",
           "direction",
-          "qrCode",
-          "routeId",
-          "stopId"
+          "qrCode"
         ]
       },
       "TapResponse": {
@@ -14933,16 +16003,40 @@
             "type": "integer",
             "format": "int32"
           },
+          "coverageType": {
+            "type": "string"
+          },
           "denyReason": {
             "type": "string"
           },
+          "destinationStopName": {
+            "type": "string"
+          },
+          "distanceM": {
+            "type": "integer",
+            "format": "int32"
+          },
           "fareAmountVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "originStopName": {
+            "type": "string"
+          },
+          "portraitEntitlementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "portraitEvidenceId": {
             "type": "integer",
             "format": "int64"
           },
           "releasedAmountVnd": {
             "type": "integer",
             "format": "int64"
+          },
+          "repeatTap": {
+            "type": "boolean"
           },
           "resultCode": {
             "type": "string",
@@ -14971,9 +16065,31 @@
               "FARE_FAILED"
             ]
           },
+          "routeName": {
+            "type": "string"
+          },
+          "routeVariantName": {
+            "type": "string"
+          },
           "tapEventId": {
             "type": "integer",
             "format": "int64"
+          },
+          "tappedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ticketProductCode": {
+            "type": "string"
+          },
+          "tripDepartTime": {
+            "type": "string"
+          },
+          "tripKey": {
+            "type": "string"
+          },
+          "vehiclePlate": {
+            "type": "string"
           }
         }
       },
@@ -15729,12 +16845,96 @@
         "properties": {
           "dateOfBirth": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Date of birth; accepted once, then locked",
+            "example": "1990-05-17"
+          },
+          "gender": {
+            "type": "string",
+            "description": "MALE, FEMALE or OTHER; empty removes it",
+            "example": "FEMALE",
+            "pattern": "^(MALE|FEMALE|OTHER)?$"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Contact phone, 9 to 11 digits; empty removes it",
+            "example": "0912345678",
+            "pattern": "^(\\d{9,11})?$"
+          },
+          "preferredLanguage": {
+            "type": "string",
+            "description": "Preferred language: vi or en",
+            "example": "vi",
+            "pattern": "^(vi|en)?$"
           }
-        },
-        "required": [
-          "dateOfBirth"
-        ]
+        }
+      },
+      "VehicleShiftResponse": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "True while the shift has not ended"
+          },
+          "departTime": {
+            "type": "string",
+            "description": "Scheduled departure of the trip, HH:mm",
+            "example": "08:00"
+          },
+          "directionCode": {
+            "type": "string",
+            "description": "OUT or IN",
+            "example": "OUT"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endReason": {
+            "type": "string",
+            "description": "LOGOUT, AUTO_ENDED or TERMINAL; null while the shift runs"
+          },
+          "plateNo": {
+            "type": "string",
+            "description": "Vehicle label, a demo label rather than a real plate",
+            "example": "Xe 01-01"
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "routeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "routeName": {
+            "type": "string"
+          },
+          "routeVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shiftId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Shift id; also the bus TripKey"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tripKey": {
+            "type": "string",
+            "description": "Trip key stored on the rides of this shift",
+            "example": "SHIFT:12"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "WalletBalanceResponse": {
         "type": "object",

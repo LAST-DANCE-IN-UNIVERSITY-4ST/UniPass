@@ -5,10 +5,12 @@ import { useTranslation } from "../../lib/i18n/i18nContext"
 import { setWalletPin } from "../../services/walletService"
 
 /** Set the wallet PIN the first time (6 digits, typed twice), MoMo-style (UNI-75 Q8). */
-export function PinSetupSheet({ visible, transitAccountId, onClose, onDone }: { visible: boolean; transitAccountId: string; onClose: () => void; onDone: () => void }) {
+export function PinSetupSheet({ visible, transitAccountId, onClose, onDone, isSet = false }: { visible: boolean; transitAccountId: string; onClose: () => void; onDone: () => void; isSet?: boolean }) {
   const { t } = useTranslation()
   const [pin, setPin] = useState("")
   const [confirm, setConfirm] = useState("")
+  // A PIN that already exists is changed only with the current one (the same rule as the web form).
+  const [current, setCurrent] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -18,7 +20,8 @@ export function PinSetupSheet({ visible, transitAccountId, onClose, onDone }: { 
     setSaving(true)
     setError(null)
     try {
-      await setWalletPin(transitAccountId, pin)
+      await setWalletPin(transitAccountId, pin, isSet ? current : undefined)
+      setCurrent("")
       setPin("")
       setConfirm("")
       onDone()
@@ -30,9 +33,10 @@ export function PinSetupSheet({ visible, transitAccountId, onClose, onDone }: { 
   }
 
   return (
-    <Sheet visible={visible} title={t("wallet.pin.setupTitle", { fallback: "Thiết lập mã PIN ví" })} onClose={onClose}>
-      <Text variant="muted">{t("wallet.pin.setupHint", { fallback: "Mã PIN 6 số dùng để xác nhận mỗi lần nạp tiền vào ví, giống các ví điện tử khác." })}</Text>
+    <Sheet visible={visible} title={isSet ? t("wallet.pin.changeTitle", { fallback: "Đổi mã PIN ví" }) : t("wallet.pin.setupTitle", { fallback: "Thiết lập mã PIN ví" })} onClose={onClose}>
+      <Text variant="muted">{t("wallet.pin.setupHint", { fallback: "Mã PIN 6 số dùng để xác nhận mỗi lần nạp tiền và thanh toán vé từ ví." })}</Text>
       {error ? <AlertBox kind="error" message={error} /> : null}
+      {isSet ? <OtpField secure label={t("wallet.pin.currentLabel", { fallback: "Mã PIN hiện tại" })} value={current} onChange={setCurrent} /> : null}
       <OtpField secure label={t("wallet.pin.newLabel", { fallback: "Mã PIN mới" })} value={pin} onChange={setPin} />
       <OtpField secure label={t("wallet.pin.confirmLabel", { fallback: "Nhập lại mã PIN mới" })} value={confirm} onChange={setConfirm} />
       <Button kind="primary" loading={saving} title={t("wallet.pin.setupNow", { fallback: "Thiết lập mã PIN ngay" })} onPress={() => void save()} />

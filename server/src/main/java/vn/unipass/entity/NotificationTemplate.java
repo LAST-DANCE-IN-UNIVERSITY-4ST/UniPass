@@ -1,5 +1,6 @@
 package vn.unipass.entity;
 
+import java.time.OffsetDateTime;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -36,4 +37,8 @@ public class NotificationTemplate {
 
     @Column(name = "IsActive", nullable = false)
     boolean active;
+
+    /** Set when the row is deleted softly; null while it is live. The column exists on every table (V48, UNI-90). */
+    @Column(name = "DeletedAt")
+    OffsetDateTime deletedAt;
 }

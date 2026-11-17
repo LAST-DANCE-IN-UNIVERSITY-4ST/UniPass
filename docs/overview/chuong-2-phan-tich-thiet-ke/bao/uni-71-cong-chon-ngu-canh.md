@@ -2,41 +2,51 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Đo (Measure) - Bảo
 Người phụ trách: Bảo
 Mã Jira: UNI-71
-Nguồn tham chiếu: `.vibe/UNI-71/SPECS.md`, `.vibe/UNI-71/PLAN.md`, UNI-59 Q3 b
+Nguồn tham chiếu: Bản đặc tả màn chọn ngữ cảnh cổng, kế hoạch thực hiện, ghi chú chức năng mạng lưới (`.vibe/UNI-71/SPECS.md`, `.vibe/UNI-71/PLAN.md`, `.vibe/UNI-59/SPECS.md`)
 
-# Chương 2 — Phân tích và thiết kế: Form ngữ cảnh cổng
+# Chương 2 — Phân tích và thiết kế: Màn chọn ngữ cảnh cổng
 
-## 2.1 Yêu cầu chức năng
+## 2.1. Tác nhân và yêu cầu
 
-| UC | Mô tả | Nguồn |
-|---|---|---|
-| Chọn ngữ cảnh | Staff mở `/gate`, chọn routeId, stopId, direction, deviceId | Q1 a |
-| Đọc catalog | GET `/routes`, `/stops`, `/afc-devices` qua `networkCatalogService` | UNI-59 Q3 b |
-| Tóm tắt chọn | Hiện mã/tên đã chọn; không POST quẹt | Q1 a, Q2 c |
-| Lỗi tải | Alert i18n khi GET lỗi mạng | Q1 a |
-| Viewport | Form dùng được desktop và mobile | Q5 b |
+Bảng 2.1. Yêu cầu của màn chọn ngữ cảnh cổng
 
-Không: nút Quẹt/Cho đi, camera, device token public route (Q2 c, Q4 N/A, Q3 a).
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
+|---|---|---|---|
+| Chọn ngữ cảnh | Nhân viên mở trang cổng và chọn tuyến, điểm dừng, chiều và thiết bị | Nhân viên cổng | [1] |
+| Đọc danh mục | Lấy ba danh sách tuyến, điểm dừng, thiết bị từ máy chủ | Nhân viên cổng | [1] [2] |
+| Tóm tắt lựa chọn | Hiển thị mã và tên đã chọn, không gửi thao tác quẹt | Nhân viên cổng | [1] |
+| Báo lỗi tải | Hiển thị thông báo khi không tải được danh mục | Nhân viên cổng | [1] |
+| Hiển thị | Form dùng được trên máy tính và điện thoại | Nhân viên cổng | [1] |
 
-## 2.2 Nghiệp vụ
+Màn này không có nút quẹt hay cho đi, không có camera và không dùng token thiết bị [1].
 
-Chiều lên/xuống là nhãn UI (`BOARD`/`ALIGHT`) theo demo §4; chưa gửi server. Next.js không tính cước. Auth: staff đã login trong shell (Q3 a).
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-## 2.3 Phân tích động
+Chiều lên và xuống là nhãn trên giao diện theo luồng demo, chưa gửi lên máy chủ [1] [3]. Giao diện web không tính cước [3]. Nhân viên đã đăng nhập trong khung ứng dụng mới vào được trang cổng [1]. Chức năng không có số tiền hay cự ly, nên không có ví dụ số.
 
-1. `SessionBootstrap` → `GET /auth/me` → `ProtectedRoute` cho staff vào `/gate`.
-2. `GateContextForm` `Promise.all` ba list → đổ Select.
-3. `Form.useWatch` → khi đủ bốn trường hiện Card tóm tắt.
-4. Không gọi path chứa tap/ride.
+## 2.3. Luồng xử lý
 
-## 2.4 Lớp thiết kế
+1. Nhân viên đã đăng nhập vào khung ứng dụng mở trang cổng. Người chưa đăng nhập không vào được [1].
+2. Form gọi cùng lúc ba danh sách tuyến, điểm dừng và thiết bị rồi điền vào bốn ô chọn [4].
+3. Khi bốn ô đều có giá trị, trang hiện một thẻ tóm tắt lựa chọn [4].
+4. Trang không gọi lời gọi nào liên quan đến quẹt hoặc chuyến đi [4].
 
-| Lớp | Thành phần |
-|---|---|
-| Page | `app/(dashboard)/gate/page.tsx` → `GateContextForm` |
-| Feature | `features/gate/components/GateContextForm.tsx`, `lib/direction.ts` |
-| Service | `services/networkCatalogService.ts` → `apiClient` |
-| Types | `types/network.ts` (DTO khớp UNI-59) |
-| i18n | `dictionaries/vi.json` + `en.json` namespace `gate` |
+Nếu việc tải danh mục lỗi do mạng, trang hiện thông báo lỗi bằng ngôn ngữ đang chọn [1].
 
-**Kết đoạn.** Thiết kế UNI-71 là form đọc catalog + state chiều; không mở API quẹt.
+## 2.4. Dữ liệu liên quan
+
+Chức năng không lưu dữ liệu mới. Nó chỉ đọc danh mục tuyến, điểm dừng và thiết bị đã có từ chức năng mạng lưới, và giữ lựa chọn của nhân viên trong bộ nhớ của trình duyệt [1] [2].
+
+## 2.5. Điểm chưa chốt
+
+Điểm này chưa được chốt: cách xác thực trang cổng bằng token thiết bị. Đặc tả đăng nhập yêu cầu token thiết bị, còn chức năng này giữ đăng nhập bằng tài khoản nhân viên theo lựa chọn của người phụ trách [1] [5].
+
+**Kết đoạn.** Chương này gồm yêu cầu của màn chọn ngữ cảnh, quy tắc về chiều và đăng nhập, bốn bước xử lý, dữ liệu chỉ đọc và một điểm chưa chốt về xác thực thiết bị.
+
+## Tài liệu tham chiếu
+
+[1] Bản đặc tả màn chọn ngữ cảnh cổng, mục 1 và mục 4 (câu trả lời duyệt ngày 02/11/2026). (`.vibe/UNI-71/SPECS.md`)
+[2] Bản đặc tả chức năng "Hoàn thiện mạng lưới và dữ liệu seed", câu trả lời về danh sách chỉ đọc, duyệt ngày 02/11/2026. (`.vibe/UNI-59/SPECS.md`)
+[3] Mô tả công nghệ và luồng demo, mục 2 và mục 4. (`docs/specs/architecture/02-cong-nghe-va-demo.md`)
+[4] Kế hoạch thực hiện màn chọn ngữ cảnh cổng. (`.vibe/UNI-71/PLAN.md`)
+[5] Đặc tả yêu cầu đăng nhập, yêu cầu UP-IAM-07. (`docs/specs/kien/srs-01-dang-nhap.md`)

@@ -85,4 +85,13 @@ public class PassengerTicket extends BaseEntity {
 
     @Column(name = "LegalDocumentId")
     Integer legalDocumentId;
+
+    /** Price difference already refunded after a concession was approved late; 0 when none. Source: UNI-90 SPECS 4c. */
+    @Column(name = "RefundedVnd", nullable = false)
+    @Builder.Default
+    Long refundedVnd = 0L;
+
+    /** First day of validity the refund covers: the approval day, or the activation day of a pass not yet tapped. Source: UNI-90 SPECS 4c. */
+    @Column(name = "RefundEffectiveFrom")
+    LocalDate refundEffectiveFrom;
 }

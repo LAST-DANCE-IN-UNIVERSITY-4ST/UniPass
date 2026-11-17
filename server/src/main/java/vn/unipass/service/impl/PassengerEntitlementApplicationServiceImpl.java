@@ -1,5 +1,13 @@
 package vn.unipass.service.impl;
 
+import vn.unipass.service.calculator.IdentityMatchCalculator;
+import vn.unipass.service.EntitlementOcrService;
+import vn.unipass.repository.PassengerIdentityRepository;
+import vn.unipass.enums.IdentityReviewStatus;
+import vn.unipass.entity.PassengerIdentity;
+import vn.unipass.dto.response.entitlement.EntitlementOcrResponse;
+import java.util.Optional;
+import java.util.ArrayList;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -66,6 +74,8 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     EvidenceStorage evidenceStorage;
     PassengerEntitlementMapper passengerEntitlementMapper;
     PhoneHasher phoneHasher;
+    EntitlementOcrService entitlementOcrService;
+    PassengerIdentityRepository passengerIdentityRepository;
     PhoneEncryptor phoneEncryptor;
     SystemLogService systemLogService;
     Clock clock;
@@ -130,7 +140,13 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 passenger.getPassengerId(), type.getEntitlementTypeId(), today)) {
             throw new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
-        validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
+        // The citizen ID is the root: its name and date of birth replace what the form carried (UNI-90 Q27).
+        PassengerIdentity card = passengerIdentityRepository.findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId()).stream()
+                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.APPROVED && identity.getIdFullName() != null)
+                .findFirst().orElse(null);
+        String contactName = card != null ? card.getIdFullName() : fullName;
+        LocalDate contactBirth = card != null && card.getIdDateOfBirth() != null ? card.getIdDateOfBirth() : dateOfBirth;
+        validateContact(contactName, contactBirth, phoneNumber, type.getEntitlementCode(), issuerName);
         validateImage(photoEvidence);
         boolean allowExtra = "FREE_POOR".equals(type.getEntitlementCode());
         if (photoExtra != null && !photoExtra.isEmpty()) {
@@ -140,7 +156,8 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             validateImage(photoExtra);
         }
 
-        applyPassengerContact(passenger, fullName, dateOfBirth, phoneNumber, userAccountId);
+        String matchNote = compareProof(card, type.getEntitlementCode(), photoEvidence, photoExtra, documentExpiry);
+        applyPassengerContact(passenger, contactName, contactBirth, phoneNumber, userAccountId);
         passengerRepository.save(passenger);
         PassengerEntitlement entitlement = PassengerEntitlement.builder()
                 .passengerId(passenger.getPassengerId())
@@ -152,6 +169,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 .issuerName(blankToNull(issuerName))
                 .issuerReference(blankToNull(issuerReference))
                 .documentExpiry(clip(blankToNull(documentExpiry), 80))
+                .matchNote(matchNote)
                 .createdBy(userAccountId)
                 .updatedBy(userAccountId)
                 .build();
@@ -195,6 +213,69 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);
         log.info("[PassengerEntitlementApplicationService.submitApplication] created {}", entitlement.getPassengerEntitlementId());
         return toResponse(entitlement, passenger.getFullName());
+    }
+
+    // Reads the proof on the server and sorts it in three levels (UNI-90 Q28):
+    //  1. name, date of birth and province all match: noted as matching, staff approve quickly;
+    //  2. anything differs (abbreviated or reordered name, another date, another province): staff look closely, the lines say what differs;
+    //  3. clear technical faults are refused at once: the proof is expired, the photo cannot be read or is the wrong document.
+    // A reading service that is down is not the rider's fault: the application goes to staff with a note. Staff always decide.
+    private String compareProof(PassengerIdentity card, String entitlementCode, MultipartFile primary, MultipartFile extra,
+            String typedExpiry) {
+        if (card == null) {
+            return "Chưa có dữ liệu căn cước để đối chiếu.";
+        }
+        EntitlementOcrResponse document;
+        try {
+            document = entitlementOcrService.extract(entitlementCode, primary, extra);
+        } catch (AppException ex) {
+            ErrorCode code = ex.getErrorCode();
+            if (code == ErrorCode.IDENTITY_OCR_UNAVAILABLE || code == ErrorCode.IDENTITY_OCR_NOT_CONFIGURED) {
+                log.info("[PassengerEntitlementApplicationService.compareProof] reading service not available, staff compare by eye");
+                return "Chưa đọc được giấy tờ tự động, cần nhân viên đối chiếu.";
+            }
+            if (code == ErrorCode.IDENTITY_OCR_FAILED) {
+                throw new AppException(ErrorCode.ENTITLEMENT_DOC_UNREADABLE);
+            }
+            throw ex;
+        }
+        LocalDate today = LocalDate.now(clock);
+        for (String printed : new String[] {document.getConfirmationValidTo(), document.getCourseOrExpiry(), typedExpiry}) {
+            if (IdentityMatchCalculator.parseDate(printed).map(date -> date.isBefore(today)).orElse(false)) {
+                throw new AppException(ErrorCode.ENTITLEMENT_DOC_EXPIRED);
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        boolean allMatch = true;
+        if (document.getFullName() == null || document.getFullName().isBlank()) {
+            lines.add("! Họ tên: chưa đọc được trên giấy tờ");
+            allMatch = false;
+        } else if (IdentityMatchCalculator.sameName(card.getIdFullName(), document.getFullName())) {
+            lines.add("✓ Họ tên: khớp với căn cước");
+        } else {
+            lines.add("! Họ tên: giấy tờ ghi “" + document.getFullName().strip() + "”, căn cước ghi “" + card.getIdFullName() + "”");
+            allMatch = false;
+        }
+        Optional<LocalDate> documentBirth = IdentityMatchCalculator.parseDate(document.getDateOfBirth());
+        if (documentBirth.isEmpty()) {
+            lines.add("✓ Ngày sinh: giấy tờ không in hoặc chưa đọc được");
+        } else if (card.getIdDateOfBirth() == null || documentBirth.get().equals(card.getIdDateOfBirth())) {
+            lines.add("✓ Ngày sinh: khớp với căn cước");
+        } else {
+            lines.add("! Ngày sinh: giấy tờ ghi " + documentBirth.get() + ", căn cước ghi " + card.getIdDateOfBirth());
+            allMatch = false;
+        }
+        String documentPlace = document.getHouseholdAddress();
+        if (documentPlace == null || documentPlace.isBlank() || card.getIdPlaceOfOrigin() == null) {
+            lines.add("✓ Quê quán, địa chỉ: không có đủ dữ liệu để so");
+        } else if (IdentityMatchCalculator.samePlace(card.getIdPlaceOfOrigin(), documentPlace)) {
+            lines.add("✓ Quê quán, địa chỉ: cùng tỉnh, thành với căn cước");
+        } else {
+            lines.add("! Quê quán, địa chỉ: khác tỉnh, thành với căn cước");
+            allMatch = false;
+        }
+        lines.add(0, allMatch ? "KHỚP: có thể duyệt nhanh" : "CẦN KIỂM TRA KỸ: có điểm không khớp");
+        return clip(String.join("\n", lines), 400);
     }
 
     // " kèm 2 tệp minh chứng": the primary photo plus the extra one when the passenger sent it.

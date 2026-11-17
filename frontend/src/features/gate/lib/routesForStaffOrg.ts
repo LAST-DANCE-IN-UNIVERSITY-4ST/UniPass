@@ -35,7 +35,7 @@ export function resolveGateNetwork(hint: StaffOrgHint | null | undefined): "BUS"
  * Gate route catalog: metro staff → metro lines; bus staff → city bus + BRT only (not tourist).
  */
 export function routesForStaffOrg(
-  routes: RouteDto[],
+  allRoutes: RouteDto[],
   organizationTypeOrHint: string | null | undefined | StaffOrgHint,
 ): RouteDto[] {
   const hint: StaffOrgHint =
@@ -43,6 +43,8 @@ export function routesForStaffOrg(
       ? { organizationType: organizationTypeOrHint }
       : organizationTypeOrHint
 
+  // A closed or suspended line has no gate (the two settlement-only lines are CLOSED).
+  const routes = allRoutes.filter((r) => r.status === "ACTIVE")
   const network = resolveGateNetwork(hint)
   if (network === "METRO") {
     return routes.filter((r) => r.modeId === 2 || r.routeKind === "METRO_LINE")

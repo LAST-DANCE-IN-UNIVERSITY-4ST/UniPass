@@ -68,6 +68,7 @@ class FareMediumHttpScenarioTest extends WalletScenarioSupport {
         Wallet a = newWallet("ACTIVE");
         Wallet b = newWallet("ACTIVE");
         Wallet noAccount = newWallet("ACTIVE");
+        admin().update("delete from tblWalletPin where TransitAccountId = ?", noAccount.transitAccountId());
         admin().update("delete from tblTransitAccount where TransitAccountId = ?", noAccount.transitAccountId());
         FareMediumResponse nfc = media.activateCard(a.transitAccountId(), MediumType.NFC_CARD, "04" + UUID.randomUUID().toString().substring(0, 8));
         Cookie sessionA = loginAs(a);

@@ -17,6 +17,9 @@ export type StopDto = {
   stopKind: string
   zoneCode: string
   status: string
+  /** Degrees, six decimals; the journey screen draws and searches by them (UNI-91). */
+  latitude: number
+  longitude: number
 }
 
 /** One seeded AFC device from GET /afc-devices (UNI-59). */
@@ -26,6 +29,12 @@ export type AfcDeviceDto = {
   deviceType: string
   organizationId: number
   stopId: number | null
+  /** Set for a reader bolted to a bus (UNI-90 U3); null for a gate at a stop. */
+  vehicleId?: number | null
+  /** BOARDING or ALIGHTING for a bus door reader. */
+  doorRole?: "BOARDING" | "ALIGHTING" | null
+  /** Demo label of the vehicle, e.g. "Xe 01-01". */
+  vehiclePlate?: string | null
   status: string
 }
 

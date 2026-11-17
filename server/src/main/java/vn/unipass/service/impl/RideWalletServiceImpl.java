@@ -85,8 +85,11 @@ public class RideWalletServiceImpl implements RideWalletService {
                     return new AppException(ErrorCode.FARE_HOLD_NOT_FOUND);
                 });
         UUID account = hold.transitAccountId();
-        int distance = networkQuery().distanceMetres(command.routeVariantId(), command.boardingSeqNo(), command.alightingSeqNo());
-        long actual = fareService.quoteByFareRuleId(command.fareRuleId(), distance).getFareVnd();
+        long actual = 0L;
+        if (!command.waiveWhole()) {
+            int distance = networkQuery().distanceMetres(command.routeVariantId(), command.boardingSeqNo(), command.alightingSeqNo());
+            actual = fareService.quoteByFareRuleId(command.fareRuleId(), distance).getFareVnd();
+        }
         long release = RideFareCalculator.releaseAmount(hold.amountVnd(), actual);
 
         long balance = accountBalanceRepository.lock(account);

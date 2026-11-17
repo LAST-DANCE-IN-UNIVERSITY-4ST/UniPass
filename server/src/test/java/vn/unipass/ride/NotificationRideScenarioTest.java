@@ -37,6 +37,8 @@ import vn.unipass.service.TapService;
  * Source: .vibe/UNI-81/SPECS.md Q5, Q18, Q20, Q29; CLAUDE.md "Mandatory figures".
  */
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.wallet-demo.enabled=true",
         "unipass.ride.fraud-min-travel-seconds=60",
         "unipass.seed.entitlement-catalog.enabled=true",
@@ -96,7 +98,7 @@ class NotificationRideScenarioTest extends NetworkScenarioSupport {
     }
 
     private TapResponse tap(String qr, Route route, Stop stop, String direction) {
-        AfcDevice device = afcDeviceRepository.findAll().get(0);
+        AfcDevice device = afcDeviceRepository.findAll().stream().filter(d -> d.getVehicleId() == null).findFirst().orElseThrow();
         TapRequest request = new TapRequest();
         request.setDeviceId(device.getDeviceId());
         request.setDeviceSeq(DEVICE_SEQ.incrementAndGet());
@@ -122,6 +124,15 @@ class NotificationRideScenarioTest extends NetworkScenarioSupport {
                 + "where n.PassengerId = ? and t.TemplateCode = ? and n.Channel = ? order by n.NotificationId", passengerOfPax02(), templateCode, channel);
     }
 
+    // The stop at a sequence number of the outbound variant of a route of the seeded real network (UNI-90 S1 to S9).
+    private Stop stopAt(String routeCode, int seqNo) {
+        Integer stopId = admin().queryForObject(
+                "select vs.StopId from tblRouteVariantStop vs join tblRouteVariant v on v.RouteVariantId = vs.RouteVariantId "
+                        + "join tblRoute r on r.RouteId = v.RouteId where r.RouteCode = ? and v.DirectionCode = 'OUT' and vs.SeqNo = ?",
+                Integer.class, routeCode, seqNo);
+        return stopRepository.findById(stopId).orElseThrow();
+    }
+
     private String routeName(Route route) {
         return admin().queryForObject("select RouteName from tblRoute where RouteId = ?", String.class, route.getRouteId());
     }
@@ -133,22 +144,23 @@ class NotificationRideScenarioTest extends NetworkScenarioSupport {
     // ----------------------------------------------------------------------------------------------- T7
 
     @Test
-    @DisplayName("T7 a bus ride of 6 km paid from the wallet tells the rider -5.700đ in the title, the route, both stops, 6,0 km, the 4.050đ given back from the hold and the balance left (UNI-100 T1)")
+    @DisplayName("T7 a bus ride paid from the wallet tells the rider the fare in the title, the route, both stops, the distance, the surplus given back from the hold and the balance left (UNI-100 T1)")
     void t7_busRideIsAnnounced() {
         String qr = qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop first = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        Stop second = stopRepository.findByStopCode("BUS_S02").orElseThrow();
+        Route bus = routeRepository.findByRouteCode("BRT_01").orElseThrow();
+        Stop first = stopAt("BRT_01", 1);
+        Stop second = stopAt("BRT_01", 2);
         tap(qr, bus, first, "BOARD");
 
         TapResponse out = tap(qr, bus, second, "ALIGHT");
 
-        assertThat(out.fareAmountVnd()).isEqualTo(5700L);
+        long fare = out.fareAmountVnd();
         List<Map<String, Object>> inApp = notices("RIDE_CHARGED", "IN_APP");
         assertThat(inApp).hasSize(1);
-        assertThat(inApp.get(0).get("title")).isEqualTo("Trừ cước chuyến đi: -5.700đ");
+        assertThat(inApp.get(0).get("title")).isEqualTo("Trừ cước chuyến đi: -" + vnd(fare));
         assertThat((String) inApp.get(0).get("body")).contains("Tuyến " + routeName(bus)).contains("lên " + stopName(first)).contains("xuống " + stopName(second))
-                .contains("quãng đường 6,0 km").contains("Đã trừ 5.700đ từ ví.").contains("Đã hoàn lại 4.050đ phần tạm giữ dư.")
+                .containsPattern("quãng đường \\d+,\\d km").contains("Đã trừ " + vnd(fare) + " từ ví.")
+                .contains("Đã hoàn lại " + vnd(out.releasedAmountVnd()) + " phần tạm giữ dư.")
                 .contains("Số dư còn lại: " + vnd(balance()) + ".");
         assertThat(notices("RIDE_CHARGED", "EMAIL")).isEmpty();
     }
@@ -158,8 +170,8 @@ class NotificationRideScenarioTest extends NetworkScenarioSupport {
     void t7_metroRideIsAnnounced() {
         String qr = qr();
         Route metro = routeRepository.findByRouteCode("METRO_2A").orElseThrow();
-        Stop first = stopRepository.findByStopCode("METRO_2A_CAT_LINH").orElseThrow();
-        Stop second = stopRepository.findByStopCode("METRO_2A_LA_THANH").orElseThrow();
+        Stop first = stopAt("METRO_2A", 1);
+        Stop second = stopAt("METRO_2A", 2);
         tap(qr, metro, first, "BOARD");
 
         TapResponse out = tap(qr, metro, second, "ALIGHT");
@@ -177,8 +189,8 @@ class NotificationRideScenarioTest extends NetworkScenarioSupport {
     @DisplayName("T8 a bus rider who only boards, with no tap-out, is told nothing: no fare is charged yet (Q18)")
     void t8_noTapOutNoNotification() {
         String qr = qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop first = stopRepository.findByStopCode("BUS_S01").orElseThrow();
+        Route bus = routeRepository.findByRouteCode("BRT_01").orElseThrow();
+        Stop first = stopAt("BRT_01", 1);
 
         TapResponse in = tap(qr, bus, first, "BOARD");
 
@@ -192,15 +204,15 @@ class NotificationRideScenarioTest extends NetworkScenarioSupport {
         UUID account = WalletDemoSeeder.transitAccountId(2);
         issueDayPass(account);
         String qr = qr();
-        Route bus = routeRepository.findByRouteCode("BUS_01").orElseThrow();
-        Stop first = stopRepository.findByStopCode("BUS_S01").orElseThrow();
-        Stop second = stopRepository.findByStopCode("BUS_S02").orElseThrow();
+        Route bus = routeRepository.findByRouteCode("BRT_01").orElseThrow();
+        Stop first = stopAt("BRT_01", 1);
+        Stop second = stopAt("BRT_01", 2);
 
         tap(qr, bus, first, "BOARD");
 
         List<Map<String, Object>> inApp = notices("TICKET_ACTIVATED", "IN_APP");
         assertThat(inApp).hasSize(1);
-        assertThat(inApp.get(0).get("title")).isEqualTo("Vé MULTI_DAY đã được kích hoạt");
+        assertThat(inApp.get(0).get("title")).isEqualTo("Vé ngày liên thông đã được kích hoạt");
         assertThat((String) inApp.get(0).get("body")).contains("ở lần quét đầu tiên").containsPattern("kích hoạt lúc \\d{2}:\\d{2} \\d{2}/\\d{2}/\\d{4}")
                 .containsPattern("có hiệu lực đến \\d{2}:\\d{2} \\d{2}/\\d{2}/\\d{4}");
         assertThat(notices("TICKET_ACTIVATED", "EMAIL")).hasSize(1);

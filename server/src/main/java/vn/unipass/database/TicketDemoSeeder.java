@@ -148,7 +148,8 @@ public class TicketDemoSeeder implements CommandLineRunner {
         UUID ticketOrderId = ticketOrderService.createOrder(orderRequest, orderKey).body().getTicketOrderId();
 
         String payKey = "seed-UNI-72-pay-" + index;
-        PayTicketOrderRequest payRequest = PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).build();
+        // The wallet PIN confirms every paid order now (UNI-90 Q15); pax02 has the demo PIN set above.
+        PayTicketOrderRequest payRequest = PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).pin(DEMO_PIN).build();
         ticketOrderService.payOrder(ticketOrderId, payRequest, payKey);
     }
 }

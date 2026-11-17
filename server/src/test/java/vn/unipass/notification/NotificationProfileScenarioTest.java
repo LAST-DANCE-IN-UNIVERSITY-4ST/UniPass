@@ -33,6 +33,8 @@ import vn.unipass.service.PassengerIdentityApplicationService;
  * Source: .vibe/UNI-81/SPECS.md B15, B19, Q5, Q7, Q22, Q23, Q29.
  */
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "spring.data.redis.port=1",
         "spring.data.redis.connect-timeout=300ms",
         "spring.data.redis.timeout=300ms"
@@ -73,9 +75,10 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
 
     // ----------------------------------------------------------------------------------------------- helpers
 
-    private static MockMultipartFile photo() {
+    // The fake card reader "reads" the digits in the file name (FakeCccdOcrService).
+    private static MockMultipartFile photo(String idNumber) {
         byte[] png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
-        return new MockMultipartFile("photo", "cccd.png", "image/png", png);
+        return new MockMultipartFile("photo", "cccd-" + idNumber + ".png", "image/png", png);
     }
 
     private UUID staff(String loginLocalPart) {
@@ -93,7 +96,7 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
     }
 
     private PassengerIdentityStatusResponse submitIdentity(Pax pax) {
-        return identityApplication.submit(pax.userId(), CCCD, photo(), photo());
+        return identityApplication.submit(pax.userId(), CCCD, photo(CCCD), photo(CCCD));
     }
 
     private EntitlementApplicationResponse submitStudent(Pax pax) {
@@ -104,19 +107,15 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
     // ----------------------------------------------------------------------------------------------- T24, T26
 
     @Test
-    @DisplayName("T24 a submitted identity application reaches the staff who hold IDENTITY:REVIEW and nobody else (Q7, Q22)")
-    void t24_identitySubmittedReachesTheReviewers() {
+    @DisplayName("T24 Q27: the ID is read and approved by the server, so no staff are asked to review an identity")
+    void t24_noStaffIsAskedToReviewAnIdentity() {
         Pax pax = newPassenger("EMAIL_OTP");
 
         submitIdentity(pax);
 
-        List<Map<String, Object>> reviewerInApp = forStaff(staff("metro.operator-staff"), "IDENTITY_SUBMITTED", "IN_APP");
-        assertThat(reviewerInApp).hasSize(1);
-        assertThat(reviewerInApp.get(0).get("title")).isEqualTo("Hồ sơ định danh mới chờ duyệt: Pax");
-        assertThat((String) reviewerInApp.get(0).get("body")).contains("Hành khách Pax (CCCD ****8901)").contains("màn Duyệt danh tính");
-        assertThat(forStaff(staff("metro.operator-staff"), "IDENTITY_SUBMITTED", "EMAIL")).hasSize(1);
-        assertThat(forStaff(staff("fmc.clearing-operator"), "IDENTITY_SUBMITTED", "IN_APP")).isEmpty();
+        assertThat(forStaff(staff("metro.operator-staff"), "IDENTITY_SUBMITTED", "IN_APP")).isEmpty();
         assertThat(forStaff(staff("fmc.support-agent"), "IDENTITY_SUBMITTED", "IN_APP")).isEmpty();
+        assertThat(forStaff(staff("fmc.clearing-operator"), "IDENTITY_SUBMITTED", "IN_APP")).isEmpty();
     }
 
     @Test
@@ -130,7 +129,7 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
         String typeName = admin().queryForObject("select EntitlementName from tblEntitlementType where EntitlementCode = 'FREE_POOR'", String.class);
         List<Map<String, Object>> reviewerInApp = forStaff(staff("fmc.support-agent"), "ENTITLEMENT_SUBMITTED", "IN_APP");
         assertThat(reviewerInApp).hasSize(1);
-        assertThat(reviewerInApp.get(0).get("title")).isEqualTo("Hồ sơ ưu đãi mới chờ duyệt: Nguyen Van C");
+        assertThat(reviewerInApp.get(0).get("title")).isEqualTo("Hồ sơ miễn giảm mới chờ duyệt: Nguyen Van C");
         assertThat((String) reviewerInApp.get(0).get("body")).contains("Hành khách Nguyen Van C").contains(typeName)
                 .contains("kèm 2 tệp minh chứng").contains("màn Duyệt miễn giảm");
         assertThat(forStaff(staff("fmc.support-agent"), "ENTITLEMENT_SUBMITTED", "EMAIL")).hasSize(1);
@@ -138,18 +137,10 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
     }
 
     @Test
-    @DisplayName("T26 the passenger who submitted is told it was received, in the app only: identity with the masked CCCD, entitlement with the type (Q23)")
+    @DisplayName("T26 the passenger who filed a concession is told it was received, in the app only, with the type (Q23)")
     void t26_passengerIsToldTheApplicationWasReceived() {
-        Pax pax = newPassenger("EMAIL_OTP");
-        submitIdentity(pax);
         Pax verified = newPassenger("COUNTER_VERIFIED");
         submitStudent(verified);
-
-        List<Map<String, Object>> identityReceived = forPassenger(pax.passengerId(), "IDENTITY_RECEIVED", "IN_APP");
-        assertThat(identityReceived).hasSize(1);
-        assertThat(identityReceived.get(0).get("title")).isEqualTo("Đã nhận hồ sơ định danh của bạn");
-        assertThat((String) identityReceived.get(0).get("body")).contains("(CCCD ****8901)").contains("bạn sẽ nhận kết quả ngay tại đây");
-        assertThat(forPassenger(pax.passengerId(), "IDENTITY_RECEIVED", "EMAIL")).isEmpty();
 
         String typeName = admin().queryForObject("select EntitlementName from tblEntitlementType where EntitlementCode = 'PRIORITY_STUDENT'", String.class);
         List<Map<String, Object>> entitlementReceived = forPassenger(verified.passengerId(), "ENTITLEMENT_RECEIVED", "IN_APP");
@@ -161,29 +152,18 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
     // ----------------------------------------------------------------------------------------------- T2, T3
 
     @Test
-    @DisplayName("T2 staff approve an identity: the passenger reads 'đã được duyệt' with the masked CCCD and the next step; staff reject: the reason and how to resubmit (Q5, Q29)")
-    void t2_identityReviewResultReachesThePassenger() {
+    @DisplayName("T2 Q27: a card read and approved at once tells the passenger 'đã được duyệt' with the masked CCCD and the next step")
+    void t2_identityApprovalReachesThePassengerAtOnce() {
         Pax approved = newPassenger("EMAIL_OTP");
-        PassengerIdentityStatusResponse submitted = submitIdentity(approved);
 
-        identityReview.approve(submitted.getPassengerIdentityId(), staff("metro.operator-staff"));
+        submitIdentity(approved);
 
         List<Map<String, Object>> approvedInApp = forPassenger(approved.passengerId(), "IDENTITY_REVIEWED", "IN_APP");
         assertThat(approvedInApp).hasSize(1);
         assertThat(approvedInApp.get(0).get("title")).isEqualTo("Hồ sơ định danh đã được duyệt");
         assertThat((String) approvedInApp.get(0).get("body")).contains("(CCCD ****8901)").contains("đã được duyệt lúc")
-                .contains("Bạn đã có thể nộp hồ sơ ưu đãi trên ứng dụng.").doesNotContain("Lý do");
+                .contains("Bạn đã có thể mua vé và nộp hồ sơ miễn giảm.").doesNotContain("Lý do");
         assertThat(forPassenger(approved.passengerId(), "IDENTITY_REVIEWED", "EMAIL")).hasSize(1);
-
-        Pax rejected = newPassenger("EMAIL_OTP");
-        PassengerIdentityStatusResponse second = identityApplication.submit(rejected.userId(), "012345678902", photo(), photo());
-
-        identityReview.reject(second.getPassengerIdentityId(), staff("metro.operator-staff"), "Ảnh mờ");
-
-        List<Map<String, Object>> rejectedInApp = forPassenger(rejected.passengerId(), "IDENTITY_REVIEWED", "IN_APP");
-        assertThat(rejectedInApp).hasSize(1);
-        assertThat(rejectedInApp.get(0).get("title")).isEqualTo("Hồ sơ định danh đã được từ chối");
-        assertThat((String) rejectedInApp.get(0).get("body")).contains("Lý do: Ảnh mờ.").contains("Vui lòng kiểm tra lý do và nộp lại hồ sơ.");
     }
 
     @Test
@@ -192,15 +172,17 @@ class NotificationProfileScenarioTest extends EntitlementScenarioSupport {
         Pax approvedPax = newPassenger("COUNTER_VERIFIED");
         EntitlementApplicationResponse created = submitStudent(approvedPax);
 
+        admin().update("insert into tblEntitlementEvidence (PassengerEntitlementId, DocumentType, StorageKey, Sha256, UploadedAt) "
+                + "values (?, 'FACE_PHOTO', ?, repeat('a', 64), now())", created.getPassengerEntitlementId(), "entitlements/test/face/t.jpg");
         entitlementReview.approve(created.getPassengerEntitlementId(), staff("fmc.support-agent"));
 
         String typeName = admin().queryForObject("select EntitlementName from tblEntitlementType where EntitlementCode = 'PRIORITY_STUDENT'", String.class);
         LocalDate today = LocalDate.now(clock);
         List<Map<String, Object>> approvedInApp = forPassenger(approvedPax.passengerId(), "ENTITLEMENT_REVIEWED", "IN_APP");
         assertThat(approvedInApp).hasSize(1);
-        assertThat(approvedInApp.get(0).get("title")).isEqualTo("Hồ sơ ưu đãi " + typeName + " đã được duyệt");
+        assertThat(approvedInApp.get(0).get("title")).isEqualTo("Hồ sơ miễn giảm " + typeName + " đã được duyệt");
         assertThat((String) approvedInApp.get(0).get("body"))
-                .contains("Ưu đãi có hiệu lực từ " + today.format(DAY) + " đến " + today.plusMonths(12).format(DAY) + ".");
+                .contains("Miễn giảm có hiệu lực từ " + today.format(DAY) + " đến " + today.plusMonths(12).format(DAY) + ".");
         assertThat(forPassenger(approvedPax.passengerId(), "ENTITLEMENT_REVIEWED", "EMAIL")).hasSize(1);
 
         Pax rejectedPax = newPassenger("COUNTER_VERIFIED");

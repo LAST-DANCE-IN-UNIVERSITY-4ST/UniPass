@@ -717,7 +717,7 @@ export function EntitlementApplyForm({
                   label={t("entitlement.documentExpiry", { fallback: "Hạn giấy tờ" })}
                   rules={requiredRule("Nhập hạn giấy tờ.")}
                   extra={t("entitlement.documentExpiryHint", {
-                    fallback: "Hạn in trên thẻ / giấy (OCR). Khác hiệu lực ưu đãi UniPass.",
+                    fallback: "Hạn in trên thẻ / giấy (OCR). Khác hiệu lực miễn giảm UniPass.",
                   })}
                 >
                   <Input maxLength={80} />

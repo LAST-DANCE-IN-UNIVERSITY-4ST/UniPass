@@ -43,6 +43,8 @@ import vn.unipass.wallet.TicketSalesScenarioSupport;
  * Source: .vibe/UNI-81/SPECS.md B4, B7, B15, Q3 A, Q10, Q11, Q12, Q13, Q15, Q29, Q30.
  */
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "spring.data.redis.port=1",
         "spring.data.redis.connect-timeout=300ms",
         "spring.data.redis.timeout=300ms"
@@ -316,7 +318,7 @@ class NotificationPassengerScenarioTest extends TicketSalesScenarioSupport {
                         .map(code -> TicketOrderLineRequest.builder().productCode(code).quantity(1).build()).toList()).build();
     }
 
-    private static final PayTicketOrderRequest WALLET = PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).build();
+    private static final PayTicketOrderRequest WALLET = PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).pin(PIN).build();
 
     @Test
     @DisplayName("T35 paying an order of a day pass and a week pass from a 600,000 balance notifies the buyer: -250,000 in the title, the items, 2 tickets, 350,000 left; a refused payment notifies nobody (UNI-30)")
@@ -329,7 +331,7 @@ class NotificationPassengerScenarioTest extends TicketSalesScenarioSupport {
         List<Map<String, Object>> inApp = rows(w.passengerId(), "TICKET_PURCHASED", "IN_APP");
         assertThat(inApp).hasSize(1);
         assertThat(inApp.get(0).get("title")).isEqualTo("Mua vé thành công: -250.000đ");
-        assertThat((String) inApp.get(0).get("body")).contains(placed.getOrderNo()).contains("1 × MULTI_DAY, 1 × MULTI_WEEK")
+        assertThat((String) inApp.get(0).get("body")).contains(placed.getOrderNo()).contains("1 × Vé ngày liên thông, 1 × Vé tuần liên thông")
                 .contains("Đã phát hành 2 vé").contains("Số dư còn lại: 350.000đ.");
         assertThat(rows(w.passengerId(), "TICKET_PURCHASED", "EMAIL")).hasSize(1);
 

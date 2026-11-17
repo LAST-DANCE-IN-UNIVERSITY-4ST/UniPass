@@ -52,6 +52,8 @@ import vn.unipass.service.EvidenceStorage;
 @AutoConfigureMockMvc
 @Import(EntitlementScenarioSupport.TestBeans.class)
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.entitlement-catalog.enabled=true",
         "unipass.seed.wallet-demo.enabled=false",
         "unipass.seed.demo-passenger.enabled=false",
@@ -90,6 +92,19 @@ public abstract class EntitlementScenarioSupport {
         @Primary
         MutableClock testClock() {
             return new MutableClock(now());
+        }
+
+        // The card reader is replaced so no scenario calls an outside service (UNI-90 Q27 reads the card at submit).
+        @Bean
+        @Primary
+        vn.unipass.service.CccdOcrService fakeCccdOcrService() {
+            return new FakeCccdOcrService();
+        }
+
+        @Bean
+        @Primary
+        vn.unipass.service.EntitlementOcrService fakeEntitlementOcrService() {
+            return new FakeEntitlementOcrService();
         }
 
         @Bean

@@ -30,6 +30,8 @@ export type EntitlementApplicationDto = {
   reviewedBy?: string | null
   reviewedAt?: string | null
   rejectReason?: string | null
+  /** Result of comparing the proof with the citizen ID, one line per check (UNI-90). */
+  matchNote?: string | null
   evidenceFiles?: EntitlementEvidenceDto[] | null
 }
 

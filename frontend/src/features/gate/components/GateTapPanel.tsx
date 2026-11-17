@@ -22,8 +22,11 @@ export type GateTapContextLabels = {
 }
 
 type GateTapContext = {
-  routeId: number
-  stopId: number
+  /** A gate at a stop sends the route and the stop; a bus reader sends the GPS fix instead (UNI-90 U4). */
+  routeId?: number
+  stopId?: number
+  lat?: number
+  lng?: number
   direction: GateDirection
   deviceId: number
   routeDirection?: "OUT" | "IN"
@@ -87,7 +90,7 @@ export function GateTapPanel({
       setError(null)
       setQrCode(trimmed)
       // A new number comes from the clock, so a reloaded page never repeats an old one (UNI-89 Q18).
-      const key = `${trimmed}|${context.direction}|${context.deviceId}|${context.routeId}|${context.stopId}|${context.routeDirection ?? ""}`
+      const key = `${trimmed}|${context.direction}|${context.deviceId}|${context.routeId ?? ""}|${context.stopId ?? ""}|${context.lat ?? ""},${context.lng ?? ""}|${context.routeDirection ?? ""}`
       const pending = pendingSeqRef.current
       const seq = pending && pending.key === key ? pending.seq : nextDeviceSeq()
       pendingSeqRef.current = { seq, key }

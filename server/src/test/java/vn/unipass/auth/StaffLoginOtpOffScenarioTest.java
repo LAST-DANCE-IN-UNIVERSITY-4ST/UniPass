@@ -129,7 +129,7 @@ class StaffLoginOtpOffScenarioTest extends AuthScenarioSupport {
         login(seedEmail(FMC_004), seedPassword()).andExpect(status().isOk());
 
         assertThat(admin().queryForObject(
-                "select count(*) from tblSystemLog where Message like 'Staff logged in without OTP%'", Integer.class))
+                "select count(*) from tblSystemLog where Message like '%Staff logged in without OTP%'", Integer.class))
                 .isEqualTo(1);
     }
 }

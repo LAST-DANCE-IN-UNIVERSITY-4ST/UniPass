@@ -29,9 +29,11 @@ import org.springframework.web.client.RestTemplate;
         AiRecommendationProperties.class,
         GeminiOcrProperties.class,
         RideProperties.class,
+        TapProperties.class,
         ZaloPayProperties.class,
         PaymentProperties.class,
-        NotificationProperties.class
+        NotificationProperties.class,
+        JourneyProperties.class
 })
 public class AppConfig {
 

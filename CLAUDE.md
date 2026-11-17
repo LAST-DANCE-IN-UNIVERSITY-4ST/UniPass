@@ -18,8 +18,8 @@ A behavior sentence must cite a `docs/database/` file or an Answer cell the huma
 
 | Person | Module | Owns | SRS folder |
 |---|---|---|---|
-| Tuấn Anh | Thu (Collect) | Fare, wallet, ticket sale, physical card, idempotency key, ticket suggestion, DTi allocation (period tickets split by route and by month), Docker Compose | `docs/specs/tuan-anh/` |
-| Bảo | Đo (Measure) | Routes, stops, passenger and concession, tap and ride, fraud rule. Pen for `01-mo-dau` and `06-ket-luan` | `docs/specs/bao/` |
+| Tuấn Anh | Thu (Collect) and, from 16/11/2026 (UNI-90 Q25), Đo (Measure) | Fare, wallet, ticket sale, physical card, idempotency key, ticket suggestion, DTi allocation (period tickets split by route and by month), Docker Compose; routes, stops, tap and ride | `docs/specs/tuan-anh/` |
+| Bảo | Verification (from 16/11/2026, UNI-90 Q25, Q26) | Passenger and concession (identity and concession verification), fraud rule, staff tap statistics screen, ride search, route and stop search for riders. Pen for `01-mo-dau` and `06-ket-luan` | `docs/specs/bao/` |
 | Kiên | Chia & Duyệt (Clearing) | Login and RBAC, settlement period, single-ride and cash lines, operator statement, two-level approval | `docs/specs/kien/` |
 
 Do not move one person's tables to another unless the user says so. Full split: `docs/report/00-phan-cong.md`. Cross-module calls: `docs/specs/architecture/03-giao-dien-module.md`.
@@ -34,7 +34,7 @@ Money is integer VND. Distance is integer metres. A float fare is a defect: buil
 - Electronic bus: `FARE_HOLD` on boarding for the fare through the end of the route. `FARE_RELEASE` returns the surplus on alighting. No tap-out means release is 0 and the hold stays.
 - Metro PAYG wallet (`STORED_VALUE` without an active pass): entry checks active wallet + minimum balance (8,000 VND flag fall) and opens an `OPEN` ride with no `FARE_HOLD`. Exit charges once via `FARE_CHARGE` for the exact station pair.
 - One account has at most one `APP_QR` or `NFC_CARD` in `ACTIVE`.
-- Boarding stop in Ring 1 (`tblStop.ZoneCode`) rides free from 01/07/2026 to 30/06/2027. Tourist buses excluded.
+- Subsidised bus trip entirely inside Ring 1 (boarding and alighting stop both `tblStop.ZoneCode = RING1`; Ring 1 = the 9 wards of NQ 57/2025 Điều 3 khoản 6) rides free from 01/07/2026 to 30/06/2027, per NQ 68/2026/NQ-HĐND Điều 8 khoản 1 (changed 16/11/2026, UNI-90 R1 b). Tourist buses excluded.
 - `FREE_POOR` concession: age 60 and above (from 60, not above). The virtual-card QR changes every 30 seconds.
 - Clearing has two approvers: the operations center, then the department of transport (Sở Giao thông Vận tải, renamed from Sở Xây dựng on 04/11/2026, UNI-73). The maker cannot approve their own run.
 - AI may suggest a ticket and raise a fraud alert. AI never writes an amount.

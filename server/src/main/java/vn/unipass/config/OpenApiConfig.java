@@ -122,7 +122,7 @@ public class OpenApiConfig {
         return GroupedOpenApi.builder().group("1-thu").displayName("Collect (Thu)")
                 .pathsToMatch(base + "/fares/**", base + "/wallets/**", base + "/fare-media/**", base + "/ticket-orders/**",
                         base + "/physical-card-requests/**", base + "/transit-accounts/**", base + "/ticket-recommendations/**",
-                        base + "/passenger-tickets/**")
+                        base + "/passenger-tickets/**", base + "/refund-receipts/**")
                 .build();
     }
 
@@ -131,7 +131,7 @@ public class OpenApiConfig {
     public GroupedOpenApi measureGroup(@Value("${api.base-path}") String base) {
         return GroupedOpenApi.builder().group("2-do").displayName("Measure (Đo)")
                 .pathsToMatch(base + "/transit/**", base + "/routes/**", base + "/stops/**", base + "/timetables/**",
-                        base + "/metro-timetables/**", base + "/afc-devices/**",
+                        base + "/metro-timetables/**", base + "/afc-devices/**", base + "/afc/**", base + "/journeys/**",
                         base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**", base + "/rides/**",
                         base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**",
                         base + "/dashboard/**")

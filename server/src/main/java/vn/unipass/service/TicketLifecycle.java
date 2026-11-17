@@ -21,6 +21,13 @@ public interface TicketLifecycle {
     boolean isUsable(UUID transitAccountId, OffsetDateTime at);
 
     /**
+     * Same answer as {@link #isUsable} (ISSUED always usable; ACTIVE usable while {@code at} is not after its ValidTo) but it
+     * writes nothing, not even EXPIRED, so a read-only caller such as the journey recommendation leaves every ticket as it
+     * was (UP-AI-04; .vibe/UNI-91/SPECS.md Q21).
+     */
+    boolean hasUsablePassReadOnly(UUID transitAccountId, OffsetDateTime at);
+
+    /**
      * Moves the account's time pass from ISSUED to ACTIVE on the first valid tap: ActivatedAt = at, ValidFrom = at,
      * ValidTo = ValidFrom + the product's ValidityDays. Called again on an already ACTIVE ticket changes nothing and returns
      * the same result (UNI-31 Q1). Refuses with PASSENGER_TICKET_NOT_USABLE when the account has no ISSUED/ACTIVE time pass.

@@ -55,6 +55,9 @@ export interface PassengerTicket {
 export interface PayTicketOrderResult {
   order: TicketOrder
   tickets: PassengerTicket[]
+  payment?: { paymentId: string; method: string; status: string; amountVnd: number; paidAt: string } | null
+  /** Wallet balance right after the payment. */
+  balanceAfterVnd?: number | null
 }
 
 /** `TicketRecommendationResponse.java` (UNI-37, read endpoint added UNI-38 Q2). */
@@ -79,4 +82,13 @@ export interface TicketSuggestion {
   ridesCount: number
   validUntil?: string
   generatedAt?: string
+}
+
+/** A legal document a ticket price rests on (tblLegalDocument). */
+export type LegalDocumentDto = {
+  documentCode: string
+  documentNo: string | null
+  title: string
+  issuingBody: string
+  effectiveDate: string | null
 }

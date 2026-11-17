@@ -31,8 +31,6 @@ export function buildReceiptHtml(receipt: ReceiptData, t: Translate): string {
   ]
   if (receipt.balanceVnd != null) rows.push([t("wallet.receiptBalanceNow", { fallback: "Số dư hiện tại" }), formatVnd(receipt.balanceVnd)])
   const labels: string[] = []
-  if (receipt.sandbox) labels.push(t("wallet.receiptSandbox", { fallback: "SANDBOX · TIỀN GIẢ LẬP" }))
-  if (receipt.direct) labels.push(t("wallet.receiptDirectDemo", { fallback: "Nạp trực tiếp (chế độ demo)" }))
   const body = rows.map(([label, value]) => `<tr><td class="k">${escapeHtml(label)}</td><td class="v">${escapeHtml(value)}</td></tr>`).join("")
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{font-family:Helvetica,Arial,sans-serif;color:#233b3b;padding:32px}h1{font-size:20px;text-align:center;margin:8px 0}

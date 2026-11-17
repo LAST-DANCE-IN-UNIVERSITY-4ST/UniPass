@@ -140,6 +140,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
         // Approve qua service (không login staff — OTP mail cần MailHog; quyền SUPPORT_AGENT lấy từ seed).
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
+        addFacePhoto(created.getPassengerEntitlementId());
         EntitlementApplicationResponse approved = reviewService.approve(created.getPassengerEntitlementId(), staffId);
         assertThat(approved.getApprovalStatus()).isEqualTo("APPROVED");
         assertThat(approved.getReviewedBy()).isEqualTo(staffId);
@@ -163,6 +164,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 pngFile(), null);
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
+        addFacePhoto(created.getPassengerEntitlementId());
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
         assertThat(entitlementService.hasValidPriorityEntitlement(pax.passengerId(), LocalDate.now(clock))).isTrue();
     }
@@ -325,6 +327,7 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 pngFile(), null);
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
+        addFacePhoto(created.getPassengerEntitlementId());
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
         try {
             applicationService.submitApplication(
@@ -341,5 +344,11 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
+    }
+
+    // An application filed in the app carries the rider's face photo as evidence; staff cannot approve it without one (UNI-90, 16/11/2026).
+    private void addFacePhoto(UUID passengerEntitlementId) {
+        admin().update("insert into tblEntitlementEvidence (PassengerEntitlementId, DocumentType, StorageKey, Sha256, UploadedAt) "
+                + "values (?, 'FACE_PHOTO', ?, repeat('a', 64), now())", passengerEntitlementId, "entitlements/test/face/" + passengerEntitlementId + ".jpg");
     }
 }

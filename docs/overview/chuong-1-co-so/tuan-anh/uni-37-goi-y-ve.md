@@ -2,30 +2,64 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-37
-Nguồn tham chiếu: `.vibe/UNI-37/SPECS.md`, `docs/database/10-ai.md`, `docs/specs/tuan-anh/srs-10a-goi-y-ve.md`
+Nguồn tham chiếu: Đặc tả Gợi ý vé (UP-AI-01, 02, 04, 05), thiết kế cơ sở dữ liệu nhóm Trí tuệ nhân tạo mục 1 và 4.2, quyết định kiến trúc về một máy chủ (sửa đổi ngày 02/11/2026), bảng hành vi và câu hỏi nghiệp vụ của chức năng (`docs/specs/tuan-anh/srs-10a-goi-y-ve.md`, `docs/database/10-ai.md`, `.vibe/UNI-37/SPECS.md`)
 
 # Chương 1 — Gợi ý gói vé rẻ hơn
 
-## 1.1. Khảo sát các hệ thống liên quan
+Phần này nói vì sao hệ thống gợi ý cho hành khách đổi sang gói vé thời gian rẻ hơn, các quy tắc của việc gợi ý, mục tiêu và phạm vi đã làm.
 
-### 1.1.1. Trong nước
+## 1.1. Bài toán
 
-Chưa có hệ thống vé liên thông trong nước nào tự động gợi ý đổi gói vé dựa trên lịch sử đi lại thật của hành khách.
+Hành khách đi nhiều có thể trả tiền theo từng lượt trong nhiều ngày liên tiếp, trong khi một gói vé ngày, vé tuần hoặc vé tháng liên thông cho cùng lịch đi có thể rẻ hơn. Hành khách thường không tự tính được. Ví dụ từ kiểm thử: lịch sử 30 ngày có tổng chi phí vé lượt giả định là 939.000 đồng, còn vé tháng phổ thông giá 500.000 đồng [7].
 
-### 1.1.2. Quốc tế
+Chức năng này đọc lịch sử chuyến thật của một tài khoản trong 30 ngày, tính lại chi phí nếu khách chỉ mua vé lượt, so với giá ba gói đang bán, và ghi một gợi ý nếu có gói rẻ hơn thật. Chức năng chỉ đọc dữ liệu chuyến và ghi một bảng gợi ý riêng; không tạo hay đổi số tiền nào [1][3].
 
-**Transport for London (TfL) — fare capping:** cộng dồn tiền trả theo lượt mỗi ngày/tuần của một thẻ, tự áp mức phí thấp hơn giữa trả-theo-lượt và một "cap" nếu trả theo lượt vượt mức đó. **Rate-plan recommender viễn thông** (Virgin Mobile, Telenor và các bằng sáng chế Mỹ US8005726, US6631185): lấy lịch sử dùng, tính lại chi phí theo mỗi gói đang bán, gợi ý gói rẻ nhất mà vẫn đủ nhu cầu. Chi tiết, nguồn: `docs/specs/tuan-anh/uni-37-kien-thuc-goi-y-ve.md`.
+Hệ thống Transport for London tính cộng dồn tiền trả theo lượt của một thẻ trong ngày và trong tuần rồi áp mức trần thấp hơn, và dùng đúng một công thức giá trên lịch sử chuyến thật của tài khoản đó. Mô tả này lấy từ tài liệu kiến thức nền của nhóm [6]. Spec không nêu khảo sát hệ thống gợi ý vé trong nước.
 
-## 1.2. Mô tả bài toán
+## 1.2. Căn cứ pháp lý và quy định
 
-Hệ thống đọc lịch sử chuyến thật của một tài khoản trong 30 ngày, tính lại chi phí nếu khách chỉ mua vé lượt (Baseline), so với giá ba gói vé thời gian đang bán (đã quy đổi theo đúng cửa sổ 30 ngày), và ghi một gợi ý nếu có gói rẻ hơn. Không tính, không ghi, không đổi bất kỳ số tiền hay dòng sổ nào — chỉ đọc và ghi một bảng riêng (`tblTicketRecommendation`).
+Chức năng không dựa vào văn bản pháp luật. Căn cứ là đặc tả, thiết kế cơ sở dữ liệu và quyết định kiến trúc.
 
-## 1.3. Tính cấp thiết
+Bảng 1.1. Quy tắc của gợi ý gói vé
 
-Khuyến khích hành khách dùng vé liên thông (ngày/tuần/tháng) thay vì trả theo lượt lặp lại, đúng mục tiêu ABT của đồ án, và là một ứng dụng AI thật trong hệ thống (không phải chỉ thiết kế trên giấy) — yêu cầu của hội đồng bảo vệ.
+| Quy định | Nội dung | Căn cứ |
+|---|---|---|
+| Lưu gợi ý | Hệ thống lưu gợi ý vé trong một bảng riêng | [1] |
+| So sánh gói | So giá các gói trên lịch sử chuyến của khách, chỉ ra gói rẻ hơn nếu có | [1] |
+| Không ghi khi không rẻ hơn | Không ghi gì khi không có gói nào rẻ hơn chi phí vé lượt | [1][3] |
+| Không đổi tiền | Không thêm, sửa, xóa số dư, dòng sổ, giá, vé hay kỳ bù trừ | [1][2] |
+| Không khóa ngoại từ bảng tiền | Bảng tiền không có khóa ngoại trỏ sang bảng gợi ý | [1] |
+| Cửa sổ quan sát | 30 ngày tính đến thời điểm tính | [3] |
+| Hạn gợi ý | 7 ngày sau khi sinh | [3] |
+| Công thức giá | Dùng công thức cước và bảng giá có sẵn, không tính lại ở nơi khác | [3][5] |
+| Vai trò của mô hình học máy | Chỉ trả xác suất khách chấp nhận gợi ý; không tính, không đọc, không ghi số tiền | [4][8] |
 
-## 1.4. Công nghệ
+Quy tắc chung của dự án: trí tuệ nhân tạo có thể gợi ý vé và không bao giờ ghi một số tiền [8].
 
-- **Server (Spring Boot)**: rule tất định tính Baseline/giá gói/tiết kiệm — không đổi so với các module khác.
-- **AI (FastAPI, Python)**: ngoại lệ duy nhất của ADR-0003 (02/11/2026) — một service riêng chỉ huấn luyện và phục vụ xác suất chấp nhận, không tính và không đụng tiền. `scikit-learn` (`LogisticRegression` + `StandardScaler`), `joblib` lưu model, `uvicorn` chạy server.
-- **CSDL**: thêm `tblAiModelRegistry` (migration `V21`), không sửa bảng tiền nào.
+## 1.3. Mục tiêu của chức năng
+
+1. Sinh đúng một gợi ý khi có gói rẻ hơn thật và ghi đúng giá, hạng khách, mức tiết kiệm (mục 2.2 và 3.3) [1][3].
+2. Không ghi gợi ý khi giá bằng nhau hoặc khi chi phí vé lượt thấp hơn mọi gói (mục 2.2 và 3.3) [1][3].
+3. Không đổi số dư và không thêm dòng sổ (mục 2.2 và 3.3) [1].
+4. Bổ sung một xác suất chấp nhận do mô hình học máy tính, mà việc ghi gợi ý và số tiền không phụ thuộc vào mô hình (mục 2.3 và 3.3) [3][4].
+
+## 1.4. Phạm vi và giới hạn
+
+Đã xây dựng: tính chi phí vé lượt giả định, chọn gói rẻ nhất, ghi gợi ý, một dịch vụ Python huấn luyện và phục vụ mô hình xác suất chấp nhận [3][4].
+
+Đã thiết kế nhưng chưa xây dựng: màn hình hay lệnh gọi để hiển thị gợi ý cho hành khách, luồng khách nhận hoặc bỏ gợi ý, chạy theo lịch, theo dõi mô hình và kiểm định A/B [3].
+
+Điểm này chưa được chốt: thiết kế yêu cầu gợi ý chỉ sinh khi hành khách đã đồng ý cá nhân hóa, nhưng bảng ghi sự đồng ý nằm ngoài phạm vi mã nguồn, nên bản demo coi mọi tài khoản đã đồng ý [2][3]. Mô hình học trên dữ liệu demo tự sinh, vì hệ thống chưa có hàng nhận hay bỏ gợi ý thật nào [3].
+
+**Kết đoạn.** Phần này nêu nhu cầu gợi ý gói vé rẻ hơn, chín quy tắc, bốn mục tiêu và phạm vi đã làm của chức năng.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu phần Gợi ý vé, yêu cầu UP-AI-01, 02, 04, 05. (docs/specs/tuan-anh/srs-10a-goi-y-ve.md)
+[2] Thiết kế cơ sở dữ liệu nhóm 10, Trí tuệ nhân tạo, mục 1 và 4.2, kèm điều kiện về sự đồng ý cá nhân hóa ở các dòng 92 và 257. (docs/database/10-ai.md)
+[3] Bảng hành vi và câu hỏi nghiệp vụ của chức năng gợi ý vé, các câu trả lời ngày 02/11/2026. (.vibe/UNI-37/SPECS.md)
+[4] Quyết định kiến trúc 0003, một máy chủ, phần sửa đổi ngày 02/11/2026 (ngoại lệ cho dịch vụ Python). (docs/specs/architecture/adr/0003-mot-backend.md)
+[5] Tài liệu giao diện giữa các module, mục 3 (công thức chỉ nằm ở bên cung cấp). (docs/specs/architecture/03-giao-dien-module.md)
+[6] Tài liệu kiến thức nền Gợi ý gói vé rẻ hơn, mục 2.1 (hệ thống giới hạn mức trần của Transport for London). Tài liệu ghi đường dẫn nguồn gốc nhưng không ghi ngày truy cập. (docs/specs/tuan-anh/uni-37-kien-thuc-goi-y-ve.md)
+[7] Báo cáo kiểm thử của chức năng, bảng ca kịch bản. (.vibe/UNI-37/TEST.md)
+[8] Quy tắc nghiệp vụ đã chốt của dự án. (CLAUDE.md)

@@ -22,6 +22,7 @@ public interface NetworkCatalogMapper {
 
     StopResponse toStopResponse(Stop stop);
 
+    @Mapping(target = "vehiclePlate", ignore = true)
     AfcDeviceResponse toDeviceResponse(AfcDevice device);
 
     @Mapping(target = "seqNo", source = "link.seqNo")

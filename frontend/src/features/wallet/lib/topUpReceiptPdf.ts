@@ -43,22 +43,6 @@ export function buildTopUpReceiptDocument(receipt: TopUpReceiptData, t: Translat
     { text: t("wallet.receiptTitle", { fallback: "Giao dịch thành công" }), fontSize: 16, bold: true, alignment: "center", margin: [0, 6, 0, 2] },
     { text: formatVnd(receipt.amountVnd), fontSize: 24, bold: true, alignment: "center", margin: [0, 6, 0, 12] },
   ]
-  if (receipt.sandbox) {
-    content.push({
-      text: t("wallet.receiptSandbox", { fallback: "SANDBOX · TIỀN GIẢ LẬP" }),
-      bold: true,
-      alignment: "center",
-      margin: [0, 0, 0, 12],
-    })
-  }
-  if (receipt.direct) {
-    content.push({
-      text: t("wallet.receiptDirectDemo", { fallback: "Nạp trực tiếp (chế độ demo)" }),
-      bold: true,
-      alignment: "center",
-      margin: [0, 0, 0, 12],
-    })
-  }
   content.push({
     table: {
       widths: ["40%", "60%"],

@@ -49,6 +49,10 @@ export function notificationHref(notification: NotificationDto): string | null {
     case "TICKET_ACTIVATED":
     case "TICKET_CANCELLED":
       return "/tickets"
+    case "TICKET_CONCESSION_REFUND": {
+      const receiptId = idOf(payload, "refundReceiptId")
+      return receiptId ? `/receipts/${receiptId}` : "/tickets"
+    }
     case "RIDE_CHARGED":
       return "/trips"
     case "IDENTITY_REVIEWED":
@@ -57,7 +61,7 @@ export function notificationHref(notification: NotificationDto): string | null {
     case "ENTITLEMENT_RECEIVED":
       return "/profile"
     case "IDENTITY_SUBMITTED":
-      return "/identity/review"
+      return "/entitlements/review"
     case "ENTITLEMENT_SUBMITTED":
       return "/entitlements/review"
     default:
