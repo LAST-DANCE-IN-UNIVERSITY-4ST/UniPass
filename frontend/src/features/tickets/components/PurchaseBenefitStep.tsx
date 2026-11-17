@@ -5,6 +5,7 @@ import { Button, Segmented } from "antd"
 import { PercentageOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
+import { ConcessionRefundPolicyNote } from "./ConcessionRefundPolicyNote"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 import { EntitlementApplyForm } from "../../entitlement/components/EntitlementApplyForm"
 
@@ -51,6 +52,7 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
           { value: "YES", label: t("ticket.purchase.benefitYes", { fallback: "Có, tôi thuộc đối tượng miễn giảm" }) },
         ]}
       />
+      {wants === "YES" ? <ConcessionRefundPolicyNote /> : null}
       {wants === "YES" ? <EntitlementApplyForm verificationUnlocked={identityApproved} onApplicationsChange={setApplications} /> : null}
     </PurchaseStepShell>
   )

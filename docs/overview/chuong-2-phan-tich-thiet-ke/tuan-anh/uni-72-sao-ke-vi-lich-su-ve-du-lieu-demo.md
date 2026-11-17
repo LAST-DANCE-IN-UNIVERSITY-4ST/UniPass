@@ -2,49 +2,95 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-72
-Nguồn tham chiếu: `.vibe/UNI-72/SPECS.md`, `.vibe/UNI-72/PLAN.md`, `docs/database/05-account-wallet.md` §4.5, `docs/database/06-ticket-sales.md` §4.4, `docs/database/11-system-audit.md` §4.3
+Nguồn tham chiếu: Tài liệu phân tích yêu cầu của chức năng; thiết kế cơ sở dữ liệu nhóm ví, nhóm bán vé, nhóm danh mục giá vé, nhóm hệ thống; tổng quan chức năng khóa chống gửi trùng (xem danh sách cuối file)
 
-# Chương 2 — Sửa lỗi nạp ví, sao kê ví, lịch sử mua vé và dữ liệu demo
+# Chương 2 — Phân tích và thiết kế: sửa lỗi nạp ví, sao kê ví, lịch sử mua vé và dữ liệu demo
 
-## 2.1. Yêu cầu chức năng
+Chương này nêu bốn việc của chức năng, quy tắc áp dụng cho từng việc, luồng xử lý, dữ liệu liên quan và các điểm chưa chốt.
 
-- Sửa lỗi có sẵn: gọi lại `POST /wallets/{id}/top-up` với cùng `Idempotency-Key` đang nạp tiền hai lần thay vì trả lại kết quả cũ.
-- Hành khách xem lại toàn bộ lịch sử giao dịch của ví (sao kê), phân trang, lọc theo khoảng ngày.
-- Hành khách xem lại danh sách vé mình đã mua.
-- Dữ liệu demo thật cho tài khoản `pax02`: nạp thêm tiền và mua 20 vé qua đúng luồng nghiệp vụ, không ghi tay số liệu.
-- Nâng cấp giao diện 5 màn hình hành khách (mua vé, thẻ của tôi, gợi ý vé, ví điện tử, hồ sơ cá nhân) theo một ngôn ngữ thiết kế thống nhất.
+## 2.1. Tác nhân và yêu cầu
 
-## 2.2. Sửa lỗi nạp ví: dùng lại cơ chế khóa chống gửi trùng (UNI-29)
+Tác nhân chính là hành khách đã đăng nhập. Người vận hành hệ thống bật dữ liệu demo bằng một biến cấu hình khi khởi động máy chủ [1].
 
-Trước UNI-72, `WalletServiceImpl.topUp` nhận `idempotencyKey` trong thân yêu cầu và chỉ lưu vào cột `Payment.providerTxnId` — không có bước kiểm tra trùng nào trước khi ghi một `Payment` mới, nên gửi lại đúng khóa cũ vẫn cộng tiền lần nữa. Đây là lỗi đã ghi nhận ngay trong chú thích mã nguồn ("not enforced yet").
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
+|---|---|---|---|
+| Sửa lỗi nạp ví | Gửi lại đúng một lệnh nạp tiền (cùng khóa chống gửi trùng) phải trả lại kết quả cũ, không cộng tiền lần nữa | Hành khách | [1] |
+| Sao kê ví | Xem lịch sử giao dịch của ví, phân trang, lọc theo khoảng ngày | Hành khách | [1] |
+| Lịch sử mua vé | Xem danh sách vé mình đã mua | Hành khách | [1] |
+| Dữ liệu demo | Nạp thêm tiền và mua 20 vé cho tài khoản demo thứ hai, đi qua đúng luồng nghiệp vụ thật | Người vận hành | [1] |
+| Giao diện | Làm lại năm màn hình hành khách (mua vé, thẻ giao thông, gợi ý vé, ví điện tử, hồ sơ cá nhân) theo một kiểu thiết kế chung | Hành khách | [1] |
 
-Cách sửa: bọc thân hàm `topUp` qua `IdempotencyService.execute` — đúng cơ chế khóa chống gửi trùng mà UNI-29 đã xây cho đơn vé và thanh toán vé (§2.3–2.4 của `uni-29-khoa-chong-gui-trung.md`), không phát minh cơ chế thứ hai. Thêm một loại lệnh mới `WALLET_TOPUP` vào `IdempotencyScope`. Dấu vân tay của lệnh nạp tiền là `<mã tài khoản>|<số tiền>` — cùng khóa, khác số tiền thì bị từ chối 409, không bị coi là lặp lại. Khóa đổi từ nằm trong thân yêu cầu JSON sang header `Idempotency-Key`, giống hệt cách `POST /ticket-orders` đã làm, để nhất quán toàn hệ thống. Cột `Payment.providerTxnId` không còn dùng để chống trùng nữa (khóa thật nằm ở bảng `tblIdempotencyKey`).
+Bảng 2.1. Yêu cầu của chức năng
 
-Sửa phía server thôi chưa đủ: khóa chống trùng chỉ có tác dụng nếu trình duyệt gửi lại **đúng khóa cũ** khi bấm lại. `auto-review` (vòng 1, sau khi code xong) phát hiện `WalletTopUpForm` sinh một `crypto.randomUUID()` mới mỗi lần hàm `onFinish` chạy — kể cả khi đó là lần bấm lại sau khi phản hồi của lần trước bị mất (mất mạng, timeout) mà server đã nạp tiền xong; khóa mới khiến server coi đây là một lệnh khác và cộng tiền thêm lần nữa, dù phần backend ở trên không hề sai. Cách sửa: giữ khóa trong `useRef<{amountVnd, key}>`, chỉ sinh khóa mới khi số tiền người dùng nhập thay đổi hoặc sau khi một lần nạp đã thành công — đúng mẫu `ProductPicker.tsx` đã dùng cho đơn vé (`frontend/src/features/wallet/components/WalletTopUpForm.tsx`).
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-## 2.3. Sao kê ví — `GET /wallets/{id}/ledger`
+**Nạp ví và khóa chống gửi trùng.** Trước chức năng này, lệnh nạp tiền chỉ lưu khóa do trình duyệt gửi vào dòng thanh toán, không kiểm tra trùng. Gửi lại đúng khóa cũ vẫn cộng tiền lần nữa. Lỗi này đã được ghi nhận trong chính phần mô tả của lệnh nạp tiền, và người phụ trách quyết định sửa ngay trong chức năng này [1].
 
-Bảng `tblLedgerEntry` (`docs/database/05-account-wallet.md` §4.5) đã có sẵn chỉ mục `(TransitAccountId, PostedAt DESC)` dành riêng cho việc này. Endpoint mới trả về trang (phân trang, mới nhất trước), lọc tùy chọn theo khoảng `from`/`to` trên cột `PostedAt`. Chỉ chủ tài khoản mới đọc được (403 nếu không phải chủ), giống đúng quy tắc đã khóa ở `GET /balance`.
+Cách sửa dùng lại cơ chế khóa chống gửi trùng đã xây cho đơn vé và thanh toán vé, không tạo cơ chế thứ hai [5]. Lệnh nạp tiền được đăng ký thành một loại lệnh riêng trong cơ chế đó [1]. Dấu vân tay của lệnh gồm mã tài khoản và số tiền: cùng khóa nhưng khác số tiền bị từ chối với mã 409, không coi là lần gửi lại [1]. Khóa nằm trong tiêu đề yêu cầu (header), cùng cách với lệnh tạo đơn vé [1]. Độ dài khóa nằm trong khoảng 1 đến 70 ký tự [1].
 
-Dữ liệu trả về chỉ gồm loại giao dịch, chiều, số tiền, số dư sau giao dịch, thời điểm — không lộ khóa nguồn kỹ thuật (`RideId`, `TicketOrderId`, `PaymentId`), vì phía hành khách không cần biết nguồn gốc kỹ thuật của mỗi dòng, chỉ cần biết đó là giao dịch gì.
+Việc sửa ở máy chủ chưa đủ, vì khóa chỉ có tác dụng khi trình duyệt gửi lại đúng khóa cũ. Vòng rà soát thứ nhất sau khi viết mã phát hiện màn nạp tiền sinh khóa mới ở mỗi lần bấm, kể cả lần bấm lại sau khi phản hồi trước bị mất. Máy chủ khi đó coi đây là lệnh khác và cộng tiền thêm [6]. Cách sửa: màn nạp tiền giữ khóa trong bộ nhớ của trang, chỉ sinh khóa mới khi số tiền thay đổi hoặc sau một lần nạp thành công [6].
 
-## 2.4. Lịch sử mua vé — `GET /passenger-tickets/mine`
+**Sao kê ví.** Sổ cái của ví là bảng ghi bất biến, đã có chỉ mục theo tài khoản và thời điểm ghi giảm dần dành cho việc liệt kê [2]. Sao kê trả về từng trang, giao dịch mới nhất trước, lọc tùy chọn theo khoảng ngày [1]. Chỉ chủ tài khoản được đọc, người khác nhận mã 403, cùng quy tắc với việc xem số dư [1]. Mỗi dòng gồm loại giao dịch, chiều, số tiền, số dư sau giao dịch và thời điểm. Các khóa nguồn kỹ thuật không được trả ra, vì hành khách chỉ cần biết đó là giao dịch gì [1].
 
-Tái dùng nguyên `PassengerTicketResponse` và `TicketOrderMapper.toTicketResponse` đã có từ UNI-30, không tạo DTO mới. Theo đúng quy ước "mine" đã có ở `GET /ticket-recommendations/mine` và `GET /transit-accounts/mine`: bất kỳ hành khách đã đăng nhập nào đều xem được vé của chính mình, không gắn thêm quyền riêng (bản đầu có gắn `TICKET:PURCHASE`, nhưng việc đó khóa một hành khách từng mua vé — nay có thể bị hạn chế quyền mua thêm — khỏi việc xem lại vé *đã* mua, nên bỏ đi khi review).
+**Lịch sử mua vé.** Danh sách vé của chính hành khách dùng lại cấu trúc dữ liệu vé đã phát hành ở chức năng đơn vé [3]. Mọi hành khách đã đăng nhập xem được vé của mình mà không cần quyền riêng. Bản đầu gắn quyền mua vé vào việc xem, nên một hành khách bị hạn chế quyền mua thêm sẽ không xem lại được vé đã mua. Quyền đó được bỏ khi rà soát [1].
 
-## 2.5. Dữ liệu demo — `TicketDemoSeeder`
+**Dữ liệu demo.** Giá ba loại vé thời gian lấy từ bảng giá, hạng thường: vé nhiều ngày 50.000đ, vé nhiều tuần 200.000đ, vé nhiều tháng 500.000đ [4]. Tài khoản demo thứ hai có ví sẵn 100.000đ từ chức năng sổ cái ví, giá trị này không được sửa [1]. Người phụ trách đã đồng ý cấu hình sau [1]:
 
-Theo đúng khuôn mẫu `WalletDemoSeeder` (UNI-26): chỉ chạy khi biến môi trường `SEED_TICKET_DEMO=true`, không nằm trong migration Flyway. Khác với seeder ví (ghi thẳng `Payment`/`LedgerEntry`), seeder vé gọi **đúng** các hàm nghiệp vụ thật (`WalletService.topUp`, `TicketOrderService.createOrder`, `payOrder`) — không ghi tay số tiền hay trạng thái. Vì `CommandLineRunner` chạy ngoài một yêu cầu HTTP thật, không có phiên đăng nhập, seeder tự dựng một `SecurityContext` giả cho `pax02` trước khi gọi, rồi xóa đi sau khi xong.
+- nạp thêm 3.000.000đ qua đúng luồng nạp tiền;
+- mua 20 đơn, mỗi đơn một vé: 14 vé nhiều ngày, 4 vé nhiều tuần, 2 vé nhiều tháng;
+- chấp nhận thời điểm của 20 đơn là lúc chạy chương trình nạp dữ liệu, không rải ngày.
 
-Idempotent tự nhiên: mỗi dòng dùng đúng một chuỗi khóa cố định mỗi lần chạy, nên chạy lại chỉ nhận lại đúng kết quả lần đầu qua chính cơ chế khóa chống gửi trùng ở mục 2.2 — không cần viết thêm một bước kiểm tra "đã seed chưa" riêng.
+Ví dụ có số: tổng tiền vé là 14 × 50.000 + 4 × 200.000 + 2 × 500.000 = 700.000 + 800.000 + 1.000.000 = 2.500.000đ. Số dư sau khi seed là 100.000 + 3.000.000 − 2.500.000 = 600.000đ [1]. Dữ liệu demo chỉ chạy khi biến cấu hình bật, không nằm trong tập lệnh tạo bảng của hệ thống [1]. Dữ liệu demo của hai module còn lại không thuộc chức năng này [1].
 
-`WalletDemoSeeder` và `TicketDemoSeeder` đều là `CommandLineRunner` không có `@Order`; Spring Boot không đảm bảo thứ tự chạy giữa hai bean không liên quan tới nhau. `TicketDemoSeeder` tự gọi `WalletDemoSeeder` (nếu có mặt) trước khi seed vé, để không phụ thuộc vào thứ tự khởi động — phát hiện được khi tách bộ test của seeder vé sang một cơ sở dữ liệu riêng (mục 3.4).
+## 2.3. Luồng xử lý
 
-## 2.6. Giao diện 5 màn hình hành khách
+Luồng nạp tiền có gửi lại:
 
-Thử hai hướng trước khi chốt: thẻ nổi bo góc, rồi "Cổng dịch vụ công" — dải tiêu đề đặc màu, khung viền rõ, bố cục nhãn/giá trị từng dòng có gạch ngang, khu hành động tách riêng. Hai thành phần dùng chung mới (`PageHero`, `FormPanel`) thay cho mỗi màn tự vẽ khung riêng.
+1. Hành khách nhập số tiền và xác nhận. Trình duyệt gửi lệnh nạp kèm khóa chống gửi trùng.
+2. Máy chủ tìm khóa. Nếu chưa có, máy chủ ghi thanh toán, dòng sổ cái và số dư trong một giao dịch, rồi lưu kết quả cùng khóa [5].
+3. Nếu hành khách bấm lại với cùng số tiền, trình duyệt gửi lại đúng khóa cũ. Máy chủ trả lại kết quả đã lưu và không ghi thêm dòng nào [1].
+4. Nếu khóa cũ đi kèm số tiền khác, máy chủ trả mã 409 và không ghi gì [1].
 
-## 2.7. Điểm cần xác nhận
+Luồng chạy dữ liệu demo:
 
-- Dấu vân tay `<mã tài khoản>|<số tiền>` của lệnh nạp tiền là thiết kế mới trong task này, chưa qua một vòng duyệt nghiệp vụ riêng như đơn vé (UNI-30); nhóm xem lại khi duyệt.
-- Dữ liệu demo cho module Đo (tuyến, điểm dừng, ưu đãi) và Chia & Duyệt (bù trừ, duyệt) không nằm trong phạm vi task này, tách thành việc riêng với người phụ trách từng module.
+1. Khi máy chủ khởi động với biến cấu hình bật, chương trình nạp dữ liệu gọi chương trình tạo ví demo trước, nếu có [1].
+2. Chương trình dựng phiên đăng nhập tạm cho tài khoản demo thứ hai, vì chương trình chạy ngoài một yêu cầu HTTP thật [1].
+3. Chương trình gọi lần lượt lệnh nạp tiền, lệnh tạo đơn và lệnh thanh toán đơn, mỗi lệnh với một khóa cố định [1].
+4. Chạy lại lần hai chỉ nhận lại kết quả cũ qua khóa chống gửi trùng, không cần bước kiểm tra "đã seed chưa" riêng [1].
+
+Hai chương trình nạp dữ liệu không có thứ tự chạy được đảm bảo với nhau. Vì vậy chương trình vé tự gọi chương trình ví trước. Điểm này lộ ra khi tách bộ kiểm thử sang cơ sở dữ liệu riêng [1].
+
+## 2.4. Dữ liệu liên quan
+
+Chức năng không thêm bảng. Dữ liệu đọc và ghi gồm:
+
+- sổ cái ví: mỗi lần nạp hay trả tiền là một dòng không sửa được; một tài khoản có nhiều dòng, mỗi dòng thuộc một tài khoản [2];
+- khóa chống gửi trùng: mỗi lệnh nạp, tạo đơn hay thanh toán lưu một khóa, kèm kết quả đã trả [5];
+- đơn vé và vé đã phát hành: một đơn có nhiều dòng, mỗi vé đã phát hành thuộc một đơn [3].
+
+Số dư của ví được cập nhật cùng giao dịch với dòng sổ cái [1].
+
+## 2.5. Điểm chưa chốt
+
+- Dấu vân tay mã tài khoản cộng số tiền của lệnh nạp là thiết kế mới của chức năng này. Nó chưa qua vòng duyệt nghiệp vụ riêng như đơn vé, nên nhóm xem lại khi duyệt [1].
+- Dữ liệu demo cho module Đo (tuyến, điểm dừng, ưu đãi) và module Chia & Duyệt (bù trừ, duyệt) thuộc việc riêng với người phụ trách từng module [1].
+
+Năm màn hình hành khách được làm lại theo một kiểu thiết kế chung, giữ nguyên bảng màu và khoảng cách đã khóa của chuẩn giao diện. Hai thành phần dùng chung mới thay cho khung tự vẽ ở từng màn [7]. Mô tả từng màn nằm ở chương 3.
+
+**Kết đoạn.** Chương này nêu bốn yêu cầu, quy tắc nạp ví có khóa chống gửi trùng, sao kê, lịch sử mua vé, cấu hình dữ liệu demo với ví dụ 600.000đ, hai luồng xử lý, dữ liệu liên quan và hai điểm chưa chốt.
+
+## Tài liệu tham chiếu
+
+[1] Tài liệu phân tích yêu cầu của chức năng, phần 1 (hành vi), phần 2 (ngoài phạm vi) và phần 4 (câu hỏi đã được người phụ trách trả lời), duyệt ngày 04/11/2026. (.vibe/UNI-72/SPECS.md)
+
+[2] Thiết kế cơ sở dữ liệu nhóm ví và tài khoản, mục 4.5 (sổ cái bất biến). (docs/database/05-account-wallet.md)
+
+[3] Thiết kế cơ sở dữ liệu nhóm bán vé, mục 4.4 (vé đã phát hành). (docs/database/06-ticket-sales.md)
+
+[4] Thiết kế cơ sở dữ liệu nhóm danh mục sản phẩm và giá vé, mục 4.5 (giá vé thời gian). (docs/database/04-fare-product-catalog.md)
+
+[5] Tổng quan chức năng khóa chống gửi trùng, chương 2, mục 2.3 và 2.4. (docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-29-khoa-chong-gui-trung.md)
+
+[6] Biên bản rà soát vòng 1 của chức năng, mục phát hiện mức Major về khóa chống gửi trùng ở trình duyệt. (.vibe/UNI-72/REVIEW.md)
+
+[7] Chuẩn thiết kế giao diện UniPass, nguyên tắc dùng một bảng màu và một thang khoảng cách cho mọi màn hình. (.claude/skills/unipass-design-system/SKILL.md)

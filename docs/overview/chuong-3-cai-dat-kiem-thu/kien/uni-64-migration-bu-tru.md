@@ -2,133 +2,127 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Chia & Duyệt (Clearing) - Kiên
 Người phụ trách: Kiên
 Mã Jira: UNI-64
-Nguồn tham chiếu: `.vibe/UNI-64/SPECS.md` §6, `.vibe/UNI-64/PLAN.md`, `.vibe/UNI-64/TEST.md`
+Nguồn tham chiếu: Đặc tả nhiệm vụ lược đồ bù trừ, mục 1 và mục 6 [.vibe/UNI-64/SPECS.md]; Kế hoạch cài đặt [.vibe/UNI-64/PLAN.md]; Bản ghi kết quả kiểm thử [.vibe/UNI-64/TEST.md]
 
 # Chương 3 — Cài đặt và thử nghiệm lược đồ bù trừ
 
-## 3.1. Kiến trúc
+Chương này nêu cách cài đặt lược đồ bù trừ, bốn trigger khóa số, kết quả kiểm thử ngày 31/10/2026 và các giới hạn. Nhiệm vụ không có màn hình và không có lời gọi phía máy chủ [1].
 
-### 3.1.1. Website
-Spec không nêu phần này. UNI-64 không có màn hình.
+## 3.1. Cách triển khai
 
-### 3.1.2. Backend
-Spring Boot 3.4, Java 21. UNI-64 chỉ thêm tầng dưới cùng: sáu entity JPA và sáu repository Spring Data cho các bảng bù trừ của Kiên, cùng chín enum. Service, controller và API thuộc các task tính kỳ và duyệt kỳ sau.
+Cơ sở dữ liệu là PostgreSQL 16, cấu trúc quản lý bằng Flyway. Một tệp thay đổi duy nhất (phiên bản 20) gồm tám phần: kỳ, sao kê, dòng kỳ, bảng cấu hình người duyệt cùng dữ liệu tạo sẵn, lượt duyệt, bảng tệp bằng chứng, các trigger, và vai trò thứ 12 [2][3]. Người phụ trách chọn gộp cột, trigger, cấu hình người duyệt và vai trò vào một tệp [3].
 
-### 3.1.3. PostgreSQL
-PostgreSQL 16 chạy bằng `docker compose`. Flyway áp V01–V20. Luật khóa số nằm trong bốn trigger PL/pgSQL chạy theo từng dòng (`for each row`) trên `INSERT`, `UPDATE`, `DELETE`, nên áp dụng cho cả ứng dụng (`unipass_app`) lẫn câu SQL gõ trực tiếp. Trigger không xét `TRUNCATE` hay việc chủ bảng tắt trigger.
+Các luật khóa số nằm trong bốn trigger chạy theo từng dòng trên lệnh thêm, sửa và xóa, nên áp dụng cho cả ứng dụng lẫn câu SQL gõ trực tiếp [4]. Mỗi trigger so dòng cũ với dòng mới sau khi bỏ các cột được phép đổi, nên một cột thêm sau này cũng tự bị khóa [5]. Trigger của sao kê và dòng kỳ đọc kỳ bằng khóa chia sẻ; không thấy kỳ thì để khóa ngoại báo lỗi [3]. Khi vi phạm, trigger trả một lỗi kèm câu tiếng Anh nêu luật [5].
 
-## 3.2. Cài đặt phía server
+Phía máy chủ, nhiệm vụ chỉ thêm tầng dưới cùng: sáu lớp ánh xạ bảng, sáu lớp truy vấn và chín kiểu liệt kê cho các cột có ràng buộc giá trị [1][2]. Khóa ngoại được ánh xạ bằng cột mã, không dùng quan hệ giữa các lớp [3]. Hibernate kiểm lớp khớp lược đồ lúc khởi động [3]. Tài khoản người duyệt thứ 17 do bộ tạo dữ liệu nhân viên thêm, bỏ qua tài khoản đã có [2]. Nhiệm vụ không thêm thư viện và không thêm biến môi trường [5].
 
-### 3.2.1. Khởi tạo
-Không thêm thư viện. Không thêm biến môi trường: tài khoản `STC-003` dùng `SEED_STAFF_EMAIL_DOMAIN` và `SEED_STAFF_PASSWORD` có sẵn.
+## 3.2. Giao diện và giao tiếp
 
-### 3.2.2. Các API
-Spec không nêu phần này. UNI-64 không có endpoint.
+Spec không nêu giao diện hay lời gọi cho nhiệm vụ này: nhiệm vụ không có màn hình và không có điểm gọi phía máy chủ, nên không có tài liệu API [1].
 
-### 3.2.3. Cơ sở dữ liệu và kết nối
+Bốn trigger được nêu trong bảng sau [6].
 
-Migration `V20__clearing_approval.sql` có tám phần: kỳ, sao kê, dòng kỳ, `tblApprovalPolicy` và seed, lượt duyệt, `tblStatementEvidence`, trigger, vai trò `FINANCE_APPROVER`.
+Bảng 3.1. Bốn trigger khóa số và việc mỗi trigger chặn
 
-Bốn trigger ("kỳ đã khóa" = `APPROVED`, `PAYOUT_IN_PROGRESS`, `CLOSED`; "version cũ" = `RunVersion` của dòng nhỏ hơn của kỳ):
+| Trigger | Bảng và sự kiện | Việc chặn |
+|---|---|---|
+| Khóa kỳ | Kỳ, trước khi sửa hoặc xóa | Hạ version của kỳ. Kỳ đang chờ duyệt: đổi cột ngoài trạng thái, ghi chú và cột theo dõi. Kỳ đã khóa: đổi cột ngoài các cột đó, đổi trạng thái sai chuỗi đã duyệt, đang chi trả, đã đóng, và xóa [2][6] |
+| Khóa sao kê | Sao kê, trước khi thêm, sửa hoặc xóa | Chèn vào kỳ đang chờ duyệt, kỳ đã khóa hoặc khác version hiện tại. Xóa khi kỳ đang chờ duyệt. Đổi kỳ hoặc version. Version cũ: xóa, đổi cột ngoài trạng thái, đổi trạng thái khác bị thay thế. Kỳ đã khóa: xóa, đổi cột ngoài trạng thái, đổi trạng thái sai chuỗi. Còn lại: đổi cột ngoài trạng thái, người xác nhận, thời điểm xác nhận và ghi chú xác nhận [2][6] |
+| Khóa dòng kỳ | Dòng kỳ, trước khi thêm, sửa hoặc xóa | Chèn vào kỳ đang chờ duyệt, kỳ đã khóa hoặc khác version hiện tại. Xóa ở mọi trạng thái. Đổi kỳ hoặc version. Sửa dòng của version cũ hoặc của kỳ đã khóa. Còn lại: đổi mọi cột ngoài việc gán sao kê một lần khi cột còn trống. Lúc chèn và lúc gán: sao kê khác kỳ, version hoặc tổ chức của dòng [2][6] |
+| Nhật ký duyệt chỉ thêm | Lượt duyệt, trước khi sửa hoặc xóa | Mọi lệnh sửa và xóa [2][6] |
 
-| Trigger | Bảng, sự kiện | Chặn | Spec |
-|---|---|---|---|
-| `TRG_tblSettlementRun_Lock` | `tblSettlementRun`, `BEFORE UPDATE OR DELETE` | Mọi trạng thái: hạ `RunVersion`. Kỳ `PENDING_APPROVAL`, `LEVEL_1_APPROVED`: đổi cột ngoài `Status`, `Notes`, `UpdatedAt`, `UpdatedBy`, `RowVersion`. Kỳ đã khóa: đổi cột ngoài năm cột đó; `Status` khác `APPROVED → PAYOUT_IN_PROGRESS`, `PAYOUT_IN_PROGRESS → CLOSED`; xóa | B15, B29, B30 |
-| `TRG_tblOperatorStatement_Lock` | `tblOperatorStatement`, `BEFORE INSERT OR UPDATE OR DELETE` | Chèn vào kỳ đang chờ duyệt, kỳ đã khóa hoặc khác version hiện tại (Q12, Q18). Xóa khi kỳ đang chờ duyệt (Q18). Đổi `SettlementRunId`, `RunVersion`. Version cũ (xét trước): xóa, đổi cột ngoài `Status` và cột audit, `Status` khác `SUPERSEDED`. Kỳ đã khóa: xóa, đổi cột ngoài `Status` và cột audit, `Status` khác `CONFIRMED → FINAL`, `FINAL → PAYOUT_SCHEDULED`, `PAYOUT_SCHEDULED → PAID` hoặc `PARTIALLY_PAID`. Còn lại: đổi cột ngoài `Status`, `ConfirmedBy`, `ConfirmedAt`, `ConfirmComment` và cột audit | B15, B16, B28, B29, B30, B33, Q15 |
-| `TRG_tblSettlementLine_Lock` | `tblSettlementLine`, `BEFORE INSERT OR UPDATE OR DELETE` | Chèn vào kỳ đang chờ duyệt, kỳ đã khóa hoặc khác version hiện tại (Q12, Q18). Xóa ở mọi trạng thái (Q18, 08 §4.9). Đổi `SettlementRunId`, `RunVersion`. Sửa dòng của version cũ hoặc của kỳ đã khóa. Còn lại: đổi cột nào ngoài việc gán `OperatorStatementId` một lần khi đang trống. Lúc chèn và lúc gán: sao kê khác kỳ, version hoặc tổ chức của dòng (Q19) | B15, B16, B28, B29, B30, B33, B34 |
-| `TRG_tblSettlementApproval_AppendOnly` | `tblSettlementApproval`, `BEFORE UPDATE OR DELETE` | Mọi lệnh sửa, xóa | B31 |
+Các trigger không chặn: xóa kỳ chưa khóa; chèn sao kê và dòng kỳ, hoặc xóa sao kê của version hiện tại, khi kỳ ở trạng thái nháp, đã tính, bị từ chối hoặc đã hủy; các bước chuyển trạng thái trước khi đã duyệt. Các bước này do phần xử lý của nhiệm vụ tính kỳ và duyệt kỳ kiểm [6].
 
-Trigger so dòng cũ và dòng mới dưới dạng `jsonb` sau khi bỏ các cột được phép đổi, nên một cột thêm sau này cũng tự bị khóa (PLAN §3). Trigger của sao kê và dòng kỳ đọc kỳ bằng `select … for share`; không thấy kỳ thì để khóa ngoại báo `23503` (Q17). Lỗi của trigger trả về `SQLSTATE P0001` kèm câu tiếng Anh nêu luật, ví dụ `settlement run … is approved; its figures cannot change`.
+## 3.3. Kiểm thử
 
-Trigger không chặn: xóa kỳ chưa khóa (kể cả kỳ đang chờ duyệt); chèn sao kê và dòng kỳ, xóa sao kê của version hiện tại khi kỳ ở `DRAFT`, `CALCULATED`, `REJECTED`, `VOID`; bước chuyển `Status` trước `APPROVED`. Các bước này do service của task tính kỳ và task duyệt kiểm.
+Các ca kiểm thử được sinh từ đặc tả: 68 ca kịch bản (T1 đến T68) trên cơ sở dữ liệu thật và 9 ca đơn vị (U1 đến U9) [7]. Mỗi lớp test kịch bản tạo cơ sở dữ liệu mới rồi chạy Flyway từ phiên bản 1 đến 20; các ca SQL chạy trong một giao dịch rồi hủy bỏ. Môi trường chạy là Windows với Git Bash và PostgreSQL 16 trong Docker [7][8].
 
-Entity: cột `char(n)` (`InputDataHash`, `Sha256`, `Direction`) có `@JdbcTypeCode(SqlTypes.CHAR)` để Hibernate kiểm khớp lược đồ. `StaffSeeder` có 17 dòng; tài khoản đã có thì bỏ qua.
+Bảng kết quả dưới đây gom các ca theo nhóm; mỗi nhóm có mã ca ở cột đầu. Cột nguồn ghi câu hỏi hoặc yêu cầu mà người phụ trách đã duyệt.
 
-## 3.3. Cài đặt phía client
-Spec không nêu phần này.
+Bảng 3.2. Kết quả kiểm thử lược đồ bù trừ (chạy ngày 31/10/2026)
 
-## 3.4. Chạy thử nghiệm
-
-**Môi trường:** Windows 11, Git Bash, PostgreSQL 16 trong Docker, mỗi lớp test kịch bản tạo cơ sở dữ liệu mới rồi chạy Flyway V01–V20. Các ca SQL chạy trong một giao dịch rồi rollback.
-
-**Ca kịch bản** (`ClearingSchemaScenarioTest`, `SchemaMigrationTest`, `IamSeedScenarioTest`):
-
-| STT | Ca | Mục tiêu | Kết quả kỳ vọng | Trạng thái |
+| Tình huống (mã ca) | Kết quả mong đợi | Nguồn của giá trị mong đợi | Kết quả quan sát | Kết luận |
 |---|---|---|---|---|
-| T1 | Flyway trên DB trống | Áp đủ V01–V20 | Version 20 | Đạt |
-| T2 | Khởi động với `ddl-auto=validate` | Sáu entity khớp lược đồ | Khởi động được | Đạt |
-| T3 | Seed cấu hình duyệt | Ba dòng của 08 §4.11 | Đúng 3 dòng, tạo bởi `SYSTEM` | Đạt |
-| T4, T5 | Vai trò và nhân viên | `FINANCE_APPROVER`, `STC-003` | 12 vai trò, 17 nhân viên | Đạt |
-| T6–T8 | Trạng thái kỳ, kỳ `REGULAR` | `LEVEL_1_APPROVED` nhận, `FINALIZED` bị từ chối, kỳ `REGULAR` thứ hai cùng tháng bị từ chối | `23514`, `23505` | Đạt |
-| T9–T12 | Sao kê | Một sao kê mỗi tổ chức mỗi version; `CONFIRMED`, `DISPUTED` thiếu thông tin bị từ chối; `StatementNo` 31 ký tự | Như spec | Đạt |
-| T13–T16 | Lượt duyệt | Từ chối phải có lý do; một lượt `APPROVED` mỗi dòng cấu hình mỗi version; `StepNo` khớp cấu hình. T15 sửa fixture sau Q14, không sửa kỳ vọng | `23514`, `23505`, `23503` | Đạt |
-| T17–T19 | Bằng chứng | Kích thước 0, tệp Word, trùng khóa lưu trữ bị từ chối | `23514`, `23505` | Đạt |
-| T20–T28, T37 | Khóa sau duyệt | Sửa số, đi lùi, xóa, chèn thêm bị từ chối; đi tiếp được | Như spec | Đạt |
-| T29–T33 | Khóa version cũ | Chỉ chuyển `SUPERSEDED`, giữ số và lý do; sửa, xóa, chèn sai version bị từ chối; version hiện tại vẫn gán được sao kê | Như spec | Đạt |
-| T34 | Ghi và đọc lại entity | Enum và số tiền `long` đúng | Như spec | Đạt |
-| T35 | Seeder chạy lần hai | Vẫn 17 nhân viên | 17 | Đạt |
-| T36 | Index khóa ngoại | Có index mới, kể cả `IX_tblApprovalPolicy_CreatedBy`, `IX_tblApprovalPolicy_UpdatedBy`; index cũ đã thay | Như spec | Đạt |
+| Chạy Flyway trên cơ sở dữ liệu trống (T1); khởi động có kiểm lớp khớp lược đồ (T2) | Áp đủ đến phiên bản 20; sáu lớp khớp lược đồ | Đặc tả nhiệm vụ, mục 1.1 và 1.3 [2][9] | Đạt | Đạt |
+| Dữ liệu tạo sẵn (T3 đến T5) | Đúng 3 dòng cấu hình do tài khoản hệ thống tạo; 12 vai trò; 17 nhân viên | Yêu cầu UP-CLR-28; yêu cầu UP-IAM-15 [10][11] | Đạt | Đạt |
+| Trạng thái và loại kỳ (T6 đến T8) | Trạng thái đã duyệt cấp 1 được nhận; trạng thái không tồn tại bị từ chối; kỳ thường thứ hai cùng tháng bị từ chối | Yêu cầu UP-CLR-17 và UP-CLR-27 [12][10] | Đạt (lỗi ràng buộc 23514 và 23505) | Đạt |
+| Sao kê (T9 đến T12) | Một sao kê mỗi tổ chức mỗi version; sao kê đã xác nhận hoặc bị từ chối thiếu thông tin bị từ chối; số hiệu 31 ký tự được nhận | Yêu cầu UP-CLR-23 và thiết kế cơ sở dữ liệu, mục 4.10 [13][14] | Đạt | Đạt |
+| Lượt duyệt (T13 đến T16) | Từ chối phải có lý do; một lượt đồng ý mỗi dòng cấu hình mỗi version; cấp duyệt khớp cấu hình | Yêu cầu UP-CLR-22 và UP-CLR-28 [13][10] | Đạt (lỗi 23514, 23505, 23503; ca T15 được sửa dữ liệu mẫu sau câu hỏi về khóa số, không sửa giá trị mong đợi) | Đạt |
+| Tệp bằng chứng (T17 đến T19, T68) | Dung lượng 0, tệp Word, trùng khóa lưu trữ bị từ chối; xóa sao kê còn bằng chứng bị từ chối | Đặc tả nhiệm vụ, mục 1.1 [2][9] | Đạt (lỗi 23514, 23505, 23503) | Đạt |
+| Khóa sau khi duyệt (T20 đến T28, T37, T49 đến T55) | Sửa số, đi lùi, xóa, chèn thêm bị từ chối; các bước tiến hợp lệ được nhận | Yêu cầu UP-CLR-08 và câu trả lời về khóa số [4][9] | Đạt | Đạt |
+| Khóa version cũ (T29 đến T33, T61) | Chỉ chuyển sang bị thay thế, số và lý do giữ nguyên; sửa, xóa, chèn sai version bị từ chối; version hiện tại vẫn gán được sao kê | Yêu cầu UP-CLR-20 và câu trả lời về version cũ [6][9] | Đạt | Đạt |
+| Không đổi kỳ và version (T38 đến T41) | Chuyển dòng sang kỳ đã duyệt, chuyển sao kê sang kỳ khác, hạ version của dòng và của kỳ đều bị từ chối | Câu trả lời về không đổi kỳ và version [9] | Đạt | Đạt |
+| Số khóa ngay khi ghi, kỳ chờ duyệt (T42 đến T47) | Sửa số của sao kê đã xác nhận, sửa số của dòng kỳ, gán lại sao kê bị từ chối; sao kê từ nháp sang đã xác nhận kèm người và thời điểm được nhận; kỳ đã duyệt cấp 1 sửa tổng bị từ chối, sang đã duyệt kèm ghi chú được nhận | Câu trả lời về khóa số ngay khi ghi [9] | Đạt | Đạt |
+| Nhật ký duyệt chỉ thêm (T48) | Sửa quyết định, sửa ghi chú, xóa lượt duyệt đều bị từ chối | Câu trả lời về nhật ký duyệt; đặc tả Chia doanh thu và duyệt, mục 3.3 [9][15] | Đạt | Đạt |
+| Ghi qua lớp ánh xạ (T34, T55); seeder chạy lần hai (T35); chỉ mục khóa ngoại (T36); kỳ không tồn tại (T56) | Lưu và đọc lại đúng kiểu liệt kê và số tiền; vẫn 17 nhân viên; có chỉ mục mới; chèn dòng cho kỳ không có báo lỗi khóa ngoại | Đặc tả nhiệm vụ, mục 1.1 đến 1.3 và câu trả lời về kiểm thử [2][9] | Đạt | Đạt |
+| Kỳ chờ duyệt giữ nguyên bộ dòng (T57 đến T60) | Chèn sao kê hoặc dòng kỳ, xóa sao kê vào kỳ chờ duyệt, và xóa dòng kỳ ở kỳ đã tính đều bị từ chối | Câu trả lời về kỳ chờ duyệt; thiết kế cơ sở dữ liệu, mục 4.9 [9][14] | Đạt | Đạt |
+| Dòng kỳ vào đúng sao kê (T62 đến T64) | Gán dòng vào sao kê đã duyệt của kỳ khác, sao kê bị thay thế hoặc sao kê của tổ chức khác bị từ chối | Câu trả lời về gán dòng kỳ [9] | Đạt | Đạt |
+| Ghi cùng lúc với duyệt (T65) | Kết nối ghi dòng kỳ phải chờ giao dịch đang duyệt kỳ (lỗi hết thời gian chờ khóa 55P03) | Câu trả lời về khóa chia sẻ [9] | Đạt | Đạt |
+| Ràng buộc bảng cấu hình người duyệt (T66, T67) | Dòng cấu hình trùng và điều kiện áp dụng không hợp lệ bị từ chối | Đặc tả nhiệm vụ, mục 1.1 [2] | Đạt (lỗi 23505, 23514) | Đạt |
+| Kiểm thử đơn vị (U1 đến U9) | Mỗi kiểu liệt kê có đúng các giá trị mà ràng buộc của đặc tả cho phép | Đặc tả nhiệm vụ, mục 1.3 [2] | Đạt (9 trên 9) | Đạt |
 
-Thêm sau review vòng 1 (Q13, Q14, Q16, Q17):
+Tổng kết, chạy ngày 31/10/2026: ba lớp test kịch bản đạt 107 trên 107 (74, 24 và 9 test), test đơn vị đạt 9 trên 9, tổng bốn lớp đạt 116 trên 116; toàn bộ test của máy chủ đạt 511 trên 511, không lỗi, không bỏ qua. Không giá trị mong đợi nào bị sửa [7]. Không ca nào không đạt hay chưa chạy. Mọi luật của đặc tả có ít nhất một ca test [7].
 
-| STT | Ca | Mục tiêu | Kết quả kỳ vọng | Trạng thái |
-|---|---|---|---|---|
-| T38–T41 | Không đổi kỳ, version (Q13) | Chuyển dòng kỳ sang kỳ `APPROVED`; chuyển sao kê sang kỳ khác; hạ `RunVersion` của dòng kỳ; hạ `RunVersion` của kỳ 2 → 1 | Bị trigger từ chối | Đạt |
-| T42–T45 | Số khóa khi ghi (Q14) | Kỳ `CALCULATED`: sửa số của sao kê `CONFIRMED`, sửa `AmountVnd` của dòng kỳ, gán lại `OperatorStatementId` đều bị từ chối; sao kê `DRAFT → CONFIRMED` kèm người, thời điểm được nhận | Từ chối; nhận ở T43 | Đạt |
-| T46, T47 | Kỳ chờ duyệt (Q14) | Kỳ `LEVEL_1_APPROVED` sửa tổng bị từ chối; sang `APPROVED` kèm `Notes` được nhận | Từ chối; nhận | Đạt |
-| T48 | Nhật ký duyệt (Q16) | Sửa `Decision`, `Comment`; xóa lượt duyệt | Bị trigger từ chối ("append-only") | Đạt |
-| T49–T54 | Khóa sau duyệt, biên (Q2, Q2b, Q2c) | Kỳ `PAYOUT_IN_PROGRESS` sửa tổng; xóa kỳ `CLOSED`; `APPROVED → CLOSED`, `APPROVED → VOID`; sửa `ConfirmComment` của sao kê kỳ đã duyệt bị từ chối. `PAYOUT_SCHEDULED → PARTIALLY_PAID` được nhận | Từ chối; nhận ở T53 | Đạt |
-| T55 | Ghi qua JPA (Q2) | `SettlementRunRepository.saveAndFlush`: kỳ `CALCULATED → APPROVED → PAYOUT_IN_PROGRESS`, đổi `UpdatedBy` | Nhận; `@UpdateTimestamp`, `@Version` không bị chặn; số giữ nguyên | Đạt |
-| T56 | Kỳ không tồn tại (Q17) | Chèn dòng kỳ với `SettlementRunId` không có | `23503` | Đạt |
+## 3.4. Kết quả đối chiếu với đặc tả
 
-Thêm sau Q18 (REVIEW D1) và cho Q15:
+Mục tiêu 1, có đủ cột version, cột xác nhận và hai bảng mới: đạt, theo nhóm Flyway, sao kê, lượt duyệt và tệp bằng chứng ở Bảng 3.2 [7].
 
-| STT | Ca | Mục tiêu | Kết quả kỳ vọng | Trạng thái |
-|---|---|---|---|---|
-| T57–T59 | Kỳ chờ duyệt giữ nguyên bộ dòng (Q18) | Chèn sao kê vào kỳ `PENDING_APPROVAL`; chèn dòng kỳ vào kỳ `LEVEL_1_APPROVED`; xóa sao kê của kỳ `PENDING_APPROVAL` | Bị trigger từ chối | Đạt |
-| T60 | Dòng kỳ không xóa (Q18, 08 §4.9) | Xóa dòng kỳ của kỳ `CALCULATED` | Bị trigger từ chối ("append-only") | Đạt |
-| T61 | Version cũ trong kỳ đã duyệt (Q15) | Sao kê version 1 của kỳ version 2 đã `APPROVED` chuyển `SUPERSEDED` | Nhận, số giữ nguyên | Đạt |
+Mục tiêu 2, số đã ghi và số đã duyệt không đổi được: đạt, theo nhóm khóa sau khi duyệt, số khóa ngay khi ghi và khóa kỳ chờ duyệt [7].
 
-Thêm sau review vòng 2 (Q19, Q20):
+Mục tiêu 3, version cũ giữ nguyên số: đạt, theo nhóm khóa version cũ và nhóm không đổi kỳ và version [7].
 
-| STT | Ca | Mục tiêu | Kết quả kỳ vọng | Trạng thái |
-|---|---|---|---|---|
-| T62–T64 | Dòng kỳ vào đúng sao kê (Q19) | Gán dòng của kỳ đang mở vào sao kê đã duyệt của kỳ khác; dòng version 2 vào sao kê version 1 `SUPERSEDED`; dòng Transerco vào sao kê Metro | Bị trigger từ chối | Đạt |
-| T65 | Ghi cùng lúc với duyệt (Q17, `for share`) | Kết nối A đổi kỳ sang `APPROVED` chưa commit; kết nối B chèn dòng kỳ với `lock_timeout = 500ms` | `55P03`: B phải chờ A | Đạt |
-| T66, T67 | Ràng buộc `tblApprovalPolicy` (B11) | Dòng cấu hình trùng; `AppliesWhen = 'NEVER'` | `23505`, `23514` | Đạt |
-| T68 | Bằng chứng giữ sao kê (B13) | Xóa sao kê còn bằng chứng | `23503` | Đạt |
+Mục tiêu 4, nhật ký duyệt chỉ thêm: đạt, theo nhóm nhật ký duyệt chỉ thêm [7].
 
-**Kiểm thử đơn vị** (`ClearingEnumsTest`, U1–U9): mỗi enum có đúng các giá trị CHECK của spec. 9/9 đạt.
+Mục tiêu 5, dữ liệu tạo sẵn: đạt, theo nhóm dữ liệu tạo sẵn và ca seeder chạy lần hai [7].
 
-**Kết quả chạy** (31/10/2026, lần cuối): ba lớp kịch bản 107/107 đạt (`ClearingSchemaScenarioTest` 74, `SchemaMigrationTest` 24, `IamSeedScenarioTest` 9); unit 9/9 đạt; tổng bốn lớp 116/116; toàn bộ test của `server/` 511/511 đạt, 0 lỗi, 0 bỏ qua. Không số mong đợi nào bị sửa (TEST.md).
+Mục tiêu 6, các lớp Java khớp lược đồ: đạt, theo ca khởi động có kiểm khớp, ca ghi và đọc lại, và 9 ca đơn vị [7].
 
-Mọi luật của spec đều có ca test riêng.
+Bản ghi kiểm thử kết luận mã khớp đặc tả [7].
 
-**Đối chiếu spec** (chép từ `.vibe/UNI-64/SPECS.md` §6):
+## 3.5. Giới hạn
 
-| Spec | Mã | Ca test | Kết quả bước 4 |
-|---|---|---|---|
-| B1, B2 | V20 §1 | T1, T6–T8 | Đạt |
-| B3–B6, B22 | V20 §2 | T9–T12 | Đạt |
-| B7, B26 | V20 §3 | T31–T33, T36 | Đạt |
-| B11, B12, B23 | V20 §4 | T3, T34, T36, T66, T67 | Đạt |
-| B8–B10, B24 | V20 §5 | T13–T16 | Đạt |
-| B13, B25 | V20 §6 | T17–T19, T68 | Đạt |
-| B15 | V20 §7, ba trigger khóa | T20–T28, T49–T55 | Đạt |
-| B16 | V20 §7 trigger sao kê, dòng kỳ | T29–T33, T61 | Đạt |
-| B28 | V20 §7 trigger sao kê, dòng kỳ | T37 | Đạt |
-| B29 | V20 §7 ba trigger khóa | T38–T41 | Đạt |
-| B30 | V20 §7 ba trigger khóa | T33, T42–T47 | Đạt |
-| B31 | V20 §7 `TRG_tblSettlementApproval_AppendOnly` | T48 | Đạt |
-| B32 | V20 §4, §7 | T36, T56, T65 | Đạt |
-| B33 | V20 §7 trigger sao kê, dòng kỳ | T57–T60 | Đạt |
-| B34 | V20 §7 `unipass_settlement_line_check_statement` | T62–T64 | Đạt |
-| B14 | V20 §8 | T4 | Đạt |
-| B17 | `StaffSeeder` | T5, T35 | Đạt |
-| B18–B21, B18a | 6 entity, 6 repository, 9 enum | T2, T34, U1–U9 | Đạt |
-| B27 | `docs/database/08-revenue-clearing.md`, `srs-08` §3.1 | Đọc tài liệu | Đã ghi |
+- Các trigger không xét lệnh xóa toàn bộ bảng và không xét việc chủ bảng tắt trigger [4][5].
+- Phần xử lý (tính kỳ, trình duyệt, duyệt, từ chối) chưa có trong nhiệm vụ này; các bước chuyển trạng thái trước khi đã duyệt do nhiệm vụ sau kiểm [6].
+- Nhiệm vụ không có màn hình và không có tài liệu API [1].
+- Các thay đổi lược đồ về sau (trạng thái tự xác nhận, thêm loại tệp, đổi mã và tên của Sở) thuộc nhiệm vụ khác, ghi ở đặc tả Chia doanh thu và duyệt, mục 3.1 [16].
 
-## 3.5. Các giao diện kết quả
-Spec không nêu phần này. UNI-64 không có màn hình.
+## 3.6. Tham chiếu mã nguồn
 
-Kết đoạn: 68 ca kịch bản (T1–T68) và 9 ca đơn vị đều đạt, và toàn bộ 511 test server vẫn đạt trên lược đồ mới. Từ đây các task tính kỳ và duyệt kỳ có thể ghi vào sáu bảng mà không tự cài lại các luật khóa.
+| Khái niệm | Tên trong mã | Vị trí |
+|---|---|---|
+| Tệp thay đổi cơ sở dữ liệu của nhiệm vụ | V20__clearing_approval.sql | server/src/main/resources/db/migration/V20__clearing_approval.sql |
+| Trigger khóa kỳ | TRG_tblSettlementRun_Lock | V20__clearing_approval.sql |
+| Trigger khóa sao kê | TRG_tblOperatorStatement_Lock | V20__clearing_approval.sql |
+| Trigger khóa dòng kỳ | TRG_tblSettlementLine_Lock | V20__clearing_approval.sql |
+| Trigger nhật ký duyệt chỉ thêm | TRG_tblSettlementApproval_AppendOnly | V20__clearing_approval.sql |
+| Kỳ bù trừ | SettlementRun, SettlementRunRepository | server/src/main/java/vn/unipass/entity/SettlementRun.java; server/src/main/java/vn/unipass/repository/SettlementRunRepository.java |
+| Dòng kỳ | SettlementLine, SettlementLineRepository | server/src/main/java/vn/unipass/entity/SettlementLine.java |
+| Sao kê nhà vận hành | OperatorStatement, OperatorStatementRepository | server/src/main/java/vn/unipass/entity/OperatorStatement.java |
+| Lượt duyệt | SettlementApproval, SettlementApprovalRepository | server/src/main/java/vn/unipass/entity/SettlementApproval.java |
+| Cấu hình người duyệt | ApprovalPolicy, ApprovalPolicyRepository | server/src/main/java/vn/unipass/entity/ApprovalPolicy.java |
+| Tệp bằng chứng | StatementEvidence, StatementEvidenceRepository | server/src/main/java/vn/unipass/entity/StatementEvidence.java |
+| Các kiểu liệt kê (trạng thái kỳ, loại kỳ, chu kỳ, trạng thái sao kê, loại doanh thu, nguồn tiền, chiều ghi, quyết định duyệt, điều kiện áp dụng) | SettlementRunStatus, SettlementRunType, SettlementPeriodType, OperatorStatementStatus, RevenueClass, FundingSource, SettlementDirection, ApprovalDecision, ApprovalAppliesWhen | server/src/main/java/vn/unipass/enums/ |
+| Tạo tài khoản người duyệt Sở Tài chính | StaffSeeder | server/src/main/java/vn/unipass/database/StaffSeeder.java |
+| Test kịch bản của lược đồ | ClearingSchemaScenarioTest, SchemaMigrationTest, IamSeedScenarioTest | server/src/test/java/vn/unipass/ |
+| Test đơn vị của kiểu liệt kê | ClearingEnumsTest | server/src/test/java/vn/unipass/enums/ClearingEnumsTest.java |
+
+**Kết đoạn.** Mục 3.1 đến 3.6 nêu cách cài đặt lược đồ và bốn trigger, bảng việc mỗi trigger chặn, kết quả 68 ca kịch bản cùng 9 ca đơn vị, đối chiếu sáu mục tiêu, các giới hạn và bảng tên trong mã.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả nhiệm vụ lược đồ bù trừ, mục 2 (ngoài phạm vi: không máy chủ, không màn hình, không tài liệu API). (.vibe/UNI-64/SPECS.md)
+[2] Đặc tả nhiệm vụ lược đồ bù trừ, mục 1 (mục 1.1 đến 1.3: thay đổi cơ sở dữ liệu, seeder, mã Java), phiên bản đã duyệt 31/10/2026. (.vibe/UNI-64/SPECS.md)
+[3] Đặc tả nhiệm vụ lược đồ bù trừ, mục 4, các câu hỏi về số tệp thay đổi, cách viết mã Java và khóa chia sẻ, kèm câu trả lời ngày 31/10/2026. (.vibe/UNI-64/SPECS.md)
+[4] Biên bản rà soát vòng 1 của nhiệm vụ lược đồ bù trừ, mục F6 và ghi chú cuối (phạm vi trigger theo từng dòng). (.vibe/UNI-64/REVIEW.md)
+[5] Kế hoạch cài đặt lược đồ bù trừ, mục về trigger, thư viện và biến môi trường. (.vibe/UNI-64/PLAN.md)
+[6] Đặc tả nhiệm vụ lược đồ bù trừ, mục 1.1, các dòng về trigger khóa kỳ, sao kê, dòng kỳ và nhật ký duyệt. (.vibe/UNI-64/SPECS.md)
+[7] Bản ghi kết quả kiểm thử lược đồ bù trừ, các lần chạy ngày 31/10/2026: 116 trên 116 test của nhiệm vụ và 511 trên 511 test của máy chủ đạt. (.vibe/UNI-64/TEST.md)
+[8] Bản ghi giao hàng của nhiệm vụ lược đồ bù trừ, ghi chú về máy Windows và Git Bash. (.vibe/UNI-64/DELIVERY.md)
+[9] Đặc tả nhiệm vụ lược đồ bù trừ, mục 4, các câu hỏi và câu trả lời của người phụ trách về khóa số, version cũ, nhật ký duyệt, kỳ chờ duyệt, gán dòng kỳ và kiểm thử. (.vibe/UNI-64/SPECS.md)
+[10] Đặc tả yêu cầu Chia doanh thu và duyệt (UP-SRS-08), bản 0.4, 04/11/2026, mục 3, yêu cầu UP-CLR-28 và UP-CLR-27. (docs/specs/kien/srs-08-bu-tru.md)
+[11] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-15 (vai trò thứ 12). (docs/specs/kien/srs-01-dang-nhap.md)
+[12] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-17 (một kỳ mỗi tháng).
+[13] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-22 và UP-CLR-23.
+[14] Thiết kế cơ sở dữ liệu miền doanh thu và bù trừ (08-revenue-clearing), mục 4.9 và 4.10. (docs/database/08-revenue-clearing.md)
+[15] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3.3 (dấu vết duyệt).
+[16] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3.1, các dòng ghi thay đổi cơ sở dữ liệu sau nhiệm vụ này.

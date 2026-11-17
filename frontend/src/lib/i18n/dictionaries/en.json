@@ -41,7 +41,8 @@
     "clearing": "Revenue clearing",
     "trips": "Trips",
     "directions": "Directions",
-    "verifyIdentity": "Verify ID"
+    "verifyIdentity": "Verify ID",
+    "refundReceipts": "Refund receipts"
   },
   "dashboard": {
     "greeting": "Hello, {{name}}",
@@ -1242,7 +1243,11 @@
       "step3": "If you have not used it, you can cancel and get the full amount back under My tickets, Bought tickets.",
       "openQr": "Open the QR code"
     },
-    "riderClassFree": "Free"
+    "riderClassFree": "Free",
+    "refundPolicy": {
+      "title": "Buying while your concession is not yet approved",
+      "body": "A concession counts from the day your application is approved. If you buy a month pass before that, you pay the full price. When the application is approved, UniPass refunds the price difference to your wallet for the days left from the approval day: price difference × days left ÷ total days of the pass, rounded down to the dong. A pass not yet tapped is refunded the whole difference. Days already travelled before the approval are not refunded. You receive an email and a notification with the refund receipt."
+    }
   },
   "wallet": {
     "title": "Wallet",
@@ -2468,5 +2473,26 @@
     "linkFromWallet": "Spending statistics",
     "ridesNote": "Includes pass and free rides; those are not counted in the spending above.",
     "adjustmentNote": "Adjustments and reversals posted by an administrator are not included."
+  },
+  "refund": {
+    "title": "Month pass price difference refunded",
+    "subtitle": "Refunded to your UniPass wallet because your concession was approved after you bought the pass.",
+    "receiptNo": "Receipt number",
+    "holder": "Holder",
+    "entitlement": "Concession",
+    "legalBasis": "Legal basis",
+    "balanceAfter": "Wallet balance after the refund",
+    "linesTitle": "Details per pass",
+    "paid": "Price before this approval",
+    "concessionPrice": "Concession price",
+    "difference": "Difference",
+    "daysCovered": "Days refunded",
+    "daysValue": "{{days}} of {{total}} days, from {{from}}",
+    "formula": "How it is worked out: price difference × days left from the approval day ÷ total days of the pass, rounded down to the dong. A pass not yet tapped is refunded the whole difference. Days already travelled before the approval are not refunded.",
+    "print": "Print receipt",
+    "openWallet": "Open my wallet",
+    "notFound": "This refund receipt was not found in your account.",
+    "loadError": "The receipt could not be loaded. Please try again in a few minutes.",
+    "backToNotifications": "Back to notifications"
   }
 }

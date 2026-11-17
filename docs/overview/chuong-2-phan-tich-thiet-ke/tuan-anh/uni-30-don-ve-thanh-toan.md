@@ -2,63 +2,74 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-30
-Nguồn tham chiếu: `.vibe/UNI-30/SPECS.md`, `.vibe/UNI-30/PLAN.md`, `docs/database/06-ticket-sales.md`, `docs/database/05-account-wallet.md`, `docs/specs/tuan-anh/srs-06-ban-ve.md`
+Nguồn tham chiếu: Đặc tả Bán vé, thiết kế cơ sở dữ liệu nhóm Bán vé và nhóm Tài khoản và ví, bảng câu hỏi nghiệp vụ và kế hoạch triển khai của chức năng (`.vibe/UNI-30/SPECS.md`, `.vibe/UNI-30/PLAN.md`)
 
 # Chương 2 — Phân tích và thiết kế đơn vé, thanh toán, phát hành vé
 
-## 2.1. Yêu cầu chức năng
+Phần này nêu yêu cầu, quy tắc, thứ tự xử lý khi tạo đơn và khi thanh toán, dữ liệu lưu và các điểm chưa chốt.
 
-- Tạo đơn nhiều dòng, mỗi dòng chốt giá theo bảng giá và nhóm đối tượng của người mua (UP-SALE-01, 02, 03).
-- Thanh toán đơn bằng ví; chỉ hỗ trợ phương thức `WALLET` trong đợt này.
-- Sau khi trừ tiền, đơn chuyển `PAID` rồi `ISSUED`; dòng số lượng N phát N vé.
-- Gửi lại cùng khóa chống gửi trùng trả kết quả lần đầu (UP-SALE-05).
-- Giới hạn của đợt này: mỗi dòng một vé, tối đa ba dòng mỗi đơn, mỗi sản phẩm một dòng.
+## 2.1. Tác nhân và yêu cầu
 
-## 2.2. Giao diện
+Tác nhân là hành khách có tài khoản đi lại, đăng nhập và có quyền mua vé [4].
 
-| Lệnh | Đường dẫn | Quyền | Thành công |
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
 |---|---|---|---|
-| Tạo đơn | `POST /ticket-orders` | `TICKET:PURCHASE` | 201 |
-| Thanh toán đơn | `POST /ticket-orders/{id}/payments` | `TICKET:PURCHASE` | 200 |
+| UP-SALE-01 | Lưu đơn, dòng đơn, vé và thanh toán | Hành khách | [1] |
+| UP-SALE-02 | Giá dòng đơn chốt lúc đặt | Hành khách | [1] |
+| UP-SALE-03 | Giá ưu tiên bằng 50% giá thường | Hành khách ưu tiên | [1] |
+| UP-SALE-05 | Gửi lại cùng khóa không tạo thêm đơn và không trừ tiền lần hai | Hành khách | [1] |
+| Thanh toán | Chỉ thanh toán bằng ví trong đợt này; thanh toán xong đơn thành đã thanh toán rồi đã phát vé | Hành khách | [4] |
+| Giới hạn đơn | Mỗi dòng một vé, tối đa 3 dòng mỗi đơn, mỗi sản phẩm một dòng | Hành khách | [4] |
 
-Cả hai nhận header `Idempotency-Key` (tối đa 70 ký tự). Thiếu hoặc rỗng thì 400. Đường dẫn đầy đủ có tiền tố từ `API_BASE_PATH`.
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-## 2.3. Dữ liệu
+Mỗi dòng đơn ghi sản phẩm, hạng giá áp dụng, số lượng, đơn giá và thành tiền. Thành tiền của dòng bằng số lượng nhân đơn giá. Tổng đơn bằng tổng các dòng trừ giảm giá; giảm giá bằng 0 vì chưa có chương trình khuyến mãi [2][4].
 
-Dùng ba bảng đã có ở V08: `tblTicketOrder`, `tblTicketOrderLine`, `tblPassengerTicket`, cùng `tblPayment`. Migration V19 chỉ thêm hai sequence cho số thứ tự đơn và số thứ tự vé. Không đổi hay bỏ bảng, cột nào.
+Đơn giá lấy theo sản phẩm, hạng khách và ngày đặt, và được lưu cùng dòng giá làm bằng chứng nguồn [2]. Thanh toán dùng tổng đã lưu trên đơn, không tính lại theo giá hiện hành. Vì vậy đổi bảng giá sau khi đặt không làm đổi đơn cũ [1][4].
 
-Mã đơn có dạng `TO-YYYYMM-######`, mã vé có dạng `TK-YYYYMM-#######`. Khi số thứ tự dài hơn độ rộng thì mã dài ra, không cắt.
+Số tiền tính bằng số nguyên đồng. Nếu phép nhân hoặc cộng tràn số thì hệ thống báo lỗi, không làm tròn [4].
 
-## 2.4. Thứ tự khi tạo đơn
+Ví dụ lấy từ kiểm thử. Hành khách ưu tiên có ví 600.000 đồng mua một vé tháng: đơn giá 250.000 đồng, tổng đơn 250.000 đồng; sau thanh toán số dư là 350.000 đồng. Hành khách thường mua cùng sản phẩm với đơn giá 500.000 đồng. Với đơn hai dòng, vé ngày 50.000 đồng và vé tuần 200.000 đồng, tạm tính là 250.000 đồng [7].
 
-| Bước | Việc |
-|---|---|
-| 1 | Kiểm tài khoản đi lại tồn tại, thuộc người gọi và đang `ACTIVE` |
-| 2 | Bọc phần còn lại trong `IdempotencyService.execute` |
-| 3 | Với mỗi dòng: tìm sản phẩm, kiểm là vé thời gian bán được, lấy giá từ `TicketPriceService` (UNI-25) |
-| 4 | Tính tiền dòng và tổng bằng phép nhân, cộng chính xác; tràn số thì báo lỗi, không làm tròn |
-| 5 | Ghi đơn `AWAITING_PAYMENT` và các dòng với giá đã chốt |
+## 2.3. Luồng xử lý
 
-## 2.5. Thứ tự khi thanh toán
+Tạo đơn:
 
-| Bước | Việc |
-|---|---|
-| 1 | Tìm đơn (không có thì 404), kiểm người gọi là chủ tài khoản mua (403), kiểm phương thức |
-| 2 | Khóa dòng đơn; đơn không còn chờ thanh toán thì 409 |
-| 3 | Ghi dòng thanh toán thành công, rồi dòng sổ `TICKET_PURCHASE` `DR` gắn mã đơn. Thiếu số dư thì cả giao dịch hoàn tác |
-| 4 | Đơn thành `PAID`, phát vé, đơn thành `ISSUED` |
+1. Hệ thống kiểm tài khoản đi lại tồn tại, thuộc người gọi và đang hoạt động [4].
+2. Hệ thống bọc phần còn lại trong dịch vụ khóa chống gửi trùng; khóa là bắt buộc, tối đa 70 ký tự [4].
+3. Với mỗi dòng, hệ thống tìm sản phẩm, kiểm đó là vé thời gian bán được và lấy giá theo hạng khách [4].
+4. Hệ thống tính thành tiền dòng và tổng đơn [4].
+5. Hệ thống ghi đơn ở trạng thái chờ thanh toán cùng các dòng với giá đã chốt, chưa trừ tiền [4].
 
-Thanh toán dùng tổng tiền đã lưu trên đơn, không tính lại theo giá hiện hành. Đó là điều làm cho việc đổi bảng giá không ảnh hưởng đơn cũ.
+Thanh toán:
 
-## 2.6. Quyết định thiết kế
+1. Hệ thống tìm đơn; nếu không có thì trả 404. Hệ thống kiểm người gọi là chủ tài khoản mua; nếu không thì trả 403. Hệ thống kiểm phương thức là ví [4].
+2. Hệ thống khóa dòng đơn; nếu đơn không còn chờ thanh toán thì trả 409 [4].
+3. Hệ thống ghi dòng thanh toán thành công rồi dòng ghi nợ vào sổ cái gắn mã đơn. Nếu số dư thiếu thì trả 422 và cả giao dịch hoàn tác, không để lại dòng nào [4].
+4. Đơn chuyển sang đã thanh toán, hệ thống phát vé, rồi đơn chuyển sang đã phát vé [4].
 
-- Đơn được tạo thẳng ở `AWAITING_PAYMENT`, bỏ qua `DRAFT` vì chưa có bước giỏ hàng.
-- Dòng sổ gắn mã đơn thay vì mã thanh toán, theo [05-account-wallet.md](../../../database/05-account-wallet.md); mã thanh toán được ghi lại trên dòng thanh toán qua `LedgerEntryId`.
-- Hai khóa khác nhau thanh toán cùng một đơn được tuần tự hóa bằng khóa dòng đơn: chỉ một lệnh thành công.
-- Vé dùng UUID ngẫu nhiên phiên bản 4, sinh trước khi ghi cơ sở dữ liệu.
-- Cột `IdempotencyKey` của đơn lưu SHA-256 của khóa đã ghép, vì cột có giới hạn 80 ký tự.
+Gửi lại cùng khóa ở cả hai luồng trả kết quả lần đầu [1]. Hai khóa khác nhau thanh toán cùng một đơn được tuần tự hóa bằng khóa dòng đơn: chỉ một lệnh thành công [5].
 
-## 2.7. Điểm cần xác nhận
+## 2.4. Dữ liệu liên quan
 
-- Hành khách ưu tiên hiện được xác định qua một hàm giả trong test, vì module Đo chưa nối. Mã quyền lợi của dòng đơn để trống đến khi module Đo cung cấp hàm trả mã.
-- Chưa có API đọc lại, liệt kê hoặc hủy đơn, và chưa có luồng hoàn tiền (đã thiết kế, chưa xây dựng). Lỗi cột `Direction char(2)` không chứa được `OUT` cần xử lý trước khi làm hoàn tiền.
+Một đơn có một hoặc nhiều dòng, mỗi dòng thuộc một đơn [2]. Một dòng đơn phát N vé, mỗi vé thuộc đúng dòng đã sinh ra nó [2]. Một đơn có thể có nhiều lần thử thanh toán, mỗi lần là một dòng thanh toán gắn với đơn [2]. Vé thời gian phát ra ở trạng thái đã phát, chưa có ngày hiệu lực, vì cả ba sản phẩm bán ra bắt đầu hạn ở lần quẹt đầu [2][3].
+
+Mã đơn có dạng TO-năm-tháng-sáu chữ số, mã vé có dạng TK-năm-tháng-bảy chữ số; khi số thứ tự dài hơn độ rộng thì mã dài ra, không cắt [2][4]. Hai sequence của PostgreSQL cấp số thứ tự, và đây là bản di chuyển duy nhất của chức năng. Không có bảng hay cột nào bị đổi hoặc bỏ [5].
+
+Dòng sổ cái ghi nợ gắn mã đơn thay vì mã thanh toán, theo thiết kế sổ cái; mã sổ cái được ghi lại trên dòng thanh toán [5][6]. Mã vé được sinh trong ứng dụng trước khi ghi cơ sở dữ liệu, nằm cùng giao dịch với việc đổi trạng thái đơn [2]. Cột khóa của đơn lưu SHA-256 của khóa đã ghép, vì cột giới hạn 80 ký tự [5].
+
+## 2.5. Điểm chưa chốt
+
+Một số quyết định thiết kế của kế hoạch (đơn tạo thẳng ở trạng thái chờ thanh toán bỏ qua trạng thái nháp, tuần tự hóa bằng khóa dòng, cách lưu khóa) chờ người phụ trách xác nhận [5]. Hành khách ưu tiên hiện được xác định qua một hàm giả của kiểm thử; mã quyền lợi của dòng đơn để trống đến khi phần xác minh đối tượng cung cấp hàm trả mã [4][5]. Chưa có hoàn tiền; trước khi làm, cần xử lý lỗi cột hướng thanh toán dài 2 ký tự không chứa được giá trị hoàn tiền [5].
+
+**Kết đoạn.** Phần này nêu sáu yêu cầu, các quy tắc kèm ví dụ 250.000 đồng, luồng tạo đơn và thanh toán, dữ liệu lưu và các điểm chưa chốt của chức năng.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu phần Bán vé và đăng ký thẻ cứng, yêu cầu UP-SALE-01, 02, 03, 05 và mục 1.5. (docs/specs/tuan-anh/srs-06-ban-ve.md)
+[2] Thiết kế cơ sở dữ liệu nhóm 06, Bán vé, Đơn hàng và Thanh toán, mục 3, 4.2 đến 4.5, mục 5. (docs/database/06-ticket-sales.md)
+[3] Tài liệu công nghệ và demo, mục 3 và mục 4. (docs/specs/architecture/02-cong-nghe-va-demo.md)
+[4] Bảng câu hỏi nghiệp vụ của chức năng đơn vé, các câu trả lời ngày 30/10/2026. (.vibe/UNI-30/SPECS.md)
+[5] Kế hoạch triển khai của chức năng, các bước và các quyết định thiết kế. (.vibe/UNI-30/PLAN.md)
+[6] Thiết kế cơ sở dữ liệu nhóm 05, Tài khoản giao thông và sổ cái. (docs/database/05-account-wallet.md)
+[7] Báo cáo chạy kiểm thử của chức năng đơn vé, ngày 30/10/2026. (.vibe/UNI-30/TEST.md)

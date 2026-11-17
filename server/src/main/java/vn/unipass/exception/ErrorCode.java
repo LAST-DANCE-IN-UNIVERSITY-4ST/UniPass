@@ -74,6 +74,7 @@ public enum ErrorCode {
     PASSENGER_TICKET_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy vé"),
     TICKET_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Vé không ở trạng thái được phép hủy"),
     TICKET_ALLOCATION_LOCKED(HttpStatus.CONFLICT, "Vé đã vào vòng phân bổ doanh thu, không thể hủy"),
+    REFUND_RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn hoàn tiền"),
     WALLET_PIN_NOT_SET(HttpStatus.CONFLICT, "Chưa thiết lập mã PIN cho ví, vui lòng thiết lập trước khi nạp tiền"),
     WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
     // --- NẠP VÍ QUA CỔNG THANH TOÁN (UNI-79) ---

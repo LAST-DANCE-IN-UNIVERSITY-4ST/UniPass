@@ -1124,6 +1124,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.items[].totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.items[].totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.items[].voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.page` | integer int32 |  |  |
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
@@ -1202,6 +1203,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -1294,6 +1296,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -1386,6 +1389,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -1538,6 +1542,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -1633,6 +1638,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -1916,6 +1922,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -2018,6 +2025,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -2160,6 +2168,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |
@@ -2254,6 +2263,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.run.totalGrossRevenueVnd` | integer int64 |  | Sum of the statements' gross revenue, in VND, an integer. Left out for an operator accountant. example `300000` |
 | `data.run.totalNetPayableVnd` | integer int64 |  | Sum of the statements' net payable, in VND, an integer. example `300000` |
 | `data.run.totalSubsidyVnd` | integer int64 |  | State subsidy, in VND, an integer. Always 0 in this release. example `0` |
+| `data.run.voidEnabled` | boolean |  | Whether voiding a run is switched on (SETTLEMENT_RUN_VOID_ENABLED). Set on the runs of a list; the screen hides the VOID runs while it is false. example `true` |
 | `data.statements` | OperatorStatementResponse[] |  |  |
 | `data.statements[].autoConfirmed` | boolean |  | True when the statement is AUTO_CONFIRMED: the operator left it unanswered past the deadline and the system confirmed it. example `false` |
 | `data.statements[].cashCollectedVnd` | integer int64 |  | Cash the operator kept, in VND, an integer. Always 0 in this release. example `0` |

@@ -160,3 +160,33 @@ Thiết kế từ spec, không từ code (`unipass-unit-test`). Mỗi dòng nói
 | Lệnh | Kết quả | Ngày |
 |---|---|---|
 | Chưa chạy | | |
+
+---
+
+## Phần B — Hoàn tiền miễn giảm (UNI-90, 17/11/2026)
+
+Số liệu đều là ví dụ trong `SPECS.md` mục 4c (giá giả định 200.000đ và 100.000đ), lấy nguyên, không tính lại thành giá trị mới. Mã `TR-` là kiểm thử của phần B.
+
+| ID | Case | Expected | Nguồn | Result |
+|---|---|---|---|---|
+| TR-01 | Vé `ACTIVE`, 30 ngày, chênh lệch 100.000đ, duyệt 10/11 với hiệu lực 20/10 đến 18/11 (N = 9) | Hoàn 30.000đ | SPECS 4c ví dụ A | Đạt: ConcessionRefundCalculatorTest, ConcessionRefundServiceImplTest |
+| TR-02 | Cùng vé, tháng 10 (12 ngày) và tháng 11 (18 ngày) | Phần tháng 10 = 80.000đ, tháng 11 = 90.000đ, tổng 170.000đ | SPECS 4c ví dụ A | Đạt: ConcessionRefundCalculatorTest, ConcessionRefundAllocationScenarioTest |
+| TR-03 | Hiệu lực 25/10 đến 23/11, duyệt 28/10 (N = 27) | Hoàn 90.000đ; chia theo ngày 13.333đ (tháng 10) và 76.667đ (tháng 11) | SPECS 4c ví dụ B | Đạt: ConcessionRefundCalculatorTest |
+| TR-04 | Vé `ISSUED`, quét lần đầu 12/11, hoàn 100.000đ | Chia 100.000đ vào hai tháng theo số ngày hiệu lực (19 và 11 ngày) | SPECS 4c ví dụ C | Đạt: ConcessionRefundCalculatorTest, ConcessionRefundServiceImplTest, ConcessionRefundAllocationScenarioTest |
+| TR-05 | Làm tròn xuống | Chênh lệch 100.000đ, N = 20, T = 30 cho 66.666đ | Lời bạn 17/11 | Đạt: ConcessionRefundCalculatorTest |
+| TR-06 | Vé `EXPIRED`, `CANCELLED`, đã hoàn | Không hoàn, không sinh dòng hóa đơn | SPECS 4b R1 | Đạt: ConcessionRefundServiceImplTest (vé hết hạn); vé CANCELLED nằm ngoài câu truy vấn, chưa có ca riêng |
+| TR-07 | Vé ngày, tuần, vé lượt | Không hoàn | SPECS 4b R1 | Đạt: ConcessionRefundServiceImplTest (vé tuần); vé ngày và vé lượt chưa có ca riêng |
+| TR-08 | Vé mua trước lúc nộp hồ sơ | Không hoàn | SPECS 4b R3 | Đạt: ConcessionRefundScenarioTest (cơ sở dữ liệu thật) |
+| TR-09 | Duyệt hai lần (chạy lại) | Hóa đơn thứ hai không tạo, ví không cộng lần hai | SPECS 4b R10 | Đạt: ConcessionRefundScenarioTest, ConcessionRefundServiceImplTest |
+| TR-10 | Hồ sơ `FREE`, vé đã trả 200.000đ chưa quét | Hoàn 200.000đ | SPECS 4b R2 | Đạt: ConcessionRefundCalculatorTest, ConcessionRefundServiceImplTest |
+| TR-11 | Ví khóa hoặc lỗi hoàn | Việc duyệt vẫn thành công, vé đó không hoàn, có log | SPECS 4b R5 | Đạt: ví không hoạt động (ConcessionRefundServiceImplTest); lỗi bất ngờ khi hoàn không hủy việc duyệt, thử 3 lần và ghi ERROR (EntitlementReviewRefundFailureTest) |
+| TR-12 | Khách khác mở hóa đơn | 404, không lộ dữ liệu | SPECS 4b R9 | Đạt: ConcessionRefundScenarioTest, RefundReceiptView.test.tsx |
+| TR-13 | Thông báo | 1 thông báo IN_APP có `refundReceiptId`, 1 thông báo EMAIL; mail là HTML có nút xem hóa đơn và bản text | SPECS 4b R8 | Đạt: ConcessionRefundScenarioTest, RefundReceiptMailTemplateTest |
+| TR-14 | Màn hóa đơn | Hiện số hóa đơn, vé, công thức, số hoàn, số dư sau; bấm thông báo mở `/receipts/{id}` | SPECS 4b R9 | Đạt: notificationLink.test.ts, RefundReceiptView.test.tsx |
+| TR-15 | Ghi chú điều khoản ở bước chọn miễn giảm và xác nhận đơn | Có chính sách và công thức (R13) | SPECS 4b R13 | Đạt: ConcessionRefundPolicyNote.test.tsx |
+| TR-16 | Rà soát B1: hủy vé sau khi hoàn chênh lệch | Chỉ hoàn phần còn lại; ví 500.000đ, không phải 750.000đ | Rà soát UNI-90 REVIEW B1 | Đạt: ConcessionRefundScenarioTest |
+| TR-17 | Duyệt hồ sơ thứ hai có mức cao hơn: vé đã hoàn theo giá nhóm 100.000đ, duyệt tiếp nhóm miễn phí, còn 9 trên 30 ngày | Hoàn thêm 30.000đ, `RefundedVnd` cộng dồn 96.666đ; phân bổ trừ từng dòng hoàn (hai khoản 30.000đ từ 02/11 và 20.000đ từ 08/11: tháng 10 giữ 283.333đ, tháng 11 còn 166.667đ) | Lời bạn 17/11 (Q4), SPECS 4c | Đạt: ConcessionRefundServiceImplTest, ConcessionRefundAllocationScenarioTest |
+| TR-18 | Duyệt hồ sơ thứ hai có mức thấp hơn hoặc bằng | Không hoàn, không sinh dòng hóa đơn | Lời bạn 17/11 (Q4) | Đạt: ConcessionRefundServiceImplTest |
+
+Unit behaviors (`unipass-unit-test`): TR-01 đến TR-05 và TR-10 cho `ConcessionRefundCalculator`; TR-02 đến TR-04 cho phân bổ; TR-06 đến TR-09, TR-11 cho `ConcessionRefundServiceImpl`.
+

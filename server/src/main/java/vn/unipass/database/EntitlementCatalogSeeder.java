@@ -102,12 +102,26 @@ public class EntitlementCatalogSeeder implements ApplicationRunner {
         }
     }
 
+    /** Vietnamese name of a group as NQ 07/2019/NQ-HĐND Điều 2 khoản 3 words it; a code with no name keeps the code. */
+    private static String nameOf(String code) {
+        return switch (code) {
+            case "FREE_ELDERLY" -> "Người cao tuổi";
+            case "FREE_CHILD_UNDER6" -> "Trẻ em dưới 6 tuổi";
+            case "FREE_POOR" -> "Nhân khẩu thuộc hộ nghèo";
+            case "FREE_DISABLED" -> "Người khuyết tật";
+            case "FREE_MERIT" -> "Người có công";
+            case "PRIORITY_STUDENT" -> "Học sinh, sinh viên";
+            case "PRIORITY_IZ_WORKER" -> "Công nhân khu công nghiệp";
+            default -> code;
+        };
+    }
+
     private void insertType(String code, String clazz, boolean autoDob, Short minAge, Short maxAge,
             boolean requiresEvidence, Short validityMonths, int legalDocId, UUID system) {
         jdbcTemplate.update(
                 "insert into tblEntitlementType (EntitlementCode, EntitlementName, EntitlementClass, AutoDerivedFromDob, "
                         + "MinAgeYears, MaxAgeYears, RequiresEvidence, DefaultValidityMonths, LegalDocumentId, CreatedBy, UpdatedBy) "
                         + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                code, code, clazz, autoDob, minAge, maxAge, requiresEvidence, validityMonths, legalDocId, system, system);
+                code, nameOf(code), clazz, autoDob, minAge, maxAge, requiresEvidence, validityMonths, legalDocId, system, system);
     }
 }

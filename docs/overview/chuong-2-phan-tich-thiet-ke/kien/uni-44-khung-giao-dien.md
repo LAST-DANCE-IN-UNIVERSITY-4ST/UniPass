@@ -2,105 +2,78 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Chia & Duyệt (Clearing) - Kiên
 Người phụ trách: Kiên
 Mã Jira: UNI-44
-Nguồn tham chiếu: `.vibe/UNI-44/SPECS.md`, `.vibe/UNI-44/PLAN.md`, `frontend/src/components/layout/navConfig.ts`
+Nguồn tham chiếu: Đặc tả nhiệm vụ khung giao diện [.vibe/UNI-44/SPECS.md]; Kế hoạch cài đặt [.vibe/UNI-44/PLAN.md]; Bản ghi giao hàng [.vibe/UNI-44/DELIVERY.md]
 
 # Chương 2 — Phân tích và thiết kế khung giao diện và điều hướng
 
-## 2.1. Yêu cầu chức năng
+Chương này nêu các yêu cầu của từng nhóm người dùng, quy tắc điều hướng kèm ví dụ, luồng kiểm soát truy cập và các dữ kiện khung đọc.
 
-### 2.1.1. Phân hệ Nhân viên vận hành (Staff)
-- Màn hình desktop (≥ 1024px): Sidebar cố định bên trái nền xanh đậm (`--color-primary-dark`), có thể thu gọn (collapsed width = 80px) hoặc mở rộng (width = 240px). Nút điều khiển thu gọn đặt ở góc trên bên phải của sidebar và trên AppHeader.
-- Danh mục menu 7 mục:
-  1. Tổng quan (`/dashboard`): Thống kê vận hành tổng thể.
-  2. Chốt kỳ bù trừ (`/settlement`): Khởi tạo và theo dõi kỳ đối soát.
-  3. Sao kê đơn vị (`/statements`): Chi tiết phân bổ doanh thu nhà vận hành.
-  4. Duyệt bù trừ (`/approvals`): Quy trình phê duyệt DTi hai cấp.
-  5. Quản lý nhân viên (`/staff`): Quản trị tài khoản và phân quyền.
-  6. Cổng soát vé (`/gate`): Giám sát trạng thái cổng vào/ra.
-  7. Cảnh báo gian lận (`/fraud-alerts`): Phát hiện quẹt thẻ bất thường.
+## 2.1. Tác nhân và yêu cầu
 
-### 2.1.2. Phân hệ Hành khách (Passenger)
-- Danh mục menu 5 mục:
-  1. Vé của tôi (`/tickets`): Danh sách vé lượt và vé tháng liên thông.
-  2. Thẻ của tôi & QR (`/card`): Quản lý thẻ vật lý NFC và mã QR động (đổi mỗi 30s).
-  3. Ví điện tử (`/wallet`): Số dư tài khoản, nạp tiền ví.
-  4. Lịch sử chuyến đi (`/history`): Nhật ký hành trình quẹt thẻ trên tuyến buýt/metro.
-  5. Hồ sơ cá nhân (`/profile`): Chi tiết thông tin định danh và an toàn tài khoản.
-- Trên thiết bị di động (< 768px): Hiển thị thanh BottomNav cố định ở đáy màn hình với 5 biểu tượng chạm nhanh kèm safe-area.
+Khung có hai tác nhân: nhân viên và hành khách. Nhân viên thuộc năm tổ chức; hành khách tự đăng ký tài khoản [1][2].
 
-### 2.1.3. Thành phần dùng chung (AppHeader, Profile, Change Password)
-- Thanh AppHeader: Logo FMC, nhãn UniPass, nút chuyển ngôn ngữ pill `VI/EN`, nút thông báo, nút menu người dùng (Avatar + Tên hiển thị + dropdown).
-- Dropdown tài khoản: Truy cập Hồ sơ cá nhân (`/profile`), Đổi mật khẩu (`/change-password`), Đăng xuất.
-- Trang Hồ sơ cá nhân (`/profile`): Bố cục full layout, hiển thị mỗi trường trên một dòng độc lập (`column={1}`), bảng phím tắt liên quan và thông tin hỗ trợ kỹ thuật.
-- Trang Đổi mật khẩu (`/change-password`): Bố cục 2 cột gồm form đổi mật khẩu nhúng sạch sẽ và bảng tiêu chuẩn an toàn thông tin kèm 5 quy tắc mật khẩu.
+Bảng 2.1. Yêu cầu chức năng của khung giao diện
 
-## 2.2. Xác định yêu cầu
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
+|---|---|---|---|
+| Thanh bên của nhân viên | Thanh bên cố định bên trái, nền xanh đậm; mở rộng 240 pixel hoặc thu gọn 80 pixel; nút thu gọn ở góc trên bên phải của thanh bên và trên thanh tiêu đề | Nhân viên | [3] |
+| Danh mục của nhân viên | 7 mục: tổng quan, bù trừ, sao kê đơn vị, duyệt bù trừ, quản lý nhân viên, cổng soát vé, cảnh báo gian lận | Nhân viên | [4] |
+| Danh mục của hành khách | 5 mục: vé, thẻ và mã QR, ví điện tử, lịch sử chuyến đi, hồ sơ cá nhân | Hành khách | [4] |
+| Điện thoại | Ngăn kéo điều hướng cho cả hai nhóm dưới 1024 pixel; thanh điều hướng cuối màn hình với 5 nút cho hành khách dưới 768 pixel | Nhân viên, hành khách | [5][3] |
+| Thanh tiêu đề | Biểu trưng FMC, tên "UniPass" và dòng "Hệ thống Vé điện tử Liên thông Hà Nội"; nút đổi ngôn ngữ vi và en; họ tên hoặc email; nhãn loại tài khoản | Nhân viên, hành khách | [6] |
+| Menu tài khoản | Mở từ thanh tiêu đề: hồ sơ cá nhân, đổi mật khẩu, đăng xuất | Nhân viên, hành khách | [6][3] |
+| Hồ sơ cá nhân | Hiển thị thông tin định danh, mỗi trường một dòng, kèm bảng phím tắt tiện ích và thông tin bảo mật, hỗ trợ kỹ thuật | Nhân viên, hành khách | [3] |
+| Đổi mật khẩu | Nằm trong khung, có form đổi mật khẩu và bảng quy tắc mật khẩu | Nhân viên, hành khách | [3] |
+| Trang giữ chỗ | Thẻ có tên trang, đường dẫn phân cấp, nhãn "Đang phát triển" | Nhân viên, hành khách | [7] |
 
-### 2.2.1. Quy tắc nghiệp vụ và điều hướng (Business Rules)
+Yêu cầu phi chức năng:
+- Khung dùng được trên màn hình từ 1024 pixel trở lên, trên máy tính bảng và trên điện thoại rộng 360 đến 440 pixel [8].
+- Mọi màu lấy từ bộ màu của hệ thống thiết kế, không dùng mã màu thô [7].
+- Mọi nhãn menu, chú thích và tiêu đề có tiếng Việt và tiếng Anh [7].
 
-| Quy tắc | Hành vi trên giao diện | Căn cứ |
-|---|---|---|
-| Khách vãng lai | Chưa đăng nhập (`status = anonymous`) vào bất kỳ route dashboard nào đều bị chuyển hướng về `/login` | SRS-01 §1.5, SPECS Q1 |
-| Buộc đổi mật khẩu | Tài khoản có cờ `mustChangePassword = true` bị giới hạn, tự động chuyển về `/change-password` | SRS-01 UP-IAM-23, Q19 |
-| Phân quyền route | Nhân viên không truy cập được trang độc quyền của hành khách (`/tickets`, `/card`, `/wallet`, `/history`); hành khách không truy cập được trang của nhân viên (`/settlement`, `/approvals`...) | SPECS §1.5, Q2 |
-| Trang tài khoản dùng chung | Cả Staff và Passenger đều được phép truy cập `/profile` và `/change-password` | SPECS §1.3, Q2 |
-| Trang chưa hoàn thiện | Hiển thị component `PagePlaceholder` với tên trang, breadcrumb và tag "Đang phát triển" | SPECS §1.4, Q3 |
-| Thiết kế nút thu gọn | Nút thu gọn sidebar dạng nút tròn Ant Design đặt tại góc trên bên phải của sidebar | Yêu cầu người dùng |
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-### 2.2.2. Yêu cầu phi chức năng (Non-functional Requirements)
-- Responsive: Tương thích hoàn hảo trên Desktop (≥ 1024px), Tablet (768–1023px) và Mobile (360–440px).
-- Chuẩn giao diện: 100% sử dụng design tokens từ `tokens.css`, không dùng mã màu hex thô.
-- Đa ngôn ngữ: Tất cả nhãn menu, tooltip, thông báo và tiêu đề đều hỗ trợ đồng thời tiếng Việt và tiếng Anh.
+Người chưa đăng nhập vào bất kỳ trang nào của khung đều bị chuyển về trang đăng nhập [7]. Tài khoản bị buộc đổi mật khẩu bị chuyển về trang đổi mật khẩu cho đến khi đổi xong [7][9]. Nhân viên vào trang dành cho hành khách, hoặc hành khách vào trang dành cho nhân viên, bị chuyển về trang chủ của loại tài khoản mình [7]. Trang hồ sơ cá nhân và trang đổi mật khẩu dành cho cả hai loại [3].
 
-## 2.3. Phân tích tĩnh và động
+Ví dụ trong các ca kiểm thử: tài khoản nhân viên mở trang vé thì được chuyển về trang tổng quan; tài khoản hành khách mở trang bù trừ thì được chuyển về trang vé [10].
 
-### 2.3.1. Sơ đồ phân cấp thành phần (Component Hierarchy)
+Danh mục hiển thị theo loại tài khoản của người đang đăng nhập: nhân viên thấy 7 mục, hành khách thấy 5 mục [4][10].
 
-```mermaid
-graph TD
-  App[Dashboard Layout] --> PR[ProtectedRoute]
-  PR --> AS[AppShell]
-  AS --> AH[AppHeader]
-  AS --> SD[Layout.Sider Desktop]
-  AS --> DR[Drawer Mobile]
-  AS --> CT[Layout.Content]
-  AS --> BN[BottomNav Mobile Passenger]
+## 2.3. Luồng xử lý
 
-  AH --> LS[LanguageSwitcher]
-  AH --> NT[Notification Button]
-  AH --> UD[User Dropdown Menu]
-  UD --> PF[Link /profile]
-  UD --> CP[Link /change-password]
-  UD --> LO[Logout Action]
+Luồng kiểm soát truy cập khi người dùng mở một trang trong khung [7][10]:
+1. Người dùng nhập hoặc bấm một đường dẫn của khung.
+2. Thành phần bảo vệ trang đọc trạng thái đăng nhập và loại tài khoản từ kho trạng thái.
+3. Nếu chưa đăng nhập, hệ thống chuyển về trang đăng nhập.
+4. Nếu tài khoản bị buộc đổi mật khẩu, hệ thống chuyển về trang đổi mật khẩu.
+5. Nếu đường dẫn thuộc loại tài khoản khác, hệ thống chuyển về trang chủ của loại tài khoản đang đăng nhập (trang tổng quan cho nhân viên, trang vé cho hành khách).
+6. Nếu hợp lệ, hệ thống dựng khung gồm thanh tiêu đề, thanh bên và nội dung.
 
-  SD --> SN1[SidebarNavigation]
-  DR --> SN2[SidebarNavigation]
-  CT --> Pages[13 Dashboard Pages / Placeholders]
-```
+Luồng đăng xuất: người dùng chọn đăng xuất trong menu tài khoản; giao diện gọi máy chủ xóa phiên, xóa thông tin người dùng trong kho trạng thái và chuyển về trang đăng nhập [6][10].
 
-### 2.3.2. Sơ đồ luồng kiểm soát truy cập (Access Control Sequence)
+Không có sơ đồ nào được vẽ cho khung giao diện này, nên các bước trên được viết thẳng từ đặc tả.
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor User as Người dùng
-  participant Router as Next.js App Router
-  participant PR as ProtectedRoute
-  participant Store as AuthStore
-  participant Shell as AppShell
+## 2.4. Dữ liệu liên quan
 
-  User->>Router: Truy cập URL /dashboard
-  Router->>PR: Render layout dashboard
-  PR->>Store: Kiểm tra auth status & UserType
-  alt Chưa đăng nhập
-    PR-->>Router: Chuyển hướng /login
-  else Yêu cầu đổi mật khẩu
-    PR-->>Router: Chuyển hướng /change-password
-  else Sai quyền truy cập (Staff vào /tickets hoặc ngược lại)
-    PR-->>Router: Chuyển hướng về trang chủ mặc định (dashboard/tickets)
-  else Hợp lệ
-    PR->>Shell: Render AppShell (Header + Sidebar + Content)
-  end
-```
+Khung không đọc cơ sở dữ liệu. Nó đọc hai dữ kiện từ kho trạng thái đăng nhập: người dùng hiện tại (kể cả loại tài khoản và cờ buộc đổi mật khẩu) và trạng thái phiên [11]. Việc đăng xuất đi qua một lời gọi của máy chủ [11].
 
-Kết đoạn: Thiết kế kiến trúc phân tầng của UNI-44 đảm bảo tính phân ly độc lập, bảo mật định tuyến chặt chẽ và khả năng thích ứng linh hoạt trên mọi loại thiết bị.
+## 2.5. Điểm chưa chốt
+
+Ba mục trong danh mục có tên khác nhau giữa các phần của cùng đặc tả. Mục bù trừ của nhân viên được gọi là "Bù trừ và Đối soát" ở mục 1.2 nhưng là "Chốt kỳ bù trừ" ở câu trả lời về danh sách đường dẫn [4][12]. Tên mục vé của hành khách ở mục 1.2 khác tên "Vé tháng" trong câu hỏi về danh sách đường dẫn [4][12]. Tên mục thẻ của hành khách ở mục 1.2 là "Thẻ ảo và QR", còn câu hỏi dùng một tên khác [4][12]. Người phụ trách cần chọn tên chính thức cho cả ba.
+
+**Kết đoạn.** Mục 2.1 đến 2.5 nêu yêu cầu của nhân viên và hành khách, quy tắc điều hướng kèm ví dụ chuyển trang, luồng kiểm soát truy cập và đăng xuất, hai dữ kiện khung đọc, và một điểm chưa chốt về tên ba mục.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu Đăng nhập và phân quyền (UP-SRS-01), bản 0.5, 23/10/2026, mục 1.2 và 1.3 (người dùng). (docs/specs/kien/srs-01-dang-nhap.md)
+[2] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3.3 (năm tổ chức tạo sẵn).
+[3] Bản ghi giao hàng của nhiệm vụ khung giao diện, mục 1 (thanh bên, hồ sơ cá nhân, đổi mật khẩu, trang giữ chỗ). (.vibe/UNI-44/DELIVERY.md)
+[4] Đặc tả nhiệm vụ khung giao diện, mục 1.2 (danh mục theo loại tài khoản). (.vibe/UNI-44/SPECS.md)
+[5] Đặc tả nhiệm vụ khung giao diện, mục 4, câu hỏi về trải nghiệm trên điện thoại và câu trả lời. (.vibe/UNI-44/SPECS.md)
+[6] Đặc tả nhiệm vụ khung giao diện, mục 1.3 (thanh tiêu đề). (.vibe/UNI-44/SPECS.md)
+[7] Đặc tả nhiệm vụ khung giao diện, mục 1.1, 1.4, 1.5 và 1.6 (khung, trang giữ chỗ, bảo vệ phiên, ngôn ngữ). (.vibe/UNI-44/SPECS.md)
+[8] Quy chuẩn giao diện đáp ứng nhiều kích thước màn hình của UniPass (skill unipass-responsive-ui), được viện dẫn ở mục 1 của đặc tả khung giao diện. (.cursor/skills/unipass-responsive-ui/SKILL.md)
+[9] Đặc tả yêu cầu Đăng nhập và phân quyền, bản 0.5, mục 3, yêu cầu UP-IAM-23 và UP-IAM-27 (đổi mật khẩu bắt buộc).
+[10] Bản ghi kết quả kiểm thử khung giao diện, các ca kiểm tra điều hướng, đăng xuất và danh mục. (.vibe/UNI-44/TEST.md)
+[11] Đặc tả nhiệm vụ khung giao diện, mục 3 (dữ liệu). (.vibe/UNI-44/SPECS.md)
+[12] Đặc tả nhiệm vụ khung giao diện, mục 4, câu hỏi về danh sách đường dẫn và câu trả lời. (.vibe/UNI-44/SPECS.md)

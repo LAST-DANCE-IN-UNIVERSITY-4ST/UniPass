@@ -41,7 +41,8 @@
     "clearing": "Đối soát doanh thu",
     "trips": "Chuyến đi",
     "directions": "Tìm đường",
-    "verifyIdentity": "Xác thực căn cước"
+    "verifyIdentity": "Xác thực căn cước",
+    "refundReceipts": "Hóa đơn hoàn tiền"
   },
   "dashboard": {
     "greeting": "Xin chào, {{name}}",
@@ -1242,7 +1243,11 @@
       "step3": "Chưa dùng vé thì có thể hủy và nhận lại tiền đầy đủ ở Vé của tôi, mục Vé đã mua.",
       "openQr": "Mở mã QR để đi"
     },
-    "riderClassFree": "Miễn phí"
+    "riderClassFree": "Miễn phí",
+    "refundPolicy": {
+      "title": "Mua vé khi hồ sơ miễn giảm chưa được duyệt",
+      "body": "Miễn giảm có hiệu lực từ lúc hồ sơ được duyệt. Nếu bạn mua vé tháng trước đó, bạn trả giá đầy đủ. Khi hồ sơ được duyệt, UniPass hoàn phần chênh lệch giá vào ví cho những ngày còn lại kể từ ngày duyệt, theo công thức: chênh lệch giá × số ngày còn lại ÷ tổng số ngày của vé, làm tròn xuống đến đồng. Vé chưa quẹt lần đầu được hoàn đủ chênh lệch. Những ngày đã đi trước khi được duyệt không được hoàn. Bạn nhận email và thông báo kèm hóa đơn hoàn tiền."
+    }
   },
   "wallet": {
     "title": "Ví",
@@ -2468,5 +2473,26 @@
     "linkFromWallet": "Thống kê chi tiêu",
     "ridesNote": "Gồm cả chuyến vé thời gian và miễn phí; các chuyến này không tính vào chi tiêu ở trên.",
     "adjustmentNote": "Chưa gồm các khoản điều chỉnh hoặc bút toán đảo do quản trị ghi."
+  },
+  "refund": {
+    "title": "Hoàn tiền chênh lệch vé tháng",
+    "subtitle": "Đã hoàn vào ví UniPass vì hồ sơ miễn giảm được duyệt sau khi bạn mua vé.",
+    "receiptNo": "Số hóa đơn",
+    "holder": "Người nhận",
+    "entitlement": "Nhóm miễn giảm",
+    "legalBasis": "Căn cứ",
+    "balanceAfter": "Số dư ví sau hoàn tiền",
+    "linesTitle": "Chi tiết từng vé",
+    "paid": "Giá trước lần duyệt này",
+    "concessionPrice": "Giá sau miễn giảm",
+    "difference": "Chênh lệch",
+    "daysCovered": "Số ngày được hoàn",
+    "daysValue": "{{days}} trên {{total}} ngày, tính từ {{from}}",
+    "formula": "Cách tính: chênh lệch giá × số ngày còn lại từ ngày duyệt ÷ tổng số ngày của vé, làm tròn xuống đến đồng. Vé chưa quẹt lần đầu được hoàn đủ chênh lệch. Những ngày đã đi trước khi hồ sơ được duyệt không được hoàn.",
+    "print": "In hóa đơn",
+    "openWallet": "Xem ví của tôi",
+    "notFound": "Không tìm thấy hóa đơn hoàn tiền này trong tài khoản của bạn.",
+    "loadError": "Chưa tải được hóa đơn. Bạn thử lại sau ít phút.",
+    "backToNotifications": "Quay lại thông báo"
   }
 }
