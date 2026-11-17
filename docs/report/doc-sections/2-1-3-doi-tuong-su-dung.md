@@ -1,39 +1,28 @@
-Hệ thống UniPass có hai loại tài khoản người dùng là hành khách và nhân viên. Mỗi tài khoản thuộc đúng một loại, và việc đăng ký, đăng nhập, phiên làm việc và quyền truy cập đều dựa trên loại đó. Nhân viên được phân theo tổ chức công tác và theo vai trò. Ngoài người dùng, hệ thống còn nhận yêu cầu từ thiết bị soát vé và từ đối tác thanh toán. Các chủ thể này xác thực bằng token thiết bị hoặc tài khoản dịch vụ, không đăng nhập như người dùng.
-
-Các đối tượng và vai trò phân quyền tương ứng được nêu trong bảng dưới đây. Quyền chi tiết của từng vai trò nằm ở mục 2.2.6.
+Đối tượng sử dụng hệ thống là các nhóm người và tổ chức làm việc trực tiếp với UniPass. Luận văn chia thành bốn nhóm: hành khách, đơn vị vận hành, cơ quan quản lý, và quản trị cùng hỗ trợ. Riêng hành khách được chia theo các đối tượng mà Hội đồng nhân dân thành phố Hà Nội quy định được miễn hoặc giảm giá vé, vì hệ thống phải tính đúng tiền cho từng đối tượng.
 
 Bảng 2.1. Đối tượng sử dụng hệ thống UniPass
 
-| Đối tượng | Vai trò | Phạm vi dữ liệu | Việc chính trong hệ thống |
+| Nhóm | Đối tượng | Việc chính trong hệ thống | Căn cứ |
 |---|---|---|---|
-| Hành khách | PASSENGER | Dữ liệu của chính mình | Đăng ký, nạp ví, quản lý thẻ và mã QR, xem chuyến đi |
-| Nhân viên quầy và ga | OPERATOR_STAFF | Đơn vị vận hành | Nạp ví và bán vé tại quầy, ghi lượt quẹt tại cổng |
-| Kế toán nhà vận hành | OPERATOR_ACCOUNTANT | Đơn vị mình | Xác nhận hoặc từ chối sao kê |
-| Trung tâm Quản lý và Điều hành (QL&ĐH), người lập kỳ | CLEARING_OPERATOR | Toàn bộ | Lập kỳ bù trừ và trình duyệt |
-| Trung tâm QL&ĐH, người duyệt cấp 1 | CLEARING_APPROVER | Toàn bộ | Duyệt hoặc từ chối kỳ ở cấp 1 |
-| Sở Giao thông Vận tải | REGULATOR_APPROVER | Toàn bộ | Duyệt cấp 2, quản lý chính sách giá |
-| Sở Tài chính | FINANCE_VIEWER, FINANCE_APPROVER | Toàn bộ (đọc) | Xem trợ giá; duyệt cấp 2 khi kỳ có trợ giá |
-| Quản trị hệ thống | SYS_ADMIN | Toàn bộ | Tạo tài khoản nhân viên, cấp vai trò ORG_ADMIN |
-| Quản trị tổ chức | ORG_ADMIN | Đơn vị mình | Tạo tài khoản và gán vai trò trong đơn vị mình |
-| Hỗ trợ khách hàng | SUPPORT_AGENT | Toàn bộ, giới hạn trường cá nhân | Xem xét minh chứng ưu tiên, xác minh danh tính |
-| Kiểm toán | AUDITOR | Toàn bộ (đọc) | Đọc nhật ký kiểm toán |
+| Hành khách | Hành khách thông thường | Đăng ký tài khoản, nạp ví, dùng thẻ và mã QR, mua vé, xem chuyến đi của mình. Trả giá vé theo công thức chung. | [1] |
+| Hành khách | Hành khách diện ưu tiên: học sinh, sinh viên và công nhân khu công nghiệp | Như hành khách thông thường. Được giảm 50% giá vé tháng sau khi hồ sơ minh chứng được duyệt. | [1][3] |
+| Hành khách | Hành khách diện miễn vé: người có công, người khuyết tật, người cao tuổi từ đủ 60 tuổi, trẻ em dưới 6 tuổi, nhân khẩu thuộc hộ nghèo | Như hành khách thông thường. Được đi miễn vé sau khi hồ sơ minh chứng được duyệt. | [1][3][18] |
+| Hành khách | Người xin thẻ vật lý | Gửi yêu cầu xin cấp thẻ chip. Không cần đăng nhập. | |
+| Đơn vị vận hành | Nhân viên quầy, ga và tài xế | Ghi lượt quẹt thẻ ở cổng và trên xe. Nạp ví giúp hành khách. | |
+| Đơn vị vận hành | Kế toán nhà vận hành | Xem sao kê và đối soát của đơn vị mình, rồi xác nhận hoặc từ chối sao kê. | |
+| Cơ quan quản lý | Trung tâm Quản lý và Điều hành giao thông | Lập kỳ bù trừ doanh thu và duyệt ở cấp 1. Hai việc này do hai người khác nhau làm. | |
+| Cơ quan quản lý | Sở Giao thông Vận tải | Duyệt kỳ bù trừ ở cấp 2 và quản lý chính sách giá vé. | |
+| Cơ quan quản lý | Sở Tài chính | Theo dõi tiền trợ giá và cùng duyệt cấp 2 khi kỳ có trợ giá. | |
+| Quản trị và hỗ trợ | Quản trị hệ thống và quản trị tổ chức | Tạo tài khoản nhân viên và gán vai trò, trên toàn hệ thống hoặc trong đơn vị của mình. | |
+| Quản trị và hỗ trợ | Hỗ trợ khách hàng | Xem xét hồ sơ minh chứng ưu đãi và xác minh danh tính của hành khách. | |
+| Quản trị và hỗ trợ | Kiểm toán | Chỉ đọc nhật ký hoạt động của hệ thống. | |
 
-Hành khách là nhóm duy nhất tự đăng ký. Hành khách đăng ký bằng email, mật khẩu và họ tên, sau đó xác minh bằng mã OTP (One-Time Password) gửi qua email. Các lần đăng nhập sau chỉ cần email và mật khẩu. Qua ứng dụng, hành khách nạp tiền vào ví, xem số dư, kích hoạt, đổi loại hoặc khóa thẻ, lấy mã QR của thẻ ảo (mã đổi sau mỗi 30 giây) và xem lịch sử chuyến đi. Mua vé và thanh toán, cùng với xin cấp thẻ vật lý, đã được thiết kế nhưng chưa xây dựng.
+Hành khách là nhóm duy nhất tự đăng ký. Hành khách đăng ký bằng họ tên, email và mật khẩu, rồi nhập mã OTP (One-Time Password) gửi qua email để xác minh. Từ lần đăng nhập sau chỉ cần email và mật khẩu. Tài khoản của các nhóm còn lại do quản trị tạo.
 
-Một số hành khách được miễn hoặc giảm giá vé theo đối tượng. Người cao tuổi từ đủ 60 tuổi, trẻ em dưới 6 tuổi, người khuyết tật, người có công và nhân khẩu thuộc hộ nghèo được đi miễn phí. Học sinh, sinh viên và công nhân khu công nghiệp được hỗ trợ giá vé tháng. Đối tượng ưu tiên không phải vai trò phân quyền. Hành khách nộp giấy tờ chứng minh, ví dụ thẻ sinh viên hoặc giấy xác nhận khuyết tật, và nhân viên hỗ trợ có quyền xem xét hồ sơ đó.
+Hành khách được miễn hoặc giảm giá vé theo danh sách mà các quyết định về giá vé của Ủy ban nhân dân thành phố viện dẫn từ nghị quyết của Hội đồng nhân dân thành phố [1][3]. Diện miễn vé gồm năm đối tượng: người có công, người khuyết tật, người cao tuổi, trẻ em dưới 6 tuổi và nhân khẩu thuộc hộ nghèo. Người cao tuổi là công dân Việt Nam từ đủ 60 tuổi trở lên [18]. Diện ưu tiên được giảm 50% giá vé tháng, gồm học sinh phổ thông, sinh viên đại học, cao đẳng, trung học chuyên nghiệp và dạy nghề (không kể hệ vừa học vừa làm), và công nhân khu công nghiệp [3]. Vé ngày và vé tuần dùng một mức giá cho mọi hành khách. Vé tháng liên thông xe buýt và đường sắt đô thị có giá 500.000 đồng cho hành khách thông thường và 250.000 đồng cho hành khách ưu tiên [1]. Muốn hưởng ưu đãi, hành khách nộp hồ sơ minh chứng. Nhân viên hỗ trợ khách hàng xem xét hồ sơ, và hệ thống chỉ áp dụng giá ưu đãi khi hồ sơ được duyệt.
 
-Nhân viên quầy và ga làm việc tại đơn vị vận hành. Họ nạp ví và bán vé tại quầy, đồng thời ghi lượt quẹt tại cổng soát vé. Việc bán vé lượt tại quầy chưa được chốt có làm trong đợt này hay không (câu hỏi Q11 trong tài liệu phạm vi).
+Ngoài các đối tượng trên, từ ngày 01/07/2026 đến ngày 30/06/2027, hành khách đi xe buýt có trợ giá trong phạm vi Vành đai 1 được miễn cước chuyến đi đó, không cần hồ sơ [5]. Vành đai 1 là chín phường được nêu trong nghị quyết về vùng phát thải thấp [6]. Xe buýt du lịch không thuộc diện này.
 
-Kế toán nhà vận hành xem sao kê và đối soát của đơn vị mình, rồi xác nhận hoặc từ chối sao kê đó. Khi từ chối, kế toán phải đính kèm ít nhất một tệp làm căn cứ. Kế toán không thấy sao kê của đơn vị khác.
+Có hai hệ thống bên ngoài cùng tham gia. Thiết bị soát vé tự động gửi lượt quẹt thẻ về hệ thống theo các tiêu chuẩn kỹ thuật của thành phố [4]. Cổng thanh toán ZaloPay xác nhận khoản tiền hành khách nạp vào ví.
 
-Trung tâm QL&ĐH có hai vai trò trong bù trừ doanh thu. Người lập kỳ chạy tính bù trừ và trình duyệt. Người duyệt cấp 1 thẩm định kỳ rồi duyệt hoặc từ chối. Một người không được giữ cả hai vai trò, và người lập kỳ không tự duyệt kỳ do mình lập.
-
-Sở Giao thông Vận tải duyệt cấp 2 theo chuyên ngành và giám sát hoạt động bù trừ. Chỉ vai trò này có quyền quản lý chính sách giá vé (FAREPOLICY:MANAGE), và đây là quyền nhạy cảm.
-
-Sở Tài chính có hai vai trò. FINANCE_VIEWER xem kỳ và trợ giá. FINANCE_APPROVER cùng duyệt cấp 2, nhưng chỉ khi kỳ có trợ giá. Khi đó hai Sở duyệt độc lập, ai duyệt trước cũng được.
-
-Quản trị tài khoản gồm hai vai trò. SYS_ADMIN tạo tài khoản nhân viên ở mọi tổ chức và cấp vai trò ORG_ADMIN. ORG_ADMIN chỉ tạo tài khoản và gán vai trò trong tổ chức của mình. Cả hai đều không có quyền duyệt tiền.
-
-Hỗ trợ khách hàng xem xét minh chứng xin ưu tiên và xác minh danh tính của hành khách, và chỉ thấy các trường dữ liệu cá nhân được phép. Xử lý khiếu nại đã được thiết kế nhưng chưa xây dựng. Kiểm toán chỉ đọc nhật ký kiểm toán. Phần kiểm toán đầy đủ đã được thiết kế nhưng chưa xây dựng.
-
-Phân quyền trong UniPass theo mô hình phân quyền theo vai trò RBAC (Role-Based Access Control): quyền gắn với vai trò, còn vai trò gắn với người dùng theo tổ chức và theo thời hạn. Một người có thể giữ nhiều vai trò, trừ cặp CLEARING_OPERATOR và CLEARING_APPROVER, vì hệ thống không cho một người vừa lập vừa duyệt cùng một kỳ.
+Phân quyền trong UniPass theo mô hình phân quyền theo vai trò RBAC (Role-Based Access Control): quyền gắn với vai trò, còn vai trò gắn với tài khoản theo đơn vị và thời hạn. Quyền chi tiết của từng vai trò nằm ở mục phân quyền chức năng.

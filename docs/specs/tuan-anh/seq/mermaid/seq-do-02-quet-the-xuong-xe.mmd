@@ -1,0 +1,35 @@
+%% id: seq-do-02-quet-the-xuong-xe
+%% name: Seq quet the xuong xe thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as GateTapPanel
+  participant C@{ "type": "control" } as TapController
+  participant S@{ "type": "control" } as TapServiceImpl
+  participant W@{ "type": "control" } as RideWalletService
+  participant J@{ "type": "entity" } as RideJdbcRepository
+  U->>G: Đưa mã QR vào đầu đọc khi xuống xe hoặc ra ga
+  G->>G: submitQr(raw)
+  G->>C: POST /api/v1/taps
+  C->>S: processTap(request)
+  S->>S: processTapChecked(request)
+  S->>S: tapOut(request, businessDate, route, medium)
+  S->>J: findOpenByFareMedium(fareMediumId)
+  J-->>S: return RideRecord đang mở
+  S->>S: resolveAlightingVariant(open, activeVariants, stopId)
+  Note over S: Cả điểm lên và điểm xuống trong Vành đai 1 thì miễn cước buýt
+  alt xe buýt trả bằng ví
+    S->>S: releaseBusHoldAtExit(open, routeVariantId, originSeqNo, alightSeqNo, ring1Waived)
+    S->>W: releaseFare(command)
+    W-->>S: return FareReleaseResult
+  else
+    Note over S: Metro trả bằng ví, không có tiền giữ trước
+    S->>S: chargeMetroAtExit(transitAccountId, open, routeVariantId, fromSeqNo, toSeqNo)
+    S->>W: chargeFare(command)
+    W-->>S: return FareChargeResult
+  end
+  S->>J: completeRide(rideId, businessDate, routeVariantId, tapOutId)
+  J-->>S: return chuyến đã đóng
+  S-->>C: return TapResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Cho ra khỏi cổng

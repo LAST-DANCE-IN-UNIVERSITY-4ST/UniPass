@@ -1,0 +1,31 @@
+%% id: seq-do-03-goi-y-hanh-trinh
+%% name: Seq goi y hanh trinh thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as DirectionsScreen
+  participant C@{ "type": "control" } as JourneyController
+  participant S@{ "type": "control" } as JourneyRecommendationServiceImpl
+  participant PA@{ "type": "control" } as PassengerAccountService
+  participant P@{ "type": "control" } as JourneyPlanner
+  participant FS@{ "type": "control" } as FareService
+  participant PF@{ "type": "control" } as JourneyParetoFilter
+  U->>G: Chọn điểm đi, điểm đến và bấm tìm đường
+  G->>G: search(from, to)
+  G->>C: POST /api/v1/journeys/recommend
+  C->>S: recommend(request)
+  S->>S: loadSnapshot(day)
+  S->>S: resolve(point, snapshot)
+  S->>S: nearby(point, resolved, snapshot)
+  S->>PA: findMyOpenAccountId()
+  PA-->>S: return tài khoản đi lại nếu có
+  S->>P: plan(network, params, access, egress)
+  P-->>S: return danh sách RawJourney
+  S->>S: rank(raws, snapshot, priority, hasPass, lowWallet)
+  S->>FS: calculateFare(request)
+  FS-->>S: return FareQuoteResponse
+  S->>PF: filter(items, minutes, fareVnd, transfers)
+  PF-->>S: return các hành trình không bị vượt trội
+  S-->>C: return JourneyRecommendResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Hiển thị hành trình, đánh dấu Gợi ý cho bạn

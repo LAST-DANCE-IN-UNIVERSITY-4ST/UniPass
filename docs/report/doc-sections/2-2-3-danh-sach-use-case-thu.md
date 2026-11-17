@@ -1,25 +1,29 @@
-Phân hệ Thu (Collect) lo phần tiền vào của hệ thống: tính giá, giữ ví, bán vé và cấp thẻ. Danh sách dưới đây gom các use case của phân hệ này theo từng tác nhân. Mã UC-THU chỉ dùng trong báo cáo để các mục sau gọi lại. Cột trạng thái ghi theo tình hình đến ngày 28/10/2026.
+Phân hệ Thu lo phần tiền vào của hệ thống: ví của hành khách, thẻ và mã QR, giá vé, vé thời gian, cước từng chuyến đi và việc chia doanh thu của vé thời gian. Bảng dưới đây liệt kê các use case của phân hệ, xếp theo sáu nhóm chức năng của biểu đồ tổng quan. Mỗi use case ghi tác nhân bắt đầu nó và tình trạng xây dựng theo mã nguồn hiện tại.
 
-Bảng 2.2. Danh sách use case của phân hệ Thu
+Bảng 2.25. Danh sách use case của phân hệ Thu
 
-| Mã | Use case | Tác nhân | Yêu cầu SRS | Trạng thái |
+| STT | Nhóm chức năng | Use case | Tác nhân chính | Trạng thái |
 |---|---|---|---|---|
-| UC-THU-01 | Tính giá vé lượt | Hệ thống chuyến đi (Đo) | UP-FARE-01 đến 04 | Đã xây dựng |
-| UC-THU-02 | Tra giá vé thời gian theo đối tượng | Phần bán vé | UP-FARE-05, UP-SALE-03 | Đã xây dựng |
-| UC-THU-03 | Nhập dòng giá có ngày hiệu lực | Cán bộ giá | UP-FARE-06, 07 | Chỉ có dữ liệu giá nạp sẵn |
-| UC-THU-04 | Nạp ví | Hành khách | UP-WAL-01 | Đã xây dựng |
-| UC-THU-05 | Xem số dư | Hành khách | UP-WAL-01, 08 | Đã xây dựng |
-| UC-THU-06 | Kích hoạt, đổi loại và khóa thẻ | Hành khách | UP-WAL-02 đến 04 | Đã xây dựng |
-| UC-THU-07 | Lấy mã QR thẻ ảo, đổi mỗi 30 giây | Hành khách | UP-WAL-02 | Đã xây dựng |
-| UC-THU-08 | Tra tài khoản và thẻ từ mã QR | Hệ thống chuyến đi (Đo) | UP-WAL-02 | Đã xây dựng |
-| UC-THU-09 | Giữ cước khi lên buýt điện tử | Hệ thống chuyến đi (Đo) | UP-WAL-05 | Đã xây dựng |
-| UC-THU-10 | Hoàn phần thừa khi xuống buýt | Hệ thống chuyến đi (Đo) | UP-WAL-06 | Đã xây dựng |
-| UC-THU-11 | Trừ cước metro một lần | Hệ thống chuyến đi (Đo) | UP-WAL-07 | Đã xây dựng |
-| UC-THU-12 | Mua vé và thanh toán | Hành khách | UP-SALE-01 đến 03, 05 | Đã thiết kế, chưa xây dựng |
-| UC-THU-13 | Xin cấp thẻ vật lý | Hành khách | UP-SALE-06, 07 | Đã thiết kế, chưa xây dựng |
-| UC-THU-14 | Kích hoạt vé tháng ở lần quẹt đầu | Hệ thống chuyến đi (Đo) | UP-SALE-09 | Đã thiết kế, chưa xây dựng |
-| UC-THU-15 | Xem gợi ý gói vé | Hành khách | UP-AI-02 | Đã thiết kế, chưa xây dựng |
-| UC-THU-16 | Phân bổ giá vé thời gian theo tuyến và theo tháng | Hệ thống bù trừ (Chia và Duyệt) | UP-CLR-03 đến 05, 09 đến 11 | Đã thiết kế, chưa xây dựng |
-| UC-THU-17 | Bán vé lượt tại quầy | Nhân viên quầy | UP-SALE-04, 08 | Chưa chốt có làm hay không (câu hỏi Q11) |
+| 1 | Dùng ví và nạp tiền | Xem ví của tôi | Hành khách | Đã xây dựng |
+| 2 | Dùng ví và nạp tiền | Xem số dư ví | Hành khách | Đã xây dựng |
+| 3 | Dùng ví và nạp tiền | Đặt hoặc đổi mã PIN ví | Hành khách | Đã xây dựng |
+| 4 | Dùng ví và nạp tiền | Nạp tiền vào ví | Hành khách | Đã xây dựng |
+| 5 | Dùng ví và nạp tiền | Xem sao kê ví | Hành khách | Đã xây dựng |
+| 6 | Dùng ví và nạp tiền | Xem thống kê chi tiêu | Hành khách | Đã xây dựng |
+| 7 | Dùng thẻ và mã QR | Xem danh sách thẻ của tôi | Hành khách | Đã xây dựng |
+| 8 | Dùng thẻ và mã QR | Kích hoạt thẻ ảo | Hành khách | Đã xây dựng |
+| 9 | Dùng thẻ và mã QR | Xem mã QR thẻ ảo, đổi mỗi 30 giây | Hành khách | Đã xây dựng |
+| 10 | Dùng thẻ và mã QR | Khóa hoặc báo mất thẻ | Hành khách | Đã xây dựng ở máy chủ, chưa có màn hình |
+| 11 | Dùng thẻ và mã QR | Xin cấp thẻ vật lý | Người xin thẻ vật lý | Đã xây dựng ở máy chủ, chưa có màn hình |
+| 12 | Tra giá vé lượt | Tính giá vé lượt | Hành khách | Đã xây dựng |
+| 13 | Tra giá vé lượt | Xem căn cứ pháp lý của giá vé | Hành khách | Đã xây dựng |
+| 14 | Mua và quản lý vé thời gian | Mua vé thời gian | Hành khách | Đã xây dựng |
+| 15 | Mua và quản lý vé thời gian | Xem vé đã mua | Hành khách | Đã xây dựng |
+| 16 | Mua và quản lý vé thời gian | Hủy vé và nhận hoàn tiền | Hành khách | Đã xây dựng |
+| 17 | Mua và quản lý vé thời gian | Xem hóa đơn hoàn tiền | Hành khách | Đã xây dựng |
+| 18 | Trả cước chuyến đi | Tạm giữ cước khi lên xe buýt | Hành khách (quẹt thẻ) | Đã xây dựng |
+| 19 | Trả cước chuyến đi | Hoàn phần thừa khi xuống xe buýt | Hành khách (quẹt thẻ) | Đã xây dựng |
+| 20 | Trả cước chuyến đi | Trừ cước metro một lần khi ra ga | Hành khách (quẹt thẻ) | Đã xây dựng |
+| 21 | Chạy phân bổ doanh thu vé | Phân bổ doanh thu vé thời gian | Nhân viên bù trừ | Đã xây dựng |
 
-Mười use case (UC-THU-01, 02 và 04 đến 11) đã chạy được và có kiểm thử. Các use case về bán vé, thẻ vật lý, gợi ý vé và phân bổ đã có thiết kế bảng và yêu cầu, chưa có mã. UC-THU-03 chỉ có dữ liệu giá nạp sẵn, vì ba màn hình của phân hệ không gồm màn hình nhập giá. UC-THU-17 phụ thuộc câu hỏi Q11: tài liệu phạm vi hiện ghi không bán vé lượt, trong khi hai yêu cầu UP-SALE-04 và 08 lại cần nó.
+Phân hệ Thu có 21 use case. Có 19 use case đã xây dựng đầy đủ, gồm cả phần máy chủ và màn hình. Hai use case là Khóa hoặc báo mất thẻ và Xin cấp thẻ vật lý đã có phần xử lý ở máy chủ nhưng chưa có màn hình cho người dùng.

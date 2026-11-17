@@ -12,6 +12,14 @@
 //   node scripts/gdocs.mjs fit-table --heading "..." --widths 7,14,29,50 [--yes]   set column widths as percentages of the text width
 //   (add-column also takes --widths, one percentage per column including the new one)
 //   node scripts/gdocs.mjs format-section --heading "..." [--yes]    apply the school format to text already in a section
+//   node scripts/gdocs.mjs rename-caption --from "Hình 2.3. Tên" --to "Hình 2.9. Tên" [--yes]   renumber one caption (must occur exactly once)
+//   node scripts/gdocs.mjs mark-use-case --before "<first words of a paragraph>" --label "<use case>" [--yes]   add the bold line "● Use case: ..." in front of it
+//   node scripts/gdocs.mjs edit-table-cell --caption "Bảng 2.25." --row 19 --col 5 --text "..." [--yes]   replace one cell of the table below a caption
+//   node scripts/gdocs.mjs replace-text --from "<whole paragraph>" --to "<new>" [--yes]   replace one whole paragraph (exactly once)
+//   node scripts/gdocs.mjs delete-block --from "<start of first paragraph>" --until "<start of the paragraph after>" [--yes]   delete a block the agent wrote (explicit request only)
+//   node scripts/gdocs.mjs delete-table-row --caption "Bảng 2.25." --row N [--yes]   delete one table row
+//   node scripts/gdocs.mjs captions     list every Hình/Bảng caption in the Doc with its section, mark duplicates, give the next free numbers
+//   node scripts/gdocs.mjs link-citations [--yes]    make every numbered citation [n] in the body a link (to the reference URL, else to the reference list)
 // insert-after-heading and format-section are dry runs until --yes is given. Inserted text gets the school format
 // (see FORMAT below) unless --no-format is passed.
 // Needs Node 18+ and these keys in .env: GOOGLE_DOCS_REPORT_ID, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET.
@@ -485,6 +493,55 @@ const bulletRequest = (run) => ({
 
 // ---------- commands ----------
 
+// Every numbered citation [n] in the body becomes a link: to the URL written in reference n, or, when that
+// reference has no URL (a state document with no web address), to the TÀI LIỆU THAM KHẢO heading. The reference
+// list itself is left alone, and a marker that already has a link is skipped, so a second run adds nothing.
+// The Docs API cannot create bookmarks, so a link straight to one list entry is not possible.
+function* paragraphsOf(content) {
+  for (const el of content ?? []) {
+    if (el.paragraph) yield el;
+    else if (el.table) for (const row of el.table.tableRows) for (const cell of row.tableCells) yield* paragraphsOf(cell.content);
+  }
+}
+
+export function buildCitationLinks(doc, refsHeadingText = "TÀI LIỆU THAM KHẢO") {
+  const headings = findHeadings(doc);
+  const refs = pickHeading(headings, refsHeadingText);
+  const next = headings.find((h) => h.start > refs.start);
+  const refsEnd = next ? next.start : Infinity;
+  const urls = new Map();
+  const known = new Set();
+  for (const el of paragraphsOf(doc.body.content)) {
+    if (el.startIndex < refs.end || el.startIndex >= refsEnd) continue;
+    const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+    const m = text.match(/^\[(\d+)\]\s/);
+    if (!m) continue;
+    known.add(Number(m[1]));
+    const url = text.match(/https?:\/\/[^\s)]+/);
+    if (url) urls.set(Number(m[1]), url[0].replace(/[.,;]+$/, ""));
+  }
+  const requests = [];
+  const counts = new Map();
+  let skipped = 0;
+  for (const el of paragraphsOf(doc.body.content)) {
+    if (el.startIndex >= refs.start && el.startIndex < refsEnd) continue;
+    for (const e of el.paragraph.elements ?? []) {
+      const run = e.textRun;
+      if (!run?.content) continue;
+      for (const m of run.content.matchAll(/\[(\d+)\]/g)) {
+        const n = Number(m[1]);
+        if (!known.has(n)) continue;
+        if (run.textStyle?.link) { skipped++; continue; }
+        const start = e.startIndex + m.index;
+        const link = urls.has(n) ? { url: urls.get(n) } : { headingId: refs.id };
+        requests.push({ updateTextStyle: { range: { startIndex: start, endIndex: start + m[0].length }, textStyle: { link }, fields: "link" } });
+        counts.set(n, (counts.get(n) ?? 0) + 1);
+      }
+    }
+  }
+  return { requests, counts, urls, known, skipped };
+}
+
 function flag(args, name) {
   const i = args.indexOf(`--${name}`);
   return i === -1 ? undefined : args[i + 1];
@@ -615,6 +672,186 @@ async function main() {
     const plan = buildFormatRequests(doc, heading, next);
     console.log(`Heading : ${heading.text}`);
     console.log(`Formats : ${plan.paragraphs} paragraph(s), ${plan.tableCells} table cell(s). Words are not changed.`);
+    if (!plan.requests.length) return;
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: plan.requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "rename-caption") {
+    // Renumbers one caption in place ("Hình 2.3. Tên" -> "Hình 2.9. Tên"). The old line must be a whole caption and must
+    // occur exactly once, so nothing else in the Doc can change. It only changes text that the agent itself wrote.
+    const from = flag(args, "from");
+    const to = flag(args, "to");
+    if (!from || !to || !/^(Hình|Bảng) \d+\.\d+\. \S/.test(from) || !/^(Hình|Bảng) \d+\.\d+\. \S/.test(to)) throw new Error('Give --from and --to, each a whole caption such as "Hình 2.3. Tên".');
+    const doc = await getDoc();
+    let count = 0;
+    for (const el of paragraphsOf(doc.body.content)) {
+      const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+      if (text === from) count++;
+    }
+    console.log(`Caption "${from}" found ${count} time(s). Will become "${to}".`);
+    if (count !== 1) throw new Error("The caption must occur exactly once. Nothing was changed.");
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ replaceAllText: { containsText: { text: from, matchCase: true }, replaceText: to } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "mark-use-case") {
+    // Puts one bold line "● Use case: <name>" in front of the paragraph that starts with --before, so a reader sees at once
+    // which use case the figure and the table below it belong to. The paragraph must be found exactly once.
+    const before = flag(args, "before");
+    const label = flag(args, "label");
+    if (!before || !label) throw new Error('Give --before "<first words of the paragraph>" and --label "<use case name>".');
+    const doc = await getDoc();
+    const found = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+      if (text.startsWith(before)) found.push(el);
+    }
+    const line = `● Use case: ${label}`;
+    console.log(`Paragraph starting "${before}" found ${found.length} time(s). Will add the bold line "${line}" before it.`);
+    if (found.length !== 1) throw new Error("The paragraph must be found exactly once. Nothing was changed.");
+    const previous = (doc.body.content.find((c) => c.endIndex === found[0].startIndex)?.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+    if (previous.startsWith("● Use case:")) { console.log("Already marked. Nothing to do."); return; }
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    const at = found[0].startIndex;
+    const requests = [
+      { insertText: { location: { index: at }, text: `${line}\n` } },
+      { updateParagraphStyle: { range: { startIndex: at, endIndex: at + line.length + 1 }, paragraphStyle: { indentFirstLine: { magnitude: 0, unit: "PT" }, spaceAbove: { magnitude: 12, unit: "PT" }, keepWithNext: true }, fields: "indentFirstLine,spaceAbove,keepWithNext" } },
+      { updateTextStyle: { range: { startIndex: at, endIndex: at + line.length }, textStyle: { bold: true, italic: false, weightedFontFamily: { fontFamily: FORMAT.font }, fontSize: { magnitude: FORMAT.body, unit: "PT" } }, fields: "bold,italic,weightedFontFamily,fontSize" } },
+    ];
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "captions") {
+    // Every "Hình x.y." and "Bảng x.y." caption in the Doc, with its section, so a new label is chosen from what the Doc
+    // really holds (other members write into it too) and not from a local list. Duplicated labels are marked.
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const rows = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+      const m = /^(Hình|Bảng) (\d+)\.(\d+)\. (.+)$/.exec(text);
+      if (!m) continue;
+      const h = [...headings].reverse().find((x) => x.start <= el.startIndex);
+      rows.push({ kind: m[1], chapter: Number(m[2]), n: Number(m[3]), title: m[4], section: h ? h.text.split(" ")[0] : "-" });
+    }
+    // Lines in the DANH MỤC lists repeat the captions of the body, so only body captions count as uses of a label.
+    const isList = (r) => /^DANH/.test(r.section);
+    const seen = new Map();
+    for (const r of rows.filter((x) => !isList(x))) seen.set(`${r.kind} ${r.chapter}.${r.n}`, (seen.get(`${r.kind} ${r.chapter}.${r.n}`) ?? 0) + 1);
+    for (const r of rows) console.log(`${r.kind} ${r.chapter}.${r.n}${isList(r) ? "  (list)" : seen.get(`${r.kind} ${r.chapter}.${r.n}`) > 1 ? "  DUPLICATE" : ""}\t${r.section}\t${r.title.slice(0, 70)}`);
+    const next = (kind, chapter) => 1 + Math.max(0, ...rows.filter((r) => r.kind === kind && r.chapter === chapter && !isList(r)).map((r) => r.n));
+    console.log(`\nNext free numbers: ${[2, 3].map((c) => `Hình ${c}.${next("Hình", c)}, Bảng ${c}.${next("Bảng", c)}`).join(" | ")} (chapter 1: Hình 1.${next("Hình", 1)}, Bảng 1.${next("Bảng", 1)})`);
+    return;
+  }
+  if (cmd === "edit-table-cell") {
+    // Replaces the text of one cell of the table that follows a caption, e.g. --caption "Bảng 2.25." --row 19 --col 5 --text "...".
+    // Row 1 is the header row. The caption must start a paragraph found exactly once; the table is the next one below it.
+    const caption = flag(args, "caption");
+    const row = Number(flag(args, "row"));
+    const col = Number(flag(args, "col"));
+    const text = flag(args, "text");
+    if (!caption || !row || !col || text == null) throw new Error('Give --caption "<start of the caption>" --row N --col N --text "<new text>".');
+    const doc = await getDoc();
+    const caps = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      if ((el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").startsWith(caption) && el.startIndex >= 0) caps.push(el);
+    }
+    const body = doc.body.content;
+    const real = caps.filter((c) => !body.some((b) => b.table && b.startIndex <= c.startIndex && c.startIndex < b.endIndex) || true);
+    const inList = (c) => { const h = [...findHeadings(doc)].reverse().find((x) => x.start <= c.startIndex); return h && /^DANH/.test(h.text); };
+    const found = real.filter((c) => !inList(c));
+    if (found.length !== 1) throw new Error(`The caption must start exactly one paragraph outside the lists (found ${found.length}). Nothing was changed.`);
+    const table = body.find((b) => b.table && b.startIndex > found[0].startIndex);
+    if (!table) throw new Error("No table follows that caption.");
+    if (row < 1 || row > table.table.rows || col < 1 || col > table.table.columns) throw new Error(`Cell ${row},${col} is outside the table (${table.table.rows} x ${table.table.columns}).`);
+    const cell = table.table.tableRows[row - 1].tableCells[col - 1];
+    const startIndex = cell.content[0].startIndex;
+    const endIndex = cell.content.at(-1).endIndex - 1;
+    const old = cell.content.flatMap((c) => (c.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "")).join("").trim();
+    console.log(`Cell ${row},${col} of the table after "${caption}": "${old}" -> "${text}"`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    const requests = [];
+    if (endIndex > startIndex) requests.push({ deleteContentRange: { range: { startIndex, endIndex } } });
+    requests.push({ insertText: { location: { index: startIndex }, text } });
+    requests.push({ updateTextStyle: { range: { startIndex, endIndex: startIndex + text.length }, textStyle: { weightedFontFamily: { fontFamily: FORMAT.font }, fontSize: { magnitude: FORMAT.small, unit: "PT" }, bold: row === 1 }, fields: "weightedFontFamily,fontSize,bold" } });
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "replace-text") {
+    // Replaces one whole paragraph by exact text. The old paragraph must occur exactly once. Only for text the agent wrote itself.
+    const from = flag(args, "from");
+    const to = flag(args, "to");
+    if (!from || !to) throw new Error('Give --from "<whole paragraph>" and --to "<new paragraph>".');
+    const doc = await getDoc();
+    let count = 0;
+    for (const el of paragraphsOf(doc.body.content)) {
+      if ((el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "") === from) count++;
+    }
+    console.log(`Paragraph found ${count} time(s).`);
+    if (count !== 1) throw new Error("The paragraph must occur exactly once. Nothing was changed.");
+    if (!args.includes("--yes")) { console.log(`Will become: ${to}\n\nDry run. Nothing was written. Add --yes to write.`); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ replaceAllText: { containsText: { text: from, matchCase: true }, replaceText: to } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "delete-block") {
+    // Deletes a block the agent wrote, on the human's explicit request: from the paragraph that starts with --from up to, not
+    // including, the paragraph that starts with --until. Both must be found exactly once outside the lists, the block must not
+    // contain a heading, and it is a dry run until --yes. This is the only command besides edit-table-cell that removes text.
+    const from = flag(args, "from");
+    const until = flag(args, "until");
+    if (!from || !until) throw new Error('Give --from "<start of the first paragraph>" and --until "<start of the paragraph after the block>".');
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const paras = [...paragraphsOf(doc.body.content)];
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+    const inList = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h && /^DANH/.test(h.text); };
+    const a = paras.filter((el) => textOf(el).startsWith(from) && !inList(el));
+    const b = paras.filter((el) => textOf(el).startsWith(until) && !inList(el));
+    if (a.length !== 1 || b.length !== 1) throw new Error(`--from found ${a.length}, --until found ${b.length} (each must be exactly 1). Nothing was changed.`);
+    const startIndex = a[0].startIndex;
+    const endIndex = b[0].startIndex;
+    if (endIndex <= startIndex) throw new Error("--until must come after --from.");
+    if (headings.some((h) => h.start >= startIndex && h.start < endIndex)) throw new Error("The block contains a heading. Nothing was changed.");
+    const inside = paras.filter((el) => el.startIndex >= startIndex && el.startIndex < endIndex);
+    const tables = doc.body.content.filter((c) => c.table && c.startIndex >= startIndex && c.endIndex <= endIndex).length;
+    console.log(`Block to delete: ${inside.length} paragraph(s) (including table cells) and ${tables} table(s), characters ${startIndex}-${endIndex}.`);
+    for (const el of inside.slice(0, 6)) console.log(`  ${textOf(el).trim().slice(0, 90)}`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was deleted. Add --yes to delete."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteContentRange: { range: { startIndex, endIndex } } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nDeleted.");
+    return;
+  }
+  if (cmd === "delete-table-row") {
+    // Deletes one row of the table that follows a caption (row 1 is the header row). Dry run until --yes.
+    const caption = flag(args, "caption");
+    const row = Number(flag(args, "row"));
+    if (!caption || !row) throw new Error('Give --caption "<start of the caption>" --row N.');
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const caps = [...paragraphsOf(doc.body.content)].filter((el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").startsWith(caption) && !((h) => h && /^DANH/.test(h.text))([...headings].reverse().find((x) => x.start <= el.startIndex)));
+    if (caps.length !== 1) throw new Error(`The caption must start exactly one paragraph outside the lists (found ${caps.length}).`);
+    const table = doc.body.content.find((b) => b.table && b.startIndex > caps[0].startIndex);
+    if (!table || row < 2 || row > table.table.rows) throw new Error("No such row (the header row cannot be deleted).");
+    const text = table.table.tableRows[row - 1].tableCells.map((c) => c.content.flatMap((x) => (x.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "")).join("").trim()).join(" | ");
+    console.log(`Row ${row} of the table after "${caption}": ${text}`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was deleted. Add --yes to delete."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteTableRow: { tableCellLocation: { tableStartLocation: { index: table.startIndex }, rowIndex: row - 1, columnIndex: 0 } } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nDeleted.");
+    return;
+  }
+  if (cmd === "link-citations") {
+    const doc = await getDoc();
+    const plan = buildCitationLinks(doc);
+    const refsUrl = `https://docs.google.com/document/d/${doc.documentId}/edit#heading=${pickHeading(findHeadings(doc), "TÀI LIỆU THAM KHẢO").id}`;
+    console.log(`References found : ${plan.known.size} (${plan.urls.size} with a web address, ${plan.known.size - plan.urls.size} without: those link to the reference list)`);
+    console.log(`Markers to link  : ${plan.requests.length}. Already linked, skipped: ${plan.skipped}.`);
+    for (const [n, c] of [...plan.counts].sort((a, b) => a[0] - b[0])) console.log(`  [${n}] x${c} -> ${plan.urls.get(n) ?? refsUrl}`);
     if (!plan.requests.length) return;
     if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
     await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: plan.requests, writeControl: { requiredRevisionId: doc.revisionId } }) });

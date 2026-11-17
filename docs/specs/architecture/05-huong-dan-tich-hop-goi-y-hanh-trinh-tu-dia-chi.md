@@ -439,7 +439,7 @@ Quy trình repo bắt buộc: gọi `UniBot <jira-key> <việc>`; không code kh
 | 7 | `JourneyGuideBuilder` | Test: mẫu câu đúng số mét, số điểm dừng, nhắc quẹt xuống | Mọi số lấy từ kết quả tính, không tự viết |
 | 8 | Màn hình: ô điểm đi, điểm đến, thanh ưu tiên, thẻ kết quả, danh sách bước, bản đồ | Màn `/journey` (tên do task chốt) | Qua `approve ui` trước khi chạy lint và test |
 | 9 | Trang quản trị mô hình AI cho đội kỹ thuật | API đọc, API bật/tắt, màn danh sách (mục 5.1) | Làm sau bước 6; có thể cắt phần "trạng thái chạy" nếu hết thời gian |
-| 10 | OpenAPI, overview, `DELIVERY.md`, nhật ký thiết kế | `docs/api/`, `docs/overview/` | Theo `unipass-api-docs`, `unipass-overview-docs` |
+| 10 | OpenAPI, overview, `DELIVERY.md`, nhật ký thiết kế | `docs/api/`, `docs/overview/` | Theo `unipass-api-docs`, `unipass-graduation-report` |
 
 Quy tắc code của repo cần nhớ: trả `ApiResponse<T>`, lỗi bằng `AppException`, ghi `tblSystemLog`, chuyển entity sang DTO **chỉ qua MapStruct**, mọi hằng số chưa có nguồn đọc từ cấu hình (`.env` và `frontend/.env.example`).
 

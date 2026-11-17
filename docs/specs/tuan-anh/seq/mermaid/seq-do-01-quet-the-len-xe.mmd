@@ -1,0 +1,36 @@
+%% id: seq-do-01-quet-the-len-xe
+%% name: Seq quet the len xe thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as GateTapPanel
+  participant C@{ "type": "control" } as TapController
+  participant S@{ "type": "control" } as TapServiceImpl
+  participant M@{ "type": "control" } as FareMediumService
+  participant W@{ "type": "control" } as RideWalletService
+  participant F@{ "type": "control" } as FraudTravelAlertService
+  participant J@{ "type": "entity" } as RideJdbcRepository
+  U->>G: Đưa mã QR của thẻ ảo vào đầu đọc
+  G->>G: submitQr(raw)
+  G->>C: POST /api/v1/taps
+  C->>S: processTap(request)
+  S->>S: processTapChecked(request)
+  S->>M: findByQr(qrCode)
+  M-->>S: return FareMediumLookup
+  S->>S: tapIn(request, businessDate, route, medium)
+  S->>S: decideCoverage(route, passengerId, medium, mode)
+  S->>J: insertOpen(draft)
+  J-->>S: return rideId
+  S->>W: holdFare(command)
+  alt đủ số dư để giữ cước
+    W-->>S: return FareHoldResult
+    S->>J: updateAfterTapIn(rideId, businessDate, heldAmountVnd, fareRuleId)
+    J-->>S: return chuyến đã ghi số tiền giữ
+    S->>F: checkAfterTap(medium, tappedAt, priorAllow)
+    F-->>S: return đã kiểm tra hai lần quẹt
+  else
+    W-->>S: return lỗi thiếu số dư
+  end
+  S-->>C: return TapResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Cho qua cổng hoặc báo từ chối

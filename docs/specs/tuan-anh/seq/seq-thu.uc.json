@@ -1,0 +1,872 @@
+{
+  "project": "seq-thu",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "seq-do-01-quet-the-len-xe",
+      "name": "Seq quet the len xe thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "GateTapPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TapController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TapServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "M",
+          "name": "FareMediumService",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "RideWalletService",
+          "kind": "control"
+        },
+        {
+          "id": "F",
+          "name": "FraudTravelAlertService",
+          "kind": "control"
+        },
+        {
+          "id": "J",
+          "name": "RideJdbcRepository",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Đưa mã QR của thẻ ảo vào đầu đọc"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "submitQr(raw)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/taps"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "processTap(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "processTapChecked(request)"
+        },
+        {
+          "from": "S",
+          "to": "M",
+          "text": "findByQr(qrCode)"
+        },
+        {
+          "from": "M",
+          "to": "S",
+          "text": "return FareMediumLookup",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "tapIn(request, businessDate, route, medium)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "decideCoverage(route, passengerId, medium, mode)"
+        },
+        {
+          "from": "S",
+          "to": "J",
+          "text": "insertOpen(draft)"
+        },
+        {
+          "from": "J",
+          "to": "S",
+          "text": "return rideId",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "W",
+          "text": "holdFare(command)"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "đủ số dư để giữ cước",
+              "steps": [
+                {
+                  "from": "W",
+                  "to": "S",
+                  "text": "return FareHoldResult",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "J",
+                  "text": "updateAfterTapIn(rideId, businessDate, heldAmountVnd, fareRuleId)"
+                },
+                {
+                  "from": "J",
+                  "to": "S",
+                  "text": "return chuyến đã ghi số tiền giữ",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "F",
+                  "text": "checkAfterTap(medium, tappedAt, priorAllow)"
+                },
+                {
+                  "from": "F",
+                  "to": "S",
+                  "text": "return đã kiểm tra hai lần quẹt",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "W",
+                  "to": "S",
+                  "text": "return lỗi thiếu số dư",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TapResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Cho qua cổng hoặc báo từ chối",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-do-02-quet-the-xuong-xe",
+      "name": "Seq quet the xuong xe thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "GateTapPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TapController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TapServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "RideWalletService",
+          "kind": "control"
+        },
+        {
+          "id": "J",
+          "name": "RideJdbcRepository",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Đưa mã QR vào đầu đọc khi xuống xe hoặc ra ga"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "submitQr(raw)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/taps"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "processTap(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "processTapChecked(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "tapOut(request, businessDate, route, medium)"
+        },
+        {
+          "from": "S",
+          "to": "J",
+          "text": "findOpenByFareMedium(fareMediumId)"
+        },
+        {
+          "from": "J",
+          "to": "S",
+          "text": "return RideRecord đang mở",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "resolveAlightingVariant(open, activeVariants, stopId)"
+        },
+        {
+          "note": "Cả điểm lên và điểm xuống trong Vành đai 1 thì miễn cước buýt",
+          "over": "S"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "xe buýt trả bằng ví",
+              "steps": [
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "releaseBusHoldAtExit(open, routeVariantId, originSeqNo, alightSeqNo, ring1Waived)"
+                },
+                {
+                  "from": "S",
+                  "to": "W",
+                  "text": "releaseFare(command)"
+                },
+                {
+                  "from": "W",
+                  "to": "S",
+                  "text": "return FareReleaseResult",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "note": "Metro trả bằng ví, không có tiền giữ trước",
+                  "over": "S"
+                },
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "chargeMetroAtExit(transitAccountId, open, routeVariantId, fromSeqNo, toSeqNo)"
+                },
+                {
+                  "from": "S",
+                  "to": "W",
+                  "text": "chargeFare(command)"
+                },
+                {
+                  "from": "W",
+                  "to": "S",
+                  "text": "return FareChargeResult",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "S",
+          "to": "J",
+          "text": "completeRide(rideId, businessDate, routeVariantId, tapOutId)"
+        },
+        {
+          "from": "J",
+          "to": "S",
+          "text": "return chuyến đã đóng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TapResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Cho ra khỏi cổng",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-do-03-goi-y-hanh-trinh",
+      "name": "Seq goi y hanh trinh thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "DirectionsScreen",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "JourneyController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "JourneyRecommendationServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "PA",
+          "name": "PassengerAccountService",
+          "kind": "control"
+        },
+        {
+          "id": "P",
+          "name": "JourneyPlanner",
+          "kind": "control"
+        },
+        {
+          "id": "FS",
+          "name": "FareService",
+          "kind": "control"
+        },
+        {
+          "id": "PF",
+          "name": "JourneyParetoFilter",
+          "kind": "control"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Chọn điểm đi, điểm đến và bấm tìm đường"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "search(from, to)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/journeys/recommend"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "recommend(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "loadSnapshot(day)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "resolve(point, snapshot)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "nearby(point, resolved, snapshot)"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "findMyOpenAccountId()"
+        },
+        {
+          "from": "PA",
+          "to": "S",
+          "text": "return tài khoản đi lại nếu có",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "P",
+          "text": "plan(network, params, access, egress)"
+        },
+        {
+          "from": "P",
+          "to": "S",
+          "text": "return danh sách RawJourney",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "rank(raws, snapshot, priority, hasPass, lowWallet)"
+        },
+        {
+          "from": "S",
+          "to": "FS",
+          "text": "calculateFare(request)"
+        },
+        {
+          "from": "FS",
+          "to": "S",
+          "text": "return FareQuoteResponse",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PF",
+          "text": "filter(items, minutes, fareVnd, transfers)"
+        },
+        {
+          "from": "PF",
+          "to": "S",
+          "text": "return các hành trình không bị vượt trội",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return JourneyRecommendResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị hành trình, đánh dấu Gợi ý cho bạn",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-01-nap-vi-tao-yeu-cau",
+      "name": "Seq nap vi tao yeu cau thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "WalletTopUpForm",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TopUpPaymentController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TopUpPaymentServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "P",
+          "name": "WalletPinService",
+          "kind": "control"
+        },
+        {
+          "id": "Z",
+          "name": "ZaloPayGatewayClient",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "Cổng ZaloPay",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Nhập số tiền và bấm nạp"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "onAmountFinish(values)"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Yêu cầu nhập mã PIN",
+          "type": "return"
+        },
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Nhập mã PIN và xác nhận"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "confirmPin(values)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/wallets/{transitAccountId}/top-up-requests"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "createTopUp(transitAccountId, request, idempotencyKey, clientIp)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "doCreate(userId, transitAccountId, amount, pin)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "requireOwnedAccount(userId, transitAccountId, method)"
+        },
+        {
+          "from": "S",
+          "to": "P",
+          "text": "verifyPin(transitAccountId, pin)"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "mã PIN đúng",
+              "steps": [
+                {
+                  "from": "P",
+                  "to": "S",
+                  "text": "return xác nhận mã PIN",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "Z",
+                  "text": "createOrder(fields)"
+                },
+                {
+                  "from": "Z",
+                  "to": "W",
+                  "text": "Tạo đơn thanh toán"
+                },
+                {
+                  "from": "W",
+                  "to": "Z",
+                  "text": "return địa chỉ thanh toán",
+                  "type": "return"
+                },
+                {
+                  "from": "Z",
+                  "to": "S",
+                  "text": "return CreatedOrder",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "present(payment)"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "P",
+                  "to": "S",
+                  "text": "return lỗi sai mã PIN",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TopUpRequestResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị mã QR hoặc báo sai mã PIN",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-02-nap-vi-xac-nhan",
+      "name": "Seq nap vi xac nhan thanh toan thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "CB",
+          "name": "ZaloPayCallbackController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TopUpPaymentServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "L",
+          "name": "LedgerService",
+          "kind": "control"
+        },
+        {
+          "id": "N",
+          "name": "NotificationPublisher",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "Cổng ZaloPay",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "W",
+          "text": "Quét mã QR và xác nhận thanh toán"
+        },
+        {
+          "from": "W",
+          "to": "CB",
+          "text": "POST /api/v1/payments/zalopay/callback"
+        },
+        {
+          "from": "CB",
+          "to": "S",
+          "text": "confirmFromCallback(callback)"
+        },
+        {
+          "note": "Kiểm tra chữ ký của ZaloPay và mã ứng dụng",
+          "over": "S"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "acceptCollectedPayment(paymentId, gatewayAmount)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "creditIfCollected(payment, gatewayAmount)"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "số tiền khớp và chưa cộng",
+              "steps": [
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "credit(payment)"
+                },
+                {
+                  "from": "S",
+                  "to": "L",
+                  "text": "post(transitAccountId, type, direction, amountVnd, source)"
+                },
+                {
+                  "from": "L",
+                  "to": "S",
+                  "text": "return LedgerEntryRecord",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "N",
+                  "text": "publish(event)"
+                },
+                {
+                  "from": "N",
+                  "to": "S",
+                  "text": "return đã gửi thông báo",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "CB",
+                  "text": "return ZaloPayCallbackResponse thành công",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "S",
+                  "to": "CB",
+                  "text": "return từ chối hoặc đã cộng trước đó",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "CB",
+          "to": "W",
+          "text": "return kết quả xác nhận",
+          "type": "return"
+        },
+        {
+          "from": "W",
+          "to": "U",
+          "text": "return Thanh toán thành công",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-03-nap-vi-xem-ket-qua",
+      "name": "Seq nap vi xem ket qua thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "F",
+          "name": "ZaloPayScanPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TopUpPaymentController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TopUpPaymentServiceImpl",
+          "kind": "control"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "F",
+          "text": "Giữ màn hình mã QR đang mở"
+        },
+        {
+          "from": "F",
+          "to": "C",
+          "text": "GET /api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "getStatus(transitAccountId, paymentId, clientIp)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "refreshFromGateway(payment)"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TopUpRequestResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "F",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "F",
+          "to": "U",
+          "text": "return Hiển thị nạp thành công hoặc tiếp tục chờ",
+          "type": "return"
+        }
+      ]
+    }
+  ]
+}

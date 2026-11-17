@@ -1,0 +1,19 @@
+%% id: uc-thu-03-vi-va-nap-tien
+%% name: UC chi tiet vi va nap tien
+%% srs: vi=UP-WAL-01, nap=UP-WAL-01, pin=UP-WAL-01, sodu=UP-WAL-01, saoke=UP-WAL-01, chitieu=UP-WAL-01, xemvi=UP-WAL-01
+flowchart LR
+  pax((Hành khách))
+  vi([Dùng ví và nạp tiền])
+  xemvi([Xem ví của tôi])
+  nap([Nạp tiền vào ví])
+  pin([Đặt hoặc đổi mã PIN ví])
+  sodu([Xem số dư ví])
+  saoke([Xem sao kê ví])
+  chitieu([Xem thống kê chi tiêu])
+  pax --> vi
+  nap -->|generalization| vi
+  sodu -->|generalization| vi
+  saoke -->|generalization| vi
+  chitieu -->|generalization| vi
+  vi -.->|include| xemvi
+  pin -.->|extend: Chưa có mã PIN| nap

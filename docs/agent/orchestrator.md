@@ -7,11 +7,11 @@ Sources of truth:
 - Database: `docs/database/`
 - P0 through 20/11: `docs/database/00-danh-gia-va-pham-vi.md`
 - Task lifecycle: `.vibe/<jira-key>/`
-- Thesis report: `docs/report/` (skill `unipass-gen-docs`, one owner's part at a time)
-- Paste-ready function sections: `docs/overview/` (skill `unipass-overview-docs`)
+- Thesis report: `docs/report/` (skill `unipass-graduation-report`, one owner's part at a time)
+- Paste-ready function sections: `docs/overview/` (skill `unipass-graduation-report`)
 - Domain SRS: `docs/specs/` (29148 outline, one file per area)
 
-Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-overview-docs` if they already exist. Documentation (`docs/overview/`, `docs/report/`) is strictly generated ONLY AFTER code implementation and all tests pass (at Step 4 Verify). Before asking the human to confirm step 3 or 4, run `unipass-review`.
+Skills for the gates: `unipass-analyze-specs`, `unipass-plan`, `unipass-implement`, `unipass-verify`, `unipass-deliver`. Before steps 1–3, read overview docs with `unipass-graduation-report` if they already exist. Documentation (`docs/overview/`, `docs/report/`) is strictly generated ONLY AFTER code implementation and all tests pass (at Step 4 Verify). Before asking the human to confirm step 3 or 4, run `unipass-review`.
 
 Execution Mode: **Inline execution only**, with one exception. UniBot runs every step sequentially in the main session. At step 4, after the tests pass and the docs are generated, UniBot calls three review sub-agents one after another: `auto-review`, `auto-review-docs`, `auto-review-round2` (`.claude/agents/`, `.cursor/agents/`). They only read files and write their own review or docs files, never ask the human, never spawn agents; what they need from the human goes into the review file and UniBot asks. Never delegate or split any other work.
 
@@ -26,7 +26,7 @@ Before every step:
 1. Search reputable primary sources (official documentation, and docs already in this repo).
 2. If the approach would adopt a library, tool, or public agent repository that this file does not already list as approved, stop and ask the user. Do not add it, copy it, or treat it as the design until they approve.
 3. Record the search and the decision in `.vibe/<jira-key>/SESSION.md` and in `SPECS.md`.
-4. Read `docs/overview/` for this function with `unipass-overview-docs` before analyzing, planning, or coding it. If an overview sentence and a database sentence disagree, ask. Do not start the step from memory.
+4. Read `docs/overview/` for this function with `unipass-graduation-report` before analyzing, planning, or coding it. If an overview sentence and a database sentence disagree, ask. Do not start the step from memory.
 
 Approved for this repo on 2026-10-07 (conventions only; do not scaffold an app until a task plan says so):
 
@@ -340,7 +340,7 @@ A UI change asked after `approve ui`, at step 3 or 4: set `"ui": "pending"`, sto
 2. On failure, fix code inside the plan and run again. Do not change the spec or the expected number to force a pass.
 3. When those cases pass, add the unit tests named in `PLAN.md`, one per Unit behaviors row, following `unipass-unit-test`. Run that command. Record the second run in `TEST.md`.
 4. Report pass/fail for both runs. For a task with screens, run `npm run build` in `frontend/` once, after both runs pass. A UI change asked at this step goes back to step 3a.
-5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate this function's documentation pages under `docs/overview/` (following `template.md` layout via `unipass-overview-docs`) and update thesis reports under `docs/report/` if applicable.
+5. **Generate documentation**: ONLY when all generated test cases and unit tests pass, generate this function's documentation pages under `docs/overview/` (following `template.md` layout via `unipass-graduation-report`) and update thesis reports under `docs/report/` if applicable.
 6. **Review chain** (sub-agents, in this order, before the final review):
    - `auto-review` reads the task's `SPECS.md`, `PLAN.md`, `TEST.md`, overview and database docs, reviews the code, and writes `.vibe/<jira-key>/REVIEW.md`.
    - If `REVIEW.md` lists a code defect (Blocker or Major marked `Mã`), UniBot, not a sub-agent, fixes the code inside the `PLAN.md` files, runs the tests again and records the results (at most three fix rounds). UniBot asks the human every question under `Câu hỏi cho người`.

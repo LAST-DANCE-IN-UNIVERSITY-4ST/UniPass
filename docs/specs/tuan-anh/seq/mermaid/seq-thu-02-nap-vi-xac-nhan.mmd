@@ -1,0 +1,28 @@
+%% id: seq-thu-02-nap-vi-xac-nhan
+%% name: Seq nap vi xac nhan thanh toan thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant CB@{ "type": "control" } as ZaloPayCallbackController
+  participant S@{ "type": "control" } as TopUpPaymentServiceImpl
+  participant L@{ "type": "control" } as LedgerService
+  participant N@{ "type": "control" } as NotificationPublisher
+  actor W as Cổng ZaloPay
+  U->>W: Quét mã QR và xác nhận thanh toán
+  W->>CB: POST /api/v1/payments/zalopay/callback
+  CB->>S: confirmFromCallback(callback)
+  Note over S: Kiểm tra chữ ký của ZaloPay và mã ứng dụng
+  S->>S: acceptCollectedPayment(paymentId, gatewayAmount)
+  S->>S: creditIfCollected(payment, gatewayAmount)
+  alt số tiền khớp và chưa cộng
+    S->>S: credit(payment)
+    S->>L: post(transitAccountId, type, direction, amountVnd, source)
+    L-->>S: return LedgerEntryRecord
+    S->>N: publish(event)
+    N-->>S: return đã gửi thông báo
+    S-->>CB: return ZaloPayCallbackResponse thành công
+  else
+    S-->>CB: return từ chối hoặc đã cộng trước đó
+  end
+  CB-->>W: return kết quả xác nhận
+  W-->>U: return Thanh toán thành công

@@ -1,0 +1,106 @@
+{
+  "project": "uc-thu-01",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "uc-thu-01-tinh-gia-ve-luot",
+      "name": "UC chi tiet tinh gia ve luot",
+      "type": "usecase",
+      "actors": [
+        {
+          "id": "pax",
+          "name": "Hành khách"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "taplen",
+          "name": "Quẹt thẻ lên xe hoặc vào ga",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "tapxuong",
+          "name": "Quẹt thẻ xuống xe hoặc ra ga",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "goiyhanhtrinh",
+          "name": "Xem gợi ý hành trình",
+          "source": "docs/specs/architecture/04-huong-dan-ai-goi-y-hanh-trinh.md"
+        },
+        {
+          "id": "goiyve",
+          "name": "Xem gợi ý gói vé",
+          "srs": "UP-AI-02"
+        },
+        {
+          "id": "tinh",
+          "name": "Tính giá vé lượt",
+          "srs": "UP-FARE-01"
+        },
+        {
+          "id": "quytac",
+          "name": "Chọn quy tắc giá theo ngày",
+          "srs": "UP-FARE-02"
+        },
+        {
+          "id": "congthuc",
+          "name": "Tính số tiền theo công thức",
+          "srs": "UP-FARE-03"
+        }
+      ],
+      "links": [
+        {
+          "from": "pax",
+          "to": "taplen",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "tapxuong",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "goiyhanhtrinh",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "goiyve",
+          "type": "association"
+        },
+        {
+          "from": "taplen",
+          "to": "tinh",
+          "type": "include"
+        },
+        {
+          "from": "tapxuong",
+          "to": "tinh",
+          "type": "include"
+        },
+        {
+          "from": "goiyhanhtrinh",
+          "to": "tinh",
+          "type": "include"
+        },
+        {
+          "from": "goiyve",
+          "to": "tinh",
+          "type": "include"
+        },
+        {
+          "from": "tinh",
+          "to": "quytac",
+          "type": "include"
+        },
+        {
+          "from": "tinh",
+          "to": "congthuc",
+          "type": "include"
+        }
+      ]
+    }
+  ]
+}
