@@ -33,7 +33,7 @@ function lintUseCase(d, report) {
     if ((link.type === "include" || link.type === "extend") && !(from === "usecase" && to === "usecase")) {
       report.error(where, `${link.type} ${link.from} -> ${link.to}: include and extend join two use cases`)
     }
-    if (link.type === "generalization" && from !== to) report.error(where, `generalization ${link.from} -> ${link.to}: both ends must be the same kind (actor with actor)`)
+    if (link.type === "generalization" && from !== to) report.error(where, `generalization ${link.from} -> ${link.to}: both ends must be the same kind (two actors or two use cases)`)
   }
   for (const actor of d.actors ?? []) {
     if (!connected.has(actor.id)) report.error(where, `actor "${actor.name}" is connected to no use case (each actor needs at least one)`)

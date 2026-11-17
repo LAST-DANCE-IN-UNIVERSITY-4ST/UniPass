@@ -178,6 +178,9 @@ export function parseMarkdown(src) {
   return blocks;
 }
 
+// In a table cell "<br>" is a line break: each step of a scenario table sits on its own line.
+const cellInline = (text) => inline(String(text).replace(/<br\s*\/?>/gi, "\n"));
+
 // Splits **bold** and `code` markers out of one line. Returns plain text and spans relative to that text.
 function inline(text) {
   let plain = "";
@@ -291,7 +294,7 @@ export function buildTableFill(doc, heading, tables, format = true) {
   for (let t = tables.length - 1; t >= 0; t--) {
     for (let r = tables[t].rows.length - 1; r >= 0; r--) {
       for (let c = tables[t].cols - 1; c >= 0; c--) {
-        const text = inline(tables[t].rows[r][c]).plain;
+        const text = cellInline(tables[t].rows[r][c]).plain;
         if (!text) continue;
         const index = found[t].table.tableRows[r].tableCells[c].content[0].startIndex;
         requests.push({ insertText: { location: { index }, text } });
@@ -354,7 +357,7 @@ export function buildRowFill(doc, heading, fillFrom, expectedRows, rows, format 
   const requests = [];
   for (let r = rows.length - 1; r >= 0; r--) {
     for (let c = rows[r].length - 1; c >= 0; c--) {
-      const text = inline(rows[r][c]).plain;
+      const text = cellInline(rows[r][c]).plain;
       if (!text) continue;
       const index = table.table.tableRows[fillFrom + r].tableCells[c].content[0].startIndex;
       requests.push({ insertText: { location: { index }, text } });
@@ -380,7 +383,7 @@ export function buildColumnFill(doc, heading, columnsBefore, cells, format = tru
   if (!table || table.table.columns !== columnsBefore + 1 || table.table.rows !== cells.length) throw new Error("The new column was not found where expected. Check the Doc.");
   const requests = [];
   for (let r = cells.length - 1; r >= 0; r--) {
-    const text = inline(cells[r]).plain;
+    const text = cellInline(cells[r]).plain;
     if (!text) continue;
     const index = table.table.tableRows[r].tableCells[columnsBefore].content[0].startIndex;
     requests.push({ insertText: { location: { index }, text } });
@@ -407,7 +410,7 @@ export function buildCellEdits(doc, heading, edits, format = true) {
     const endIndex = cell.content.at(-1).endIndex - 1;
     before.push({ ...e, old: cellText(cell) });
     if (endIndex > startIndex) requests.push({ deleteContentRange: { range: { startIndex, endIndex } } });
-    const text = inline(e.text).plain;
+    const text = cellInline(e.text).plain;
     requests.push({ insertText: { location: { index: startIndex }, text } });
     const range = { startIndex, endIndex: startIndex + text.length };
     requests.push({ updateTextStyle: { range, textStyle: { ...(format ? fontStyle(FORMAT.small) : {}), bold: e.row === 1 }, fields: (format ? "weightedFontFamily,fontSize," : "") + "bold" } });

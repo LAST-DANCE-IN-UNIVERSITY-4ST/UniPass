@@ -14,7 +14,7 @@ Patterns to follow:
 2. **Problem before solution.** The topic section starts from a concrete failure of the current way of working, then states what the system changes. The reader meets the need before the product.
 3. **Survey ends in a gap.** Each similar system gets strengths, weaknesses and one figure. A general assessment follows and names the gap. The gap is then answered by two or three differences of the project, each one checkable later in the thesis.
 4. **Technology entry = what + role here + one mechanism.** Each technology is explained by what it is, what it does in this system, and one concrete mechanism (for example "key lives 10 minutes in Redis, a second request in that window is rejected"). A bare list of names is not accepted.
-5. **Use case = diagram, then one table.** Fields: Tên use case, Mô tả, Tác nhân, Tiền điều kiện, Hậu điều kiện, Luồng sự kiện chính (numbered steps), Luồng ngoại lệ (numbered by the step it branches from), and for background work a separate Luồng xử lý ngầm.
+5. **Use case = diagram, then one table.** Fields: Tên use case, Mô tả, Tác nhân, Tiền điều kiện, Hậu điều kiện (one short sentence), Luồng sự kiện chính (one numbered step per line, actor and system alternating, starting with the actor), Luồng ngoại lệ (one numbered step per line, numbered by the step it branches from). No Luồng xử lý ngầm row.
 6. **Scope per actor, then limits.** Scope is stated per actor and per module, followed by what is out of scope and who owns it.
 7. **Entity relations as plain sentences.** "Một X có nhiều Y, mỗi Y thuộc một X" for every relation, then the diagram.
 8. **Database section lists every table with one line of purpose**, then the diagram.
@@ -88,10 +88,9 @@ Bảng 2.x. Kịch bản use case <tên>
 | Mô tả | one sentence: who does what for which result |
 | Tác nhân | main actor, then system actors |
 | Tiền điều kiện | states that must hold, one per line |
-| Hậu điều kiện | what is stored or changed, one per line |
-| Luồng sự kiện chính | numbered steps, actor then system |
-| Luồng ngoại lệ | "3.1. … 3.2. …" under the step that fails |
-| Luồng xử lý ngầm | only if a job or another module continues after the reply |
+| Hậu điều kiện | one short sentence, the result the actor sees, e.g. "Nhân viên hoặc hành khách đăng nhập thành công vào hệ thống" |
+| Luồng sự kiện chính | one step per line (`<br>`), one action per step, never a paragraph. Strictly alternating: step 1 is the actor, step 2 the system, step 3 the actor, and so on; subject named at the start of each step |
+| Luồng ngoại lệ | one step per line: "3.1. condition", "3.2. system response", numbered by the step that fails |
 ```
 
 ## E. Chapters III and IV

@@ -16,6 +16,7 @@ import { buildClassDiagram } from "./lib/classes.mjs"
 import { buildErDiagram } from "./lib/erd.mjs"
 import { SEQUENCE_STEREOTYPES, buildSequenceDiagram } from "./lib/sequence.mjs"
 import { USE_CASE_STEREOTYPES, buildUseCaseDiagram } from "./lib/usecase.mjs"
+import { lintSpec } from "./lib/lint.mjs"
 import { findVpHome, runVpCommand } from "./lib/vp.mjs"
 import { SharedModels, SpecError, escapeXml, fail } from "./lib/xml.mjs"
 import { findRepoRoot } from "./lib/sources.mjs"
@@ -53,17 +54,19 @@ const BUILDERS = {
 }
 
 function parseArgs(argv) {
-  const args = { spec: null, out: null, vpHome: process.env.VP_HOME ?? null, xmlOnly: false, skipSourceCheck: false }
+  const args = { spec: null, out: null, vpHome: process.env.VP_HOME ?? null, xmlOnly: false, lintOnly: false, strict: false, skipSourceCheck: false }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === "--out") args.out = argv[++i]
     else if (arg === "--vp-home") args.vpHome = argv[++i]
     else if (arg === "--xml-only") args.xmlOnly = true
+    else if (arg === "--lint-only") args.lintOnly = true
+    else if (arg === "--strict") args.strict = true
     else if (arg === "--skip-source-check") args.skipSourceCheck = true
     else if (!args.spec) args.spec = arg
     else fail(`Unknown argument: ${arg}`)
   }
-  if (!args.spec) fail("Usage: uc-to-vpp.mjs <spec.json> [--out DIR] [--vp-home DIR] [--xml-only] [--skip-source-check]")
+  if (!args.spec) fail("Usage: uc-to-vpp.mjs <spec.json> [--out DIR] [--vp-home DIR] [--xml-only] [--lint-only] [--strict] [--skip-source-check]")
   return args
 }
 
@@ -158,11 +161,17 @@ function main() {
   const specPath = resolve(args.spec)
   const spec = JSON.parse(readFileSync(specPath, "utf8"))
   validateSpec(spec)
+  const { errors, warnings } = lintSpec(spec)
+  for (const w of warnings) console.warn(`${args.strict ? "ERROR" : "WARN "} ${w}`)
+  for (const e of errors) console.error(`ERROR ${e}`)
+  console.log(`Lint: ${errors.length} error(s), ${warnings.length} warning(s)`)
+  if (errors.length || (args.strict && warnings.length)) fail("Fix the lint findings above (rules: template.md), then run again")
   if (!args.skipSourceCheck) {
     const report = verifySource(spec, findRepoRoot(dirname(specPath)))
     for (const line of [...report.warnings, ...report.errors]) console.error(line)
     if (report.errors.length) fail(`${report.errors.length} source error(s): the diagram says something the repo does not. Fix the JSON, or the source if the source is wrong. Nothing was drawn.`)
   }
+  if (args.lintOnly) return
   const name = basename(specPath).replace(/\.(uc|vpp)\.json$|\.json$/, "")
   const outDir = resolve(args.out ?? dirname(specPath))
   const imgDir = join(outDir, "img")
