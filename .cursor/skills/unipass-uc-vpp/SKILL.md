@@ -1,6 +1,6 @@
 ---
 name: unipass-uc-vpp
-description: Turn UniPass use-case, sequence, class, and ER diagrams into a Visual Paradigm project (.vpp) and Visual Paradigm-rendered PNG images, from one JSON source per module, drawn in the PTIT thesis template style (overview UC with system box and actor generalization, detail UC with extension points and a scenario table, boundary/control/entity sequence with returns and activations, entity class diagram with composition/aggregation, ERD with PK/FK/U/N). Use when the user asks to draw, convert, export, or capture UC / sequence / class / ERD in Visual Paradigm, after generating overview docs that contain diagrams, or to put diagram images into docs or the thesis.
+description: Turn UniPass use-case, sequence, class, and ER diagrams (with a UML standards lint, fact-list and verify loop) into a Visual Paradigm project (.vpp) and Visual Paradigm-rendered PNG images, from one JSON source per module, drawn in the PTIT thesis template style (overview UC with system box and actor generalization, detail UC with extension points and a scenario table, boundary/control/entity sequence with returns and activations, entity class diagram with composition/aggregation, ERD with PK/FK/U/N). Use when the user asks to draw, convert, export, or capture UC / sequence / class / ERD in Visual Paradigm, after generating overview docs that contain diagrams, or to put diagram images into docs or the thesis.
 ---
 
 # Diagrams to Visual Paradigm
@@ -32,6 +32,17 @@ Run this skill **after** writing or updating function docs that include diagrams
 3. Embed `img/<diagram-id>.png` in the markdown with its `Hình` caption. Replace Mermaid UC / sequence / class / ER blocks with the VP images when the JSON has them.
 
 Do not invent a use case, class, table, message, or extension point that no SRS / database doc / Answer cell supports.
+
+## Standards (read before writing a JSON)
+
+A diagram that renders is not a diagram that is correct. Four rules, then the per-type checklists in [template.md](template.md).
+
+1. **Pick the right diagram.** Time order between actors and components → sequence. Who does what with the system → use case. Entities of the domain → class. Tables → ERD. States of one entity (3 or more) and multi-role processes are not drawn here: see "Not drawn by this skill" in [template.md](template.md). One actor and one use case is overkill, say so and skip.
+2. **Write the fact-list first, in the reply, before the JSON.** Actors, main-flow steps, each alternative or error flow (`A1`, `A1.1`), each entity, each FK. Source each line: `docs/specs/`, `docs/database/`, `docs/overview/` or an Answer cell. A vague source gets a question, not a guess. Never add a branch, relationship or column to look complete.
+3. **A relationship needs a reason.** `include` only when the base can never finish without the included step. `extend` only for a conditional addition at a named extension point; the base must still make sense without it. An error branch is not automatically an `extend`. Association is the default. Direction: `include` base → included, `extend` extension → base. Cannot state the reason in one sentence: do not draw it.
+4. **Verify the picture against the fact-list**, not only for cut-off labels. Report `Coverage: {n}/{n} actors, {s}/{s} main steps, {m}/{m} alternative flows`. A missing item goes back into the JSON (at most 2 rounds), then ask the human.
+
+Size limits (split the figure, do not shrink it): use case more than 12 use cases; sequence more than 15 messages, 8 lifelines or fragments nested more than 2 deep; ERD one diagram per module.
 
 ## 1. JSON source
 
@@ -73,7 +84,7 @@ Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-
 ```
 
 - `system`: the boundary name. Give it on the **overview** diagram only. Without it no box is drawn (detail diagram).
-- `links[].type`: `association` (actor → UC), `generalization` (child actor → parent actor, triangle at the parent), `include` (base → included), `extend` (extension → base, optional `point`).
+- `links[].type`: `association` (actor → UC), `generalization` (child actor → parent actor, or child use case → parent use case; triangle at the parent), `include` (base → included), `extend` (extension → base, optional `point`).
 - `extensionPoints`: shown in the ellipse under "extension points". Visual Paradigm lists only points that an `extend` names, so the script refuses an unused one.
 - `actors[].side`: `left` (default) or `right`. A parent actor of a generalization stands one column further out.
 - `useCases[].col`: `0` or `1` to force a column. By default, use cases of a left actor go in column 0, included / extending ones in column 1.
@@ -173,11 +184,23 @@ Output next to the JSON:
 
 `--xml-only` writes the intermediate XML. `--out DIR` changes the output folder (use a scratch folder to try a change without touching a teammate's images).
 
+**Lint.** Every run first checks the JSON against the standards (UML 2.5.1 and [template.md](template.md)) and prints `Lint: N error(s), M warning(s)`. An error stops the run (dangling reference, include/extend pointing at each other, an actor in an include, PK that is NULL). A warning does not stop it but is a defect to fix before the image goes into the thesis: extend without extension point, lifeline without `boundary/control/entity`, call without return, last message not back to the user, alt without `else`, FK column without a line, class association without multiplicity, actor named like a code. `--lint-only` checks without calling Visual Paradigm, `--strict` turns warnings into errors. Fix the JSON, not the warning: do not rename things only to silence it. If a warning is a true exception, say why in the reply.
+
+Recommended loop: `--lint-only` until clean → generate → Read every PNG → coverage line.
+
 On Windows 11 Visual Paradigm prints a `wmic` IOException on every command. That is noise: the script ignores it and checks the real result.
 
 ## 3. Check the images
 
-Open every new or changed PNG with the Read tool. Look for: cut-off labels, a line through a shape, a missing extension point, a call without its return, black or transparent background around actors, overlapping fragments, wrong FK, an actor renamed with a digit. Fix the JSON and run again.
+Open every new or changed PNG with the Read tool. Rendering: cut-off labels, a line through a shape, overlapping `<<include>>` / `<<extend>>` labels, a missing extension point, black or transparent background around actors, overlapping fragments, an actor renamed with a digit. Content, against the fact-list:
+
+- [ ] Every actor, main-flow step and alternative flow is on the picture. A box that appears but whose step is missing still counts as missing.
+- [ ] Arrow directions: `include` ends at the included case, `extend` ends at the base, generalization triangle at the parent, composition diamond at the whole.
+- [ ] Sequence: each call that returns data has its dashed return; the last message reaches the user; guards read as business conditions; no secret or token in a message text.
+- [ ] ERD: every FK column has its line, cardinality reads parent `1` to child `0..*`, types and lengths match `docs/database/`.
+- [ ] Class: multiplicities on every association, owning FK in the database shows as composition or aggregation.
+
+Fix the JSON and run again, at most 2 rounds. Compile OK or a pretty picture is not "correct": say which items of the fact-list are covered.
 
 Watermarks: Community Edition stamps "Powered By Visual Paradigm Community Edition" in the bottom-right corner (a blank band is left for it). An **evaluation** copy of Visual Paradigm 18.0 stamps "Visual Paradigm Enterprise [evaluation copy]" diagonally across the whole image: do not put those images in the thesis. Use Community Edition or a licensed copy for the final images.
 
@@ -189,11 +212,11 @@ Watermarks: Community Edition stamps "Powered By Visual Paradigm Community Editi
 *Hình 3.1 Sơ đồ use-case tổng quan của hệ thống*
 ```
 
-After each detail use case image, add its scenario table (template in [template.md](template.md)). Link the `.vpp` and the JSON in the markdown header. Keep Mermaid only for diagram kinds this skill does not cover (activity, state).
+After each detail use case image, add its scenario table (template in [template.md](template.md)). Link the `.vpp` and the JSON in the markdown header. Keep Mermaid only for diagram kinds this skill does not cover (activity, state), with the rules in "Not drawn by this skill" of [template.md](template.md).
 
 ## Limits
 
-- Use case: association, actor generalization, include, extend with extension points, notes. No use-case generalization, no note anchor line.
+- Use case: association, actor and use-case generalization, include, extend with extension points, notes. No note anchor line. Keep a child use case off the exact row of its parent (the builder does this): Visual Paradigm draws a generalization between two level ellipses in the wrong place.
 - Sequence: calls, returns, self-messages, notes, combined fragments, one activation bar per lifeline. No create/destroy message, no nested activation, no duration constraint.
 - Class: attributes, operations, association, aggregation, composition, generalization, multiplicity.
 - ERD: tables, columns, PK / FK / unique / nullable, FK lines. Physical data model.
@@ -205,6 +228,7 @@ After each detail use case image, add its scenario table (template in [template.
 | Item | Source |
 |---|---|
 | Thesis layout | [template.md](template.md), from the PTIT report "Hệ thống tuyển dụng thông minh" (2025) |
+| Standards rules | Fact-list, relationship reasons, size limits and the verify loop adapted from the team's `diagram-skills-package` (its Mermaid / PlantUML renderers are not used here) |
 | Visual Paradigm CLI | `C:\Program Files\Visual Paradigm CE 17.2\scripts\*.bat` (or `Visual Paradigm 18.0`) |
 | Property names and values | `lib\openapi.jar` of the install, read with `javap -constants` (`IAssociationEnd`, `IConnectorUIModel`, `IUseCaseUIModel`, `IMessage`, `IDBColumn`) |
 | XML format | `ExportXML` of Visual Paradigm samples + ImportXML probes |

@@ -37,7 +37,9 @@ function validate(diagram, where) {
     if (link.type === "association") {
       if (!actorIds.has(link.from) || !useCases.has(link.to)) fail(`${label}: association goes from an actor to a use case`)
     } else if (link.type === "generalization") {
-      if (!actorIds.has(link.from) || !actorIds.has(link.to)) fail(`${label}: generalization goes from a child actor to its parent actor`)
+      const bothActors = actorIds.has(link.from) && actorIds.has(link.to)
+      const bothUseCases = useCases.has(link.from) && useCases.has(link.to)
+      if (!bothActors && !bothUseCases) fail(`${label}: generalization goes from a child actor to its parent actor, or from a child use case to its parent use case`)
     } else if (link.type === "include" || link.type === "extend") {
       if (!useCases.has(link.from) || !useCases.has(link.to)) fail(`${label}: ${link.type} joins two use cases`)
       if (link.point) {
@@ -68,7 +70,7 @@ function columnOf(useCase, links, actorSide) {
   const sides = links.filter((l) => l.type === "association" && l.to === useCase.id).map((l) => actorSide.get(l.from))
   if (sides.includes("left")) return 0
   const secondary = links.some(
-    (l) => (l.type === "include" && l.to === useCase.id) || (l.type === "extend" && l.from === useCase.id),
+    (l) => (l.type === "include" && l.to === useCase.id) || (l.type === "extend" && l.from === useCase.id) || (l.type === "generalization" && l.from === useCase.id),
   )
   const rightOnly = sides.length > 0 && sides.every((side) => side === "right")
   return secondary || rightOnly ? 1 : 0
@@ -136,10 +138,13 @@ function layout(diagram) {
   let fallbackY = top
   const col1Items = columns[1].map((uc) => {
     const partners = links
-      .filter((l) => l.type !== "association" && l.type !== "generalization" && (l.from === uc.id || l.to === uc.id))
+      .filter((l) => l.type !== "association" && (l.from === uc.id || l.to === uc.id))
       .map((l) => byId.get(l.from === uc.id ? l.to : l.from))
       .filter((p) => p && columns[0].includes(p))
-    const desiredY = partners.length ? partners.reduce((sum, p) => sum + p.y + p.h / 2, 0) / partners.length - uc.h / 2 : fallbackY
+    let desiredY = partners.length ? partners.reduce((sum, p) => sum + p.y + p.h / 2, 0) / partners.length - uc.h / 2 : fallbackY
+    // A use case exactly level with its parent makes Visual Paradigm draw the generalization line in the wrong place, so a child starts a little lower.
+    const childOfUseCase = links.some((l) => l.type === "generalization" && l.from === uc.id)
+    if (childOfUseCase && partners.length) desiredY += 40
     fallbackY += uc.h + ROW_GAP
     return { uc, desiredY, h: uc.h }
   })
@@ -288,8 +293,10 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
     }
     if (link.type === "generalization") {
       // Visual Paradigm stores a generalization from the parent to the child and draws the triangle at "from".
-      const child = actorById.get(link.from)
-      const parent = actorById.get(link.to)
+      const useCaseLink = ucById.has(link.from)
+      const child = useCaseLink ? ucById.get(link.from) : actorById.get(link.from)
+      const parent = useCaseLink ? ucById.get(link.to) : actorById.get(link.to)
+      const edge = useCaseLink ? ellipseEdge : actorEdge
       models += `\t\t<Model id="m_${relId}" modelType="Generalization"><ModelProperties><ModelRefProperty name="from"><ModelRef id="${parent.modelId}"/></ModelRefProperty><ModelRefProperty name="to"><ModelRef id="${child.modelId}"/></ModelRefProperty></ModelProperties></Model>\n`
       connectors += connectorXml({
         id: `c_${relId}`,
@@ -297,7 +304,7 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
         shapeType: "Generalization",
         from: `s_${parent.key}`,
         to: `s_${child.key}`,
-        points: [actorEdge(parent, center(child)), actorEdge(child, center(parent))],
+        points: [edge(parent, center(child)), edge(child, center(parent))],
         props: STRAIGHT_CONNECTOR,
       })
       return

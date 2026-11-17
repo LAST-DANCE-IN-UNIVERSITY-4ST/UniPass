@@ -54,28 +54,26 @@
       "name": "UC chi tiet dang nhap",
       "type": "usecase",
       "actors": [
-        { "id": "pax", "name": "Hành khách" },
-        { "id": "staff", "name": "Nhân viên" },
+        { "id": "user", "name": "Người dùng" },
         { "id": "mail", "name": "Dịch vụ email", "side": "right" }
       ],
       "useCases": [
-        { "id": "login", "name": "Đăng nhập", "col": 0, "extensionPoints": ["Sai email hoặc mật khẩu", "Khóa tài khoản tạm thời", "Xác thực OTP nhân viên", "Đổi mật khẩu bắt buộc"] },
-        { "id": "wrong", "name": "Sai email hoặc mật khẩu" },
+        { "id": "login", "name": "Đăng nhập", "col": 0, "extensionPoints": ["Khóa tài khoản tạm thời", "Đổi mật khẩu bắt buộc", "Xác thực OTP nhân viên"] },
+        { "id": "form", "name": "Nhập email và mật khẩu", "col": 1 },
         { "id": "lock", "name": "Khóa tài khoản tạm thời" },
-        { "id": "otp", "name": "Xác thực OTP nhân viên" },
         { "id": "must", "name": "Đổi mật khẩu bắt buộc" },
+        { "id": "otp", "name": "Xác thực OTP nhân viên" },
         { "id": "send", "name": "Gửi mã OTP", "col": 1 }
       ],
-      "notes": [{ "id": "n1", "text": "Hành khách đúng mật khẩu: tạo phiên ngay. Nhân viên: chưa có phiên, phải nhập OTP gửi qua email (UP-IAM-26)" }],
+      "notes": [{ "id": "n1", "text": "Hành khách đúng mật khẩu: tạo phiên ngay. Nhân viên: chưa có phiên, phải nhập OTP gửi qua email" }],
       "links": [
-        { "type": "association", "from": "pax", "to": "login" },
-        { "type": "association", "from": "staff", "to": "login" },
+        { "type": "association", "from": "user", "to": "login" },
         { "type": "association", "from": "mail", "to": "send" },
+        { "type": "include", "from": "login", "to": "form" },
         { "type": "include", "from": "otp", "to": "send" },
-        { "type": "extend", "from": "wrong", "to": "login", "point": "Sai email hoặc mật khẩu" },
         { "type": "extend", "from": "lock", "to": "login", "point": "Khóa tài khoản tạm thời" },
-        { "type": "extend", "from": "otp", "to": "login", "point": "Xác thực OTP nhân viên" },
-        { "type": "extend", "from": "must", "to": "login", "point": "Đổi mật khẩu bắt buộc" }
+        { "type": "extend", "from": "must", "to": "login", "point": "Đổi mật khẩu bắt buộc" },
+        { "type": "extend", "from": "otp", "to": "login", "point": "Xác thực OTP nhân viên" }
       ]
     },
     {
