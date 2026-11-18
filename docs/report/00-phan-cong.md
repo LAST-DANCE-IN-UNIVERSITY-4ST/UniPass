@@ -21,6 +21,8 @@ Ngày 26/10/2026 phần bù trừ chia đôi giữa Tuấn Anh và Kiên, theo c
 
 Bảo giữ nguyên module Đo.
 
+**Đổi ngày 16/11/2026 (UNI-90, câu Q25, theo lời người vận hành):** Tuấn Anh đảm nhận module Đo (tuyến, điểm dừng, quẹt vào, quẹt ra, chuyến đi). Bảo chỉ còn phần xác minh (xác thực căn cước, duyệt đối tượng miễn giảm), màn staff thống kê quẹt vào quẹt ra và tìm chuyến đi. Câu Q26 cùng ngày: Bảo giữ thêm phần hành khách và đối tượng miễn giảm, cảnh báo gian lận, và màn tìm tuyến, điểm dừng cho khách.
+
 Chi tiết từng module ở `docs/specs/<người>/00-module-*.md`. Giao diện giữa ba module: [03-giao-dien-module.md](../specs/architecture/03-giao-dien-module.md).
 
 ## Báo cáo gồm những file nào
@@ -58,6 +60,10 @@ Module: [00-module-thu.md](../specs/tuan-anh/00-module-thu.md).
 Không code trong phần này: ma trận ga, mô phỏng đổi giá, ca bán riêng, lịch sử gắn thẻ.
 
 Ngày 05/11/2026 (UNI-75), theo yêu cầu của người dùng, Tuấn Anh làm hộ hai việc ngoài phần Thu, không đổi chủ bảng: `GET /rides/mine` (lịch sử chuyến đi hành khách tự xem, đọc `tblRide` — bảng do **Bảo** sở hữu) và màn hình lập lịch/chọn bước chạy phân bổ `/settlement` (UI gọi API `SettlementRunController` có sẵn của **Kiên**, không thêm cron thật). Thêm nút hủy vé đã mua (`POST /passenger-tickets/{id}/cancel`, hoàn 100% qua `Payment`/`LedgerEntry` sẵn có) và PIN ví kiểu MoMo (bảng mới `tblWalletPin`, thuộc Thu). Chi tiết: `.vibe/UNI-75/SPECS.md` Q5–Q9.
+
+Ngày 10/11/2026 (UNI-79), theo yêu cầu của người dùng, anhnt9 (Thu) làm hộ thêm: (a) phần **hiển thị** màn bù trừ và sao kê của **Kiên** (ngày tháng, số tiền, dòng thời gian, khoá i18n trùng), không đổi logic tính hay duyệt; (b) **bản đồ tuyến và chuyến đi** của **Bảo** (`features/gate/**`, `features/ride/**`), thêm toạ độ điểm lên/xuống vào `GET /rides/mine`, và cập nhật dữ liệu ga thật trong `NetworkDemoSeeder` (không đổi cột, ghi nhật ký ở `docs/database/02-organization-network.md` §7). Không đổi chủ bảng. Chi tiết: `.vibe/UNI-79/SPECS.md`.
+
+Ngày 11/11/2026 (UNI-80), theo yêu cầu của người dùng, anhnt9 (Thu) làm hộ thêm các phần của **Bảo** (Đo) liên quan đến lịch sử chuyến và tra cứu chuyến: (a) `GET /rides/mine` nhận thêm bộ lọc `from`, `to`, `mode`, `q` (`RideController`, `RideHistoryService`, `RideHistoryServiceImpl`, `RideJdbcRepository`, `domain/ride/RideHistoryFilter`), không đổi bảng `tblRide`; (b) màn hình: `RideHistoryList`, `RideHistoryFilters`, `rideFilter.ts`, `PublishedTimetable` và `RouteExplorer` (nhận ô tìm và loại xe từ ngoài), cùng trang `/trips` gộp tìm chuyến, lịch sử và gợi ý. Logic ghi chuyến, ghép quẹt và cước vẫn thuộc Bảo. Chi tiết ở `docs/overview/chuong-3-cai-dat-kiem-thu/bao/uni-80-loc-lich-su-chuyen-di.md`.
 
 ## Bảo — Đo: ai đi, đi đâu, bao xa
 
@@ -247,3 +253,5 @@ Khiếu nại, thông báo, báo cáo ([09](../database/09-dispute-notification-
 - Lần đầu dùng một từ chuyên môn thì giải thích ngay trong câu đó.
 - Số tiền và số ga chỉ lấy từ tài liệu đã có. Thiếu thì ghi vào bảng câu hỏi, không tự điền.
 - Không chép lại danh sách cột. Ghi tên bảng và dẫn link.
+
+Ngày 12/11/2026 (UNI-83), theo yêu cầu của người dùng, anhnt9 (Thu) làm thêm ứng dụng di động cho hành khách ở `mobile/`, trong đó có các màn của **Bảo** (Đo): tuyến, bản đồ, giờ chạy, lịch sử chuyến và hồ sơ danh tính. Ứng dụng chỉ hiển thị dữ liệu từ API hiện có và dùng lại code web bằng `scripts/sync-mobile-shared.mjs`; không đổi bảng, không đổi logic ghi chuyến hay cước. Chi tiết ở `docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-83-qr-zalopay-va-app-mobile.md`.

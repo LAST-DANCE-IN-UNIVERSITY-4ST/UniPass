@@ -43,7 +43,7 @@ server/src/main/java/vn/unipass/
 | Response Message | Centralized `ResponseMessage` enum (e.g. `LOGIN_SUCCESS`, `FARE_QUOTE_SUCCESS`) |
 | Exceptions | `AppException(ErrorCode)` mapped by `GlobalExceptionHandler` to uniform `ApiResponse<Object>` |
 | Service Logging | Every service method logs via `@Slf4j` and records audit events to `tblSystemLog` managed via Flyway |
-| Configuration | Strictly from environment variables (`.env`). No hardcoded secrets or fallbacks |
+| Configuration | Strictly from environment variables (`.env`). No hardcoded secrets or fallbacks. A new variable is added in the same change to `.env.example` and to the `KEYS` list in `scripts/init-env.mjs`. Do not edit `.env` |
 | Object Mapping | MapStruct (`@Mapper(componentModel = "spring")`), mandatory for every entity-to-DTO conversion in `service`/`service.impl`. No hand-written `toResponse`/`toXxxResponse` or a `.builder()` copying entity fields. Several sources: add a parameter per source, `@Context` for a lookup map, or a `@Named` method for a code lookup; a value the service looked up or computed (price, `fareVnd`, `formulaDescription`) is a plain parameter, never read by the mapper itself |
 | Boilerplate | Lombok (`@Getter`, `@Setter`, `@Builder`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@FieldDefaults`) |
 | Security | Spring Security 6, Nimbus JOSE JWT (`MACSigner`, `MACVerifier`, `NimbusJwtDecoder`) |

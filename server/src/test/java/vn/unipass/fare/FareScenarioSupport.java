@@ -42,9 +42,10 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // Every CommandLineRunner seed flag pinned false: a developer's own .env may default them to true for `unipass
 // start` (UNI-75), and @TestPropertySource always wins over an inherited OS environment variable (UNI-75 regression).
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.wallet-demo.enabled=false",
         "unipass.seed.ticket-demo.enabled=false",
-        "unipass.seed.network-demo.enabled=false",
         "unipass.seed.clearing-demo.enabled=false",
         "unipass.seed.entitlement-catalog.enabled=false"
 })

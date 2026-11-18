@@ -130,7 +130,7 @@ Một hồ sơ có thể gắn nhiều chuyến / nhiều dòng sổ cái / mộ
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | NotificationTemplateId | int | NN | PK | |
-| TemplateCode | varchar(50) | NN | UX | `RIDE_CHARGED`, `TICKET_ACTIVATED`, `SETTLEMENT_PENDING_APPROVAL`, `DISPUTE_UPDATED` |
+| TemplateCode | varchar(50) | NN | UX | `RIDE_CHARGED`, `TICKET_ACTIVATED`, `SETTLEMENT_PENDING_APPROVAL`, `DISPUTE_UPDATED`, `TAP_DENIED_INSUFFICIENT_BALANCE` |
 | Channel | varchar(10) | NN | | `PUSH`, `EMAIL`, `SMS`, `IN_APP`, `WEBHOOK` |
 | TitleTemplate | varchar(200) | NN | | Có placeholder `{{var}}` |
 | BodyTemplate | text | NN | | |
@@ -240,3 +240,19 @@ PK ghép đủ 4 cột (hoặc dùng bigint identity + UX) để một instance 
 4. **Báo cáo không nhận SQL từ client** — chỉ `QueryKey` whitelist; kết quả lọc thêm theo `DataScope` của người xem.
 5. **RBAC:** `DISPUTE:CREATE` (passenger own / operator org), `DISPUTE:RESOLVE` (`SUPPORT_AGENT` / clearing), `REPORT:RUN`, `REPORT:READ`.
 6. PII trong body thông báo: không nhúng số CCCD/số thẻ; chỉ TicketNo che, số tiền, deep link.
+7. **Quét QR bị từ chối vì thiếu số dư:** khi giữ cước (`FARE_HOLD`) lúc lên xe trả `INSUFFICIENT_BALANCE`, hệ thống gửi `TAP_DENIED_INSUFFICIENT_BALANCE` (kênh `IN_APP`) cho chủ ví. Nội dung nêu giờ quét, điểm dừng, tuyến, số dư hiện tại và nhắc nạp tiền; không ghi số tiền cước cần giữ. Lượt lên xe bị hoàn tác nên thông báo lưu trong giao dịch riêng. Mỗi lần quét bị từ chối tạo một thông báo, chưa chống lặp. Bấm thông báo mở màn ví.
+
+## 7. Nhật ký thay đổi thiết kế
+
+Từ 12/11/2026 ba bảng thông báo (`tblNotificationTemplate`, `tblNotification`, `tblNotificationPreference`) được code ở mức **P1** theo UNI-81 (chủ bảng: Kiên). Khiếu nại (§4.1 đến §4.3) và báo cáo (§4.7 đến §4.9) vẫn **để trên giấy**. Kênh làm thật: `IN_APP` và `EMAIL`; `PUSH`, `SMS`, `WEBHOOK` là "designed, not built". Migration: `V39__notification.sql`. Không có bảng hay cột nào bị xóa. Có bốn lệch so với thiết kế gốc ở §4.4 và §4.5, nguồn là các ô Answer của `.vibe/UNI-81/SPECS.md`:
+
+| Ngày | Task | Thay đổi | Lý do (Answer) |
+|---|---|---|---|
+| 2026-11-11 | UNI-81 Q4 **B** | `tblNotification` là bảng thường, khóa chính `NotificationId`, không phân vùng theo `BusinessDate`, không khóa ghép. Giữ cột `BusinessDate`. Một tác vụ xóa dòng quá 90 ngày thay cho dọn partition. Phân vùng: "designed, not built" | Người dùng chọn B (2026-11-11): đúng cách P0 xử lý phân vùng hiện nay; `NOTIFICATION_RETENTION_DAYS` = 90 (11-system-audit) |
+| 2026-11-11 | UNI-81 Q4 **B** | Thêm cột `CreatedAt` vào `tblNotification` | Chỉ mục ở §4.5 dùng `CreatedAt` nhưng bảng không có cột này; người dùng chọn "thêm CreatedAt" |
+| 2026-11-11 | UNI-81 Q12 | Thêm cột `AttemptCount` vào `tblNotification` (số lần thử gửi) | Thử lại tối đa 3 lần, chờ 1 phút rồi 5 phút, sau đó `FAILED`; cần đếm số lần. Người dùng duyệt theo đề xuất R (2026-11-11) |
+| 2026-11-11 | UNI-81 Q17 | `tblNotificationTemplate`: ràng buộc duy nhất đổi từ `TemplateCode` thành `(TemplateCode, Channel)`; thêm chỉ mục cho khóa ngoại `NotificationTemplateId` | Mỗi dòng mẫu là một cặp (mã, kênh), một mã có thể có hai dòng `IN_APP` và `EMAIL`. Người dùng duyệt "duyệt" (2026-11-11) |
+| 2026-11-13 | UNI-87 | Thêm mẫu `TAP_DENIED_INSUFFICIENT_BALANCE` (`IN_APP`) vào `tblNotificationTemplate`, thêm bằng migration `V40__notification_tap_denied_balance.sql`; thêm quy tắc §6 mục 7. Không đổi cột hay bảng | Người dùng yêu cầu báo khi quét QR mà ví không đủ tiền và chọn tạo migration V40. Nội dung mẫu do người làm soạn, chưa có dòng Answer trong SPECS vì đây là sửa nhỏ ngoài quy trình 5 gate |
+| 2026-11-17 | UNI-90 | `tblNotificationTemplate` thêm `TICKET_CONCESSION_REFUND` (IN_APP, EMAIL) (V49); thư HTML cho thông báo này | Thông báo hoàn tiền chênh lệch vé tháng, bấm mở hóa đơn; thư EMAIL của mã này gửi dạng HTML kèm bản text và nút "Xem hóa đơn" | SPECS UNI-90 4b R8, R9. Các thông báo khác vẫn gửi dạng text | Một mã mới, hai mẫu; `EmailNotificationSender.sendHtml` | Gửi bằng bộ gửi biên lai nạp ví (bỏ qua tùy chọn kênh của khách, bỏ) |
+
+Chưa thống nhất, cần người xác nhận (docs không tự chọn): §6 mục 3 viết thông báo kỳ bù trừ gửi cho user có `SETTLEMENT:APPROVE`, còn UNI-81 chọn người duyệt theo `RequiredRoleCode` và `RequiredOrganizationType` của `tblApprovalPolicy` (08 §4.12, SPECS B15). §6 mục 6 viết "không nhúng số CCCD/số thẻ", còn thông báo định danh đang nêu CCCD che bốn số cuối (SPECS Q29). Hai điểm này nằm trong danh sách mở của `.vibe/UNI-81/SPECS.md` mục 6.1.

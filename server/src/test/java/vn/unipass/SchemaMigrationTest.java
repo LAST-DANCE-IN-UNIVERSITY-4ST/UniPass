@@ -53,8 +53,8 @@ class SchemaMigrationTest {
         flyway.migrate();
         // UNI-23 TEST T1: every migration applied on an empty database (SPECS §1.1, §1.11); V19 added by UNI-30 (Q6),
         // V20 by UNI-64 (TEST T1, Q1), V21 by UNI-37 (tblAiModelRegistry), V22 route_operator (UNI-59),
-        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73).
-        assertEquals("26", flyway.info().current().getVersion().getVersion());
+        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90).
+        assertEquals("50", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }
@@ -68,6 +68,66 @@ class SchemaMigrationTest {
         try (Connection admin = DriverManager.getConnection(adminUrl, user, password);
                 Statement statement = admin.createStatement()) {
             statement.execute("DROP DATABASE IF EXISTS " + TEST_DATABASE + " WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @DisplayName("V48 UNI-90: every table has DeletedAt, and CreatedBy and UpdatedBy are the last two columns of a table that has them")
+    void deletedAtOnEveryTableAndAuditColumnsLast() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement();
+                java.sql.ResultSet tables = statement.executeQuery("SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+                        + "AND tablename <> 'flyway_schema_history' ORDER BY tablename")) {
+            List<String> names = new ArrayList<>();
+            while (tables.next()) {
+                names.add(tables.getString(1));
+            }
+            assertFalse(names.isEmpty());
+            for (String table : names) {
+                List<String> columns = new ArrayList<>();
+                try (Statement inner = connection.createStatement();
+                        java.sql.ResultSet rs = inner.executeQuery("SELECT column_name FROM information_schema.columns "
+                                + "WHERE table_schema = 'public' AND table_name = '" + table + "' ORDER BY ordinal_position")) {
+                    while (rs.next()) {
+                        columns.add(rs.getString(1));
+                    }
+                }
+                assertTrue(columns.contains("deletedat"), table + " has no DeletedAt");
+                if (columns.contains("createdby")) {
+                    int size = columns.size();
+                    assertEquals("createdby", columns.get(size - 2), table + ": CreatedBy is not second to last");
+                    assertEquals("updatedby", columns.get(size - 1), table + ": UpdatedBy is not last");
+                    assertEquals("deletedat", columns.get(size - 3), table + ": DeletedAt is not just before CreatedBy");
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V49 UNI-90: tblPassengerTicket has RefundedVnd (default 0) and RefundEffectiveFrom, and the refund bill tables exist")
+    void concessionRefundColumnsAndTablesExist() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement();
+                java.sql.ResultSet rs = statement.executeQuery("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND ((table_name = 'tblpassengerticket' AND column_name IN ('refundedvnd', 'refundeffectivefrom')) "
+                        + "OR (table_name = 'tblconcessionrefundreceipt' AND column_name = 'receiptno') "
+                        + "OR (table_name = 'tblconcessionrefundline' AND column_name = 'refundvnd'))")) {
+            assertTrue(rs.next());
+            assertEquals(4, rs.getInt(1));
+        }
+    }
+
+    @Test
+    @DisplayName("V48 UNI-90: the SYSTEM account row keeps its audit values and is not marked deleted")
+    void systemAccountKeepsItsAuditValues() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement();
+                java.sql.ResultSet rs = statement.executeQuery("SELECT CreatedBy, UpdatedBy, DeletedAt FROM tblUserAccount "
+                        + "WHERE UserAccountId = '" + SYSTEM_ID + "'")) {
+            assertTrue(rs.next());
+            assertEquals(SYSTEM_ID, rs.getString(1));
+            assertEquals(SYSTEM_ID, rs.getString(2));
+            assertEquals(null, rs.getObject(3));
         }
     }
 

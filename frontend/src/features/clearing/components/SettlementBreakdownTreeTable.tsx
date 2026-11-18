@@ -14,6 +14,8 @@ import {
   formatDistanceKm,
   resolveRouteDisplayName,
 } from "../lib/clearingFormat"
+import { lineDistanceKm, riderSummary, sumKnown, sumKnownKm } from "../lib/lineMetrics"
+import type { RiderSummary } from "../lib/lineMetrics"
 import { PrintReportButton } from "./PrintReportButton"
 import { buildBreakdownReportDoc } from "../lib/runReportDocs"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -37,6 +39,7 @@ export interface TreeTableDetailItem {
   ticketCode: string // Mã vé (ticketNo đọc từ API)
   ticketName?: string // Tên vé / Tên sản phẩm vé
   passengerName?: string // Tên chủ sở hữu vé / Hành khách
+  riders?: RiderSummary | null // Vé lượt: tên người đi và số người chưa liệt kê (UNI-84)
   ticketType: string // Nhãn loại vé hiển thị: "Vé tháng liên thông"
   ticketTypeCode: string // Mã phân loại: "PASS_PRORATA" | "SINGLE_RIDE" | "DAY_PASS" | "FREE_IMPUTED"
   routeId?: number
@@ -46,8 +49,8 @@ export interface TreeTableDetailItem {
   modeName?: string
   orgCode?: string
   orgName?: string
-  aiBoardings: number // a_i (Số lần lên xe)
-  biDistanceKm: number // b_i (Cự ly km)
+  aiBoardings: number | null // a_i (Số lần lên xe); null khi API không có số liệu (UNI-84)
+  biDistanceKm: number | null // b_i (Cự ly km); null khi API không có số liệu (UNI-84)
   unitPriceModeText: string // Đơn giá theo mode
   baseFareVnd?: number
   perKmFareVnd?: number
@@ -172,12 +175,8 @@ export function SettlementBreakdownTreeTable({
         : (isMetro ? "Metro: 8.000đ + 850đ/km" : "Bus: 3.000đ + 450đ/km")
       const unitPriceModeText = line.unitPriceModeText || defaultModeText
 
-      const aiBoardings = line.aiBoardings ?? (isSingleRide ? 1 : (isMetro ? 24 : 16))
-      const biDistanceKm =
-        line.biDistanceKm ??
-        (line.totalDistanceM
-          ? Math.round((line.totalDistanceM / 1000) * 10) / 10
-          : (isMetro ? 13.0 : 22.0))
+      const aiBoardings = line.aiBoardings ?? null
+      const biDistanceKm = lineDistanceKm(line)
 
       const passengerName =
         line.passengerName ||
@@ -192,6 +191,7 @@ export function SettlementBreakdownTreeTable({
         ticketCode,
         ticketName: line.ticketName,
         passengerName,
+        riders: riderSummary(line),
         ticketType,
         ticketTypeCode,
         routeId: line.routeId,
@@ -227,9 +227,8 @@ export function SettlementBreakdownTreeTable({
       const first = children[0]
       const isSingle = first.ticketTypeCode === "SINGLE_RIDE"
       const totalAmount = children.reduce((acc, c) => acc + c.amountVnd, 0)
-      const totalAi = children.reduce((acc, c) => acc + c.aiBoardings, 0)
-      const totalBi =
-        Math.round(children.reduce((acc, c) => acc + c.biDistanceKm, 0) * 10) / 10
+      const totalAi = sumKnown(children.map((c) => c.aiBoardings))
+      const totalBi = sumKnownKm(children.map((c) => c.biDistanceKm))
 
       const orgNames = Array.from(new Set(children.map((c) => c.orgName).filter(Boolean)))
       const orgCodeDisplay = orgNames.length > 1 ? "MULTI_ORG" : first.orgCode
@@ -352,6 +351,7 @@ export function SettlementBreakdownTreeTable({
             Boolean(parent.passengerName && parent.passengerName.toLowerCase().includes(kw)) ||
             Boolean(parent.ticketName && parent.ticketName.toLowerCase().includes(kw)) ||
             Boolean(child.passengerName && child.passengerName.toLowerCase().includes(kw)) ||
+            Boolean(child.riders?.names.some((name) => name.toLowerCase().includes(kw))) ||
             Boolean(child.routeName && child.routeName.toLowerCase().includes(kw)) ||
             Boolean(child.routeCode && child.routeCode.toLowerCase().includes(kw)) ||
             Boolean(child.orgName && child.orgName.toLowerCase().includes(kw)) ||
@@ -381,9 +381,8 @@ export function SettlementBreakdownTreeTable({
 
       if (matchingChildren.length > 0) {
         const totalAmount = matchingChildren.reduce((acc, c) => acc + c.amountVnd, 0)
-        const totalAi = matchingChildren.reduce((acc, c) => acc + c.aiBoardings, 0)
-        const totalBi =
-          Math.round(matchingChildren.reduce((acc, c) => acc + c.biDistanceKm, 0) * 10) / 10
+        const totalAi = sumKnown(matchingChildren.map((c) => c.aiBoardings))
+        const totalBi = sumKnownKm(matchingChildren.map((c) => c.biDistanceKm))
 
         const routeNameDisplay = isScoped
           ? t("clearing.routesUnitCount", {
@@ -421,9 +420,8 @@ export function SettlementBreakdownTreeTable({
 
 
   // Summary calculations
-  const totalBoardings = filteredTreeItems.reduce((acc, p) => acc + p.aiBoardings, 0)
-  const totalDistance =
-    Math.round(filteredTreeItems.reduce((acc, p) => acc + p.biDistanceKm, 0) * 10) / 10
+  const totalBoardings = sumKnown(filteredTreeItems.map((p) => p.aiBoardings))
+  const totalDistance = sumKnownKm(filteredTreeItems.map((p) => p.biDistanceKm))
   const totalAmount = filteredTreeItems.reduce((acc, p) => acc + p.amountVnd, 0)
 
   // Columns definition
@@ -473,7 +471,30 @@ export function SettlementBreakdownTreeTable({
             </div>
           )
         }
-        return <span className="text-text-muted text-xs pl-2">—</span>
+        const riders = record.riders
+        if (!riders || (riders.names.length === 0 && riders.others === 0)) {
+          return <span className="text-text-muted text-xs pl-2">—</span>
+        }
+        if (riders.names.length === 0) {
+          return (
+            <div className="text-xs text-text pl-2">
+              {t("clearing.guestRider", { fallback: "Khách vãng lai" })}
+            </div>
+          )
+        }
+        return (
+          <div className="pl-2">
+            <div className="text-xs font-medium text-text">{riders.names.join(", ")}</div>
+            {riders.others > 0 && (
+              <div className="text-[10px] text-text-muted">
+                {t("clearing.andOtherRiders", {
+                  count: riders.others,
+                  fallback: `và ${riders.others} người khác`,
+                })}
+              </div>
+            )}
+          </div>
+        )
       },
     },
     {
@@ -604,12 +625,15 @@ export function SettlementBreakdownTreeTable({
       key: "aiBoardings",
       align: "right",
       width: 130,
-      sorter: (a, b) => a.aiBoardings - b.aiBoardings,
-      render: (val: number, record) => {
+      sorter: (a, b) => (a.aiBoardings ?? -1) - (b.aiBoardings ?? -1),
+      render: (val: number | null, record) => {
+        if (val === null) {
+          return <div className="text-text-muted text-xs">—</div>
+        }
         if (record.isParent) {
           return (
             <div className="font-bold text-text text-sm">
-              {val?.toLocaleString("vi-VN")}{" "}
+              {val.toLocaleString("vi-VN")}{" "}
               <span className="text-xs text-text-muted font-normal">
                 {t("clearing.unitTrips", { fallback: "lượt" })}
               </span>
@@ -618,7 +642,7 @@ export function SettlementBreakdownTreeTable({
         }
         return (
           <div className="text-text text-xs">
-            {val?.toLocaleString("vi-VN")}{" "}
+            {val.toLocaleString("vi-VN")}{" "}
             <span className="text-[11px] text-text-muted font-normal">
               {t("clearing.unitTrips", { fallback: "lượt" })}
             </span>
@@ -632,8 +656,11 @@ export function SettlementBreakdownTreeTable({
       key: "biDistanceKm",
       align: "right",
       width: 110,
-      sorter: (a, b) => a.biDistanceKm - b.biDistanceKm,
-      render: (val: number, record) => {
+      sorter: (a, b) => (a.biDistanceKm ?? -1) - (b.biDistanceKm ?? -1),
+      render: (val: number | null, record) => {
+        if (val === null) {
+          return <div className="text-text-muted text-xs">—</div>
+        }
         if (record.isParent) {
           return <div className="font-bold text-text text-sm">{formatDistanceKm(val)}</div>
         }
@@ -667,8 +694,8 @@ export function SettlementBreakdownTreeTable({
             {record.baseFareVnd && (
               <div className="text-[10px] text-text-muted">
                 {t("clearing.gateOpenFare", { fallback: "Mở cửa" })}{" "}
-                {record.baseFareVnd.toLocaleString("vi-VN")}đ •{" "}
-                {record.perKmFareVnd?.toLocaleString("vi-VN")}đ/km
+                {formatMoneyVnd(record.baseFareVnd)} •{" "}
+                {formatMoneyVnd(record.perKmFareVnd)}/km
               </div>
             )}
           </div>
@@ -915,13 +942,19 @@ export function SettlementBreakdownTreeTable({
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={5} align="right" className="!py-3">
                   <span className="text-text font-bold text-sm">
-                    {totalBoardings.toLocaleString("vi-VN")}{" "}
-                    {t("clearing.unitTrips", { fallback: "lượt" })}
+                    {totalBoardings === null ? (
+                      "—"
+                    ) : (
+                      <>
+                        {totalBoardings.toLocaleString("vi-VN")}{" "}
+                        {t("clearing.unitTrips", { fallback: "lượt" })}
+                      </>
+                    )}
                   </span>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={6} align="right" className="!py-3">
                   <span className="text-text font-bold text-sm">
-                    {formatDistanceKm(totalDistance)}
+                    {totalDistance === null ? "—" : formatDistanceKm(totalDistance)}
                   </span>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={7} className="!py-3">

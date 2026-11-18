@@ -18,6 +18,7 @@ export function listDevices(): Promise<AfcDeviceDto[]> {
 }
 
 /** Ordered stops with segment/cumulative metres for gate diagram. */
-export function fetchRouteStopSequence(routeId: number): Promise<RouteStopSequenceDto> {
-  return apiRequest<RouteStopSequenceDto>(`/routes/${routeId}/stop-sequence`)
+export function fetchRouteStopSequence(routeId: number, direction?: "OUT" | "IN"): Promise<RouteStopSequenceDto> {
+  const query = direction ? `?direction=${direction}` : ""
+  return apiRequest<RouteStopSequenceDto>(`/routes/${routeId}/stop-sequence${query}`)
 }

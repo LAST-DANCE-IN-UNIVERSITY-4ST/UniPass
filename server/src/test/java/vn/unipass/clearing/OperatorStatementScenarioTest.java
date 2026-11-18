@@ -40,6 +40,7 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import vn.unipass.auth.AuthScenarioSupport;
 import vn.unipass.database.ClearingDemoSeeder;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EvidenceStorage;
@@ -92,6 +93,14 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
                     return filename;
                 }
             };
+        }
+
+        @Override
+        public EvidenceUrlResponse createSignedUrl(String key) {
+            if (!storage.containsKey(key)) {
+                throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+            }
+            return new EvidenceUrlResponse("https://storage.test/sign/" + key + "?token=t", OffsetDateTime.now().plusSeconds(300));
         }
 
         @Override
@@ -235,7 +244,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.statement.organizationCode").value("TRANSERCO"))
                 .andExpect(jsonPath("$.data.routeItems.length()").value(Matchers.greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.data.routeItems[0].routeCode").value("DEMO-BUS-01"))
+                .andExpect(jsonPath("$.data.routeItems[0].routeCode").value(ClearingDemoSeeder.BUS_ROUTE_CODE))
                 .andExpect(jsonPath("$.data.routeItems[0].boardingsCount").value(20))
                 .andExpect(jsonPath("$.data.routeItems[0].totalDistanceM").value(50000))
                 .andExpect(jsonPath("$.data.routeItems[0].totalDistanceKm").value(50.0))
@@ -249,7 +258,7 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.statement.organizationCode").value("METRO"))
                 .andExpect(jsonPath("$.data.routeItems.length()").value(Matchers.greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.data.routeItems[0].routeCode").value("DEMO-METRO-01"))
+                .andExpect(jsonPath("$.data.routeItems[0].routeCode").value(ClearingDemoSeeder.METRO_ROUTE_CODE))
                 .andExpect(jsonPath("$.data.routeItems[0].boardingsCount").value(10))
                 .andExpect(jsonPath("$.data.routeItems[0].totalDistanceM").value(40000))
                 .andExpect(jsonPath("$.data.routeItems[0].totalDistanceKm").value(40.0))
@@ -450,6 +459,25 @@ class OperatorStatementScenarioTest extends AuthScenarioSupport {
                 .andReturn().getResponse().getContentAsByteArray();
 
         assertThat(downloaded).isEqualTo(content);
+    }
+
+    @Test
+    @DisplayName("UNI-86 T3 the signed URL of a statement's evidence file follows the same organization rule as the download: Metro 403, Transerco 200 (Q12)")
+    void uni86_t3_signedUrlFollowsTheOrganizationRule() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "proof.pdf", "application/pdf", "signed url proof".getBytes(StandardCharsets.UTF_8));
+        String uploadResp = mvc.perform(multipartRequest(STATEMENTS + "/" + transercoStatementId + "/evidence", file, transercoCookie))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long evidenceId = objectMapper.readTree(uploadResp).at("/data/statementEvidenceId").asLong();
+        String path = STATEMENTS + "/" + transercoStatementId + "/evidence/" + evidenceId + "/download-url";
+
+        mvc.perform(get(path, metroCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()));
+        mvc.perform(get(path, transercoCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").isNotEmpty())
+                .andExpect(jsonPath("$.data.expiresAt").isNotEmpty());
     }
 
     // ===== RECALCULATION & SUPERSEDED STATEMENTS (T19–T24) =====

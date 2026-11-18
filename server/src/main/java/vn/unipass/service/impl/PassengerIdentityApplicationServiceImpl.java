@@ -1,24 +1,41 @@
 package vn.unipass.service.impl;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import vn.unipass.service.CccdOcrService;
+import vn.unipass.service.calculator.IdentityMatchCalculator;
+import vn.unipass.enums.IdentityVerifiedMethod;
+import vn.unipass.dto.response.identity.CccdOcrResponse;
+import java.time.format.DateTimeParseException;
+import java.time.format.DateTimeFormatter;
+import java.time.OffsetDateTime;
+import java.time.LocalDate;
+import java.time.Clock;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.identity.PassengerIdentityApplicationResponse;
 import vn.unipass.dto.response.identity.PassengerIdentityStatusResponse;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerIdentity;
 import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.enums.IdentityType;
 import vn.unipass.enums.PassengerVerificationLevel;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.PassengerIdentityMapper;
@@ -27,11 +44,14 @@ import vn.unipass.repository.PassengerRepository;
 import vn.unipass.security.IdNumberEncryptor;
 import vn.unipass.security.IdNumberHasher;
 import vn.unipass.service.PassengerIdentityApplicationService;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.PhotoStorageService;
 import vn.unipass.service.SystemLogService;
 
 /**
- * Passenger uploads CCCD photo for counter verification. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
+ * Passenger uploads CCCD front and back photos for counter verification.
+ * Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
  */
 @Slf4j
 @Service
@@ -49,6 +69,9 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     IdNumberEncryptor idNumberEncryptor;
     PassengerIdentityMapper passengerIdentityMapper;
     SystemLogService systemLogService;
+    NotificationPublisher notificationPublisher;
+    CccdOcrService cccdOcrService;
+    Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -62,8 +85,53 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<PassengerIdentityApplicationResponse> listMyApplications(UUID userAccountId) {
+        log.info("[PassengerIdentityApplicationService.listMyApplications] user={}", userAccountId);
+        Passenger passenger = requirePassenger(userAccountId);
+        return passengerIdentityRepository
+                .findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .stream()
+                .map(passengerIdentityMapper::toApplicationResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadedEvidence downloadMyPhoto(UUID userAccountId, Long passengerIdentityId, String side) {
+        log.info(
+                "[PassengerIdentityApplicationService.downloadMyPhoto] user={} identity={} side={}",
+                userAccountId,
+                passengerIdentityId,
+                side);
+        Passenger passenger = requirePassenger(userAccountId);
+        PassengerIdentity identity = passengerIdentityRepository
+                .findById(passengerIdentityId)
+                .orElseThrow(() -> new AppException(ErrorCode.IDENTITY_NOT_FOUND));
+        if (!passenger.getPassengerId().equals(identity.getPassengerId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        String storageKey = resolvePhotoKey(identity, side);
+        if (storageKey == null || storageKey.isBlank()) {
+            throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+        }
+        Resource resource = photoStorageService.loadAsResource(storageKey);
+        String sideLabel = isBackSide(side) ? "back" : "front";
+        String fileName = "identity-" + identity.getPassengerIdentityId() + "-" + sideLabel + extensionOf(storageKey);
+        String contentType = contentTypeOf(storageKey);
+        long size = 0L;
+        try {
+            size = resource.contentLength();
+        } catch (Exception ignored) {
+            // optional
+        }
+        return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    @Override
     @Transactional
-    public PassengerIdentityStatusResponse submit(UUID userAccountId, String idNumber, MultipartFile photo) {
+    public PassengerIdentityStatusResponse submit(
+            UUID userAccountId, String idNumber, MultipartFile photoFront, MultipartFile photoBack) {
         log.info("[PassengerIdentityApplicationService.submit] user={}", userAccountId);
         Passenger passenger = requirePassenger(userAccountId);
         if (isVerifiedEnough(passenger.getVerificationLevel())) {
@@ -74,7 +142,8 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             throw new AppException(ErrorCode.IDENTITY_PENDING_EXISTS);
         }
         String normalizedId = normalizeIdNumber(idNumber);
-        validatePhoto(photo);
+        validatePhoto(photoFront);
+        validatePhoto(photoBack);
         byte[] idHash = idNumberHasher.hash(normalizedId);
         var existingByHash = passengerIdentityRepository.findByIdentityTypeAndIdNumberHash(IdentityType.CCCD, idHash);
         if (existingByHash.isPresent()) {
@@ -87,22 +156,33 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             }
         }
 
-        String storageKey = photoStorageService.store(photo);
-        String sha256 = sha256Of(photo);
+        // The server reads both photos before anything is stored. The number must equal the one typed and the card must be in date;
+        // otherwise nothing is kept and the rider is asked to take the photos again. No staff step (UNI-90, Q27).
+        CccdOcrResponse card = readCard(photoFront, photoBack, normalizedId);
+
+        // Both sides go to the store at the same time, not one after the other (UNI-86 Q5).
+        List<String> photoKeys = photoStorageService.storeAll(List.of(photoFront, photoBack));
+        String frontKey = photoKeys.get(0);
+        String frontSha = sha256Of(photoFront);
+        String backKey = photoKeys.get(1);
+        String backSha = sha256Of(photoBack);
 
         PassengerIdentity identity;
         if (existingByHash.isPresent() && existingByHash.get().getReviewStatus() == IdentityReviewStatus.REJECTED) {
             identity = existingByHash.get();
             identity.setIdNumberEnc(idNumberEncryptor.encrypt(normalizedId));
             identity.setIdNumberLast4(last4(normalizedId));
-            identity.setPhotoStorageKey(storageKey);
-            identity.setPhotoSha256(sha256);
+            identity.setPhotoStorageKey(frontKey);
+            identity.setPhotoSha256(frontSha);
+            identity.setPhotoBackStorageKey(backKey);
+            identity.setPhotoBackSha256(backSha);
             identity.setReviewStatus(IdentityReviewStatus.PENDING);
             identity.setRejectReason(null);
             identity.setVerifiedAt(null);
             identity.setVerifiedMethod(null);
             identity.setVerifiedBy(null);
             identity.setUpdatedBy(userAccountId);
+            keepCardFacts(identity, card);
         } else {
             identity = PassengerIdentity.builder()
                     .passengerId(passenger.getPassengerId())
@@ -111,18 +191,83 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
                     .idNumberEnc(idNumberEncryptor.encrypt(normalizedId))
                     .idNumberLast4(last4(normalizedId))
                     .isPrimary(false)
-                    .photoStorageKey(storageKey)
-                    .photoSha256(sha256)
+                    .photoStorageKey(frontKey)
+                    .photoSha256(frontSha)
+                    .photoBackStorageKey(backKey)
+                    .photoBackSha256(backSha)
                     .reviewStatus(IdentityReviewStatus.PENDING)
                     .createdBy(userAccountId)
                     .updatedBy(userAccountId)
                     .build();
+            keepCardFacts(identity, card);
         }
-        identity = passengerIdentityRepository.saveAndFlush(identity);
+        try {
+            identity = passengerIdentityRepository.saveAndFlush(identity);
+        } catch (DataIntegrityViolationException ex) {
+            // Two accounts sent the same ID number at the same moment: the unique key (IdentityType, IdNumberHash) let one through.
+            log.warn("[PassengerIdentityApplicationService.submit] ID number already bound to another account (unique key)");
+            throw new AppException(ErrorCode.IDENTITY_ID_NUMBER_TAKEN);
+        }
 
-        systemLogService.log("PassengerIdentityApplicationService", "submit", "INFO",
+        return approveByEkyc(passenger, identity, userAccountId, card);
+    }
+
+    // Reads both photos on the server (the browser's values are not trusted): the number must equal the one typed and the card must
+    // not be expired. A failed read keeps its own error (unreadable photo, wrong side, service down). Source: UNI-90 Q27.
+    private CccdOcrResponse readCard(MultipartFile photoFront, MultipartFile photoBack, String normalizedId) {
+        CccdOcrResponse ocr = cccdOcrService.extract(photoFront, photoBack);
+        String read = ocr.getIdNumber() == null ? "" : ocr.getIdNumber().replaceAll("\\D", "");
+        if (!read.equals(normalizedId)) {
+            log.info("[PassengerIdentityApplicationService.readCard] the number read from the photo differs from the one typed");
+            throw new AppException(ErrorCode.IDENTITY_NOT_MATCHED);
+        }
+        boolean expired = IdentityMatchCalculator.parseDate(ocr.getExpiryDate())
+                .map(date -> date.isBefore(LocalDate.now(clock))).orElse(false);
+        if (expired) {
+            throw new AppException(ErrorCode.IDENTITY_CARD_EXPIRED);
+        }
+        return ocr;
+    }
+
+    // Keeps what was read from the card: a proof of a fare concession is later compared with these. Source: UNI-90 Q27.
+    private static void keepCardFacts(PassengerIdentity identity, CccdOcrResponse card) {
+        identity.setIdFullName(card.getFullName() == null || card.getFullName().isBlank() ? null : card.getFullName().strip());
+        identity.setIdDateOfBirth(IdentityMatchCalculator.parseDate(card.getDateOfBirth()).orElse(null));
+        identity.setIdPlaceOfOrigin(card.getPlaceOfOrigin() == null || card.getPlaceOfOrigin().isBlank() ? null : card.getPlaceOfOrigin().strip());
+        identity.setIssuedDate(IdentityMatchCalculator.parseDate(card.getIssueDate()).orElse(null));
+        identity.setExpiryDate(IdentityMatchCalculator.parseDate(card.getExpiryDate()).orElse(null));
+    }
+
+    // Approves the identity as eKYC and lifts the passenger to EKYC_ID; tells the passenger, not the staff. Source: UNI-90.
+    private PassengerIdentityStatusResponse approveByEkyc(Passenger passenger, PassengerIdentity identity, UUID userAccountId,
+            CccdOcrResponse card) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        identity.setReviewStatus(IdentityReviewStatus.APPROVED);
+        identity.setRejectReason(null);
+        identity.setVerifiedAt(now);
+        identity.setVerifiedMethod(IdentityVerifiedMethod.EKYC_OCR);
+        identity.setVerifiedBy(null);
+        identity.setUpdatedBy(userAccountId);
+        passengerIdentityRepository.clearPrimaryForPassenger(passenger.getPassengerId());
+        identity.setPrimary(true);
+        passengerIdentityRepository.saveAndFlush(identity);
+        passenger.setVerificationLevel(PassengerVerificationLevel.EKYC_ID);
+        // The name and the date of birth come from the card, not from what was typed; the date of birth locks once set.
+        if (identity.getIdFullName() != null) {
+            passenger.setFullName(identity.getIdFullName());
+        }
+        if (passenger.getDateOfBirth() == null && identity.getIdDateOfBirth() != null) {
+            passenger.setDateOfBirth(identity.getIdDateOfBirth());
+        }
+        passenger.setUpdatedBy(userAccountId);
+        passengerRepository.saveAndFlush(passenger);
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
+                Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
+                        "nextStep", "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm."),
+                Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
+        systemLogService.log("PassengerIdentityApplicationService", "approveByEkyc", "INFO",
                 "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
-        log.info("[PassengerIdentityApplicationService.submit] created {}", identity.getPassengerIdentityId());
         return toStatus(passenger, identity);
     }
 
@@ -181,5 +326,38 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         } catch (NoSuchAlgorithmException | java.io.IOException e) {
             throw new IllegalStateException("Could not hash identity photo", e);
         }
+    }
+
+    private static String resolvePhotoKey(PassengerIdentity identity, String side) {
+        if (isBackSide(side)) {
+            return identity.getPhotoBackStorageKey();
+        }
+        return identity.getPhotoStorageKey();
+    }
+
+    private static boolean isBackSide(String side) {
+        if (side == null || side.isBlank()) {
+            return false;
+        }
+        return "back".equalsIgnoreCase(side.strip());
+    }
+
+    private static String extensionOf(String storageKey) {
+        int dot = storageKey.lastIndexOf('.');
+        if (dot < 0 || dot == storageKey.length() - 1) {
+            return ".bin";
+        }
+        return storageKey.substring(dot);
+    }
+
+    private static String contentTypeOf(String storageKey) {
+        String lower = storageKey.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) {
+            return "image/png";
+        }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        return "application/octet-stream";
     }
 }

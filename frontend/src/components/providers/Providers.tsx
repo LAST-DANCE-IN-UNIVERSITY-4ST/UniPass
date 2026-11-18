@@ -8,6 +8,7 @@ import viVN from "antd/locale/vi_VN"
 import { antdTheme } from "../../lib/theme/antd-theme"
 import { I18nProvider, useTranslation } from "../../lib/i18n/i18nContext"
 import { SessionBootstrap } from "../../features/auth/components/SessionBootstrap"
+import { LogHostRedirect } from "../../features/logs/components/LogHostRedirect"
 
 /** Ant Design follows the active UI language (`.cursor/rules/unipass-frontend.mdc` §Ant Design). */
 function AntdConfig({ children }: { children: ReactNode }) {
@@ -26,6 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <StyleProvider layer>
         <AntdConfig>
           <SessionBootstrap />
+          <LogHostRedirect />
           {children}
         </AntdConfig>
       </StyleProvider>

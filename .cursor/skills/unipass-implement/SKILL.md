@@ -10,7 +10,7 @@ Execution Mode: **Inline execution only** (never divide or spawn sub-agents).
 
 1. Read existing `docs/overview/` for this function (`unipass-overview-docs`) before editing if available. Then edit only the production functions and files `PLAN.md` lists, excluding test files reserved for step 4.
 2. Follow enterprise layered architecture: `controller` -> `service` / `service.impl` -> `repository` -> `entity`. Use `ApiResponse<T>` with HTTP status codes and `ResponseMessage` enum.
-3. Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway. Read all configurations from `.env` without hardcoding.
+3. Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway. Read all configurations from `.env` without hardcoding. A new variable is added in the same change to `.env.example` and to the `KEYS` list in `scripts/init-env.mjs`. Do not edit `.env`.
 4. For every endpoint in the plan, add the OpenAPI annotations and the `OpenApiConfig` group entry as `unipass-api-docs` says. Do not run the export yet.
 5. Convert an entity to a response DTO only through the MapStruct mapper named in the plan's "Mapper" table (`unipass-spring-boot`, `unipass-backend`). A service must not write `toResponse`, `toXxxResponse`, or a `.builder()` call that copies entity fields by hand; that is a defect to fix before review, not a style choice.
 6. Do not add a table outside P0. Do not change a locked number or formula.

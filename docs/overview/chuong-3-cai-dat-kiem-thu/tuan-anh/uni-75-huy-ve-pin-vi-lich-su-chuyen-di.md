@@ -2,102 +2,144 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-75
-Nguồn tham chiếu: `.vibe/UNI-75/SPECS.md` §6, `.vibe/UNI-75/PLAN.md`, `.vibe/UNI-75/TEST.md`, `.vibe/UNI-75/REVIEW.md`
+Nguồn tham chiếu: Tài liệu phân tích yêu cầu của chức năng; bảng kết quả kiểm thử; biên bản rà soát vòng 1 và vòng 2 (xem danh sách cuối file)
 
-# Chương 3 — Cài đặt và thử nghiệm hủy vé, PIN ví, lịch sử chuyến đi
+# Chương 3 — Cài đặt và thử nghiệm: hủy vé, mã PIN ví, lịch sử chuyến đi
 
-## 3.1. Kiến trúc
+Chương này mô tả cách triển khai, các màn hình và lệnh gọi, 19 ca kịch bản, 2 ca đơn vị và 7 ca màn hình đã ghi nhận, kết quả đối chiếu và bảng tên trong mã nguồn.
 
-### 3.1.1. Website
-Next.js App Router, Ant Design, Tailwind CSS, strict TypeScript. Hai thành phần dùng chung mới (`components/layout/HeroBanner.tsx`, `components/layout/StepperNav.tsx`) phục vụ 6 màn hình hành khách: `tickets`, `card`, `recommendations`, `wallet`, `profile`, `history`; route `settlement` nhận thêm `SettlementJobsPanel.tsx` (UI làm hộ Kiên, không đổi chủ bảng).
+## 3.1. Cách triển khai
 
-### 3.1.2. Backend
-Spring Boot 3.4, Java 21. `TicketOrderServiceImpl` (thêm `cancelTicket`/`doCancelTicket`), `WalletPinServiceImpl` (mới, set/verify/getStatus PIN), `WalletServiceImpl.doTopUp` (gọi `walletPinService.verifyPin` trước khi cộng tiền), `RideHistoryServiceImpl` (mới, đọc `RideJdbcRepository` có sẵn), `WalletPinMapper`/`RideHistoryMapper` (MapStruct, mới), `IdempotencyScope.REFUND` (mới).
+**Giao diện.** Giao diện dùng Next.js, Ant Design và Tailwind CSS. Hai thành phần dùng chung mới là dải tiêu đề nền chuyển màu và thanh bước của luồng mua vé. Chúng phục vụ sáu màn hình hành khách: mua vé, thẻ và mã QR, ví, gợi ý vé, hồ sơ, lịch sử chuyến đi [1]. Trang quản lý kỳ bù trừ nhận thêm bảng lập lịch phân bổ, chỉ hiện với người có quyền chạy bù trừ [1]. Hai màu mới được thêm vào bộ màu, các màu cũ giữ nguyên [1].
 
-### 3.1.3. PostgreSQL
-PostgreSQL 16. `V27__wallet_pin.sql` (bảng mới `tblWalletPin`, 1-1 với `tblTransitAccount`). `V28__payment_direction_width.sql` (mở rộng `tblPayment.Direction` từ `char(2)` lên `varchar(3)` — lỗi schema có sẵn từ V08 lộ ra khi hủy vé lần đầu ghi `Direction=OUT`, xem `docs/database/06-ticket-sales.md` §7).
+**Máy chủ.** Máy chủ viết bằng Spring Boot 3.4 và Java 21. Phần hủy vé nằm trong dịch vụ đơn vé. Dịch vụ PIN mới đặt, đổi, kiểm tra PIN và trả trạng thái PIN. Dịch vụ nạp ví gọi bước kiểm tra PIN trước khi cộng tiền. Dịch vụ lịch sử chuyến đi đọc kho truy vấn chuyến đi có sẵn. Hai bộ chuyển đổi dữ liệu mới trả kết quả về cho giao diện [1].
 
-## 3.2. Cài đặt phía server
+**Cơ sở dữ liệu.** PostgreSQL 16. Một tập lệnh mới tạo bảng PIN ví, quan hệ một-một với tài khoản giao thông. Một tập lệnh khác mở rộng cột hướng của bảng thanh toán từ 2 ký tự cố định lên chuỗi tối đa 3 ký tự [1][2].
 
-### 3.2.1. Khởi tạo
-Thêm một giá trị enum (`IdempotencyScope.REFUND`), bốn DTO (`WalletPinStatusResponse`, `TopUpRequest.pin`, `SetWalletPinRequest`, `RideHistoryResponse`), hai mapper MapStruct (`WalletPinMapper`, `RideHistoryMapper`), bảy mã lỗi mới (`TICKET_NOT_CANCELLABLE` 409, `TICKET_ALLOCATION_LOCKED` 409, `PASSENGER_TICKET_NOT_FOUND` 404, `WALLET_PIN_NOT_SET` 409, `WALLET_PIN_INCORRECT` 400, `WALLET_PIN_LOCKED` 409, `CURRENT_PIN_INCORRECT` 400) cộng `PIN_FORMAT_INVALID` 400 đã có sẵn, nay được `@NotBlank`/`@Pattern` của `TopUpRequest.pin` và `SetWalletPinRequest.newPin` dùng chung thông điệp.
+Hủy vé chạy trong một giao dịch của cơ chế khóa chống gửi trùng. Các bước kiểm tra sở hữu, trạng thái vé, trạng thái phân bổ, ghi sổ cái, ghi thanh toán và đổi trạng thái vé quay lui cùng nhau nếu một bước lỗi [1]. Số lần nhập sai PIN phải được ghi dù giao dịch ngoài quay lui. Bản đầu gọi hàm ghi trong cùng một lớp, nên lời gọi không đi qua lớp bọc của Spring và không mở giao dịch độc lập thật. Bản sửa gọi qua chính lớp bọc đó, và bộ đếm khóa được kiểm lại bằng ca sai 5 lần [1][3].
 
-### 3.2.2. Các API
-Ba endpoint mới: `POST /passenger-tickets/{passengerTicketId}/cancel` (header `Idempotency-Key`, scope `REFUND`), `GET`/`POST /wallets/{transitAccountId}/pin` (trạng thái PIN, đặt/đổi PIN), `GET /rides/mine` (phân trang, mới nhất trước). Đã chạy `bash scripts/unipass.sh docs` — `export=ok`, `check=ok`; so sánh `required` của schema `TopUpRequest`/`SetWalletPinRequest` trước và sau khi vá R1 (thêm `@NotBlank`) không đổi, vì `@Schema(requiredMode = Schema.RequiredMode.REQUIRED)` đã khai tường minh từ trước — `docs/api/thu.md`, `docs/api/do.md`, `docs/api/openapi.json` khớp đúng server đang chạy.
+Phía giao diện, danh sách vé đã mua có nút "Hủy vé" chỉ hiện với vé đã phát hành, kèm hộp xác nhận ghi số tiền hoàn. Khóa chống gửi trùng được giữ riêng cho từng vé. Biểu mẫu nạp tiền làm hai bước: nhập số tiền, rồi nhập PIN 6 số trong hộp thoại, sau đó mới gọi máy chủ. Có màn đặt PIN và màn lịch sử chuyến đi. Nút sao chép mã QR dùng thông báo nội tuyến, vì ứng dụng không dựng thành phần App ở gốc nên hàm thông báo tĩnh của Ant Design không hoạt động, cùng nguyên nhân đã sửa ở màn nạp tiền trước đó [1].
 
-### 3.2.3. Cơ sở dữ liệu và kết nối
-Hủy vé chạy trong đúng một giao dịch do `IdempotencyService.execute` mở (scope `REFUND`): kiểm tra sở hữu, `Status=ISSUED`, `AllocationStatus IN (NOT_REQUIRED, PENDING)`, ghi `LedgerEntry(EntryType=REFUND, Direction=CR)` + `Payment(Purpose=REFUND, Direction=OUT, Status=SUCCEEDED)`, đổi `Status=CANCELLED`, tất cả cùng rollback nếu một bước lỗi. Khóa PIN (`FailedAttempts`/`LockedUntil`) phải ghi nhận ngay cả khi PIN sai làm giao dịch ngoài rollback — bản đầu gọi `this.recordFailedAttempt(...)` cùng class dưới `@Transactional(REQUIRES_NEW)`, không qua proxy Spring nên không mở giao dịch mới thật; sửa bằng `ObjectProvider<WalletPinServiceImpl> self` để lời gọi đi qua proxy (xem `SESSION.md` 2026-11-05).
+## 3.2. Giao diện và giao tiếp
 
-## 3.3. Cài đặt phía client
-Viết `MyTicketsList.tsx` thêm nút "Hủy vé" (chỉ hiện khi `status=ISSUED`), `Popconfirm` ghi rõ số tiền hoàn, khóa idempotency theo từng vé giữ trong `useRef`. Viết `WalletPinSetupForm.tsx` (mới, `Input.OTP` 6 số theo mẫu `OtpCodeStep.tsx` có sẵn) và viết lại `WalletTopUpForm.tsx` thành hai bước: nhập số tiền (validate chặt min/max/bội số 1.000) → modal nhập PIN → mới gọi API nạp tiền. Viết `RideHistoryList.tsx` thay `PagePlaceholder` ở `/history`. Viết `SettlementJobsPanel.tsx` thay `PagePlaceholder` ở `/settlement`, chỉ hiện khi `user.permissions` có `SETTLEMENT:RUN` (API đã tự chặn 403, đây chỉ là UX). Thêm `HeroBanner.tsx`, `StepperNav.tsx` dùng chung, áp token mới (`--gradient-hero`, `--color-primary-deep`) cho 6 màn hành khách. Tiện thể sửa một lỗi có sẵn ở `MyCardPanel.tsx` (nút "Sao chép mã QR" gọi `message.success/error` tĩnh của antd trong khi app không mount `<App>` ở root — cùng nguyên nhân gốc đã sửa ở UNI-72 cho `WalletTopUpForm`, đổi sang `Alert` nội tuyến).
+Ảnh chụp màn hình không đính kèm trong tài liệu nguồn của chức năng. Người đọc xem trực tiếp khi chạy giao diện ở chế độ phát triển [1].
 
-## 3.4. Chạy thử nghiệm
+- **Mua vé và vé đã mua.** Vé đã phát hành hiện nút "Hủy vé". Bấm vào, hộp xác nhận ghi số tiền hoàn, xác nhận thì vé chuyển sang đã hủy. Vé đã quẹt hoặc đã hết hạn không có nút này [1].
+- **Ví điện tử.** Nếu chưa đặt PIN, màn bắt đặt PIN trước khi nạp. Nếu đã có PIN, hành khách nhập số tiền rồi nhập PIN 6 số trong hộp thoại [1].
+- **Lịch sử chuyến đi.** Danh sách thật, phân trang, chuyến mới nhất trước [1].
+- **Quản lý kỳ bù trừ.** Người có quyền chạy bù trừ thấy bảng lập lịch phân bổ. Người không có quyền vẫn thấy khung cũ kèm dòng giải thích cần quyền [1].
+- **Các nút chuyển tiền, rút tiền, quét mã.** Hiện thành "sắp ra mắt", không gọi lệnh nào [1].
 
-**Môi trường:** Linux, JDK 21, PostgreSQL 16 (Docker), Node 24. Lệnh chạy: `bash scripts/unipass.sh test TicketCancelScenarioTest,WalletPinScenarioTest,RideHistoryScenarioTest,WalletTopUpScenarioTest` (backend), `bash mvnw test -Dtest=WalletPinMapperTest,RideHistoryMapperTest` (unit), `npx tsc --noEmit`/`npm run build`/`npx vitest run` (frontend).
-
-**Bảng ca kiểm thử chức năng (T), kết quả copy nguyên từ cột Result của `TEST.md`:**
-
-| # | API | Tình huống | Kết quả |
-|---|---|---|---|
-| T1 | `POST /passenger-tickets/{id}/cancel` | Vé `ISSUED`, `AllocationStatus=NOT_REQUIRED`, đúng chủ | Đạt — `TicketCancelScenarioTest.t1_cancelRefundsInFull` |
-| T2 | cùng API | Vé `ACTIVE` | Đạt — `t2_activeTicketNotCancellable` (409 `TICKET_NOT_CANCELLABLE`) |
-| T3 | cùng API | Vé `ISSUED` nhưng `AllocationStatus=FINALIZED` | Đạt — `t3_allocationLockedTicketNotCancellable` (409 `TICKET_ALLOCATION_LOCKED`) |
-| T4 | cùng API | Vé của tài khoản khác | Đạt — `t4_notOwnTicketNotFound` (404, không lộ vé người khác) |
-| T5 | cùng API | Gọi lại đúng `Idempotency-Key` sau khi đã hủy | Đạt — `t5_sameKeyReplaysInsteadOfDoubleRefunding` (không tạo thêm dòng `REFUND`) |
-| T6 | cùng API | Gọi lại với key khác sau khi đã `CANCELLED` | Đạt — `t6_secondCancelWithDifferentKeyRefused` (409) |
-| T7 | `POST /wallets/{id}/pin` | Chưa có PIN, đặt PIN mới | Đạt — `WalletPinScenarioTest.t7_firstPinSetNeedsNoCurrent` |
-| T8 | cùng API | Đã có PIN, `currentPin` sai | Đạt — `t8_wrongCurrentPinRefused` (400 `CURRENT_PIN_INCORRECT`) |
-| T9 | `POST /wallets/{id}/top-up` | Chưa từng đặt PIN | Đạt — `t9_topUpWithoutPinSetRefused` (409 `WALLET_PIN_NOT_SET`) |
-| T10 | cùng API | PIN sai | Đạt — `t10_wrongPinOnTopUpRefused` (400 `WALLET_PIN_INCORRECT`, `FailedAttempts` +1) |
-| T11 | cùng API | Sai 5 lần liên tiếp, lần 6 đúng | Đạt — `t11_fiveWrongPinsLockTheWallet` (vẫn khóa, xác nhận sau khi vá lỗi `REQUIRES_NEW`) |
-| T12 | cùng API | PIN đúng, `amountVnd=50000` | Đạt — `t12_correctPinSucceedsAndResetsFailedAttempts` |
-| T13 | cùng API | `amountVnd=9000` (dưới tối thiểu) | Đạt — `WalletTopUpScenarioTest.t18_amountIsBoundedAndMustBeAMultipleOf1000` (400) |
-| T14 | cùng API | `amountVnd=10500` (không phải bội số 1.000) | Đạt — cùng test trên (400) |
-| T15 | cùng API | `amountVnd=20000001` (vượt tối đa) | Đạt — cùng test trên (400) |
-| T18 | cùng API | Thiếu trường `pin` trong body | Đạt — `WalletPinScenarioTest.t13_missingPinOnTopUpRejectedAsBadRequest` (400 `PIN_FORMAT_INVALID`, không phải 500 — ca thêm sau `auto-review` vòng 1 vá R1) |
-| T19 | `POST /wallets/{id}/pin` | Thiếu trường `newPin` trong body | Đạt — `t14_missingNewPinOnSetRejectedAsBadRequest` (400 `PIN_FORMAT_INVALID`, ca thêm sau vòng 1 vá R1) |
-| T16 | `GET /rides/mine` | Tài khoản có N chuyến `COMPLETED` | Đạt — `RideHistoryScenarioTest.t16_listsOwnRidesNewestFirst` |
-| T17 | cùng API | Tài khoản chưa có chuyến nào | Đạt — `t17_noRidesYetReturnsEmptyList` (danh sách rỗng) |
-
-**Hàng kiểm thử đơn vị (U):**
-
-| Hàng | Nội dung | Kết quả |
+| Mục đích | Cách gọi | Ai được gọi |
 |---|---|---|
-| U1 | `WalletPinMapper.toResponse`/`notSetResponse` map đúng `pinSet`/`lockedUntil`, không lộ hash | Đạt — `WalletPinMapperTest.u1_storedRowMapsToPinSetTrue`, `u1_noRowMapsToPinSetFalse` |
-| U2 | `RideHistoryMapper.toResponse` copy đủ trường, không tự tính lại cước, `modeId=2` → `METRO` | Đạt — `RideHistoryMapperTest.u2_copiesEveryFieldFromTheRecordAndItsParameters`, `u2_modeIdTwoIsMetroOtherwiseBus` |
+| Hủy vé đã phát hành, khóa chống gửi trùng trong tiêu đề | POST /passenger-tickets/{id}/cancel | Chủ vé |
+| Xem trạng thái PIN | GET /wallets/{id}/pin | Chủ ví |
+| Đặt hoặc đổi PIN | POST /wallets/{id}/pin | Chủ ví |
+| Nạp tiền kèm PIN | POST /wallets/{id}/top-up | Chủ ví |
+| Xem lịch sử chuyến đi của mình, phân trang, mới nhất trước | GET /rides/mine | Hành khách đã đăng nhập |
 
-**Màn hình (`approve ui`, người dùng tự kiểm bằng `npm run dev`):**
+Bảng 3.1. Các lệnh gọi giữa giao diện và máy chủ
 
-| Hàng | Nội dung | Kết quả |
-|---|---|---|
-| S1 | Ví điện tử, chưa đặt PIN → bắt đặt PIN trước khi nạp | Đạt — `WalletTopUpForm.tsx` nhánh "chưa có PIN" render `WalletPinSetupForm`; `WalletTopUpForm.test.tsx` |
-| S2 | Ví điện tử, đã có PIN, nạp 50.000đ → modal `Input.OTP` trước khi gửi API | Đạt — `WalletTopUpForm.test.tsx` ca "submit-with-PIN" |
-| S3 | Vé của tôi, vé `ISSUED` → hiện nút "Hủy vé" + `Popconfirm` ghi số tiền hoàn | Đạt — đọc code `MyTicketsList.tsx`, duyệt `approve ui` |
-| S4 | Vé của tôi, vé `ACTIVE`/`EXPIRED` → không hiện nút "Hủy vé" | Đạt — cùng điều kiện render, duyệt `approve ui` |
-| S5 | Lịch sử chuyến đi, có dữ liệu → thay placeholder bằng danh sách thật | Đạt — `/history` render `RideHistoryList`, gọi `GET /rides/mine` (T16/T17), duyệt `approve ui` |
-| S6 | Chốt kỳ bù trừ `/settlement`, có quyền `SETTLEMENT:RUN` → `SettlementJobsPanel` | Đạt — đọc code `settlement/page.tsx` + `SettlementJobsPanel.tsx`, duyệt `approve ui` |
-| S7 | Chốt kỳ bù trừ `/settlement`, không có quyền → vẫn `PagePlaceholder` kèm dòng giải thích | Đạt — duyệt `approve ui` |
+Đặc tả giao diện lập trình được xuất từ máy chủ đang chạy và kiểm khớp. Thêm bắt buộc có giá trị cho hai trường PIN không làm đổi danh sách trường bắt buộc trong đặc tả, vì hai trường này đã được khai là bắt buộc từ trước [1].
 
-**Kiểm chung:** Toàn bộ 39 ca T + 4 ca U chạy chung một lượt trước vòng review: PASS. Sau `auto-review` vòng 1 tìm và vá R1 (thiếu `@NotBlank` cho `pin`/`newPin` → 500 thay vì 400), thêm T18/T19, chạy lại `TicketCancelScenarioTest,WalletPinScenarioTest,RideHistoryScenarioTest,WalletTopUpScenarioTest`: **41/41 PASS**. Frontend: `npx tsc --noEmit` sạch, `npm run build` sạch (21 route), `npx vitest run` 234/237 — 3 lỗi còn lại ở `Footer.test.tsx` xác nhận có sẵn từ trước UNI-75 (không đụng `Footer.tsx`), không sửa.
+## 3.3. Kiểm thử
 
-**Lỗi có sẵn, không do task này:** chạy thử diện rộng các lớp `auth`/`network`/`fare` ngoài `PLAN.md` để rà soát ảnh hưởng chéo, phát hiện 2 lỗi môi trường có sẵn (khóa ngoại khi dọn `tblPassenger`, số dòng seed kỳ vọng cố định) — xác nhận giống hệt trên `HEAD` sạch (stash toàn bộ UNI-75), không liên quan task này, không sửa.
+Môi trường: Linux, JDK 21, PostgreSQL 16 trong Docker, Node 24. Các ca kịch bản chạy bằng Maven trên PostgreSQL thật, các ca đơn vị chạy riêng, giao diện kiểm bằng kiểm tra kiểu, dựng bản chạy thật và Vitest [3]. Bảng kết quả ghi không kèm ngày cho từng ca. Lần chạy lại sau khi vá lỗi Major diễn ra ngày 06/11/2026 [4].
 
-**Đối chiếu spec** (chép từ `.vibe/UNI-75/SPECS.md` §6, cùng lượt cập nhật này):
-
-| Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
+| Tình huống | Kết quả mong đợi | Nguồn của giá trị mong đợi | Kết quả quan sát | Kết luận |
 |---|---|---|---|---|
-| Q1–Q4 (hủy vé, hoàn 100%, chỉ `ISSUED`, không đụng vé đã phân bổ, chỉ chủ tự hủy) | `TicketOrderServiceImpl.cancelTicket/doCancelTicket`, `PassengerTicketController` | T1–T6 | Đạt (đọc tĩnh) | Đạt |
-| Q5, Q6 (UI job phân bổ, không cron thật, ẩn/hiện theo quyền) | `SettlementJobsPanel.tsx`, `settlement/page.tsx` | S6, S7 | Đạt (đọc tĩnh) | Đạt (`approve ui`) |
-| Q7 (lịch sử chuyến đi, làm hộ Bảo) | `RideController`, `RideHistoryServiceImpl`, `RideHistoryMapper` | T16, T17, U2 | Đạt (đọc tĩnh) | Đạt |
-| Q8, Q9 (PIN ví, 6 số, khóa 5 lần/15 phút, chỉ áp nạp tiền) | `WalletPinServiceImpl`, `V27__wallet_pin.sql`, `WalletServiceImpl.doTopUp` | T7–T12, T18, T19, U1 | Đạt (đọc tĩnh) | Đạt |
-| Q10 (giới hạn 10.000–20.000.000đ, bội số 1.000) | `TopUpRequest` | T13–T15 | Đạt (đọc tĩnh) | Đạt |
-| Q11, Q12 (hình học đơn giản, 6 màn) | `HeroBanner.tsx`, `StepperNav.tsx` + 6 màn | S1–S5 | Đạt (đọc tĩnh) | Đạt (`approve ui`) |
-| Q13 (`tblPayment.Direction` char→varchar) | `V28__payment_direction_width.sql`, `Payment.java` | T1 | Đạt (đọc tĩnh) | Đạt |
-| R1 (thiếu `@NotBlank`, 500 thay vì 400) | `TopUpRequest.java`, `SetWalletPinRequest.java` | T18, T19 | — (phát hiện ở bước 4) | Đạt (vá sau `auto-review` vòng 1) |
+| Hủy vé đã phát hành, chưa phân bổ, đúng chủ | Hoàn đủ 100% số tiền đã trả | Quyết định hủy vé hoàn 100% [1] | Đúng như mong đợi | Đạt |
+| Hủy vé đã quẹt | 409, vé không đổi | Chỉ vé đã phát hành được hủy [1] | Đúng như mong đợi | Đạt |
+| Hủy vé đã vào vòng phân bổ chốt | 409 | Không hủy vé đã phân bổ [1] | Đúng như mong đợi | Đạt |
+| Hủy vé của tài khoản khác | 404, không lộ vé người khác | Chỉ chủ tài khoản tự hủy [1] | Đúng như mong đợi | Đạt |
+| Gọi lại lệnh hủy với đúng khóa cũ | Không thêm dòng hoàn tiền | Chống hủy đôi bằng khóa chống gửi trùng [1] | Đúng như mong đợi | Đạt |
+| Gọi lại lệnh hủy với khóa khác khi vé đã hủy | 409 | Chống hủy đôi [1] | Đúng như mong đợi | Đạt |
+| Đặt PIN lần đầu | Không cần PIN hiện tại | Quy tắc PIN [1] | Đúng như mong đợi | Đạt |
+| Đổi PIN khi PIN hiện tại sai | 400 | Quy tắc PIN [1] | Đúng như mong đợi | Đạt |
+| Nạp tiền khi chưa đặt PIN | 409 | PIN bắt buộc mỗi lần nạp [1] | Đúng như mong đợi | Đạt |
+| Nạp tiền với PIN sai | 400, số lần sai tăng 1 | Quy tắc PIN [1] | Đúng như mong đợi | Đạt |
+| Sai PIN 5 lần liên tiếp, lần 6 nhập đúng | Ví vẫn bị khóa | Khóa 15 phút sau 5 lần sai [1] | Đúng như mong đợi, kể cả sau khi sửa lỗi giao dịch độc lập | Đạt |
+| Nạp 50.000đ với PIN đúng | Thành công, số lần sai về 0 | Quy tắc PIN [1] | Đúng như mong đợi | Đạt |
+| Nạp 9.000đ (dưới mức tối thiểu) | 400 | Số tiền từ 10.000đ [1] | Đúng như mong đợi | Đạt |
+| Nạp 10.500đ (không là bội số của 1.000đ) | 400 | Bội số 1.000đ [1] | Đúng như mong đợi | Đạt |
+| Nạp 20.000.001đ (vượt mức tối đa) | 400 | Tối đa 20.000.000đ [1] | Đúng như mong đợi | Đạt |
+| Nạp tiền thiếu trường PIN | 400, không phải 500 | Sửa lỗi Major vòng 1 [4] | Đúng như mong đợi | Đạt |
+| Đặt PIN thiếu trường PIN mới | 400, không phải 500 | Sửa lỗi Major vòng 1 [4] | Đúng như mong đợi | Đạt |
+| Xem lịch sử khi có chuyến đã hoàn tất | Danh sách chuyến của mình, mới nhất trước | Yêu cầu lịch sử chuyến đi [1] | Đúng như mong đợi | Đạt |
+| Xem lịch sử khi chưa có chuyến | Danh sách rỗng | Yêu cầu lịch sử chuyến đi [1] | Đúng như mong đợi | Đạt |
+| Kiểm đơn vị: bộ chuyển trạng thái PIN | Đúng trạng thái đã đặt, không lộ mã băm | Quy tắc PIN [1] | Đúng như mong đợi | Đạt |
+| Kiểm đơn vị: bộ chuyển chuyến đi | Sao đủ trường, không tính lại cước, mã phương thức 2 là tàu điện | Yêu cầu lịch sử chuyến đi [1] | Đúng như mong đợi | Đạt |
 
-Kết luận: `KHÔNG KHỚP` ở vòng 1 của `auto-review` (`.vibe/UNI-75/REVIEW.md`, 2026-11-06) do R1 (Major, xác nhận bằng bytecode `BCryptPasswordEncoder` — thiếu `pin`/`newPin` trong body gây HTTP 500 thay vì 400). R1 và R2 (Minor, `TEST.md` T13/T15 ghi sai Input) đã được sửa ngay trong cùng ngày: thêm `@NotBlank` cho cả hai trường, thêm T18/T19, chạy lại 41/41 PASS; sửa lại cột Input của T13/T15 khớp số thật đã chạy. Không còn Major/Blocker nào mở theo ghi nhận hiện tại, nhưng trạng thái dán vẫn giữ "Chưa khớp spec" cho tới khi `auto-review-round2` xác nhận lại và công bố `KHỚP SPEC`.
+Bảng 3.2. Kết quả kiểm thử kịch bản và kiểm thử đơn vị
 
-## 3.5. Các giao diện kết quả
-6 màn hình hành khách (mua vé, thẻ/QR, ví, gợi ý vé, hồ sơ, lịch sử chuyến đi) cùng một ngôn ngữ thiết kế mới: banner gradient bo góc lớn (`HeroBanner`), stepper 2 bước cho luồng mua vé, minh họa hình học đơn giản thay cho tháp rùa/xe buýt vẽ tay của mẫu `assets/` (Answer Q11a). Màn `/settlement` có thêm `SettlementJobsPanel` cho người có quyền vận hành bù trừ. Ảnh chụp màn hình không đính kèm trong tài liệu nguồn này; xem trực tiếp `npm run dev` tại các route `/tickets`, `/card`, `/recommendations`, `/wallet`, `/profile`, `/history`, `/settlement`.
+Tổng cộng 21 hàng kịch bản và đơn vị: 21 đạt, 0 không đạt, 0 chưa chạy [3]. Trước rà soát, 39 ca kịch bản và 4 ca đơn vị chạy chung một lượt đạt. Sau khi vá lỗi Major và thêm hai ca thiếu PIN, bốn lớp kiểm thử kịch bản chạy lại được 41 trên 41 đạt [3][4].
 
-Kết đoạn: 19 ca kịch bản (T1–T19) và 2 hàng đơn vị đều đạt trên PostgreSQL thật sau khi vá R1 ở vòng 1 của `auto-review`; 7 ca màn hình được người dùng tự xác nhận qua `approve ui`. Thiếu `@NotBlank` cho `pin`/`newPin` từng làm hai endpoint tiền trả 500 thay vì 400 khi thiếu trường bắt buộc — lỗi đã vá, có ca hồi quy T18/T19 khóa lại hành vi đúng; chờ `auto-review-round2` xác nhận trước khi đổi trạng thái dán sang "Sẵn sàng dán".
+Bảy ca màn hình do người phụ trách tự xem khi chạy giao diện và xác nhận: màn ví buộc đặt PIN trước khi nạp; hộp thoại PIN hiện trước khi gửi lệnh nạp; vé đã phát hành có nút hủy kèm số tiền hoàn; vé đã quẹt hoặc hết hạn không có nút; lịch sử chuyến đi hiện danh sách thật; trang bù trừ hiện bảng lập lịch với người có quyền; người không có quyền thấy khung cũ kèm giải thích [3].
+
+Kiểm giao diện: kiểm tra kiểu và dựng bản chạy thật (21 trang) sạch. Vitest được 234 trên 237 ca. Ba ca lỗi nằm ở phần chân trang, đã có từ trước chức năng này và không bị chức năng này chạm tới [3].
+
+Lỗi có sẵn: chạy diện rộng các nhóm đăng nhập, mạng lưới và cước phát hiện hai lỗi môi trường, gồm khóa ngoại khi dọn bảng hành khách và số dòng dữ liệu mẫu kỳ vọng cố định. Hai lỗi giống hệt trên bản mã sạch khi tạm cất mọi thay đổi của chức năng, nên không do chức năng này [3].
+
+## 3.4. Kết quả đối chiếu với đặc tả
+
+Vòng rà soát thứ nhất ngày 06/11/2026 kết luận chưa khớp vì một lỗi Major, thiếu bắt buộc có giá trị ở trường PIN, làm hai lệnh tiền trả 500 thay vì 400. Một lỗi Minor ghi sai dữ liệu đầu vào trong bảng kiểm thử. Cả hai đã được sửa trong ngày [4]. Vòng rà soát thứ hai đạt 2 trên 3 tiêu chí. Tiêu chí chưa đạt là tài liệu: đặc tả Bán vé vẫn ghi quyết định cũ về hoàn tiền cần hai người duyệt [5]. Đặc tả Bán vé hiện đã mang ghi chú đổi quyết định ngày 05/11/2026 [6].
+
+Đối chiếu từng yêu cầu của bảng 2.1:
+
+1. Hủy vé, hoàn 100%, chỉ vé đã phát hành chưa phân bổ, chỉ chủ tự hủy: đạt theo sáu ca hủy vé [1][3].
+2. Mã PIN ví, 6 số, khóa sau 5 lần sai, số tiền nạp từ 10.000đ đến 20.000.000đ và là bội số 1.000đ: đạt theo các ca PIN và các ca giới hạn số tiền [1][3].
+3. Lịch sử chuyến đi thật: đạt theo hai ca kịch bản và một ca đơn vị [3].
+4. Bảng lập lịch phân bổ không có bộ hẹn giờ thật: đạt theo hai ca màn hình [1][3].
+5. Sáu màn hình theo mẫu thiết kế, thay minh họa chi tiết bằng hình học đơn giản cùng tông màu: đạt theo các ca màn hình [1][3].
+
+## 3.5. Giới hạn
+
+- Ảnh chụp màn hình chưa đính kèm [1].
+- Bộ hẹn giờ tự động chạy phân bổ chưa xây dựng, mới có giao diện gọi tay [1][7].
+- Nút chuyển tiền, rút tiền, quét mã mới là "sắp ra mắt" [1].
+- Việc hủy vé không kiểm tra trạng thái tài khoản giao thông trước khi hoàn tiền. Vòng rà soát thứ hai nhắc điểm này nhưng không bắt buộc sửa trước khi duyệt bước 4 [5].
+- Giới hạn số tiền nạp 10.000đ đến 20.000.000đ chưa có nguồn khóa [1].
+- Ba ca Vitest lỗi ở chân trang chưa được sửa [3].
+
+## 3.6. Tham chiếu mã nguồn
+
+| Khái niệm | Tên trong mã | Vị trí |
+|---|---|---|
+| Hủy vé và hoàn tiền | TicketOrderServiceImpl, hàm cancelTicket và doCancelTicket | server, gói service/impl |
+| Lệnh hủy vé | PassengerTicketController | server, gói controller |
+| Loại lệnh hoàn tiền của cơ chế chống gửi trùng | REFUND (trong IdempotencyScope) | server, gói enums |
+| Dịch vụ PIN ví | WalletPinServiceImpl | server, gói service/impl |
+| Kiểm tra PIN khi nạp tiền | WalletServiceImpl, hàm doTopUp | server, gói service/impl |
+| Dữ liệu yêu cầu nạp tiền và đặt PIN | TopUpRequest, SetWalletPinRequest | server, gói dto/request |
+| Bộ chuyển trạng thái PIN | WalletPinMapper (MapStruct) | server, gói mapper |
+| Lịch sử chuyến đi | RideController, RideHistoryServiceImpl, RideHistoryMapper | server |
+| Bảng PIN ví | tblWalletPin, V27__wallet_pin.sql | server/src/main/resources/db/migration |
+| Mở rộng cột hướng thanh toán | V28__payment_direction_width.sql | server/src/main/resources/db/migration |
+| Mã lỗi hủy vé | TICKET_NOT_CANCELLABLE (409), TICKET_ALLOCATION_LOCKED (409), PASSENGER_TICKET_NOT_FOUND (404) | server, ErrorCode |
+| Mã lỗi PIN | WALLET_PIN_NOT_SET (409), WALLET_PIN_INCORRECT (400), WALLET_PIN_LOCKED (409), CURRENT_PIN_INCORRECT (400), PIN_FORMAT_INVALID (400) | server, ErrorCode |
+| Bảng lập lịch phân bổ | SettlementJobsPanel | frontend/src/features |
+| Danh sách vé có nút hủy | MyTicketsList | frontend/src/features/tickets |
+| Biểu mẫu đặt PIN, biểu mẫu nạp | WalletPinSetupForm, WalletTopUpForm | frontend/src/features/wallet |
+| Danh sách chuyến đi | RideHistoryList | frontend/src/features |
+| Dải tiêu đề, thanh bước | HeroBanner, StepperNav | frontend/src/components/layout |
+| Bộ kiểm thử kịch bản | TicketCancelScenarioTest, WalletPinScenarioTest, RideHistoryScenarioTest, WalletTopUpScenarioTest | server/src/test |
+
+Bảng 3.3. Tên khái niệm trong mã nguồn
+
+**Kết đoạn.** Chương này nêu cách triển khai ba lớp, các màn hình và năm lệnh gọi, 21 hàng kiểm thử đạt, 7 ca màn hình, kết quả hai vòng rà soát, sáu giới hạn và bảng tên trong mã nguồn.
+
+## Tài liệu tham chiếu
+
+[1] Tài liệu phân tích yêu cầu của chức năng, phần 1 đến 4 và kế hoạch triển khai tương ứng, cập nhật tháng 11/2026. (.vibe/UNI-75/SPECS.md, .vibe/UNI-75/PLAN.md)
+
+[2] Thiết kế cơ sở dữ liệu nhóm bán vé, mục 7 (nhật ký thay đổi thiết kế, dòng mở rộng cột hướng thanh toán, 05/11/2026). (docs/database/06-ticket-sales.md)
+
+[3] Bảng ca kiểm thử và kết quả đã ghi của chức năng. (.vibe/UNI-75/TEST.md)
+
+[4] Biên bản rà soát vòng 1 của chức năng, ngày 06/11/2026. (.vibe/UNI-75/REVIEW.md)
+
+[5] Biên bản rà soát vòng 2 của chức năng, điểm 2 trên 3. (.vibe/UNI-75/REVIEW-2.md)
+
+[6] Đặc tả yêu cầu phần Bán vé, mục 5.2, ghi chú đổi quyết định ngày 05/11/2026. (docs/specs/tuan-anh/srs-06-ban-ve.md)
+
+[7] Quy ước dự án, mục "Out of this delivery". (CLAUDE.md)

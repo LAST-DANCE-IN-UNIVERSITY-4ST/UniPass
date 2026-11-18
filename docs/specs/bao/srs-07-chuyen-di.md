@@ -59,6 +59,7 @@ Chuyến mở là đã lên chưa xuống. Quên xuống là không có lần qu
 | UP-RIDE-07 | Điểm lên `RING1`, buýt trợ giá, trong 01/07/2026–30/06/2027, không phải buýt du lịch, thì cước bằng 0. | P0 | 00 §1 | Test |
 | UP-RIDE-08 | Chuyến phải lưu mã dòng giá và mã nhà vận hành tại lúc đi. | P0 | 07 §1 | Test |
 | UP-RIDE-09 | Từ chối vé thời gian khi chưa gia hạn, sai tuyến, đã khóa, hoặc đã vô hiệu. | P0 | 07 §4.4 | Test |
+| UP-RIDE-10 | Đi Metro bằng ví không mua vé trước: vào ga kiểm tra số dư ≥ 8.000 VND và mở chuyến `OPEN` không `FARE_HOLD`; ra ga cùng thẻ ghi một dòng `FARE_CHARGE` đúng cự ly hai ga. | P0 | 07 §4.4 B.5b | Test |
 
 ### 3.1 Dữ liệu
 

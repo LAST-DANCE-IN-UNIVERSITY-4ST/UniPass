@@ -1,0 +1,160 @@
+{
+  "project": "UniPass Dang nhap",
+  "diagrams": [
+    {
+      "id": "uc-00-tong-quan",
+      "name": "UC tong quan dang nhap",
+      "type": "usecase",
+      "system": "UniPass - Đăng nhập và phân quyền",
+      "actors": [
+        { "id": "user", "name": "Người dùng" },
+        { "id": "pax", "name": "Hành khách" },
+        { "id": "sys", "name": "SYS_ADMIN" },
+        { "id": "org", "name": "ORG_ADMIN" },
+        { "id": "mail", "name": "Dịch vụ email", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "login", "name": "Đăng nhập", "extensionPoints": ["Xác thực OTP nhân viên", "Khóa tài khoản tạm thời"] },
+        { "id": "lock", "name": "Khóa tài khoản tạm thời" },
+        { "id": "otp", "name": "Xác thực OTP nhân viên" },
+        { "id": "register", "name": "Đăng ký tài khoản" },
+        { "id": "forgot", "name": "Quên mật khẩu" },
+        { "id": "change", "name": "Đổi mật khẩu" },
+        { "id": "logout", "name": "Đăng xuất" },
+        { "id": "send", "name": "Gửi mã OTP", "col": 1 },
+        { "id": "create", "name": "Tạo tài khoản nhân viên" },
+        { "id": "grant", "name": "Gán vai trò" },
+        { "id": "disable", "name": "Khóa hoặc mở tài khoản nhân viên" }
+      ],
+      "links": [
+        { "type": "generalization", "from": "pax", "to": "user" },
+        { "type": "generalization", "from": "sys", "to": "user" },
+        { "type": "generalization", "from": "org", "to": "user" },
+        { "type": "association", "from": "user", "to": "login" },
+        { "type": "association", "from": "user", "to": "forgot" },
+        { "type": "association", "from": "user", "to": "change" },
+        { "type": "association", "from": "user", "to": "logout" },
+        { "type": "association", "from": "pax", "to": "register" },
+        { "type": "association", "from": "sys", "to": "create" },
+        { "type": "association", "from": "sys", "to": "grant" },
+        { "type": "association", "from": "sys", "to": "disable" },
+        { "type": "association", "from": "org", "to": "create" },
+        { "type": "association", "from": "org", "to": "grant" },
+        { "type": "association", "from": "org", "to": "disable" },
+        { "type": "association", "from": "mail", "to": "send" },
+        { "type": "include", "from": "register", "to": "send" },
+        { "type": "include", "from": "forgot", "to": "send" },
+        { "type": "include", "from": "otp", "to": "send" },
+        { "type": "extend", "from": "otp", "to": "login", "point": "Xác thực OTP nhân viên" },
+        { "type": "extend", "from": "lock", "to": "login", "point": "Khóa tài khoản tạm thời" }
+      ]
+    },
+    {
+      "id": "uc-01-dang-nhap",
+      "name": "UC chi tiet dang nhap",
+      "type": "usecase",
+      "actors": [
+        { "id": "user", "name": "Người dùng" },
+        { "id": "mail", "name": "Dịch vụ email", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "login", "name": "Đăng nhập", "col": 0, "extensionPoints": ["Khóa tài khoản tạm thời", "Đổi mật khẩu bắt buộc", "Xác thực OTP nhân viên"] },
+        { "id": "form", "name": "Nhập email và mật khẩu", "col": 1 },
+        { "id": "lock", "name": "Khóa tài khoản tạm thời" },
+        { "id": "must", "name": "Đổi mật khẩu bắt buộc" },
+        { "id": "otp", "name": "Xác thực OTP nhân viên" },
+        { "id": "send", "name": "Gửi mã OTP", "col": 1 }
+      ],
+      "notes": [{ "id": "n1", "text": "Hành khách đúng mật khẩu: tạo phiên ngay. Nhân viên: chưa có phiên, phải nhập OTP gửi qua email" }],
+      "links": [
+        { "type": "association", "from": "user", "to": "login" },
+        { "type": "association", "from": "mail", "to": "send" },
+        { "type": "include", "from": "login", "to": "form" },
+        { "type": "include", "from": "otp", "to": "send" },
+        { "type": "extend", "from": "lock", "to": "login", "point": "Khóa tài khoản tạm thời" },
+        { "type": "extend", "from": "must", "to": "login", "point": "Đổi mật khẩu bắt buộc" },
+        { "type": "extend", "from": "otp", "to": "login", "point": "Xác thực OTP nhân viên" }
+      ]
+    },
+    {
+      "id": "uc-02-dang-ky",
+      "name": "UC chi tiet dang ky tai khoan",
+      "type": "usecase",
+      "actors": [
+        { "id": "pax", "name": "Hành khách" },
+        { "id": "mail", "name": "Dịch vụ email", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "register", "name": "Đăng ký tài khoản", "col": 0, "extensionPoints": ["Email đã được đăng ký", "Mật khẩu không hợp lệ", "Xác minh OTP đăng ký", "Gửi lại mã OTP"] },
+        { "id": "dup", "name": "Email đã được đăng ký" },
+        { "id": "weak", "name": "Mật khẩu không hợp lệ" },
+        { "id": "verify", "name": "Xác minh OTP đăng ký" },
+        { "id": "resend", "name": "Gửi lại mã OTP" },
+        { "id": "send", "name": "Gửi mã OTP", "col": 1 }
+      ],
+      "notes": [{ "id": "n1", "text": "OTP đúng: tài khoản sang ACTIVE, tạo hồ sơ hành khách và phiên đăng nhập (UP-IAM-18)" }],
+      "links": [
+        { "type": "association", "from": "pax", "to": "register" },
+        { "type": "association", "from": "mail", "to": "send" },
+        { "type": "include", "from": "register", "to": "send" },
+        { "type": "include", "from": "resend", "to": "send" },
+        { "type": "extend", "from": "dup", "to": "register", "point": "Email đã được đăng ký" },
+        { "type": "extend", "from": "weak", "to": "register", "point": "Mật khẩu không hợp lệ" },
+        { "type": "extend", "from": "verify", "to": "register", "point": "Xác minh OTP đăng ký" },
+        { "type": "extend", "from": "resend", "to": "register", "point": "Gửi lại mã OTP" }
+      ]
+    },
+    {
+      "id": "uc-03-quen-mat-khau",
+      "name": "UC chi tiet quen mat khau",
+      "type": "usecase",
+      "actors": [
+        { "id": "user", "name": "Người dùng" },
+        { "id": "mail", "name": "Dịch vụ email", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "forgot", "name": "Quên mật khẩu", "col": 0, "extensionPoints": ["Xác minh mã OTP", "Mã OTP sai hoặc hết hạn", "Đặt mật khẩu mới"] },
+        { "id": "verify", "name": "Xác minh mã OTP" },
+        { "id": "bad", "name": "Mã OTP sai hoặc hết hạn" },
+        { "id": "reset", "name": "Đặt mật khẩu mới" },
+        { "id": "send", "name": "Gửi mã OTP", "col": 1 }
+      ],
+      "notes": [{ "id": "n1", "text": "Phản hồi giống nhau dù email có tồn tại hay không. Đặt lại xong thì mở khóa và xóa mọi phiên (UP-IAM-13, UP-IAM-25)" }],
+      "links": [
+        { "type": "association", "from": "user", "to": "forgot" },
+        { "type": "association", "from": "mail", "to": "send" },
+        { "type": "include", "from": "forgot", "to": "send" },
+        { "type": "extend", "from": "verify", "to": "forgot", "point": "Xác minh mã OTP" },
+        { "type": "extend", "from": "bad", "to": "forgot", "point": "Mã OTP sai hoặc hết hạn" },
+        { "type": "extend", "from": "reset", "to": "forgot", "point": "Đặt mật khẩu mới" }
+      ]
+    },
+    {
+      "id": "uc-04-tai-khoan-nhan-vien",
+      "name": "UC chi tiet quan ly tai khoan nhan vien",
+      "type": "usecase",
+      "actors": [
+        { "id": "sys", "name": "SYS_ADMIN" },
+        { "id": "org", "name": "ORG_ADMIN" }
+      ],
+      "useCases": [
+        { "id": "login", "name": "Đăng nhập tài khoản quản trị" },
+        { "id": "manage", "name": "Quản lý tài khoản nhân viên", "col": 0, "extensionPoints": ["Tạo tài khoản nhân viên", "Gán vai trò", "Khóa hoặc mở tài khoản", "Từ chối gán vai trò"] },
+        { "id": "create", "name": "Tạo tài khoản nhân viên" },
+        { "id": "grant", "name": "Gán vai trò" },
+        { "id": "disable", "name": "Khóa hoặc mở tài khoản" },
+        { "id": "deny", "name": "Từ chối gán vai trò" }
+      ],
+      "notes": [{ "id": "n1", "text": "ORG_ADMIN chỉ làm trong tổ chức của mình. Chỉ SYS_ADMIN cấp được ORG_ADMIN (UP-IAM-19, UP-IAM-20)" }],
+      "links": [
+        { "type": "association", "from": "sys", "to": "login" },
+        { "type": "association", "from": "org", "to": "login" },
+        { "type": "include", "from": "manage", "to": "login" },
+        { "type": "extend", "from": "create", "to": "manage", "point": "Tạo tài khoản nhân viên" },
+        { "type": "extend", "from": "grant", "to": "manage", "point": "Gán vai trò" },
+        { "type": "extend", "from": "disable", "to": "manage", "point": "Khóa hoặc mở tài khoản" },
+        { "type": "extend", "from": "deny", "to": "manage", "point": "Từ chối gán vai trò" }
+      ]
+    }
+  ]
+}

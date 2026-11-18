@@ -67,4 +67,12 @@ public class ApiResponse<T> {
                 .message(customMessage)
                 .build();
     }
+
+    public static <T> ApiResponse<T> failure(ErrorCode errorCode, String customMessage, T data) {
+        return ApiResponse.<T>builder()
+                .code(errorCode.getCode())
+                .message(customMessage)
+                .data(data)
+                .build();
+    }
 }

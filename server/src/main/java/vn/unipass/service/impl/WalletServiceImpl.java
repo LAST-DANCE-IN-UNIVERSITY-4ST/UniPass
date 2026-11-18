@@ -3,6 +3,7 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.config.PaymentProperties;
+import vn.unipass.config.ZaloPayProperties;
 import vn.unipass.domain.idempotency.IdempotencyRequest;
 import vn.unipass.domain.idempotency.IdempotentResult;
 import vn.unipass.domain.ledger.LedgerEntryRecord;
@@ -24,11 +27,13 @@ import vn.unipass.entity.Payment;
 import vn.unipass.entity.TransitAccount;
 import vn.unipass.enums.IdempotencyScope;
 import vn.unipass.enums.LedgerDirection;
+import vn.unipass.enums.LedgerCategory;
 import vn.unipass.enums.LedgerEntryType;
 import vn.unipass.enums.PaymentDirection;
 import vn.unipass.enums.PaymentMethod;
 import vn.unipass.enums.PaymentPurpose;
 import vn.unipass.enums.PaymentStatus;
+import vn.unipass.enums.TopUpChannel;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
@@ -42,10 +47,15 @@ import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.IdempotencyService;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.service.LedgerService;
+import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.SystemLogService;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.WalletPinService;
 import vn.unipass.service.WalletService;
+import vn.unipass.service.calculator.LedgerCategoryRules;
 import vn.unipass.util.MoneyUtils;
 
 @Service
@@ -68,6 +78,9 @@ public class WalletServiceImpl implements WalletService {
     WalletMapper walletMapper;
     LedgerEntryMapper ledgerEntryMapper;
     Clock clock;
+    PaymentProperties paymentProperties;
+    ZaloPayProperties zaloPayProperties;
+    NotificationPublisher notificationPublisher;
 
     // Only the owner reads the balance of an account (UNI-26 Q2 (a), Q10).
     @Override
@@ -77,22 +90,27 @@ public class WalletServiceImpl implements WalletService {
         UUID userId = currentUserService.currentUserId();
         requireOwnedAccount(userId, transitAccountId, "getBalance");
 
-        AccountBalance balance = accountBalanceRepository.findById(transitAccountId)
-                .orElseThrow(() -> {
-                    log.warn("[WalletService.getBalance] Wallet not found for transitAccountId: {}", transitAccountId);
-                    systemLogService.log("WalletService", "getBalance", "WARN", "Wallet not found: " + transitAccountId);
-                    return new AppException(ErrorCode.WALLET_NOT_FOUND);
-                });
+        // The balance row is created on the first posting (UNI-26 Q7). A read before that is 0 VND,
+        // so the rider can open the top-up form. 404 stays only when the transit account does not exist.
+        AccountBalance balance = accountBalanceRepository.findById(transitAccountId).orElse(null);
+        WalletBalanceResponse response = balance == null
+                ? WalletBalanceResponse.builder()
+                        .transitAccountId(transitAccountId)
+                        .balanceVnd(0L)
+                        .overdraftLimitVnd(0L)
+                        .build()
+                : walletMapper.toBalanceResponse(balance, null);
 
         long openHoldVnd = ledgerEntryJdbcRepository.sumOpenHoldVnd(transitAccountId);
+        long balanceVnd = response.getBalanceVnd();
         log.info("[WalletService.getBalance] Found balance: {} VND, open hold: {} VND for transitAccountId: {}",
-                balance.getBalanceVnd(), openHoldVnd, transitAccountId);
+                balanceVnd, openHoldVnd, transitAccountId);
         systemLogService.log("WalletService", "getBalance", "INFO",
-                "Retrieved balance: " + balance.getBalanceVnd() + " VND, openHold: " + openHoldVnd
+                "Retrieved balance: " + balanceVnd + " VND, openHold: " + openHoldVnd
                         + " VND for account: " + transitAccountId);
-
-        WalletBalanceResponse response = walletMapper.toBalanceResponse(balance, null);
         response.setOpenHoldVnd(openHoldVnd);
+        response.setTopUpChannel(TopUpChannel.choose(zaloPayProperties.configured(), zaloPayProperties.sandbox(),
+                paymentProperties.directTopUpEnabled()));
         return response;
     }
 
@@ -104,6 +122,11 @@ public class WalletServiceImpl implements WalletService {
     public IdempotentResult<WalletBalanceResponse> topUp(UUID transitAccountId, TopUpRequest request, String idempotencyKey) {
         log.info("[WalletService.topUp] Initiating top-up for account: {}, requested amount: {} VND",
                 transitAccountId, request.getAmountVnd());
+        // The direct top-up credits the wallet with no gateway, so it is off unless the env switch is on (UNI-79 Q22 = B).
+        if (!paymentProperties.directTopUpEnabled()) {
+            log.warn("[WalletService.topUp] Direct top-up is disabled, use the payment gateway");
+            throw new AppException(ErrorCode.DIRECT_TOPUP_DISABLED);
+        }
         UUID userId = currentUserService.currentUserId();
         long amount = MoneyUtils.requireValidVnd(request.getAmountVnd());
         if (amount % 1_000 != 0) {
@@ -153,6 +176,12 @@ public class WalletServiceImpl implements WalletService {
         payment.setLedgerEntryId(entry.ledgerEntryId());
         payment.setLedgerBusinessDate(entry.businessDate());
 
+        // Tells the wallet owner in the app only; the receipt email stays with TopUpReceiptMailer (UNI-81 Q9 A, Q17).
+        if (account.getPassengerId() != null) {
+            notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.WALLET_TOPUP, account.getPassengerId(),
+                    Map.of("method", "nạp trực tiếp", "paidAt", NotificationFormats.dateTime(now)),
+                    Map.of("amount", amount, "balance", entry.balanceAfterVnd()), Map.of("transitAccountId", transitAccountId.toString())));
+        }
         log.info("[WalletService.topUp] Top-up successful for account: {}, added: {} VND, new balance: {} VND",
                 transitAccountId, amount, entry.balanceAfterVnd());
         systemLogService.log("WalletService", "topUp", "INFO", "Top-up +" + amount + " VND for account: "
@@ -173,17 +202,24 @@ public class WalletServiceImpl implements WalletService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<LedgerEntryResponse> getLedger(UUID transitAccountId, OffsetDateTime from, OffsetDateTime to,
-            LedgerEntryType entryType, int page, int size) {
+            LedgerEntryType entryType, LedgerCategory category, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_LEDGER_PAGE_SIZE);
-        log.info("[WalletService.getLedger] account={}, from={}, to={}, entryType={}, page={}, size={}", transitAccountId, from,
-                to, entryType, safePage, safeSize);
+        log.info("[WalletService.getLedger] account={}, from={}, to={}, entryType={}, category={}, page={}, size={}",
+                transitAccountId, from, to, entryType, category, safePage, safeSize);
+        if (from != null && to != null && from.isAfter(to)) {
+            log.warn("[WalletService.getLedger] from {} is after to {}", from, to);
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
         UUID userId = currentUserService.currentUserId();
         requireOwnedAccount(userId, transitAccountId, "getLedger");
 
         List<LedgerEntryRecord> lines = ledgerEntryJdbcRepository.listForStatement(transitAccountId, from, to, entryType);
         List<LedgerEntryResponse> presented = WalletStatementComposer.present(lines,
-                rideJdbcRepository.findPlacesByAccount(transitAccountId), ledgerEntryMapper, entryType == null);
+                        rideJdbcRepository.findPlacesByAccount(transitAccountId), ledgerEntryMapper, entryType == null)
+                .stream()
+                .filter(card -> LedgerCategoryRules.matches(category, card.getCardKind(), card.getEntryType()))
+                .toList();
         int fromIndex = Math.min(safePage * safeSize, presented.size());
         int toIndex = Math.min(fromIndex + safeSize, presented.size());
         List<LedgerEntryResponse> items = List.copyOf(presented.subList(fromIndex, toIndex));

@@ -25,6 +25,7 @@ import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
 import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
@@ -33,7 +34,8 @@ import vn.unipass.dto.response.clearing.SettlementRunDetailResponse;
 import vn.unipass.dto.response.clearing.SettlementRunSummaryResponse;
 import vn.unipass.service.SettlementRunService;
 
-@Tag(name = "SettlementRun", description = "Chia & Duyệt (Clearing): open, calculate and read a monthly settlement run.")
+@Tag(name = "SettlementRun", description = "Chia & Duyệt (Clearing): open, calculate, void and read a monthly settlement run. "
+        + "Every write on a VOID run (calculate, recalculate, submit, approve, reject, allocation job, decision files) answers 422 SETTLEMENT_RUN_VOIDED.")
 @RestController
 @RequestMapping("/settlement-runs")
 @RequiredArgsConstructor
@@ -181,6 +183,25 @@ public class SettlementRunController {
         return ApiResponse.success(ResponseMessage.SETTLEMENT_SUBMITTED_SUCCESS, settlementRunService.submitRun(settlementRunId));
     }
 
+    @Operation(summary = "Void a settlement run",
+            description = "Needs the SETTLEMENT:VOID permission and the demo switch SETTLEMENT_RUN_VOID_ENABLED turned on. Voids the run "
+                    + "from any status: the run becomes VOID (final), the time-pass allocations it took go back to CALCULATED with no run, "
+                    + "and a new REGULAR run of the same month can then be opened. Nothing is deleted: statements, lines, approvals and "
+                    + "files stay as audit evidence. Any later write on a VOID run answers 422 SETTLEMENT_RUN_VOIDED. "
+                    + "Source: .vibe/UNI-88/SPECS.md B1 to B9, Q1, Q4, Q6, Q8, Q12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The run, now VOID, with voidable false."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Voiding is switched off (SETTLEMENT_RUN_VOID_DISABLED) or the caller lacks SETTLEMENT:VOID."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such run (SETTLEMENT_RUN_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The run is already VOID (SETTLEMENT_RUN_VOIDED), or an adjustment run that is not VOID still points at it (SETTLEMENT_RUN_HAS_ADJUSTMENT).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:VOID')")
+    @PostMapping("/{settlementRunId}/void")
+    public ApiResponse<SettlementRunDetailResponse> voidRun(
+            @Parameter(description = "Run to void.") @PathVariable UUID settlementRunId) {
+        return ApiResponse.success(ResponseMessage.SETTLEMENT_VOIDED_SUCCESS, settlementRunService.voidRun(settlementRunId));
+    }
+
     @Operation(summary = "Approve a settlement run",
             description = "Needs the SETTLEMENT:APPROVE permission. Maker cannot approve. Run must be in PENDING_APPROVAL (step 1) or "
                     + "LEVEL_1_APPROVED (step 2). Approver must match required role and organization type in tblApprovalPolicy. Recomputed "
@@ -300,6 +321,23 @@ public class SettlementRunController {
                 .contentLength(evidence.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, dispositionType + "; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
+    }
+
+    @Operation(summary = "Get a signed URL of a file of a decision",
+            description = "Needs SETTLEMENT:RUN or SETTLEMENT:APPROVE, the same rule as the download: a file still waiting for its decision "
+                    + "is visible only to the person who uploaded it. Returns a short-lived URL the browser opens directly on the file "
+                    + "store. Source: srs-08 UP-CLR-29; UNI-86 Q12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The signed URL and when it expires."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such file, or it is not visible to the caller (EVIDENCE_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE).")
+    })
+    @PreAuthorize("hasAnyAuthority('SETTLEMENT:RUN', 'SETTLEMENT:APPROVE')")
+    @GetMapping("/{settlementRunId}/decision-evidence/{evidenceId}/download-url")
+    public ApiResponse<EvidenceUrlResponse> decisionEvidenceUrl(
+            @Parameter(description = "Run ID.") @PathVariable UUID settlementRunId,
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+        return ApiResponse.success(ResponseMessage.EVIDENCE_URL_SUCCESS, settlementRunService.decisionEvidenceUrl(settlementRunId, evidenceId));
     }
 
     @Operation(summary = "Compare two versions of a settlement run",

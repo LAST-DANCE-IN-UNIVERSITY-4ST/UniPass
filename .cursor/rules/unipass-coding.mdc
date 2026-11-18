@@ -16,7 +16,7 @@ alwaysApply: false
 - Execution: **Inline execution only** when running a module or task. The one exception is the step 4 review chain (`auto-review`, `auto-review-docs`, `auto-review-round2`). Never divide or spawn any other sub-agent.
 - Responses: Standard HTTP status codes in `ApiResponse<T>` (`code`), centralized messages in `ResponseMessage` enum.
 - Service Logging: Add `@Slf4j` logging to every service method and record audit events to `tblSystemLog` managed via Flyway.
-- Configurations: Strictly read from environment variables (`.env`). No hardcoded secrets or property defaults.
+- Configurations: Strictly read from environment variables (`.env`). No hardcoded secrets or property defaults. A new variable is added in the same change to `.env.example` (empty when it is a secret) and to the `KEYS` list in `scripts/init-env.mjs`. Do not edit `.env`. A variable the API container must see is also passed through `docker-compose.yml`. A variable read by Next.js goes in `frontend/.env.example`.
 - Documentation: Generate `docs/overview/` and thesis reports ONLY AFTER code implementation and all tests pass (Step 4 Verify). Do not generate docs at Step 3.
 
 Frontend

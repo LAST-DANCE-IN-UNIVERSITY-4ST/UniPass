@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -48,10 +49,12 @@ import vn.unipass.entity.SettlementLine;
 import vn.unipass.enums.RevenueClass;
 import vn.unipass.config.ClearingProperties;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.SettlementRunComparisonResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.entity.SettlementRun;
 import vn.unipass.entity.StatementEvidence;
+import vn.unipass.entity.Route;
 import vn.unipass.entity.Staff;
 import vn.unipass.entity.UserRole;
 import vn.unipass.enums.ApprovalDecision;
@@ -70,6 +73,7 @@ import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.SettlementApprovalRepository;
 import vn.unipass.repository.SettlementLineRepository;
 import vn.unipass.repository.SettlementRunRepository;
+import vn.unipass.repository.RouteRepository;
 import vn.unipass.repository.StaffRepository;
 import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.repository.UserRoleRepository;
@@ -79,11 +83,18 @@ import vn.unipass.service.PassAllocation;
 import vn.unipass.service.PassAllocationService;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SettlementRunService;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.NotificationRecipientResolver;
+import vn.unipass.service.SettlementNotifier;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.SettlementApprovalCalculator;
 import vn.unipass.service.calculator.SettlementCalculator;
 import vn.unipass.service.calculator.SettlementVersionComparator;
 import vn.unipass.service.calculator.StatementDeadlineCalculator;
+import vn.unipass.service.calculator.NotificationFormats;
+import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.calculator.SettlementNumbers;
 
 @Slf4j
@@ -100,11 +111,14 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     private static final String NOT_CALCULATED_HASH = "0".repeat(64);
     private static final short FIRST_VERSION = 1;
     private static final int MAX_PAGE_SIZE = 100;
+    // Permission that lets a user void a run (UNI-88 Q7).
+    private static final String VOID_PERMISSION = "SETTLEMENT:VOID";
 
     SettlementRunRepository settlementRunRepository;
     OperatorStatementRepository operatorStatementRepository;
     SettlementLineRepository settlementLineRepository;
     OrganizationRepository organizationRepository;
+    RouteRepository routeRepository;
     ApprovalPolicyRepository approvalPolicyRepository;
     SettlementApprovalRepository settlementApprovalRepository;
     StaffRepository staffRepository;
@@ -122,6 +136,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     SettlementRunMapper settlementRunMapper;
     SettlementLineEnricher settlementLineEnricher;
     Clock clock;
+    SettlementNotifier settlementNotifier;
 
     // Opens the REGULAR monthly run of a past or current month in DRAFT, version 1 (UP-CLR-17, 23, 24; Q5, Q7).
     @Override
@@ -179,6 +194,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         UUID caller = currentUserService.currentUserId();
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         log.info("[SettlementRunService.runAllocationJob] User {} runs allocation job for {} asOf={}",
                 caller, run.getRunNo(), run.getPeriodEnd());
         try {
@@ -202,6 +218,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.calculateRun] User {} calculates run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (!run.getCreatedBy().equals(caller)) {
             log.warn("[SettlementRunService.calculateRun] User {} is not the maker of {}", caller, run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
@@ -231,6 +248,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
         passAllocation.markIncluded(settlementRunId, calculation.acceptedAllocationIds());
+        settlementNotifier.calculated(run, calculation.statements());
 
         log.info("[SettlementRunService.calculateRun] Run {} calculated: {} lines, {} statements, {} windows, {} rides",
                 run.getRunNo(), calculation.lines().size(), calculation.statements().size(),
@@ -279,12 +297,17 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 ? settlementRunRepository.findAllByOrderByPeriodStartDescCreatedAtDesc(PageRequest.of(page, size))
                 : settlementRunRepository.findOfOrganization(operatorOrganizationId, PageRequest.of(page, size));
         log.info("[SettlementRunService.listRuns] Found {} runs in total", runs.getTotalElements());
+        List<SettlementRunSummaryResponse> items = runs
+                .map(operatorOrganizationId == null ? settlementRunMapper::toSummary : settlementRunMapper::toHeader).getContent();
+        // The screen hides the VOID runs while voiding is switched off, so every run carries the switch (UNI-88 follow-up).
+        boolean voidEnabled = Boolean.TRUE.equals(clearingProperties.voidEnabled());
+        items.forEach(item -> item.setVoidEnabled(voidEnabled));
         return PageResponse.<SettlementRunSummaryResponse>builder()
                 .page(page)
                 .size(size)
                 .totalElements(runs.getTotalElements())
                 .totalPages(runs.getTotalPages())
-                .items(runs.map(operatorOrganizationId == null ? settlementRunMapper::toSummary : settlementRunMapper::toHeader).getContent())
+                .items(items)
                 .build();
     }
 
@@ -296,6 +319,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.recalculateRun] User {} recalculates run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (!run.getCreatedBy().equals(caller)) {
             log.warn("[SettlementRunService.recalculateRun] User {} is not the maker of {}", caller, run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
@@ -338,11 +362,45 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
         passAllocation.markIncluded(settlementRunId, calculation.acceptedAllocationIds());
+        settlementNotifier.calculated(run, calculation.statements());
 
         log.info("[SettlementRunService.recalculateRun] Run {} recalculated to version {}: {} lines, {} statements",
                 run.getRunNo(), newVersion, calculation.lines().size(), calculation.statements().size());
         systemLogService.log(SERVICE, "recalculateRun", "INFO",
                 "Settlement run recalculated: " + run.getRunNo() + " (version " + newVersion + ")");
+        return detailOf(run);
+    }
+
+    // Voids a run from any status and gives its allocations back, in one transaction. Nothing is deleted (UNI-88 B1 to B8, Q1, Q4, Q6, Q8, Q12).
+    @Override
+    @Transactional
+    public SettlementRunDetailResponse voidRun(UUID settlementRunId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.voidRun] User {} voids run {}", caller, settlementRunId);
+        if (!Boolean.TRUE.equals(clearingProperties.voidEnabled())) {
+            log.warn("[SettlementRunService.voidRun] Voiding a run is switched off");
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_VOID_DISABLED);
+        }
+        SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        if (run.getStatus() == SettlementRunStatus.VOID) {
+            log.warn("[SettlementRunService.voidRun] Run {} is already void", run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_VOIDED);
+        }
+        if (settlementRunRepository.existsByAdjustsRunIdAndStatusNot(settlementRunId, SettlementRunStatus.VOID)) {
+            log.warn("[SettlementRunService.voidRun] Run {} still has an adjustment run pointing at it", run.getRunNo());
+            throw new AppException(ErrorCode.SETTLEMENT_RUN_HAS_ADJUSTMENT);
+        }
+
+        SettlementRunStatus previousStatus = run.getStatus();
+        int released = passAllocation.releaseFromRun(settlementRunId);
+        run.setStatus(SettlementRunStatus.VOID);
+        run.setUpdatedBy(caller);
+        settlementRunRepository.saveAndFlush(run);
+
+        log.info("[SettlementRunService.voidRun] Run {} voided (was {}), {} allocation(s) released", run.getRunNo(), previousStatus, released);
+        systemLogService.log(SERVICE, "voidRun", "INFO", "Settlement run voided: " + run.getRunNo() + " (was " + previousStatus
+                + "), released " + released + " allocation(s) by " + caller);
         return detailOf(run);
     }
 
@@ -451,7 +509,15 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                                 deadlineOf(run, statement)))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
+                .voidable(isVoidable(run))
                 .build();
+    }
+
+    // The run can be voided by the caller: the switch is on, the caller holds SETTLEMENT:VOID and the run is not void yet (UNI-88 Q9).
+    private boolean isVoidable(SettlementRun run) {
+        return Boolean.TRUE.equals(clearingProperties.voidEnabled())
+                && run.getStatus() != SettlementRunStatus.VOID
+                && currentUserService.hasPermission(VOID_PERMISSION);
     }
 
     private SettlementRunDetailResponse detailOf(SettlementRun run) {
@@ -469,6 +535,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                                 deadlineOf(run, statement)))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
+                .voidable(isVoidable(run))
                 .build();
     }
 
@@ -481,6 +548,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         SettlementRun run = settlementRunRepository.findForUpdate(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
 
+        SettlementRunGuards.requireNotVoid(run);
         if (!run.getCalculatedBy().equals(caller)) {
             log.warn("[SettlementRunService.submitRun] User {} is not maker of {}", caller, run.getRunNo());
             throw new AppException(ErrorCode.SETTLEMENT_RUN_NOT_MAKER);
@@ -509,6 +577,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
+        settlementNotifier.submitted(run);
         log.info("[SettlementRunService.submitRun] Run {} submitted for approval", run.getRunNo());
         systemLogService.log(SERVICE, "submitRun", "INFO", "Settlement run submitted: " + run.getRunNo());
         return detailOf(run);
@@ -523,6 +592,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.approveRun] User {} approves run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        SettlementRunGuards.requireNotVoid(run);
 
         // 1. Maker check first (kiểm người lập không tự duyệt trước kiểm vai trò - Q4, UP-CLR-07)
         if (run.getCalculatedBy().equals(caller)) {
@@ -626,6 +697,13 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
+        // Tells every other party who signed and where the run stands (UNI-81; the user: every approval step is notified).
+        SettlementNotifier.ApprovalOutcome outcome = run.getStatus() == SettlementRunStatus.APPROVED
+                ? SettlementNotifier.ApprovalOutcome.FINAL
+                : currentStep == 1 && run.getStatus() == SettlementRunStatus.LEVEL_1_APPROVED
+                        ? SettlementNotifier.ApprovalOutcome.LEVEL_ONE_DONE : SettlementNotifier.ApprovalOutcome.STEP_PARTIAL;
+        settlementNotifier.approvalSigned(run, caller, staff.getFullName(), org.getOrganizationName(), currentStep, comment, outcome);
+
         systemLogService.log(SERVICE, "approveRun", "INFO",
                 "Settlement run " + run.getRunNo() + " approved (step " + currentStep + ", status now " + run.getStatus() + ")");
         return detailOf(run);
@@ -639,6 +717,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.rejectRun] User {} rejects run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+
+        SettlementRunGuards.requireNotVoid(run);
 
         // 1. Maker check first (kiểm người lập không tự duyệt trước kiểm vai trò - Q4, UP-CLR-07)
         if (run.getCalculatedBy().equals(caller)) {
@@ -728,6 +808,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
+        settlementNotifier.rejected(run, caller, "bởi " + staff.getFullName() + " (" + org.getOrganizationName() + ", cấp "
+                + matchedPolicy.getStepNo() + ")", reason);
         log.info("[SettlementRunService.rejectRun] Run {} rejected: {}", run.getRunNo(), reason);
         systemLogService.log(SERVICE, "rejectRun", "INFO",
                 "Settlement run " + run.getRunNo() + " rejected by " + caller + ": " + reason);
@@ -781,6 +863,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         log.info("[SettlementRunService.uploadDecisionEvidence] User {} uploads a file for run {}", caller, settlementRunId);
         SettlementRun run = settlementRunRepository.findById(settlementRunId)
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
+        SettlementRunGuards.requireNotVoid(run);
         if (run.getCalculatedBy().equals(caller)) {
             log.warn("[SettlementRunService.uploadDecisionEvidence] Maker {} cannot attach decision files", caller);
             throw new AppException(ErrorCode.MAKER_CANNOT_APPROVE);
@@ -819,6 +902,8 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     public void deleteDecisionEvidence(UUID settlementRunId, Long evidenceId) {
         UUID caller = currentUserService.currentUserId();
         log.info("[SettlementRunService.deleteDecisionEvidence] User {} deletes file {} of run {}", caller, evidenceId, settlementRunId);
+        SettlementRunGuards.requireNotVoid(settlementRunRepository.findById(settlementRunId)
+                .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND)));
         StatementEvidence evidence = statementEvidenceRepository
                 .findBySettlementRunIdAndStatementEvidenceId(settlementRunId, evidenceId)
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
@@ -841,14 +926,30 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     public DownloadedEvidence downloadDecisionEvidence(UUID settlementRunId, Long evidenceId) {
         UUID caller = currentUserService.currentUserId();
         log.info("[SettlementRunService.downloadDecisionEvidence] User {} downloads file {} of run {}", caller, evidenceId, settlementRunId);
+        StatementEvidence evidence = findVisibleDecisionEvidence(settlementRunId, evidenceId, caller);
+        return new DownloadedEvidence(evidenceStorage.loadAsResource(evidence.getStorageKey()), evidence.getFileName(),
+                evidence.getContentType(), evidence.getSizeBytes());
+    }
+
+    // Gives a signed URL after the same visibility check as the download (UP-CLR-29; UNI-73 B16; UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse decisionEvidenceUrl(UUID settlementRunId, Long evidenceId) {
+        UUID caller = currentUserService.currentUserId();
+        log.info("[SettlementRunService.decisionEvidenceUrl] User {} signs file {} of run {}", caller, evidenceId, settlementRunId);
+        StatementEvidence evidence = findVisibleDecisionEvidence(settlementRunId, evidenceId, caller);
+        return evidenceStorage.createSignedUrl(evidence.getStorageKey());
+    }
+
+    // The file of a decision; one still waiting for its decision is visible to its uploader only (UNI-73 B16).
+    private StatementEvidence findVisibleDecisionEvidence(UUID settlementRunId, Long evidenceId, UUID caller) {
         StatementEvidence evidence = statementEvidenceRepository
                 .findBySettlementRunIdAndStatementEvidenceId(settlementRunId, evidenceId)
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
         if (evidence.getSettlementApprovalId() == null && !evidence.getUploadedBy().equals(caller)) {
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
         }
-        return new DownloadedEvidence(evidenceStorage.loadAsResource(evidence.getStorageKey()), evidence.getFileName(),
-                evidence.getContentType(), evidence.getSizeBytes());
+        return evidence;
     }
 
     // Compares two versions of a run: later minus earlier, by organization, route and revenue class. By default the current
@@ -881,8 +982,18 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .findAllById(deltas.stream().map(SettlementVersionComparator.OrganizationDelta::organizationId).toList()).stream()
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
 
+        // Route code and name of every route in the lines, loaded once (08 §4.1).
+        Map<Integer, Route> routes = routeRepository.findAllById(deltas.stream()
+                        .flatMap(delta -> delta.lines().stream())
+                        .map(SettlementVersionComparator.LineDelta::routeId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList()).stream()
+                .collect(Collectors.toMap(Route::getRouteId, Function.identity()));
+
         List<SettlementRunComparisonResponse.OrganizationChange> changes = deltas.stream()
-                .map(delta -> settlementRunMapper.toOrganizationChange(delta, organizations.get(delta.organizationId()).getOrganizationCode()))
+                .map(delta -> settlementRunMapper.toOrganizationChange(delta,
+                        organizations.get(delta.organizationId()).getOrganizationCode(), routes))
                 .toList();
         return settlementRunMapper.toComparison(run, from, to, changes);
     }

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -14,8 +15,12 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
 import vn.unipass.entity.EntitlementEvidence;
 import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
@@ -28,8 +33,10 @@ import vn.unipass.repository.EntitlementTypeRepository;
 import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
+import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.EntitlementReviewService;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
 
 /**
@@ -41,6 +48,8 @@ import vn.unipass.service.SystemLogService;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EntitlementReviewServiceImpl implements EntitlementReviewService {
 
+    private static final int REFUND_ATTEMPTS = 3;
+
     PassengerEntitlementRepository passengerEntitlementRepository;
     EntitlementEvidenceRepository entitlementEvidenceRepository;
     EntitlementTypeRepository entitlementTypeRepository;
@@ -50,6 +59,8 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     PassengerEntitlementMapper passengerEntitlementMapper;
     SystemLogService systemLogService;
     Clock clock;
+    NotificationPublisher notificationPublisher;
+    ConcessionRefundService concessionRefundService;
 
     @Override
     @Transactional(readOnly = true)
@@ -72,10 +83,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     @Transactional(readOnly = true)
     public DownloadedEvidence downloadEvidence(UUID passengerEntitlementId, Long evidenceId) {
         log.info("[EntitlementReviewService.downloadEvidence] entitlement={} evidence={}", passengerEntitlementId, evidenceId);
-        requireEntitlement(passengerEntitlementId);
-        EntitlementEvidence evidence = entitlementEvidenceRepository
-                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
-                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        EntitlementEvidence evidence = findEvidence(passengerEntitlementId, evidenceId);
         Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
         String fileName = evidence.getDocumentType() + extensionOf(evidence.getStorageKey());
         String contentType = contentTypeOf(evidence.getStorageKey());
@@ -88,6 +96,22 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         return new DownloadedEvidence(resource, fileName, contentType, size);
     }
 
+    // Gives a signed URL for the evidence image of an application, so the browser opens it on the file store (UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse evidenceUrl(UUID passengerEntitlementId, Long evidenceId) {
+        log.info("[EntitlementReviewService.evidenceUrl] entitlement={} evidence={}", passengerEntitlementId, evidenceId);
+        return evidenceStorage.createSignedUrl(findEvidence(passengerEntitlementId, evidenceId).getStorageKey());
+    }
+
+    // The evidence row of an existing application (UNI-102 Q3 b).
+    private EntitlementEvidence findEvidence(UUID passengerEntitlementId, Long evidenceId) {
+        requireEntitlement(passengerEntitlementId);
+        return entitlementEvidenceRepository
+                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+    }
+
     @Override
     @Transactional
     public EntitlementApplicationResponse approve(UUID passengerEntitlementId, UUID reviewerUserAccountId) {
@@ -97,9 +121,17 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         if (!"PENDING".equals(entitlement.getApprovalStatus())) {
             throw new AppException(ErrorCode.ENTITLEMENT_NOT_PENDING);
         }
+        // An application filed in the app carries the rider's face photo as evidence; staff cannot approve without it (UNI-90, 16/11/2026).
+        if ("APP".equals(entitlement.getSourceChannel()) && entitlementEvidenceRepository
+                .findByPassengerEntitlementIdOrderByEvidenceIdAsc(passengerEntitlementId).stream()
+                .noneMatch(e -> "FACE_PHOTO".equals(e.getDocumentType()))) {
+            log.warn("[EntitlementReviewService.approve] {} has no face photo yet", passengerEntitlementId);
+            throw new AppException(ErrorCode.ENTITLEMENT_FACE_PHOTO_REQUIRED);
+        }
         EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
-        LocalDate today = LocalDate.now(clock);
+        // The approval day is the Vietnam day, the same day the refund counts from (UNI-90 review Q6).
+        LocalDate today = vn.unipass.domain.ledger.LedgerBusinessDate.of(clock.instant());
         entitlement.setApprovalStatus("APPROVED");
         entitlement.setValidFrom(today);
         if (type.getDefaultValidityMonths() != null) {
@@ -112,9 +144,48 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         entitlement.setRejectReason(null);
         entitlement.setUpdatedBy(reviewerUserAccountId);
         passengerEntitlementRepository.saveAndFlush(entitlement);
+        // Tells the passenger the review result (UNI-81 Q5, B15).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, entitlement.getPassengerId(),
+                Map.of("entitlementName", type.getEntitlementName(), "result", "duyệt",
+                        "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()), "reasonLine", "",
+                        "detailLine", validityLine(entitlement)), Map.of(),
+                Map.of("passengerEntitlementId", passengerEntitlementId.toString())));
+        // Refunds the price difference of month passes bought before this approval, with a bill and a notice (UNI-90 SPECS 4b, 4c).
+        refundAfterCommit(entitlement, type, reviewerUserAccountId);
         systemLogService.log("EntitlementReviewService", "approve", "INFO",
                 "entitlement=" + passengerEntitlementId);
         return toResponse(entitlement);
+    }
+
+    // Runs the refund once the approval has committed, in its own transaction; an error is logged and never undoes the approval (UNI-90 SPECS 4b R5).
+    private void refundAfterCommit(PassengerEntitlement entitlement, EntitlementType type, UUID reviewerUserAccountId) {
+        Runnable refund = () -> {
+            // A pass tapped at the same moment can bump its row version; three tries cover that, then the error is logged (UNI-90 review round 2 M1).
+            for (int attempt = 1; attempt <= REFUND_ATTEMPTS; attempt++) {
+                try {
+                    concessionRefundService.refundOnApproval(entitlement, type, reviewerUserAccountId);
+                    return;
+                } catch (RuntimeException e) {
+                    log.error("[EntitlementReviewService.refundAfterCommit] refund attempt {} failed for entitlement {}", attempt,
+                            entitlement.getPassengerEntitlementId(), e);
+                    if (attempt == REFUND_ATTEMPTS) {
+                        systemLogService.log("EntitlementReviewService", "refundAfterCommit", "ERROR",
+                                "Concession refund failed for entitlement " + entitlement.getPassengerEntitlementId() + ": " + e.getClass().getSimpleName());
+                    }
+                }
+            }
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            refund.run();
+                        }
+                    });
+        } else {
+            refund.run();
+        }
     }
 
     @Override
@@ -136,9 +207,26 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         entitlement.setReviewedAt(OffsetDateTime.now(clock));
         entitlement.setUpdatedBy(reviewerUserAccountId);
         passengerEntitlementRepository.saveAndFlush(entitlement);
+        // Tells the passenger the review result and the reason (UNI-81 Q5, B15).
+        String entitlementName = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
+                .map(EntitlementType::getEntitlementName).orElse("");
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, entitlement.getPassengerId(),
+                Map.of("entitlementName", entitlementName, "result", "từ chối",
+                        "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()),
+                        "reasonLine", " Lý do: " + rejectReason.strip() + ".",
+                        "detailLine", " Vui lòng kiểm tra lý do và nộp lại hồ sơ."), Map.of(),
+                Map.of("passengerEntitlementId", passengerEntitlementId.toString())));
         systemLogService.log("EntitlementReviewService", "reject", "INFO",
                 "entitlement=" + passengerEntitlementId);
         return toResponse(entitlement);
+    }
+
+    // The validity of an approved entitlement as a sentence; no end date means it does not expire (DefaultValidityMonths empty).
+    private static String validityLine(PassengerEntitlement entitlement) {
+        String from = NotificationFormats.date(entitlement.getValidFrom());
+        return entitlement.getValidTo() == null
+                ? " Miễn giảm có hiệu lực từ " + from + ", không giới hạn thời hạn."
+                : " Miễn giảm có hiệu lực từ " + from + " đến " + NotificationFormats.date(entitlement.getValidTo()) + ".";
     }
 
     private void ensureStaff(UUID userAccountId) {

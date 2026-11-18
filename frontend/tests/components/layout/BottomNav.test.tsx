@@ -14,16 +14,18 @@ describe("BottomNav", () => {
     currentPathname = "/tickets"
   })
 
-  it("T12 renders 5 bottom navigation items for PASSENGER", () => {
+  it("T12 renders 5 icon-only bottom tabs for PASSENGER", () => {
     useAuthStore.getState().signedIn(aUser({ userType: "PASSENGER" }))
 
     render(<BottomNav />)
 
-    expect(screen.getByText("Vé của tôi")).toBeDefined()
-    expect(screen.getByText("Thẻ của tôi & QR")).toBeDefined()
-    expect(screen.getByText("Ví điện tử")).toBeDefined()
-    expect(screen.getByText("Lịch sử chuyến đi")).toBeDefined()
-    expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
+    // UNI-80 Q2: home, tickets, wallet, trips, profile — labels on aria-label only.
+    expect(screen.getByRole("link", { name: "Trang chủ" })).toBeDefined()
+    expect(screen.getByRole("link", { name: "Vé" })).toBeDefined()
+    expect(screen.getByRole("link", { name: "Ví" })).toBeDefined()
+    expect(screen.getByRole("link", { name: "Chuyến đi" })).toBeDefined()
+    expect(screen.getByRole("link", { name: "Hồ sơ cá nhân" })).toBeDefined()
+    expect(screen.queryByText("Trang chủ")).toBeNull()
   })
 
   it("does not render BottomNav for STAFF", () => {

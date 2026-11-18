@@ -30,14 +30,15 @@ public class StaffDashboardController {
             summary = "Staff tap & ride stats",
             description = "Period KPIs, daily series, top routes, hourly taps, mode split. "
                     + "Pass from+to (ISO date) to filter charts; default last 14 days ending today. "
-                    + "Requires RIDE:READ or GATE:TAP.")
+                    + "Optional mode=ALL|BUS|METRO (default ALL). Requires RIDE:READ or GATE:TAP.")
     @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/tap-stats")
     public ApiResponse<StaffTapDashboardResponse> tapStats(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode) {
         return ApiResponse.success(
                 ResponseMessage.STAFF_TAP_DASHBOARD_SUCCESS,
-                staffTapDashboardService.load(from, to));
+                staffTapDashboardService.load(from, to, mode));
     }
 }

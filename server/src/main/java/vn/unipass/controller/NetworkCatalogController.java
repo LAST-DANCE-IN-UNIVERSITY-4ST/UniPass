@@ -59,11 +59,13 @@ public class NetworkCatalogController {
     @Operation(summary = "Route stop sequence",
             description = "Ordered stops with segment and cumulative distance (metres) for gate diagram. Demo uses first variant on route.")
     public ResponseEntity<ApiResponse<RouteStopSequenceResponse>> routeStopSequence(
-            @PathVariable int routeId) {
+            @PathVariable int routeId,
+            @io.swagger.v3.oas.annotations.Parameter(description = "OUT or IN. Omitted: the first variant of the route")
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String direction) {
         return ResponseEntity.ok(ApiResponse.<RouteStopSequenceResponse>builder()
                 .code(200)
                 .message(ResponseMessage.ROUTE_STOP_SEQUENCE_SUCCESS.getMessage())
-                .data(networkCatalogService.routeStopSequence(routeId))
+                .data(networkCatalogService.routeStopSequence(routeId, direction))
                 .build());
     }
 

@@ -94,7 +94,7 @@ Ví chỉ còn 85.900 (94.300 sau chuyến thứ Ba trừ 8.400 đã giữ), và
 | Ga 1 → ga 2 | 700 m | **8.595 đồng** |
 | Ga 1 → ga 12 | 12.500 m | **18.625 đồng** |
 
-Metro khác buýt ở chỗ giá đã biết ngay từ cổng vào, nên không giữ rồi hoàn. Thu ghi **một** dòng trừ (`FARE_CHARGE`) khi vào (UP-WAL-07). Hai tuyến metro khác nhau thì tính hai chuyến riêng, không cộng cự ly vào một cước (UP-NET-06).
+Metro khác buýt ở chỗ cổng ra bắt buộc quẹt lại thẻ đã quẹt vào, nên khi đi bằng ví không tạm giữ rồi hoàn. Cổng vào chỉ kiểm tra ví đủ tối thiểu 8.000 đồng và mở chuyến; lúc quẹt ra cổng ra, Thu mới ghi **một** dòng trừ (`FARE_CHARGE`) đúng cự ly ga vào → ga ra (UP-WAL-07). Hai tuyến metro khác nhau thì tính hai chuyến riêng, không cộng cự ly vào một cước (UP-NET-06).
 
 ### Thứ Bảy: Lan mua vé tháng
 

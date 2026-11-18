@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useRef } from "react"
-import { Button, App, Spin, message as staticMessage } from "antd"
+import { Button, App, message as staticMessage } from "antd"
 import {
   PaperClipOutlined,
   UploadOutlined,
@@ -12,6 +12,10 @@ import { uploadStatementEvidence, deleteStatementEvidence } from "../../../servi
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import { FilePreviewModal, type PreviewableFile } from "../../clearing/components/FilePreviewModal"
 import { FileItemRow } from "../../clearing/components/FileItemRow"
+import { useEvidenceList } from "../../clearing/lib/useEvidenceList"
+import { useEvidenceUploads } from "../../clearing/lib/useEvidenceUploads"
+import { EVIDENCE_MAX_BYTES, EVIDENCE_MAX_FILES, EVIDENCE_MAX_MB } from "../../clearing/lib/evidenceLimits"
+import { EvidenceUploadProgress } from "../../clearing/components/EvidenceUploadProgress"
 
 interface StatementEvidenceSectionProps {
   statementId: string
@@ -28,40 +32,45 @@ export function StatementEvidenceSection({
 }: StatementEvidenceSectionProps) {
   const { message: appMessage } = App.useApp()
   const message = appMessage || staticMessage
-  const [uploading, setUploading] = useState(false)
   const [previewFile, setPreviewFile] = useState<PreviewableFile | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // A new or deleted file shows at once; the page refreshes only the statement in the background (UNI-86).
+  const { files: shownFiles, addFile, removeFile } = useEvidenceList(evidenceFiles)
 
-  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    if (evidenceFiles.length >= 5) {
-      message.error("Mỗi bảng kê chỉ được đính kèm tối đa 5 tệp bằng chứng")
-      return
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      message.error("Dung lượng tệp vượt quá giới hạn 5 MB")
-      return
-    }
-
-    try {
-      setUploading(true)
-      await uploadStatementEvidence(statementId, file)
+  // Several files go up at the same time, each with its own progress bar; another batch may start while one is running (UNI-86).
+  const { items: uploads, start: startUploads, dismiss: dismissUpload } = useEvidenceUploads({
+    upload: (file, onProgress) => uploadStatementEvidence(statementId, file, onProgress),
+    countAttached: () => shownFiles.length,
+    maxFiles: EVIDENCE_MAX_FILES,
+    maxBytes: EVIDENCE_MAX_BYTES,
+    onRejected: (reason, rejected) =>
+      message.error(
+        reason === "count"
+          ? `Mỗi bảng kê chỉ được đính kèm tối đa ${EVIDENCE_MAX_FILES} tệp bằng chứng. Đã bỏ qua ${rejected.length} tệp.`
+          : `${rejected.length} tệp vượt quá ${EVIDENCE_MAX_MB} MB nên không được tải lên: ${rejected.map((f) => f.name).join(", ")}`
+      ),
+    onUploaded: (evidence, file) => {
+      addFile(evidence)
       message.success(`Đã tải lên tệp: ${file.name}`)
-      onFilesChanged()
-    } catch (err) {
-      message.error(extractErrorMessage(err, "Không thể tải lên tệp bằng chứng"))
-    } finally {
-      setUploading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
-    }
+    },
+    onFailed: (err) => {
+      const text = extractErrorMessage(err, "Không thể tải lên tệp bằng chứng")
+      message.error(text)
+      return text
+    },
+    onBatchFinished: onFilesChanged,
+  })
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? [])
+    e.target.value = ""
+    if (selected.length > 0) startUploads(selected)
   }
 
   const handleDelete = async (evidenceId: number) => {
     try {
       await deleteStatementEvidence(statementId, evidenceId)
+      removeFile(evidenceId)
       message.success("Đã xóa tệp bằng chứng")
       onFilesChanged()
     } catch (err) {
@@ -77,7 +86,7 @@ export function StatementEvidenceSection({
             <PaperClipOutlined />
             <span>Tài liệu &amp; Bằng chứng đối soát</span>
             <span className="text-xs text-text-muted font-normal">
-              ({evidenceFiles.length}/5 tệp)
+              ({shownFiles.length}/{EVIDENCE_MAX_FILES} tệp)
             </span>
           </h3>
           <p className="text-[11px] text-text-muted mt-0.5 m-0">
@@ -86,19 +95,19 @@ export function StatementEvidenceSection({
           </p>
         </div>
 
-        {isDraft && evidenceFiles.length < 5 && (
+        {isDraft && shownFiles.length < EVIDENCE_MAX_FILES && (
           <div>
             <input
               type="file"
               ref={fileInputRef}
-              onChange={handleFileSelected}
+              onChange={handleFilesSelected}
               accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.png,.jpg,.jpeg"
+              multiple
               className="hidden"
             />
             <Button
               icon={<UploadOutlined />}
               onClick={() => fileInputRef.current?.click()}
-              loading={uploading}
               className="!border-primary !text-primary hover:!bg-emerald-50 text-xs font-semibold"
             >
               Tải lên tệp
@@ -107,20 +116,15 @@ export function StatementEvidenceSection({
         )}
       </div>
 
-      {uploading && (
-        <div className="py-2 flex items-center gap-2 text-xs text-primary font-medium">
-          <Spin size="small" />
-          <span>Đang tải tệp lên hệ thống...</span>
-        </div>
-      )}
+      <EvidenceUploadProgress items={uploads} onDismiss={dismissUpload} />
 
-      {evidenceFiles.length === 0 ? (
+      {shownFiles.length === 0 ? (
         <div className="p-4 bg-surface-muted/40 rounded-lg text-center text-xs text-text-muted border border-dashed border-border">
           Chưa có tệp bằng chứng nào được đính kèm.
         </div>
       ) : (
         <div className="flex flex-col gap-2 w-full">
-          {evidenceFiles.map((f, idx) => {
+          {shownFiles.map((f, idx) => {
             const fId = f.statementEvidenceId ?? f.evidenceId ?? `ev-${idx}`
             const fSize = f.sizeBytes ?? f.fileSizeBytes
             const fileUrl = `${apiBasePath()}/operator-statements/${statementId}/evidence/${fId}/download`

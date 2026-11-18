@@ -2,6 +2,7 @@ package vn.unipass.dto.response.clearing;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -53,10 +54,19 @@ public class SettlementLineResponse {
     @Schema(description = "Ticket owner full name.", example = "Nguyễn Văn An")
     String passengerName;
 
-    @Schema(description = "Route code.", example = "02")
+    @Schema(description = "Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per "
+            + "person, in the order of each rider's first ride. Empty when the riders are unknown or all guests.", nullable = true)
+    List<String> passengerNames;
+
+    @Schema(description = "Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. "
+            + "More than the size of passengerNames when others are not listed. Null for other lines.", example = "5", nullable = true)
+    Integer passengerCount;
+
+    @Schema(description = "Route code. Null when the line has no route figure.", example = "02", nullable = true)
     String routeCode;
 
-    @Schema(description = "Route display name.", example = "Tuyến 02: Bác Cổ - BX Yên Nghĩa")
+    @Schema(description = "Route display name. Null when the line has no route figure.", example = "Tuyến 02: Bác Cổ - BX Yên Nghĩa",
+            nullable = true)
     String routeName;
 
     @Schema(description = "Operator organization code.", example = "TRANSERCO")
@@ -65,10 +75,13 @@ public class SettlementLineResponse {
     @Schema(description = "Operator organization display name.", example = "Tổng Công ty Vận tải Hà Nội (Transerco)")
     String organizationName;
 
-    @Schema(description = "Number of boardings / tap-ins on this route (ai).", example = "16")
+    @Schema(description = "Number of boardings / tap-ins on this route (ai). For a single-ride line it is the number of rides "
+            + "behind the line. Null when no figure exists.", example = "16", nullable = true)
     Integer aiBoardings;
 
-    @Schema(description = "Total distance in metres on this route (bi), an integer.", example = "22000")
+    @Schema(description = "Total distance in metres on this route (bi), an integer. For a single-ride line it is the sum of the "
+            + "metres the rides recorded (0 when they recorded 0 m); null when no ride recorded a distance. For a pass line it is "
+            + "null when the allocation recorded no distance.", example = "22000", nullable = true)
     Long totalDistanceM;
 
     @Schema(description = "Unit price according to transit mode.", example = "Bus: 3.000đ + 450đ/km")

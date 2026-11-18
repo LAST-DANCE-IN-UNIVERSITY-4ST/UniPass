@@ -2,71 +2,78 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-32
-Nguồn tham chiếu: `.vibe/UNI-32/SPECS.md`, `.vibe/UNI-32/PLAN.md`, `docs/database/06-ticket-sales.md` §4.6, `docs/database/08-revenue-clearing.md` §4.3, §4.4, `docs/specs/architecture/03-giao-dien-module.md`
+Nguồn tham chiếu: Quyết định 3316/QĐ-UBND, Đặc tả Bán vé, Đặc tả Bù trừ, thiết kế cơ sở dữ liệu nhóm Bán vé và nhóm Doanh thu, tài liệu giao diện giữa các module, bảng câu hỏi nghiệp vụ, kế hoạch triển khai và báo cáo đánh giá (`.vibe/UNI-32/`)
 
-# Chương 2 — Phân tích và thiết kế hồ sơ thẻ cứng và phân bổ DTi
+# Chương 2 — Phân tích và thiết kế hồ sơ thẻ cứng và phân bổ doanh thu
 
-## 2.1. Yêu cầu chức năng
+Phần này nêu tác nhân và yêu cầu, quy tắc chia kèm hai ví dụ số đã chốt, luồng nộp hồ sơ và luồng phân bổ, dữ liệu liên quan và các điểm chưa chốt.
 
-- Nhận hồ sơ xin thẻ cứng qua web, không cần đăng nhập; giao tận nơi bắt buộc địa chỉ, nhận tại 1 Kim Mã không cần.
-- Đọc vé thời gian đã kích hoạt để phân bổ (nội bộ module Thu, không có bên ngoài gọi).
-- Chia một số tiền theo trọng số nguyên, bù phần dư lớn nhất cho dòng lệch nhiều nhất.
-- Chia giá vé theo số ngày mỗi tháng mà vé chạm tới, cùng luật phần dư.
-- Tính và lưu phân bổ cho mỗi cửa sổ; mở hai hàm cho Kiên đọc và đánh dấu đã vào kỳ.
+## 2.1. Tác nhân và yêu cầu
 
-## 2.2. Giao diện
+Có ba tác nhân: hành khách nộp hồ sơ qua web không cần đăng nhập, vì đối tượng này không dùng ứng dụng [6]; bộ phận tính phân bổ trong phần Thu, tự gọi các hàm đọc vé và chia tiền; và bộ phận bù trừ của phần Chia và Duyệt, đọc kết quả phân bổ theo kỳ [3][9].
 
-| Lệnh | Đường dẫn | Quyền | Thành công |
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
 |---|---|---|---|
-| Nộp hồ sơ thẻ cứng | `POST /physical-card-requests` | Công khai, không cần đăng nhập | 201 |
+| UP-SALE-06, 07 | Nhận hồ sơ thẻ cứng; giao tận nơi bắt buộc địa chỉ, nhận tại 1 Kim Mã không cần | Hành khách | [2][6] |
+| UP-CLR-03 | Chia theo công thức tỷ phần doanh thu, trọng số số nguyên milli-VND | Bộ phận phân bổ | [3] |
+| UP-CLR-04 | Vé 300.000 đồng, trọng số 651.200 và 250.800: 216.585 và 83.415 | Bộ phận phân bổ | [3] |
+| UP-CLR-05 | Tổng các dòng của cửa sổ bằng phần giá của cửa sổ | Bộ phận phân bổ | [3] |
+| UP-CLR-09, 10, 11 | Một cửa sổ mỗi tháng; chỉ chuyến trong cửa sổ; cửa sổ không có chuyến vào quỹ chưa chia | Bộ phận phân bổ, bộ phận bù trừ | [3] |
 
-Không có endpoint cho `SalesQuery`, `PassAllocation` hay `RideQuery` — cả ba là interface Java nội bộ hoặc liên module, gọi trực tiếp giữa các bean, giống `RideWalletService`/`TicketLifecycle` của các task trước.
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-| Giao diện | Bên cung cấp | Bên dùng | Chữ ký |
-|---|---|---|---|
-| `SalesQuery` | Tuấn Anh | Tuấn Anh (nội bộ) | `timePassesActivatedBy(asOf)` → vé đã kích hoạt |
-| `RideQuery` | Bảo (chưa có mã) | Tuấn Anh | `ridesOfTicketInWindow(ticketId, start, end)` → lượt và quãng đường theo tuyến |
-| `PassAllocation` | Tuấn Anh | Kiên | `allocateDueWindows(asOf)` (job), `findForPeriod(start, end, runId)`, `markIncludedInSettlement(ids, runId)` |
+Trọng số của tuyến i bằng số lần lên xe trên tuyến nhân giá mở cửa nhân 1.000, cộng tổng cự ly tính bằng mét trên tuyến nhân giá mỗi km. Công thức này là công thức chia doanh thu của quyết định phương án vé liên thông [1]. Giá mở cửa và giá mỗi km lấy theo phương thức của tuyến từ dịch vụ giá có sẵn, không tính lại công thức cước ở đây [5][6]. Phần của tuyến i bằng phần nguyên của (giá vé nhân trọng số tuyến i, chia tổng trọng số). Sau đó phần dư được bù theo từng đồng cho các dòng có phần thập phân lớn nhất; khi bằng nhau thì xét tuyến theo mã tăng dần. Tổng các dòng luôn bằng giá vé [5][6].
 
-## 2.3. Dữ liệu
+Ví dụ thứ nhất, số đã chốt: vé 300.000 đồng, trọng số metro 651.200 và buýt 250.800, chia ra 216.585 và 83.415, tổng 300.000 [3][8].
 
-Không migration mới. Dùng lại `tblPhysicalCardRequest`, `tblPassAllocation`, `tblPassAllocationLine` (đã có cột đủ từ V08/V11), `tblPassengerTicket`, `tblTicketProduct` (UNI-30/31), và đọc `tblOrganization`, `tblTransportMode`, `tblFareRule` đã seed từ trước. Thêm hai cấu hình đọc từ `.env`: `PHYSICAL_CARD_UPLOAD_DIR` (thư mục lưu ảnh) và `PHYSICAL_CARD_ID_NUMBER_PEPPER` (khóa băm CCCD, không dùng chung khóa thẻ ảo).
+Ví dụ thứ hai: vé 500.000 đồng; buýt 20 lượt lên xe, 50.000 m, trọng số 82.500.000; metro 10 lượt, 40.000 m, trọng số 114.000.000. Kết quả buýt 209.924, metro 290.076, tổng 500.000 [3].
 
-## 2.4. Thứ tự xử lý
+Với vé nhiều tháng, ngày hiệu lực thứ k bằng ngày kích hoạt cộng (k trừ 1) ngày, k chạy từ 1 đến số ngày hiệu lực. Phần giá của tháng m bằng giá đã trả nhân số ngày hiệu lực rơi vào tháng m, chia số ngày hiệu lực của sản phẩm; làm tròn xuống rồi bù phần dư lớn nhất theo cùng luật, khi bằng nhau thì xét cửa sổ theo ngày bắt đầu [5][6]. Ví dụ đã chốt: vé tháng 500.000 đồng kích hoạt 15/10, hiệu lực 30 ngày, có 17 ngày ở tháng 10 và 13 ngày ở tháng 11; kết quả 283.333 đồng và 216.667 đồng, tổng 500.000 [3].
 
-### Nộp hồ sơ thẻ cứng
+Cửa sổ không có chuyến nào có tổng trọng số bằng 0, không chia được theo tuyến; toàn bộ phần giá vào quỹ chưa chia ở mức cửa sổ [3][6].
 
-| Bước | Việc |
-|---|---|
-| 1 | Kiểm ràng buộc: giao tận nơi phải có địa chỉ (từ chối 400 nếu thiếu) |
-| 2 | Lưu ba ảnh vào đĩa cục bộ, lấy lại ba khóa lưu trữ |
-| 3 | Băm số CCCD bằng HMAC-SHA256, không lưu số gốc |
-| 4 | Ghi `tblPhysicalCardRequest` ở `SUBMITTED`, không có người đăng nhập (`UpdatedBy` = tài khoản hệ thống) |
+Giao tận nơi bắt buộc có địa chỉ; ràng buộc này đã có ở cơ sở dữ liệu và được kiểm lại khi nhận yêu cầu để trả lỗi 400 rõ nghĩa [6]. Hồ sơ không tự suy ra quyền lợi ưu tiên hay miễn phí từ đối tượng hành khách tự khai; cột quyền lợi được để trống [6].
 
-### Job phân bổ (`allocateDueWindows`)
+## 2.3. Luồng xử lý
 
-| Bước | Việc |
-|---|---|
-| 1 | Đọc mọi vé thời gian đã kích hoạt qua `SalesQuery` |
-| 2 | Với mỗi vé, tính các cửa sổ theo tháng và phần giá mỗi cửa sổ |
-| 3 | Bỏ qua cửa sổ chưa đến hạn (`WindowEnd` sau `asOf`) hoặc đã có phân bổ |
-| 4 | Gọi `RideQuery` lấy chuyến trong cửa sổ; không có chuyến thì ghi quỹ chưa chia, có thì chia theo trọng số và ghi từng dòng tuyến |
+Nộp hồ sơ thẻ cứng [6]:
 
-## 2.5. Quyết định thiết kế
+1. Hành khách gửi hồ sơ qua web. Hệ thống kiểm: giao tận nơi mà thiếu địa chỉ thì từ chối bằng mã 400.
+2. Hệ thống lưu ba ảnh vào đĩa của máy chủ và giữ lại ba khóa lưu trữ; ảnh không lưu trong cơ sở dữ liệu.
+3. Hệ thống băm số căn cước bằng HMAC-SHA256 (hàm băm có khóa bí mật), không lưu số gốc.
+4. Hệ thống ghi hồ sơ ở trạng thái đã nộp; vì không có người đăng nhập, người ghi là tài khoản hệ thống.
 
-- **A4 (nơi lưu ảnh, SPECS Q1):** đĩa cục bộ của máy chủ, thư mục đọc từ `.env`, tên tệp ngẫu nhiên — đủ cho demo, không phải hạ tầng lưu trữ thật.
-- **Chữ ký `RideQuery` (SPECS Q2):** vì module Đo chưa có mã, Thu tự định nghĩa interface theo đúng mẫu `NetworkQuery` (UNI-27): mặc định production ném lỗi, test dùng bản giả. Đã ghi vào `docs/specs/architecture/03-giao-dien-module.md` để báo Bảo trước khi Bảo viết mã gọi thật.
-- **Job chạy bằng lệnh gọi tay, không `@Scheduled` (SPECS Q3(1)):** chưa có yêu cầu rõ giờ chạy hay múi giờ; để Kiên hoặc một tác vụ sau tự gọi.
-- **Không làm luồng duyệt hồ sơ thẻ (SPECS Q3(2)):** "Xong khi" của ticket chỉ nói về nhận hồ sơ và từ chối thiếu địa chỉ, không nói về duyệt.
-- **API hồ sơ thẻ công khai, không đăng nhập (SPECS Q4):** đúng đối tượng người dùng (không dùng app).
-- **Chứng minh "Kiên đọc được" bằng test gọi trực tiếp (SPECS Q5):** vì mã của Kiên (kỳ bù trừ) cũng chưa có, giống cách UNI-27/31 đã làm với `RideWalletService`/`TicketLifecycle`.
-- **Tiền mặt thu hộ của `SalesQuery` bị bỏ:** theo quyết định có sẵn từ 30/10/2026 (Q11 của domain 08), không phải quyết định mới của task này.
-- **Khóa lưu ảnh không bao giờ lấy từ tên tệp client (sửa theo `auto-review` vòng 1, F1/F2):** endpoint `/physical-card-requests` công khai, không đăng nhập (Q4), nên không được tin tên tệp client gửi lên. `LocalPhotoStorageService.store` đổi sang: khóa luôn là `UUID.randomUUID()` + đuôi cố định (`.jpg`/`.png`) suy ra từ loại ảnh server tự xác nhận bằng so khớp magic byte (JPEG `FF D8 FF`, PNG `89 50 4E 47`) với `Content-Type` khai báo — tên tệp gốc không còn được đọc ở đâu cả, nên không còn đường nào ghi ra ngoài `UPLOAD_DIR`; tệp không đúng JPEG/PNG bị từ chối `400 INVALID_PHOTO_FORMAT` trước khi ghi đĩa.
-- **`findForPeriod` loại trừ tường minh phân bổ `VOID` (R1, người dùng chọn theo đề xuất 02/11/2026):** một phân bổ đã `VOID` (ví dụ vé bị hoàn sau khi đã tính DTi) không phải tiền phải trả cho ai — kỳ bù trừ của Kiên không được thấy dòng đó, dù `WindowEnd` của nó vẫn rơi trong kỳ. `PassAllocationRepository.findForPeriod` thêm điều kiện `status <> VOID` cạnh điều kiện `INCLUDED_IN_SETTLEMENT` đã có.
-- **`markIncludedInSettlement` không cướp một phân bổ đã thuộc kỳ khác (R2, người dùng chọn theo đề xuất 02/11/2026):** nếu Kiên gọi hàm đánh dấu với id của một phân bổ đã `INCLUDED_IN_SETTLEMENT` dưới một kỳ khác (có thể đã duyệt xong), hàm bỏ qua id đó — không ghi đè `Status`/`SettlementRunId` — và ghi một dòng `tblSystemLog` mức `WARN`; các id còn lại trong cùng lô vẫn được đánh dấu bình thường, không ném lỗi làm hỏng cả lô.
+Tính phân bổ, gọi bằng tay [6]:
 
-## 2.6. Điểm cần xác nhận
+1. Hệ thống đọc mọi vé thời gian đã kích hoạt qua bộ phận đọc vé của phần Thu; vé chỉ đã phát hành, đã hủy hoặc đã hoàn tiền không được trả về. [6]
+2. Với mỗi vé, hệ thống tính các cửa sổ theo tháng và phần giá của mỗi cửa sổ.
+3. Hệ thống bỏ qua cửa sổ chưa đến hạn (ngày kết thúc cửa sổ sau thời điểm tính) hoặc đã có phân bổ.
+4. Hệ thống hỏi phần đo chuyến đi các chuyến của vé trong cửa sổ. Nếu không có chuyến thì ghi quỹ chưa chia; nếu có thì chia theo trọng số và ghi từng dòng tuyến.
 
-- Chữ ký `RideQuery` chỉ là đề xuất của bên dùng (Thu); khi Bảo thực sự xây `RideQuery`, cần đối chiếu lại đúng ba tham số (`passengerTicketId`, `windowStart`, `windowEnd`) và cách lọc chuyến.
-- Hồ sơ thẻ cứng chưa có luồng duyệt, sản xuất, giao hàng — "designed, not built" theo đúng phạm vi task.
-- Việc kiểm ảnh thật ở `LocalPhotoStorageService` mới dừng ở so khớp magic byte JPEG/PNG và đuôi cố định — không giải mã/soi nội dung ảnh (ví dụ ảnh hỏng giữa file, ảnh chứa payload khác sau phần header hợp lệ); đủ để chặn path traversal và tệp không phải ảnh, nhưng không phải kiểm định an toàn nội dung đầy đủ.
+Bộ phận bù trừ đọc theo kỳ: hệ thống trả các phân bổ có ngày kết thúc cửa sổ trong kỳ và chưa thuộc kỳ nào, rồi đánh dấu chúng đã vào kỳ. Phân bổ đã bị vô hiệu hóa, ví dụ vì vé bị hoàn sau khi đã tính, không được trả về. Phân bổ đã thuộc kỳ khác không bị ghi đè sang kỳ mới: hệ thống bỏ qua và ghi một dòng nhật ký cảnh báo, các phân bổ còn lại của lô vẫn được đánh dấu [3][7].
+
+Phần đo chuyến đi chưa có mã, nên phần Thu tự định nghĩa giao diện lấy chuyến theo mẫu đã dùng cho giao diện mạng tuyến ở chức năng trước: bản sản phẩm từ chối, bản giả cho kiểm thử. Giao diện này đã ghi vào tài liệu giao diện giữa các module để người phụ trách phần đo biết trước khi viết mã gọi thật [6][9].
+
+## 2.4. Dữ liệu liên quan
+
+Một hồ sơ thẻ cứng lưu số điện thoại, đối tượng, cách nhận, địa chỉ, ba khóa lưu trữ ảnh, số căn cước đã băm và trạng thái [4]. Hồ sơ có thể gắn với một đơn mua vé hoặc không gắn [4][6].
+
+Một vé thời gian có một hoặc nhiều phân bổ, mỗi phân bổ ứng với một cửa sổ tháng. Một phân bổ có nhiều dòng, mỗi dòng ứng với một tuyến có chuyến trong cửa sổ, mỗi dòng thuộc một phân bổ [5]. Phân bổ lưu phần giá của cửa sổ, tổng trọng số và nhóm (chia theo tuyến hoặc quỹ chưa chia); dòng lưu trọng số và số tiền của tuyến [5]. Cơ sở dữ liệu chặn ghi trùng cùng một vé và cùng một cửa sổ khi phân bổ chưa bị vô hiệu hóa [6]. Không có bảng hay cột nào được thêm [6].
+
+## 2.5. Điểm chưa chốt
+
+Giao diện lấy chuyến của vé trong cửa sổ là đề xuất của phía Thu; khi phần đo chuyến đi xây thật, cần đối chiếu lại ba tham số (mã vé, ngày bắt đầu và ngày kết thúc cửa sổ) và cách lọc chuyến [6]. Hồ sơ thẻ cứng chưa có luồng duyệt, sản xuất và giao hàng [6]. Việc kiểm ảnh dừng ở so khớp dấu nhận dạng đầu tệp của JPEG và PNG và đuôi cố định; hệ thống không giải mã ảnh, nên chưa kiểm được ảnh hỏng giữa tệp hay dữ liệu lạ nằm sau phần đầu hợp lệ [7].
+
+**Kết đoạn.** Phần này nêu các tác nhân và yêu cầu, quy tắc chia kèm ba ví dụ số đã chốt, luồng nộp hồ sơ và tính phân bổ, dữ liệu liên quan và các điểm chưa chốt.
+
+## Tài liệu tham chiếu
+
+[1] Quyết định 3316/QĐ-UBND ngày 27/06/2025 của Ủy ban nhân dân Thành phố Hà Nội, Phụ lục I mục 3.4. (docs/database/can-cu-qd-3316.md)
+[2] Đặc tả yêu cầu phần Bán vé và đăng ký thẻ cứng, yêu cầu UP-SALE-06 và UP-SALE-07. (docs/specs/tuan-anh/srs-06-ban-ve.md)
+[3] Đặc tả yêu cầu phần Bù trừ, yêu cầu UP-CLR-03 đến UP-CLR-05, UP-CLR-09 đến UP-CLR-11 và bảng ca kiểm tra. (docs/specs/kien/srs-08-bu-tru.md)
+[4] Thiết kế cơ sở dữ liệu nhóm 06, Bán vé, mục 4.6. (docs/database/06-ticket-sales.md)
+[5] Thiết kế cơ sở dữ liệu nhóm 08, Phân bổ doanh thu, mục 1, 4.3 và 4.4. (docs/database/08-revenue-clearing.md)
+[6] Bảng câu hỏi nghiệp vụ và đặc tả hành vi của chức năng, các câu trả lời ngày 02/11/2026. (.vibe/UNI-32/SPECS.md)
+[7] Báo cáo đánh giá vòng một của chức năng, kèm hai câu hỏi người phụ trách trả lời ngày 02/11/2026. (.vibe/UNI-32/REVIEW.md)
+[8] Quy tắc nghiệp vụ đã chốt của dự án, bảng số bắt buộc. (CLAUDE.md)
+[9] Tài liệu giao diện giữa các module, các dòng về giao diện đọc vé, đọc chuyến và đọc phân bổ. (docs/specs/architecture/03-giao-dien-module.md)

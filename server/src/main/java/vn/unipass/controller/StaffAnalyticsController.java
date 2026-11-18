@@ -1,0 +1,117 @@
+package vn.unipass.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
+import java.util.List;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import vn.unipass.constant.ResponseMessage;
+import vn.unipass.dto.response.ApiResponse;
+import vn.unipass.dto.response.PageResponse;
+import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse;
+import vn.unipass.dto.response.dashboard.StaffExceptionResponse;
+import vn.unipass.dto.response.dashboard.StaffJourneyResponse;
+import vn.unipass.dto.response.dashboard.StaffTapEventResponse;
+import vn.unipass.service.StaffAnalyticsService;
+
+@Tag(name = "Dashboard", description = "Đo (Measure): staff tap analytics for /dashboard (UNI-89).")
+@RestController
+@RequestMapping("/dashboard")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class StaffAnalyticsController {
+
+    private static final String SCOPE_NOTE = " Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may "
+            + "filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.";
+
+    StaffAnalyticsService staffAnalyticsService;
+
+    @Operation(summary = "Staff tap analytics overview",
+            description = "Key figures of the period and of the period before, traffic trend, weekday-by-hour heat map, busiest stops, mode and route split, "
+                    + "and the most used origin-destination pairs. Rides are counted by ride, not as taps in minus taps out." + SCOPE_NOTE)
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The analytics of the period."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY).")})
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/overview")
+    public ApiResponse<StaffAnalyticsResponse> overview(
+            @Parameter(description = "First day, default today.") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Last day, default today.") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "ALL, BUS or METRO; ignored for operator staff.") @RequestParam(required = false) String mode,
+            @Parameter(description = "Only these routes.") @RequestParam(required = false) List<Integer> routeIds,
+            @Parameter(description = "Only taps and rides at this stop.") @RequestParam(required = false) Integer stopId) {
+        return ApiResponse.success(ResponseMessage.STAFF_ANALYTICS_OVERVIEW_SUCCESS, staffAnalyticsService.overview(from, to, mode, routeIds, stopId));
+    }
+
+    @Operation(summary = "Staff journey list",
+            description = "Rides of the period and filter, newest first, paged. The passenger is shown masked. status is COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER." + SCOPE_NOTE)
+    @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/journeys")
+    public ApiResponse<PageResponse<StaffJourneyResponse>> journeys(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @Parameter(description = "COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; omit for all.") @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(ResponseMessage.STAFF_JOURNEYS_SUCCESS,
+                staffAnalyticsService.journeys(from, to, mode, routeIds, stopId, status, page, size));
+    }
+
+    @Operation(summary = "Staff journey detail",
+            description = "One ride with its fare in three numbers (held, released, recorded) and the taps that made it. The passenger is shown masked." + SCOPE_NOTE)
+    @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "The ride does not exist or is outside the staff member's mode (RIDE_NOT_FOUND)."))
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/journeys/{rideId}")
+    public ApiResponse<StaffJourneyResponse.Detail> journey(@PathVariable long rideId) {
+        return ApiResponse.success(ResponseMessage.STAFF_JOURNEY_DETAIL_SUCCESS, staffAnalyticsService.journey(rideId));
+    }
+
+    @Operation(summary = "Staff tap list",
+            description = "Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED." + SCOPE_NOTE)
+    @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/tap-events")
+    public ApiResponse<PageResponse<StaffTapEventResponse>> tapEvents(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @Parameter(description = "IN or OUT; omit for both.") @RequestParam(required = false) String type,
+            @Parameter(description = "ALLOW or DENIED; omit for both.") @RequestParam(required = false) String result,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(ResponseMessage.STAFF_TAP_EVENTS_SUCCESS,
+                staffAnalyticsService.taps(from, to, mode, routeIds, stopId, type, result, page, size));
+    }
+
+    @Operation(summary = "Staff items to check",
+            description = "Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. "
+                    + "Newest first, at most 100. Read only: nothing can be changed here." + SCOPE_NOTE)
+    @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/exceptions")
+    public ApiResponse<List<StaffExceptionResponse>> exceptions(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId) {
+        return ApiResponse.success(ResponseMessage.STAFF_EXCEPTIONS_SUCCESS, staffAnalyticsService.exceptions(from, to, mode, routeIds, stopId));
+    }
+}

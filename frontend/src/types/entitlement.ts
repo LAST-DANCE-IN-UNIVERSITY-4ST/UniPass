@@ -25,8 +25,33 @@ export type EntitlementApplicationDto = {
   sourceChannel: string
   issuerName?: string | null
   issuerReference?: string | null
+  /** Expiry printed on proof (not UniPass ValidTo). */
+  documentExpiry?: string | null
   reviewedBy?: string | null
   reviewedAt?: string | null
   rejectReason?: string | null
+  /** Result of comparing the proof with the citizen ID, one line per check (UNI-90). */
+  matchNote?: string | null
   evidenceFiles?: EntitlementEvidenceDto[] | null
+}
+
+/** OCR payload — fields depend on entitlementCode. */
+export type EntitlementOcrDto = {
+  entitlementCode?: string | null
+  documentType?: string | null
+  fullName?: string | null
+  dateOfBirth?: string | null
+  issuerReference?: string | null
+  issuerName?: string | null
+  facultyOrMajor?: string | null
+  courseOrExpiry?: string | null
+  householdAddress?: string | null
+  certificateNumber?: string | null
+  issuingAuthority?: string | null
+  effectiveYear?: string | null
+  disabilityLevel?: string | null
+  meritCategory?: string | null
+  companyOrZoneName?: string | null
+  employeeCode?: string | null
+  confirmationValidTo?: string | null
 }

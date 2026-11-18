@@ -18,7 +18,7 @@ public class StatementRouteItemResponse {
     @Schema(description = "Route code.", example = "DEMO-BUS-01")
     String routeCode;
 
-    @Schema(description = "Route name.", example = "Tuyến buýt demo 01")
+    @Schema(description = "Route name.", example = "Tuyến buýt đối soát")
     String routeName;
 
     @Schema(description = "Transport mode ID (1: Bus, 2: Metro).", example = "1")

@@ -1,15 +1,21 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Alert, Button, Empty, Modal, Pagination, Skeleton, Tag } from "antd"
 import { ArrowRightOutlined } from "@ant-design/icons"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
+import { RideHistoryFilters } from "./RideHistoryFilters"
+import { EMPTY_RIDE_FILTER, hasRideFilter, toRideQuery, type RideFilterState, type RideQuery } from "../lib/rideFilter"
 import { listMyRides } from "../../../services/rideService"
+import { fetchRouteStopSequence, listRoutes } from "../../../services/networkCatalogService"
 import type { RideHistory } from "../../../types/ride"
+import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
+import { resolveSecondsPerStage, simulatedPosition } from "../lib/journeySimulation"
 
 const PAGE_SIZE = 10
+const TEXT_DEBOUNCE_MS = 350
 
 const STATUS_COLOR: Record<RideHistory["status"], string> = {
   OPEN: "processing",
@@ -68,6 +74,19 @@ function distanceLabel(metres: number | null, tag: string, t: Translate): string
   return t("ride.distanceValue", { km, metres: metresLabel, fallback: "{{km}} km · {{metres}} m" })
 }
 
+function elapsedLabel(boardedAt: string, nowMs: number, t: Translate): string {
+  const start = Date.parse(boardedAt)
+  if (Number.isNaN(start)) return t("ride.unknownTime", { fallback: "Không rõ giờ" })
+  const totalSeconds = Math.max(0, Math.floor((nowMs - start) / 1000))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  const clock = hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+  return t("ride.durationRiding", { time: clock, fallback: "Đang đi · {{time}}" })
+}
+
 function durationLabel(boardedAt: string, alightedAt: string | null, t: Translate): string {
   if (!alightedAt) return t("ride.durationPending", { fallback: "Chưa xuống xe" })
   const start = Date.parse(boardedAt)
@@ -96,6 +115,22 @@ export function RideHistoryList() {
   const [items, setItems] = useState<RideHistory[]>([])
   const [total, setTotal] = useState(0)
   const [selected, setSelected] = useState<RideHistory | null>(null)
+  const [filter, setFilter] = useState<RideFilterState>(EMPTY_RIDE_FILTER)
+  // The text box waits for a pause in typing before it asks the server.
+  const [debouncedText, setDebouncedText] = useState(filter.text)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedText(filter.text), TEXT_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [filter.text])
+  const query = useMemo(() => toRideQuery({ ...filter, text: debouncedText }), [filter, debouncedText])
+  // The request depends on the query's content, not its identity.
+  const queryKey = JSON.stringify(query)
+
+  const changeFilter = (next: RideFilterState) => {
+    setSelected(null)
+    setPage(0)
+    setFilter(next)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -103,7 +138,7 @@ export function RideHistoryList() {
       setLoading(true)
       setError(null)
       try {
-        const result = await listMyRides(page, PAGE_SIZE)
+        const result = await listMyRides(page, PAGE_SIZE, JSON.parse(queryKey) as RideQuery)
         if (cancelled) return
         setItems(result.items)
         setTotal(result.totalElements)
@@ -118,7 +153,7 @@ export function RideHistoryList() {
     return () => {
       cancelled = true
     }
-  }, [page, t])
+  }, [page, queryKey, t])
 
   return (
     <FormPanel>
@@ -132,6 +167,7 @@ export function RideHistoryList() {
           ) : null}
         </span>
       </FormPanelTitle>
+      <RideHistoryFilters value={filter} onChange={changeFilter} />
       <div className="p-0">
         {loading ? (
           <div className="p-4 sm:p-5">
@@ -143,7 +179,13 @@ export function RideHistoryList() {
           </div>
         ) : items.length === 0 ? (
           <div className="p-4 sm:p-5">
-            <Empty description={t("ride.empty", { fallback: "Bạn chưa có chuyến đi nào" })} />
+            <Empty
+              description={
+                hasRideFilter(filter)
+                  ? t("ride.emptyFiltered", { fallback: "Không có chuyến nào khớp bộ lọc" })
+                  : t("ride.empty", { fallback: "Bạn chưa có chuyến đi nào" })
+              }
+            />
           </div>
         ) : (
           <>
@@ -246,7 +288,7 @@ function RideHistoryRow({
   )
 }
 
-function RideDetailModal({
+export function RideDetailModal({
   ride,
   tag,
   t,
@@ -268,11 +310,164 @@ function RideDetailModal({
         </Button>
       }
       centered
-      destroyOnHidden
       width={640}
     >
       {ride ? <RideDetail ride={ride} tag={tag} t={t} /> : null}
     </Modal>
+  )
+}
+
+// The stops of one ride that can be drawn: the boarding and the alighting stop, only when their coordinates are known.
+function rideMapStops(ride: RideHistory, t: Translate): RouteMapStop[] {
+  const stops: RouteMapStop[] = []
+  if (ride.originLatitude != null && ride.originLongitude != null) {
+    stops.push({
+      id: "board",
+      code: ride.originStopCode ?? "",
+      name: ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" }),
+      latitude: ride.originLatitude,
+      longitude: ride.originLongitude,
+      kind: "board",
+    })
+  }
+  if (ride.destinationLatitude != null && ride.destinationLongitude != null) {
+    stops.push({
+      id: "alight",
+      code: ride.destinationStopCode ?? "",
+      name: ride.destinationStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" }),
+      latitude: ride.destinationLatitude,
+      longitude: ride.destinationLongitude,
+      kind: "alight",
+    })
+  }
+  return stops
+}
+
+function sameStop(code: string | null, name: string | null, stopCode: string, stopName: string): boolean {
+  const leftCode = code?.trim().toUpperCase()
+  const rightCode = stopCode.trim().toUpperCase()
+  if (leftCode && rightCode && leftCode === rightCode) return true
+  const leftName = name?.trim().toLowerCase()
+  const rightName = stopName.trim().toLowerCase()
+  return Boolean(leftName && rightName && leftName === rightName)
+}
+
+let catalogRoutes: ReturnType<typeof listRoutes> | null = null
+
+/**
+ * The route drawn the same way as the trip screen: GET /routes, then GET /routes/{id}/stop-sequence.
+ * Boarding and alighting stops are marked on that line. One load per route; the live clock must not fetch again.
+ */
+function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
+  const [stops, setStops] = useState<RouteMapStop[] | null>(null)
+  const routeCode = ride.routeCode
+  const originCode = ride.originStopCode
+  const originName = ride.originStopName
+  const destinationCode = ride.destinationStopCode
+  const destinationName = ride.destinationStopName
+
+  useEffect(() => {
+    let cancelled = false
+    const fallback = rideMapStops(ride, t)
+    const finish = (next: RouteMapStop[]) => {
+      if (!cancelled) setStops(next)
+    }
+    if (!routeCode) {
+      finish(fallback)
+      return () => {
+        cancelled = true
+      }
+    }
+    catalogRoutes ??= listRoutes()
+    catalogRoutes
+      .then(async (routes) => {
+        const match = routes.find((route) => route.routeCode.toUpperCase() === routeCode.toUpperCase())
+        if (!match) return null
+        return fetchRouteStopSequence(match.routeId)
+      })
+      .then((sequence) => {
+        if (cancelled) return
+        if (!sequence || sequence.stops.length === 0) {
+          finish(fallback)
+          return
+        }
+        finish(
+          sequence.stops.map((stop) => ({
+            id: stop.stopId,
+            code: stop.stopCode,
+            name: stop.stopName,
+            latitude: stop.latitude,
+            longitude: stop.longitude,
+            kind: sameStop(originCode, originName, stop.stopCode, stop.stopName)
+              ? "board"
+              : sameStop(destinationCode, destinationName, stop.stopCode, stop.stopName)
+                ? "alight"
+                : stop.terminal
+                  ? "terminal"
+                  : "stop",
+          })),
+        )
+      })
+      .catch(() => {
+        catalogRoutes = null
+        finish(fallback)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [routeCode, ride.rideId, originCode, originName, destinationCode, destinationName, ride.originLatitude, ride.originLongitude, ride.destinationLatitude, ride.destinationLongitude, t])
+
+  // Estimated vehicle (UNI-89 Q9): from the boarding stop to the end of the route, one stage per configured number of
+  // seconds. After the tap-out the icon stands at the alighting stop. It is a drawing, not a position from the vehicle.
+  const open = ride.status === "OPEN" && ride.alightedAt == null
+  const [sawOpen, setSawOpen] = useState(open)
+  if (open && !sawOpen) setSawOpen(true)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setInterval(() => setNow(Date.now()), 500)
+    return () => window.clearInterval(timer)
+  }, [open])
+  const secondsPerStage = resolveSecondsPerStage(process.env.NEXT_PUBLIC_JOURNEY_SECONDS_PER_STAGE)
+  const vehicle = useMemo(() => {
+    if (stops == null || stops.length < 2 || !(open || sawOpen)) return null
+    const boardIndex = stops.findIndex((stop) => stop.kind === "board")
+    const alightIndex = stops.findIndex((stop) => stop.kind === "alight")
+    const reverse =
+      (!open && boardIndex >= 0 && alightIndex >= 0 && alightIndex < boardIndex) ||
+      (open && boardIndex === stops.length - 1)
+    const ordered = reverse ? [...stops].reverse() : stops
+    const startAt = ordered.findIndex((stop) => stop.kind === "board")
+    const ahead = ordered.slice(startAt < 0 ? 0 : startAt)
+    const alightAt = open ? -1 : ahead.findIndex((stop) => stop.kind === "alight")
+    if (!open && alightAt < 0) return null
+    const position = simulatedPosition(ahead, now - Date.parse(ride.boardedAt), secondsPerStage, open ? null : alightAt)
+    return position ? { latitude: position.latitude, longitude: position.longitude } : null
+  }, [stops, open, sawOpen, now, ride.boardedAt, secondsPerStage])
+
+  if (stops == null) {
+    return (
+      <p className="m-0 rounded-xl border border-border bg-surface-muted p-4 text-sm text-text-muted">
+        {t("ride.mapLoading", { fallback: "Đang tải bản đồ tuyến" })}
+      </p>
+    )
+  }
+  if (stops.length === 0) return null
+  return (
+    <>
+      <RouteMap
+        stops={stops}
+        mode={ride.mode === "METRO" ? "metro" : "bus"}
+        wheelZoom
+        vehicle={vehicle}
+        ariaLabel={t("ride.mapAria", { fallback: "Bản đồ điểm lên và điểm xuống của chuyến đi" })}
+      />
+      {vehicle ? (
+        <p className="m-0 mt-1.5 text-xs text-text-muted">
+          {t("ride.simEstimated", { fallback: "Vị trí ước tính, không phải vị trí xe thật." })}
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -282,7 +477,14 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
   const alightedClock = ride.alightedAt ? formatClock(ride.alightedAt, tag) : null
   const alightedDay = ride.alightedAt ? formatDay(ride.alightedAt, tag) : null
   const fare = fareLabel(ride, tag)
-  const onBoard = durationLabel(ride.boardedAt, ride.alightedAt, t)
+  const riding = ride.status === "OPEN" && ride.alightedAt == null
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!riding) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [riding])
+  const onBoard = riding ? elapsedLabel(ride.boardedAt, now, t) : durationLabel(ride.boardedAt, ride.alightedAt, t)
 
   return (
     <article className={`overflow-hidden rounded-lg border border-border border-l-4 bg-surface p-4 ${MODE_ACCENT[ride.mode]}`}>
@@ -312,34 +514,95 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 items-stretch gap-3 rounded-lg border border-border bg-surface-muted p-3 sm:grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)] sm:p-4">
-        <JourneyPoint
-          label={t("ride.boardedAt", { fallback: "Giờ lên" })}
-          clock={boardedClock ?? t("ride.unknownTime", { fallback: "Không rõ giờ" })}
-          day={boardedDay}
-          stop={ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })}
-          dotClass={MODE_DOT[ride.mode]}
-        />
-        <div className="flex flex-col items-center justify-center border-y border-dashed border-border py-2 text-center sm:border-x sm:border-y-0 sm:px-3 sm:py-0">
-          <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            {t("ride.duration", { fallback: "Thời gian trên xe" })}
-          </p>
-          <p className="m-0 mt-1 text-sm font-semibold text-text">{onBoard}</p>
-        </div>
-        <JourneyPoint
-          label={t("ride.alightedAt", { fallback: "Giờ xuống" })}
-          clock={alightedClock ?? "—"}
-          day={alightedDay}
-          stop={
-            ride.destinationStopName ??
-            (ride.alightedAt
-              ? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })
-              : t("ride.notYetAlighted", { fallback: "Chưa quẹt xuống" }))
-          }
-          dotClass={ride.alightedAt ? MODE_DOT[ride.mode] : "border-2 border-warning bg-surface"}
-          muted={!ride.alightedAt}
-          align="end"
-        />
+      <div className="mt-4 rounded-lg border border-border bg-surface-muted p-3 sm:p-4">
+        <ol className="m-0 list-none space-y-3 p-0">
+          <li className="relative flex gap-3 pb-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${MODE_DOT[ride.mode]}`} />
+              <span className="mt-1 w-px flex-1 bg-border" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {t("ride.boardedAt", { fallback: "Giờ lên" })}
+              </p>
+              <p className="m-0 mt-0.5 text-sm font-semibold text-text">
+                {ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })}
+              </p>
+              <p className="m-0 mt-0.5 text-xs tabular-nums text-text-muted">
+                {boardedClock ?? t("ride.unknownTime", { fallback: "Không rõ giờ" })}
+                {boardedDay ? ` · ${boardedDay}` : ""}
+              </p>
+            </div>
+          </li>
+
+          <li className="relative flex gap-3 pb-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-border" />
+              <span className="mt-1 w-px flex-1 bg-border" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {t("ride.duration", { fallback: "Thời gian trên xe" })}
+              </p>
+              <p className="m-0 mt-0.5 text-sm font-semibold text-text">{onBoard}</p>
+              <p className="m-0 mt-0.5 text-xs text-text-muted">{distanceLabel(ride.distanceM, tag, t)}</p>
+            </div>
+          </li>
+
+          <li className="relative flex gap-3 pb-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span
+                className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
+                  ride.alightedAt ? MODE_DOT[ride.mode] : "border-2 border-warning bg-surface"
+                }`}
+              />
+              <span className="mt-1 w-px flex-1 bg-border" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {t("ride.alightedAt", { fallback: "Giờ xuống" })}
+              </p>
+              <p className={`m-0 mt-0.5 text-sm font-semibold ${ride.alightedAt ? "text-text" : "text-text-muted"}`}>
+                {ride.destinationStopName ??
+                  (ride.alightedAt
+                    ? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })
+                    : t("ride.notYetAlighted", { fallback: "Chưa quẹt xuống" }))}
+              </p>
+              <p className="m-0 mt-0.5 text-xs tabular-nums text-text-muted">
+                {alightedClock ?? "—"}
+                {alightedDay ? ` · ${alightedDay}` : ""}
+              </p>
+              {ride.status === "EXIT_INFERRED" ? (
+                <p className="m-0 mt-0.5 text-xs text-warning">
+                  {t("ride.exitInferredNote", { fallback: "Không ghi nhận lượt quẹt xuống; hệ thống tự đóng chuyến." })}
+                </p>
+              ) : null}
+            </div>
+          </li>
+
+          <li className="relative flex gap-3">
+            <span className="flex flex-col items-center" aria-hidden>
+              <span
+                className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
+                  ride.status === "OPEN" ? "bg-warning" : "bg-success"
+                }`}
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                {ride.fareAmountVnd != null
+                  ? t("ride.fareRecorded", { fallback: "Cước đã ghi nhận" })
+                  : t("ride.farePending", { fallback: "Chưa chốt cước" })}
+              </p>
+              <p className="m-0 mt-0.5 text-sm font-bold tabular-nums text-primary">
+                {ride.fareAmountVnd != null ? fare : "—"}
+              </p>
+              <p className="m-0 mt-0.5 text-xs text-text-muted">
+                {t(`ride.coverageType.${ride.coverageType}`, { fallback: ride.coverageType })}
+              </p>
+            </div>
+          </li>
+        </ol>
       </div>
 
       <dl className="m-0 mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -358,38 +621,11 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
           value={t(`ride.coverageType.${ride.coverageType}`, { fallback: ride.coverageType })}
         />
       </dl>
-    </article>
-  )
-}
 
-function JourneyPoint({
-  label,
-  clock,
-  day,
-  stop,
-  dotClass,
-  muted = false,
-  align = "start",
-}: {
-  label: string
-  clock: string
-  day: string | null
-  stop: string
-  dotClass: string
-  muted?: boolean
-  align?: "start" | "end"
-}) {
-  const alignClass = align === "end" ? "sm:items-end sm:text-right" : "sm:items-start sm:text-left"
-  return (
-    <div className={`flex min-w-0 flex-col ${alignClass}`}>
-      <p className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden />
-        {label}
-      </p>
-      <p className={`m-0 mt-1 text-xl font-bold tabular-nums leading-tight ${muted ? "text-text-muted" : "text-text"}`}>{clock}</p>
-      {day ? <p className="m-0 text-xs capitalize text-text-muted">{day}</p> : null}
-      <p className={`m-0 mt-1 text-sm font-medium ${muted ? "text-text-muted" : "text-text"}`}>{stop}</p>
-    </div>
+      <div className="mt-3">
+        <RideRouteMap ride={ride} t={t} />
+      </div>
+    </article>
   )
 }
 

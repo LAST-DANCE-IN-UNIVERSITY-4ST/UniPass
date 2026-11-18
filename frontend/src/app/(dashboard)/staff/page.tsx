@@ -1,15 +1,11 @@
-"use client"
+import Screen from "./StaffHome"
 
-import { TeamOutlined } from "@ant-design/icons"
-import { PagePlaceholder } from "../../../components/layout/PagePlaceholder"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+/**
+ * The shared layout waits for the session before it renders a page, so this page cannot show instantly; it opts out of
+ * instant-navigation validation (Next 16 `instant` route segment config, a Server Component export only).
+ */
+export const instant = false
 
-export default function StaffPage() {
-  const { t } = useTranslation()
-  return (
-    <PagePlaceholder
-      title={t("nav.staff", { fallback: "Quản lý nhân viên" })}
-      icon={TeamOutlined}
-    />
-  )
+export default function Page() {
+  return <Screen />
 }

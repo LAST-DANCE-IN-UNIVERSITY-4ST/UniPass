@@ -6,9 +6,289 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
+## Dashboard
+
+Đo (Measure): staff tap analytics for /dashboard (UNI-89).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/dashboard/exceptions` | Staff items to check |
+| GET | `/api/v1/dashboard/journeys` | Staff journey list |
+| GET | `/api/v1/dashboard/journeys/{rideId}` | Staff journey detail |
+| GET | `/api/v1/dashboard/overview` | Staff tap analytics overview |
+| GET | `/api/v1/dashboard/tap-events` | Staff tap list |
+| GET | `/api/v1/dashboard/tap-stats` | Staff tap & ride stats |
+
+### GET `/api/v1/dashboard/exceptions`
+
+**Staff items to check**
+
+Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Newest first, at most 100. Read only: nothing can be changed here. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/journeys`
+
+**Staff journey list**
+
+Rides of the period and filter, newest first, paged. The passenger is shown masked. status is COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `status (query)` | string |  | COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; omit for all |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/journeys/{rideId}`
+
+**Staff journey detail**
+
+One ride with its fare in three numbers (held, released, recorded) and the taps that made it. The passenger is shown masked. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `rideId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 404 | The ride does not exist or is outside the staff member's mode (RIDE_NOT_FOUND). |
+
+### GET `/api/v1/dashboard/overview`
+
+**Staff tap analytics overview**
+
+Key figures of the period and of the period before, traffic trend, weekday-by-hour heat map, busiest stops, mode and route split, and the most used origin-destination pairs. Rides are counted by ride, not as taps in minus taps out. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  | First day, default today |
+| `to (query)` | string date |  | Last day, default today |
+| `mode (query)` | string |  | ALL, BUS or METRO; ignored for operator staff |
+| `routeIds (query)` | integer int32[] |  | Only these routes |
+| `stopId (query)` | integer int32 |  | Only taps and rides at this stop |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The analytics of the period. |
+| 400 | from is after to (INVALID_KEY). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffAnalyticsResponse |  | Staff tap analytics: key figures, trend, heat map, busiest stops, mode and route split, origin-destination pairs |
+| `data.byMode` | ModeShare[] |  |  |
+| `data.byMode[].fareVnd` | integer int64 |  |  |
+| `data.byMode[].modeCode` | string |  |  |
+| `data.byMode[].modeName` | string |  |  |
+| `data.byMode[].rides` | integer int64 |  |  |
+| `data.from` | string date |  | First day of the period (Vietnam business date) |
+| `data.generatedAt` | string date-time |  | When this answer was computed |
+| `data.granularity` | string |  | HOUR for a one-day period, otherwise DAY |
+| `data.heatmap` | HeatCell[] |  |  |
+| `data.heatmap[].hour` | integer int32 |  |  |
+| `data.heatmap[].taps` | integer int64 |  |  |
+| `data.heatmap[].weekday` | integer int32 |  |  |
+| `data.modeFilterAllowed` | boolean |  | True for staff of the Fare Management Center, who may filter by mode; operator staff are locked to their own mode |
+| `data.overdueAfterHours` | integer int32 |  | Rides open for longer than this many hours count as overdue (configuration unipass.ride.max-open-hours) |
+| `data.previous` | Totals |  |  |
+| `data.previous.eligibleRides` | integer int64 |  | ridesCompleted + ridesOverdue + ridesInferred: the rides that can already be judged. In-progress rides are left out |
+| `data.previous.ridesCompleted` | integer int64 |  | Rides with a recorded tap-out (COMPLETED) |
+| `data.previous.ridesInProgress` | integer int64 |  | Rides still open and not yet overdue |
+| `data.previous.ridesInferred` | integer int64 |  | Rides closed by the system without a tap-out (EXIT_INFERRED) |
+| `data.previous.ridesOverdue` | integer int64 |  | Rides open for longer than the overdue limit |
+| `data.previous.tapDenied` | integer int64 |  | Taps the system refused |
+| `data.previous.tapIn` | integer int64 |  | Accepted taps at boarding |
+| `data.previous.tapOut` | integer int64 |  | Accepted taps at alighting |
+| `data.previous.totalFareVnd` | integer int64 |  | Fares recorded on the finished rides (COMPLETED and EXIT_INFERRED), in VND. Not net revenue |
+| `data.previousFrom` | string date |  | First day of the previous period of the same length |
+| `data.previousTo` | string date |  | Last day of the previous period |
+| `data.scopeCode` | string |  | ALL, BUS or METRO: what the staff member may see |
+| `data.scopeLabel` | string |  | Readable scope, e.g. 'Toàn mạng (bus + metro)' |
+| `data.timeZone` | string |  | Time zone of every day and hour in this response. example `"Asia/Ho_Chi_Minh"` |
+| `data.to` | string date |  | Last day of the period, included |
+| `data.topPairs` | PairCount[] |  |  |
+| `data.topPairs[].destinationName` | string |  |  |
+| `data.topPairs[].originName` | string |  |  |
+| `data.topPairs[].rides` | integer int64 |  |  |
+| `data.topRoutes` | RouteShare[] |  |  |
+| `data.topRoutes[].fareVnd` | integer int64 |  |  |
+| `data.topRoutes[].modeCode` | string |  |  |
+| `data.topRoutes[].rides` | integer int64 |  |  |
+| `data.topRoutes[].routeCode` | string |  |  |
+| `data.topRoutes[].routeId` | integer int32 |  |  |
+| `data.topRoutes[].routeName` | string |  |  |
+| `data.topStopsIn` | StopCount[] |  |  |
+| `data.topStopsIn[].stopCode` | string |  |  |
+| `data.topStopsIn[].stopId` | integer int32 |  |  |
+| `data.topStopsIn[].stopName` | string |  |  |
+| `data.topStopsIn[].taps` | integer int64 |  |  |
+| `data.topStopsOut` | StopCount[] |  |  |
+| `data.topStopsOut[].stopCode` | string |  |  |
+| `data.topStopsOut[].stopId` | integer int32 |  |  |
+| `data.topStopsOut[].stopName` | string |  |  |
+| `data.topStopsOut[].taps` | integer int64 |  |  |
+| `data.totals` | Totals |  |  |
+| `data.totals.eligibleRides` | integer int64 |  | ridesCompleted + ridesOverdue + ridesInferred: the rides that can already be judged. In-progress rides are left out |
+| `data.totals.ridesCompleted` | integer int64 |  | Rides with a recorded tap-out (COMPLETED) |
+| `data.totals.ridesInProgress` | integer int64 |  | Rides still open and not yet overdue |
+| `data.totals.ridesInferred` | integer int64 |  | Rides closed by the system without a tap-out (EXIT_INFERRED) |
+| `data.totals.ridesOverdue` | integer int64 |  | Rides open for longer than the overdue limit |
+| `data.totals.tapDenied` | integer int64 |  | Taps the system refused |
+| `data.totals.tapIn` | integer int64 |  | Accepted taps at boarding |
+| `data.totals.tapOut` | integer int64 |  | Accepted taps at alighting |
+| `data.totals.totalFareVnd` | integer int64 |  | Fares recorded on the finished rides (COMPLETED and EXIT_INFERRED), in VND. Not net revenue |
+| `data.trend` | TrendPoint[] |  |  |
+| `data.trend[].bucket` | string |  | yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR |
+| `data.trend[].tapIn` | integer int64 |  |  |
+| `data.trend[].tapOut` | integer int64 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/tap-events`
+
+**Staff tap list**
+
+Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `type (query)` | string |  | IN or OUT; omit for both |
+| `result (query)` | string |  | ALLOW or DENIED; omit for both |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/tap-stats`
+
+**Staff tap & ride stats**
+
+Period KPIs, daily series, top routes, hourly taps, mode split. Pass from+to (ISO date) to filter charts; default last 14 days ending today. Optional mode=ALL|BUS|METRO (default ALL). Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffTapDashboardResponse |  |  |
+| `data.asOfDate` | string date |  | End of the selected range (same as toDate) |
+| `data.byMode` | ModePoint[] |  |  |
+| `data.byMode[].modeCode` | string |  |  |
+| `data.byMode[].modeName` | string |  |  |
+| `data.byMode[].rideCount` | integer int64 |  |  |
+| `data.daily` | DailyPoint[] |  |  |
+| `data.daily[].date` | string date |  |  |
+| `data.daily[].rides` | integer int64 |  |  |
+| `data.daily[].tapIn` | integer int64 |  |  |
+| `data.daily[].tapOut` | integer int64 |  |  |
+| `data.days` | integer int32 |  | Number of calendar days in the selected range |
+| `data.fromDate` | string date |  | Inclusive start of the selected range |
+| `data.highlights` | Highlights |  |  |
+| `data.highlights.busiestDay` | string date |  |  |
+| `data.highlights.busiestDayRides` | integer int64 |  |  |
+| `data.highlights.busiestRouteCode` | string |  |  |
+| `data.highlights.busiestRouteName` | string |  |  |
+| `data.highlights.busiestRouteRides` | integer int64 |  |  |
+| `data.highlights.peakHour` | integer int32 |  |  |
+| `data.highlights.peakHourTaps` | integer int64 |  |  |
+| `data.hourly` | HourPoint[] |  |  |
+| `data.hourly[].hour` | integer int32 |  |  |
+| `data.hourly[].tapCount` | integer int64 |  |  |
+| `data.modeFilterAllowed` | boolean |  | True for FMC / non-operator accounts: UI may offer ALL\|BUS\|METRO filter. False locks to operator mode |
+| `data.organizationCode` | string |  | Staff organization code when operator-scoped, else null |
+| `data.scopeCode` | string |  | ALL = bus + metro; BUS; METRO |
+| `data.scopeLabel` | string |  | Human label for the scope, e.g. Xe buýt (TRANSERCO) / Metro / Toàn mạng |
+| `data.toDate` | string date |  | Inclusive end of the selected range |
+| `data.today` | TodayKpi |  |  |
+| `data.today.ridesCompleted` | integer int64 |  |  |
+| `data.today.ridesOpen` | integer int64 |  |  |
+| `data.today.ridesTotal` | integer int64 |  |  |
+| `data.today.tapDenied` | integer int64 |  |  |
+| `data.today.tapIn` | integer int64 |  |  |
+| `data.today.tapOut` | integer int64 |  |  |
+| `data.topRoutes` | RoutePoint[] |  |  |
+| `data.topRoutes[].rideCount` | integer int64 |  |  |
+| `data.topRoutes[].routeCode` | string |  |  |
+| `data.topRoutes[].routeId` | integer int32 |  |  |
+| `data.topRoutes[].routeName` | string |  |  |
+| `message` | string |  |  |
+
 ## Entitlement
 
-Đo (Measure): passenger entitlement applications and catalog (UNI-102).
+Đo (Measure): entitlement application and staff review
 
 | Method | Path | Summary |
 |---|---|---|
@@ -17,9 +297,13 @@ Every response uses the envelope `{ code, message, data }`. `code` equals the HT
 | GET | `/api/v1/entitlements/{passengerEntitlementId}` | Get one entitlement application |
 | POST | `/api/v1/entitlements/{passengerEntitlementId}/approve` | Approve a pending entitlement application |
 | GET | `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download entitlement evidence image |
+| GET | `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url` | Get a signed URL of an entitlement evidence image |
 | POST | `/api/v1/entitlements/{passengerEntitlementId}/reject` | Reject a pending entitlement application |
 | GET | `/api/v1/passengers/me/entitlements` | List my entitlement applications |
-| POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with one proof image |
+| POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with proof image(s) |
+| POST | `/api/v1/passengers/me/entitlements/ocr` | OCR entitlement proof image(s) |
+| GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download my entitlement evidence image |
+| GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url` | Get a signed URL of my entitlement evidence image |
 
 ### GET `/api/v1/entitlement-types`
 
@@ -75,6 +359,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse[] |  |  |
 | `data[].approvalStatus` | string | yes | example `"PENDING"` |
+| `data[].documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -84,6 +369,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data[].issuerName` | string |  |  |
 | `data[].issuerReference` | string |  |  |
+| `data[].matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
@@ -123,6 +409,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -132,6 +419,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
+| `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -172,6 +460,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -181,6 +470,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
+| `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -218,6 +508,39 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 None.
 
+### GET `/api/v1/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url`
+
+**Get a signed URL of an entitlement evidence image**
+
+Needs ENTITLEMENT:REVIEW. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-102 Q3 b; UNI-86 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The signed URL and when it expires. |
+| 404 | Evidence missing (EVIDENCE_NOT_FOUND). |
+| 503 | The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EvidenceUrlResponse |  |  |
+| `data.expiresAt` | string date-time |  | When the signed URL stops working (ISO-8601 with offset). example `"2026-11-12T10:05:00+07:00"` |
+| `data.url` | string |  | Signed URL of the file on the storage service. Valid until expiresAt. example `"https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."` |
+| `message` | string |  |  |
+
 ### POST `/api/v1/entitlements/{passengerEntitlementId}/reject`
 
 **Reject a pending entitlement application**
@@ -253,6 +576,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -262,6 +586,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
+| `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -295,6 +620,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse[] |  |  |
 | `data[].approvalStatus` | string | yes | example `"PENDING"` |
+| `data[].documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data[].entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data[].entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -304,6 +630,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data[].issuerName` | string |  |  |
 | `data[].issuerReference` | string |  |  |
+| `data[].matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
@@ -317,9 +644,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ### POST `/api/v1/passengers/me/entitlements`
 
-**Submit an entitlement application with one proof image**
+**Submit an entitlement application with proof image(s)**
 
-Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One JPEG/PNG max 5 MB. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q5, Q6 b, Q10 a.
+Requires VerificationLevel EKYC_ID or COUNTER_VERIFIED. Updates FullName; DOB if unlocked; phone if empty. One PENDING of any type blocks a new submit. Primary JPEG/PNG proof max 5 MB; optional photoExtra for FREE_POOR. DocumentType follows 03 §4.6 (STUDENT_CARD, POOR_HOUSEHOLD_CERT, …). Source: LOCAL-ENT-01.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -331,14 +658,16 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `fullName (query)` | string | yes | Full name |
 | `dateOfBirth (query)` | string date | yes | Date of birth (ISO) |
 | `phoneNumber (query)` | string | yes | Contact phone |
-| `issuerName (query)` | string |  | School or issuer name (required for PRIORITY_STUDENT) |
-| `issuerReference (query)` | string |  | Student id or reference |
+| `issuerName (query)` | string |  | School / UBND / company name |
+| `issuerReference (query)` | string |  | Student id, certificate number, or employee code |
+| `documentExpiry (query)` | string |  | Expiry printed on the proof (student card / worker confirm / …) |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `file` | string binary | yes | JPEG or PNG proof image |
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
 
@@ -356,6 +685,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
 | `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
 | `data.entitlementClass` | string | yes | example `"PRIORITY"` |
 | `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
@@ -365,6 +695,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
+| `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -374,6 +705,121 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.sourceChannel` | string | yes | example `"APP"` |
 | `data.validFrom` | string date | yes |  |
 | `data.validTo` | string date |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/entitlements/ocr`
+
+**OCR entitlement proof image(s)**
+
+Gemini multimodal parse into form fields for the given entitlementCode. Optional second image for FREE_POOR. Requires GEMINI_API_KEY. AI never writes money amounts.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `entitlementCode (query)` | string | yes | EntitlementCode from the catalog |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Structured OCR fields. |
+| 422 | OCR failed or bad image. |
+| 503 | OCR not configured or unavailable. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementOcrResponse |  | OCR fields parsed from entitlement proof images; shape depends on entitlementCode |
+| `data.certificateNumber` | string |  |  |
+| `data.companyOrZoneName` | string |  |  |
+| `data.confirmationValidTo` | string |  |  |
+| `data.courseOrExpiry` | string |  |  |
+| `data.dateOfBirth` | string |  |  |
+| `data.disabilityLevel` | string |  |  |
+| `data.documentType` | string |  |  |
+| `data.effectiveYear` | string |  |  |
+| `data.employeeCode` | string |  |  |
+| `data.entitlementCode` | string |  |  |
+| `data.facultyOrMajor` | string |  |  |
+| `data.fullName` | string |  |  |
+| `data.householdAddress` | string |  |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.issuingAuthority` | string |  |  |
+| `data.meritCategory` | string |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download`
+
+**Download my entitlement evidence image**
+
+Caller must own the application. Returns JPEG/PNG bytes.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Image bytes. |
+| 403 | Not the owner (UNAUTHORIZED). |
+| 404 | Missing application or evidence. |
+
+**Response data (200)**
+
+None.
+
+### GET `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url`
+
+**Get a signed URL of my entitlement evidence image**
+
+Caller must own the application. Returns a short-lived URL the browser opens directly on the file store. Source: UNI-86 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The signed URL and when it expires. |
+| 403 | Not the owner (UNAUTHORIZED). |
+| 404 | Missing application or evidence (EVIDENCE_NOT_FOUND). |
+| 503 | The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EvidenceUrlResponse |  |  |
+| `data.expiresAt` | string date-time |  | When the signed URL stops working (ISO-8601 with offset). example `"2026-11-12T10:05:00+07:00"` |
+| `data.url` | string |  | Signed URL of the file on the storage service. Valid until expiresAt. example `"https://project.supabase.co/storage/v1/object/sign/evidence/statements/a.pdf?token=..."` |
 | `message` | string |  |  |
 
 ## Fraud
@@ -431,212 +877,15 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ## Identity
 
-Đo (Measure): staff review of passenger identity photos (UNI-103 Q3 a).
+Đo (Measure): counter identity verification via ID photo
 
 | Method | Path | Summary |
 |---|---|---|
-| GET | `/api/v1/identities` | List identity reviews |
-| GET | `/api/v1/identities/{passengerIdentityId}` | Get one identity review |
-| POST | `/api/v1/identities/{passengerIdentityId}/approve` | Approve identity verification |
-| GET | `/api/v1/identities/{passengerIdentityId}/photo/download` | Download identity photo |
-| POST | `/api/v1/identities/{passengerIdentityId}/reject` | Reject identity verification |
 | GET | `/api/v1/passengers/me/identity` | Get my identity verification status |
-| POST | `/api/v1/passengers/me/identity` | Submit CCCD photo for counter verification |
-
-### GET `/api/v1/identities`
-
-**List identity reviews**
-
-Needs ENTITLEMENT:REVIEW (reuse per UNI-103 Q3 a). Optional reviewStatus filter.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `reviewStatus (query)` | string |  | Optional ReviewStatus filter |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | Review list. |
-
-**Response data (200)**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `code` | integer int32 |  |  |
-| `data` | IdentityReviewResponse[] |  |  |
-| `data[].createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data[].hasPhoto` | boolean |  | True when a photo key is stored |
-| `data[].idNumberLast4` | string |  | Last 4 digits of ID number |
-| `data[].identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
-| `data[].passengerFullName` | string |  | Passenger full name |
-| `data[].passengerId` | string uuid |  | PassengerId |
-| `data[].passengerIdentityId` | integer int64 |  | PassengerIdentityId |
-| `data[].rejectReason` | string |  | Reject reason when REJECTED |
-| `data[].reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
-| `data[].verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
-| `data[].verifiedAt` | string date-time |  | VerifiedAt when approved |
-| `data[].verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
-| `message` | string |  |  |
-
-### GET `/api/v1/identities/{passengerIdentityId}`
-
-**Get one identity review**
-
-Needs ENTITLEMENT:REVIEW. Source: UNI-103 Q3 a.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `passengerIdentityId (path)` | integer int64 | yes |  |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | Review detail. |
-| 404 | Not found (IDENTITY_NOT_FOUND). |
-
-**Response data (200)**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `code` | integer int32 |  |  |
-| `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
-| `data.createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data.hasPhoto` | boolean |  | True when a photo key is stored |
-| `data.idNumberLast4` | string |  | Last 4 digits of ID number |
-| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
-| `data.passengerFullName` | string |  | Passenger full name |
-| `data.passengerId` | string uuid |  | PassengerId |
-| `data.passengerIdentityId` | integer int64 |  | PassengerIdentityId |
-| `data.rejectReason` | string |  | Reject reason when REJECTED |
-| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
-| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
-| `data.verifiedAt` | string date-time |  | VerifiedAt when approved |
-| `data.verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
-| `message` | string |  |  |
-
-### POST `/api/v1/identities/{passengerIdentityId}/approve`
-
-**Approve identity verification**
-
-Sets COUNTER_VERIFIED and VerifiedMethod=COUNTER_MANUAL. Does not invent EKYC_ID. Source: UNI-103 Q9 a.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `passengerIdentityId (path)` | integer int64 | yes |  |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | Approved. |
-| 409 | Not PENDING (IDENTITY_NOT_PENDING). |
-
-**Response data (200)**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `code` | integer int32 |  |  |
-| `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
-| `data.createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data.hasPhoto` | boolean |  | True when a photo key is stored |
-| `data.idNumberLast4` | string |  | Last 4 digits of ID number |
-| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
-| `data.passengerFullName` | string |  | Passenger full name |
-| `data.passengerId` | string uuid |  | PassengerId |
-| `data.passengerIdentityId` | integer int64 |  | PassengerIdentityId |
-| `data.rejectReason` | string |  | Reject reason when REJECTED |
-| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
-| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
-| `data.verifiedAt` | string date-time |  | VerifiedAt when approved |
-| `data.verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
-| `message` | string |  |  |
-
-### GET `/api/v1/identities/{passengerIdentityId}/photo/download`
-
-**Download identity photo**
-
-Needs ENTITLEMENT:REVIEW. Loads from PhotoStorageService. Source: UNI-103 Q2 b.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `passengerIdentityId (path)` | integer int64 | yes |  |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | Image bytes. |
-| 404 | Photo missing (EVIDENCE_NOT_FOUND). |
-
-**Response data (200)**
-
-None.
-
-### POST `/api/v1/identities/{passengerIdentityId}/reject`
-
-**Reject identity verification**
-
-RejectReason required. Source: UNI-103 Q6 a.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `passengerIdentityId (path)` | integer int64 | yes |  |
-
-**Body**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `rejectReason` | string | yes | Mandatory reject reason, max 300 characters. length >= 0. length <= 300 |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | Rejected. |
-| 400 | Missing reason (IDENTITY_REJECT_REASON_REQUIRED). |
-| 409 | Not PENDING (IDENTITY_NOT_PENDING). |
-
-**Response data (200)**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `code` | integer int32 |  |  |
-| `data` | IdentityReviewResponse |  | Identity row for staff review (UNI-103) |
-| `data.createdAt` | string date-time |  | CreatedAt of the identity row |
-| `data.hasPhoto` | boolean |  | True when a photo key is stored |
-| `data.idNumberLast4` | string |  | Last 4 digits of ID number |
-| `data.identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
-| `data.passengerFullName` | string |  | Passenger full name |
-| `data.passengerId` | string uuid |  | PassengerId |
-| `data.passengerIdentityId` | integer int64 |  | PassengerIdentityId |
-| `data.rejectReason` | string |  | Reject reason when REJECTED |
-| `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review queue status |
-| `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Passenger VerificationLevel |
-| `data.verifiedAt` | string date-time |  | VerifiedAt when approved |
-| `data.verifiedMethod` | enum (EKYC_CHIP_NFC, COUNTER_MANUAL) |  | VerifiedMethod when approved |
-| `message` | string |  |  |
+| POST | `/api/v1/passengers/me/identity` | Submit CCCD front and back photos for counter verification |
+| GET | `/api/v1/passengers/me/identity/history` | List my identity applications |
+| POST | `/api/v1/passengers/me/identity/ocr` | OCR CCCD front and back photos |
+| GET | `/api/v1/passengers/me/identity/{passengerIdentityId}/photo/download` | Download my identity CCCD photo |
 
 ### GET `/api/v1/passengers/me/identity`
 
@@ -670,9 +919,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ### POST `/api/v1/passengers/me/identity`
 
-**Submit CCCD photo for counter verification**
+**Submit CCCD front and back photos for counter verification**
 
-IdentityType fixed to CCCD. One JPEG/PNG max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103 Q1 a, Q5 a, Q7 a, Q12 b.
+IdentityType fixed to CCCD. Two JPEG/PNG images (front + back), each max 5 MB. Keeps EMAIL_OTP until staff approve. Source: docs/database/03 §4.2; UNI-103.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -686,7 +935,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photo` | string binary | yes | ID document photo (JPEG/PNG, max 5 MB) |
+| `photoBack` | string binary | yes | CCCD back (JPEG/PNG, max 5 MB) |
+| `photoFront` | string binary | yes | CCCD front (JPEG/PNG, max 5 MB) |
 
 **Responses**
 
@@ -709,6 +959,314 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Counter-review status of the latest row |
 | `data.verificationLevel` | enum (NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID, COUNTER_VERIFIED) |  | Current VerificationLevel on tblPassenger |
 | `data.verifiedEnoughForEntitlement` | boolean |  | True when level is EKYC_ID or COUNTER_VERIFIED |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/identity/history`
+
+**List my identity applications**
+
+History of the caller's identity rows including photo flags. Newest first.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Application list. |
+| 404 | Passenger missing (USER_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PassengerIdentityApplicationResponse[] |  |  |
+| `data[].createdAt` | string date-time |  | CreatedAt of the identity row |
+| `data[].hasPhotoBack` | boolean |  | True when the CCCD back photo key is stored |
+| `data[].hasPhotoFront` | boolean |  | True when the CCCD front photo key is stored |
+| `data[].idNumberLast4` | string |  | Last 4 digits of ID number |
+| `data[].identityType` | enum (CCCD, CMND, PASSPORT, BIRTH_CERT, OTHER) |  | Identity type (demo: CCCD) |
+| `data[].passengerIdentityId` | integer int64 |  | PassengerIdentityId |
+| `data[].rejectReason` | string |  | Reject reason when REJECTED |
+| `data[].reviewStatus` | enum (PENDING, APPROVED, REJECTED) |  | Review status |
+| `data[].verifiedAt` | string date-time |  | VerifiedAt when approved |
+| `data[].verifiedMethod` | enum (EKYC_CHIP_NFC, EKYC_OCR, COUNTER_MANUAL) |  | VerifiedMethod when approved |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/identity/ocr`
+
+**OCR CCCD front and back photos**
+
+Calls Gemini multimodal OCR and returns structured fields for form auto-fill. Requires GEMINI_API_KEY. Does not persist identity.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `photoBack` | string binary | yes | CCCD back (JPEG/PNG, max 5 MB) |
+| `photoFront` | string binary | yes | CCCD front (JPEG/PNG, max 5 MB) |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OCR fields. |
+| 422 | Invalid photo or OCR failed. |
+| 503 | OCR not configured or unavailable. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | CccdOcrResponse |  | Fields extracted from CCCD front/back photos via FPT.AI OCR |
+| `data.dateOfBirth` | string |  | Date of birth as returned by OCR (often dd/MM/yyyy) |
+| `data.documentTypeBack` | string |  | Document side/type labels from OCR (debug) |
+| `data.documentTypeFront` | string |  | Document side/type labels from OCR (debug) |
+| `data.expiryDate` | string |  | Expiry date (doe) |
+| `data.features` | string |  | Identifying features (đặc điểm nhận dạng, mặt sau) |
+| `data.fullName` | string |  | Full name |
+| `data.idNumber` | string |  | CCCD/CMND number |
+| `data.issueDate` | string |  | Issue date (mặt sau) |
+| `data.nationality` | string |  | Nationality |
+| `data.placeOfOrigin` | string |  | Place of origin (quê quán) |
+| `data.placeOfResidence` | string |  | Place of residence (thường trú) |
+| `data.sex` | string |  | Sex / gender |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/identity/{passengerIdentityId}/photo/download`
+
+**Download my identity CCCD photo**
+
+Caller must own the identity row. side=front|back. Returns JPEG/PNG bytes with Cache-Control: private so the browser may keep the photo for a short time (UNI-86 Q12, Q14).
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerIdentityId (path)` | integer int64 | yes |  |
+| `side (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Image bytes. |
+| 403 | Not the owner (UNAUTHORIZED). |
+| 404 | Missing identity or photo. |
+
+**Response data (200)**
+
+None.
+
+## Journey
+
+Đo (Measure): bus and metro journey suggestions from a start to an end (UNI-91).
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/journeys/recommend` | Recommend journeys |
+
+### POST `/api/v1/journeys/recommend`
+
+**Recommend journeys**
+
+Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to three, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. Source: UNI-91 SPECS.
+
+Authentication: none (public)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `departAt` | string,null date-time |  | Departure time, ISO 8601 with offset. Defaults to now. Its date picks the Ring 1 waiver and the fare rule. example `"2026-11-16T07:30:00+07:00"` |
+| `destination` | JourneyPointRequest | yes |  |
+| `destination.latitude` | number,null double |  | Latitude in degrees when type is COORDINATE. Used only for this request and never stored. >= -90. <= 90. example `21.028511` |
+| `destination.longitude` | number,null double |  | Longitude in degrees when type is COORDINATE. Used only for this request and never stored. >= -180. <= 180. example `105.804817` |
+| `destination.stopId` | integer,null int32 |  | Stop id when type is STOP. example `12` |
+| `destination.type` | enum (STOP, COORDINATE) | yes | How the point is given. STOP needs stopId, COORDINATE needs latitude and longitude. example `"STOP"` |
+| `origin` | JourneyPointRequest | yes |  |
+| `origin.latitude` | number,null double |  | Latitude in degrees when type is COORDINATE. Used only for this request and never stored. >= -90. <= 90. example `21.028511` |
+| `origin.longitude` | number,null double |  | Longitude in degrees when type is COORDINATE. Used only for this request and never stored. >= -180. <= 180. example `105.804817` |
+| `origin.stopId` | integer,null int32 |  | Stop id when type is STOP. example `12` |
+| `origin.type` | enum (STOP, COORDINATE) | yes | How the point is given. STOP needs stopId, COORDINATE needs latitude and longitude. example `"STOP"` |
+| `priority` | enum (FASTEST, BALANCED, SAVER) |  | How the passenger weighs the fare against time. Defaults to BALANCED. example `"BALANCED"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Journeys, or an empty list with emptyReason when none was found. |
+| 400 | The start equals the end, or a point lacks the field its type needs. |
+| 404 | The stop id does not exist. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | JourneyRecommendResponse |  | Journeys suggested from the start to the end. Times are estimates; fares are exact integers in VND |
+| `data.departAt` | string date-time |  | Departure time the search used |
+| `data.destination` | JourneyEndpointResponse |  | A resolved journey start or end |
+| `data.destination.label` | string |  | Name shown to the passenger: a stop, a place, or the coordinate text. example `"Hồ Gươm"` |
+| `data.destination.latitude` | number double |  | Latitude the search used, in degrees. example `21.028511` |
+| `data.destination.longitude` | number double |  | Longitude the search used, in degrees. example `105.852` |
+| `data.emptyReason` | enum (NONE, NO_NEARBY_ORIGIN_STOP, NO_NEARBY_DESTINATION_STOP, NOT_CONNECTED) |  | Why no journey was found, NONE when journeys is not empty. example `"NONE"` |
+| `data.hasPass` | boolean |  | True when the logged-in passenger's time pass covers the rides. False for a guest. example `false` |
+| `data.journeys` | JourneyResponse[] |  | Up to three journeys, best first. Empty when none was found; that is not an error |
+| `data.journeys[].comparison` | JourneyComparisonResponse |  | How the recommended journey differs from the next one; every number is the next journey minus the recommended one |
+| `data.journeys[].comparison.fareDifferenceVnd` | integer int64 |  | Fare difference in VND, an integer. Negative when the recommended journey costs more. example `-6000` |
+| `data.journeys[].comparison.minutesFaster` | integer int32 |  | Minutes the recommended journey saves. Negative when it is slower. example `15` |
+| `data.journeys[].comparison.transfersDifference` | integer int32 |  | Transfer difference. Negative when the recommended journey has more transfers. example `-1` |
+| `data.journeys[].farWalk` | boolean |  | True when any walk is longer than the far-walk limit (500 m). example `false` |
+| `data.journeys[].guide` | GuideStepResponse[] |  | Turn-by-turn steps in travel order |
+| `data.journeys[].guide[].code` | enum (WALK_TO_STOP, RIDE_BUS, RIDE_METRO, TAP_OUT_REMINDER, TRANSFER_WALK, WALK_TO_DESTINATION) |  | Kind of step. example `"WALK_TO_STOP"` |
+| `data.journeys[].guide[].distanceM` | integer int32 |  | Metres of the leg. 0 when the step has no distance. example `220` |
+| `data.journeys[].guide[].fromName` | string |  | Name of the stop the step starts at. Empty when not used. example `"Hà Đông"` |
+| `data.journeys[].guide[].minutes` | integer int32 |  | Estimated minutes of the leg. 0 when the step has no time. example `3` |
+| `data.journeys[].guide[].routeCode` | string |  | Route code on a ride or tap-out reminder. Empty otherwise. example `"BUS_04"` |
+| `data.journeys[].guide[].stopCount` | integer int32 |  | Stops passed on a ride. 0 for other steps. example `6` |
+| `data.journeys[].guide[].toName` | string |  | Name of the stop the step ends at. Empty when not used. example `"Nguyễn Trãi"` |
+| `data.journeys[].insufficientBalance` | boolean |  | True when the logged-in passenger's wallet balance is below totalFareVnd. A warning only; nothing is blocked. False for a guest. example `false` |
+| `data.journeys[].legs` | JourneyLegResponse[] |  | Legs in travel order |
+| `data.journeys[].legs[].coveredByPass` | boolean |  | True when the rider's time pass covers this ride. example `false` |
+| `data.journeys[].legs[].distanceM` | integer int32 |  | Metres of the leg, an integer. example `12500` |
+| `data.journeys[].legs[].farWalk` | boolean |  | True for a walk longer than the far-walk limit (500 m). example `false` |
+| `data.journeys[].legs[].fareVnd` | integer int64 |  | VND the rider pays for a ride, an integer; 0 when Ring 1 waives it or a pass covers it. Absent for a walk. example `18625` |
+| `data.journeys[].legs[].fromLatitude` | number double |  | Start latitude in degrees, for the map. example `21.0285` |
+| `data.journeys[].legs[].fromLongitude` | number double |  | Start longitude in degrees, for the map. example `105.8542` |
+| `data.journeys[].legs[].fromName` | string |  | Name of the start. For an access walk this is empty (the passenger's own point). example `"Ga 1"` |
+| `data.journeys[].legs[].minutes` | integer int32 |  | Estimated minutes on the leg (walking or riding), an integer. example `21` |
+| `data.journeys[].legs[].mode` | enum (WALK, BUS, METRO) |  | WALK, BUS (BRT is a bus) or METRO. example `"METRO"` |
+| `data.journeys[].legs[].routeCode` | string |  | Route code. Empty for a walk. example `"METRO_2A"` |
+| `data.journeys[].legs[].routeName` | string |  | Route name. Empty for a walk. example `"Metro 2A Cát Linh–Yên Nghĩa"` |
+| `data.journeys[].legs[].standardFareVnd` | integer int64 |  | VND the fare formula gives for the ride, an integer, before any waiver or pass. Absent for a walk. example `18625` |
+| `data.journeys[].legs[].stopCount` | integer int32 |  | Stops passed on a ride. 0 for a walk. example `11` |
+| `data.journeys[].legs[].stops` | LegStopResponse[] |  | Stops passed on a ride, from boarding to alighting, in order. Empty for a walk |
+| `data.journeys[].legs[].stops[].latitude` | number double |  | Latitude in degrees. example `20.977742` |
+| `data.journeys[].legs[].stops[].longitude` | number double |  | Longitude in degrees. example `105.784762` |
+| `data.journeys[].legs[].stops[].name` | string |  | Stop name. example `"Văn Quán"` |
+| `data.journeys[].legs[].toLatitude` | number double |  | End latitude in degrees, for the map. example `21.0245` |
+| `data.journeys[].legs[].toLongitude` | number double |  | End longitude in degrees, for the map. example `105.8412` |
+| `data.journeys[].legs[].toName` | string |  | Name of the end. For an egress walk this is empty (the passenger's own point). example `"Ga 12"` |
+| `data.journeys[].legs[].towards` | string |  | Name of the last stop of the route direction, which tells the rider which vehicle to board. Empty for a walk. example `"Yên Nghĩa"` |
+| `data.journeys[].legs[].waitMinutes` | integer int32 |  | Estimated wait at the boarding stop before a ride, in minutes. 0 for a walk. example `3` |
+| `data.journeys[].legs[].waivedRing1` | boolean |  | True when the Ring 1 waiver makes this ride free. example `false` |
+| `data.journeys[].rank` | integer int32 |  | Position after ranking, 1 is best. example `1` |
+| `data.journeys[].recommended` | boolean |  | True for the journey marked 'recommended for you' (rank 1). example `true` |
+| `data.journeys[].standardFareVnd` | integer int64 |  | Total VND the fare formula gives before waivers and passes, an integer. example `18625` |
+| `data.journeys[].totalDistanceM` | integer int32 |  | Total metres of the journey, walking and riding, an integer. example `5300` |
+| `data.journeys[].totalFareVnd` | integer int64 |  | Total VND the rider pays, an integer: the sum of the ride legs' fareVnd. example `18625` |
+| `data.journeys[].totalMinutes` | integer int32 |  | Estimated total minutes: walking, waiting and riding. An estimate, an integer. example `24` |
+| `data.journeys[].transfers` | integer int32 |  | Number of transfers between vehicles. example `0` |
+| `data.journeys[].walkMetres` | integer int32 |  | Total metres walked, an integer. example `0` |
+| `data.lowWallet` | boolean |  | True when the passenger's wallet balance is below the low-wallet limit. False for a guest. example `false` |
+| `data.origin` | JourneyEndpointResponse |  | A resolved journey start or end |
+| `data.origin.label` | string |  | Name shown to the passenger: a stop, a place, or the coordinate text. example `"Hồ Gươm"` |
+| `data.origin.latitude` | number double |  | Latitude the search used, in degrees. example `21.028511` |
+| `data.origin.longitude` | number double |  | Longitude the search used, in degrees. example `105.852` |
+| `data.priority` | enum (FASTEST, BALANCED, SAVER) |  | Priority the ranking used. example `"BALANCED"` |
+| `message` | string |  |  |
+
+## MetroTimetable
+
+Đo (Measure): published Hanoi Metro station departure times
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/metro-timetables` | List published metro lines |
+| GET | `/api/v1/metro-timetables/{lineCode}/stations/{slug}` | Published trains at one station |
+
+### GET `/api/v1/metro-timetables`
+
+**List published metro lines**
+
+Returns the lines and stations copied from metrohanoi.vn. Departures are loaded per station.
+
+Authentication: none (public)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | MetroLineResponse[] |  |  |
+| `data[].fetchedOn` | string date |  | example `"2026-11-11"` |
+| `data[].lineCode` | string |  | example `"2A"` |
+| `data[].lineName` | string |  | example `"Cát Linh – Hà Đông"` |
+| `data[].operatingHoursText` | string |  | example `"05:15 - 22:30"` |
+| `data[].sourceUrl` | string |  | example `"https://metrohanoi.vn/"` |
+| `data[].stations` | MetroStationSummaryResponse[] |  |  |
+| `data[].stations[].frequencyText` | string |  | example `"10 phút/chuyến"` |
+| `data[].stations[].hoursEnd` | string |  | example `"22:00"` |
+| `data[].stations[].hoursStart` | string |  | example `"05:30"` |
+| `data[].stations[].sortOrder` | integer int32 |  | example `5` |
+| `data[].stations[].stationName` | string |  | example `"Thượng Đình"` |
+| `data[].stations[].stationSlug` | string |  | example `"thuong-dinh"` |
+| `data[].status` | string |  | example `"active"` |
+| `message` | string |  |  |
+
+### GET `/api/v1/metro-timetables/{lineCode}/stations/{slug}`
+
+**Published trains at one station**
+
+dayType is weekday or weekend. Direction outbound and inbound are the two ends of the line.
+
+Authentication: none (public)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `lineCode (path)` | string | yes |  |
+| `slug (path)` | string | yes |  |
+| `dayType (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The station board. |
+| 400 | dayType is not weekday or weekend (METRO_DAY_TYPE_INVALID). |
+| 404 | No snapshot for this line and station (METRO_TIMETABLE_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | MetroStationTimetableResponse |  | Published trains at one station for one day type |
+| `data.address` | string |  | example `"Đường Nguyễn Trãi, phường Thanh Xuân, Hà Nội"` |
+| `data.dayType` | string |  | example `"weekday"` |
+| `data.departures` | MetroDepartureResponse[] |  |  |
+| `data.departures[].departTime` | string |  | example `"05:38"` |
+| `data.departures[].destName` | string |  | example `"Yên Nghĩa"` |
+| `data.departures[].directionCode` | string |  | example `"outbound"` |
+| `data.departures[].originName` | string |  | example `"Cát Linh"` |
+| `data.departures[].sortOrder` | integer int32 |  | example `5` |
+| `data.frequencyText` | string |  | example `"10 phút/chuyến"` |
+| `data.hasElevator` | boolean |  |  |
+| `data.hasParking` | boolean |  |  |
+| `data.hasWc` | boolean |  |  |
+| `data.hasWifi` | boolean |  |  |
+| `data.hoursEnd` | string |  | example `"22:00"` |
+| `data.hoursStart` | string |  | example `"05:30"` |
+| `data.lineCode` | string |  | example `"2A"` |
+| `data.lineName` | string |  | example `"Cát Linh – Hà Đông"` |
+| `data.sourceUrl` | string |  |  |
+| `data.stationName` | string |  | example `"Thượng Đình"` |
+| `data.stationSlug` | string |  | example `"thuong-dinh"` |
 | `message` | string |  |  |
 
 ## Network
@@ -745,9 +1303,12 @@ Authentication: none (public)
 | `data[].deviceId` | integer int32 |  | Device id. example `1` |
 | `data[].deviceSerial` | string |  | Device serial. example `"BUS-VAL-DEMO-01"` |
 | `data[].deviceType` | string |  | Device type. example `"BUS_VALIDATOR"` |
+| `data[].doorRole` | string |  | BOARDING or ALIGHTING for a bus door reader; null for a gate. example `"BOARDING"` |
 | `data[].organizationId` | integer int32 |  | Owning organization id. example `4` |
 | `data[].status` | string |  | ACTIVE / FAULTY / RETIRED. example `"ACTIVE"` |
 | `data[].stopId` | integer int32 |  | Stop id when fixed at a stop. example `1` |
+| `data[].vehicleId` | integer int32 |  | Vehicle id when the reader is bolted to a bus; null for a gate at a stop. example `12` |
+| `data[].vehiclePlate` | string |  | Label of the vehicle (a demo label, not a real plate); null for a gate. example `"Xe 01-01"` |
 | `message` | string |  |  |
 
 ### GET `/api/v1/routes`
@@ -775,7 +1336,7 @@ Authentication: none (public)
 | `data[].routeCode` | string |  | Stable route code. example `"BUS_01"` |
 | `data[].routeId` | integer int32 |  | Route id. example `1` |
 | `data[].routeKind` | string |  | Route kind. example `"BUS_CITY"` |
-| `data[].routeName` | string |  | Display name. example `"Buýt demo 01"` |
+| `data[].routeName` | string |  | Display name. example `"Buýt 01 Bến xe Gia Lâm–Bến xe Yên Nghĩa"` |
 | `data[].status` | string |  | ACTIVE / SUSPENDED / CLOSED. example `"ACTIVE"` |
 | `message` | string |  |  |
 
@@ -792,6 +1353,7 @@ Authentication: none (public)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `routeId (path)` | integer int32 | yes |  |
+| `direction (query)` | string |  | OUT or IN. Omitted: the first variant of the route |
 
 **Responses**
 
@@ -808,7 +1370,7 @@ Authentication: none (public)
 | `data.directionCode` | string |  | Variant direction code. example `"OUT"` |
 | `data.routeCode` | string |  | Route code. example `"METRO_2A"` |
 | `data.routeId` | integer int32 |  | Route id. example `2` |
-| `data.routeName` | string |  | Route display name. example `"Metro demo 2A"` |
+| `data.routeName` | string |  | Route display name. example `"Metro 2A Cát Linh–Yên Nghĩa"` |
 | `data.routeVariantId` | integer int32 |  | Variant id used (first variant on route in demo). example `3` |
 | `data.stops` | RouteStopOnRouteResponse[] |  | Stops in SeqNo order |
 | `data.stops[].cumulativeDistanceM` | integer int32 |  | Metres from variant origin to this stop. example `700` |
@@ -843,6 +1405,8 @@ Authentication: none (public)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | StopResponse[] |  |  |
+| `data[].latitude` | number double |  | Latitude in degrees, six decimals. Used to find stops near a point (UNI-91). example `21.028169` |
+| `data[].longitude` | number double |  | Longitude in degrees, six decimals. Used to find stops near a point (UNI-91). example `105.827364` |
 | `data[].status` | string |  | ACTIVE / …. example `"ACTIVE"` |
 | `data[].stopCode` | string |  | Stable stop code. example `"BUS_S01"` |
 | `data[].stopId` | integer int32 |  | Stop id. example `1` |
@@ -853,23 +1417,109 @@ Authentication: none (public)
 
 ## Passenger
 
-Đo (Measure): passenger profile for entitlements
+Face photos kept as concession evidence, the gate portrait and the ID portrait for review staff (UNI-90).
 
 | Method | Path | Summary |
 |---|---|---|
-| PATCH | `/api/v1/passengers/me/profile` | Update my profile (date of birth for entitlements) |
+| GET | `/api/v1/afc/portraits/{passengerEntitlementId}/{evidenceId}` | Portrait of an approved concession rider, for the gate screen |
+| GET | `/api/v1/entitlements/{passengerEntitlementId}/id-photo/{side}` | Download the citizen ID photo of the rider behind an application |
+| POST | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/face-photos` | Add face photos to my pending or approved concession application |
+| GET | `/api/v1/passengers/me/profile` | My profile |
+| PATCH | `/api/v1/passengers/me/profile` | Add, change or remove my profile details |
 
-### PATCH `/api/v1/passengers/me/profile`
+### GET `/api/v1/afc/portraits/{passengerEntitlementId}/{evidenceId}`
 
-**Update my profile (date of birth for entitlements)**
+**Portrait of an approved concession rider, for the gate screen**
+
+Needs GATE:TAP. Only a face photo of an approved concession.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `evidenceId (path)` | integer int64 | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+None.
+
+### GET `/api/v1/entitlements/{passengerEntitlementId}/id-photo/{side}`
+
+**Download the citizen ID photo of the rider behind an application**
+
+Needs ENTITLEMENT:REVIEW. side is front or back.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
+| `side (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+None.
+
+### POST `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/face-photos`
+
+**Add face photos to my pending or approved concession application**
+
+1 to 3 JPEG or PNG images, 5 MB each, sent as the parts named photos. Stored as FACE_PHOTO evidence of the application.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `passengerEntitlementId (path)` | string uuid | yes |  |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `dateOfBirth` | string date | yes |  |
+| `photos` | string binary[] | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Photos stored; data is how many. |
+| 404 | The application is not the caller's. |
+| 409 | The application was rejected. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/passengers/me/profile`
+
+**My profile**
+
+Name, date of birth, gender, login email, masked phone, language and verification level.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Responses**
 
@@ -882,7 +1532,54 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `code` | integer int32 |  |  |
-| `data` | object |  |  |
+| `data` | PassengerProfileResponse |  |  |
+| `data.dateOfBirth` | string date |  | Date of birth, null until set; locked once set |
+| `data.email` | string |  | Login email, not editable here |
+| `data.fullName` | string |  | Full name, taken from the citizen ID once verified |
+| `data.gender` | string |  | MALE, FEMALE, OTHER or null |
+| `data.phoneMasked` | string |  | Phone with all but the last 3 digits masked, null when none. example `"*******678"` |
+| `data.preferredLanguage` | string |  | vi or en |
+| `data.verificationLevel` | string |  | NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID or COUNTER_VERIFIED |
+| `message` | string |  |  |
+
+### PATCH `/api/v1/passengers/me/profile`
+
+**Add, change or remove my profile details**
+
+Send only the fields to change: gender, phone, language, and the date of birth once. An empty phone or gender removes it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `dateOfBirth` | string date |  | Date of birth; accepted once, then locked. example `"1990-05-17"` |
+| `gender` | string |  | MALE, FEMALE or OTHER; empty removes it. pattern `^(MALE\|FEMALE\|OTHER)?$`. example `"FEMALE"` |
+| `phoneNumber` | string |  | Contact phone, 9 to 11 digits; empty removes it. pattern `^(\d{9,11})?$`. example `"0912345678"` |
+| `preferredLanguage` | string |  | Preferred language: vi or en. pattern `^(vi\|en)?$`. example `"vi"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Profile updated. |
+| 400 | Nothing to update, or a value is not valid. |
+| 409 | The date of birth is locked. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PassengerProfileResponse |  |  |
+| `data.dateOfBirth` | string date |  | Date of birth, null until set; locked once set |
+| `data.email` | string |  | Login email, not editable here |
+| `data.fullName` | string |  | Full name, taken from the citizen ID once verified |
+| `data.gender` | string |  | MALE, FEMALE, OTHER or null |
+| `data.phoneMasked` | string |  | Phone with all but the last 3 digits masked, null when none. example `"*******678"` |
+| `data.preferredLanguage` | string |  | vi or en |
+| `data.verificationLevel` | string |  | NONE, EMAIL_OTP, PHONE_OTP, EKYC_ID or COUNTER_VERIFIED |
 | `message` | string |  |  |
 
 ## Ride
@@ -897,7 +1594,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **List my ride history**
 
-Returns the logged-in passenger's own rides, newest boarding first, paged. Any authenticated passenger may read their own history, the same 'mine' convention as GET /passenger-tickets/mine — no extra permission gate. Source: docs/database/07-afc-events-rides.md §4.3; UNI-75 Q7.
+Returns the logged-in passenger's own rides, newest boarding first, paged, optionally filtered by date range, mode and text (UNI-80 Q8). Any authenticated passenger may read their own history, the same 'mine' convention as GET /passenger-tickets/mine — no extra permission gate. Source: docs/database/07-afc-events-rides.md §4.3; UNI-75 Q7.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -905,6 +1602,11 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
+| `from (query)` | string date-time |  | Only rides boarded at or after this instant |
+| `to (query)` | string date-time |  | Only rides boarded at or before this instant |
+| `mode (query)` | enum (BUS, METRO, BRT) |  | METRO keeps metro rides; BUS keeps the other modes |
+| `q (query)` | string |  | 2 to 100 characters, matched without letter case against the route code, route name and both stop names |
+| `routeId (query)` | integer int32 |  | Only rides on this route (UNI-89) |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -912,7 +1614,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Status | Meaning |
 |---|---|
-| 200 | One page of rides, empty when the account has none yet. |
+| 200 | One page of rides, empty when the account has none yet or none match the filter. |
+| 400 | from is after to, the text is shorter than 2 or longer than 100 characters, or mode is unknown (INVALID_KEY). |
 
 **Response data (200)**
 
@@ -924,10 +1627,17 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].alightedAt` | string date-time |  | When the passenger alighted; null while the ride is still open |
 | `data.items[].boardedAt` | string date-time |  | When the passenger boarded |
 | `data.items[].coverageType` | string |  | STORED_VALUE, TIME_PASS, SINGLE_TICKET, FREE_ENTITLEMENT or UNPAID |
+| `data.items[].destinationLatitude` | number,null |  | Latitude of the destination stop in degrees (WGS84, 6 decimals), when the stop is known. example `21.020144` |
+| `data.items[].destinationLongitude` | number,null |  | Longitude of the destination stop in degrees (WGS84, 6 decimals), when the stop is known. example `105.825327` |
+| `data.items[].destinationStopCode` | string,null |  | Code of the destination stop, when known. example `"METRO_2A_LA_THANH"` |
 | `data.items[].destinationStopName` | string |  | Destination stop name, when known |
 | `data.items[].distanceM` | integer int32 |  | Distance of the ride in metres, when known |
 | `data.items[].fareAmountVnd` | integer int64 |  | Fare actually charged for this ride, in VND; null when not yet charged |
+| `data.items[].heldAmountVnd` | integer,null int64 |  | Amount held from the wallet when boarding, in VND (bus fare through the end of the route); null when nothing was held, e.g. a pass or a free ride (UNI-89 Q10 a) |
 | `data.items[].mode` | string |  | BUS, METRO or BRT |
+| `data.items[].originLatitude` | number,null |  | Latitude of the origin stop in degrees (WGS84, 6 decimals), when the stop is known. example `21.028169` |
+| `data.items[].originLongitude` | number,null |  | Longitude of the origin stop in degrees (WGS84, 6 decimals), when the stop is known. example `105.827364` |
+| `data.items[].originStopCode` | string,null |  | Code of the origin stop, when known. example `"METRO_2A_CAT_LINH"` |
 | `data.items[].originStopName` | string |  | Origin stop name, when known (BUS boarding may not record one) |
 | `data.items[].paymentClass` | string |  | ELECTRONIC or CASH |
 | `data.items[].rideId` | integer int64 |  | Ride identifier |
@@ -963,9 +1673,12 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `deviceId` | integer int32 | yes | >= 1 |
 | `deviceSeq` | integer int64 | yes | >= 0 |
 | `direction` | string | yes | length >= 1 |
+| `lat` | number double |  | >= -90. <= 90 |
+| `lng` | number double |  | >= -180. <= 180 |
 | `qrCode` | string | yes | length >= 1 |
-| `routeId` | integer int32 | yes | >= 1 |
-| `stopId` | integer int32 | yes | >= 1 |
+| `routeDirection` | string |  |  |
+| `routeId` | integer int32 |  | >= 1 |
+| `stopId` | integer int32 |  | >= 1 |
 | `tappedAt` | string date-time |  |  |
 
 **Responses**
@@ -983,10 +1696,136 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | TapResponse |  |  |
 | `data.allowed` | boolean |  |  |
 | `data.balanceVnd` | integer int64 |  |  |
+| `data.closedMissedRouteId` | integer int32 |  |  |
+| `data.coverageType` | string |  |  |
 | `data.denyReason` | string |  |  |
+| `data.destinationStopName` | string |  |  |
+| `data.distanceM` | integer int32 |  |  |
 | `data.fareAmountVnd` | integer int64 |  |  |
+| `data.originStopName` | string |  |  |
+| `data.portraitEntitlementId` | string uuid |  |  |
+| `data.portraitEvidenceId` | integer int64 |  |  |
+| `data.releasedAmountVnd` | integer int64 |  |  |
+| `data.repeatTap` | boolean |  |  |
 | `data.resultCode` | enum (ALLOW, DENY_NO_MEDIA, DENY_BLACKLIST, DENY_INSUFFICIENT, DENY_WRONG_STATION, DENY_EXPIRED, DENY_ALREADY_USED) |  |  |
 | `data.rideId` | integer int64 |  |  |
 | `data.rideStatus` | enum (OPEN, COMPLETED, EXIT_INFERRED, CANCELLED, DISPUTED, FARE_FAILED) |  |  |
+| `data.routeName` | string |  |  |
+| `data.routeVariantName` | string |  |  |
 | `data.tapEventId` | integer int64 |  |  |
+| `data.tappedAt` | string date-time |  |  |
+| `data.ticketProductCode` | string |  |  |
+| `data.tripDepartTime` | string |  |  |
+| `data.tripKey` | string |  |  |
+| `data.vehiclePlate` | string |  |  |
+| `message` | string |  |  |
+
+## Timetable
+
+Đo (Measure): published bus terminal departure times for trip suggestion
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/timetables` | List published terminal timetables |
+| GET | `/api/v1/timetables/{routeCode}` | Published departures of one route |
+
+### GET `/api/v1/timetables`
+
+**List published terminal timetables**
+
+Returns the operating window of each route in the latest stored Transerco notice. Times are departures from the two terminals, not arrivals at intermediate stops.
+
+Authentication: none (public)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TimetableRouteResponse[] |  |  |
+| `data[].effectiveFrom` | string date |  | example `"2026-09-01"` |
+| `data[].headwayMinutes` | string |  | Published headway bands in minutes, when the notice states them. example `"11-15-20"` |
+| `data[].noticeNumber` | string |  | example `"2048/TB-TCT"` |
+| `data[].publishedOn` | string date |  | example `"2026-08-25"` |
+| `data[].routeCode` | string |  | example `"01"` |
+| `data[].routeName` | string |  | example `"BX Gia Lâm – Yên Nghĩa"` |
+| `data[].sourceUrl` | string |  | example `"https://transerco.com.vn/vi/tin-buyt/transerco-thong-bao-dieu-chinh-bieu-do-chay-xe-7-tuyen-buyt-tu-ngay-0192026.html"` |
+| `data[].terminalAFirst` | string |  | example `"05:00"` |
+| `data[].terminalALast` | string |  | example `"21:05"` |
+| `data[].terminalALatitude` | number double |  | WGS84 latitude of terminal A. Display only, not a fare stop. example `21.048541` |
+| `data[].terminalALongitude` | number double |  | WGS84 longitude of terminal A. Display only, not a fare stop. example `105.878978` |
+| `data[].terminalAName` | string |  | example `"BX Gia Lâm"` |
+| `data[].terminalBFirst` | string |  | example `"05:00"` |
+| `data[].terminalBLast` | string |  | example `"21:00"` |
+| `data[].terminalBLatitude` | number double |  | WGS84 latitude of terminal B. Display only, not a fare stop. example `20.949605` |
+| `data[].terminalBLongitude` | number double |  | WGS84 longitude of terminal B. Display only, not a fare stop. example `105.747615` |
+| `data[].terminalBName` | string |  | example `"Yên Nghĩa"` |
+| `data[].tripsPerDay` | integer int32 |  | example `148` |
+| `data[].vehicleCount` | integer int32 |  | example `14` |
+| `message` | string |  |  |
+
+### GET `/api/v1/timetables/{routeCode}`
+
+**Published departures of one route**
+
+Returns every terminal departure of the route. Direction A is the first terminal, B the other.
+
+Authentication: none (public)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `routeCode (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The route timetable. |
+| 404 | No published timetable for this route code (TIMETABLE_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TimetableDetailResponse |  | One route timetable, including every published terminal departure |
+| `data.departures` | TerminalDepartureResponse[] |  |  |
+| `data.departures[].departTime` | string |  | example `"05:00"` |
+| `data.departures[].directionCode` | string |  | A is the first terminal of the route, B is the other terminal. example `"A"` |
+| `data.departures[].sortOrder` | integer int32 |  | example `1` |
+| `data.departures[].terminalName` | string |  | example `"BX Gia Lâm"` |
+| `data.departures[].vehicleNo` | integer int32 |  | Vehicle duty number printed on the board. example `1` |
+| `data.effectiveFrom` | string date |  | example `"2026-09-01"` |
+| `data.headwayMinutes` | string |  | example `"11-15-20"` |
+| `data.noticeNumber` | string |  | example `"2048/TB-TCT"` |
+| `data.publishedOn` | string date |  | example `"2026-08-25"` |
+| `data.routeCode` | string |  | example `"01"` |
+| `data.routeName` | string |  | example `"BX Gia Lâm – Yên Nghĩa"` |
+| `data.sourceUrl` | string |  |  |
+| `data.stops` | PublishedRouteStopResponse[] |  | Stops of both directions, in travel order. Display only, not fare stops |
+| `data.stops[].directionCode` | string |  | A leaves terminal A. B leaves terminal B. example `"A"` |
+| `data.stops[].latitude` | number double |  | example `21.048541` |
+| `data.stops[].longitude` | number double |  | example `105.878978` |
+| `data.stops[].sortOrder` | integer int32 |  | example `1` |
+| `data.stops[].stopName` | string |  | example `"Bến xe Gia Lâm"` |
+| `data.terminalAFirst` | string |  | example `"05:00"` |
+| `data.terminalALast` | string |  | example `"21:05"` |
+| `data.terminalALatitude` | number double |  | WGS84 latitude of terminal A. Display only, not a fare stop. example `21.048541` |
+| `data.terminalALongitude` | number double |  | WGS84 longitude of terminal A. Display only, not a fare stop. example `105.878978` |
+| `data.terminalAName` | string |  | example `"BX Gia Lâm"` |
+| `data.terminalBFirst` | string |  | example `"05:00"` |
+| `data.terminalBLast` | string |  | example `"21:00"` |
+| `data.terminalBLatitude` | number double |  | WGS84 latitude of terminal B. Display only, not a fare stop. example `20.949605` |
+| `data.terminalBLongitude` | number double |  | WGS84 longitude of terminal B. Display only, not a fare stop. example `105.747615` |
+| `data.terminalBName` | string |  | example `"Yên Nghĩa"` |
+| `data.tripsPerDay` | integer int32 |  | example `148` |
+| `data.vehicleCount` | integer int32 |  | example `14` |
 | `message` | string |  |  |

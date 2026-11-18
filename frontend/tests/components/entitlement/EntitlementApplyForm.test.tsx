@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EntitlementApplyForm } from "../../../src/features/entitlement/components/EntitlementApplyForm"
-import { VN_UNIVERSITY_PROVINCES } from "../../../src/features/entitlement/data/vnUniversities"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
 
@@ -24,11 +23,7 @@ describe("EntitlementApplyForm", () => {
     vi.unstubAllEnvs()
   })
 
-  it("T11 loads evidence catalog and shows apply controls; university cascade data exists (Q4 a)", async () => {
-    // Oracle: UNI-102 Q1 a catalog + Q4 a FE static provinces
-    expect(VN_UNIVERSITY_PROVINCES.length).toBeGreaterThan(0)
-    expect(VN_UNIVERSITY_PROVINCES[0].universities.length).toBeGreaterThan(0)
-
+  it("T11 loads evidence catalog and shows apply controls", async () => {
     installFakeApi({
       "GET /api/v1/entitlement-types": ok([
         {
@@ -51,8 +46,8 @@ describe("EntitlementApplyForm", () => {
     renderForm(true)
     expect(await screen.findByText("Đối tượng")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Nộp hồ sơ" })).toBeTruthy()
-    expect(screen.getByText("Ảnh minh chứng")).toBeTruthy()
     expect(screen.getByText("Ngày sinh")).toBeTruthy()
+    expect(screen.getByText(/minh chứng/i)).toBeTruthy()
   })
 
   it("T11b PENDING hides submit form and shows lock alert", async () => {
@@ -86,7 +81,7 @@ describe("EntitlementApplyForm", () => {
     expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
   })
 
-  it("shows update action when APPROVED and no PENDING", async () => {
+  it("hides form when APPROVED and no PENDING (update lives in wizard)", async () => {
     installFakeApi({
       "GET /api/v1/entitlement-types": ok([
         {
@@ -110,7 +105,9 @@ describe("EntitlementApplyForm", () => {
       ]),
     })
     renderForm(true)
-    expect(await screen.findByRole("button", { name: "Cập nhật hồ sơ" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
+    })
+    expect(screen.queryByText("Đối tượng")).toBeNull()
   })
 })

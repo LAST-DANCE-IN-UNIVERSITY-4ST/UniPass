@@ -183,8 +183,15 @@ Quyền DB: ứng dụng chỉ có `INSERT, SELECT`; thu hồi `UPDATE, DELETE` 
 
 ## 6. Quy tắc nghiệp vụ
 
-1. **Vé lượt xe buýt điện tử (đúng quy trình TRAMOC, không phải trừ tiền một lần lúc xuống):** lúc tap-in hệ thống tính cước **từ điểm lên đến cuối tuyến** và ghi `DR` loại `FARE_HOLD` (tạm giữ). Lúc tap-out tính lại cước thực (`lên → xuống`) và ghi `CR` loại `FARE_RELEASE` bằng phần thừa. Quên tap-out thì số đã tạm giữ trở thành cước cuối, không có dòng release. Metro cổng / vé lượt trả trước theo cặp ga vẫn dùng `FARE_CHARGE` một lần vì giá đã biết trước khi vào. `MIN_ENTRY_BALANCE_VND` chỉ là sàn; với bus điện tử số dư phải ≥ cước đến cuối tuyến.
+1. **Vé lượt xe buýt điện tử (đúng quy trình TRAMOC, không phải trừ tiền một lần lúc xuống):** lúc tap-in hệ thống tính cước **từ điểm lên đến cuối tuyến** và ghi `DR` loại `FARE_HOLD` (tạm giữ). Lúc tap-out tính lại cước thực (`lên → xuống`) và ghi `CR` loại `FARE_RELEASE` bằng phần thừa. Quên tap-out thì số đã tạm giữ trở thành cước cuối, không có dòng release. Với xe buýt điện tử, số dư phải ≥ cước đến cuối tuyến.
+1b. **Đi Metro bằng thẻ ảo qua ví (`STORED_VALUE`, không mua vé kỳ hạn trước):** cổng vào ga kiểm tra ví đang hoạt động và số dư ≥ cước mở cửa Metro (8.000 VND, `MIN_ENTRY_BALANCE_VND`), tạo chuyến `OPEN` và mở cổng **mà không ghi `FARE_HOLD`** (`HeldAmountVnd = NULL`). Khi quẹt ra ga tại cổng ra, hệ thống tính cự ly ga vào → ga ra và ghi **một lần** `DR` loại `FARE_CHARGE` bằng đúng cước chặng, rồi mở cổng ra. Do cổng ra Metro là cổng vật lý bắt buộc quẹt đúng thẻ đã quẹt vào, chuyến `OPEN` của Metro không tự đóng `EXIT_INFERRED` khi quẹt vào lần hai mà từ chối `TAP_ALREADY_IN`. Vé lượt trả trước theo cặp ga (`SINGLE_TICKET`, ngoài phạm vi bán demo) cũng dùng `FARE_CHARGE` một lần.
 2. Mua vé tháng bằng ví: `DR` loại `TICKET_PURCHASE` gắn `TicketOrderId`. Tiền này là **doanh thu chờ phân bổ** (liability) cho tới khi chạy `tblPassAllocation` (domain 08), không phải doanh thu của bất kỳ nhà vận hành nào lúc mua.
 3. Thẻ ngân hàng EMV: không có `tblAccountBalance` thực; tài khoản `OPEN_LOOP_CARD` chỉ gom cước để đẩy sang cổng thanh toán, ghi `tblLedgerEntry` loại `FARE_CHARGE` với `PaymentId` là lần quyết toán.
 4. Không cho `UPDATE` `AccountType`; đổi loại = tài khoản mới.
 5. Khóa tài khoản (`Status ≠ ACTIVE`) hoặc phương tiện (`BLOCKED`) phải được đẩy xuống thiết bị qua `tblBlacklistEntry` (domain 07) trong thời gian quy định.
+
+## 7. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do |
+|---|---|---|---|
+| 2026-11-13 | UAT hotfix (admin chốt) | Tách rõ §6 mục 1b cho Metro PAYG bằng ví (`STORED_VALUE`): tap-in kiểm tra số dư tối thiểu 8.000 VND (giá mở cửa Metro) và mở cổng không ghi `FARE_HOLD`; tap-out ghi một dòng `DR FARE_CHARGE` đúng cự ly ga vào → ga ra | Khớp cơ chế cổng soát vé Metro thực tế (vào mở cổng chưa trừ tiền, ra ga bắt buộc quẹt cùng thẻ để tính đúng cước chặng); xe buýt giữ nguyên `FARE_HOLD` / `FARE_RELEASE` |

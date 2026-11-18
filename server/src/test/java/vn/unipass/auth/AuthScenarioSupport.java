@@ -52,11 +52,14 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // is what keeps every subclass's result independent of whatever is sitting in the developer's .env. A subclass that
 // actually wants one on repeats it in its own @TestPropertySource, which then wins for that key (UNI-75 regression).
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
+        "unipass.auth.staff-login-otp-enabled=true",
         "unipass.seed.wallet-demo.enabled=false",
         "unipass.seed.ticket-demo.enabled=false",
-        "unipass.seed.network-demo.enabled=false",
         "unipass.seed.clearing-demo.enabled=false",
-        "unipass.seed.entitlement-catalog.enabled=false"
+        "unipass.seed.entitlement-catalog.enabled=false",
+        "unipass.clearing.void-enabled=true"
 })
 public abstract class AuthScenarioSupport {
 

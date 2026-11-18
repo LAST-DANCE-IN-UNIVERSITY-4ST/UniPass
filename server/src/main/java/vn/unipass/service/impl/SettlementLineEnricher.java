@@ -1,6 +1,8 @@
 package vn.unipass.service.impl;
 
+import java.time.LocalDate;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -9,18 +11,22 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import vn.unipass.domain.clearing.SingleRideUsage;
 import vn.unipass.dto.response.clearing.SettlementLineResponse;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementLine;
 import vn.unipass.enums.RevenueClass;
 import vn.unipass.mapper.SettlementRunMapper;
 import vn.unipass.repository.PassAllocationJdbcRepository;
+import vn.unipass.service.RideQuery;
 
 /**
  * Enriches raw settlement lines with ticket details, passenger name, route breakdown and mode unit price.
  * Shared between SettlementRunService and OperatorStatementService (08 §4.9; UNI-69).
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -28,6 +34,7 @@ public class SettlementLineEnricher {
 
     SettlementRunMapper settlementRunMapper;
     PassAllocationJdbcRepository passAllocationJdbcRepository;
+    RideQuery rideQuery;
 
     /**
      * Enriches lines for an operator statement with a single organization.
@@ -57,6 +64,8 @@ public class SettlementLineEnricher {
                 ? Collections.emptyMap()
                 : passAllocationJdbcRepository.findTicketDetailsForAllocations(allocationIds);
 
+        Map<SingleRideKey, SingleRideUsage> singleRideUsages = singleRideUsagesOf(lines);
+
         return lines.stream().map(line -> {
             Organization org = organizations != null ? organizations.get(line.getOrganizationId()) : null;
             String orgCode = org != null ? org.getOrganizationCode() : null;
@@ -66,6 +75,8 @@ public class SettlementLineEnricher {
             String ticketNo = null;
             String ticketName = null;
             String passengerName = null;
+            List<String> passengerNames = null;
+            Integer passengerCount = null;
             Integer aiBoardings = null;
             Long totalDistanceM = null;
             Short modeId = null;
@@ -103,16 +114,48 @@ public class SettlementLineEnricher {
                 ticketNo = "VL-" + line.getSourceRideBusinessDate().toString().replace("-", "").substring(2);
                 ticketName = "Vé lượt điện tử";
                 passengerName = "Hành khách vé lượt";
-                aiBoardings = 1;
+                SingleRideUsage usage = singleRideUsages.get(new SingleRideKey(
+                        line.getOrganizationId(), line.getRouteId(), line.getSourceRideBusinessDate()));
+                if (usage != null) {
+                    passengerNames = usage.passengerNames();
+                    passengerCount = usage.passengerCount();
+                    aiBoardings = usage.ridesCount();
+                    totalDistanceM = usage.distanceM();
+                    routeCode = usage.routeCode();
+                    routeName = usage.routeName();
+                }
             }
 
             String unitPriceModeText = formatUnitPriceModeText(
                     line.getRevenueClass(), modeId, orgCode, routeName, baseFareVndUsed, perKmVndUsed);
 
             return settlementRunMapper.toLine(line, org, routeCode, routeName, ticketNo, ticketName, passengerName,
-                    aiBoardings, totalDistanceM, unitPriceModeText);
+                    passengerNames, passengerCount, aiBoardings, totalDistanceM, unitPriceModeText);
         }).toList();
     }
+
+    // Rides, kilometres and route of the single-ride lines of this list, read in one call over their date range, none when the
+    // list has no single-ride line. Source: UNI-84 SPECS B6, Q3, Q5, Q9; 08-revenue-clearing.md §6 step 2, Q83.
+    private Map<SingleRideKey, SingleRideUsage> singleRideUsagesOf(List<SettlementLine> lines) {
+        List<LocalDate> dates = lines.stream()
+                .filter(line -> line.getSourcePassAllocationId() == null)
+                .map(SettlementLine::getSourceRideBusinessDate)
+                .filter(Objects::nonNull)
+                .toList();
+        if (dates.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        LocalDate from = Collections.min(dates);
+        LocalDate to = Collections.max(dates);
+        Map<SingleRideKey, SingleRideUsage> usages = new HashMap<>();
+        rideQuery.singleRideUsages(from, to).forEach(usage -> usages.put(
+                new SingleRideKey(usage.organizationId(), usage.routeId(), usage.businessDate()), usage));
+        log.info("[SettlementLineEnricher.singleRideUsagesOf] {}..{} groups={}", from, to, usages.size());
+        return usages;
+    }
+
+    /** The group a single-ride line stands for: organization, route and business date (Q83). */
+    private record SingleRideKey(Integer organizationId, Integer routeId, LocalDate businessDate) {}
 
     /**
      * Formats unit price mode text dynamically from BaseFareVndUsed and PerKmVndUsed.

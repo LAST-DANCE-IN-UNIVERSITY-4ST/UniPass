@@ -2,26 +2,49 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Đo (Measure) - Bảo
 Người phụ trách: Bảo
 Mã Jira: UNI-71
-Nguồn tham chiếu: `.vibe/UNI-71/SPECS.md` APPROVED (Q1 a, Q2 c, Q3 a, Q5 b, Q6 a), UNI-59 GET catalog, `docs/specs/architecture/02-cong-nghe-va-demo.md` §4
+Nguồn tham chiếu: Bản đặc tả màn chọn ngữ cảnh cổng, mô tả luồng demo, đặc tả module Đo (`.vibe/UNI-71/SPECS.md`, `docs/specs/architecture/02-cong-nghe-va-demo.md`, `docs/specs/bao/00-module-do.md`)
 
-# Chương 1 — Cơ sở: Form chọn ngữ cảnh cổng (UNI-71)
+# Chương 1 — Màn chọn ngữ cảnh cổng soát vé
 
-Người đọc thấy vì sao màn `/gate` cần chọn tuyến, điểm, chiều và thiết bị từ danh mục mạng trước khi task sau gắn quẹt.
+Chương này giải thích vì sao màn cổng soát vé cần cho nhân viên chọn tuyến, điểm dừng, chiều đi và thiết bị từ danh mục mạng lưới trước khi gắn thao tác quẹt.
 
-## 1.1 Khảo sát
+## 1.1. Bài toán
 
-Demo §4 bước 4 yêu cầu trên máy tính chọn tuyến / điểm / chiều lên|xuống trước khi quét. UNI-59 đã có GET public `/routes`, `/stops`, `/afc-devices` và seed demo. Trước UNI-71, `frontend/.../gate/page.tsx` chỉ là `PagePlaceholder` (UNI-44).
+Luồng demo yêu cầu nhân viên, trên máy tính, chọn tuyến, điểm lên và chiều lên hoặc xuống trước khi camera quét mã QR [1]. Máy chủ đã có ba danh sách chỉ đọc về tuyến, điểm dừng và thiết bị từ chức năng mạng lưới [2]. Trước chức năng này, trang cổng trong giao diện chỉ là một trang giữ chỗ không có nội dung [2].
 
-## 1.2 Mô tả bài toán
+Chức năng thay trang giữ chỗ bằng một form bốn ô chọn gọi ba danh sách đó. Chiều lên hoặc xuống chỉ là lựa chọn trên giao diện, chưa gửi lên máy chủ [2].
 
-UNI-71 (Answer Q1 a) thay placeholder bằng form bốn Select gọi catalog UNI-59; chiều `BOARD`|`ALIGHT` chỉ state UI. Q2 c: chưa API/stub quẹt. Q3 a: giữ App Shell + login staff (lệch chữ UP-IAM-07 device token nhưng khớp shell hiện tại).
+## 1.2. Căn cứ pháp lý và quy định
 
-## 1.3 Tính cấp thiết
+Bảng 1.1. Quy định áp dụng cho màn cổng
 
-Không có ngữ cảnh mạng trên UI thì không demo được bước chọn cổng; gắn quẹt sớm khi chưa có controller tap sẽ lệch P0.
+| Quy định | Nội dung | Căn cứ |
+|---|---|---|
+| Luồng cổng | Máy tính chọn tuyến, điểm, chiều lên hoặc xuống; sau đó quét mã QR | [1] |
+| Cước | Giao diện không tính cước | [1] [3] |
+| Xác thực cổng | Đặc tả đăng nhập yêu cầu xác thực thiết bị quẹt bằng token thiết bị, không bằng tài khoản người dùng | [4] |
+| Phạm vi đã chọn | Trang cổng giữ trong khung ứng dụng và đăng nhập bằng tài khoản nhân viên; việc này lệch với yêu cầu xác thực thiết bị, người phụ trách đã chọn | [2] |
+| Hiển thị | Dùng được trên cả máy tính và điện thoại | [2] |
 
-## 1.4 Công nghệ
+## 1.3. Mục tiêu của chức năng
 
-Next.js App Router, Ant Design Select, Zustand session (staff), i18n `gate.*` (vi/en). Không tính cước trên browser. Không migration / không đổi Spring.
+1. Nhân viên đăng nhập mở trang cổng và thấy bốn ô chọn lấy dữ liệu từ danh mục mạng (mục 2.3 và mục 3.3) [2].
+2. Trang tóm tắt lựa chọn khi đủ bốn trường và không có thao tác quẹt (mục 3.3) [2].
+3. Trang báo lỗi khi không tải được danh mục, và vẫn dùng được trên màn hình hẹp (mục 3.3) [2].
 
-**Kết đoạn.** UNI-71 là lớp UI chọn ngữ cảnh mạng; quẹt để task sau.
+## 1.4. Phạm vi và giới hạn
+
+Đã xây dựng: form bốn ô chọn, phần tóm tắt, thông báo lỗi tải, hiển thị hai ngôn ngữ vi và en, và hai bộ kiểm thử tự động [2].
+
+Đã thiết kế nhưng chưa xây dựng: quét mã QR, nút cho đi, ghi lần quẹt, xác thực bằng token thiết bị, vì máy chủ lúc đó chưa có lời gọi quẹt [1] [2].
+
+Điểm này chưa được chốt: nơi lưu bản băm token thiết bị. Câu hỏi này còn mở trong đặc tả đăng nhập [4].
+
+**Kết đoạn.** Chương này nêu bài toán thay trang giữ chỗ bằng form chọn ngữ cảnh, các quy định về luồng cổng, ba mục tiêu và phạm vi chưa gồm thao tác quẹt.
+
+## Tài liệu tham chiếu
+
+[1] Mô tả công nghệ và luồng demo, mục 4 (Luồng demo), bước 4 đến 7, và mục 2 về việc không tính cước trên giao diện. (`docs/specs/architecture/02-cong-nghe-va-demo.md`)
+[2] Bản đặc tả màn chọn ngữ cảnh cổng, mục 1 và mục 4 (câu trả lời duyệt ngày 02/11/2026). (`.vibe/UNI-71/SPECS.md`)
+[3] Quy tắc nghiệp vụ đã khóa của dự án: một công thức cước ở một máy chủ, giao diện web không tính cước. (`CLAUDE.md`)
+[4] Đặc tả yêu cầu đăng nhập, yêu cầu UP-IAM-07 và câu hỏi 33, 35. (`docs/specs/kien/srs-01-dang-nhap.md`)

@@ -47,14 +47,11 @@ export function LoginBanner() {
 
       {/* 2. Middle Hero Title: Razor-sharp vector typography */}
       <div className="relative z-10 my-auto py-4">
-        <div className="text-white/90 text-sm sm:text-base font-semibold tracking-wide drop-shadow-md">
-          {t("auth.banner.kicker", { fallback: "Hệ thống quản lý bù trừ" })}
-        </div>
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight mt-1 mb-2 drop-shadow-lg">
-          {t("auth.banner.title", { fallback: "Doanh thu vé liên thông" })}
+        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight mt-0 mb-2 drop-shadow-lg">
+          {t("auth.banner.title", { fallback: "Hệ thống vé liên thông Metro Hà Nội" })}
         </h2>
         <div className="inline-block text-xs sm:text-sm font-bold text-bus tracking-widest uppercase bg-black/40 px-3 py-1 rounded-md border border-white/15 backdrop-blur-sm shadow-sm mb-3">
-          BUS - METRO
+          BUS - METRO HÀ NỘI
         </div>
         <p className="text-xs sm:text-sm text-white/85 max-w-md m-0 leading-relaxed drop-shadow-md hidden sm:block">
           {t("auth.banner.tagline", { fallback: "Kết nối giao thông công cộng — Minh bạch doanh thu — Phục vụ người dân tốt hơn" })}

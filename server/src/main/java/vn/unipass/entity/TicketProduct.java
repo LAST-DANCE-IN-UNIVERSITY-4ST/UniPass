@@ -27,6 +27,10 @@ public class TicketProduct extends BaseEntity {
     @Column(name = "ProductGroup", nullable = false, length = 12)
     String productGroup;
 
+    /** DAY, WEEK or MONTH; a month pass is the only product a late concession refunds. Source: V06 CK_tblTicketProduct_Duration, UNI-90 SPECS 4b R1. */
+    @Column(name = "DurationUnit", length = 6)
+    String durationUnit;
+
     @Column(name = "ValidityDays")
     Short validityDays;
 

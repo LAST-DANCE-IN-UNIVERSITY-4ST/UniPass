@@ -26,3 +26,6 @@ api/**/__pycache__/
 api/**/*.pyc
 api/.pytest_cache/
 api/*.egg-info/
+
+# Local-only thesis draft in the layout of the reference PDF (never pushed)
+docs/do-an-local/

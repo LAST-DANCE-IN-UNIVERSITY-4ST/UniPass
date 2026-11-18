@@ -19,6 +19,8 @@ public interface PassengerIdentityRepository extends JpaRepository<PassengerIden
 
     Optional<PassengerIdentity> findFirstByPassengerIdOrderByCreatedAtDesc(UUID passengerId);
 
+    List<PassengerIdentity> findByPassengerIdOrderByCreatedAtDesc(UUID passengerId);
+
     List<PassengerIdentity> findByReviewStatusOrderByCreatedAtDesc(IdentityReviewStatus reviewStatus);
 
     List<PassengerIdentity> findAllByOrderByCreatedAtDesc();

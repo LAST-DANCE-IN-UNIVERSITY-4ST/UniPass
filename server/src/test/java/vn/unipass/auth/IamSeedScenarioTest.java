@@ -55,8 +55,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(orgAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(financeViewer).contains("SETTLEMENT:READ");
-        // FRAUD:VIEW is sensitive since V23 (UNI-100, module Đo).
-        assertThat(sensitive).containsExactlyInAnyOrder("SETTLEMENT:APPROVE", "FAREPOLICY:MANAGE", "FRAUD:VIEW");
+        // FRAUD:VIEW is sensitive since V23 (UNI-100, module Đo); SETTLEMENT:VOID since V42 (UNI-88).
+        assertThat(sensitive).containsExactlyInAnyOrder("SETTLEMENT:APPROVE", "FAREPOLICY:MANAGE", "FRAUD:VIEW", "SETTLEMENT:VOID");
     }
 
     @Test
@@ -174,6 +174,13 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     void t13_missingDurationStopsStartup() {
         assertThatThrownBy(() -> startup("--unipass.auth.staff-session-idle-timeout="))
                 .hasStackTraceContaining("staffSessionIdleTimeout");
+    }
+
+    @Test
+    @DisplayName("T85 a missing AUTH_STAFF_LOGIN_OTP_ENABLED stops the application (UNI-76 Q2a)")
+    void t85_missingStaffOtpFlagStopsStartup() {
+        assertThatThrownBy(() -> startup("--unipass.auth.staff-login-otp-enabled="))
+                .hasStackTraceContaining("staffLoginOtpEnabled");
     }
 
     @Test

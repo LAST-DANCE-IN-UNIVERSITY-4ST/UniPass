@@ -2,54 +2,82 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Chia & Duyệt (Clearing) - Kiên
 Người phụ trách: Kiên
 Mã Jira: UNI-64
-Nguồn tham chiếu: `.vibe/UNI-64/SPECS.md`, `docs/specs/kien/srs-08-bu-tru.md` v0.3, `docs/database/08-revenue-clearing.md`, `docs/database/01-iam-rbac.md` §7, `docs/specs/kien/srs-01-dang-nhap.md`
+Nguồn tham chiếu: Đặc tả yêu cầu Chia doanh thu và duyệt [docs/specs/kien/srs-08-bu-tru.md]; Thiết kế cơ sở dữ liệu miền doanh thu và bù trừ [docs/database/08-revenue-clearing.md]; Quyết định 3680/QĐ-UBND, Điều 15 và 19 [docs/database/can-cu-qd-3680.md]; Đặc tả nhiệm vụ lược đồ bù trừ, mục 1, 2 và 4 [.vibe/UNI-64/SPECS.md]
 
 # Chương 1 — Lược đồ dữ liệu bù trừ và duyệt hai cấp
 
-Phần này nói vì sao phân hệ bù trừ cần thêm cột, bảng và khóa ở cơ sở dữ liệu trước khi có màn hình tính kỳ và duyệt kỳ.
+Chương này nêu vì sao phân hệ bù trừ cần thêm cột, bảng và các luật khóa vào cơ sở dữ liệu trước khi có màn hình tính kỳ và duyệt kỳ, các quy định đặt ra yêu cầu, mục tiêu cần kiểm và phạm vi đã làm.
 
-## 1.1. Khảo sát
+## 1.1. Bài toán
 
-### 1.1.1. Căn cứ trong nước
+Mỗi tháng, hệ thống tính một kỳ bù trừ: số tiền vé mà mỗi nhà vận hành được nhận, sau khi doanh thu vé liên thông được chia cho từng tuyến và từng đơn vị. Quyết định 3680/QĐ-UBND giao Trung tâm Quản lý và Điều hành giao thông thành phố tổ chức thanh toán bù trừ với các đơn vị vận hành [1] và yêu cầu phân chia doanh thu cho từng tuyến, từng đơn vị [2]. Kết quả là tiền thật giữa các tổ chức.
 
-Quyết định 3680/QĐ-UBND giao Trung tâm Quản lý và Điều hành giao thông thành phố tổ chức thanh toán bù trừ với các đơn vị vận hành (Điều 19.1) và yêu cầu phân chia doanh thu cho từng tuyến, từng đơn vị (Điều 15.4) ([can-cu-qd-3680.md](../../../database/can-cu-qd-3680.md)). Kết quả bù trừ là tiền thật giữa các tổ chức, nên số đã duyệt phải giữ nguyên và mọi lần tính lại phải để lại dấu vết.
+Một kỳ đi qua ba bên [3]. Người lập kỳ ở Trung tâm Quản lý và Điều hành giao thông tính kỳ và không được duyệt chính kỳ mình lập. Kế toán của nhà vận hành xác nhận hoặc từ chối bảng kê (sao kê) của tổ chức mình [3][4]. Người duyệt đi hai cấp: cấp 1 là Trung tâm, cấp 2 là Sở Giao thông Vận tải, và thêm Sở Tài chính khi kỳ có trợ giá [5].
 
-### 1.1.2. Tham khảo quốc tế
+Khi nhà vận hành hoặc người duyệt từ chối, người lập tính lại và kỳ lên phiên bản (version) mới; sao kê và dòng kỳ của version cũ phải còn nguyên số tiền, người, thời điểm và lý do [6]. Sau khi duyệt, số của kỳ không được sửa; muốn điều chỉnh thì lập một kỳ mới [7]. Nếu cơ sở dữ liệu không có cột version và các luật khóa, một lần tính lại có thể ghi đè sao kê đã được nhà vận hành xác nhận, hoặc một câu lệnh sai có thể đổi số đã duyệt.
 
-Spec không nêu phần này.
+Chức năng này đặt nền dữ liệu cho các bước trên: thêm cột và bảng còn thiếu, đặt các luật khóa số vào chính cơ sở dữ liệu, thêm người duyệt của Sở Tài chính, và viết các lớp Java ánh xạ sáu bảng của phân hệ. Nhiệm vụ không có lời gọi phía máy chủ và không có màn hình [8].
 
-## 1.2. Mô tả bài toán
+## 1.2. Căn cứ pháp lý và quy định
 
-Một kỳ bù trừ tháng đi qua ba bên (srs-08 §1.3, §3.3):
-- **Người lập** (Trung tâm QL&ĐH) tính kỳ, ra dòng kỳ và một sao kê cho mỗi nhà vận hành.
-- **Kế toán nhà vận hành** xác nhận hoặc từ chối sao kê của tổ chức mình, có thể đính kèm tệp bằng chứng khi từ chối (UP-CLR-13, UP-CLR-29).
-- **Người duyệt**: cấp 1 là Trung tâm QL&ĐH; cấp 2 là Sở Giao thông Vận tải, và thêm Sở Tài chính khi kỳ có trợ giá (UP-CLR-06, Q93). Ai phải duyệt đọc từ bảng cấu hình `tblApprovalPolicy` (UP-CLR-28).
+Bảng 1.1. Quy định đặt ra yêu cầu cho lược đồ bù trừ
 
-Nhà vận hành từ chối hay người duyệt từ chối thì người lập tính lại, kỳ lên version mới (UP-CLR-14). Bộ sao kê và dòng kỳ của version cũ phải còn nguyên số, người, thời điểm và lý do (UP-CLR-20). Sau khi duyệt, số của kỳ không được sửa (UP-CLR-08). Dấu vết người duyệt, thời điểm và version nằm ở `tblSettlementApproval` (srs-08 §3.3, Q97).
+| Quy định | Nội dung | Căn cứ |
+|---|---|---|
+| Thanh toán bù trừ | Trung tâm Quản lý và Điều hành giao thông thành phố tổ chức thanh toán bù trừ tập trung với các đơn vị vận hành | Quyết định 3680/QĐ-UBND, Điều 19 khoản 1 [1] |
+| Chia doanh thu | Phân chia doanh thu chính xác cho từng tuyến và từng đơn vị | Quyết định 3680/QĐ-UBND, Điều 15 khoản 4 [2] |
+| Hai cấp duyệt | Cấp 1 là Trung tâm; cấp 2 là Sở Giao thông Vận tải, thêm Sở Tài chính khi kỳ có trợ giá, hai Sở duyệt độc lập | Yêu cầu UP-CLR-06 [5] |
+| Cấu hình người duyệt | Người phải duyệt đọc từ một bảng cấu hình; mỗi dòng cấu hình có tối đa một lượt duyệt đồng ý trên một version | Yêu cầu UP-CLR-28 [9] |
+| Một kỳ mỗi tháng | Mỗi tháng chỉ có một kỳ thường chưa bị hủy | Yêu cầu UP-CLR-17 [10] |
+| Số đã duyệt không sửa | Sau khi duyệt, số của kỳ không sửa; điều chỉnh là một kỳ mới | Yêu cầu UP-CLR-08 [7]; thiết kế cơ sở dữ liệu, mục 3, phần bất biến [11] |
+| Tính lại | Tính lại làm version tăng; sao kê và dòng kỳ của version cũ giữ nguyên số, người, thời điểm và lý do, không sửa, không xóa | Yêu cầu UP-CLR-14 và UP-CLR-20 [6] |
+| Từ chối | Lượt duyệt từ chối phải có lý do | Yêu cầu UP-CLR-22 [12] |
+| Nhật ký duyệt | Dấu vết người duyệt, thời điểm và version nằm ở bảng lượt duyệt | Đặc tả Chia doanh thu và duyệt, mục 3.3 [13] |
 
-UNI-64 làm phần nền cho các bước trên: migration V20, tài khoản người duyệt của Sở Tài chính, và các lớp Java ánh xạ sáu bảng của phân hệ. Chưa có API hay màn hình.
+## 1.3. Mục tiêu của chức năng
 
-## 1.3. Tính cấp thiết
+1. Cơ sở dữ liệu có đủ cột version, cột xác nhận, bảng cấu hình người duyệt và bảng tệp bằng chứng cho sao kê [9][14]. Kết quả ở mục 3.3 và 3.4.
+2. Số đã ghi vào sao kê và dòng kỳ không đổi được, và số của kỳ khóa từ lúc trình duyệt [15]. Kết quả ở mục 3.3 và 3.4.
+3. Sao kê và dòng kỳ của version cũ giữ nguyên số [6][15]. Kết quả ở mục 3.3 và 3.4.
+4. Nhật ký lượt duyệt chỉ thêm, không sửa, không xóa [15]. Kết quả ở mục 3.3 và 3.4.
+5. Ba dòng cấu hình người duyệt, vai trò thứ 12 của người duyệt trợ giá và tài khoản nhân viên thứ 17 được tạo sẵn [9][14]. Kết quả ở mục 3.3 và 3.4.
+6. Các lớp Java ánh xạ khớp lược đồ khi khởi động [14]. Kết quả ở mục 3.3 và 3.4.
 
-- Không có cột `RunVersion` và trạng thái `SUPERSEDED` thì tính lại sẽ ghi đè sao kê nhà vận hành đã xác nhận, mất căn cứ đối soát.
-- Chỉ khóa ở tầng ứng dụng thì một câu `INSERT`, `UPDATE` hay `DELETE` sai, kể cả câu chuyển dòng kỳ sang kỳ khác hay hạ version, vẫn đổi được số đã duyệt. Trigger ở cơ sở dữ liệu xét từng dòng mà câu lệnh chạm tới và từ chối các câu đó, dù câu đến từ ứng dụng hay từ người gõ SQL trực tiếp (SPECS B15, B16, B28, B29). Trigger không xét `TRUNCATE` hay việc chủ bảng tắt trigger.
-- Sửa số sau khi kế toán nhà vận hành đã xác nhận, hay sau khi cấp 1 đã duyệt, làm người sau duyệt một con số người trước chưa thấy. Vì vậy số của sao kê và dòng kỳ khóa ngay khi ghi, số của kỳ khóa từ lúc trình duyệt; sai thì tính lại thành version mới (Q14).
-- Nhật ký duyệt là bằng chứng ai đã duyệt version nào. Lượt duyệt chỉ được thêm, không sửa, không xóa (Q16).
-- Cấp 2 có hai cơ quan duyệt độc lập. Cần bảng cấu hình và vai trò `FINANCE_APPROVER` để biết lượt duyệt nào đáp ứng dòng nào.
+## 1.4. Phạm vi và giới hạn
 
-## 1.4. Công nghệ
+Đã xây dựng:
+- Một thay đổi cơ sở dữ liệu gồm cột version và xác nhận, hai bảng mới, bốn trigger (chương trình nhỏ trong cơ sở dữ liệu tự chạy khi có ghi), dữ liệu cấu hình người duyệt và vai trò thứ 12 [14].
+- Tài khoản nhân viên thứ 17, người duyệt của Sở Tài chính [14].
+- Sáu lớp Java ánh xạ bảng, sáu lớp truy vấn và chín kiểu liệt kê [14].
 
-### 1.4.1. Server
+Đã thiết kế nhưng chưa xây dựng:
+- Các lời gọi phía máy chủ và màn hình tính kỳ, duyệt kỳ. Chúng thuộc nhiệm vụ khác [8].
+- Luật duyệt ở mức ứng dụng: đúng vai trò và loại tổ chức, người duyệt khác người lập, cấp 2 sau cấp 1, kiểm dữ liệu đầu vào không đổi [8].
+- Luật tệp bằng chứng ở mức ứng dụng (số tệp, dung lượng, không xóa sau khi từ chối), ngoài hai ràng buộc về dung lượng và loại tệp [8].
+- Kỳ điều chỉnh, đã thiết kế và chưa làm [7].
 
-- **Spring Boot 3.4**, Java 21. Entity JPA dùng Lombok, enum ghi tên vào cột (`@Enumerated(STRING)`), tiền là `Long`.
-- Hibernate kiểm entity khớp lược đồ lúc khởi động (`ddl-auto=validate`).
+Giới hạn của các luật khóa: trigger chạy theo từng dòng cho lệnh thêm, sửa, xóa, nên áp dụng cả khi ứng dụng ghi lẫn khi người dùng gõ SQL trực tiếp, nhưng không xét lệnh xóa toàn bộ bảng và không xét việc chủ bảng tắt trigger [15][17].
 
-### 1.4.2. Giao diện website
+Các thay đổi lược đồ về sau, như thêm trạng thái tự xác nhận và cho phép tệp Word, Excel, CSV, thuộc một nhiệm vụ khác và được ghi ở đặc tả Chia doanh thu và duyệt [16].
 
-Spec không nêu phần này. UNI-64 không có màn hình.
+**Kết đoạn.** Mục 1.1 đến 1.4 nêu nhu cầu khóa số đã ghi và đã duyệt ở cấp cơ sở dữ liệu, chín quy định ở Bảng 1.1, sáu mục tiêu cần kiểm, phạm vi đã xây dựng hay chưa xây dựng và giới hạn của trigger.
 
-### 1.4.3. Cơ sở dữ liệu
+## Tài liệu tham chiếu
 
-PostgreSQL 16, lược đồ quản lý bằng Flyway. UNI-64 thêm một migration V20: cột version và xác nhận, hai bảng mới `tblApprovalPolicy` và `tblStatementEvidence`, bốn trigger PL/pgSQL (ba trigger khóa kỳ, sao kê, dòng kỳ và một trigger giữ nhật ký duyệt chỉ thêm), vai trò thứ 12.
-
-Kết đoạn: UNI-64 đặt các luật "không sửa số đã ghi và đã duyệt", "giữ nguyên version cũ" và "nhật ký duyệt chỉ thêm" vào chính cơ sở dữ liệu, để mọi task bù trừ sau đều chạy trên một nền đã khóa.
+[1] Quyết định 3680/QĐ-UBND ngày 16/07/2024 của UBND thành phố Hà Nội, Quy định về hệ thống thu soát vé tự động liên thông, Điều 19 khoản 1. (docs/database/can-cu-qd-3680.md, mục 2)
+[2] Quyết định 3680/QĐ-UBND ngày 16/07/2024, Điều 15 khoản 4. (docs/database/can-cu-qd-3680.md, mục 2)
+[3] Đặc tả yêu cầu Chia doanh thu và duyệt (UP-SRS-08), bản 0.4, 04/11/2026, mục 1.3 (người dùng). (docs/specs/kien/srs-08-bu-tru.md)
+[4] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-13 (xác nhận hoặc từ chối sao kê).
+[5] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-06 (hai cấp duyệt).
+[6] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-14 và UP-CLR-20 (tính lại, version cũ).
+[7] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-08 (số đã duyệt không sửa) và mục 1.4 (giới hạn).
+[8] Đặc tả nhiệm vụ lược đồ bù trừ, mục 2 (ngoài phạm vi). (.vibe/UNI-64/SPECS.md)
+[9] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-28 (cấu hình người duyệt) và mục 3.1 (thay đổi so với bản trước của cơ sở dữ liệu).
+[10] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-17 (một kỳ mỗi tháng).
+[11] Thiết kế cơ sở dữ liệu miền doanh thu và bù trừ (08-revenue-clearing), mục 3, phần bất biến. (docs/database/08-revenue-clearing.md)
+[12] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3, yêu cầu UP-CLR-22 (từ chối phải có lý do).
+[13] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3.3 (máy trạng thái, dấu vết duyệt).
+[14] Đặc tả nhiệm vụ lược đồ bù trừ, mục 1.1 đến 1.3 (các thay đổi cơ sở dữ liệu, dữ liệu tạo sẵn, mã Java). (.vibe/UNI-64/SPECS.md)
+[15] Đặc tả nhiệm vụ lược đồ bù trừ, mục 4, các câu hỏi về khóa số, khóa version cũ và nhật ký duyệt, kèm câu trả lời của người phụ trách ngày 31/10/2026. (.vibe/UNI-64/SPECS.md)
+[16] Đặc tả yêu cầu Chia doanh thu và duyệt, bản 0.4, mục 3.1, các dòng ghi thay đổi cơ sở dữ liệu sau nhiệm vụ này.
+[17] Biên bản rà soát vòng 1 của nhiệm vụ lược đồ bù trừ, mục F6 và ghi chú cuối (phạm vi của trigger theo từng dòng). (.vibe/UNI-64/REVIEW.md)

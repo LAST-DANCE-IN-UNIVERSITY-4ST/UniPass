@@ -134,9 +134,11 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
         JdbcTemplate db = admin();
         String system = SYSTEM_ID.toString();
 
-        assertThat(db.queryForList("select RouteCode || '|' || RouteKind || '|' || ModeId || '|' || Status || '|' || CreatedBy "
-                + "from tblRoute where RouteCode like 'DEMO-%' order by RouteCode", String.class))
-                .containsExactly("DEMO-BUS-01|BUS_CITY|1|ACTIVE|" + system, "DEMO-METRO-01|METRO_LINE|2|ACTIVE|" + system);
+        // The two lines are real routes of the seeded network (Transerco 01, Metro 2A), not routes the seeder makes up (UNI-90 S2).
+        assertThat(db.queryForObject("select count(*) from tblRoute where RouteCode like 'DEMO-%'", Integer.class)).isZero();
+        assertThat(db.queryForList("select RouteCode || '|' || ModeId || '|' || Status from tblRoute "
+                + "where RouteCode in (?, ?) order by RouteCode", String.class, ClearingDemoSeeder.BUS_ROUTE_CODE, ClearingDemoSeeder.METRO_ROUTE_CODE))
+                .containsExactly("01|1|ACTIVE", "METRO_2A|2|ACTIVE");
         assertThat(db.queryForObject("select coalesce(UserAccountId::text, '-') || '|' || VerificationLevel || '|' || Status || '|' "
                 + "|| CreatedBy from tblPassenger where PassengerId = ?", String.class, ClearingDemoSeeder.passengerId()))
                 .isEqualTo("-|NONE|ACTIVE|" + system);
@@ -166,10 +168,10 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
                 + "join tblPassengerTicket t on t.PassengerTicketId = a.PassengerTicketId join tblRoute r on r.RouteId = l.RouteId "
                 + "join tblOrganization o on o.OrganizationId = l.OrganizationId", String.class))
                 .containsExactlyInAnyOrder(
-                        "DEMO-CLR-300K|DEMO-METRO-01|METRO|2|44|352000|8000|850|651200000|" + METRO_300K + "|-",
-                        "DEMO-CLR-300K|DEMO-BUS-01|TRANSERCO|1|44|264000|3000|450|250800000|" + BUS_300K + "|1",
-                        "DEMO-CLR-500K|DEMO-BUS-01|TRANSERCO|1|20|50000|3000|450|82500000|" + BUS_500K + "|1",
-                        "DEMO-CLR-500K|DEMO-METRO-01|METRO|2|10|40000|8000|850|114000000|" + METRO_500K + "|-");
+                        "DEMO-CLR-300K|METRO_2A|METRO|2|44|352000|8000|850|651200000|" + METRO_300K + "|-",
+                        "DEMO-CLR-300K|01|TRANSERCO|1|44|264000|3000|450|250800000|" + BUS_300K + "|1",
+                        "DEMO-CLR-500K|01|TRANSERCO|1|20|50000|3000|450|82500000|" + BUS_500K + "|1",
+                        "DEMO-CLR-500K|METRO_2A|METRO|2|10|40000|8000|850|114000000|" + METRO_500K + "|-");
     }
 
     @Test
@@ -177,11 +179,12 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
     void t3_seederIsRepeatable() {
         seed();
         seed();
+        // No made-up DEMO route is written any more (the lines use the real routes, UNI-90 S2): 0, then 2 tickets, 2 allocations, 4 lines.
 
         assertThat(List.of(count("select count(*) from tblRoute where RouteCode like 'DEMO-%'"),
                 count("select count(*) from tblPassengerTicket where TicketNo like 'DEMO-CLR-%'"),
                 count("select count(*) from tblPassAllocation"), count("select count(*) from tblPassAllocationLine")))
-                .containsExactly(2, 2, 2, 4);
+                .containsExactly(0, 2, 2, 4);
     }
 
     @Test
@@ -352,10 +355,10 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
         UUID case300 = ClearingDemoSeeder.allocationId(1);
         UUID case500 = ClearingDemoSeeder.allocationId(2);
         assertThat(lineRows(runId)).containsExactlyInAnyOrder(
-                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + METRO_300K + "|METRO|DEMO-METRO-01|" + case300 + "|-",
-                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + BUS_300K + "|TRANSERCO|DEMO-BUS-01|" + case300 + "|-",
-                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + BUS_500K + "|TRANSERCO|DEMO-BUS-01|" + case500 + "|-",
-                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + METRO_500K + "|METRO|DEMO-METRO-01|" + case500 + "|-");
+                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + METRO_300K + "|METRO|METRO_2A|" + case300 + "|-",
+                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + BUS_300K + "|TRANSERCO|01|" + case300 + "|-",
+                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + BUS_500K + "|TRANSERCO|01|" + case500 + "|-",
+                "PASS_PRORATA|PASSENGER_FARE|CR|1|" + METRO_500K + "|METRO|METRO_2A|" + case500 + "|-");
         assertThat(sumsByOrganization("select o.OrganizationCode, sum(l.AmountVnd) from tblSettlementLine l "
                 + "join tblOrganization o on o.OrganizationId = l.OrganizationId where l.SettlementRunId = '" + runId + "' "
                 + "and l.RevenueClass = 'PASS_PRORATA' group by o.OrganizationCode"))
@@ -485,8 +488,8 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
         calculate(maker, runId).andExpect(status().isOk());
 
         assertThat(lineRows(runId)).contains(
-                "SINGLE_RIDE|PASSENGER_FARE|CR|1|" + FakeRideQuery.METRO_1_TO_2 + "|METRO|DEMO-METRO-01|-|2026-10-05",
-                "SINGLE_RIDE|PASSENGER_FARE|CR|1|" + FakeRideQuery.METRO_1_TO_12 + "|METRO|DEMO-METRO-01|-|2026-10-06");
+                "SINGLE_RIDE|PASSENGER_FARE|CR|1|" + FakeRideQuery.METRO_1_TO_2 + "|METRO|METRO_2A|-|2026-10-05",
+                "SINGLE_RIDE|PASSENGER_FARE|CR|1|" + FakeRideQuery.METRO_1_TO_12 + "|METRO|METRO_2A|-|2026-10-06");
         assertThat(count("select GrossRevenueVnd from tblOperatorStatement where SettlementRunId = '" + runId + "' and OrganizationId = " + metro))
                 .isEqualTo(count("select sum(AmountVnd) from tblSettlementLine where SettlementRunId = '" + runId + "' and OrganizationId = "
                         + metro + " and Direction = 'CR'"));
@@ -752,7 +755,7 @@ class SettlementRunScenarioTest extends AuthScenarioSupport {
 
     private int insertRoute(String routeCode, int modeId, String routeKind) {
         admin().update("insert into tblRoute (RouteCode, RouteName, ModeId, RouteKind, IsSubsidized, OpenedDate, Status, CreatedBy, UpdatedBy) "
-                + "values (?, 'Test route', ?, ?, false, date '2026-10-01', 'ACTIVE', ?, ?)", routeCode, modeId, routeKind, SYSTEM_ID, SYSTEM_ID);
+                + "values (?, 'Test route', ?, ?, false, date '2026-10-01', 'ACTIVE', ?, ?) on conflict (RouteCode) do nothing", routeCode, modeId, routeKind, SYSTEM_ID, SYSTEM_ID);
         return routeId(routeCode);
     }
 

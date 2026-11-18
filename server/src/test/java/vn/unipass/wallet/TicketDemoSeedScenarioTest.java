@@ -51,9 +51,11 @@ import vn.unipass.database.WalletDemoSeeder;
 // flag to true for `unipass start` (UNI-75), and @TestPropertySource always wins over an inherited OS environment
 // variable — the same ambient-env regression the class javadoc above already warns about, from a new direction.
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.wallet-demo.enabled=true",
         "unipass.seed.ticket-demo.enabled=true",
-        "unipass.seed.network-demo.enabled=false",
+        "unipass.payment.direct-top-up-enabled=true",
         "unipass.seed.clearing-demo.enabled=false",
         "unipass.seed.entitlement-catalog.enabled=false"
 })

@@ -1,7 +1,9 @@
-"use client"
+import { redirect } from "next/navigation"
 
-import { MyCardPanel } from "../../../features/card/components/MyCardPanel"
+/** The shared layout waits for the session, so this page cannot show instantly (Next 16). */
+export const instant = false
 
-export default function CardPage() {
-  return <MyCardPanel />
+/** The page moved in UNI-80 (Q2, PLAN G9); an old link or bookmark lands on the new one. */
+export default function MovedPage() {
+  redirect("/home")
 }

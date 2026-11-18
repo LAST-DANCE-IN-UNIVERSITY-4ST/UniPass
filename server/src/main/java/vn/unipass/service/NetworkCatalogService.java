@@ -17,4 +17,7 @@ public interface NetworkCatalogService {
 
     /** Ordered stops with cumulative metres for demo gate diagram. Source: tblRouteVariantStop, UNI-59. */
     RouteStopSequenceResponse routeStopSequence(int routeId);
+
+    /** The stops of the variant that runs in the given direction (OUT or IN); the first variant when direction is null. Source: UNI-90 U5. */
+    RouteStopSequenceResponse routeStopSequence(int routeId, String directionCode);
 }

@@ -2,48 +2,68 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Thu (Collect) - Tuấn Anh
 Người phụ trách: Tuấn Anh
 Mã Jira: UNI-29
-Nguồn tham chiếu: `.vibe/UNI-29/SPECS.md`, `.vibe/UNI-29/PLAN.md`, `docs/database/11-system-audit.md` §4.3, `docs/database/05-account-wallet.md`, `docs/specs/shared/srs-11-nen-tang.md`
+Nguồn tham chiếu: Đặc tả Nền tảng hệ thống, thiết kế cơ sở dữ liệu nhóm Hệ thống nền mục 4.3, bảng câu hỏi nghiệp vụ và kế hoạch triển khai của chức năng (`.vibe/UNI-29/SPECS.md`, `.vibe/UNI-29/PLAN.md`)
 
 # Chương 2 — Phân tích và thiết kế khóa chống gửi trùng
 
-## 2.1. Yêu cầu chức năng
+Phần này liệt kê yêu cầu, quy tắc, thứ tự xử lý một lần gọi, dữ liệu được lưu và các điểm chưa chốt của khóa chống gửi trùng.
 
-- Lưu khóa cho lệnh tạo đơn (`TICKET_ORDER`) và thanh toán (`PAYMENT`) (UP-PLT-01).
-- Cùng khóa, cùng nội dung: trả kết quả lần đầu, không chạy lại (UP-SALE-05).
-- Cùng khóa, khác nội dung, hoặc lần đầu còn đang chạy: lỗi 409.
-- Lần đầu lỗi thì khóa không còn, gửi lại cùng khóa chạy lại từ đầu.
-- Khóa hết hạn sau 7 ngày.
+## 2.1. Tác nhân và yêu cầu
 
-## 2.2. Giao diện
+Chức năng không có người dùng trực tiếp. Người gọi là các chức năng bán vé của máy chủ (tạo đơn, thanh toán), hoặc một hệ thống ngoài không đăng nhập, ví dụ thiết bị đọc thẻ [4].
 
-`IdempotencyService.execute` là hàm Java dùng chung cho tạo đơn và thanh toán, không có endpoint HTTP. Người gọi đưa vào: loại lệnh, người dùng đang đăng nhập (rỗng nếu là hệ thống), khóa của khách, dấu vân tay của lệnh, và phần việc cần chạy. Hàm trả về kết quả kèm cờ `replayed` cho biết đó là bản lặp. Hai lệnh thật (đơn vé, thanh toán vé) chưa có; chúng sẽ gọi hàm này ở task bán vé.
+| Yêu cầu | Mô tả | Tác nhân | Căn cứ |
+|---|---|---|---|
+| UP-PLT-01 | Lưu khóa cho lệnh tạo đơn và lệnh thanh toán | Chức năng bán vé | [1] |
+| UP-SALE-05 | Cùng khóa, cùng nội dung: trả kết quả lần đầu, không chạy lại | Chức năng bán vé | [2] |
+| Xung đột | Cùng khóa khác nội dung, hoặc lần đầu còn đang chạy: mã 409 | Chức năng bán vé | [3][4] |
+| Lệnh lỗi | Lần đầu lỗi thì khóa không còn; gửi lại cùng khóa chạy lại từ đầu | Chức năng bán vé | [4] |
+| Hạn khóa | Khóa hết hạn sau 7 ngày | Chức năng bán vé | [4] |
 
-## 2.3. Khóa lưu và dấu vân tay
+## 2.2. Quy tắc nghiệp vụ và ví dụ có số
 
-Khóa lưu trong bảng là `<LOẠI>:<mã người dùng hoặc SYSTEM>:<khóa của khách>`. Có mã người dùng trong khóa nên hai người dùng cùng một mã không đụng nhau và không lấy được kết quả của nhau. Khóa của khách tối đa 70 ký tự để khóa lưu không vượt cột 120 ký tự (tính ra 12 + 1 + 36 + 1 + 70 = 120 cho loại dài nhất).
+Khóa là một mã do ứng dụng khách tự sinh và gửi kèm lệnh. Lần đầu máy chủ xử lý lệnh và lưu kết quả cùng mã. Lần sau gặp lại mã, máy chủ trả đúng kết quả đã lưu và không xử lý lại [3].
 
-Dấu vân tay là chuỗi nối các trường nghiệp vụ của lệnh theo thứ tự cố định, ví dụ tài khoản và số tiền. Hệ thống chỉ lưu SHA-256 của chuỗi này (64 ký tự hex). Hai lệnh cùng khóa mà khác dấu vân tay thì bị từ chối.
+Hai lệnh cùng khóa phải có cùng nội dung. Hệ thống so sánh dấu vân tay của lệnh (request hash): chuỗi nối các trường nghiệp vụ như tài khoản và số tiền theo thứ tự cố định, sau đó băm bằng SHA-256 thành 64 ký tự thập lục phân. Cách này không phụ thuộc vào việc ứng dụng sắp xếp các trường JSON thế nào [3][4].
 
-## 2.4. Thứ tự trong một lần gọi
+Khóa quá 7 ngày kể từ lúc tạo thì coi như chưa có. Giờ hiện tại phải sau thời điểm hết hạn thì khóa mới hết hiệu lực; đúng thời điểm hết hạn khóa vẫn còn [4][5].
 
-| Bước | Việc |
-|---|---|
-| 1 | Ghép khóa lưu; khóa của khách rỗng hoặc quá 70 ký tự thì `IDEMPOTENCY_KEY_INVALID` (400) |
-| 2 | Xin khóa tư vấn của PostgreSQL gắn với transaction; không xin được nghĩa là lần đầu đang chạy, trả `IDEMPOTENCY_CONFLICT` (409) ngay |
-| 3 | Tìm dòng của khóa. Còn hạn và khác dấu vân tay: 409. Còn hạn và đã `COMPLETED`: trả kết quả đã lưu. Quá 7 ngày: coi như không có |
-| 4 | Ghi dòng `IN_PROGRESS`, chạy phần việc, ghi `COMPLETED` cùng mã phản hồi và nội dung phản hồi |
+Ví dụ lấy từ kiểm thử. Ví A có 600.000 đồng. Lệnh thanh toán 500.000 đồng với khóa K1 được xử lý, số dư còn 100.000 đồng. Cùng người dùng gửi lại cùng lệnh với khóa K1: hệ thống trả kết quả lần đầu, số dư vẫn 100.000 đồng và chỉ có một dòng ghi nợ trong sổ cái. Gửi cùng khóa nhưng số tiền 400.000 đồng thì nhận mã 409 và không có gì thay đổi [6].
 
-Cả bốn bước nằm trong cùng transaction với phần việc của người gọi. Phần việc lỗi thì cả transaction hoàn tác, dòng khóa biến mất cùng các thay đổi khác, nên gửi lại cùng khóa được chạy lại. Nhờ vậy không bao giờ có dòng kẹt `IN_PROGRESS`.
+## 2.3. Khóa lưu và quyền sở hữu
 
-## 2.5. Vì sao dùng khóa tư vấn
+Khóa lưu trong cơ sở dữ liệu ghép từ ba đoạn: loại lệnh, mã người dùng đang đăng nhập (hoặc chữ SYSTEM nếu người gọi là hệ thống), và khóa của ứng dụng khách. Vì có mã người dùng trong khóa lưu, hai người dùng gửi cùng một mã không đụng nhau và không lấy được kết quả của nhau [4].
 
-Bảng đã có khóa chính trên cột khóa. Nếu chỉ dựa vào khóa chính, lần gửi thứ hai phải chờ lần đầu xong mới biết kết quả. Nhóm muốn lần hai nhận 409 ngay, trong khi vẫn giữ khóa và phần việc cùng một transaction. Khóa tư vấn cho phép thử mà không chờ.
+Khóa của ứng dụng khách không được rỗng và dài tối đa 70 ký tự. Giới hạn này có nguồn từ phép cộng: loại lệnh dài nhất 12 ký tự, một dấu phân cách, mã người dùng 36 ký tự, một dấu phân cách và khóa khách 70 ký tự, tổng 120 ký tự, bằng độ dài cột lưu [3][4].
 
-## 2.6. Quyết định thiết kế
+## 2.4. Luồng xử lý
 
-Dòng quá hạn được xóa rồi thêm dòng mới trong lúc giữ khóa tư vấn. Không có tiến trình dọn dòng quá hạn trong đợt này (đã thiết kế, chưa xây dựng). Trạng thái `FAILED` của bảng không được ghi, vì lỗi hoàn tác cả dòng khóa. Chi tiết ở `PLAN.md` mục 3.
+Một lần gọi đi qua bốn bước, tất cả nằm trong cùng một giao dịch với phần việc của người gọi [4].
 
-## 2.7. Điểm cần xác nhận
+1. Hệ thống ghép khóa lưu. Nếu khóa khách rỗng hoặc quá 70 ký tự, hệ thống trả lỗi 400 và không chạy phần việc. [4]
+2. Hệ thống xin một khóa tư vấn (advisory lock) của PostgreSQL gắn với giao dịch. Nếu không xin được, nghĩa là một lần gửi khác cùng khóa đang chạy, hệ thống trả mã 409 ngay. [4]
+3. Hệ thống tìm dòng của khóa. Nếu dòng còn hạn và dấu vân tay khác, trả mã 409. Nếu dòng còn hạn và đã hoàn thành, trả kết quả đã lưu và đánh dấu đây là bản lặp. Nếu dòng quá 7 ngày, coi như không có. [4]
+4. Hệ thống ghi dòng ở trạng thái đang xử lý, chạy phần việc của người gọi, rồi ghi trạng thái hoàn thành cùng mã phản hồi và nội dung phản hồi. [4]
 
-- Nhóm xem lại cách dùng khóa tư vấn (D1 trong `PLAN.md`) khi duyệt.
-- Hai chỗ chống trùng của ví (nạp ví qua `providerTxnId`, giữ cước theo chuyến đi) chưa chuyển sang bảng này; việc đó thuộc task bán vé.
+Nếu phần việc lỗi, cả giao dịch hoàn tác, dòng khóa biến mất cùng các thay đổi khác. Vì vậy gửi lại cùng khóa được chạy lại từ đầu, và không có dòng nào kẹt ở trạng thái đang xử lý. Người gọi quyết định lỗi nào hoàn tác; nếu người gọi bắt lỗi rồi vẫn xác nhận giao dịch thì dòng đang xử lý còn lại, và điều này được ghi trong chú thích mã nguồn [4][5].
+
+## 2.5. Dữ liệu liên quan
+
+Mỗi lệnh đã xử lý để lại một dòng gồm: khóa lưu (duy nhất trong toàn hệ thống), người dùng gọi (có thể rỗng), dấu vân tay của lệnh, trạng thái, mã phản hồi, nội dung phản hồi để trả lại khi gặp bản lặp, thời điểm tạo và thời điểm hết hạn [3]. Một người dùng có nhiều dòng khóa, mỗi dòng thuộc một người dùng hoặc không thuộc ai khi người gọi là hệ thống [3]. Bảng này nằm riêng, không chia phân vùng, vì ràng buộc duy nhất của PostgreSQL chỉ bảo đảm trong từng phân vùng [3].
+
+Trạng thái "thất bại" có trong thiết kế bảng nhưng không được ghi, vì lỗi hoàn tác cả dòng khóa [5]. Việc dọn dòng quá hạn đã thiết kế, chưa xây dựng [3].
+
+## 2.6. Điểm chưa chốt
+
+Nhóm chưa xác nhận sáu quyết định thiết kế của kế hoạch, trong đó có việc dùng khóa tư vấn thay cho chờ khóa chính để lần gửi thứ hai nhận 409 ngay, vì lần chờ khóa chính buộc lần gửi sau đợi lần đầu xong [5]. Hai chỗ chống trùng riêng của ví (nạp ví theo mã giao dịch cổng thanh toán, giữ cước theo chuyến đi) chưa chuyển sang bảng này; việc đó thuộc phần bán vé và Spec không nêu thời điểm [4].
+
+**Kết đoạn.** Phần này nêu yêu cầu, quy tắc với ví dụ 500.000 đồng, khóa lưu và quyền sở hữu, bốn bước xử lý, dữ liệu lưu và các điểm chưa chốt của khóa chống gửi trùng.
+
+## Tài liệu tham chiếu
+
+[1] Đặc tả yêu cầu phần Nền tảng hệ thống, mục 3, yêu cầu UP-PLT-01. (docs/specs/shared/srs-11-nen-tang.md)
+[2] Đặc tả yêu cầu phần Bán vé và đăng ký thẻ cứng, yêu cầu UP-SALE-05. (docs/specs/tuan-anh/srs-06-ban-ve.md)
+[3] Thiết kế cơ sở dữ liệu nhóm 11, Hệ thống nền, mục 4.3 và mục 4 của tệp tổng quan. (docs/database/11-system-audit.md, docs/database/README.md)
+[4] Bảng câu hỏi nghiệp vụ của chức năng khóa chống gửi trùng, các câu trả lời của người phụ trách ngày 29/10/2026. (.vibe/UNI-29/SPECS.md)
+[5] Kế hoạch triển khai của chức năng, mục 3 (các quyết định thiết kế). (.vibe/UNI-29/PLAN.md)
+[6] Báo cáo chạy kiểm thử ngày 29/10/2026, ca thứ nhất, thứ hai và thứ ba của bảng kịch bản. (.vibe/UNI-29/TEST.md)

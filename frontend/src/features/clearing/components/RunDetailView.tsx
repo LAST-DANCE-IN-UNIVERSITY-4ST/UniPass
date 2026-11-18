@@ -15,6 +15,7 @@ import {
   WarningOutlined,
   CheckCircleOutlined,
   HistoryOutlined,
+  StopOutlined,
 } from "@ant-design/icons"
 import type { SettlementRunDetail, OperatorStatementSummary } from "../../../types/clearing"
 import { formatPeriodMonth } from "../lib/clearingFormat"
@@ -33,6 +34,7 @@ import {
   prepareAndCalculateSettlementRun,
   prepareAndRecalculateSettlementRun,
   submitSettlementRun,
+  voidSettlementRun,
 } from "../../../services/clearingService"
 import { extractErrorMessage } from "../lib/clearingErrorMessage"
 import { useAuthStore } from "../../../stores/authStore"
@@ -151,6 +153,32 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
     })
   }
 
+  // Asks first, then voids the run; the server decides if it is allowed (UNI-88 B1, B3, Q5).
+  const handleVoid = () => {
+    modal.confirm({
+      title: t("clearing.voidRunConfirmTitle", { fallback: "Hủy kỳ bù trừ này?" }),
+      content: t("clearing.voidRunConfirmContent", {
+        fallback:
+          "Kỳ sẽ chuyển sang trạng thái Đã hủy và không thao tác tiếp được. Các phân bổ vé thời gian của kỳ được nhả ra để tạo lại kỳ cùng tháng. Sao kê, dòng kỳ và lượt duyệt vẫn được giữ lại để kiểm toán. Không hoàn tác được.",
+      }),
+      okText: t("clearing.voidRunOk", { fallback: "Hủy kỳ" }),
+      cancelText: t("clearing.voidRunKeep", { fallback: "Giữ lại" }),
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          setActionLoading(true)
+          await voidSettlementRun(run.settlementRunId)
+          message.success(t("clearing.voidRunSuccess", { fallback: "Đã hủy kỳ bù trừ" }))
+          onReload()
+        } catch (err) {
+          message.error(extractErrorMessage(err, t("clearing.voidRunFailed", { fallback: "Hủy kỳ thất bại" })))
+        } finally {
+          setActionLoading(false)
+        }
+      },
+    })
+  }
+
   // Dropdown action items for clearing operator
   const actionMenuItems: MenuProps["items"] = []
 
@@ -191,6 +219,17 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
         onClick: handleSubmit,
       })
     }
+  }
+
+  // The server tells whether the caller may void this run now (switch on, SETTLEMENT:VOID held, run not VOID).
+  if (run.voidable) {
+    actionMenuItems.push({
+      key: "void",
+      icon: <StopOutlined />,
+      danger: true,
+      label: t("clearing.voidRun", { fallback: "Hủy kỳ" }),
+      onClick: handleVoid,
+    })
   }
 
   const tabItems = [
@@ -299,7 +338,7 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
             buildDefinition={(meta, tr) => buildRunReportDoc({ run, meta }, tr)}
           />
 
-          {isOperator && actionMenuItems.length > 0 && (
+          {(isOperator || run.voidable) && actionMenuItems.length > 0 && (
             <Dropdown
               menu={{ items: actionMenuItems }}
               trigger={["click"]}

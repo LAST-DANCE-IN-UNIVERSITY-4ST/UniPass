@@ -58,14 +58,15 @@ export function StatementDetailScreen() {
   )
 
   const loadData = useCallback(
-    (showSpinner = true) => {
+    // refreshLines = false after a change of evidence files: only the statement is read again, not every line of the run (UNI-86).
+    (showSpinner = true, refreshLines = true) => {
       if (!statementId) return
       if (showSpinner) setLoading(true)
       setError(null)
       getOperatorStatement(statementId)
         .then((res) => {
           setData(res)
-          if (res?.statement?.settlementRunId) {
+          if (refreshLines && res?.statement?.settlementRunId) {
             getSettlementRun(res.statement.settlementRunId)
               .then((run) => {
                 if (run?.lines && run.lines.length > 0) {
@@ -153,6 +154,8 @@ export function StatementDetailScreen() {
 
   const { statement, routeItems = [], evidenceFiles = [] } = data
   const isDraft = statement.status === "DRAFT"
+  // The run of this statement was voided: the statement is read-only (UNI-88 Q11).
+  const runVoided = data.progress?.runStatus === "VOID"
   const versionRun = progressToRun(statement, data.progress)
 
   const totalBoardings = routeItems.reduce((acc, r) => acc + (r.boardingsCount ?? 0), 0)
@@ -201,7 +204,7 @@ export function StatementDetailScreen() {
             }
           />
 
-          {isDraft && canConfirm && (
+          {isDraft && canConfirm && !runVoided && (
             <>
               <Button
                 danger
@@ -224,6 +227,17 @@ export function StatementDetailScreen() {
         </div>
         }
       />
+
+      {runVoided && (
+        <Alert
+          type="warning"
+          showIcon
+          title={t("clearing.voidedRunBanner", { fallback: "Kỳ đã hủy" })}
+          description={t("clearing.voidedRunBannerDesc", {
+            fallback: "Kỳ bù trừ chứa sao kê này đã bị hủy. Chỉ xem được, không xác nhận hay khiếu nại được nữa.",
+          })}
+        />
+      )}
 
       {/* Countdown / Deadline Banner */}
       <StatementCountdown
@@ -332,8 +346,8 @@ export function StatementDetailScreen() {
       <StatementEvidenceSection
         statementId={statementId}
         evidenceFiles={evidenceFiles}
-        isDraft={isDraft}
-        onFilesChanged={() => loadData(false)}
+        isDraft={isDraft && !runVoided}
+        onFilesChanged={() => loadData(false, false)}
       />
 
       {/* Confirmation Modal */}
@@ -360,7 +374,7 @@ export function StatementDetailScreen() {
           setDisputeModalVisible(false)
           loadData(true)
         }}
-        onFilesChanged={() => loadData(false)}
+        onFilesChanged={() => loadData(false, false)}
       />
 
       {/* Version Comparison Modal (M6) */}

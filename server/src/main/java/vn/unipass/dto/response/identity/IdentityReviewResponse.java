@@ -43,8 +43,11 @@ public class IdentityReviewResponse {
     @Schema(description = "Reject reason when REJECTED.")
     String rejectReason;
 
-    @Schema(description = "True when a photo key is stored.")
-    boolean hasPhoto;
+    @Schema(description = "True when the CCCD front photo key is stored.")
+    boolean hasPhotoFront;
+
+    @Schema(description = "True when the CCCD back photo key is stored.")
+    boolean hasPhotoBack;
 
     @Schema(description = "VerifiedAt when approved.")
     OffsetDateTime verifiedAt;

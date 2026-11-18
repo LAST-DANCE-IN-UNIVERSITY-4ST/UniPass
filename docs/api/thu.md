@@ -6,13 +6,96 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
-## Fare
+## ConcessionRefundReceipt
 
-Thu (Collect): fare quote from mode and distance
+Thu (Collect): the refund bill of a concession approved after month passes were bought.
 
 | Method | Path | Summary |
 |---|---|---|
+| GET | `/api/v1/refund-receipts/{receiptId}` | Read my refund bill |
+
+### GET `/api/v1/refund-receipts/{receiptId}`
+
+**Read my refund bill**
+
+Returns the refund bill the logged-in passenger opens from the refund notification: bill number, the concession, each refunded month pass with the standard price, the concession price, the days covered and the amount refunded (rounded down), the total and the wallet balance after. A bill of another passenger answers 404. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: .vibe/UNI-90/SPECS.md 4b R6 to R9, 4c.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `receiptId (path)` | string uuid | yes | Refund bill id, carried in the notification payload as refundReceiptId |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The refund bill. |
+| 404 | No such bill, or it is not the caller's own (REFUND_RECEIPT_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | ConcessionRefundReceiptResponse |  | Refund bill of a concession approved after month passes were bought |
+| `data.approvedAt` | string date-time |  | When the concession was approved |
+| `data.balanceAfterVnd` | integer int64 |  | Wallet balance after the refund, VND |
+| `data.entitlementName` | string |  | Name of the approved concession |
+| `data.holderName` | string |  | Full name of the ticket holder |
+| `data.legalBasis` | string |  | Legal document the concession rests on, empty when unknown |
+| `data.lines` | Line[] |  |  |
+| `data.lines[].concessionPriceVnd` | integer int64 |  | Price of the concession class, VND |
+| `data.lines[].differenceVnd` | integer int64 |  | Standard price minus concession price, VND |
+| `data.lines[].effectiveFrom` | string date |  | First day the concession applies |
+| `data.lines[].productCode` | string |  | Product code of the pass |
+| `data.lines[].refundDays` | integer int32 |  | Days on or after the approval day that the refund covers |
+| `data.lines[].refundVnd` | integer int64 |  | Refunded for this pass, VND (rounded down) |
+| `data.lines[].standardPriceVnd` | integer int64 |  | Price the rider paid, VND |
+| `data.lines[].ticketNo` | string |  | Ticket number |
+| `data.lines[].validityDays` | integer int32 |  | Days of validity of the pass |
+| `data.receiptId` | string uuid |  |  |
+| `data.receiptNo` | string |  | Readable bill number, HT-YYYYMM-######. example `"HT-202611-000001"` |
+| `data.totalRefundVnd` | integer int64 |  | Total refunded to the wallet, VND. example `30000` |
+| `message` | string |  |  |
+
+## Fare
+
+Thu (Collect): the legal documents the ticket prices rest on (UNI-90).
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/fares/legal-basis` | Legal documents behind the ticket prices |
 | POST | `/api/v1/fares/quote` | Quote a single-ride fare |
+
+### GET `/api/v1/fares/legal-basis`
+
+**Legal documents behind the ticket prices**
+
+Official documents from tblLegalDocument that at least one ticket price rests on. Public, like the fare catalog.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Document list, newest first. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | LegalDocumentResponse[] |  |  |
+| `data[].documentCode` | string |  | Stable document code. example `"QD_3316_2025"` |
+| `data[].documentNo` | string |  | Official number of the document. example `"3316/QĐ-UBND"` |
+| `data[].effectiveDate` | string date |  | Date the document takes effect |
+| `data[].issuingBody` | string |  | Body that issued the document |
+| `data[].title` | string |  | Title of the document |
+| `message` | string |  |  |
 
 ### POST `/api/v1/fares/quote`
 
@@ -261,6 +344,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.items[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.items[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.items[].validFrom` | string date-time |  | Start of the validity window. Empty until the first tap |
+| `data.items[].validTo` | string date-time |  | End of the validity window. Empty until the first tap. Set by the server |
 | `data.page` | integer int32 |  |  |
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
@@ -271,7 +356,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Cancel my own ticket and refund it**
 
-Cancels a ticket the logged-in passenger owns and refunds its PricePaidVnd to the wallet in full, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
+Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -304,6 +389,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.validFrom` | string date-time |  | Start of the validity window. Empty until the first tap |
+| `data.validTo` | string date-time |  | End of the validity window. Empty until the first tap. Set by the server |
 | `message` | string |  |  |
 
 ## PhysicalCardRequest
@@ -447,6 +534,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `method` | enum (WALLET, PAYMENT_GATEWAY, CASH, BANK_CARD_EMV, BANK_TRANSFER) | yes | How to pay. Only WALLET is supported for now. example `"WALLET"` |
+| `pin` | string |  | The 6-digit wallet PIN. Required for an order above 0 VND, ignored for a free order. example `"123456"` |
 
 **Responses**
 
@@ -465,6 +553,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | PayTicketOrderResponse |  |  |
+| `data.balanceAfterVnd` | integer int64 |  |  |
 | `data.order` | TicketOrderResponse |  |  |
 | `data.order.channel` | enum (APP, COUNTER, TVM, WEB) |  |  |
 | `data.order.currencyCode` | string |  | example `"VND"` |
@@ -499,6 +588,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.tickets[].riderClass` | enum (STANDARD, PRIORITY) |  |  |
 | `data.tickets[].status` | enum (ISSUED, ACTIVE, EXHAUSTED, EXPIRED, CANCELLED, REFUNDED) |  |  |
 | `data.tickets[].ticketNo` | string |  | Readable ticket number, TK-YYYYMM-#######. example `"TK-202610-0000001"` |
+| `data.tickets[].validFrom` | string date-time |  | Start of the validity window. Empty until the first tap |
+| `data.tickets[].validTo` | string date-time |  | End of the validity window. Empty until the first tap. Set by the server |
 | `message` | string |  |  |
 
 ## TicketRecommendation
@@ -508,6 +599,7 @@ Thu (Collect): the logged-in passenger's ticket-saving suggestion (UNI-37, UNI-3
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/ticket-recommendations/mine` | Get my ticket recommendation |
+| POST | `/api/v1/ticket-recommendations/mine` | Calculate my ticket suggestion |
 
 ### GET `/api/v1/ticket-recommendations/mine`
 
@@ -536,6 +628,37 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.recommendedProductCode` | string |  | Code of the recommended ticket product. example `"MULTI_MONTH"` |
 | `data.recommendedRiderClass` | enum (STANDARD, PRIORITY) |  | Price class the recommended price was quoted at. example `"STANDARD"` |
 | `data.validUntil` | string date-time |  | Last moment this recommendation is shown |
+| `message` | string |  |  |
+
+### POST `/api/v1/ticket-recommendations/mine`
+
+**Calculate my ticket suggestion**
+
+Runs the 30-day comparison for the logged-in passenger. Stores a recommendation only when a time-pass is strictly cheaper than paying per ride. Otherwise returns the comparison and writes no row. Never writes a balance, ledger, price or settlement amount. Source: srs-10a UP-AI-02, UNI-37.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | suggested=true when a cheaper pass was stored; otherwise the comparison with estimatedSavingVnd 0. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | MyTicketSuggestionResponse |  |  |
+| `data.baselineCostVnd` | integer int64 |  | Single-ride cost of completed rides in the window, VND. example `14100` |
+| `data.cheapestScaledVnd` | integer int64 |  | Cheapest product price scaled to 30 days, VND. example `500000` |
+| `data.estimatedSavingVnd` | integer int64 |  | baselineCostVnd minus cheapestScaledVnd, floored at 0. example `0` |
+| `data.generatedAt` | string date-time |  | When a stored suggestion was generated. Absent when nothing was stored |
+| `data.recommendedProductCode` | string |  | Cheapest product over the 30-day window. example `"MULTI_MONTH"` |
+| `data.recommendedRiderClass` | enum (STANDARD, PRIORITY) |  | Price class quoted for that product. example `"STANDARD"` |
+| `data.ridesCount` | integer int32 |  | Completed rides in the window. Zero when an already stored suggestion is returned |
+| `data.suggested` | boolean |  | True when a time-pass is strictly cheaper than paying per ride and a recommendation row was stored |
+| `data.validUntil` | string date-time |  | Last moment a stored suggestion is shown. Absent when nothing was stored |
 | `message` | string |  |  |
 
 ## TransitAccount
@@ -581,7 +704,11 @@ Thu (Collect): wallet balance and top-up.
 | GET | `/api/v1/wallets/{transitAccountId}/ledger` | Get my wallet statement |
 | GET | `/api/v1/wallets/{transitAccountId}/pin` | Get my wallet PIN status |
 | POST | `/api/v1/wallets/{transitAccountId}/pin` | Set or change my wallet PIN |
+| GET | `/api/v1/wallets/{transitAccountId}/spending-summary` | Get spending statistics of a wallet |
 | POST | `/api/v1/wallets/{transitAccountId}/top-up` | Top up a wallet |
+| GET | `/api/v1/wallets/{transitAccountId}/top-up-requests` | List my open top-up requests |
+| POST | `/api/v1/wallets/{transitAccountId}/top-up-requests` | Ask to top up a wallet through the payment gateway |
+| GET | `/api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}` | Read one top-up request |
 
 ### GET `/api/v1/wallets/{transitAccountId}/balance`
 
@@ -611,9 +738,15 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | WalletBalanceResponse |  |  |
-| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. example `100000` |
+| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. A bus hold is already deducted; do not subtract it again. example `100000` |
 | `data.ledgerEntryId` | integer,null int64 |  | Ledger line the top-up wrote. Empty when only the balance is read. example `1042` |
+| `data.openHoldVnd` | integer int64 |  | Sum of fare holds on rides still open (not tapped out), in VND. 0 when none. Already excluded from balanceVnd. example `0` |
 | `data.overdraftLimitVnd` | integer int64 |  | Overdraft limit in VND, an integer. 0 means no overdraft. example `0` |
+| `data.payerName` | string,null |  | Passenger name printed on the top-up receipt. Empty when only the balance is read |
+| `data.postedAmountVnd` | integer,null int64 |  | Amount this top-up posted, in VND. Empty when the call only reads the balance. example `50000` |
+| `data.receiptEmail` | string,null |  | Email the receipt was addressed to. Empty when only the balance is read or the account has no email |
+| `data.receiptEmailed` | boolean,null |  | True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key |
+| `data.topUpChannel` | enum (GATEWAY_SANDBOX, GATEWAY_LIVE, DIRECT_DEMO, NONE) |  | How a top-up reaches the wallet now: GATEWAY_SANDBOX (simulated money), GATEWAY_LIVE, DIRECT_DEMO (credited at once, demo only) or NONE. Only filled when the call reads the balance |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
 | `message` | string |  |  |
@@ -622,7 +755,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Get my wallet statement**
 
-Returns the owner's own ledger lines, newest PostedAt first, paged, optionally bounded by from/to on PostedAt. Only the owner of the account may read it. No internal source id (ride, order or payment) is exposed, only the entry type, direction, amount and balance after. Source: docs/database/05-account-wallet.md §4.5; UNI-72 Q7.
+Returns the owner's own statement, newest first, paged, optionally bounded by from/to on PostedAt and by one entry type. With no entry type, a fare hold and its release on the same ride are one card: held, released, and held minus released. A chosen entry type returns those lines on their own. Each ride line names the route and the stops. No internal source id is exposed. Source: docs/database/05-account-wallet.md §4.5 and §6; UNI-72 Q7.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -633,6 +766,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
 | `from (query)` | string date-time |  | Only lines posted at or after this instant |
 | `to (query)` | string date-time |  | Only lines posted at or before this instant |
+| `entryType (query)` | enum (TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT, REVERSAL) |  | Only this entry type. Omit it to fold each hold and its release into one card |
+| `category (query)` | enum (TOPUP, SPEND, REFUND) |  | Statement chip: TOPUP, SPEND (trips, tickets, charges) or REFUND. Omit it for all lines; adjustments and reversals show only then |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -641,6 +776,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Status | Meaning |
 |---|---|
 | 200 | One page of the statement. |
+| 400 | from is after to, or a filter value is unknown (INVALID_KEY). |
 | 403 | The caller does not own this transit account (UNAUTHORIZED). |
 | 404 | No transit account exists with this id (WALLET_NOT_FOUND). |
 
@@ -651,13 +787,21 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `code` | integer int32 |  |  |
 | `data` | PageResponseLedgerEntryResponse |  |  |
 | `data.items` | LedgerEntryResponse[] |  |  |
+| `data.items[].alightingStopName` | string,null |  | Stop where the passenger alighted. Empty while the ride is still open |
 | `data.items[].amountVnd` | integer int64 |  | Always positive; the sign is carried by direction. example `50000` |
 | `data.items[].balanceAfterVnd` | integer int64 |  | Wallet balance right after this line. example `550000` |
+| `data.items[].boardingStopName` | string,null |  | Stop where the passenger boarded |
 | `data.items[].businessDate` | string date |  |  |
+| `data.items[].cardKind` | enum (LINE, TRIP) |  | LINE is one ledger row. TRIP folds the hold and the release of one ride into one card |
 | `data.items[].direction` | enum (CR, DR) |  | CR adds to the wallet, DR takes from it |
 | `data.items[].entryType` | enum (TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT, REVERSAL) |  | TOPUP, TICKET_PURCHASE, FARE_HOLD, FARE_RELEASE, FARE_CHARGE, SUPPLEMENT_CHARGE, REFUND, ADJUSTMENT or REVERSAL |
+| `data.items[].heldVnd` | integer,null int64 |  | Hold amount of the ride, in VND. Set on a trip card. example `12000` |
 | `data.items[].ledgerEntryId` | integer int64 |  | Immutable ledger line id. example `10245` |
+| `data.items[].paidVnd` | integer,null int64 |  | Held minus released, in VND. The part of the hold the ride kept. Set on a trip card. example `7500` |
 | `data.items[].postedAt` | string date-time |  |  |
+| `data.items[].releasedVnd` | integer,null int64 |  | Release amount of the ride, in VND. Set on a trip card. example `4500` |
+| `data.items[].routeName` | string,null |  | Route name of the ride this line belongs to. example `"Tuyến 2A"` |
+| `data.items[].summaryCode` | enum (HOLD_OPEN, HOLD_KEPT, RELEASE, CHARGE, TICKET, TRIP) |  | Which sentence to show. Empty for a top-up, a refund, an adjustment or a reversal |
 | `data.page` | integer int32 |  |  |
 | `data.size` | integer int32 |  |  |
 | `data.totalElements` | integer int64 |  |  |
@@ -736,11 +880,80 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.pinSet` | boolean |  | True once a PIN has been set at least once |
 | `message` | string |  |  |
 
+### GET `/api/v1/wallets/{transitAccountId}/spending-summary`
+
+**Get spending statistics of a wallet**
+
+Returns, for the days from..to (Vietnam business dates), the totals of the passenger's own wallet, the totals of the previous period of the same length, a chart series (per day for a period of 31 days or shorter, per month otherwise) and the spending per route. Spending is the fares of finished rides paid from the wallet plus ticket purchases; refunds are shown on their own and are not subtracted. A mode or route filter leaves ticket purchases and refunds out. Only the owner of the account may read it. Source: .vibe/UNI-89 SPECS Q12 b, Q14 to Q16; docs/database/05-account-wallet.md §4.5, 07-afc-events-rides.md §4.3.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `from (query)` | string date | yes | First day of the period |
+| `to (query)` | string date | yes | Last day of the period, included |
+| `mode (query)` | enum (BUS, METRO, BRT) |  | METRO keeps metro rides; BUS keeps the other modes. Leaves tickets out |
+| `routeId (query)` | integer int32 |  | Only rides on this route. Leaves tickets out |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The statistics of the period. |
+| 400 | from is after to, or the period is longer than 366 days (INVALID_KEY). |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | SpendingSummaryResponse |  |  |
+| `data.byRoute` | RouteLine[] |  | Spending per route, largest first. Ticket purchases are not in it |
+| `data.byRoute[].amountVnd` | integer int64 |  | Fares of those rides, in VND |
+| `data.byRoute[].mode` | string |  | BUS or METRO |
+| `data.byRoute[].rideCount` | integer int64 |  | Number of finished rides on this route |
+| `data.byRoute[].routeCode` | string |  | Route code, e.g. '07' |
+| `data.byRoute[].routeId` | integer int32 |  | Route identifier |
+| `data.byRoute[].routeName` | string |  | Route name |
+| `data.from` | string date |  | First day of the period (Vietnam business date) |
+| `data.granularity` | string |  | DAY when the period is 31 days or shorter, otherwise MONTH. Decides how the series is bucketed |
+| `data.previous` | Totals |  |  |
+| `data.previous.busVnd` | integer int64 |  | Fares of finished bus rides paid from the wallet, in VND |
+| `data.previous.distanceM` | integer int64 |  | Distance of those rides, in metres |
+| `data.previous.metroVnd` | integer int64 |  | Fares of finished metro rides paid from the wallet, in VND |
+| `data.previous.refundVnd` | integer int64 |  | Refund lines of the period, shown on their own, in VND |
+| `data.previous.rideCount` | integer int64 |  | Number of rides counted in busVnd and metroVnd |
+| `data.previous.ticketVnd` | integer int64 |  | Ticket purchases, in VND |
+| `data.previous.totalVnd` | integer int64 |  | busVnd + metroVnd + ticketVnd. Refunds are not subtracted (UNI-89 Q15 a) |
+| `data.previousFrom` | string date |  | First day of the previous period of the same length, right before this one |
+| `data.previousTo` | string date |  | Last day of the previous period |
+| `data.series` | Bucket[] |  | Spending per day or per month, only the buckets that have a line, oldest first |
+| `data.series[].bucketStart` | string date |  | The day, or the first day of the month when granularity is MONTH |
+| `data.series[].busVnd` | integer int64 |  | Bus ride fares in this bucket, in VND |
+| `data.series[].metroVnd` | integer int64 |  | Metro ride fares in this bucket, in VND |
+| `data.series[].ticketVnd` | integer int64 |  | Ticket purchases in this bucket, in VND |
+| `data.ticketExcludedByFilter` | boolean |  | True when a mode or route filter is set: ticket purchases and refunds are then left out because a ticket is not tied to a route |
+| `data.to` | string date |  | Last day of the period, included |
+| `data.totals` | Totals |  |  |
+| `data.totals.busVnd` | integer int64 |  | Fares of finished bus rides paid from the wallet, in VND |
+| `data.totals.distanceM` | integer int64 |  | Distance of those rides, in metres |
+| `data.totals.metroVnd` | integer int64 |  | Fares of finished metro rides paid from the wallet, in VND |
+| `data.totals.refundVnd` | integer int64 |  | Refund lines of the period, shown on their own, in VND |
+| `data.totals.rideCount` | integer int64 |  | Number of rides counted in busVnd and metroVnd |
+| `data.totals.ticketVnd` | integer int64 |  | Ticket purchases, in VND |
+| `data.totals.totalVnd` | integer int64 |  | busVnd + metroVnd + ticketVnd. Refunds are not subtracted (UNI-89 Q15 a) |
+| `message` | string |  |  |
+
 ### POST `/api/v1/wallets/{transitAccountId}/top-up`
 
 **Top up a wallet**
 
-Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
+Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Adds a positive VND amount to the balance of an active wallet owned by the caller. One call writes one payment line (WALLET_TOPUP), one TOPUP ledger line and the new balance in a single transaction. The balance row is created on the first top-up. Send the same key again with the same amount to get the first result back; the same key with a different amount is a conflict (UNI-72 Q8). After the money is stored, the first call mails a receipt to the caller's login email. A mail failure does not undo the top-up, and a repeat of the same key does not send a second mail. Source: docs/database/05-account-wallet.md §4.2, §4.5; UNI-26 spec 1.1 to 1.4.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -775,9 +988,153 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `code` | integer int32 |  |  |
 | `data` | WalletBalanceResponse |  |  |
-| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. example `100000` |
+| `data.balanceVnd` | integer int64 |  | Current balance in VND, an integer. A bus hold is already deducted; do not subtract it again. example `100000` |
 | `data.ledgerEntryId` | integer,null int64 |  | Ledger line the top-up wrote. Empty when only the balance is read. example `1042` |
+| `data.openHoldVnd` | integer int64 |  | Sum of fare holds on rides still open (not tapped out), in VND. 0 when none. Already excluded from balanceVnd. example `0` |
 | `data.overdraftLimitVnd` | integer int64 |  | Overdraft limit in VND, an integer. 0 means no overdraft. example `0` |
+| `data.payerName` | string,null |  | Passenger name printed on the top-up receipt. Empty when only the balance is read |
+| `data.postedAmountVnd` | integer,null int64 |  | Amount this top-up posted, in VND. Empty when the call only reads the balance. example `50000` |
+| `data.receiptEmail` | string,null |  | Email the receipt was addressed to. Empty when only the balance is read or the account has no email |
+| `data.receiptEmailed` | boolean,null |  | True when the receipt mail was accepted by the mail server. False when it was not sent. Empty on a balance read or on a repeated top-up key |
+| `data.topUpChannel` | enum (GATEWAY_SANDBOX, GATEWAY_LIVE, DIRECT_DEMO, NONE) |  | How a top-up reaches the wallet now: GATEWAY_SANDBOX (simulated money), GATEWAY_LIVE, DIRECT_DEMO (credited at once, demo only) or NONE. Only filled when the call reads the balance |
 | `data.transitAccountId` | string uuid |  | Transit account that owns the wallet. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
 | `data.updatedAt` | string date-time |  | Time the balance last changed |
+| `message` | string |  |  |
+
+### GET `/api/v1/wallets/{transitAccountId}/top-up-requests`
+
+**List my open top-up requests**
+
+Returns the caller's own top-up requests that are still PENDING and inside the payment window, newest first, each with the QR link (paymentUrl), appTransId, amount and expiresAt, so a rider who left the QR screen can continue. Only status=PENDING is accepted. A request that is expired, paid or failed is not listed. Source: UNI-83 Q5, Q10.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `status (query)` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | Only PENDING is accepted |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The open requests; an empty list when there is none. |
+| 400 | status is missing or is not PENDING (INVALID_KEY). |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TopUpRequestResponse[] |  |  |
+| `data[].amountVnd` | integer int64 |  | Requested amount in VND, an integer. example `100000` |
+| `data[].appId` | integer int32 |  | ZaloPay app id passed to payOrder. 0 when only the status is read |
+| `data[].appTransId` | string,null |  | ZaloPay app_trans_id. The result page sends it back so the server can query the order |
+| `data[].createdAt` | string date-time |  | When the request was created |
+| `data[].expiresAt` | string date-time |  | When the request stops being payable (15 minutes after creation) |
+| `data[].paymentId` | string uuid |  | Id of the payment line that tracks this top-up. example `"0b1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data[].paymentUrl` | string,null |  | The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read |
+| `data[].sandbox` | boolean |  | True when the money moves through the gateway sandbox, so the screen must say it is simulated money |
+| `data[].status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | PENDING until the gateway confirms; SUCCEEDED once the wallet is credited; FAILED, CANCELLED when it will not be |
+| `data[].transitAccountId` | string uuid |  | Transit account the money will be added to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data[].zpTransToken` | string,null |  | Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read |
+| `message` | string |  |  |
+
+### POST `/api/v1/wallets/{transitAccountId}/top-up-requests`
+
+**Ask to top up a wallet through the payment gateway**
+
+Needs the WALLET:TOPUP permission and an Idempotency-Key header of 1 to 70 characters. Checks the owner, an ACTIVE wallet and the wallet PIN, then creates a PENDING payment and returns the signed gateway page address in paymentUrl. The wallet is NOT credited here: the money is added only when the gateway confirms the payment (IPN or a status check), within 15 minutes. The same key with the same amount returns the first answer. Source: .vibe/UNI-79/RESEARCH-payment.md §5; docs/database/05-account-wallet.md §4.5; UNI-79 Q11, Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `Idempotency-Key (header)` | string | yes | A key you make up for this request, 1 to 70 characters. Send the same key to retry safely |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `amountVnd` | integer int64 | yes | Top-up amount in VND: a multiple of 1,000, from 10,000 to 20,000,000. >= 10000. <= 20000000. example `100000` |
+| `pin` | string | yes | The wallet PIN, exactly 6 digits. length >= 1. pattern `\d{6}`. example `"123456"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The pending top-up request and the gateway address. |
+| 400 | Validation failed, the amount is not a multiple of 1,000 VND between 10,000 and 20,000,000 (INVALID_MONEY_AMOUNT), the PIN is wrong or malformed (WALLET_PIN_INCORRECT, PIN_FORMAT_INVALID), or the Idempotency-Key is missing or too long (IDEMPOTENCY_KEY_INVALID). |
+| 403 | The caller lacks the WALLET:TOPUP permission or does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet exists for this transit account (WALLET_NOT_FOUND). |
+| 409 | The key was used with a different amount (IDEMPOTENCY_CONFLICT), no PIN is set (WALLET_PIN_NOT_SET) or the PIN is locked (WALLET_PIN_LOCKED). |
+| 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE). |
+| 503 | The payment gateway is off or not configured (PAYMENT_GATEWAY_DISABLED). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TopUpRequestResponse |  |  |
+| `data.amountVnd` | integer int64 |  | Requested amount in VND, an integer. example `100000` |
+| `data.appId` | integer int32 |  | ZaloPay app id passed to payOrder. 0 when only the status is read |
+| `data.appTransId` | string,null |  | ZaloPay app_trans_id. The result page sends it back so the server can query the order |
+| `data.createdAt` | string date-time |  | When the request was created |
+| `data.expiresAt` | string date-time |  | When the request stops being payable (15 minutes after creation) |
+| `data.paymentId` | string uuid |  | Id of the payment line that tracks this top-up. example `"0b1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.paymentUrl` | string,null |  | The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read |
+| `data.sandbox` | boolean |  | True when the money moves through the gateway sandbox, so the screen must say it is simulated money |
+| `data.status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | PENDING until the gateway confirms; SUCCEEDED once the wallet is credited; FAILED, CANCELLED when it will not be |
+| `data.transitAccountId` | string uuid |  | Transit account the money will be added to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.zpTransToken` | string,null |  | Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read |
+| `message` | string |  |  |
+
+### GET `/api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}`
+
+**Read one top-up request**
+
+Returns the status of a top-up request of the caller's own wallet. A request that is still PENDING is first checked with the gateway, and is ended as FAILED when it is older than 15 minutes and was not paid. Source: UNI-79 Q12.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `transitAccountId (path)` | string uuid | yes | Transit account that owns the wallet |
+| `paymentId (path)` | string uuid | yes | Payment line of the request |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The top-up request and its status. |
+| 403 | The caller does not own this transit account (UNAUTHORIZED). |
+| 404 | No wallet (WALLET_NOT_FOUND) or no such request for this wallet (TOPUP_REQUEST_NOT_FOUND). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | TopUpRequestResponse |  |  |
+| `data.amountVnd` | integer int64 |  | Requested amount in VND, an integer. example `100000` |
+| `data.appId` | integer int32 |  | ZaloPay app id passed to payOrder. 0 when only the status is read |
+| `data.appTransId` | string,null |  | ZaloPay app_trans_id. The result page sends it back so the server can query the order |
+| `data.createdAt` | string date-time |  | When the request was created |
+| `data.expiresAt` | string date-time |  | When the request stops being payable (15 minutes after creation) |
+| `data.paymentId` | string uuid |  | Id of the payment line that tracks this top-up. example `"0b1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.paymentUrl` | string,null |  | The signed gateway page to send the browser to. Only filled when the request is created; empty when only the status is read |
+| `data.sandbox` | boolean |  | True when the money moves through the gateway sandbox, so the screen must say it is simulated money |
+| `data.status` | enum (PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELLED, REFUNDED) |  | PENDING until the gateway confirms; SUCCEEDED once the wallet is credited; FAILED, CANCELLED when it will not be |
+| `data.transitAccountId` | string uuid |  | Transit account the money will be added to. example `"7c1d1a52-2b86-4e0e-9a38-0f4f6d9b2a11"` |
+| `data.zpTransToken` | string,null |  | Token for ZaloPay.payOrder inside the ZaloPay app. Empty when only the status is read |
 | `message` | string |  |  |

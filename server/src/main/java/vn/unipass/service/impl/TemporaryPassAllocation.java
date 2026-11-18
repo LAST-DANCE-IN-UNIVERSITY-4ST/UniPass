@@ -62,4 +62,15 @@ public class TemporaryPassAllocation implements PassAllocation {
         }
         log.info("[TemporaryPassAllocation.markIncluded] Run {} marked {} windows", settlementRunId, marked);
     }
+
+    // Gives the windows of a voided run back to CALCULATED so the next run of the month takes them (UNI-88 B4, Q8).
+    @Override
+    @Transactional
+    public int releaseFromRun(UUID settlementRunId) {
+        log.info("[TemporaryPassAllocation.releaseFromRun] Releasing the windows of run {}", settlementRunId);
+        int released = passAllocationJdbcRepository.releaseFromRun(settlementRunId, currentUserService.currentUserId(),
+                OffsetDateTime.now(clock));
+        log.info("[TemporaryPassAllocation.releaseFromRun] Run {} released {} windows", settlementRunId, released);
+        return released;
+    }
 }

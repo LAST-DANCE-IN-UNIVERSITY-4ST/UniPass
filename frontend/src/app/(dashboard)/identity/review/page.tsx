@@ -1,41 +1,11 @@
-"use client"
+import { redirect } from "next/navigation"
 
-import { Card, Result } from "antd"
-import { IdcardOutlined } from "@ant-design/icons"
-import { PageHero } from "../../../../components/layout/PageHero"
-import { IdentityReviewPanel } from "../../../../features/identity/components/IdentityReviewPanel"
-import { useAuthStore } from "../../../../stores/authStore"
-import { useTranslation } from "../../../../lib/i18n/i18nContext"
+/**
+ * The citizen ID is read and approved by the server at once (eKYC), so support agents no longer review identities. An old link or
+ * bookmark lands on the fare concession review instead (UNI-90).
+ */
+export const instant = false
 
-export default function IdentityReviewPage() {
-  const { t } = useTranslation()
-  const user = useAuthStore((s) => s.user)
-  const canReview = Boolean(user?.permissions?.includes("IDENTITY:REVIEW"))
-
-  if (!user) return null
-
-  if (!canReview) {
-    return (
-      <Result
-        status="403"
-        title={t("identity.forbiddenTitle", { fallback: "Không có quyền duyệt" })}
-        subTitle={t("identity.forbiddenDesc", {
-          fallback: "Chỉ nhân viên quầy/ga (OPERATOR_STAFF) được duyệt xác thực danh tính.",
-        })}
-      />
-    )
-  }
-
-  return (
-    <div className="space-y-6 w-full">
-      <PageHero
-        icon={IdcardOutlined}
-        title={t("identity.reviewTitle", { fallback: "Duyệt xác thực danh tính" })}
-        subtitle={t("nav.identityReview", { fallback: "Duyệt danh tính" })}
-      />
-      <Card className="rounded-lg border-border bg-surface w-full">
-        <IdentityReviewPanel />
-      </Card>
-    </div>
-  )
+export default function Page() {
+  redirect("/entitlements/review")
 }

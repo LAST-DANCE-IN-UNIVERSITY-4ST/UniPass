@@ -74,18 +74,41 @@ public enum ErrorCode {
     PASSENGER_TICKET_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy vé"),
     TICKET_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Vé không ở trạng thái được phép hủy"),
     TICKET_ALLOCATION_LOCKED(HttpStatus.CONFLICT, "Vé đã vào vòng phân bổ doanh thu, không thể hủy"),
+    REFUND_RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn hoàn tiền"),
     WALLET_PIN_NOT_SET(HttpStatus.CONFLICT, "Chưa thiết lập mã PIN cho ví, vui lòng thiết lập trước khi nạp tiền"),
     WALLET_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN không đúng"),
+    // --- NẠP VÍ QUA CỔNG THANH TOÁN (UNI-79) ---
+    PAYMENT_GATEWAY_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "Cổng thanh toán đang tắt hoặc chưa được cấu hình"),
+    PAYMENT_ORDER_REJECTED(HttpStatus.BAD_GATEWAY, "Cổng ZaloPay không tạo được đơn nạp"),
+    DIRECT_TOPUP_DISABLED(HttpStatus.FORBIDDEN, "Nạp ví trực tiếp không còn bật, hãy nạp qua cổng thanh toán"),
+    TOPUP_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu nạp tiền"),
+    PAYMENT_SIGNATURE_INVALID(HttpStatus.BAD_REQUEST, "Chữ ký của cổng thanh toán không hợp lệ"),
     WALLET_PIN_LOCKED(HttpStatus.CONFLICT, "Mã PIN đã bị khóa tạm thời do nhập sai nhiều lần, vui lòng thử lại sau"),
     CURRENT_PIN_INCORRECT(HttpStatus.BAD_REQUEST, "Mã PIN hiện tại không đúng"),
     PIN_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "Mã PIN phải gồm đúng 6 chữ số"),
 
     // --- TRANSIT & TAP ---
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tuyến giao thông"),
+    RIDE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy chuyến đi"),
     STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm dừng / ga giao thông"),
     ROUTE_VARIANT_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy điểm trên biến thể lộ trình"),
     ROUTE_OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy nhà vận hành của tuyến tại ngày hỏi"),
     INVALID_STOP_SEQUENCE(HttpStatus.UNPROCESSABLE_ENTITY, "Thứ tự điểm dừng không hợp lệ (điểm đến trước điểm đi)"),
+    DEVICE_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Thiết bị soát vé tại ga/trạm này đang tạm ngưng hoạt động"),
+    STOP_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Ga / điểm dừng này hiện đang đóng cửa, chưa phục vụ hành khách"),
+    ROUTE_NOT_OPERATIONAL(HttpStatus.UNPROCESSABLE_ENTITY, "Tuyến hiện đã ngưng hoạt động hoặc chưa có chuyến phục vụ"),
+    NO_VALID_DESTINATION(HttpStatus.UNPROCESSABLE_ENTITY, "Ga / điểm dừng này hiện không có điểm đến hợp lệ trên chiều tuyến đang vận hành"),
+    SAME_ORIGIN_DESTINATION(HttpStatus.UNPROCESSABLE_ENTITY, "Điểm quẹt ra trùng với điểm quẹt vào — vui lòng chọn ga/trạm đến trên hành trình"),
+    WRONG_EXIT_ROUTE(HttpStatus.UNPROCESSABLE_ENTITY, "Hành khách đang có chuyến mở trên tuyến khác — vui lòng quẹt ra đúng tuyến đã lên"),
+    TAP_FIELDS_REQUIRED(HttpStatus.BAD_REQUEST, "Cổng ở ga cần routeId và stopId; đầu đọc trên xe cần toạ độ lat và lng"),
+    DEVICE_NO_ACTIVE_SHIFT(HttpStatus.UNPROCESSABLE_ENTITY, "Xe chưa mở ca: tài xế cần đăng nhập ca (tuyến, chiều, lượt xuất bến) trước khi quẹt"),
+    STOP_NOT_FOUND_BY_GPS(HttpStatus.UNPROCESSABLE_ENTITY, "Không có điểm dừng nào của tuyến trong bán kính định vị quanh vị trí quẹt"),
+    INVALID_TAP_OUT_LOCATION(HttpStatus.UNPROCESSABLE_ENTITY, "Thiết bị quẹt ra không thuộc chuyến đang mở của hành khách"),
+    WRONG_DOOR(HttpStatus.UNPROCESSABLE_ENTITY, "Quẹt sai cửa: quẹt lên ở cửa lên, quẹt xuống ở cửa xuống"),
+    VEHICLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy xe"),
+    VEHICLE_SHIFT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy ca của xe"),
+    VEHICLE_SHIFT_ALREADY_ENDED(HttpStatus.CONFLICT, "Ca của xe đã đóng"),
+    DEPARTURE_NOT_FOUND(HttpStatus.UNPROCESSABLE_ENTITY, "Lượt xuất bến không có trong bảng giờ đã công bố của tuyến và chiều này"),
     ACTIVE_CARD_ALREADY_EXISTS(HttpStatus.CONFLICT, "Tài khoản đã có một thẻ APP_QR hoặc NFC_CARD đang ACTIVE"),
     FARE_MEDIUM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thẻ"),
     FARE_MEDIUM_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Thẻ đã bị khóa, báo mất, hết hạn hoặc chưa gắn tài khoản"),
@@ -114,6 +137,10 @@ public enum ErrorCode {
     SETTLEMENT_PARTY_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Có doanh thu của tổ chức không tham gia quyết toán"),
     SETTLEMENT_ALLOCATION_CHANGED(HttpStatus.CONFLICT, "Dữ liệu phân bổ vừa thay đổi, vui lòng tính lại"),
     SETTLEMENT_ALLOCATION_JOB_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Job phân bổ doanh thu vé tháng thất bại"),
+    // UNI-88: void a run (SPECS Q1, Q6, Q10, Q11, Q12).
+    SETTLEMENT_RUN_VOID_DISABLED(HttpStatus.FORBIDDEN, "Chức năng hủy kỳ quyết toán đang tắt"),
+    SETTLEMENT_RUN_VOIDED(HttpStatus.UNPROCESSABLE_ENTITY, "Kỳ quyết toán đã bị hủy, không thao tác được"),
+    SETTLEMENT_RUN_HAS_ADJUSTMENT(HttpStatus.UNPROCESSABLE_ENTITY, "Còn kỳ điều chỉnh trỏ về kỳ này, hãy hủy kỳ điều chỉnh trước"),
 
     // --- UNI-67: STATEMENTS & EVIDENCE ---
     STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),
@@ -125,6 +152,7 @@ public enum ErrorCode {
     EVIDENCE_FILE_TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Loại tệp không được hỗ trợ, chỉ chấp nhận PDF, DOCX, XLSX, CSV, PNG, JPG"),
     EVIDENCE_FILE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "Mỗi lần chỉ được đính kèm tối đa 5 tệp bằng chứng"),
     EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tệp bằng chứng"),
+    EVIDENCE_STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Không lưu được ảnh (kho lưu trữ quá chậm hoặc không phản hồi). Thử ảnh nhỏ hơn hoặc thử lại."),
     EVIDENCE_LOCKED_AFTER_DISPUTE(HttpStatus.CONFLICT, "Không thể xóa hoặc thay đổi tệp bằng chứng sau khi đã gửi quyết định"),
 
     // --- UNI-68: APPROVALS ---
@@ -153,13 +181,16 @@ public enum ErrorCode {
     ENTITLEMENT_PENDING_EXISTS(HttpStatus.CONFLICT, "Đã có hồ sơ đang chờ duyệt cho đối tượng này"),
     ENTITLEMENT_ACTIVE_EXISTS(HttpStatus.CONFLICT, "Đã có đối tượng này còn hiệu lực — không nộp hồ sơ mới cho đến khi hết hạn hoặc bị thu hồi"),
     ENTITLEMENT_APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ miễn giảm"),
+    ENTITLEMENT_FACE_PHOTO_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Hồ sơ chưa có ảnh khuôn mặt của khách nên chưa thể duyệt"),
     ENTITLEMENT_NOT_PENDING(HttpStatus.CONFLICT, "Hồ sơ không còn ở trạng thái chờ duyệt"),
     ENTITLEMENT_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối là bắt buộc (tối đa 300 ký tự)"),
-    ENTITLEMENT_ISSUER_REQUIRED(HttpStatus.BAD_REQUEST, "Sinh viên phải chọn/nhập tên trường"),
+    ENTITLEMENT_ISSUER_REQUIRED(HttpStatus.BAD_REQUEST, "Cần nhập nơi cấp / trường / đơn vị cấp minh chứng"),
     ENTITLEMENT_EVIDENCE_IMAGE_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Minh chứng chỉ chấp nhận ảnh JPEG hoặc PNG"),
+    PROFILE_NOTHING_TO_UPDATE(HttpStatus.BAD_REQUEST, "Chưa có thông tin nào để cập nhật"),
     PHONE_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số điện thoại liên hệ là bắt buộc"),
 
     // --- UNI-103: IDENTITY COUNTER VERIFICATION ---
+    IDENTITY_REQUIRED_FOR_CARD(HttpStatus.UNPROCESSABLE_ENTITY, "Cần xác thực căn cước trước khi nhận mã QR đi xe"),
     IDENTITY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ xác thực danh tính"),
     IDENTITY_PENDING_EXISTS(HttpStatus.CONFLICT, "Đã có hồ sơ xác thực đang chờ duyệt"),
     IDENTITY_ALREADY_VERIFIED(HttpStatus.CONFLICT, "Danh tính đã được xác thực (eKYC hoặc quầy)"),
@@ -169,7 +200,35 @@ public enum ErrorCode {
     IDENTITY_ID_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số CCCD/CMND là bắt buộc"),
     IDENTITY_ID_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "Số CCCD phải gồm 9 hoặc 12 chữ số"),
     IDENTITY_TYPE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Demo chỉ chấp nhận loại giấy tờ CCCD"),
-    IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số giấy tờ đã gắn với hành khách khác");
+    IDENTITY_ID_NUMBER_TAKEN(HttpStatus.CONFLICT, "Số căn cước này đã được dùng cho một tài khoản khác. Mỗi căn cước chỉ gắn với một tài khoản"),
+    IDENTITY_NOT_MATCHED(HttpStatus.UNPROCESSABLE_ENTITY, "Số căn cước không khớp với ảnh. Vui lòng chụp lại ảnh rõ nét hoặc kiểm tra lại số"),
+    IDENTITY_CARD_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Căn cước đã hết hạn. Vui lòng dùng căn cước còn hiệu lực"),
+    ENTITLEMENT_DOC_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Giấy tờ đã hết hạn. Vui lòng dùng giấy tờ còn hiệu lực"),
+    ENTITLEMENT_DOC_UNREADABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Chưa đọc được giấy tờ. Vui lòng chụp lại ảnh rõ nét, đủ sáng"),
+    IDENTITY_OCR_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Chưa cấu hình GEMINI_API_KEY để đọc CCCD"),
+    IDENTITY_OCR_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Không đọc được thông tin trên ảnh CCCD"),
+    IDENTITY_OCR_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ OCR CCCD tạm thời không khả dụng"),
+    IDENTITY_OCR_NOT_CCCD(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Ảnh không phải thẻ CCCD Việt Nam — hãy tải đúng ảnh căn cước công dân"),
+    IDENTITY_OCR_WRONG_SIDE(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Sai mặt CCCD: ô mặt trước phải là mặt trước, ô mặt sau phải là mặt sau (không đổi chỗ, không tải hai mặt giống nhau)"),
+    ENTITLEMENT_OCR_WRONG_DOCUMENT(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Ảnh minh chứng không đúng loại giấy tờ của đối tượng đã chọn"),
+
+    // Published terminal timetable. Display only; not used by the fare formula.
+    TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy biểu đồ giờ xuất bến của tuyến này"),
+    METRO_TIMETABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giờ tàu đã công bố của ga này"),
+    METRO_DAY_TYPE_INVALID(HttpStatus.BAD_REQUEST, "Loại ngày phải là weekday hoặc weekend"),
+    // --- UNI-81: NOTIFICATION ---
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo"),
+    NOTIFICATION_CHANNEL_NOT_CONFIGURABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Kênh này không thể bật hoặc tắt"),
+    NOTIFICATION_PREFERENCE_FOR_PASSENGER_ONLY(HttpStatus.FORBIDDEN, "Chỉ hành khách mới có cài đặt kênh thông báo"),
+    NOTIFICATION_TEMPLATE_VARIABLE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Mẫu thông báo thiếu giá trị cho một biến"),
+
+    // --- JOURNEY (UNI-91) ---
+    JOURNEY_SAME_POINT(HttpStatus.BAD_REQUEST, "Điểm đi và điểm đến trùng nhau"),
+    JOURNEY_POINT_INVALID(HttpStatus.BAD_REQUEST, "Điểm đi hoặc điểm đến thiếu thông tin cho loại đã chọn"),
+    JOURNEY_STOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy trạm");
 
     private final int code;
     private final String message;

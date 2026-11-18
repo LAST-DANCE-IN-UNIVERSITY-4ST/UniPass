@@ -8,3 +8,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   min-height: 100dvh;
 }
+
+/* Leaflet 1.9.4 paints tiles with mix-blend-mode: plus-lighter, which hides them on this page. */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+}

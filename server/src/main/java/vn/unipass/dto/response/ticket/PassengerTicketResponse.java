@@ -30,4 +30,10 @@ public class PassengerTicketResponse {
     Long pricePaidVnd;
 
     OffsetDateTime purchasedAt;
+
+    @Schema(description = "Start of the validity window. Empty until the first tap.")
+    OffsetDateTime validFrom;
+
+    @Schema(description = "End of the validity window. Empty until the first tap. Set by the server.")
+    OffsetDateTime validTo;
 }

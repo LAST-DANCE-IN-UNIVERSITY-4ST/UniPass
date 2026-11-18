@@ -8,11 +8,14 @@ const CSRF_HEADER = "X-XSRF-TOKEN"
 /** An error answer of the API, or status 0 when the server could not be reached or answered no JSON envelope. */
 export class ApiError extends Error {
   readonly status: number
+  /** Optional `data` from the API envelope (e.g. balance + required hold on INSUFFICIENT_BALANCE). */
+  readonly data: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, data?: unknown) {
     super(message)
     this.name = "ApiError"
     this.status = status
+    this.data = data
   }
 }
 
@@ -88,10 +91,63 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (response.status === 401 && hasSession(useAuthStore.getState().status)) {
       useAuthStore.getState().sessionEnded()
     }
-    throw new ApiError(response.status, envelope?.message ?? "")
+    throw new ApiError(response.status, envelope?.message ?? "", envelope?.data)
   }
   if (!envelope) throw new ApiError(0, "")
   return envelope.data as T
+}
+
+/** How far one upload has gone: `percent` of the bytes sent, and `sent` once every byte is on the wire (the server is then saving the file). */
+export type UploadProgress = { percent: number; sent: boolean }
+
+/**
+ * POST multipart FormData like {@link apiFormRequest}, but reports the bytes sent so the screen can show a progress bar.
+ * `fetch` cannot report upload progress, so this uses XMLHttpRequest; the answer is read the same way (UNI-86, upload progress).
+ */
+export async function apiFormRequestWithProgress<T>(
+  path: string,
+  formData: FormData,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<T> {
+  const csrfToken = await ensureCsrfToken()
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", `${apiBasePath()}${path}`)
+    xhr.setRequestHeader("Accept", "application/json")
+    xhr.setRequestHeader(CSRF_HEADER, csrfToken)
+    xhr.withCredentials = true
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.({ percent: Math.min(99, Math.round((event.loaded / event.total) * 100)), sent: false })
+      }
+    }
+    xhr.upload.onload = () => onProgress?.({ percent: 100, sent: true })
+    xhr.onerror = () => reject(new ApiError(0, ""))
+    xhr.ontimeout = () => reject(new ApiError(0, ""))
+    xhr.onload = () => {
+      let envelope: ApiEnvelope<unknown> | undefined
+      try {
+        const parsed: unknown = JSON.parse(xhr.responseText)
+        envelope = isEnvelope(parsed) ? parsed : undefined
+      } catch {
+        envelope = undefined
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        if (xhr.status === 401 && hasSession(useAuthStore.getState().status)) {
+          useAuthStore.getState().sessionEnded()
+        }
+        reject(new ApiError(xhr.status, envelope?.message ?? "", envelope?.data))
+        return
+      }
+      if (!envelope) {
+        reject(new ApiError(0, ""))
+        return
+      }
+      resolve(envelope.data as T)
+    }
+    xhr.send(formData)
+  })
 }
 
 /**
@@ -119,7 +175,7 @@ export async function apiFormRequest<T>(path: string, formData: FormData): Promi
     if (response.status === 401 && hasSession(useAuthStore.getState().status)) {
       useAuthStore.getState().sessionEnded()
     }
-    throw new ApiError(response.status, envelope?.message ?? "")
+    throw new ApiError(response.status, envelope?.message ?? "", envelope?.data)
   }
   if (!envelope) throw new ApiError(0, "")
   return envelope.data as T

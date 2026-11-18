@@ -24,22 +24,27 @@ import vn.unipass.controller.NetworkCatalogController;
 class NetworkCatalogScenarioTest extends NetworkScenarioSupport {
 
     @Test
-    @DisplayName("T10 GET /routes /stops /afc-devices return seeded catalog")
+    @DisplayName("T10 UNI-90 T40, T41, T43, T44: GET /routes /stops /afc-devices return the real seeded network")
     void T10() throws Exception {
+        // 7 Transerco routes, BRT_01, Metro 2A and Metro 3.1 (SPECS S3, S6); the two settlement lines are real routes, not extra ones.
         mvc.perform(get(API + "/routes"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
-                .andExpect(jsonPath("$.data[?(@.routeCode=='BUS_01')]").exists())
-                .andExpect(jsonPath("$.data[?(@.routeCode=='METRO_2A')]").exists());
+                .andExpect(jsonPath("$.data.length()").value(10))
+                .andExpect(jsonPath("$.data[?(@.routeCode=='01')]").exists())
+                .andExpect(jsonPath("$.data[?(@.routeCode=='BRT_01')]").exists())
+                .andExpect(jsonPath("$.data[?(@.routeCode=='METRO_2A')]").exists())
+                .andExpect(jsonPath("$.data[?(@.routeCode=='METRO_3_1')]").exists())
+                .andExpect(jsonPath("$.data[?(@.routeCode=='BUS_01')]").doesNotExist());
 
+        // The whole catalog holds far more stops than the old 8 demo ones.
         mvc.perform(get(API + "/stops"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(8));
+                .andExpect(jsonPath("$.data.length()").value(org.hamcrest.Matchers.greaterThan(100)));
 
         mvc.perform(get(API + "/afc-devices"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.data[0].deviceSerial").value("BUS-VAL-DEMO-01"));
+                .andExpect(jsonPath("$.data.length()").value(org.hamcrest.Matchers.greaterThan(100)))
+                .andExpect(jsonPath("$.data[?(@.deviceSerial=='BUS-VAL-DEMO-01')]").doesNotExist());
     }
 
     @Test

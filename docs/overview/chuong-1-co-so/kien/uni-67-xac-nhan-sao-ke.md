@@ -2,68 +2,64 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Chia & Duyệt (Clearing) - Kiên
 Người phụ trách: Kiên
 Mã Jira: UNI-67
-Nguồn tham chiếu: `.vibe/UNI-67/SPECS.md`, `docs/specs/kien/srs-08-bu-tru.md` v0.3, `docs/database/08-revenue-clearing.md` §4.10, §4.12, §6, `docs/specs/kien/srs-01-dang-nhap.md` UP-IAM-11
+Nguồn tham chiếu: Đặc tả yêu cầu phần Chia doanh thu và duyệt v0.4 (docs/specs/kien/srs-08-bu-tru.md); Đặc tả Đăng nhập và phân quyền (docs/specs/kien/srs-01-dang-nhap.md); Thiết kế cơ sở dữ liệu Chia doanh thu mục 4.10 và 4.14 (docs/database/08-revenue-clearing.md); Quyết định 3680/QĐ-UBND (docs/database/can-cu-qd-3680.md)
 
-# Chương 1 — Xác nhận sao kê và tệp bằng chứng
+# Chương 1 — Xác nhận sao kê và tệp bằng chứng của nhà vận hành
 
-Phần này mô tả quy trình đối soát giữa đơn vị vận hành (nhà xe buýt, metro) và trung tâm điều hành bù trừ: cách kế toán xem sao kê theo phạm vi tổ chức của mình, tải lên hồ sơ bằng chứng số liệu, thực hiện xác nhận hoặc từ chối kèm lý do tranh chấp, và quy trình tính lại kỳ khi phát sinh sai lệch.
+Chương này nêu bài toán mà chức năng giải quyết, các quy định làm căn cứ, mục tiêu cần đạt và phạm vi đã làm. Chức năng cho kế toán của từng nhà vận hành xem sao kê của đơn vị mình, xác nhận hoặc từ chối sao kê, đính kèm tệp bằng chứng khi từ chối, và cho người lập kỳ tính lại kỳ bù trừ.
 
-## 1.1. Khảo sát
+## 1.1. Bài toán
 
-### 1.1.1. Căn cứ trong nước
+Sau mỗi kỳ bù trừ, hệ thống lập cho mỗi tổ chức tham gia bù trừ một sao kê. Sao kê gom các dòng chia doanh thu của tổ chức đó thành tổng doanh thu và số tiền phải trả ròng. Đây là con số mà nhà vận hành nhìn vào để biết mình được trả bao nhiêu [4].
 
-Quyết định số 3680/QĐ-UBND của Ủy ban nhân dân thành phố Hà Nội quy định rõ trách nhiệm của các đơn vị cung ứng dịch vụ vận tải hành khách công cộng trong việc đối soát dữ liệu doanh thu, sản lượng lượt đi và cự ly vận hành theo định kỳ đối chiếu hàng tháng (Điều 15.4 và Điều 19.1). Khi phát hiện sai lệch số liệu giữa hệ thống bán vé tập trung và nhật trình của nhà vận hành, đơn vị có quyền gửi khiếu nại đối soát kèm tài liệu kiểm chứng hợp lệ trước khi cấp có thẩm quyền phê duyệt phân bổ thanh toán.
+Một con số tiền đứng riêng không đủ để nhà vận hành kiểm tra. Người phụ trách đã trả lời ngày 17/10/2026 rằng sao kê phải hiện số lượt lên và tổng cự ly theo từng tuyến, vì hai số này là căn cứ để nhà vận hành đối soát [2]. Người phụ trách cũng trả lời cùng ngày rằng nhà vận hành có xác nhận sao kê của mình trước khi kỳ được trình duyệt [2].
 
-### 1.1.2. Tham khảo quốc tế
+Chức năng này làm bốn việc. Thứ nhất, kế toán xem sao kê theo từng tuyến, chỉ trong phạm vi tổ chức của mình. Thứ hai, kế toán xác nhận sao kê hoặc từ chối kèm lý do. Thứ ba, khi từ chối, kế toán có thể gửi tệp làm bằng chứng, và hệ thống lưu mã băm của tệp để phát hiện việc sửa tệp về sau. Thứ tư, người lập kỳ tính lại kỳ sau khi có sao kê bị từ chối, còn bộ sao kê cũ được giữ nguyên để tra cứu [2][4].
 
-Hệ thống thanh toán giao thông liên thông London (Transport for London - TfL) và mạng lưới đối soát bù trừ Singapore (TransitLink ABT) đều áp dụng cơ chế xác nhận sao kê đa cấp: mỗi bên đối tác vận tải (Bus Operator / Train Operating Company) có cổng thông tin riêng để tra cứu sao kê theo phạm vi đơn vị, tải lên các biên bản đối chiếu sản lượng chuyến đi (`evidence files`) dưới dạng tệp tin số có kiểm tra tính toàn vẹn chữ ký/mã băm SHA-256, và quy định nghiêm ngặt việc khóa chứng từ sau khi đã gửi tranh chấp (`dispute`).
+## 1.2. Căn cứ pháp lý và quy định
 
-## 1.2. Mô tả bài toán
+Bảng 1.1. Quy định làm căn cứ cho chức năng
 
-Sau khi kỳ bù trừ tháng được lập và tính toán (UNI-66), hệ thống tạo ra các bản sao kê nhà vận hành (`tblOperatorStatement`) ở trạng thái dự thảo (`DRAFT`), mỗi tổ chức tham gia bù trừ nhận một bản sao kê. UNI-67 giải quyết các bài toán nghiệp vụ tiếp theo:
+| Quy định | Nội dung | Căn cứ |
+|---|---|---|
+| Thanh toán bù trừ tập trung | Trung tâm quản lý và điều hành giao thông thành phố vận hành trung tâm thanh toán bù trừ và thanh toán tập trung với các đơn vị vận hành | Quyết định 3680/QĐ-UBND, Điều 19.1 [1] |
+| Phân bổ doanh thu theo tuyến | Doanh thu được phân bổ chính xác cho từng tuyến và từng đơn vị vận hành | Quyết định 3680/QĐ-UBND, Điều 15.4 [1] |
+| Số liệu trên sao kê | Sao kê hiện theo từng tuyến và phương thức: số lượt lên, tổng cự ly và số tiền của tuyến đó. Cự ly lưu bằng mét, màn hình hiện bằng km | Yêu cầu UP-CLR-19 [2] |
+| Phạm vi của kế toán nhà vận hành | Kế toán chỉ xác nhận hoặc từ chối sao kê của tổ chức mình. Kế toán tổ chức này xác nhận sao kê của tổ chức khác thì bị từ chối | Yêu cầu UP-IAM-11 [3] |
+| Xác nhận và từ chối | Kế toán xác nhận hoặc từ chối sao kê của tổ chức mình. Từ chối phải ghi lý do | Yêu cầu UP-CLR-13 [2] |
+| Kỳ khi có sao kê bị từ chối | Kỳ vẫn ở trạng thái đã tính và không trình duyệt được cho đến khi người lập tính lại | Yêu cầu UP-CLR-14 [2] |
+| Giữ phiên bản cũ | Sao kê của phiên bản cũ giữ nguyên số tiền, sản lượng, người xác nhận hoặc từ chối, thời điểm và lý do. Không sửa, không xóa | Yêu cầu UP-CLR-20 [2] |
+| Tệp bằng chứng | Lưu tệp trên Supabase Storage và lưu mã băm SHA-256 của tệp vào cơ sở dữ liệu. Sau khi gửi quyết định từ chối thì không xóa, không thay tệp | Yêu cầu UP-CLR-29 [2] |
 
-1. **Xem sao kê theo phạm vi tổ chức (`OWN_ORGANIZATION`)**:
-   - Kế toán của đơn vị vận hành (vai trò `OPERATOR_ACCOUNTANT`, quyền `STATEMENT:CONFIRM`, `SETTLEMENT:READ`) chỉ được xem sao kê của chính đơn vị mình (UP-IAM-11, UP-CLR-19). Ví dụ: Kế toán Metro Hà Nội không thể xem sao kê của Transerco (bị từ chối HTTP 403 `UNAUTHORIZED`).
-   - Cán bộ trung tâm bù trừ (`CLEARING_OPERATOR`, `CLEARING_APPROVER`) và cơ quan quản lý được xem toàn bộ sao kê của các đơn vị để tổng hợp số liệu.
-   - Sao kê chi tiết hiển thị đầy đủ tổng hợp sản lượng theo từng tuyến vận hành: mã tuyến (`RouteCode`), tên tuyến, phương thức vận tải (Buýt/Metro), tổng lượt hành khách (`BoardingsCount`), tổng cự ly hành trình tính bằng mét và km (`TotalDistanceM`, `TotalDistanceKm`), cùng số tiền được phân bổ (`AmountVnd`).
+Quyết định 3680/QĐ-UBND không quy định quy trình hai cấp duyệt. Hai cấp duyệt là quyết định thiết kế của nhóm [5].
 
-2. **Xác nhận hoặc từ chối sao kê kèm lý do**:
-   - Khi số liệu khớp đúng, kế toán thực hiện xác nhận (`CONFIRM`): sao kê chuyển sang trạng thái `CONFIRMED`, ghi nhận định danh người duyệt (`ConfirmedBy`), thời điểm duyệt (`ConfirmedAt`) và ghi chú xác nhận (`ConfirmComment`).
-   - Khi phát hiện sai lệch số liệu, kế toán thực hiện từ chối/tranh chấp (`DISPUTE`): bắt buộc phải cung cấp lý do từ chối (tối đa 500 ký tự); sao kê chuyển sang trạng thái `DISPUTED`.
-   - Nguyên tắc khóa an toàn: Chỉ cần có ít nhất một sao kê bị từ chối (`DISPUTED`), toàn bộ kỳ thanh toán bù trừ phải dừng lại ở trạng thái `CALCULATED`, tuyệt đối không được phép chuyển tiếp sang quy trình trình duyệt 2 cấp (UP-CLR-13, UP-CLR-14).
+## 1.3. Mục tiêu của chức năng
 
-3. **Tính lại kỳ bù trừ (`recalculations`)**:
-   - Khi có sao kê bị tranh chấp, chỉ người tạo kỳ ban đầu (`maker`, tài khoản `CLEARING_OPERATOR`) mới có quyền kích hoạt tính toán lại kỳ (UP-CLR-14).
-   - Hệ thống tăng số phiên tính `RunVersion` lên 1 đơn vị (`RunVersion + 1`). Bộ sao kê và các dòng quyết toán của phiên cũ được cập nhật trạng thái `SUPERSEDED` (được bảo vệ bởi trigger cơ sở dữ liệu `TRG_tblOperatorStatement_Lock`), bảo lưu toàn bộ lịch sử tranh chấp và ý kiến từ chối.
-   - Hệ thống tạo bộ sao kê và dòng chi tiết mới ở trạng thái `DRAFT` cho phiên mới. Người dùng có quyền tra cứu lại đầy đủ dữ liệu của các phiên bản cũ thông qua tham số `version`.
+1. Kế toán nhà vận hành chỉ xem được sao kê của tổ chức mình, còn cán bộ điều hành bù trừ xem được sao kê của mọi tổ chức. Mục 2.2 nêu quy tắc, mục 3.3 nêu kết quả kiểm thử.
+2. Sao kê hiện số lượt và số km theo tuyến, và bài 500.000 đồng cho đúng số đã chốt. Xem mục 2.2 và mục 3.3.
+3. Kế toán xác nhận hoặc từ chối được sao kê, và việc từ chối giữ kỳ lại. Xem mục 2.2 và mục 3.3.
+4. Người lập kỳ tính lại được kỳ, và phiên bản cũ vẫn xem được. Xem mục 2.2 và mục 3.3.
+5. Tệp bằng chứng được kiểm tra loại, dung lượng, số lượng, được lưu cùng mã băm và bị khóa sau khi gửi quyết định. Xem mục 2.2 và mục 3.3.
 
-4. **Quản lý tệp tài liệu bằng chứng (`tblStatementEvidence`)**:
-   - Cung cấp giao diện trừu tượng `EvidenceStorage` và bản triển khai lưu trữ đám mây `SupabaseEvidenceStorage` trên Supabase Storage, cấu hình linh hoạt qua biến môi trường (`SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_STORAGE_BUCKET`, `EVIDENCE_MAX_FILE_SIZE_BYTES`, `EVIDENCE_MAX_FILES_PER_STATEMENT`).
-   - Kiểm tra nghiêm ngặt tính hợp lệ của tệp: chỉ chấp nhận định dạng `application/pdf`, `image/png`, `image/jpeg` (từ chối tệp `.docx`, `.txt`); dung lượng không vượt quá 5 MB (5.242.880 bytes); tối đa 5 tệp cho mỗi bản sao kê.
-   - Tự động tính toán mã băm SHA-256 chuẩn để đảm bảo tính toàn vẹn, chống chỉnh sửa giả mạo chứng từ.
-   - Cơ chế bảo mật và toàn vẹn: Tệp tải lên chỉ thuộc về đơn vị đó, tổ chức khác không được tải về (`403 UNAUTHORIZED`); tệp chỉ được phép xóa khi sao kê còn ở trạng thái `DRAFT`; sau khi sao kê đã được gửi xác nhận hoặc từ chối (`DISPUTED`/`CONFIRMED`), toàn bộ tệp bằng chứng bị đóng băng (không được xóa, không được thay thế).
+## 1.4. Phạm vi và giới hạn
 
-## 1.3. Tính cấp thiết
+Đã xây dựng:
+- Xem danh sách và chi tiết sao kê, có lọc theo phiên bản của kỳ [6].
+- Xác nhận, từ chối sao kê, và tính lại kỳ [6].
+- Tải lên, tải xuống, xóa tệp bằng chứng, lưu trên Supabase Storage [6].
 
-- Đảm bảo quyền tự chủ và bảo mật thông tin tài chính giữa các doanh nghiệp vận tải cạnh tranh trên cùng địa bàn thành phố (Transerco và Hanoi Metro).
-- Tách bạch rõ ràng trách nhiệm pháp lý: mọi ý kiến phản đối số liệu phân bổ đều có chứng từ đính kèm với mã băm toàn vẹn, ngăn chặn việc chối bỏ trách nhiệm.
-- Kiểm soát quy trình thanh quyết toán ngân sách nhà nước: ngăn chặn tình trạng phê duyệt thanh toán khi các bên thụ hưởng chưa đạt được thỏa thuận đối soát.
-- Cơ chế bảo lưu đa phiên bản (`RunVersion`, `SUPERSEDED`) giúp kiểm toán nhà nước có thể truy vết toàn bộ quá trình biến động số liệu qua các lần tính lại.
+Đã thiết kế nhưng chưa xây dựng trong chức năng này:
+- Màn hình giao diện: chức năng chỉ làm phần máy chủ [6].
+- Trình duyệt và phê duyệt hai cấp của trung tâm điều hành và các Sở: thuộc chức năng kế tiếp [6].
+- Lưu trữ trên Amazon S3 hoặc Google Cloud Storage: giai đoạn đầu dùng Supabase Storage [6].
 
-## 1.4. Công nghệ
+**Kết đoạn.** Chương 1 nêu bài toán đối soát sao kê của nhà vận hành, tám quy định làm căn cứ, năm mục tiêu và phạm vi đã xây dựng.
 
-### 1.4.1. Server
-- **Spring Boot 3.4**, Java 21, Spring Security 6 với RBAC kết hợp phân quyền theo phạm vi tổ chức (`OWN_ORGANIZATION`).
-- Tách biệt kiểm tra nghiệp vụ tính toán thuần túy vào lớp `EvidenceValidator` (tính SHA-256, kiểm tra định dạng MIME, kích thước, số lượng tệp, quy đổi km), không phụ thuộc I/O.
-- Lưu trữ tệp tin độc lập thông qua giao diện `EvidenceStorage` và `SupabaseEvidenceStorage` kết nối trực tiếp với Supabase Storage REST API.
-- API chuẩn RESTful, trả về định dạng `ApiResponse<T>`, ghi vết chi tiết vào `tblSystemLog`.
+## Tài liệu tham chiếu
 
-### 1.4.2. Giao diện website
-- Spec không nêu phần giao diện ở task này. Các màn hình đối soát sao kê sẽ được tích hợp vào hệ thống web sau.
-
-### 1.4.3. Cơ sở dữ liệu
-- PostgreSQL 16, sử dụng các bảng `tblOperatorStatement`, `tblSettlementLine`, `tblStatementEvidence` được định nghĩa trong Flyway migration V20.
-- Tuân thủ chặt chẽ ràng buộc trigger `TRG_tblOperatorStatement_Lock` (chỉ cho phép chuyển trạng thái sang `SUPERSEDED` khi phiên bản mới ra đời) và trigger `TRG_tblStatementEvidence_Lock`.
-
-Kết đoạn: UNI-67 hoàn thiện mắt xích đối soát tài chính quan trọng trong phân hệ Chia & Duyệt, cho phép các đơn vị vận tải chủ động xác nhận quyền lợi doanh thu, đính kèm chứng từ pháp lý và bảo vệ tính minh bạch của toàn bộ chuỗi thanh quyết toán UniPass.
-
+[1] Quyết định 3680/QĐ-UBND ngày 16/07/2024 của Ủy ban nhân dân thành phố Hà Nội, Điều 15.4 và Điều 19.1. (docs/database/can-cu-qd-3680.md)
+[2] Đặc tả yêu cầu phần Chia doanh thu và duyệt, phiên bản 0.4, mục 3 (yêu cầu UP-CLR-13, 14, 19, 20, 29) và mục 5.1 (câu trả lời ngày 17/10/2026). (docs/specs/kien/srs-08-bu-tru.md)
+[3] Đặc tả Đăng nhập và phân quyền, yêu cầu UP-IAM-11. (docs/specs/kien/srs-01-dang-nhap.md)
+[4] Thiết kế cơ sở dữ liệu phần Chia doanh thu và duyệt, mục 4.10 (sao kê nhà vận hành) và mục 4.14 (tệp bằng chứng). (docs/database/08-revenue-clearing.md)
+[5] Tổng hợp văn bản căn cứ, dòng về Quyết định 3680/QĐ-UBND: văn bản không quy định hai cấp duyệt bù trừ. (docs/database/van-ban-can-cu.md)
+[6] Bản phân tích yêu cầu của chức năng xác nhận sao kê, được duyệt ngày 01/11/2026, mục 1 và mục 2. (.vibe/UNI-67/SPECS.md)

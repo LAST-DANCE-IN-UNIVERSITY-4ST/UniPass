@@ -234,6 +234,9 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
     void t13_firstTopUpCreatesBalanceRow() throws Exception {
         Wallet a = newWallet("ACTIVE");
         assertThat(storedBalance(a.transitAccountId())).isNull();
+        getBalance(loginAs(a), a.transitAccountId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.balanceVnd").value(0));
 
         topUp(loginAs(a), a.transitAccountId(), 100000).andExpect(status().isOk());
 
@@ -263,7 +266,9 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
         var first = topUp(session, a.transitAccountId(), json, "same-key").andExpect(status().isOk());
         var second = topUp(session, a.transitAccountId(), json, "same-key").andExpect(status().isOk());
 
-        assertThat(body(first)).isEqualTo(body(second));
+        // The receipt mail fields are added by the controller to the first answer only: a replay returns the stored money result and
+        // sends no second mail (TopUpReceiptMailer), so they are not part of "the same result".
+        assertThat(withoutReceiptMailFields(body(first))).isEqualTo(withoutReceiptMailFields(body(second)));
         assertThat(ledgerRows(a.transitAccountId())).hasSize(1);
         assertThat(paymentRows(a.transitAccountId())).hasSize(1);
         assertThat(storedBalance(a.transitAccountId())).isEqualTo(10000L);
@@ -341,5 +346,12 @@ class WalletTopUpScenarioTest extends WalletScenarioSupport {
         topUp(session, a.transitAccountId(), 20000000).andExpect(status().isOk());
 
         assertThat(storedBalance(a.transitAccountId())).isEqualTo(20010000L);
+    }
+
+    // The top-up answer without the three fields about the receipt mail.
+    private static com.fasterxml.jackson.databind.JsonNode withoutReceiptMailFields(com.fasterxml.jackson.databind.JsonNode answer) {
+        com.fasterxml.jackson.databind.node.ObjectNode copy = answer.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) copy.get("data")).remove(java.util.List.of("payerName", "receiptEmail", "receiptEmailed"));
+        return copy;
     }
 }

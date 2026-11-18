@@ -1,240 +1,231 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { Alert, App, Button, Card, Input, Select, Space, Table, Typography } from "antd"
-import type { ColumnsType } from "antd/es/table"
-import { EvidenceImageModal } from "../../../components/review/EvidenceImageModal"
-import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { App, Tag } from "antd"
+import { CheckCircleFilled, ExclamationCircleFilled } from "@ant-design/icons"
+import { AuthenticatedEvidenceImages } from "../../../components/review/AuthenticatedEvidenceImages"
+import { ReviewInfoGrid } from "../../../components/review/ReviewInfoGrid"
+import { ReviewWorkbench, type ReviewItem } from "../../../components/review/ReviewWorkbench"
+import type { EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { ApiError, apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
-import {
-  approveEntitlement,
-  listReviewEntitlements,
-  rejectEntitlement,
-} from "../../../services/entitlementService"
+import { apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
+import { approveEntitlement, listReviewEntitlements, rejectEntitlement } from "../../../services/entitlementService"
+import { useNotificationStore } from "../../../stores/notificationStore"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 
-export function EntitlementReviewPanel() {
+/**
+ * The result of the automatic check of the proof against the citizen ID: a headline (KHỚP or CẦN KIỂM TRA KỸ) and one line per check,
+ * "✓" for a match and "!" for a difference, so the eye goes to what differs (UNI-90 Q28).
+ */
+function MatchNote({ note }: { note: string }) {
+  const [headline, ...lines] = note.split("\n")
+  const ok = headline.startsWith("KHỚP")
+  const hasLines = lines.length > 0
+  return (
+    <div className="flex flex-col gap-2">
+      {hasLines ? (
+        <Tag color={ok ? "success" : "warning"} className="!m-0 w-fit font-semibold">
+          {ok ? "Khớp: có thể duyệt nhanh" : "Cần kiểm tra kỹ: có điểm không khớp"}
+        </Tag>
+      ) : null}
+      {(hasLines ? lines : [headline]).map((line) => {
+        const warn = line.startsWith("!")
+        const text = line.replace(/^[✓!]\s*/, "")
+        return (
+          <span key={line} className={`flex items-start gap-2 ${warn ? "text-warning" : "text-text"}`}>
+            {hasLines ? (
+              warn ? <ExclamationCircleFilled className="mt-0.5 shrink-0" aria-hidden /> : <CheckCircleFilled className="mt-0.5 shrink-0 text-success" aria-hidden />
+            ) : null}
+            <span>{text}</span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+/** DocumentType of a face photo kept as evidence of an application. */
+const FACE_PHOTO = "FACE_PHOTO"
+
+/**
+ * The portrait on the citizen ID next to the face photos kept as evidence of the application, so the staff compare the two by eye.
+ * The photos are stored, no software matches them (UNI-90).
+ */
+function FaceCompare({ row }: { row: EntitlementApplicationDto }) {
   const { t } = useTranslation()
-  const { message: toast } = App.useApp()
-  const [statusFilter, setStatusFilter] = useState<string>("PENDING")
-  const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
-  const [loading, setLoading] = useState(true)
-  const [actingId, setActingId] = useState<string | null>(null)
-  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [previewTitle, setPreviewTitle] = useState("")
-
-  const reload = useCallback(async () => {
-    setMessage(null)
-    try {
-      const data = await listReviewEntitlements(statusFilter || undefined)
-      setRows(data)
-    } catch (err) {
-      setMessage({
-        type: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : t("entitlement.reviewLoadError", { fallback: "Không tải được danh sách hồ sơ." }),
-      })
-    }
-  }, [statusFilter, t])
-
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const data = await listReviewEntitlements(statusFilter || undefined)
-        if (!cancelled) setRows(data)
-      } catch (err) {
-        if (!cancelled) {
-          setMessage({
-            type: "error",
-            text:
-              err instanceof ApiError
-                ? err.message
-                : t("entitlement.reviewLoadError", { fallback: "Không tải được danh sách hồ sơ." }),
-          })
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [statusFilter, t])
-
-  const passengerLabel = (row: EntitlementApplicationDto) =>
-    row.passengerFullName?.trim() || t("entitlement.passengerFallback", { fallback: "không rõ tên" })
-
-  const onApprove = async (row: EntitlementApplicationDto) => {
-    setActingId(row.passengerEntitlementId)
-    try {
-      await approveEntitlement(row.passengerEntitlementId)
-      toast.success(
-        t("entitlement.approveSuccess", {
-          name: passengerLabel(row),
-          fallback: "Đã duyệt minh chứng cho KH {{name}}.",
-        }),
-      )
-      await reload()
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : t("entitlement.approveError", { fallback: "Duyệt thất bại." }),
-      )
-    } finally {
-      setActingId(null)
-    }
-  }
-
-  const onReject = async (row: EntitlementApplicationDto) => {
-    const id = row.passengerEntitlementId
-    const reason = (rejectReasons[id] ?? "").trim()
-    if (!reason) {
-      toast.error(t("entitlement.rejectReasonRequired", { fallback: "Nhập lý do từ chối." }))
-      return
-    }
-    setActingId(id)
-    try {
-      await rejectEntitlement(id, reason)
-      toast.success(
-        t("entitlement.rejectSuccess", {
-          name: passengerLabel(row),
-          fallback: "Đã từ chối minh chứng của KH {{name}}.",
-        }),
-      )
-      await reload()
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : t("entitlement.rejectError", { fallback: "Từ chối thất bại." }),
-      )
-    } finally {
-      setActingId(null)
-    }
-  }
-
-  const openEvidence = async (row: EntitlementApplicationDto) => {
-    const evidence = row.evidenceFiles?.[0]
-    if (!evidence) return
-    await ensureCsrfToken()
-    setPreviewTitle(
-      `${row.passengerFullName ?? ""} — ${t(`entitlement.code.${row.entitlementCode}`, {
-        fallback: row.entitlementCode,
-      })}`,
-    )
-    setPreviewUrl(
-      `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${evidence.evidenceId}/download`,
-    )
-  }
-
-  const columns: ColumnsType<EntitlementApplicationDto> = [
-    {
-      title: t("entitlement.passenger", { fallback: "Hành khách" }),
-      dataIndex: "passengerFullName",
-      key: "passenger",
-    },
-    {
-      title: t("entitlement.type", { fallback: "Đối tượng" }),
-      dataIndex: "entitlementCode",
-      key: "type",
-      render: (code: string) => t(`entitlement.code.${code}`, { fallback: code }),
-    },
-    {
-      title: t("entitlement.status", { fallback: "Trạng thái" }),
-      dataIndex: "approvalStatus",
-      key: "status",
-      render: (status: string) => <ReviewStatusTag status={status} />,
-    },
-    {
-      title: t("entitlement.issuer", { fallback: "Nơi cấp / trường" }),
-      dataIndex: "issuerName",
-      key: "issuer",
-    },
-    {
-      title: t("entitlement.actions", { fallback: "Thao tác" }),
-      key: "actions",
-      render: (_, row) => (
-        <Space direction="vertical" size="small" className="w-full max-w-xs">
-          <Button size="small" onClick={() => void openEvidence(row)}>
-            {t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
-          </Button>
-          {row.approvalStatus === "PENDING" ? (
-            <>
-              <Button
-                type="primary"
-                size="small"
-                loading={actingId === row.passengerEntitlementId}
-                onClick={() => void onApprove(row)}
-              >
-                {t("entitlement.approve", { fallback: "Duyệt" })}
-              </Button>
-              <Input.TextArea
-                rows={2}
-                placeholder={t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}
-                value={rejectReasons[row.passengerEntitlementId] ?? ""}
-                onChange={(e) =>
-                  setRejectReasons((prev) => ({
-                    ...prev,
-                    [row.passengerEntitlementId]: e.target.value,
-                  }))
-                }
-              />
-              <Button
-                danger
-                size="small"
-                loading={actingId === row.passengerEntitlementId}
-                onClick={() => void onReject(row)}
-              >
-                {t("entitlement.reject", { fallback: "Từ chối" })}
-              </Button>
-            </>
-          ) : null}
-        </Space>
-      ),
-    },
+  const base = `${apiBasePath()}/entitlements/${row.passengerEntitlementId}`
+  const idImages: EvidenceImageItem[] = [
+    { url: `${base}/id-photo/front`, signed: true, label: t("review.idPortrait", { fallback: "Ảnh trên căn cước" }) },
   ]
+  const faceImages: EvidenceImageItem[] = (row.evidenceFiles ?? [])
+    .filter((file) => file.documentType === FACE_PHOTO)
+    .map((file, index) => ({
+      url: `${base}/evidence/${file.evidenceId}/download`,
+      signed: true,
+      label: `${t("review.faceUploaded", { fallback: "Ảnh khách tải lên" })} ${index + 1}`,
+    }))
+  if (faceImages.length === 0) return null
 
   return (
-    <div className="space-y-4">
-      <Typography.Paragraph className="!mb-0 text-sm text-text-muted">
-        {t("entitlement.reviewHint", {
-          fallback: "Xem thông tin và ảnh minh chứng, rồi duyệt hoặc từ chối hồ sơ chờ xử lý.",
-        })}
-      </Typography.Paragraph>
-      <Select
-        className="min-w-[12rem]"
-        value={statusFilter}
-        onChange={setStatusFilter}
-        options={[
-          { value: "PENDING", label: "PENDING" },
-          { value: "APPROVED", label: "APPROVED" },
-          { value: "REJECTED", label: "REJECTED" },
-          { value: "", label: t("entitlement.filterAll", { fallback: "Tất cả" }) },
+    <section>
+      <h4 className="m-0 text-sm font-bold text-text">{t("review.faceCompareTitle", { fallback: "Đối chiếu khuôn mặt" })}</h4>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <AuthenticatedEvidenceImages images={idImages} />
+        <AuthenticatedEvidenceImages images={faceImages} />
+      </div>
+    </section>
+  )
+}
+
+/** Staff review of fare concession applications (free or reduced fares): the proof photos decide, so these always wait for a person. */
+export function EntitlementReviewPanel() {
+  const { t, locale } = useTranslation()
+  const { message: toast } = App.useApp()
+  const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const liveTick = useNotificationStore((s) => s.liveTick)
+  const prevPending = useRef<number | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const data = await listReviewEntitlements(undefined)
+      setRows(data)
+      setLoadError(null)
+      return data
+    } catch {
+      setLoadError(t("review.loadError", { fallback: "Chưa tải được danh sách hồ sơ. Vui lòng thử lại." }))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }, [t])
+
+  useEffect(() => {
+    void load()
+    // The proof photos are downloaded with the CSRF token; fetch it once up front.
+    void ensureCsrfToken().catch(() => undefined)
+  }, [load])
+
+  useEffect(() => {
+    if (liveTick <= 0) return
+    void load().then((data) => {
+      if (!data) return
+      const pending = data.filter((row) => row.approvalStatus === "PENDING").length
+      if (prevPending.current != null && pending > prevPending.current) {
+        toast.info(t("review.liveNew", { fallback: "Có hồ sơ mới. Danh sách đã được cập nhật." }))
+      }
+      prevPending.current = pending
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when a live signal arrives
+  }, [liveTick])
+
+  const formatWhen = useCallback(
+    (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "vi-VN") : ""),
+    [locale],
+  )
+  const formatDay = useCallback(
+    (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(locale === "en" ? "en-GB" : "vi-VN") : ""),
+    [locale],
+  )
+  const nameOf = useCallback(
+    (row: EntitlementApplicationDto) => row.passengerFullName?.trim() || t("review.noName", { fallback: "Chưa có họ tên" }),
+    [t],
+  )
+  const groupOf = useCallback((code: string) => t(`entitlement.code.${code}`, { fallback: code }), [t])
+
+  const describe = useCallback(
+    (row: EntitlementApplicationDto): ReviewItem => ({
+      id: row.passengerEntitlementId,
+      title: nameOf(row),
+      subtitle: groupOf(row.entitlementCode),
+      meta: row.validFrom ? `${t("entitlement.validFrom", { fallback: "Hiệu lực từ" })} ${formatDay(row.validFrom)}` : "",
+      status: row.approvalStatus,
+      approveBlockedReason:
+        row.sourceChannel === "APP" && !(row.evidenceFiles ?? []).some((file) => file.documentType === FACE_PHOTO)
+          ? t("review.faceMissing", { fallback: "Chưa có ảnh khuôn mặt của khách" })
+          : undefined,
+    }),
+    [formatDay, groupOf, nameOf, t],
+  )
+
+  const evidenceOf = (row: EntitlementApplicationDto): EvidenceImageItem[] =>
+    (row.evidenceFiles ?? []).filter((file) => file.documentType !== FACE_PHOTO).map((file, index) => ({
+      url: `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${file.evidenceId}/download`,
+      signed: true,
+      label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${index + 1} (${file.documentType})`,
+    }))
+
+  const renderDetail = (row: EntitlementApplicationDto) => (
+    <>
+      <ReviewInfoGrid
+        items={[
+          { label: t("entitlement.fullName", { fallback: "Họ và tên" }), value: nameOf(row) },
+          { label: t("entitlement.type", { fallback: "Đối tượng" }), value: groupOf(row.entitlementCode) },
+          { label: t("entitlement.class", { fallback: "Nhóm" }), value: row.entitlementClass },
+          { label: t("entitlement.issuer", { fallback: "Nơi cấp / trường" }), value: row.issuerName },
+          { label: t("entitlement.issuerReference", { fallback: "Mã / số giấy tờ" }), value: row.issuerReference },
+          { label: t("entitlement.documentExpiry", { fallback: "Hạn giấy tờ" }), value: formatDay(row.documentExpiry) },
+          { label: t("entitlement.validFrom", { fallback: "Hiệu lực từ" }), value: formatDay(row.validFrom) },
+          { label: t("entitlement.validTo", { fallback: "Hiệu lực đến" }), value: formatDay(row.validTo) },
+          { label: t("entitlement.sourceChannel", { fallback: "Kênh nộp" }), value: row.sourceChannel },
+          {
+            label: t("review.matchTitle", { fallback: "Đối chiếu với căn cước" }),
+            value: row.matchNote ? <MatchNote note={row.matchNote} /> : null,
+            wide: true,
+          },
+          { label: t("review.reviewedAt", { fallback: "Xử lý lúc" }), value: formatWhen(row.reviewedAt) },
+          { label: t("review.rejectReasonLabel", { fallback: "Lý do từ chối" }), value: row.rejectReason, wide: true },
+          { label: t("entitlement.applicationId", { fallback: "Mã hồ sơ" }), value: row.passengerEntitlementId, wide: true },
         ]}
       />
-      {message ? <Alert type={message.type} showIcon message={message.text} /> : null}
-      <Card className="rounded-lg border-border bg-surface">
-        <Table
-          rowKey="passengerEntitlementId"
-          loading={loading}
-          columns={columns}
-          dataSource={rows}
-          pagination={{ pageSize: 10 }}
-          scroll={{ x: true }}
-        />
-      </Card>
-      <EvidenceImageModal
-        open={Boolean(previewUrl)}
-        imageUrl={previewUrl}
-        title={previewTitle || t("entitlement.viewEvidence", { fallback: "Xem ảnh" })}
-        onClose={() => {
-          setPreviewUrl(null)
-          setPreviewTitle("")
-        }}
-      />
-    </div>
+      <FaceCompare row={row} />
+      <section>
+        <h4 className="m-0 text-sm font-bold text-text">{t("review.proofTitle", { fallback: "Giấy tờ minh chứng" })}</h4>
+        {evidenceOf(row).length > 0 ? (
+          <AuthenticatedEvidenceImages images={evidenceOf(row)} />
+        ) : (
+          <p className="m-0 mt-1 text-sm text-text-muted">{t("review.noEvidence", { fallback: "Hồ sơ này không có ảnh." })}</p>
+        )}
+      </section>
+    </>
+  )
+
+  const onApprove = async (row: EntitlementApplicationDto) => {
+    try {
+      await approveEntitlement(row.passengerEntitlementId)
+      toast.success(t("review.approveDone", { fallback: "Đã duyệt hồ sơ của {{name}}.", name: nameOf(row) }))
+      await load()
+    } catch {
+      toast.error(t("review.actionFailed", { fallback: "Chưa xử lý được hồ sơ. Vui lòng thử lại." }))
+    }
+  }
+
+  const onReject = async (row: EntitlementApplicationDto, reason: string) => {
+    try {
+      await rejectEntitlement(row.passengerEntitlementId, reason)
+      toast.success(t("review.rejectDone", { fallback: "Đã từ chối hồ sơ của {{name}}.", name: nameOf(row) }))
+      await load()
+    } catch (err) {
+      toast.error(t("review.actionFailed", { fallback: "Chưa xử lý được hồ sơ. Vui lòng thử lại." }))
+      throw err
+    }
+  }
+
+  return (
+    <ReviewWorkbench<EntitlementApplicationDto>
+      rows={rows}
+      loading={loading}
+      loadError={loadError}
+      describe={describe}
+      renderDetail={renderDetail}
+      hint={t("review.entitlementHint", {
+        fallback:
+          "Hồ sơ miễn, giảm giá vé luôn do nhân viên kiểm tra giấy tờ minh chứng rồi duyệt. Duyệt xong, hành khách được áp dụng mức miễn hoặc giảm theo nhóm đối tượng.",
+      })}
+      rejectHint={t("review.entitlementRejectHint", { fallback: "Lý do này được gửi tới hành khách để họ nộp lại giấy tờ." })}
+      onApprove={onApprove}
+      onReject={onReject}
+    />
   )
 }

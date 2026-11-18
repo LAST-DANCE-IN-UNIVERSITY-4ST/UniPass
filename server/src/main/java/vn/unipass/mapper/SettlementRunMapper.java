@@ -2,6 +2,8 @@ package vn.unipass.mapper;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
+import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
@@ -14,6 +16,7 @@ import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.response.clearing.StatementProgressResponse;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
+import vn.unipass.entity.Route;
 import vn.unipass.entity.SettlementApproval;
 import vn.unipass.entity.SettlementLine;
 import vn.unipass.entity.SettlementRun;
@@ -26,7 +29,8 @@ import vn.unipass.service.calculator.SettlementVersionComparator.OrganizationDel
 @Mapper(componentModel = "spring", imports = OperatorStatementStatus.class)
 public interface SettlementRunMapper {
 
-    // Header and totals of a run (08 §4.8, UNI-66 Q11).
+    // Header and totals of a run (08 §4.8, UNI-66 Q11). voidEnabled is set by the list service, not read from the run.
+    @Mapping(target = "voidEnabled", ignore = true)
     SettlementRunSummaryResponse toSummary(SettlementRun run);
 
     // Header only, for an operator accountant: no network-wide totals, hash, maker or notes (UNI-73 B25, Q18).
@@ -38,6 +42,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "inputDataHash", ignore = true)
     @Mapping(target = "calculatedBy", ignore = true)
     @Mapping(target = "notes", ignore = true)
+    @Mapping(target = "voidEnabled", ignore = true)
     SettlementRunSummaryResponse toHeader(SettlementRun run);
 
     // A statement with the code and name of its organization (08 §4.10, UNI-66 Q11 (b)).
@@ -61,6 +66,8 @@ public interface SettlementRunMapper {
     @Mapping(target = "ticketNo", ignore = true)
     @Mapping(target = "ticketName", ignore = true)
     @Mapping(target = "passengerName", ignore = true)
+    @Mapping(target = "passengerNames", ignore = true)
+    @Mapping(target = "passengerCount", ignore = true)
     @Mapping(target = "aiBoardings", ignore = true)
     @Mapping(target = "totalDistanceM", ignore = true)
     @Mapping(target = "unitPriceModeText", ignore = true)
@@ -84,6 +91,8 @@ public interface SettlementRunMapper {
     @Mapping(target = "ticketNo", source = "ticketNo")
     @Mapping(target = "ticketName", source = "ticketName")
     @Mapping(target = "passengerName", source = "passengerName")
+    @Mapping(target = "passengerNames", source = "passengerNames")
+    @Mapping(target = "passengerCount", source = "passengerCount")
     @Mapping(target = "aiBoardings", source = "aiBoardings")
     @Mapping(target = "totalDistanceM", source = "totalDistanceM")
     @Mapping(target = "unitPriceModeText", source = "unitPriceModeText")
@@ -95,6 +104,8 @@ public interface SettlementRunMapper {
             String ticketNo,
             String ticketName,
             String passengerName,
+            List<String> passengerNames,
+            Integer passengerCount,
             Integer aiBoardings,
             Long totalDistanceM,
             String unitPriceModeText);
@@ -168,8 +179,13 @@ public interface SettlementRunMapper {
     @Mapping(target = "toTotalVnd", source = "delta.toTotalVnd")
     @Mapping(target = "deltaVnd", source = "delta.deltaVnd")
     @Mapping(target = "lines", source = "delta.lines")
-    SettlementRunComparisonResponse.OrganizationChange toOrganizationChange(OrganizationDelta delta, String organizationCode);
+    SettlementRunComparisonResponse.OrganizationChange toOrganizationChange(OrganizationDelta delta, String organizationCode,
+            @Context Map<Integer, Route> routes);
 
     // One route and revenue class of the comparison (UNI-73 B18).
-    SettlementRunComparisonResponse.LineChange toLineChange(LineDelta delta);
+    @Mapping(target = "routeCode",
+            expression = "java(delta.routeId() == null || !routes.containsKey(delta.routeId()) ? null : routes.get(delta.routeId()).getRouteCode())")
+    @Mapping(target = "routeName",
+            expression = "java(delta.routeId() == null || !routes.containsKey(delta.routeId()) ? null : routes.get(delta.routeId()).getRouteName())")
+    SettlementRunComparisonResponse.LineChange toLineChange(LineDelta delta, @Context Map<Integer, Route> routes);
 }

@@ -99,4 +99,34 @@ class RideHistoryScenarioTest extends WalletScenarioSupport {
                 .andExpect(jsonPath("$.data.items.length()").value(0))
                 .andExpect(jsonPath("$.data.totalElements").value(0));
     }
+    @Test
+    @DisplayName("UNI-89 T12 a ride shows the amount held when boarding (9,750) and null when nothing was held (Q10 a)")
+    void t12_showsHeldAmount() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        UUID fareMediumId = insertFareMedium(a.transitAccountId());
+        long held = insertRide(a.transitAccountId(), fareMediumId, OffsetDateTime.now(), 5700L);
+        insertRide(a.transitAccountId(), fareMediumId, OffsetDateTime.now().minusDays(1), 4500L);
+        admin().update("update tblRide set HeldAmountVnd = 9750 where RideId = ?", held);
+
+        rides(session).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].heldAmountVnd").value(9750))
+                .andExpect(jsonPath("$.data.items[1].heldAmountVnd").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("UNI-89 the routeId filter keeps only the rides of that route")
+    void routeIdFilter() throws Exception {
+        Wallet a = newWallet("ACTIVE");
+        Cookie session = loginAs(a);
+        UUID fareMediumId = insertFareMedium(a.transitAccountId());
+        long first = insertRide(a.transitAccountId(), fareMediumId, OffsetDateTime.now(), 5700L);
+        insertRide(a.transitAccountId(), fareMediumId, OffsetDateTime.now().minusDays(1), 4500L);
+        int routeId = admin().queryForObject("select RouteId from tblRide where RideId = ?", Integer.class, first);
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/rides/mine?routeId=" + routeId).cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].rideId").value(first));
+    }
 }

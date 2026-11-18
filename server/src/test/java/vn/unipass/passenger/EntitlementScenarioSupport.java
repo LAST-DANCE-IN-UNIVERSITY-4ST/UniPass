@@ -11,6 +11,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Map;
@@ -38,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import vn.unipass.auth.MutableClock;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EvidenceStorage;
@@ -50,6 +52,8 @@ import vn.unipass.service.EvidenceStorage;
 @AutoConfigureMockMvc
 @Import(EntitlementScenarioSupport.TestBeans.class)
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.entitlement-catalog.enabled=true",
         "unipass.seed.wallet-demo.enabled=false",
         "unipass.seed.demo-passenger.enabled=false",
@@ -90,6 +94,19 @@ public abstract class EntitlementScenarioSupport {
             return new MutableClock(now());
         }
 
+        // The card reader is replaced so no scenario calls an outside service (UNI-90 Q27 reads the card at submit).
+        @Bean
+        @Primary
+        vn.unipass.service.CccdOcrService fakeCccdOcrService() {
+            return new FakeCccdOcrService();
+        }
+
+        @Bean
+        @Primary
+        vn.unipass.service.EntitlementOcrService fakeEntitlementOcrService() {
+            return new FakeEntitlementOcrService();
+        }
+
         @Bean
         @Primary
         EvidenceStorage inMemoryEvidenceStorage() {
@@ -126,6 +143,14 @@ public abstract class EntitlementScenarioSupport {
         }
 
         @Override
+        public EvidenceUrlResponse createSignedUrl(String key) {
+            if (!storage.containsKey(key)) {
+                throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+            }
+            return new EvidenceUrlResponse("https://storage.test/sign/" + key + "?token=t", OffsetDateTime.now().plusSeconds(300));
+        }
+
+        @Override
         public void delete(String key) {
             storage.remove(key);
         }
@@ -151,6 +176,7 @@ public abstract class EntitlementScenarioSupport {
         registry.add("unipass.clearing.auto-confirm-days", () -> envOr("STATEMENT_AUTO_CONFIRM_DAYS", "5"));
         registry.add("unipass.clearing.auto-confirm-scan-interval",
                 () -> envOr("STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL", "PT5M"));
+        registry.add("unipass.clearing.void-enabled", () -> envOr("SETTLEMENT_RUN_VOID_ENABLED", "false"));
     }
 
     @BeforeEach
@@ -179,6 +205,8 @@ public abstract class EntitlementScenarioSupport {
         db.update("delete from tblTransitAccount where PassengerId in ("
                 + "select PassengerId from tblPassenger where UserAccountId in ("
                 + "select UserAccountId from tblUserAccount where UserType = 'PASSENGER'))");
+        // UNI-81: a passenger's notifications and settings reference the passenger, so they go first (09 §4.5, RESTRICT).
+        db.update("delete from tblNotification");
         db.update("delete from tblPassenger where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");
         db.update("delete from tblUserRole where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");
         db.update("delete from tblMfaFactor where UserAccountId in (select UserAccountId from tblUserAccount where UserType = 'PASSENGER')");

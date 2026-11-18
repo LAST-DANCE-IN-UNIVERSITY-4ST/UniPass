@@ -28,6 +28,15 @@ public class AfcDeviceResponse {
     @Schema(description = "Stop id when fixed at a stop", example = "1")
     Integer stopId;
 
+    @Schema(description = "Vehicle id when the reader is bolted to a bus; null for a gate at a stop", example = "12")
+    Integer vehicleId;
+
+    @Schema(description = "BOARDING or ALIGHTING for a bus door reader; null for a gate", example = "BOARDING")
+    String doorRole;
+
+    @Schema(description = "Label of the vehicle (a demo label, not a real plate); null for a gate", example = "Xe 01-01")
+    String vehiclePlate;
+
     @Schema(description = "ACTIVE / FAULTY / RETIRED", example = "ACTIVE")
     String status;
 }

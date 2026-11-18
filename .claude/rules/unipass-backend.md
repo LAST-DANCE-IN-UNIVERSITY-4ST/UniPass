@@ -27,6 +27,8 @@ A trigger function uses the same shape in a SQL comment above `create function`.
 
 Do not write a password, token, API key, connection string, or expiration default into `server/`, a migration, a test, or a log line. Read every setting from the environment (`.env`). In `application.properties` and `@Value`, use `${VAR_NAME}` with no fallback. An empty secret fails startup. A migration must not contain a role password.
 
+A new environment variable is added in the same change to `.env.example` (the name, a one-line comment, an empty value when it is a secret, otherwise the non-secret sample) and to the `KEYS` list in `scripts/init-env.mjs`. Do not put a real secret in `.env.example`. Do not edit `.env`. When the API container must see the variable, also pass the name through `docker-compose.yml`. A variable read by Next.js goes in `frontend/.env.example` the same way.
+
 ## Responses and errors
 
 - Every controller returns `ApiResponse<T>`. `code` is a standard HTTP status integer. `message` comes from the `ResponseMessage` enum. `data` is the typed DTO.

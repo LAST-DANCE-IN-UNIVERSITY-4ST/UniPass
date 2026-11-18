@@ -1,60 +1,96 @@
-export type StaffTapTodayKpi = {
+/** DTOs of the staff tap dashboard. */
+/** `StaffAnalyticsResponse.java` (UNI-89 SPECS 4.11). Counts and fares are integers; fares are VND. */
+export type StaffAnalyticsTotals = {
   tapIn: number
   tapOut: number
   tapDenied: number
-  ridesOpen: number
   ridesCompleted: number
-  ridesTotal: number
+  ridesInProgress: number
+  ridesOverdue: number
+  ridesInferred: number
+  /** ridesCompleted + ridesOverdue + ridesInferred: the rides that can already be judged. */
+  eligibleRides: number
+  totalFareVnd: number
 }
 
-export type StaffTapDailyPoint = {
-  date: string
-  tapIn: number
-  tapOut: number
-  rides: number
-}
-
-export type StaffTapRoutePoint = {
-  routeId: number
-  routeCode: string
-  routeName: string
-  rideCount: number
-}
-
-export type StaffTapHourPoint = {
-  hour: number
-  tapCount: number
-}
-
-export type StaffTapModePoint = {
-  modeCode: string
-  modeName: string
-  rideCount: number
-}
-
-export type StaffTapHighlights = {
-  busiestDay: string | null
-  busiestDayRides: number
-  busiestRouteCode: string | null
-  busiestRouteName: string | null
-  busiestRouteRides: number
-  peakHour: number | null
-  peakHourTaps: number
-}
-
-export type StaffTapDashboard = {
-  asOfDate: string
-  fromDate: string
-  toDate: string
-  days: number
-  /** ALL = whole network; BUS / METRO = scoped to operator staff org. */
+export type StaffAnalytics = {
   scopeCode: "ALL" | "BUS" | "METRO" | string
   scopeLabel: string
-  organizationCode: string | null
-  today: StaffTapTodayKpi
-  daily: StaffTapDailyPoint[]
-  topRoutes: StaffTapRoutePoint[]
-  hourly: StaffTapHourPoint[]
-  byMode: StaffTapModePoint[]
-  highlights: StaffTapHighlights
+  modeFilterAllowed: boolean
+  from: string
+  to: string
+  previousFrom: string
+  previousTo: string
+  granularity: "HOUR" | "DAY"
+  timeZone: string
+  generatedAt: string
+  overdueAfterHours: number
+  totals: StaffAnalyticsTotals
+  previous: StaffAnalyticsTotals
+  trend: { bucket: string; tapIn: number; tapOut: number }[]
+  /** weekday 1 = Monday .. 7 = Sunday; hour 0..23; only cells with taps. */
+  heatmap: { weekday: number; hour: number; taps: number }[]
+  topStopsIn: StaffStopCount[]
+  topStopsOut: StaffStopCount[]
+  byMode: { modeCode: string; modeName: string; rides: number; fareVnd: number }[]
+  topRoutes: { routeId: number; routeCode: string; routeName: string; modeCode: string; rides: number; fareVnd: number }[]
+  topPairs: { originName: string; destinationName: string; rides: number }[]
+}
+
+export type StaffStopCount = { stopId: number; stopCode: string; stopName: string; taps: number }
+
+export type JourneyStatus = "COMPLETED" | "IN_PROGRESS" | "OVERDUE" | "INFERRED" | "OTHER"
+
+/** `StaffJourneyResponse.java`: one ride for staff, the passenger masked. */
+export type StaffJourney = {
+  rideId: number
+  businessDate: string
+  passengerMask: string | null
+  mode: "BUS" | "METRO"
+  routeCode: string
+  routeName: string
+  originStopName: string | null
+  destinationStopName: string | null
+  boardedAt: string
+  alightedAt: string | null
+  durationMinutes: number | null
+  fareAmountVnd: number | null
+  coverageType: string
+  journeyStatus: JourneyStatus
+}
+
+export type StaffTapRow = {
+  /** EVENT = an accepted tap (tblTapEvent); ATTEMPT = a refused tap (tblTapAttempt). The id is unique inside one source. */
+  source: "EVENT" | "ATTEMPT"
+  tapEventId: number
+  tapType: "IN" | "OUT"
+  tappedAt: string
+  resultCode: string
+  denyReason: string | null
+  offline: boolean
+  stopName: string | null
+  deviceSerial: string | null
+}
+
+export type StaffJourneyDetail = {
+  journey: StaffJourney
+  heldAmountVnd: number | null
+  releasedAmountVnd: number | null
+  distanceM: number | null
+  taps: StaffTapRow[]
+}
+
+/** `StaffTapEventResponse.java`. */
+export type StaffTapEvent = StaffTapRow & { routeCode: string | null }
+
+export type StaffExceptionKind = "TAP_DENIED" | "RIDE_OVERDUE" | "RIDE_EXIT_INFERRED" | "FRAUD_ALERT"
+
+export type StaffException = {
+  kind: StaffExceptionKind
+  occurredAt: string
+  rideId: number | null
+  routeCode: string | null
+  stopName: string | null
+  deviceSerial: string | null
+  detail: string | null
 }

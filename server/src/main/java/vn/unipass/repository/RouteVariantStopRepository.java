@@ -15,4 +15,7 @@ public interface RouteVariantStopRepository extends JpaRepository<RouteVariantSt
     List<RouteVariantStop> findByRouteVariantIdOrderBySeqNoAsc(Integer routeVariantId);
 
     Optional<RouteVariantStop> findByRouteVariantIdAndStopId(Integer routeVariantId, Integer stopId);
+
+    // Stops of many variants in one query, in route order, for the journey planner (UNI-91).
+    List<RouteVariantStop> findByRouteVariantIdInOrderByRouteVariantIdAscSeqNoAsc(java.util.Collection<Integer> routeVariantIds);
 }

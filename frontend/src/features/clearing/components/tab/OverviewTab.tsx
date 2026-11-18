@@ -51,7 +51,8 @@ interface ActionTimelineEvent {
   id: string
   version: number
   stageWeight: number
-  timestamp: string
+  /** Time the backend recorded; absent when the backend does not return it (UNI-79 Q4: never invented). */
+  timestamp?: string
   timeDisplay: string
   department: string
   deptTagColor: string
@@ -385,13 +386,6 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
       }
     })
 
-    // Earliest and latest timestamps of V1 statements
-    const v1Stmts = stEvts.filter((e) => e.version === 1)
-    const earliestV1StmtTime =
-      v1Stmts.length > 0 ? Math.min(...v1Stmts.map((e) => new Date(e.timestamp).getTime())) : null
-
-    const baseCreatedAt = run.createdAt || new Date().toISOString()
-
     // 1. Initial Version V1 Creation (Lập kỳ V1)
     if (run.createdAt) {
       evts.push({
@@ -414,27 +408,17 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
       })
     }
 
-    // 2. Initial Version V1 Calculation (Tính kỳ V1)
+    // 2. Initial Version V1 Calculation (Tính kỳ V1). The backend keeps only the latest calculation time, so the
+    // V1 time is known only while the run is still at V1 (UNI-79 Q4: no invented time).
     if (run.calculatedAt || (run.status !== "DRAFT" && run.status !== "CALCULATING")) {
-      let calcV1Time: string
-      if (run.runVersion === 1) {
-        calcV1Time = run.calculatedAt || baseCreatedAt
-      } else {
-        // If run is at version >= 2, run.calculatedAt represents the latest version's calculation time.
-        // V1 calculation happened when V1 was created, before any V1 statement confirmations.
-        const createdMs = new Date(baseCreatedAt).getTime()
-        const targetMs = earliestV1StmtTime
-          ? Math.min(createdMs + 120000, earliestV1StmtTime - 60000)
-          : createdMs + 120000
-        calcV1Time = new Date(Math.max(createdMs + 1000, targetMs)).toISOString()
-      }
+      const calcV1Time = run.runVersion === 1 ? run.calculatedAt : undefined
 
       evts.push({
         id: "evt-calc-v1",
         version: 1,
         stageWeight: 2, // CALCULATE
         timestamp: calcV1Time,
-        timeDisplay: formatDateTime(calcV1Time),
+        timeDisplay: calcV1Time ? formatDateTime(calcV1Time) : "—",
         department: t("clearing.deptFMC", { fallback: "Trung tâm QL&ĐH (FMC)" }),
         deptTagColor: "cyan",
         action: t("clearing.actionCalculateRun", { fallback: "Tính kỳ" }),
@@ -445,44 +429,18 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
       })
     }
 
-    // 3. Recalculation events for Version 2, Version 3...
+    // 3. Recalculation events for Version 2, Version 3... Only the current version has a recorded calculation time
+    // (run.calculatedAt); earlier ones show "—" (UNI-79 Q4).
     if (run.runVersion >= 2) {
       for (let v = 2; v <= run.runVersion; v++) {
-        // Find if there was a rejection in the prior version to anchor the recalculation time
-        const priorRejection = approvalsList.find(
-          (a) => Number(a.runVersion || 1) === v - 1 && a.decision === "REJECTED"
-        )
-
-        let recalcTimestamp: string
-        if (priorRejection) {
-          recalcTimestamp = new Date(new Date(priorRejection.decidedAt).getTime() + 60000).toISOString()
-        } else if (v === run.runVersion && run.calculatedAt) {
-          // For the current version, run.calculatedAt is when this version was calculated/recalculated
-          // Ensure it is after the latest V(v-1) statement/action
-          const prevVerStmts = stEvts.filter((e) => e.version === v - 1)
-          const latestPrevMs =
-            prevVerStmts.length > 0
-              ? Math.max(...prevVerStmts.map((e) => new Date(e.timestamp).getTime()))
-              : new Date(baseCreatedAt).getTime()
-          const calcMs = new Date(run.calculatedAt).getTime()
-          recalcTimestamp =
-            calcMs > latestPrevMs ? run.calculatedAt : new Date(latestPrevMs + 60000).toISOString()
-        } else {
-          // For intermediate versions without explicit rejection
-          const prevVerStmts = stEvts.filter((e) => e.version === v - 1)
-          const latestPrevMs =
-            prevVerStmts.length > 0
-              ? Math.max(...prevVerStmts.map((e) => new Date(e.timestamp).getTime()))
-              : new Date(baseCreatedAt).getTime()
-          recalcTimestamp = new Date(latestPrevMs + 300000).toISOString()
-        }
+        const recalcTimestamp = v === run.runVersion ? run.calculatedAt : undefined
 
         evts.push({
           id: `evt-recalc-v${v}`,
           version: v,
           stageWeight: 2, // RECALCULATE
           timestamp: recalcTimestamp,
-          timeDisplay: formatDateTime(recalcTimestamp),
+          timeDisplay: recalcTimestamp ? formatDateTime(recalcTimestamp) : "—",
           department: t("clearing.deptFMC", { fallback: "Trung tâm QL&ĐH (FMC)" }),
           deptTagColor: "cyan",
           action: t("clearing.actionRecalculateRun", { fallback: "Tính lại kỳ" }),
@@ -497,25 +455,14 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
     // 4. Statements confirmation / dispute from all versions (combined)
     evts.push(...stEvts)
 
-    // 5. Submit event of current version if applicable
+    // 5. Submit event of the current version. The backend returns no submit time, so it shows "—" (UNI-79 Q4).
     if (run.status !== "DRAFT" && run.status !== "CALCULATING" && run.status !== "CALCULATED") {
-      const currentVerStmts = stEvts.filter((e) => e.version === run.runVersion)
-      const latestCurrentStmtMs =
-        currentVerStmts.length > 0
-          ? Math.max(...currentVerStmts.map((e) => new Date(e.timestamp).getTime()))
-          : null
-
-      let submitTime = run.updatedAt || run.calculatedAt || baseCreatedAt
-      if (latestCurrentStmtMs && new Date(submitTime).getTime() <= latestCurrentStmtMs) {
-        submitTime = new Date(latestCurrentStmtMs + 60000).toISOString()
-      }
-
       evts.push({
         id: `evt-submit-v${run.runVersion}`,
         version: run.runVersion,
         stageWeight: 4, // SUBMIT
-        timestamp: submitTime,
-        timeDisplay: formatDateTime(submitTime),
+        timestamp: undefined,
+        timeDisplay: "—",
         department: t("clearing.deptFMC", { fallback: "Trung tâm QL&ĐH (FMC)" }),
         deptTagColor: "purple",
         action: t("clearing.actionSubmitRun", { fallback: "Trình duyệt" }),
@@ -562,15 +509,19 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
       })
     })
 
-    // 7. Finalized / Closed Run
+    // 7. Finalized / Closed Run: the close time is the last approval decision of this version, as the backend recorded it.
     if (run.status === "APPROVED") {
-      const closeTime = run.updatedAt || baseCreatedAt
+      const decided = approvalsList
+        .filter((a) => Number(a.runVersion || 1) === run.runVersion && a.decidedAt)
+        .map((a) => a.decidedAt)
+        .sort()
+      const closeTime = decided.length > 0 ? decided[decided.length - 1] : undefined
       evts.push({
         id: "evt-close",
         version: run.runVersion,
         stageWeight: 6, // CLOSE
         timestamp: closeTime,
-        timeDisplay: formatDateTime(closeTime),
+        timeDisplay: closeTime ? formatDateTime(closeTime) : "—",
         department: t("clearing.deptDepartmentOfTransport", { fallback: "Sở Giao thông Vận tải" }),
         deptTagColor: "green",
         action: t("clearing.actionCloseRun", { fallback: "Chốt kỳ" }),
@@ -586,10 +537,13 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
       if (a.version !== b.version) {
         return a.version - b.version
       }
-      const timeA = new Date(a.timestamp).getTime()
-      const timeB = new Date(b.timestamp).getTime()
-      if (timeA !== timeB) {
-        return timeA - timeB
+      // An event without a recorded time keeps its workflow-stage position instead of a made-up time.
+      if (a.timestamp && b.timestamp) {
+        const timeA = new Date(a.timestamp).getTime()
+        const timeB = new Date(b.timestamp).getTime()
+        if (timeA !== timeB) {
+          return timeA - timeB
+        }
       }
       return a.stageWeight - b.stageWeight
     })
@@ -597,7 +551,6 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
   }, [
     run.createdAt,
     run.calculatedAt,
-    run.updatedAt,
     run.status,
     run.runNo,
     run.runVersion,

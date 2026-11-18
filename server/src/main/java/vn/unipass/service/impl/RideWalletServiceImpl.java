@@ -23,6 +23,7 @@ import vn.unipass.dto.response.fare.FareQuoteResponse;
 import vn.unipass.dto.response.wallet.FareChargeResult;
 import vn.unipass.dto.response.wallet.FareHoldResult;
 import vn.unipass.dto.response.wallet.FareReleaseResult;
+import vn.unipass.dto.response.wallet.InsufficientBalanceData;
 import vn.unipass.entity.TransitAccount;
 import vn.unipass.enums.LedgerDirection;
 import vn.unipass.enums.LedgerEntryType;
@@ -84,8 +85,11 @@ public class RideWalletServiceImpl implements RideWalletService {
                     return new AppException(ErrorCode.FARE_HOLD_NOT_FOUND);
                 });
         UUID account = hold.transitAccountId();
-        int distance = networkQuery().distanceMetres(command.routeVariantId(), command.boardingSeqNo(), command.alightingSeqNo());
-        long actual = fareService.quoteByFareRuleId(command.fareRuleId(), distance).getFareVnd();
+        long actual = 0L;
+        if (!command.waiveWhole()) {
+            int distance = networkQuery().distanceMetres(command.routeVariantId(), command.boardingSeqNo(), command.alightingSeqNo());
+            actual = fareService.quoteByFareRuleId(command.fareRuleId(), distance).getFareVnd();
+        }
         long release = RideFareCalculator.releaseAmount(hold.amountVnd(), actual);
 
         long balance = accountBalanceRepository.lock(account);
@@ -141,8 +145,16 @@ public class RideWalletServiceImpl implements RideWalletService {
             log.warn("[RideWalletService.{}] Balance {} VND does not cover {} VND for ride {}", method, balance, amountVnd, rideId);
             systemLogService.log("RideWalletService", method, "WARN", "Balance " + balance + " VND does not cover "
                     + amountVnd + " VND for ride " + rideId + ", account " + account);
+            long shortfall = amountVnd - balance;
+            throw new AppException(
+                    ErrorCode.INSUFFICIENT_BALANCE,
+                    ErrorCode.INSUFFICIENT_BALANCE.getMessage(),
+                    InsufficientBalanceData.builder()
+                            .balanceVnd(balance)
+                            .requiredAmountVnd(amountVnd)
+                            .shortfallVnd(shortfall)
+                            .build());
         }
-        RideFareCalculator.requireCovers(balance, amountVnd);
 
         LedgerEntryRecord line = ledgerService.post(account, type, LedgerDirection.DR, amountVnd,
                 LedgerSource.ofRide(rideId, rideDate));

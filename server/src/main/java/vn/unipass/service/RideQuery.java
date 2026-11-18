@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.clearing.SingleRideUsage;
 import vn.unipass.dto.response.allocation.RouteUsage;
 
 /**
@@ -35,6 +36,15 @@ public interface RideQuery {
      * (srs-08 UP-CLR-02, UP-CLR-18, Q11, Q82, Q83, Q90; UNI-66 Q3).
      */
     default List<SingleRideFare> singleRideFares(LocalDate from, LocalDate to) {
+        return List.of();
+    }
+
+    /**
+     * Rides, metres and route of the same rides {@link #singleRideFares} sums, per organization, route and business date from
+     * {@code from} to {@code to} (both included), so a SINGLE_RIDE line can show its kilometres. Display only. The default
+     * answers with no rows (UNI-84 SPECS B6, Q2, Q3, Q5, Q9).
+     */
+    default List<SingleRideUsage> singleRideUsages(LocalDate from, LocalDate to) {
         return List.of();
     }
 }

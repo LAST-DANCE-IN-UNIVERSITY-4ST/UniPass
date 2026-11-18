@@ -24,6 +24,7 @@ import vn.unipass.repository.RouteRepository;
 import vn.unipass.repository.RouteVariantRepository;
 import vn.unipass.repository.RouteVariantStopRepository;
 import vn.unipass.repository.StopRepository;
+import vn.unipass.repository.VehicleRepository;
 import vn.unipass.service.NetworkCatalogService;
 import vn.unipass.service.SystemLogService;
 
@@ -39,6 +40,7 @@ public class NetworkCatalogServiceImpl implements NetworkCatalogService {
     RouteVariantStopRepository routeVariantStopRepository;
     StopRepository stopRepository;
     AfcDeviceRepository afcDeviceRepository;
+    VehicleRepository vehicleRepository;
     NetworkCatalogMapper networkCatalogMapper;
     SystemLogService systemLogService;
 
@@ -68,8 +70,14 @@ public class NetworkCatalogServiceImpl implements NetworkCatalogService {
     @Transactional(readOnly = true)
     public List<AfcDeviceResponse> listDevices() {
         log.info("[NetworkCatalog.listDevices]");
+        java.util.Map<Integer, String> plates = new java.util.HashMap<>();
+        vehicleRepository.findAll().forEach(vehicle -> plates.put(vehicle.getVehicleId(), vehicle.getPlateNo()));
         List<AfcDeviceResponse> list = afcDeviceRepository.findAll().stream()
-                .map(networkCatalogMapper::toDeviceResponse)
+                .map(device -> {
+                    AfcDeviceResponse response = networkCatalogMapper.toDeviceResponse(device);
+                    response.setVehiclePlate(device.getVehicleId() == null ? null : plates.get(device.getVehicleId()));
+                    return response;
+                })
                 .toList();
         systemLogService.log("NetworkCatalog", "listDevices", "INFO", "count=" + list.size());
         return list;
@@ -78,9 +86,16 @@ public class NetworkCatalogServiceImpl implements NetworkCatalogService {
     @Override
     @Transactional(readOnly = true)
     public RouteStopSequenceResponse routeStopSequence(int routeId) {
-        log.info("[NetworkCatalog.routeStopSequence] routeId={}", routeId);
+        return routeStopSequence(routeId, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RouteStopSequenceResponse routeStopSequence(int routeId, String directionCode) {
+        log.info("[NetworkCatalog.routeStopSequence] routeId={} direction={}", routeId, directionCode);
         Route route = routeRepository.findById(routeId).orElseThrow(() -> new AppException(ErrorCode.ROUTE_NOT_FOUND));
         RouteVariant variant = routeVariantRepository.findByRouteId(routeId).stream()
+                .filter(v -> directionCode == null || directionCode.equalsIgnoreCase(v.getDirectionCode()))
                 .findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND));
         var links = routeVariantStopRepository.findByRouteVariantIdOrderBySeqNoAsc(variant.getRouteVariantId());

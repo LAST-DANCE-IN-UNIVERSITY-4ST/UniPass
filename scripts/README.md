@@ -274,6 +274,15 @@ Khi thử ghi lần đầu, làm trên **bản sao** của Doc (*File → Make a
 | `node scripts/gdocs.mjs insert-after-heading --heading "<tên>" --file <file.md>` | **Chạy thử**: in vị trí và số đoạn sẽ thêm, không ghi gì |
 | `... insert-after-heading ... --yes` | Ghi thật |
 | `... insert-after-heading ... --no-format` | Giữ kiểu chữ có sẵn của Doc, không áp quy cách trường |
+| `... insert-after-heading ... --list` | Dành cho mục DANH MỤC BẢNG BIỂU và DANH MỤC HÌNH ẢNH: mỗi dòng không rỗng trong file là một đoạn, không căn giữa, không in nghiêng, không thụt dòng đầu. Thêm vào cuối mục, nên dòng mới nằm sau các dòng đã có |
+| `node scripts/gdocs.mjs read-section --heading "<tên>"` | Chỉ đọc: in các đoạn chữ và các dòng bảng của một mục, để biết mục đã có gì |
+| `node scripts/gdocs.mjs append-rows --heading "<tên>" --file rows.md` | **Chạy thử**: thêm dòng vào bảng cuối của mục (dùng cho GIẢI THÍCH THUẬT NGỮ). File chỉ chứa dòng bảng `\| a \| b \| c \|`, không tiêu đề. Các dòng trống ở cuối bảng được điền trước, chỉ thêm dòng mới khi hết dòng trống. Không đổi dòng đã có |
+| `... append-rows ... --yes` | Ghi thật |
+| `node scripts/gdocs.mjs add-column --heading "<tên>" --file col.md` | **Chạy thử**: thêm một cột vào cuối bảng cuối của mục. File gồm một dòng `| nội dung |` cho mỗi hàng, dòng đầu là tiêu đề cột; số dòng phải bằng số hàng của bảng. Độ rộng cột để mặc định, chỉnh tay |
+| `node scripts/gdocs.mjs set-cells --heading "<tên>" --file cells.md` | **Chạy thử**: thay chữ của đúng các ô được nêu. Mỗi dòng `| hàng | cột | chữ mới |`, đếm từ 1. Đây là lệnh duy nhất thay chữ; in chữ cũ và chữ mới trước khi ghi |
+| `... add-column ...` và `... set-cells ... --yes` | Ghi thật |
+| `node scripts/gdocs.mjs fit-table --heading "<tên>" --widths 7,14,29,50` | **Chạy thử**: đặt độ rộng từng cột của bảng cuối trong mục, tính bằng phần trăm vùng chữ (chiều rộng trang trừ hai lề), tổng bằng 100. In tổng độ rộng hiện tại, vùng chữ và độ rộng mới. `add-column` cũng nhận `--widths` (đủ số cột sau khi thêm) để không làm bảng tràn lề |
+| `... fit-table ... --yes` | Ghi thật |
 | `node scripts/gdocs.mjs format-section --heading "<tên>"` | **Chạy thử**: áp quy cách trường lên văn bản đã có trong mục, không đổi chữ nào |
 | `... format-section ... --yes` | Ghi thật |
 

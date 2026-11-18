@@ -63,7 +63,15 @@ public class SecurityConfig {
             "/physical-card-requests/**",
             "/routes/**",
             "/stops/**",
-            "/afc-devices/**"
+            "/journeys/**",
+            "/timetables",
+            "/timetables/**",
+            "/metro-timetables",
+            "/metro-timetables/**",
+            "/afc-devices/**",
+            // ZaloPay calls these without a session. The callback is checked with key2 (UNI-79).
+            "/payments/zalopay/return",
+            "/payments/zalopay/callback"
     };
 
     static String[] PUBLIC_TOOLING = {
@@ -85,7 +93,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, @Value("${api.base-path}") String apiBasePath) throws Exception {
         http.csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                        .ignoringRequestMatchers(apiBasePath + "/payments/zalopay/callback"))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // An anonymous request must not create a session row (tblUserSession holds logged-in users only).
@@ -107,10 +116,18 @@ public class SecurityConfig {
     }
 
     // Only the web origins in CORS_ALLOWED_ORIGINS may send the session cookie (UNI-13 Q73).
+    // A value containing "*" must use allowedOriginPatterns: allowedOrigins("*") plus
+    // allowCredentials throws 500. The same call accepts a LAN pattern such as http://10.110.*:3000.
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration corsConfiguration = new CorsConfiguration();
-        corsConfiguration.setAllowedOrigins(authProperties.corsAllowedOrigins());
+        List<String> origins = authProperties.corsAllowedOrigins();
+        boolean needsPatterns = origins.stream().anyMatch(origin -> origin != null && origin.contains("*"));
+        if (needsPatterns) {
+            corsConfiguration.setAllowedOriginPatterns(origins);
+        } else {
+            corsConfiguration.setAllowedOrigins(origins);
+        }
         corsConfiguration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         corsConfiguration.setAllowedHeaders(List.of("*"));
         corsConfiguration.setAllowCredentials(true);

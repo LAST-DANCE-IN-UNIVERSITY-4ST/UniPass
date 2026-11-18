@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
 
@@ -17,6 +18,10 @@ public interface PassengerEntitlementApplicationService {
 
     List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId);
 
+    /**
+     * Submit with proof image(s) for the entitlement type (student card, poor-household cert, …).
+     * {@code photoExtra} is optional (second page for FREE_POOR).
+     */
     EntitlementApplicationResponse submitApplication(
             UUID userAccountId,
             String entitlementCode,
@@ -25,8 +30,13 @@ public interface PassengerEntitlementApplicationService {
             String phoneNumber,
             String issuerName,
             String issuerReference,
-            MultipartFile evidenceFile);
+            String documentExpiry,
+            MultipartFile photoEvidence,
+            MultipartFile photoExtra);
 
     /** Own evidence only — ownership checked against the caller's passenger profile. */
     DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);
+
+    /** Signed URL to open the caller's own evidence image directly on the file store. UNI-86 Q12. */
+    EvidenceUrlResponse myEvidenceUrl(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);
 }

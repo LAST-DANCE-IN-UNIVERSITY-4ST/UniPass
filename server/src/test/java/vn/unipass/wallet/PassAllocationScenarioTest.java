@@ -39,7 +39,7 @@ class PassAllocationScenarioTest extends AllocationScenarioSupport {
                 .lines(List.of(TicketOrderLineRequest.builder().productCode("MULTI_MONTH").quantity(1).build())).build();
         var placed = asRider(w, () -> orders.createOrder(request, clientKey()).body());
         asRider(w, () -> orders.payOrder(placed.getTicketOrderId(),
-                PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).build(), clientKey()).body());
+                PayTicketOrderRequest.builder().method(PaymentMethod.WALLET).pin(PIN).build(), clientKey()).body());
         lifecycle.activateOnFirstTap(w.transitAccountId(), ACTIVATED_AT);
         return admin().queryForObject("select PassengerTicketId from tblPassengerTicket where TransitAccountId = ?", UUID.class,
                 w.transitAccountId());

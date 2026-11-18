@@ -64,6 +64,10 @@ public class SettlementRunComparisonResponse {
     public static class LineChange {
         @Schema(description = "Empty for an organization-level line.")
         Integer routeId;
+        @Schema(description = "Route code, empty for an organization-level line.", example = "BUS_01")
+        String routeCode;
+        @Schema(description = "Route name, empty for an organization-level line.", example = "Tuyến buýt 01")
+        String routeName;
         @Schema(description = "PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares).", example = "PASS_PRORATA")
         RevenueClass revenueClass;
         @Schema(description = "Amount in the earlier version, 0 if the line was not there.", example = "100000")

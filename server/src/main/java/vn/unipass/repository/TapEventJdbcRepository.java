@@ -26,12 +26,23 @@ public class TapEventJdbcRepository {
     public long insert(LocalDate businessDate, int deviceId, long deviceSeq, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
             boolean offline, TapType tapType, UUID fareMediumId, UUID transitAccountId, UUID presentedTicketId,
             Integer stopId, Integer routeVariantId, TapResultCode resultCode, String denyReason) {
+        return insert(businessDate, deviceId, deviceSeq, tappedAt, receivedAt, offline, tapType, fareMediumId, transitAccountId,
+                presentedTicketId, stopId, routeVariantId, resultCode, denyReason, null, null, false);
+    }
+
+    /** Same insert with the vehicle, the trip key and the repeat flag of a tap-in repeated inside one trip (UNI-90 Q3, Q4). */
+    public long insert(LocalDate businessDate, int deviceId, long deviceSeq, OffsetDateTime tappedAt, OffsetDateTime receivedAt,
+            boolean offline, TapType tapType, UUID fareMediumId, UUID transitAccountId, UUID presentedTicketId,
+            Integer stopId, Integer routeVariantId, TapResultCode resultCode, String denyReason, Integer vehicleId, String tripKey,
+            boolean repeat) {
         return jdbcTemplate.queryForObject(
                 "insert into tblTapEvent (BusinessDate, DeviceId, DeviceSeq, TappedAt, ReceivedAt, IsOffline, TapType, "
-                        + "FareMediumId, TransitAccountId, PresentedTicketId, StopId, RouteVariantId, ResultCode, DenyReason) "
-                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning TapEventId",
+                        + "FareMediumId, TransitAccountId, PresentedTicketId, StopId, RouteVariantId, ResultCode, DenyReason, "
+                        + "VehicleId, TripKey, IsRepeat) "
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning TapEventId",
                 Long.class, businessDate, deviceId, deviceSeq, tappedAt, receivedAt, offline, tapType.name(), fareMediumId,
-                transitAccountId, presentedTicketId, stopId, routeVariantId, resultCode.name(), denyReason);
+                transitAccountId, presentedTicketId, stopId, routeVariantId, resultCode.name(), denyReason, vehicleId, tripKey,
+                repeat);
     }
 
     public Optional<TapRecord> findByDeviceAndSeq(int deviceId, long deviceSeq, LocalDate businessDate) {

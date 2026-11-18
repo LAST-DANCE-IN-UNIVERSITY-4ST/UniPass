@@ -6,27 +6,85 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
-import vn.unipass.config.PhysicalCardProperties;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
+import vn.unipass.service.EvidenceStorage;
 import vn.unipass.dto.request.card.SubmitPhysicalCardRequestRequest;
 import vn.unipass.enums.CardDeliveryMethod;
 import vn.unipass.enums.RequestedRiderClass;
 
-/** UNI-32 TEST.md T1 to T5, T14: the physical card request endpoint, public, no login (UP-SALE-06, 07). */
+/**
+ * UNI-32 TEST.md T1 to T5, T14: the physical card request endpoint, public, no login (UP-SALE-06, 07).
+ * Photos are stored through EvidenceStorage since UNI-86 (not under UPLOAD_DIR), so this class swaps in an in-memory storage: the
+ * test reads the bytes back from it and never calls the real Cloudinary or Supabase configured in a developer's environment.
+ */
+@Import(PhysicalCardRequestScenarioTest.StorageBeans.class)
 class PhysicalCardRequestScenarioTest extends TicketSalesScenarioSupport {
 
     private static final String API = "/api/v1/physical-card-requests";
 
     @Autowired
-    private PhysicalCardProperties physicalCardProperties;
+    private EvidenceStorage evidenceStorage;
+
+    @TestConfiguration
+    static class StorageBeans {
+
+        @Bean
+        @Primary
+        EvidenceStorage inMemoryPhotoStorage() {
+            return new EvidenceStorage() {
+                private final Map<String, byte[]> files = new ConcurrentHashMap<>();
+
+                @Override
+                public String store(String key, InputStream inputStream, long sizeBytes, String contentType) {
+                    try {
+                        files.put(key, inputStream.readAllBytes());
+                        return key;
+                    } catch (IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+
+                @Override
+                public Resource loadAsResource(String key) {
+                    return new ByteArrayResource(files.get(key));
+                }
+
+                @Override
+                public EvidenceUrlResponse createSignedUrl(String key) {
+                    return new EvidenceUrlResponse("https://storage.test/" + key, OffsetDateTime.now().plusSeconds(300));
+                }
+
+                @Override
+                public void delete(String key) {
+                    files.remove(key);
+                }
+
+                @Override
+                public boolean exists(String key) {
+                    return files.containsKey(key);
+                }
+            };
+        }
+    }
 
     // Real JPEG magic bytes (FF D8 FF) plus a readable tag, so LocalPhotoStorageService's content check passes.
     private static byte[] jpeg(String tag) {
@@ -100,7 +158,7 @@ class PhysicalCardRequestScenarioTest extends TicketSalesScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-32 T4 the three uploaded photos are written under UPLOAD_DIR with the same bytes sent (A3, Q1)")
+    @DisplayName("UNI-32 T4 the uploaded photo is stored through EvidenceStorage with the same bytes sent (A3, Q1; storage moved by UNI-86)")
     void t4_photosWrittenToDisk() throws Exception {
         var request = base().deliveryMethod(CardDeliveryMethod.PICKUP_KIM_MA).build();
 
@@ -108,8 +166,8 @@ class PhysicalCardRequestScenarioTest extends TicketSalesScenarioSupport {
 
         String id = body(result).at("/data/physicalCardRequestId").asText();
         Map<String, Object> stored = row(id);
-        Path front = Path.of(physicalCardProperties.uploadDir()).resolve((String) stored.get("photofrontkey"));
-        assertThat(Files.readAllBytes(front)).isEqualTo(jpeg("front"));
+        String frontKey = (String) stored.get("photofrontkey");
+        assertThat(evidenceStorage.loadAsResource(frontKey).getContentAsByteArray()).isEqualTo(jpeg("front"));
     }
 
     @Test

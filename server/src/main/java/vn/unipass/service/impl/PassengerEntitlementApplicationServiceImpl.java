@@ -1,5 +1,13 @@
 package vn.unipass.service.impl;
 
+import vn.unipass.service.calculator.IdentityMatchCalculator;
+import vn.unipass.service.EntitlementOcrService;
+import vn.unipass.repository.PassengerIdentityRepository;
+import vn.unipass.enums.IdentityReviewStatus;
+import vn.unipass.entity.PassengerIdentity;
+import vn.unipass.dto.response.entitlement.EntitlementOcrResponse;
+import java.util.Optional;
+import java.util.ArrayList;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -17,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
 import vn.unipass.dto.response.entitlement.EntitlementEvidenceResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
@@ -25,6 +34,8 @@ import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerEntitlement;
 import vn.unipass.enums.PassengerVerificationLevel;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.PassengerEntitlementMapper;
@@ -36,11 +47,14 @@ import vn.unipass.security.PhoneEncryptor;
 import vn.unipass.security.PhoneHasher;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.PassengerEntitlementApplicationService;
+import vn.unipass.service.NotificationPublisher;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.EvidenceValidator;
 
 /**
- * Submits app entitlement applications with one image. Source: docs/database/03 §4.1, §4.5, §4.6; UNI-102 Q1, Q5, Q6, Q10.
+ * Submits app entitlement applications with type-specific proof images.
+ * Source: docs/database/03 §4.1, §4.5, §4.6; LOCAL-ENT-01.
  */
 @Slf4j
 @Service
@@ -50,12 +64,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
     private static final int MAX_AGE_YEARS = 120;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
-    private static final Map<String, String> DOCUMENT_TYPE_BY_CODE = Map.of(
-            "PRIORITY_STUDENT", "STUDENT_CARD",
-            "FREE_POOR", "POOR_CERT",
-            "FREE_DISABLED", "DISABILITY_CERT",
-            "FREE_MERIT", "MERIT_CERT",
-            "PRIORITY_IZ_WORKER", "WORKER_CONFIRM");
+
 
     EntitlementTypeRepository entitlementTypeRepository;
     PassengerRepository passengerRepository;
@@ -65,9 +74,12 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     EvidenceStorage evidenceStorage;
     PassengerEntitlementMapper passengerEntitlementMapper;
     PhoneHasher phoneHasher;
+    EntitlementOcrService entitlementOcrService;
+    PassengerIdentityRepository passengerIdentityRepository;
     PhoneEncryptor phoneEncryptor;
     SystemLogService systemLogService;
     Clock clock;
+    NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -101,7 +113,9 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             String phoneNumber,
             String issuerName,
             String issuerReference,
-            MultipartFile evidenceFile) {
+            String documentExpiry,
+            MultipartFile photoEvidence,
+            MultipartFile photoExtra) {
         log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {}", userAccountId, entitlementCode);
         Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -109,6 +123,10 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         EntitlementType type = entitlementTypeRepository.findByEntitlementCode(entitlementCode)
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
         if (!Boolean.TRUE.equals(type.getRequiresEvidence()) || Boolean.TRUE.equals(type.getAutoDerivedFromDob())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
+        }
+        String documentType = GeminiEntitlementOcrServiceImpl.DOCUMENT_TYPES.get(type.getEntitlementCode());
+        if (documentType == null) {
             throw new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_APPLYABLE);
         }
         // One PENDING locks further submits (any entitlement type) until staff decides.
@@ -122,11 +140,24 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 passenger.getPassengerId(), type.getEntitlementTypeId(), today)) {
             throw new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
-        // Prefer profile DOB; request DOB only fills when profile is empty.
-        validateContact(fullName, dateOfBirth, phoneNumber, type.getEntitlementCode(), issuerName);
-        validateImage(evidenceFile);
+        // The citizen ID is the root: its name and date of birth replace what the form carried (UNI-90 Q27).
+        PassengerIdentity card = passengerIdentityRepository.findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId()).stream()
+                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.APPROVED && identity.getIdFullName() != null)
+                .findFirst().orElse(null);
+        String contactName = card != null ? card.getIdFullName() : fullName;
+        LocalDate contactBirth = card != null && card.getIdDateOfBirth() != null ? card.getIdDateOfBirth() : dateOfBirth;
+        validateContact(contactName, contactBirth, phoneNumber, type.getEntitlementCode(), issuerName);
+        validateImage(photoEvidence);
+        boolean allowExtra = "FREE_POOR".equals(type.getEntitlementCode());
+        if (photoExtra != null && !photoExtra.isEmpty()) {
+            if (!allowExtra) {
+                throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
+            }
+            validateImage(photoExtra);
+        }
 
-        applyPassengerContact(passenger, fullName, dateOfBirth, phoneNumber, userAccountId);
+        String matchNote = compareProof(card, type.getEntitlementCode(), photoEvidence, photoExtra, documentExpiry);
+        applyPassengerContact(passenger, contactName, contactBirth, phoneNumber, userAccountId);
         passengerRepository.save(passenger);
         PassengerEntitlement entitlement = PassengerEntitlement.builder()
                 .passengerId(passenger.getPassengerId())
@@ -137,27 +168,120 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 .sourceChannel("APP")
                 .issuerName(blankToNull(issuerName))
                 .issuerReference(blankToNull(issuerReference))
+                .documentExpiry(clip(blankToNull(documentExpiry), 80))
+                .matchNote(matchNote)
                 .createdBy(userAccountId)
                 .updatedBy(userAccountId)
                 .build();
         entitlement = passengerEntitlementRepository.saveAndFlush(entitlement);
 
-        EvidenceFileStore.StoredFile stored = evidenceFileStore.validateAndStore(
-                evidenceFile, 0, "entitlements/" + entitlement.getPassengerEntitlementId() + "/");
-        String documentType = DOCUMENT_TYPE_BY_CODE.getOrDefault(type.getEntitlementCode(), "OTHER");
-        EntitlementEvidence evidence = EntitlementEvidence.builder()
+        String prefix = "entitlements/" + entitlement.getPassengerEntitlementId() + "/";
+        OffsetDateTime uploadedAt = OffsetDateTime.now(clock);
+        EvidenceFileStore.StoredFile primaryStored = evidenceFileStore.validateAndStore(photoEvidence, 0, prefix);
+        entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
                 .passengerEntitlementId(entitlement.getPassengerEntitlementId())
                 .documentType(documentType)
-                .storageKey(stored.storageKey())
-                .sha256(stored.sha256())
-                .uploadedAt(OffsetDateTime.now(clock))
-                .build();
-        entitlementEvidenceRepository.saveAndFlush(evidence);
+                .storageKey(primaryStored.storageKey())
+                .sha256(primaryStored.sha256())
+                .uploadedAt(uploadedAt)
+                .build());
+        if (photoExtra != null && !photoExtra.isEmpty()) {
+            EvidenceFileStore.StoredFile extraStored = evidenceFileStore.validateAndStore(photoExtra, 1, prefix);
+            entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
+                    .passengerEntitlementId(entitlement.getPassengerEntitlementId())
+                    .documentType(documentType + "_EXTRA")
+                    .storageKey(extraStored.storageKey())
+                    .sha256(extraStored.sha256())
+                    .uploadedAt(uploadedAt)
+                    .build());
+        }
 
+        // Tells the staff who review entitlements that a new application waits (UNI-81 B15, Q7; permission ENTITLEMENT:REVIEW).
+        notificationPublisher.publishToPermissionHolders("ENTITLEMENT:REVIEW", NotificationTemplateCode.ENTITLEMENT_SUBMITTED,
+                Map.of("passengerName", passenger.getFullName() == null || passenger.getFullName().isBlank() ? "một hành khách" : passenger.getFullName().strip(),
+                        "entitlementName", type.getEntitlementName(),
+                        "submittedAt", NotificationFormats.dateTime(entitlement.getCreatedAt()),
+                        "evidenceLine", evidenceLine(photoExtra)),
+                Map.of("passengerEntitlementId", entitlement.getPassengerEntitlementId().toString()));
+        // Confirms to the passenger that the application was received (UNI-81 B15; in the app only, like the top-up).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_RECEIVED, passenger.getPassengerId(),
+                Map.of("entitlementName", type.getEntitlementName(),
+                        "submittedAt", NotificationFormats.dateTime(entitlement.getCreatedAt()),
+                        "evidenceLine", evidenceLine(photoExtra)), Map.of(),
+                Map.of("passengerEntitlementId", entitlement.getPassengerEntitlementId().toString())));
         systemLogService.log("PassengerEntitlementApplicationService", "submitApplication", "INFO",
                 "passenger=" + passenger.getPassengerId() + " type=" + entitlementCode);
         log.info("[PassengerEntitlementApplicationService.submitApplication] created {}", entitlement.getPassengerEntitlementId());
         return toResponse(entitlement, passenger.getFullName());
+    }
+
+    // Reads the proof on the server and sorts it in three levels (UNI-90 Q28):
+    //  1. name, date of birth and province all match: noted as matching, staff approve quickly;
+    //  2. anything differs (abbreviated or reordered name, another date, another province): staff look closely, the lines say what differs;
+    //  3. clear technical faults are refused at once: the proof is expired, the photo cannot be read or is the wrong document.
+    // A reading service that is down is not the rider's fault: the application goes to staff with a note. Staff always decide.
+    private String compareProof(PassengerIdentity card, String entitlementCode, MultipartFile primary, MultipartFile extra,
+            String typedExpiry) {
+        if (card == null) {
+            return "Chưa có dữ liệu căn cước để đối chiếu.";
+        }
+        EntitlementOcrResponse document;
+        try {
+            document = entitlementOcrService.extract(entitlementCode, primary, extra);
+        } catch (AppException ex) {
+            ErrorCode code = ex.getErrorCode();
+            if (code == ErrorCode.IDENTITY_OCR_UNAVAILABLE || code == ErrorCode.IDENTITY_OCR_NOT_CONFIGURED) {
+                log.info("[PassengerEntitlementApplicationService.compareProof] reading service not available, staff compare by eye");
+                return "Chưa đọc được giấy tờ tự động, cần nhân viên đối chiếu.";
+            }
+            if (code == ErrorCode.IDENTITY_OCR_FAILED) {
+                throw new AppException(ErrorCode.ENTITLEMENT_DOC_UNREADABLE);
+            }
+            throw ex;
+        }
+        LocalDate today = LocalDate.now(clock);
+        for (String printed : new String[] {document.getConfirmationValidTo(), document.getCourseOrExpiry(), typedExpiry}) {
+            if (IdentityMatchCalculator.parseDate(printed).map(date -> date.isBefore(today)).orElse(false)) {
+                throw new AppException(ErrorCode.ENTITLEMENT_DOC_EXPIRED);
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        boolean allMatch = true;
+        if (document.getFullName() == null || document.getFullName().isBlank()) {
+            lines.add("! Họ tên: chưa đọc được trên giấy tờ");
+            allMatch = false;
+        } else if (IdentityMatchCalculator.sameName(card.getIdFullName(), document.getFullName())) {
+            lines.add("✓ Họ tên: khớp với căn cước");
+        } else {
+            lines.add("! Họ tên: giấy tờ ghi “" + document.getFullName().strip() + "”, căn cước ghi “" + card.getIdFullName() + "”");
+            allMatch = false;
+        }
+        Optional<LocalDate> documentBirth = IdentityMatchCalculator.parseDate(document.getDateOfBirth());
+        if (documentBirth.isEmpty()) {
+            lines.add("✓ Ngày sinh: giấy tờ không in hoặc chưa đọc được");
+        } else if (card.getIdDateOfBirth() == null || documentBirth.get().equals(card.getIdDateOfBirth())) {
+            lines.add("✓ Ngày sinh: khớp với căn cước");
+        } else {
+            lines.add("! Ngày sinh: giấy tờ ghi " + documentBirth.get() + ", căn cước ghi " + card.getIdDateOfBirth());
+            allMatch = false;
+        }
+        String documentPlace = document.getHouseholdAddress();
+        if (documentPlace == null || documentPlace.isBlank() || card.getIdPlaceOfOrigin() == null) {
+            lines.add("✓ Quê quán, địa chỉ: không có đủ dữ liệu để so");
+        } else if (IdentityMatchCalculator.samePlace(card.getIdPlaceOfOrigin(), documentPlace)) {
+            lines.add("✓ Quê quán, địa chỉ: cùng tỉnh, thành với căn cước");
+        } else {
+            lines.add("! Quê quán, địa chỉ: khác tỉnh, thành với căn cước");
+            allMatch = false;
+        }
+        lines.add(0, allMatch ? "KHỚP: có thể duyệt nhanh" : "CẦN KIỂM TRA KỸ: có điểm không khớp");
+        return clip(String.join("\n", lines), 400);
+    }
+
+    // " kèm 2 tệp minh chứng": the primary photo plus the extra one when the passenger sent it.
+    private static String evidenceLine(MultipartFile photoExtra) {
+        int files = photoExtra != null && !photoExtra.isEmpty() ? 2 : 1;
+        return " kèm " + files + " tệp minh chứng";
     }
 
     @Override
@@ -165,16 +289,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     public DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
         log.info("[PassengerEntitlementApplicationService.downloadMyEvidence] user={} entitlement={} evidence={}",
                 userAccountId, passengerEntitlementId, evidenceId);
-        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        PassengerEntitlement entitlement = passengerEntitlementRepository.findById(passengerEntitlementId)
-                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
-        if (!passenger.getPassengerId().equals(entitlement.getPassengerId())) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-        EntitlementEvidence evidence = entitlementEvidenceRepository
-                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
-                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+        EntitlementEvidence evidence = findOwnEvidence(userAccountId, passengerEntitlementId, evidenceId);
         Resource resource = evidenceStorage.loadAsResource(evidence.getStorageKey());
         String fileName = evidence.getDocumentType() + extensionOf(evidence.getStorageKey());
         String contentType = contentTypeOf(evidence.getStorageKey());
@@ -185,6 +300,29 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             // length optional for stream
         }
         return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    // Gives a signed URL after the same ownership check as the download (UNI-86 Q12).
+    @Override
+    @Transactional(readOnly = true)
+    public EvidenceUrlResponse myEvidenceUrl(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
+        log.info("[PassengerEntitlementApplicationService.myEvidenceUrl] user={} entitlement={} evidence={}",
+                userAccountId, passengerEntitlementId, evidenceId);
+        return evidenceStorage.createSignedUrl(findOwnEvidence(userAccountId, passengerEntitlementId, evidenceId).getStorageKey());
+    }
+
+    // The evidence row of an application the caller owns (UNI-102 Q3 b).
+    private EntitlementEvidence findOwnEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId) {
+        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerEntitlement entitlement = passengerEntitlementRepository.findById(passengerEntitlementId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
+        if (!passenger.getPassengerId().equals(entitlement.getPassengerId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        return entitlementEvidenceRepository
+                .findByPassengerEntitlementIdAndEvidenceId(passengerEntitlementId, evidenceId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
     }
 
     private void assertVerifiedEnough(Passenger passenger) {
@@ -209,9 +347,17 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         if (!dateOfBirth.isBefore(today) || dateOfBirth.isBefore(today.minusYears(MAX_AGE_YEARS))) {
             throw new AppException(ErrorCode.DATE_OF_BIRTH_INVALID);
         }
-        if ("PRIORITY_STUDENT".equals(entitlementCode) && (issuerName == null || issuerName.isBlank())) {
+        if (requiresIssuerName(entitlementCode) && (issuerName == null || issuerName.isBlank())) {
             throw new AppException(ErrorCode.ENTITLEMENT_ISSUER_REQUIRED);
         }
+    }
+
+    private static boolean requiresIssuerName(String entitlementCode) {
+        return "PRIORITY_STUDENT".equals(entitlementCode)
+                || "FREE_POOR".equals(entitlementCode)
+                || "FREE_DISABLED".equals(entitlementCode)
+                || "FREE_MERIT".equals(entitlementCode)
+                || "PRIORITY_IZ_WORKER".equals(entitlementCode);
     }
 
     private void validateImage(MultipartFile evidenceFile) {
@@ -253,6 +399,13 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static String clip(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static String extensionOf(String storageKey) {

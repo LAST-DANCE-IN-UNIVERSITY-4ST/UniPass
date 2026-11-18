@@ -13,6 +13,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.service.SystemLogService;
 
 /**
  * Security errors in the ApiResponse envelope: 401 without a valid session, 403 for a missing permission
@@ -23,6 +24,7 @@ import vn.unipass.exception.ErrorCode;
 public class RestSecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
     private final ObjectMapper objectMapper;
+    private final SystemLogService systemLogService;
 
     // Rejects a request without a session, with a fake session ID, or with an expired session (UP-IAM-14).
     @Override
@@ -35,6 +37,10 @@ public class RestSecurityErrorHandler implements AuthenticationEntryPoint, Acces
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
             AccessDeniedException accessDeniedException) throws IOException {
+        String uri = request.getRequestURI();
+        if (!uri.contains("/system-logs")) {
+            systemLogService.log("System", "accessDenied", "WARN", request.getMethod() + " " + uri);
+        }
         write(response, ErrorCode.UNAUTHORIZED);
     }
 

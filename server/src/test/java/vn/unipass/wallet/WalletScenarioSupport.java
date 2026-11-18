@@ -58,11 +58,24 @@ import vn.unipass.service.LedgerService;
 // (UNI-75), and @TestPropertySource always wins over an inherited OS environment variable, so this is the one place
 // that keeps this test class's result independent of whatever is sitting in the developer's .env.
 @TestPropertySource(properties = {
+        "unipass.tap.gps-stop-radius-meters=100",
+        "unipass.tap.same-trip-minutes=30",
         "unipass.seed.wallet-demo.enabled=true",
         "unipass.seed.ticket-demo.enabled=false",
-        "unipass.seed.network-demo.enabled=false",
         "unipass.seed.clearing-demo.enabled=false",
-        "unipass.seed.entitlement-catalog.enabled=false"
+        "unipass.seed.entitlement-catalog.enabled=false",
+        // UNI-79: these tests use the direct top-up as a fixture, so it is on here; the gateway keys are inert placeholders
+        // (gateway off) that keep the context independent of the developer's .env. ZaloPayTopUpScenarioTest overrides them.
+        "unipass.payment.direct-top-up-enabled=true",
+        "unipass.zalopay.enabled=false",
+        "unipass.zalopay.app-id=553",
+        "unipass.zalopay.key1=unused",
+        "unipass.zalopay.key2=unused",
+        "unipass.zalopay.create-url=https://sb-openapi.zalopay.vn/v2/create",
+        "unipass.zalopay.query-url=http://localhost:9/unused",
+        "unipass.zalopay.redirect-url=http://localhost:3000/wallet/topup-result",
+        "unipass.zalopay.callback-url=",
+        "unipass.zalopay.expire-minutes=15"
 })
 public abstract class WalletScenarioSupport {
 
@@ -205,7 +218,19 @@ public abstract class WalletScenarioSupport {
         db.update("insert into tblTransitAccount (TransitAccountId, PassengerId, AccountType, Status, OpenedAt, CreatedBy, UpdatedBy) "
                 + "values (?, ?, 'STORED_VALUE', ?, now(), ?, ?)", transitAccountId, passengerId, accountStatus, userId, userId);
         setWalletPin(transitAccountId);
+        verifyIdentity(passengerId, userId);
         return new Wallet(userId, email, passengerId, transitAccountId);
+    }
+
+    // The virtual card (QR) is activated only for a rider whose citizen ID is verified (UNI-90, answer of 16/11/2026), so the
+    // wallets of these scenarios hold an approved identity. A random hash keeps the ID number unique per wallet.
+    protected void verifyIdentity(UUID passengerId, UUID userId) {
+        byte[] hash = new byte[32];
+        new java.security.SecureRandom().nextBytes(hash);
+        admin().update("insert into tblPassengerIdentity (PassengerId, IdentityType, IdNumberHash, IdNumberEnc, IdNumberLast4, IsPrimary, "
+                + "PhotoStorageKey, PhotoSha256, ReviewStatus, VerifiedAt, VerifiedMethod, CreatedBy, UpdatedBy) "
+                + "values (?, 'CCCD', ?, decode('bb','hex'), '0000', true, 'seed.png', repeat('a', 64), 'APPROVED', now(), 'EKYC_OCR', ?, ?)",
+                passengerId, hash, userId, userId);
     }
 
     // The PIN every topUp() call sends (UNI-75 Q8); writes tblWalletPin directly, the same shortcut setBalance() takes.

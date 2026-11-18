@@ -14,12 +14,14 @@ import vn.unipass.dto.response.wallet.QrCodeResponse;
 import vn.unipass.entity.FareMedium;
 import vn.unipass.entity.Passenger;
 import vn.unipass.enums.FareMediumStatus;
+import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.enums.MediumType;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.FareMediumMapper;
 import vn.unipass.repository.FareMediumRepository;
+import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
@@ -38,6 +40,7 @@ public class PassengerFareMediumServiceImpl implements PassengerFareMediumServic
     FareMediumRepository fareMediumRepository;
     TransitAccountRepository transitAccountRepository;
     PassengerRepository passengerRepository;
+    PassengerIdentityRepository passengerIdentityRepository;
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
@@ -58,13 +61,20 @@ public class PassengerFareMediumServiceImpl implements PassengerFareMediumServic
                 .orElse(List.of());
     }
 
-    // Activates the virtual card of an account the caller owns. Source: srs-05 UP-WAL-02; UNI-28 Q3.
+    // Activates the virtual card of an account the caller owns, only after the citizen ID is verified. Source: srs-05 UP-WAL-02; UNI-28 Q3; UNI-90 (answer of 16/11/2026).
     @Override
     @Transactional
     public FareMediumResponse activateAppQr(UUID transitAccountId) {
         UUID userId = currentUserService.currentUserId();
         log.info("[PassengerFareMediumService.activateAppQr] User {} activates a virtual card on account {}", userId, transitAccountId);
         requireOwner(userId, transitAccountId, "activateAppQr");
+        boolean verified = passengerRepository.findByUserAccountId(userId)
+                .map(passenger -> passengerIdentityRepository.existsByPassengerIdAndReviewStatus(passenger.getPassengerId(), IdentityReviewStatus.APPROVED))
+                .orElse(false);
+        if (!verified) {
+            log.warn("[PassengerFareMediumService.activateAppQr] User {} has no verified citizen ID", userId);
+            throw new AppException(ErrorCode.IDENTITY_REQUIRED_FOR_CARD);
+        }
         return fareMediumService.activateCard(transitAccountId, MediumType.APP_QR, null);
     }
 

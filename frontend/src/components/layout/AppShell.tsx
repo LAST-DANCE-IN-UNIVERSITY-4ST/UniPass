@@ -46,21 +46,20 @@ export function AppShell({ children }: AppShellProps) {
           trigger={null}
           width={240}
           collapsedWidth={80}
-          className="hidden lg:block !bg-primary-dark border-r border-surface/10 flex-shrink-0 select-none"
-          style={{ backgroundColor: "var(--color-primary-dark)" }}
+          className="hidden lg:block !bg-primary-deep border-r border-surface/10 flex-shrink-0 select-none"
+          style={{ backgroundColor: "var(--color-primary-deep)" }}
         >
-          <div className="sticky top-18 flex max-h-[calc(100dvh-4.5rem)] min-h-[calc(100dvh-4.5rem)] flex-col overflow-y-auto py-2">
+          <div
+            className="sticky top-18 flex max-h-[calc(100dvh-4.5rem)] min-h-[calc(100dvh-4.5rem)] flex-col overflow-y-auto py-2"
+            style={{
+              backgroundColor: "var(--color-primary-deep)",
+              backgroundImage: collapsed ? undefined : "url('/images/sidebar-bg.jpg?v=3')",
+              backgroundSize: "100% auto",
+              backgroundPosition: "center bottom",
+              backgroundRepeat: "no-repeat",
+            }}
+          >
             <SidebarNavigation collapsed={collapsed} />
-            {!collapsed ? (
-              <div className="mt-auto px-3 pb-3 pt-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/images/sidebar-vision.png?v=1"
-                  alt={t("layout.sidebarSlogan", { fallback: "Một tài khoản, một vé, xe buýt và metro Thủ đô" })}
-                  className="block w-full h-auto rounded-2xl"
-                />
-              </div>
-            ) : null}
           </div>
         </Sider>
 
@@ -88,7 +87,11 @@ export function AppShell({ children }: AppShellProps) {
               color: "var(--color-text-inverse)",
             },
             body: {
-              backgroundColor: "var(--color-primary-dark)",
+              backgroundColor: "var(--color-primary-deep)",
+              backgroundImage: "url('/images/sidebar-bg.jpg?v=3')",
+              backgroundSize: "100% auto",
+              backgroundPosition: "center bottom",
+              backgroundRepeat: "no-repeat",
               padding: "0.5rem",
             },
           }}
@@ -98,11 +101,23 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Content Container */}
         <Content
-          className={`flex min-w-0 flex-1 flex-col min-h-[calc(100dvh-4.5rem)] overflow-x-hidden bg-page text-text ${isPassenger ? "pb-16 md:pb-0" : ""
-            }`}
+          className={`flex min-w-0 flex-1 flex-col min-h-[calc(100dvh-4rem)] overflow-x-hidden bg-page text-text sm:min-h-[calc(100dvh-4.5rem)] ${
+            isPassenger
+              ? "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0"
+              : ""
+          }`}
         >
-          <div className="w-full min-w-0 flex-1 p-4 sm:p-6 md:p-8">{children}</div>
-          <Footer />
+          <div
+            className={`w-full min-w-0 flex-1 ${
+              isPassenger ? "mx-auto max-w-lg px-3 py-3 sm:max-w-none sm:p-6 md:p-8" : "p-4 sm:p-6 md:p-8"
+            }`}
+          >
+            {children}
+          </div>
+          {/* Full footer is too dense on passenger phones; keep it from md up. */}
+          <div className={isPassenger ? "hidden md:block" : undefined}>
+            <Footer />
+          </div>
         </Content>
       </Layout>
 

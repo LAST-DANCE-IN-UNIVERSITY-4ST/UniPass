@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,9 @@ import vn.unipass.dto.response.identity.IdentityReviewResponse;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerIdentity;
 import vn.unipass.enums.IdentityReviewStatus;
+import vn.unipass.domain.notification.NotificationEvent;
+import vn.unipass.enums.NotificationTemplateCode;
+import vn.unipass.service.NotificationPublisher;
 import vn.unipass.enums.IdentityVerifiedMethod;
 import vn.unipass.enums.PassengerVerificationLevel;
 import vn.unipass.exception.AppException;
@@ -26,6 +30,7 @@ import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
 import vn.unipass.service.IdentityReviewService;
+import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.PhotoStorageService;
 import vn.unipass.service.SystemLogService;
 
@@ -45,6 +50,7 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
     PassengerIdentityMapper passengerIdentityMapper;
     SystemLogService systemLogService;
     Clock clock;
+    NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -71,15 +77,16 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public DownloadedEvidence downloadPhoto(Long passengerIdentityId) {
-        log.info("[IdentityReviewService.downloadPhoto] {}", passengerIdentityId);
+    public DownloadedEvidence downloadPhoto(Long passengerIdentityId, String side) {
+        log.info("[IdentityReviewService.downloadPhoto] {} side={}", passengerIdentityId, side);
         PassengerIdentity identity = requireIdentity(passengerIdentityId);
-        if (identity.getPhotoStorageKey() == null || identity.getPhotoStorageKey().isBlank()) {
+        String storageKey = resolvePhotoKey(identity, side);
+        if (storageKey == null || storageKey.isBlank()) {
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
         }
-        Resource resource = photoStorageService.loadAsResource(identity.getPhotoStorageKey());
-        String storageKey = identity.getPhotoStorageKey();
-        String fileName = "identity-" + identity.getPassengerIdentityId() + extensionOf(storageKey);
+        Resource resource = photoStorageService.loadAsResource(storageKey);
+        String sideLabel = isBackSide(side) ? "back" : "front";
+        String fileName = "identity-" + identity.getPassengerIdentityId() + "-" + sideLabel + extensionOf(storageKey);
         String contentType = contentTypeOf(storageKey);
         long size = 0L;
         try {
@@ -88,6 +95,20 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
             // optional
         }
         return new DownloadedEvidence(resource, fileName, contentType, size);
+    }
+
+    private static String resolvePhotoKey(PassengerIdentity identity, String side) {
+        if (isBackSide(side)) {
+            return identity.getPhotoBackStorageKey();
+        }
+        return identity.getPhotoStorageKey();
+    }
+
+    private static boolean isBackSide(String side) {
+        if (side == null || side.isBlank()) {
+            return false;
+        }
+        return "back".equalsIgnoreCase(side.strip());
     }
 
     @Override
@@ -119,6 +140,12 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
             passengerRepository.saveAndFlush(passenger);
         }
 
+        // Tells the passenger the review result (UNI-81 Q5, B15).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
+                Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
+                        "nextStep", "Bạn đã có thể nộp hồ sơ miễn giảm trên ứng dụng."),
+                Map.of(), Map.of("passengerIdentityId", passengerIdentityId)));
         systemLogService.log("IdentityReviewService", "approve", "INFO",
                 "identity=" + passengerIdentityId + " passenger=" + passenger.getPassengerId());
         log.info("[IdentityReviewService.approve] done {}", passengerIdentityId);
@@ -142,6 +169,13 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         identity.setUpdatedBy(reviewerUserAccountId);
         passengerIdentityRepository.saveAndFlush(identity);
 
+        // Tells the passenger the review result and the reason (UNI-81 Q5, B15).
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, identity.getPassengerId(),
+                Map.of("result", "từ chối", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "reviewedAt", NotificationFormats.dateTime(OffsetDateTime.now(clock)),
+                        "reasonLine", " Lý do: " + rejectReason.strip() + ".",
+                        "nextStep", "Vui lòng kiểm tra lý do và nộp lại hồ sơ."),
+                Map.of(), Map.of("passengerIdentityId", passengerIdentityId)));
         systemLogService.log("IdentityReviewService", "reject", "INFO", "identity=" + passengerIdentityId);
         log.info("[IdentityReviewService.reject] done {}", passengerIdentityId);
         return toResponse(identity);

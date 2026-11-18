@@ -1,6 +1,7 @@
 package vn.unipass.passenger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
@@ -60,7 +61,8 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                     "0901234567",
                     "Đại học Bách khoa Hà Nội",
                     null,
-                    pngFile());
+                    null,
+                    pngFile(), null);
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
@@ -79,10 +81,13 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0912345678",
                 "Đại học Kinh tế Quốc dân",
                 "SV001",
-                pngFile());
+                "2027-06-30",
+                pngFile(), null);
+        assertThat(created.getDocumentExpiry()).isEqualTo("2027-06-30");
         assertThat(created.getApprovalStatus()).isEqualTo("PENDING");
         assertThat(created.getSourceChannel()).isEqualTo("APP");
         assertThat(created.getEvidenceFiles()).hasSize(1);
+        assertThat(created.getEvidenceFiles().get(0).getDocumentType()).isEqualTo("STUDENT_CARD");
         assertThat(created.getIssuerName()).isEqualTo("Đại học Kinh tế Quốc dân");
         String fullName = admin().queryForObject(
                 "select FullName from tblPassenger where PassengerId = ?", String.class, pax.passengerId());
@@ -108,9 +113,10 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                     "Nguyen Van C",
                     LocalDate.of(1990, 1, 1),
                     "0923456789",
+                    "UBND phường C",
                     null,
                     null,
-                    empty);
+                    empty, pngFile());
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.EVIDENCE_FILE_EMPTY);
@@ -129,10 +135,12 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0934567890",
                 "Đại học Công nghệ — ĐHQGHN",
                 null,
-                pngFile());
+                null,
+                pngFile(), null);
         // Approve qua service (không login staff — OTP mail cần MailHog; quyền SUPPORT_AGENT lấy từ seed).
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
+        addFacePhoto(created.getPassengerEntitlementId());
         EntitlementApplicationResponse approved = reviewService.approve(created.getPassengerEntitlementId(), staffId);
         assertThat(approved.getApprovalStatus()).isEqualTo("APPROVED");
         assertThat(approved.getReviewedBy()).isEqualTo(staffId);
@@ -152,9 +160,11 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0945678901",
                 "Đại học Bách khoa Hà Nội",
                 null,
-                pngFile());
+                null,
+                pngFile(), null);
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
+        addFacePhoto(created.getPassengerEntitlementId());
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
         assertThat(entitlementService.hasValidPriorityEntitlement(pax.passengerId(), LocalDate.now(clock))).isTrue();
     }
@@ -169,9 +179,10 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "Nguyen Van F",
                 LocalDate.of(1985, 6, 6),
                 "0956789012",
+                "UBND phường F",
                 null,
                 null,
-                pngFile());
+                pngFile(), pngFile());
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         EntitlementApplicationResponse rejected =
@@ -190,9 +201,10 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "Nguyen Van G",
                 LocalDate.of(1980, 7, 7),
                 "0967890123",
+                "Sở LĐ-TBXH",
                 null,
                 null,
-                pngFile());
+                pngFile(), null);
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
         try {
@@ -213,9 +225,10 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "Nguyen Van H",
                 LocalDate.of(1975, 8, 8),
                 "0978901234",
+                "Ban Người có công",
                 null,
                 null,
-                pngFile());
+                pngFile(), null);
         Long evidenceId = created.getEvidenceFiles().get(0).getEvidenceId();
         var downloaded = reviewService.downloadEvidence(created.getPassengerEntitlementId(), evidenceId);
         assertThat(downloaded.resource()).isNotNull();
@@ -232,9 +245,10 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "Nguyen Van I",
                 LocalDate.of(1995, 9, 9),
                 "0989012345",
+                "KCN Thăng Long",
                 null,
                 null,
-                pngFile());
+                pngFile(), null);
         Cookie session = loginAs(pax.email());
         String token = UUID.randomUUID().toString();
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/entitlements/" + created.getPassengerEntitlementId() + "/approve")
@@ -244,6 +258,57 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
+    }
+
+    private EntitlementApplicationResponse submitProofFor(Pax pax) {
+        return applicationService.submitApplication(
+                pax.userId(), "FREE_MERIT", "Nguyen Van K", LocalDate.of(1975, 8, 8), "0978901234", "Ban Người có công", null, null,
+                pngFile(), null);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions getAs(String path, Cookie session) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1" + path).cookie(session));
+    }
+
+    @Test
+    @DisplayName("UNI-86 T1 a reviewer asks for the signed URL of an application's evidence image: 200 with url and expiresAt (Q12)")
+    void uni86_t1_reviewerGetsSignedUrl() throws Exception {
+        EntitlementApplicationResponse created = submitProofFor(newPassenger("COUNTER_VERIFIED"));
+        Long evidenceId = created.getEvidenceFiles().get(0).getEvidenceId();
+        Cookie reviewer = staffSession("fmc.support-agent");
+
+        getAs("/entitlements/" + created.getPassengerEntitlementId() + "/evidence/" + evidenceId + "/download-url", reviewer)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").isNotEmpty())
+                .andExpect(jsonPath("$.data.expiresAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("UNI-86 T2 another passenger cannot get the signed URL of someone else's evidence: 403 UNAUTHORIZED; the owner can (Q12)")
+    void uni86_t2_onlyTheOwnerGetsTheSignedUrl() throws Exception {
+        Pax owner = newPassenger("COUNTER_VERIFIED");
+        Pax other = newPassenger("COUNTER_VERIFIED");
+        EntitlementApplicationResponse created = submitProofFor(owner);
+        Long evidenceId = created.getEvidenceFiles().get(0).getEvidenceId();
+        String path = "/passengers/me/entitlements/" + created.getPassengerEntitlementId() + "/evidence/" + evidenceId + "/download-url";
+
+        getAs(path, loginAs(other.email()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()));
+        getAs(path, loginAs(owner.email()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.url").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("UNI-86 T5 the signed URL of an evidence id that does not exist: 404 EVIDENCE_NOT_FOUND (Q12)")
+    void uni86_t5_unknownEvidenceIsNotFound() throws Exception {
+        EntitlementApplicationResponse created = submitProofFor(newPassenger("COUNTER_VERIFIED"));
+        Cookie reviewer = staffSession("fmc.support-agent");
+
+        getAs("/entitlements/" + created.getPassengerEntitlementId() + "/evidence/999999/download-url", reviewer)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(ErrorCode.EVIDENCE_NOT_FOUND.getMessage()));
     }
 
     @Test
@@ -258,9 +323,11 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                 "0990123456",
                 "Đại học Công nghệ — ĐHQGHN",
                 null,
-                pngFile());
+                null,
+                pngFile(), null);
         UUID staffId = admin().queryForObject(
                 "select UserAccountId from tblUserAccount where LoginIdentifier like 'fmc.support-agent@%'", UUID.class);
+        addFacePhoto(created.getPassengerEntitlementId());
         reviewService.approve(created.getPassengerEntitlementId(), staffId);
         try {
             applicationService.submitApplication(
@@ -271,10 +338,17 @@ class EntitlementApplicationScenarioTest extends EntitlementScenarioSupport {
                     "0990123456",
                     "Đại học Công nghệ — ĐHQGHN",
                     null,
-                    pngFile());
+                    null,
+                    pngFile(), null);
             throw new AssertionError("expected AppException");
         } catch (AppException ex) {
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS);
         }
+    }
+
+    // An application filed in the app carries the rider's face photo as evidence; staff cannot approve it without one (UNI-90, 16/11/2026).
+    private void addFacePhoto(UUID passengerEntitlementId) {
+        admin().update("insert into tblEntitlementEvidence (PassengerEntitlementId, DocumentType, StorageKey, Sha256, UploadedAt) "
+                + "values (?, 'FACE_PHOTO', ?, repeat('a', 64), now())", passengerEntitlementId, "entitlements/test/face/" + passengerEntitlementId + ".jpg");
     }
 }

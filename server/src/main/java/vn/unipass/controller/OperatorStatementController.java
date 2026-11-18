@@ -22,6 +22,7 @@ import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
+import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.clearing.StatementDetailResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.service.OperatorStatementService;
@@ -136,6 +137,24 @@ public class OperatorStatementController {
                 .contentLength(evidence.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, dispositionType + "; filename=\"" + evidence.fileName() + "\"")
                 .body(evidence.resource());
+    }
+
+    @Operation(summary = "Get a signed URL of a statement evidence file",
+            description = "Needs the SETTLEMENT:READ permission with OWN_ORGANIZATION scope, the same rule as the download. Returns a "
+                    + "short-lived URL the browser opens directly on the file store, so the preview does not pass through the API. "
+                    + "Source: srs-08 UP-CLR-29, 08 §4.14; UNI-86 Q12.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The signed URL and when it expires."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller belongs to another organization (UNAUTHORIZED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such evidence file (EVIDENCE_NOT_FOUND)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The file store did not answer in time (EVIDENCE_STORAGE_UNAVAILABLE).")
+    })
+    @PreAuthorize("hasAuthority('SETTLEMENT:READ')")
+    @GetMapping("/{operatorStatementId}/evidence/{evidenceId}/download-url")
+    public ApiResponse<EvidenceUrlResponse> evidenceUrl(
+            @Parameter(description = "Operator Statement ID.") @PathVariable UUID operatorStatementId,
+            @Parameter(description = "Evidence ID.") @PathVariable Long evidenceId) {
+        return ApiResponse.success(ResponseMessage.EVIDENCE_URL_SUCCESS, operatorStatementService.evidenceUrl(operatorStatementId, evidenceId));
     }
 
     @Operation(summary = "Delete statement evidence file",

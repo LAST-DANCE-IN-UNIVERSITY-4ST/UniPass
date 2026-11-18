@@ -8,13 +8,13 @@ import {
   ScanOutlined,
   AlertOutlined,
   ScheduleOutlined,
-  QrcodeOutlined,
+  HomeOutlined,
+  CompassOutlined,
+  NodeIndexOutlined,
   WalletOutlined,
-  HistoryOutlined,
+  FileDoneOutlined,
   UserOutlined,
-  BulbOutlined,
   SafetyCertificateOutlined,
-  IdcardOutlined,
 } from "@ant-design/icons"
 import type { CurrentUser, UserType } from "../../types/auth"
 
@@ -28,6 +28,8 @@ export interface NavItem {
   permission?: string
   /** Allowed roles (matched against CurrentUser.roles) */
   roles?: readonly string[]
+  /** When true, omit from the sidebar and block direct URL access */
+  hidden?: boolean
 }
 
 export const STAFF_NAV_ITEMS: readonly NavItem[] = [
@@ -99,6 +101,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     icon: AlertOutlined,
     permission: "FRAUD:VIEW",
     roles: ["CLEARING_APPROVER", "REGULATOR_APPROVER", "SUPPORT_AGENT", "AUDITOR"],
+    hidden: true,
   },
   {
     key: "entitlement-review",
@@ -109,18 +112,24 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     permission: "ENTITLEMENT:REVIEW",
     roles: ["SUPPORT_AGENT"],
   },
-  {
-    key: "identity-review",
-    href: "/identity/review",
-    labelKey: "nav.identityReview",
-    fallbackLabel: "Duyệt danh tính",
-    icon: IdcardOutlined,
-    permission: "IDENTITY:REVIEW",
-    roles: ["OPERATOR_STAFF"],
-  },
 ]
 
+/** Passenger menu (UNI-80 Q2): home, tickets, wallet, trips, profile. One icon per feature (Q14). */
 export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
+  {
+    key: "home",
+    href: "/home",
+    labelKey: "nav.home",
+    fallbackLabel: "Trang chủ",
+    icon: HomeOutlined,
+  },
+  {
+    key: "directions",
+    href: "/journey",
+    labelKey: "nav.directions",
+    fallbackLabel: "Tìm đường",
+    icon: NodeIndexOutlined,
+  },
   {
     key: "tickets",
     href: "/tickets",
@@ -129,32 +138,18 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     icon: ScheduleOutlined,
   },
   {
-    key: "card",
-    href: "/card",
-    labelKey: "nav.myCard",
-    fallbackLabel: "Thẻ của tôi & QR",
-    icon: QrcodeOutlined,
-  },
-  {
     key: "wallet",
     href: "/wallet",
     labelKey: "nav.wallet",
-    fallbackLabel: "Ví điện tử",
+    fallbackLabel: "Ví",
     icon: WalletOutlined,
   },
   {
-    key: "history",
-    href: "/history",
-    labelKey: "nav.history",
-    fallbackLabel: "Lịch sử chuyến đi",
-    icon: HistoryOutlined,
-  },
-  {
-    key: "recommendations",
-    href: "/recommendations",
-    labelKey: "nav.recommendations",
-    fallbackLabel: "Gợi ý vé",
-    icon: BulbOutlined,
+    key: "trips",
+    href: "/trips",
+    labelKey: "nav.trips",
+    fallbackLabel: "Chuyến đi",
+    icon: CompassOutlined,
   },
   {
     key: "profile",
@@ -162,6 +157,22 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.profile",
     fallbackLabel: "Hồ sơ cá nhân",
     icon: UserOutlined,
+  },
+  {
+    key: "verify-identity",
+    href: "/verify-identity",
+    labelKey: "nav.verifyIdentity",
+    fallbackLabel: "Xác thực căn cước",
+    icon: SafetyCertificateOutlined,
+    hidden: true,
+  },
+  {
+    key: "refund-receipts",
+    href: "/receipts",
+    labelKey: "nav.refundReceipts",
+    fallbackLabel: "Hóa đơn hoàn tiền",
+    icon: FileDoneOutlined,
+    hidden: true,
   },
 ]
 
@@ -178,6 +189,14 @@ export function isAllowedRoute(pathname: string, userType: UserType): boolean {
     pathname === "/change-password" ||
     pathname.startsWith("/change-password/")
   ) {
+    return true
+  }
+
+  // The inbox is for every account; the channel settings exist for passengers only (UNI-81 Q10, Q16).
+  if (pathname === "/notifications/settings" || pathname.startsWith("/notifications/settings/")) {
+    return userType === "PASSENGER"
+  }
+  if (pathname === "/notifications" || pathname.startsWith("/notifications/")) {
     return true
   }
 
@@ -219,7 +238,9 @@ export function holds(user: NavUser, item: NavItem): boolean {
 
 /** Menu items of the user type that the user's role and permissions reach. */
 export function getNavItemsForUser(user: NavUser): readonly NavItem[] {
-  return getNavItemsForUserType(user.userType).filter((item) => holds(user, item))
+  return getNavItemsForUserType(user.userType).filter(
+    (item) => !item.hidden && holds(user, item)
+  )
 }
 
 /** The `userType` rule of `isAllowedRoute`, then the permission and role of the page the path belongs to. */
@@ -255,7 +276,13 @@ export function canAccessRoute(pathname: string, user: NavUser): boolean {
     const page = STAFF_NAV_ITEMS.find(
       (item) => pathname === item.href || pathname.startsWith(item.href + "/")
     )
-    return page === undefined || holds(user, page)
+    if (page === undefined) {
+      return true
+    }
+    if (page.hidden) {
+      return false
+    }
+    return holds(user, page)
   }
 
   return true

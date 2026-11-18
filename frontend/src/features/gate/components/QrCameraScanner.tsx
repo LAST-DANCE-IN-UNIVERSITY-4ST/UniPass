@@ -7,6 +7,8 @@ import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 /** Cooldown after an accepted decode — SPECS UNI-101 Q3 Answer a, N=700ms. */
 export const SCAN_COOLDOWN_MS = 700
+/** Same payload still in frame; short so ALIGHT idempotent re-scan can succeed. */
+export const SAME_PAYLOAD_COOLDOWN_MS = 1200
 
 type QrCameraScannerProps = {
   /** When false, camera stops (e.g. while a tap is in flight). */
@@ -33,6 +35,7 @@ export function QrCameraScanner({
   const streamRef = useRef<MediaStream | null>(null)
   const rafRef = useRef<number | null>(null)
   const lastAcceptedAtRef = useRef(0)
+  const lastPayloadRef = useRef("")
   const onScanRef = useRef(onScan)
   const onCameraErrorRef = useRef(onCameraError)
   const [cameraError, setCameraError] = useState<string | null>(null)
@@ -83,8 +86,11 @@ export function QrCameraScanner({
           if (code?.data) {
             const text = code.data.trim()
             const now = Date.now()
-            if (text && now - lastAcceptedAtRef.current >= SCAN_COOLDOWN_MS) {
+            const samePayloadCooling =
+              text === lastPayloadRef.current && now - lastAcceptedAtRef.current < SAME_PAYLOAD_COOLDOWN_MS
+            if (text && !samePayloadCooling && now - lastAcceptedAtRef.current >= SCAN_COOLDOWN_MS) {
               lastAcceptedAtRef.current = now
+              lastPayloadRef.current = text
               onScanRef.current(text)
             }
           }

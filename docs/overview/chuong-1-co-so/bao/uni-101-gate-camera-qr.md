@@ -2,24 +2,50 @@ Trạng thái dán: Sẵn sàng dán
 Phân hệ / Module: Đo (Measure) - Bảo
 Người phụ trách: Bảo
 Mã Jira: UNI-101
-Nguồn tham chiếu: `.vibe/UNI-101/SPECS.md`, `docs/specs/architecture/02-cong-nghe-va-demo.md` §4, `docs/specs/bao/00-module-do.md` §6
+Nguồn tham chiếu: Bản đặc tả chức năng quét QR bằng camera tại cổng, mô tả luồng demo, đặc tả module Đo (`.vibe/UNI-101/SPECS.md`, `docs/specs/architecture/02-cong-nghe-va-demo.md`, `docs/specs/bao/00-module-do.md`)
 
-# Chương 1 — Cơ sở: Quét QR camera tại cổng (UNI-101)
+# Chương 1 — Quét mã QR bằng camera tại cổng soát vé
 
-## 1.1 Khảo sát
+Chương này giải thích vì sao trang cổng cần đọc mã QR bằng camera thay cho việc dán chuỗi, quy định áp dụng và phạm vi của chức năng.
 
-Demo kiến trúc (`02-cong-nghe-va-demo.md` §4) mô tả camera laptop nhìn QR trên điện thoại; ô dán chuỗi chỉ khi camera hỏng. UNI-100 đã nối `POST /taps` nhưng `/gate` dùng ô dán làm chính (SPECS F.23).
+## 1.1. Bài toán
 
-## 1.2 Mô tả bài toán
+Luồng demo mô tả camera của máy tính nhìn vào mã QR trên điện thoại hành khách, và chỉ khi camera hỏng mới dùng ô dán chuỗi [1]. Sau chức năng quẹt thẻ, trang cổng dùng ô dán làm cách nhập chính thức và chưa có camera [2]. Như vậy hành khách phải sao chép chuỗi mã cho nhân viên, và buổi bảo vệ lệch khỏi kịch bản demo [1] [2].
 
-UNI-101 đưa camera + `jsQR` làm cách lấy `qrCode` chính trên `/gate`; vẫn gọi cùng API quẹt staff (`GATE:TAP`). Ô dán ẩn mặc định; hiện khi nhân viên bấm «Dán mã» hoặc khi camera lỗi (`getUserMedia` từ chối / không hỗ trợ) — panel tự chuyển sang chế độ dán (Answer Q4 **b**; sau sửa F1).
+Chức năng đưa camera làm cách lấy mã chính trên trang cổng. Mã đọc được vẫn gửi qua cùng lời gọi quẹt của nhân viên. Ô dán được ẩn mặc định, chỉ hiện khi nhân viên bấm nút dán mã hoặc khi camera lỗi [2].
 
-## 1.3 Tính cấp thiết
+## 1.2. Căn cứ pháp lý và quy định
 
-Không có quét quang học thì buổi bảo vệ lệch kịch bản demo §4 và thao tác khách phải copy chuỗi cho nhân viên.
+Bảng 1.1. Quy định áp dụng cho quét mã QR tại cổng
 
-## 1.4 Công nghệ
+| Quy định | Nội dung | Căn cứ |
+|---|---|---|
+| Màn cổng | Chọn tuyến, điểm, chiều; quét mã QR; ô dán chuỗi khi camera lỗi | [3] |
+| Điều kiện camera | Camera cần đủ sáng; điện thoại cách ống kính khoảng một gang tay | [1] |
+| Mã QR của hành khách | Đổi mỗi 30 giây | [4] |
+| Ô dán | Chỉ dùng khi camera hỏng trong buổi bảo vệ; gọi cùng lời gọi quẹt | [1] |
+| Cước | Giao diện web không tính cước | [4] [2] |
 
-Next.js App Router, Ant Design, `jsqr` (Q1 **a**), `getUserMedia` trên `localhost`/HTTPS. Không đổi Spring / migration.
+## 1.3. Mục tiêu của chức năng
 
-**Kết đoạn.** UNI-101 khôi phục đúng vai trò camera trong demo cổng mà không đụng hợp đồng `POST /taps`.
+1. Trang cổng hiện khung camera mặc định và ẩn ô dán (mục 3.3) [2].
+2. Khi camera đọc được mã hợp lệ, trang tự gửi quẹt một lần (mục 3.3) [2].
+3. Hai lần đọc liên tiếp khi lần đầu còn đang gửi chỉ tạo một lần gửi (mục 3.3) [2].
+4. Camera lỗi thì trang tự chuyển sang ô dán (mục 3.3) [2].
+
+## 1.4. Phạm vi và giới hạn
+
+Đã xây dựng: khung camera đọc mã, tự gửi quẹt, chặn gửi kép, chuyển sang ô dán khi lỗi, nút đổi giữa camera và ô dán [2].
+
+Không thuộc chức năng: thay đổi máy chủ hoặc lời gọi quẹt, lọc thiết bị theo điểm dừng, thẻ NFC, đầu đọc phần cứng, và việc thay đổi chu kỳ 30 giây của mã [2].
+
+Thư viện đọc mã là một thư viện JavaScript nhỏ do người phụ trách duyệt thêm vào danh sách thư viện được dùng; hai lựa chọn khác bị loại [2].
+
+**Kết đoạn.** Chương này nêu bài toán thay ô dán bằng camera, các quy định về màn cổng và mã QR, bốn mục tiêu và phạm vi chỉ ở giao diện.
+
+## Tài liệu tham chiếu
+
+[1] Mô tả công nghệ và luồng demo, mục 4 (luồng demo, đoạn về camera và ô dán chuỗi). (`docs/specs/architecture/02-cong-nghe-va-demo.md`)
+[2] Bản đặc tả chức năng "Quét mã QR bằng camera tại cổng", mục 1 đến mục 5 (câu trả lời duyệt ngày 04/11/2026). (`.vibe/UNI-101/SPECS.md`)
+[3] Đặc tả module Đo, mục 6 (màn hình). (`docs/specs/bao/00-module-do.md`)
+[4] Quy tắc nghiệp vụ đã khóa của dự án: mã QR của thẻ ảo đổi mỗi 30 giây, giao diện web không tính cước. (`CLAUDE.md`)

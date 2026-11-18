@@ -2,7 +2,7 @@
 # UniPass dev helper: short commands for the server terminal (Ubuntu, WSL, Git Bash).
 #
 #   unipass start      the one command: complete .env (node scripts/init-env.mjs), build and run the whole backend
-#                       (postgres, mailpit, ai, server) with Docker Compose, seeded, and print the URLs when ready
+#                       (postgres, mailpit, server) with Docker Compose, seeded, and print the URLs when ready
 #   unipass down       stop and remove the containers `unipass start` created
 #   unipass            restart the server from scratch with the current .env on the host (no Docker for the API); runs
 #                       in the foreground, Ctrl+C stops it
@@ -92,7 +92,7 @@ stop_server() {
   kill -9 $pids 2>/dev/null || true
 }
 
-# The one command: complete .env, then build and run the whole backend (postgres, mailpit, ai, server) with Docker
+# The one command: complete .env, then build and run the whole backend (postgres, mailpit, server) with Docker
 # Compose, waiting for every service's own healthcheck. Port: UNIPASS_PORT, else SERVER_PORT of .env, else 8080; a
 # busy port moves on to 8088 and up. Seed flags default to true in a freshly generated .env (scripts/init-env.mjs),
 # so a first run seeds demo data; an existing .env keeps whatever it already has (init-env.mjs never overwrites).
@@ -111,10 +111,11 @@ cmd_start() {
   fi
   export SERVER_PORT="$port"
   say "building and starting postgres, mailpit, ai and server (docker compose) ..."
-  (cd "$ROOT" && docker compose up -d --build --wait --wait-timeout 300 postgres mailpit ai server) \
+  (cd "$ROOT" && docker compose up -d --build --wait --wait-timeout 600 postgres mailpit ai server) \
     || die "docker compose did not reach healthy; check: docker compose logs server"
   say "ready:"
   say "  API      http://localhost:$port$( [ -n "${API_BASE_PATH:-}" ] && printf '%s' "$API_BASE_PATH" )"
+  say "  Web      cd frontend && npm run dev  ->  http://localhost:3000"
   say "  Swagger  http://localhost:$port/swagger-ui.html"
   say "  Mailpit  http://localhost:8025  (every OTP mail lands here)"
   say "stop with: unipass down"

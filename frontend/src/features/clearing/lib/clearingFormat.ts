@@ -31,34 +31,47 @@ export function formatPeriodMonth(periodStart?: string | null, runNo?: string | 
   return ""
 }
 
-export function formatDateTime(isoString?: string | null): string {
-  if (!isoString) return "-"
-  try {
-    const d = new Date(isoString)
-    if (isNaN(d.getTime())) return isoString
-    const day = String(d.getDate()).padStart(2, "0")
-    const month = String(d.getMonth() + 1).padStart(2, "0")
-    const year = d.getFullYear()
-    const hours = String(d.getHours()).padStart(2, "0")
-    const minutes = String(d.getMinutes()).padStart(2, "0")
-    return `${day}/${month}/${year} ${hours}:${minutes}`
-  } catch {
-    return isoString
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+const VN_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
+// Splits an instant into Vietnam-time parts (UNI-79 Q3: fixed Asia/Ho_Chi_Minh, not the browser zone).
+function vietnamParts(d: Date): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const part of VN_PARTS.formatToParts(d)) {
+    out[part.type] = part.value
   }
+  return out
 }
 
+// Shows an ISO instant as dd/MM/yyyy HH:mm in Vietnam time; a date-only value shows as dd/MM/yyyy (UNI-79 Q3).
+export function formatDateTime(isoString?: string | null): string {
+  if (!isoString) return "-"
+  const dateOnly = DATE_ONLY.exec(isoString)
+  if (dateOnly) return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1]}`
+  const d = new Date(isoString)
+  if (isNaN(d.getTime())) return isoString
+  const p = vietnamParts(d)
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`
+}
+
+// Shows an ISO date or instant as dd/MM/yyyy; a date-only value is cut as text so no time zone can shift it (UNI-79 Q3).
 export function formatDate(isoString?: string | null): string {
   if (!isoString) return "-"
-  try {
-    const d = new Date(isoString)
-    if (isNaN(d.getTime())) return isoString
-    const day = String(d.getDate()).padStart(2, "0")
-    const month = String(d.getMonth() + 1).padStart(2, "0")
-    const year = d.getFullYear()
-    return `${day}/${month}/${year}`
-  } catch {
-    return isoString
-  }
+  const dateOnly = DATE_ONLY.exec(isoString)
+  if (dateOnly) return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1]}`
+  const d = new Date(isoString)
+  if (isNaN(d.getTime())) return isoString
+  const p = vietnamParts(d)
+  return `${p.day}/${p.month}/${p.year}`
 }
 
 export function formatDistanceKm(km?: number | null): string {

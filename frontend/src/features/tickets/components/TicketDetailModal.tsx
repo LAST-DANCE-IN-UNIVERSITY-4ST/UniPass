@@ -1,10 +1,11 @@
 "use client"
 
-import { IdcardOutlined } from "@ant-design/icons"
+import { ScheduleOutlined } from "@ant-design/icons"
 import { Button, Modal, Tag } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { PassengerTicket, PassengerTicketStatus } from "../../../types/ticket"
 import { productHint, productLabel, ticketStatusLabel, ticketStatusNote } from "../lib/productLabel"
+import { formatDateTime } from "../../clearing/lib/clearingFormat"
 
 const STATUS_COLOR: Record<PassengerTicketStatus, string> = {
   ISSUED: "processing",
@@ -55,7 +56,7 @@ export function TicketDetailModal({ ticket, onClose }: TicketDetailModalProps) {
 
           <div className="flex items-center gap-3 border-b border-dashed border-border px-5 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-lg text-primary">
-              <IdcardOutlined aria-hidden />
+              <ScheduleOutlined aria-hidden />
             </span>
             <div className="min-w-0">
               <p className="m-0 text-xs text-text-muted">{t("ticket.ticketNoLabel", { fallback: "Mã vé" })}</p>
@@ -82,7 +83,7 @@ export function TicketDetailModal({ ticket, onClose }: TicketDetailModalProps) {
             />
             <DetailRow
               label={t("ticket.purchasedAtLabel", { fallback: "Ngày mua" })}
-              value={new Date(ticket.purchasedAt).toLocaleString("vi-VN")}
+              value={formatDateTime(ticket.purchasedAt)}
             />
             <DetailRow
               label={t("ticket.detailScopeLabel", { fallback: "Phạm vi" })}

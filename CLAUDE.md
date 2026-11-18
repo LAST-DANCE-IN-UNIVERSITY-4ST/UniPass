@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # UniPass
 
 Account-based fare system for Hanoi public transport: one identity, one active card, a wallet or a period ticket, tap-in and tap-out, then a two-level revenue split (DTi). Deadline **20/11/2026**. Reply in the user's language (the team writes Vietnamese). Skills, rules and procedure files stay in English.
@@ -14,8 +18,8 @@ A behavior sentence must cite a `docs/database/` file or an Answer cell the huma
 
 | Person | Module | Owns | SRS folder |
 |---|---|---|---|
-| Tuấn Anh | Thu (Collect) | Fare, wallet, ticket sale, physical card, idempotency key, ticket suggestion, DTi allocation (period tickets split by route and by month), Docker Compose | `docs/specs/tuan-anh/` |
-| Bảo | Đo (Measure) | Routes, stops, passenger and concession, tap and ride, fraud rule. Pen for `01-mo-dau` and `06-ket-luan` | `docs/specs/bao/` |
+| Tuấn Anh | Thu (Collect) and, from 16/11/2026 (UNI-90 Q25), Đo (Measure) | Fare, wallet, ticket sale, physical card, idempotency key, ticket suggestion, DTi allocation (period tickets split by route and by month), Docker Compose; routes, stops, tap and ride | `docs/specs/tuan-anh/` |
+| Bảo | Verification (from 16/11/2026, UNI-90 Q25, Q26) | Passenger and concession (identity and concession verification), fraud rule, staff tap statistics screen, ride search, route and stop search for riders. Pen for `01-mo-dau` and `06-ket-luan` | `docs/specs/bao/` |
 | Kiên | Chia & Duyệt (Clearing) | Login and RBAC, settlement period, single-ride and cash lines, operator statement, two-level approval | `docs/specs/kien/` |
 
 Do not move one person's tables to another unless the user says so. Full split: `docs/report/00-phan-cong.md`. Cross-module calls: `docs/specs/architecture/03-giao-dien-module.md`.
@@ -28,10 +32,11 @@ Money is integer VND. Distance is integer metres. A float fare is a defect: buil
 - Cash: charge the distance through the end of the route, round up to the next 1,000 VND, no tap-out. Electronic fare is never rounded up.
 - Period ticket: tap-in checks expiry only. Tap-out is for statistics and DTi and does not debit the wallet.
 - Electronic bus: `FARE_HOLD` on boarding for the fare through the end of the route. `FARE_RELEASE` returns the surplus on alighting. No tap-out means release is 0 and the hold stays.
+- Metro PAYG wallet (`STORED_VALUE` without an active pass): entry checks active wallet + minimum balance (8,000 VND flag fall) and opens an `OPEN` ride with no `FARE_HOLD`. Exit charges once via `FARE_CHARGE` for the exact station pair.
 - One account has at most one `APP_QR` or `NFC_CARD` in `ACTIVE`.
-- Boarding stop in Ring 1 (`tblStop.ZoneCode`) rides free from 01/07/2026 to 30/06/2027. Tourist buses excluded.
+- Subsidised bus trip entirely inside Ring 1 (boarding and alighting stop both `tblStop.ZoneCode = RING1`; Ring 1 = the 9 wards of NQ 57/2025 Điều 3 khoản 6) rides free from 01/07/2026 to 30/06/2027, per NQ 68/2026/NQ-HĐND Điều 8 khoản 1 (changed 16/11/2026, UNI-90 R1 b). Tourist buses excluded.
 - `FREE_POOR` concession: age 60 and above (from 60, not above). The virtual-card QR changes every 30 seconds.
-- Clearing has two approvers: the operations center, then the department of construction. The maker cannot approve their own run.
+- Clearing has two approvers: the operations center, then the department of transport (Sở Giao thông Vận tải, renamed from Sở Xây dựng on 04/11/2026, UNI-73). The maker cannot approve their own run.
 - AI may suggest a ticket and raise a fraud alert. AI never writes an amount.
 
 Mandatory figures. Cite them, never recompute them into new expected values:
@@ -79,6 +84,39 @@ Rules in `.claude/rules/` load by file path. They are generated from `.cursor/ru
 | Thesis pages | `unipass-gen-docs` (one owner per turn) and `unipass-overview-docs` |
 | Any endpoint added or changed | `unipass-api-docs`: annotations at step 3, `node scripts/export-openapi.mjs` at step 4, stage `docs/api/` |
 | Merge conflict | `unipass-resolve-conflict` |
+
+## Architecture
+
+- **`server/`**: Spring Boot 3.4, Java 21, one process, package `vn.unipass`. The three modules are feature groups in one package tree that call each other in-process, never over internal HTTP. Packages are split by layer, not by module: `controller`, `service` (interfaces) + `service/impl`, `service/calculator` (pure integer formulas testable without Spring: `FareCalculator`, `RideFareCalculator`, `DtiAllocationCalculator`, `SettlementCalculator`, `Ring1WaiverCalculator`, …), `domain/<area>`, `repository`, `entity`, `dto`, `mapper` (MapStruct).
+- **Database**: PostgreSQL 16. Flyway migrations `server/src/main/resources/db/migration/V<NN>__*.sql` run at startup as `POSTGRES_USER`. The app connects as `unipass_app`, which owns no table and cannot rewrite the ledger. Hibernate is `validate` only, so every entity change needs a migration (take the next free `V` number in that folder).
+- **HTTP**: every route is prefixed by `API_BASE_PATH` (default `/api/v1`), and controllers declare only the resource path (`/fares`). Swagger: `/swagger-ui.html`. `docs/api/` is generated from the running server and must not be edited by hand.
+- **Logs**: `SystemLogService.log(...)` writes the business log `tblSystemLog`, which is separate from the console `@Slf4j` log. The `log-collector` container also writes container events there.
+- **Notifications**: Postgres stores every notification. Redis only carries the "new notification for user X" signal to the SSE stream.
+- **`api/`**: FastAPI (Python 3.12), the one exception to ADR-0003. It scores ticket-recommendation acceptance and never reads or writes money. The server calls it through `AI_RECOMMENDATION_SERVICE_URL`. `domain/` must not import FastAPI, `application/` holds use cases, `app/` holds HTTP.
+- **`frontend/`**: Next.js 16 App Router, Ant Design 6, Tailwind 4, Zustand, vi/en. It shows numbers the API returns and never computes a fare. Next 16 has breaking changes: read `frontend/node_modules/next/dist/docs/` before writing (`frontend/AGENTS.md`). The same app built with `NEXT_PUBLIC_APP_MODE=logview` serves only `/logs` (compose service `logview`, port 3010).
+- **`mobile/`**: Expo SDK 58 passenger app (expo-router, routes in `src/app/`). Add packages with `npx expo install`, never `npm install <pkg>`. Read the versioned Expo docs first (`mobile/AGENTS.md`). Code shared with the web is copied by `npm run sync-shared`.
+- **Docker Compose**: `postgres`, `server`, `mailpit` (every OTP mail, UI on :8025), `redis`, `logview`, `log-collector`.
+
+## Commands
+
+Backend, from Bash (Ubuntu, WSL, Git Bash). The script loads `.env` into its own process and starts Postgres itself:
+
+```bash
+bash scripts/unipass.sh start        # complete .env (init-env.mjs), build and run compose, seeded demo data
+bash scripts/unipass.sh down         # stop containers, keep the Postgres volume (docker compose down -v wipes it)
+bash scripts/unipass.sh              # run the server on the host (mvnw spring-boot:run) in the foreground
+bash scripts/unipass.sh test A,B     # Maven tests, optional class list; full log in server/target/unipass-test.log
+bash scripts/unipass.sh docs         # temporary server, regenerate and check docs/api
+```
+
+- Windows PowerShell: `node scripts\init-env.mjs; docker compose up -d --build --wait postgres mailpit server`. Tests: `.\scripts\unipass-test.ps1 -TestClasses "FareCalculatorTest"`. One method: Maven `-Dtest=Class#method`.
+- Git Bash rewrites `API_BASE_PATH=/api/v1` into a Windows path and the server refuses to start: export `MSYS2_ENV_CONV_EXCL=API_BASE_PATH` (not `MSYS_NO_PATHCONV=1`, which breaks `mvnw`).
+- Scenario tests need Postgres running. They create and drop their own databases (`unipass_*_test`) and leave the main one alone.
+- Frontend (`cd frontend`): `npm run dev` (:3000), `npx tsc --noEmit`, `npm run lint`, `npm test` (Vitest, one file: `npx vitest run <path>`), `npm run test:e2e` (Playwright). Design token check, from the repo root: `node .cursor/skills/unipass-design-system/scripts/check-design-tokens.mjs`. On Windows, run Vitest from PowerShell on the uppercase `D:` path. From Git Bash (`d:`) it fails.
+- Mobile (`cd mobile`): `npx expo start`, `npm run typecheck`, `npm test` (jest-expo).
+- AI (`cd api`): `pip install -e ".[dev]"`, `pytest`, `uvicorn app.main:app --port 8000`.
+- Repo tooling: `node scripts/sync-claude-rules.mjs [--check]`, `node scripts/export-openapi.mjs [--check] [baseUrl]`, `node scripts/test-report.mjs` (fills the TEST.md results at step 4), `node scripts/gdocs.mjs` (thesis Google Doc, writes only with `--yes` after the human confirms).
+- `.cursor/hooks/gate-step.mjs` also runs as a Claude Code `PreToolUse` hook. It matches command text, so before `approve 3` it can deny a command that only mentions tests. That is the gate working, not a bug: use Read/Grep instead.
 
 ## Safety
 

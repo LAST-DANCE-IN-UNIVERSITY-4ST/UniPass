@@ -3,6 +3,7 @@ package vn.unipass.entity;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -67,6 +68,12 @@ public class Payment extends BaseEntity {
 
     @Column(name = "ProviderTxnId", length = 80)
     String providerTxnId;
+
+    // What the gateway gave for this order, kept so the pending-top-up list can show the QR again (UNI-83 G2). Only the
+    // order token and app id; never a key or a MAC. Existing column tblPayment.ProviderPayload (V08), no schema change.
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "ProviderPayload")
+    Map<String, Object> providerPayload;
 
     @Column(name = "PaidAt")
     OffsetDateTime paidAt;

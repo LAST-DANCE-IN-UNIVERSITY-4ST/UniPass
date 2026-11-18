@@ -48,7 +48,8 @@ public class AuthController {
     // Passenger: logged in at once, user returned (UP-IAM-24). Shared endpoint (UP-IAM-26, Q80).
     @Operation(summary = "Log in with email and password",
             description = "One endpoint for staff and passengers (srs-01 UP-IAM-26). Staff: the answer has otpRequired = true, "
-                    + "a LOGIN code is emailed and no session starts yet (UP-IAM-21). Passenger: the session cookie is set and the "
+                    + "a LOGIN code is emailed and no session starts yet (UP-IAM-21). When AUTH_STAFF_LOGIN_OTP_ENABLED is false (demo mode, UNI-76), "
+                    + "staff get the session cookie and the user at once, like a passenger. Passenger: the session cookie is set and the "
                     + "user is returned (UP-IAM-24). A wrong password increases the failed-login counter and locks the account "
                     + "after the limit in .env (UP-IAM-12).")
     @SecurityRequirements
@@ -69,7 +70,8 @@ public class AuthController {
     // Staff login step 2: the code creates the staff session (UP-IAM-21, UP-IAM-23).
     @Operation(summary = "Verify the staff login code",
             description = "Staff login step 2: a right LOGIN code before expiry starts the staff session and returns the user "
-                    + "(srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12).")
+                    + "(srs-01 UP-IAM-21, UP-IAM-23). A wrong code counts on the code and on the account (UP-IAM-12). "
+                    + "When AUTH_STAFF_LOGIN_OTP_ENABLED is false there is no code, so the answer is OTP_NOT_AVAILABLE (UNI-76).")
     @SecurityRequirements
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Wrong, expired, or no pending code (OTP_INVALID, OTP_EXPIRED, OTP_NOT_AVAILABLE)."),
@@ -86,7 +88,7 @@ public class AuthController {
     // Resend button of the OTP screen; same answer whether a code was sent or not (UNI-13 Q64b).
     @Operation(summary = "Resend the staff login code",
             description = "Sends a new LOGIN code only when one is pending and the resend limits allow it. The answer is the same "
-                    + "whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b).")
+                    + "whether a mail was sent or not (srs-01 UP-IAM-22, UNI-13 Q64b). When AUTH_STAFF_LOGIN_OTP_ENABLED is false nothing is sent (UNI-76).")
     @SecurityRequirements
     @PostMapping("/login/resend-otp")
     public ApiResponse<Void> resendLoginOtp(@Valid @RequestBody EmailRequest request) {
