@@ -170,16 +170,18 @@ services:
     runtime: docker
     region: singapore
     plan: free
-    dockerfilePath: ./api/Dockerfile
-    dockerContext: ./api
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
 
   - type: web
     name: unipass-server
     runtime: docker
     region: singapore
     plan: free
-    dockerfilePath: ./server/Dockerfile
-    dockerContext: ./server
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /actuator/health/readiness
     envVars:
       - fromGroup: unipass-static-config
@@ -268,8 +270,9 @@ services:
     runtime: docker
     region: singapore
     plan: free
-    dockerfilePath: ./frontend/Dockerfile
-    dockerContext: ./frontend
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /
     dockerCommand: sh -c 'exec npm start -- --hostname 0.0.0.0 --port "$PORT"'
     envVars:
