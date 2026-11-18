@@ -1,31 +1,193 @@
-# Render Blueprint for UniPass
-# Docs: https://render.com/docs/blueprint-spec
+# UniPass on Render — Blueprint spec: https://render.com/docs/blueprint-spec
+# Repo: LAST-DANCE-IN-UNIVERSITY-4ST/UniPass — branch main — path render.yaml
+#
+# After you commit and push this file, create a Blueprint in Render and sync.
+# On first sync, fill every env var marked sync: false (same names as local .env: Cloudinary, Ed25519, mail, …).
+# Do not commit secrets into this file — paste them in the Render Blueprint prompt or the service Environment tab.
+#
+# Not deployed here (local demo only): mailpit, logview, log-collector.
+# Mail: use a real SMTP provider; or set AUTH_STAFF_LOGIN_OTP_ENABLED=false (default below).
+#
+# Free tier (no card): plan `free` on web + Postgres + Key Value only — https://render.com/docs/free
+# Private services (pserv) have no free plan; AI runs as a free web service (public URL, demo only).
+# Free web: sleep after 15 min idle, no persistent disk, Postgres free expires ~30 days, 750 instance-h/month.
 
-databases:
-  - name: unipass-db
-    databaseName: unipass
-    user: unipass
-    region: singapore
-    plan: free
+envVarGroups:
+  - name: unipass-static-config
+    envVars:
+      - key: API_BASE_PATH
+        value: /api/v1
+      - key: AUTH_STAFF_SESSION_IDLE_TIMEOUT
+        value: 30m
+      - key: AUTH_STAFF_SESSION_MAX_LIFETIME
+        value: 8h
+      - key: AUTH_PASSENGER_SESSION_MAX_LIFETIME
+        value: 30d
+      - key: AUTH_STAFF_LOGIN_OTP_ENABLED
+        value: "false"
+      - key: AUTH_OTP_TTL
+        value: 3m
+      - key: AUTH_OTP_MAX_FAILED_ATTEMPTS
+        value: "5"
+      - key: AUTH_OTP_RESEND_INTERVAL
+        value: 60s
+      - key: AUTH_OTP_SEND_WINDOW
+        value: 15m
+      - key: AUTH_OTP_MAX_SENDS_PER_WINDOW
+        value: "5"
+      - key: AUTH_LOGIN_MAX_FAILED_ATTEMPTS
+        value: "5"
+      - key: AUTH_LOGIN_LOCK_DURATION
+        value: 15m
+      - key: AUTH_PASSENGER_PENDING_REUSE_AFTER
+        value: 24h
+      - key: MAIL_FROM
+        value: no-reply@unipass.local
+      - key: SEED_STAFF_EMAIL_DOMAIN
+        value: unipass.local
+      - key: FARE_MEDIUM_QR_KEY_REF
+        value: v1
+      - key: FARE_MEDIUM_QR_TTL_SECONDS
+        value: "30"
+      - key: AI_RECOMMENDATION_TIMEOUT_MS
+        value: "2000"
+      - key: GPS_STOP_RADIUS_METERS
+        value: "100"
+      - key: TAP_SAME_TRIP_MINUTES
+        value: "30"
+      - key: SEED_WALLET_DEMO
+        value: "true"
+      - key: SEED_TICKET_DEMO
+        value: "true"
+      - key: SEED_ENTITLEMENT_CATALOG
+        value: "true"
+      - key: SEED_CLEARING_DEMO
+        value: "true"
+      - key: SEED_DEMO_PASSENGER
+        value: "false"
+      - key: ZALOPAY_ENABLED
+        value: "false"
+      - key: PAYMENT_DIRECT_TOPUP_ENABLED
+        value: "false"
+      - key: STORAGE_PROVIDER
+        value: cloudinary
+      # Supabase is still bound at startup even when STORAGE_PROVIDER=cloudinary (AppConfig); placeholders match .env.example.
+      - key: SUPABASE_URL
+        value: http://localhost:54321
+      - key: SUPABASE_KEY
+        value: local-dev-placeholder-key
+      - key: SUPABASE_STORAGE_BUCKET
+        value: statement-evidence
+      - key: SUPABASE_READ_TIMEOUT_SECONDS
+        value: "10"
+      - key: SUPABASE_WRITE_TIMEOUT_SECONDS
+        value: "30"
+      - key: SUPABASE_SIGNED_URL_TTL_SECONDS
+        value: "300"
+      - key: FILE_CACHE_PRIVATE_MAX_AGE_SECONDS
+        value: "300"
+      - key: CLOUDINARY_SIGNED_URL_TTL_SECONDS
+        value: "300"
+      - key: CLOUDINARY_TIMEOUT_SECONDS
+        value: "30"
+      - key: EVIDENCE_MAX_FILE_SIZE_BYTES
+        value: "5242880"
+      - key: EVIDENCE_MAX_FILES_PER_STATEMENT
+        value: "5"
+      - key: STATEMENT_AUTO_CONFIRM_DAYS
+        value: "5"
+      - key: STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL
+        value: 1h
+      - key: SETTLEMENT_RUN_VOID_ENABLED
+        value: "true"
+      - key: NOTIFICATION_RETENTION_DAYS
+        value: "90"
+      - key: NOTIFICATION_DISPATCH_INTERVAL
+        value: 10s
+      - key: NOTIFICATION_MAX_ATTEMPTS
+        value: "3"
+      - key: NOTIFICATION_RETRY_DELAYS
+        value: 1m,5m
+      - key: NOTIFICATION_SSE_HEARTBEAT
+        value: 25s
+      - key: NOTIFICATION_REDIS_CHANNEL
+        value: unipass.notification
+      - key: NOTIFICATION_TIMEZONE
+        value: Asia/Ho_Chi_Minh
+      - key: JOURNEY_SEARCH_RADIUS_1_M
+        value: "500"
+      - key: JOURNEY_SEARCH_RADIUS_2_M
+        value: "1000"
+      - key: JOURNEY_MAX_NEARBY_STOPS
+        value: "7"
+      - key: JOURNEY_TRANSFER_RADIUS_M
+        value: "200"
+      - key: JOURNEY_FAR_WALK_M
+        value: "500"
+      - key: JOURNEY_WALK_M_PER_MIN
+        value: "80"
+      - key: JOURNEY_BUS_KMH
+        value: "18"
+      - key: JOURNEY_METRO_KMH
+        value: "35"
+      - key: JOURNEY_BUS_HEADWAY_MIN
+        value: "10"
+      - key: JOURNEY_METRO_HEADWAY_MIN
+        value: "6"
+      - key: JOURNEY_MAX_TRANSFERS
+        value: "2"
+      - key: JOURNEY_MAX_CANDIDATES
+        value: "5"
+      - key: JOURNEY_MAX_RESULTS
+        value: "3"
+      - key: JOURNEY_LOW_WALLET_VND
+        value: "20000"
+      - key: JOURNEY_W_IN_VEHICLE
+        value: "1000000"
+      - key: JOURNEY_W_WAIT
+        value: "2000000"
+      - key: JOURNEY_W_WALK
+        value: "2000000"
+      - key: JOURNEY_W_TRANSFER
+        value: "15000000"
+      - key: JOURNEY_W_COST_PER_VND
+        value: "3891"
+      - key: JOURNEY_PRIORITY_FASTEST_PCT
+        value: "50"
+      - key: JOURNEY_PRIORITY_BALANCED_PCT
+        value: "100"
+      - key: JOURNEY_PRIORITY_SAVER_PCT
+        value: "200"
+      - key: JOURNEY_LOW_WALLET_COST_PCT
+        value: "150"
+      - key: PHYSICAL_CARD_UPLOAD_DIR
+        value: /uploads/physical-card
 
 services:
-  # 1. Main Spring Boot Backend (Core Service)
+  # FastAPI scorer. Free tier has no pserv — public web URL; Spring calls RENDER_EXTERNAL_URL (not private host).
+  - type: web
+    name: unipass-ai
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+
   - type: web
     name: unipass-server
     runtime: docker
     region: singapore
     plan: free
-    rootDir: server
-    dockerfilePath: Dockerfile
-    healthCheckPath: /actuator/health
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /actuator/health/readiness
     envVars:
+      - fromGroup: unipass-static-config
       - key: SERVER_PORT
-        value: 8080
-      - key: PORT
-        value: 8080
-      - key: JAVA_TOOL_OPTIONS
-        value: "-XX:+UseSerialGC -Xmx350m -Xms128m"
-      # Kết nối tự động với Render PostgreSQL nội bộ
+        fromService:
+          name: unipass-server
+          type: web
+          envVarKey: PORT
       - key: POSTGRES_HOST
         fromDatabase:
           name: unipass-db
@@ -54,86 +216,88 @@ services:
         fromDatabase:
           name: unipass-db
           property: password
-      # Cấu hình API & Session
-      - key: API_BASE_PATH
-        value: /api/v1
-      - key: AUTH_STAFF_SESSION_IDLE_TIMEOUT
-        value: 30m
-      - key: AUTH_STAFF_SESSION_MAX_LIFETIME
-        value: 8h
-      - key: AUTH_PASSENGER_SESSION_MAX_LIFETIME
-        value: 30d
-      - key: AUTH_OTP_TTL
-        value: 3m
-      - key: AUTH_OTP_MAX_FAILED_ATTEMPTS
-        value: 5
-      - key: AUTH_OTP_RESEND_INTERVAL
-        value: 60s
-      - key: AUTH_OTP_SEND_WINDOW
-        value: 15m
-      - key: AUTH_OTP_MAX_SENDS_PER_WINDOW
-        value: 5
-      - key: AUTH_LOGIN_MAX_FAILED_ATTEMPTS
-        value: 5
-      - key: AUTH_LOGIN_LOCK_DURATION
-        value: 15m
-      - key: AUTH_PASSENGER_PENDING_REUSE_AFTER
-        value: 24h
-      - key: SEED_STAFF_EMAIL_DOMAIN
-        value: unipass.local
-      - key: SEED_STAFF_PASSWORD
-        value: "Admin@UniPass2026!"
-      - key: SEED_WALLET_DEMO
-        value: "true"
-      - key: SEED_NETWORK_DEMO
-        value: "true"
-      - key: SEED_CLEARING_DEMO
-        value: "false"
-      - key: SEED_ENTITLEMENT_CATALOG
-        value: "false"
-      - key: FARE_MEDIUM_QR_KEY_REF
-        value: v1
-      - key: FARE_MEDIUM_QR_TTL_SECONDS
-        value: 300
-      - key: PHYSICAL_CARD_UPLOAD_DIR
-        value: /tmp/uploads/physical-card
-      - key: PHYSICAL_CARD_ID_NUMBER_PEPPER
-        value: 11111111111111111111111111111111
-      - key: STATEMENT_AUTO_CONFIRM_DAYS
-        value: 5
-      - key: STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL
-        value: PT5M
-      - key: AI_RECOMMENDATION_TIMEOUT_MS
-        value: 2000
-      - key: AI_RECOMMENDATION_SERVICE_URL
-        value: http://localhost:8000
-      - key: MAIL_HOST
-        value: localhost
-      - key: MAIL_PORT
-        value: 1025
-      - key: MAIL_FROM
-        value: no-reply@unipass.local
-      - key: CORS_ALLOWED_ORIGINS
-        value: "http://localhost:3000"
-      - key: SUPABASE_URL
-        value: "https://gtmgkctrnqjamnfuhudv.supabase.co"
-      - key: SUPABASE_KEY
+      - key: REDIS_HOST
+        fromService:
+          name: unipass-redis
+          type: keyvalue
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          name: unipass-redis
+          type: keyvalue
+          property: port
+      - key: REDIS_PASSWORD
         sync: false
-      - key: SUPABASE_STORAGE_BUCKET
-        value: evidence
-      - key: EVIDENCE_MAX_FILE_SIZE_BYTES
-        value: 5242880
-      - key: EVIDENCE_MAX_FILES_PER_STATEMENT
-        value: 5
-      # Các secret mã hóa QR và số điện thoại
+      - key: AI_RECOMMENDATION_SERVICE_URL
+        fromService:
+          name: unipass-ai
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CORS_ALLOWED_ORIGINS
+        fromService:
+          name: unipass-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        sync: false
+      - key: SEED_STAFF_PASSWORD
+        generateValue: true
       - key: FARE_MEDIUM_QR_SIGNING_KEY
         sync: false
       - key: FARE_MEDIUM_QR_PUBLIC_KEY
         sync: false
       - key: FARE_MEDIUM_TOKEN_PEPPER
-        sync: false
+        generateValue: true
+      - key: PHYSICAL_CARD_ID_NUMBER_PEPPER
+        generateValue: true
       - key: PASSENGER_PHONE_PEPPER
-        sync: false
+        generateValue: true
       - key: PASSENGER_PHONE_AES_KEY
         sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
 
+  - type: web
+    name: unipass-web
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /
+    dockerCommand: sh -c 'exec npm start -- --hostname 0.0.0.0 --port "$PORT"'
+    envVars:
+      - key: API_URL
+        fromService:
+          name: unipass-server
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: NEXT_PUBLIC_API_BASE_PATH
+        value: /api/v1
+      - key: NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN
+        value: unipass.local
+      - key: NEXT_PUBLIC_GEOCODER_URL
+        value: https://photon.komoot.io/api/
+      - key: NEXT_PUBLIC_AFC_TOAST_SECONDS
+        value: "7"
+
+  - type: keyvalue
+    name: unipass-redis
+    region: singapore
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+    persistenceMode: off
+
+databases:
+  - name: unipass-db
+    region: singapore
+    plan: free
+    postgresMajorVersion: "16"
+    databaseName: unipass
