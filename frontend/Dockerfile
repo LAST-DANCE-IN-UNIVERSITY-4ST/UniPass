@@ -22,4 +22,5 @@ ENV API_URL=$API_URL \
 RUN npm run build
 
 EXPOSE 3000
-CMD ["npm", "start", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+# Render sets PORT (default 10000). Local compose still uses 3000 via EXPOSE / publish.
+CMD ["sh", "-c", "exec npm start -- --hostname 0.0.0.0 --port \"${PORT:-3000}\""]
