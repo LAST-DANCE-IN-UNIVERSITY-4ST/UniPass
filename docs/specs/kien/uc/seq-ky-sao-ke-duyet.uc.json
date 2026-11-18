@@ -1,0 +1,817 @@
+{
+  "project": "UniPass Tuan tu ky sao ke duyet",
+  "diagrams": [
+    {
+      "id": "seq-07-tao-tinh-ky",
+      "name": "Seq tao ky va tinh ky",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "user",
+          "name": "Người lập kỳ",
+          "kind": "actor"
+        },
+        {
+          "id": "ui",
+          "name": "CreateRunModal",
+          "kind": "boundary"
+        },
+        {
+          "id": "ctl",
+          "name": "SettlementRunController",
+          "kind": "control"
+        },
+        {
+          "id": "svc",
+          "name": "SettlementRunServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "repo",
+          "name": "SettlementRunRepository",
+          "kind": "control"
+        },
+        {
+          "id": "thu",
+          "name": "PassAllocation",
+          "kind": "control"
+        },
+        {
+          "id": "do",
+          "name": "RideQuery",
+          "kind": "control"
+        },
+        {
+          "id": "calc",
+          "name": "SettlementCalculator",
+          "kind": "control"
+        },
+        {
+          "id": "run",
+          "name": "SettlementRun",
+          "kind": "entity"
+        },
+        {
+          "id": "stm",
+          "name": "OperatorStatement",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "user",
+          "to": "ui",
+          "text": "Chọn tháng, bấm Mở kỳ"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "POST /api/v1/settlement-runs"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "createMonthlyRun(request)"
+        },
+        {
+          "from": "svc",
+          "to": "repo",
+          "text": "existsByRunTypeAndPeriodTypeAndPeriodStartAndStatusNot(runType, periodType, periodStart, status)"
+        },
+        {
+          "from": "repo",
+          "to": "svc",
+          "text": "return đã có kỳ thường hay chưa",
+          "type": "return"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "tháng đã bắt đầu và chưa có kỳ thường",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "run",
+                  "text": "Tạo kỳ ở trạng thái nháp, mã kỳ, phiên bản 1"
+                },
+                {
+                  "from": "run",
+                  "to": "svc",
+                  "text": "return kỳ",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "repo",
+                  "text": "Lưu kỳ"
+                },
+                {
+                  "from": "repo",
+                  "to": "svc",
+                  "text": "return",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return SettlementRunDetailResponse",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return lỗi kỳ đã tồn tại hoặc tháng chưa bắt đầu",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "user",
+          "text": "Hiển thị mã kỳ hoặc báo lỗi",
+          "type": "return"
+        },
+        {
+          "fragment": "opt",
+          "operands": [
+            {
+              "guard": "người lập kỳ tính kỳ",
+              "steps": [
+                {
+                  "from": "ui",
+                  "to": "ctl",
+                  "text": "POST /api/v1/settlement-runs/{settlementRunId}/calculations"
+                },
+                {
+                  "from": "ctl",
+                  "to": "svc",
+                  "text": "calculateRun(settlementRunId)"
+                },
+                {
+                  "from": "svc",
+                  "to": "repo",
+                  "text": "findForUpdate(settlementRunId)"
+                },
+                {
+                  "from": "repo",
+                  "to": "svc",
+                  "text": "return kỳ đã khóa",
+                  "type": "return"
+                },
+                {
+                  "fragment": "alt",
+                  "operands": [
+                    {
+                      "guard": "người gọi là người lập kỳ và kỳ đang nháp",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "thu",
+                          "text": "Đọc phân bổ: windowsForRun(settlementRunId, periodStart, periodEnd)"
+                        },
+                        {
+                          "from": "thu",
+                          "to": "svc",
+                          "text": "return cửa sổ phân bổ vé thời gian",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "do",
+                          "text": "singleRideFares(from, to)"
+                        },
+                        {
+                          "from": "do",
+                          "to": "svc",
+                          "text": "return cước vé lượt",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "calc",
+                          "text": "calculate(windows, fares, parties)"
+                        },
+                        {
+                          "from": "calc",
+                          "to": "svc",
+                          "text": "return SettlementCalculation",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "stm",
+                          "text": "Ghi sao kê nháp của từng tổ chức và dòng kỳ"
+                        },
+                        {
+                          "from": "stm",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "run",
+                          "text": "Ghi tổng tiền, mã băm dữ liệu, đổi trạng thái sang đã tính"
+                        },
+                        {
+                          "from": "run",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "thu",
+                          "text": "Đánh dấu phân bổ: markIncluded(settlementRunId, passAllocationIds)"
+                        },
+                        {
+                          "from": "thu",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return SettlementRunDetailResponse",
+                          "type": "return"
+                        }
+                      ]
+                    },
+                    {
+                      "guard": "else",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return lỗi không tìm thấy kỳ, không đủ quyền hoặc kỳ không ở trạng thái nháp",
+                          "type": "return"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "from": "ctl",
+                  "to": "ui",
+                  "text": "return ApiResponse",
+                  "type": "return"
+                },
+                {
+                  "from": "ui",
+                  "to": "user",
+                  "text": "Hiển thị kỳ đã tính hoặc báo lỗi",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seq-08-sao-ke",
+      "name": "Seq xem va xac nhan sao ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "user",
+          "name": "Kế toán nhà vận hành",
+          "kind": "actor"
+        },
+        {
+          "id": "ui",
+          "name": "StatementDetailScreen",
+          "kind": "boundary"
+        },
+        {
+          "id": "ctl",
+          "name": "OperatorStatementController",
+          "kind": "control"
+        },
+        {
+          "id": "svc",
+          "name": "OperatorStatementServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "repo",
+          "name": "OperatorStatementRepository",
+          "kind": "control"
+        },
+        {
+          "id": "rrepo",
+          "name": "SettlementRunRepository",
+          "kind": "control"
+        },
+        {
+          "id": "lrepo",
+          "name": "SettlementLineRepository",
+          "kind": "control"
+        },
+        {
+          "id": "stm",
+          "name": "OperatorStatement",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "user",
+          "to": "ui",
+          "text": "Chọn sao kê của đơn vị mình"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "GET /api/v1/operator-statements/{operatorStatementId}"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "getStatement(operatorStatementId)"
+        },
+        {
+          "from": "svc",
+          "to": "repo",
+          "text": "Đọc sao kê theo mã"
+        },
+        {
+          "from": "repo",
+          "to": "svc",
+          "text": "return sao kê",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "svc",
+          "text": "checkOrganizationReadAccess(statement)"
+        },
+        {
+          "fragment": "break",
+          "operands": [
+            {
+              "guard": "sao kê thuộc tổ chức khác",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return lỗi không đủ quyền",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "svc",
+          "to": "rrepo",
+          "text": "Đọc kỳ của sao kê"
+        },
+        {
+          "from": "rrepo",
+          "to": "svc",
+          "text": "return kỳ",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "lrepo",
+          "text": "findBySettlementRunIdAndRunVersionAndOrganizationIdOrderBySettlementLineId(runId, version, organizationId)"
+        },
+        {
+          "from": "lrepo",
+          "to": "svc",
+          "text": "return dòng kỳ của đơn vị",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "ctl",
+          "text": "return StatementDetailResponse",
+          "type": "return"
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "user",
+          "text": "Hiển thị số lượt lên, số km, số tiền theo tuyến và đồng hồ đếm ngược",
+          "type": "return"
+        },
+        {
+          "fragment": "opt",
+          "operands": [
+            {
+              "guard": "kế toán bấm Xác nhận",
+              "steps": [
+                {
+                  "from": "user",
+                  "to": "ui",
+                  "text": "Bấm Xác nhận, nhập ghi chú"
+                },
+                {
+                  "from": "ui",
+                  "to": "ctl",
+                  "text": "POST /api/v1/operator-statements/{operatorStatementId}/confirm"
+                },
+                {
+                  "from": "ctl",
+                  "to": "svc",
+                  "text": "confirmStatement(operatorStatementId, request)"
+                },
+                {
+                  "from": "svc",
+                  "to": "svc",
+                  "text": "checkOrganizationWriteAccess(statement)"
+                },
+                {
+                  "from": "svc",
+                  "to": "rrepo",
+                  "text": "Đọc kỳ của sao kê"
+                },
+                {
+                  "from": "rrepo",
+                  "to": "svc",
+                  "text": "return kỳ",
+                  "type": "return"
+                },
+                {
+                  "fragment": "alt",
+                  "operands": [
+                    {
+                      "guard": "kỳ đã tính, sao kê nháp của phiên bản hiện tại",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "stm",
+                          "text": "Chuyển sang đã xác nhận, ghi người xác nhận và thời điểm"
+                        },
+                        {
+                          "from": "stm",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "repo",
+                          "text": "Lưu sao kê"
+                        },
+                        {
+                          "from": "repo",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "svc",
+                          "text": "notifyMakerStatementConfirmed(statement, run, actorLine)"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return StatementDetailResponse",
+                          "type": "return"
+                        }
+                      ]
+                    },
+                    {
+                      "guard": "else",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return lỗi không đủ quyền hoặc sao kê không còn ở trạng thái nháp",
+                          "type": "return"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "from": "ctl",
+                  "to": "ui",
+                  "text": "return ApiResponse",
+                  "type": "return"
+                },
+                {
+                  "from": "ui",
+                  "to": "user",
+                  "text": "Hiển thị sao kê đã xác nhận hoặc báo lỗi",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seq-09-xem-duyet-ky",
+      "name": "Seq xem chi tiet ky va duyet ky",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "user",
+          "name": "Người duyệt",
+          "kind": "actor"
+        },
+        {
+          "id": "ui",
+          "name": "ApprovalDetailScreen",
+          "kind": "boundary"
+        },
+        {
+          "id": "ctl",
+          "name": "SettlementRunController",
+          "kind": "control"
+        },
+        {
+          "id": "svc",
+          "name": "SettlementRunServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "rrepo",
+          "name": "SettlementRunRepository",
+          "kind": "control"
+        },
+        {
+          "id": "arepo",
+          "name": "SettlementApprovalRepository",
+          "kind": "control"
+        },
+        {
+          "id": "prepo",
+          "name": "ApprovalPolicyRepository",
+          "kind": "control"
+        },
+        {
+          "id": "calc",
+          "name": "SettlementApprovalCalculator",
+          "kind": "control"
+        },
+        {
+          "id": "run",
+          "name": "SettlementRun",
+          "kind": "entity"
+        },
+        {
+          "id": "appr",
+          "name": "SettlementApproval",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "user",
+          "to": "ui",
+          "text": "Mở kỳ từ việc chờ"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "GET /api/v1/settlement-runs/{settlementRunId}"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "getRun(settlementRunId)"
+        },
+        {
+          "from": "svc",
+          "to": "rrepo",
+          "text": "Đọc kỳ theo mã"
+        },
+        {
+          "from": "rrepo",
+          "to": "svc",
+          "text": "return kỳ",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "svc",
+          "text": "detailOf(run)"
+        },
+        {
+          "from": "svc",
+          "to": "ctl",
+          "text": "return SettlementRunDetailResponse",
+          "type": "return"
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "GET /api/v1/settlement-runs/{settlementRunId}/approvals"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "listApprovals(settlementRunId)"
+        },
+        {
+          "from": "svc",
+          "to": "arepo",
+          "text": "findBySettlementRunIdOrderByRunVersionDescStepNoAscDecidedAtAsc(settlementRunId)"
+        },
+        {
+          "from": "arepo",
+          "to": "svc",
+          "text": "return các lượt duyệt",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "ctl",
+          "text": "return danh sách SettlementApprovalResponse",
+          "type": "return"
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "user",
+          "text": "Hiển thị dòng kỳ, sao kê và lịch sử duyệt",
+          "type": "return"
+        },
+        {
+          "fragment": "opt",
+          "operands": [
+            {
+              "guard": "người duyệt bấm Duyệt",
+              "steps": [
+                {
+                  "from": "user",
+                  "to": "ui",
+                  "text": "Bấm Duyệt, nhập ghi chú"
+                },
+                {
+                  "from": "ui",
+                  "to": "ctl",
+                  "text": "POST /api/v1/settlement-runs/{settlementRunId}/approve"
+                },
+                {
+                  "from": "ctl",
+                  "to": "svc",
+                  "text": "approveRun(settlementRunId, request)"
+                },
+                {
+                  "from": "svc",
+                  "to": "rrepo",
+                  "text": "Đọc kỳ theo mã"
+                },
+                {
+                  "from": "rrepo",
+                  "to": "svc",
+                  "text": "return kỳ",
+                  "type": "return"
+                },
+                {
+                  "fragment": "alt",
+                  "operands": [
+                    {
+                      "guard": "không phải người lập kỳ, kỳ đang chờ duyệt, mã băm khớp",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "svc",
+                          "text": "recomputeInputDataHash(run)"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "arepo",
+                          "text": "existsBySettlementRunIdAndRunVersionAndDecidedBy(settlementRunId, runVersion, userId)"
+                        },
+                        {
+                          "from": "arepo",
+                          "to": "svc",
+                          "text": "return đã quyết định hay chưa",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "prepo",
+                          "text": "findByPolicyCodeOrderByStepNoAscApprovalPolicyIdAsc(policyCode)"
+                        },
+                        {
+                          "from": "prepo",
+                          "to": "svc",
+                          "text": "return các dòng cấu hình người duyệt",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "calc",
+                          "text": "matchPolicy(stepPolicies, roleCodes, organizationType)"
+                        },
+                        {
+                          "from": "calc",
+                          "to": "svc",
+                          "text": "return dòng cấu hình khớp",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "appr",
+                          "text": "Ghi lượt duyệt kèm phiên bản và ghi chú"
+                        },
+                        {
+                          "from": "appr",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "calc",
+                          "text": "isStepFullyApproved(step, policies, approvals)"
+                        },
+                        {
+                          "from": "calc",
+                          "to": "svc",
+                          "text": "return cấp hiện tại đã đủ hay chưa",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "run",
+                          "text": "Chuyển sang đã duyệt cấp 1 hoặc đã duyệt khi cấp đủ"
+                        },
+                        {
+                          "from": "run",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return SettlementRunDetailResponse",
+                          "type": "return"
+                        }
+                      ]
+                    },
+                    {
+                      "guard": "else",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return lỗi người lập tự duyệt, kỳ không chờ duyệt, dữ liệu đã đổi hoặc vai trò không khớp",
+                          "type": "return"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "from": "ctl",
+                  "to": "ui",
+                  "text": "return ApiResponse",
+                  "type": "return"
+                },
+                {
+                  "from": "ui",
+                  "to": "user",
+                  "text": "Hiển thị trạng thái mới của kỳ hoặc báo lỗi",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

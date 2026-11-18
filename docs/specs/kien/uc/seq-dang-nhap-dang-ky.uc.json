@@ -1,0 +1,541 @@
+{
+  "project": "UniPass Tuan tu dang nhap dang ky",
+  "diagrams": [
+    {
+      "id": "seq-01-dang-nhap",
+      "name": "Seq dang nhap hanh khach va nhan vien",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "user",
+          "name": "Người dùng",
+          "kind": "actor"
+        },
+        {
+          "id": "ui",
+          "name": "LoginForm",
+          "kind": "boundary"
+        },
+        {
+          "id": "ctl",
+          "name": "AuthController",
+          "kind": "control"
+        },
+        {
+          "id": "svc",
+          "name": "AuthService",
+          "kind": "control"
+        },
+        {
+          "id": "repo",
+          "name": "UserAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "otp",
+          "name": "OtpService",
+          "kind": "control"
+        },
+        {
+          "id": "ses",
+          "name": "UserSessionService",
+          "kind": "control"
+        },
+        {
+          "id": "acc",
+          "name": "UserAccount",
+          "kind": "entity"
+        },
+        {
+          "id": "mail",
+          "name": "Dịch vụ email",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "user",
+          "to": "ui",
+          "text": "Nhập email, mật khẩu, bấm Đăng nhập"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "POST /api/v1/auth/login"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "login(request, httpRequest, httpResponse)"
+        },
+        {
+          "from": "svc",
+          "to": "repo",
+          "text": "findByLoginIdentifier(email)"
+        },
+        {
+          "from": "repo",
+          "to": "svc",
+          "text": "return tài khoản",
+          "type": "return"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "hành khách, mật khẩu đúng",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "acc",
+                  "text": "applyLoginAttempts(attempts)"
+                },
+                {
+                  "from": "acc",
+                  "to": "svc",
+                  "text": "return",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "ses",
+                  "text": "startSession(account, request, response)"
+                },
+                {
+                  "from": "ses",
+                  "to": "svc",
+                  "text": "return cookie phiên 30 ngày",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return LoginResponse",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "nhân viên, mật khẩu đúng",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "otp",
+                  "text": "issueAndSend(factor, purpose)"
+                },
+                {
+                  "from": "otp",
+                  "to": "mail",
+                  "text": "send(destination, code, purpose)"
+                },
+                {
+                  "from": "mail",
+                  "to": "otp",
+                  "text": "return đã gửi mã",
+                  "type": "return"
+                },
+                {
+                  "from": "otp",
+                  "to": "svc",
+                  "text": "return SendDecision",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return LoginResponse (otpRequired = true)",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return lỗi đăng nhập",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "user",
+          "text": "Chuyển trang hoặc mở ô nhập mã OTP hoặc báo lỗi",
+          "type": "return"
+        },
+        {
+          "fragment": "opt",
+          "operands": [
+            {
+              "guard": "nhân viên nhập mã OTP",
+              "steps": [
+                {
+                  "from": "user",
+                  "to": "ui",
+                  "text": "Nhập mã OTP, bấm Xác nhận"
+                },
+                {
+                  "from": "ui",
+                  "to": "ctl",
+                  "text": "POST /api/v1/auth/login/verify-otp"
+                },
+                {
+                  "from": "ctl",
+                  "to": "svc",
+                  "text": "verifyLoginOtp(request, httpRequest, httpResponse)"
+                },
+                {
+                  "from": "svc",
+                  "to": "otp",
+                  "text": "verify(factor, typedCode, purpose)"
+                },
+                {
+                  "from": "otp",
+                  "to": "svc",
+                  "text": "return kết quả kiểm tra mã",
+                  "type": "return"
+                },
+                {
+                  "fragment": "alt",
+                  "operands": [
+                    {
+                      "guard": "mã đúng và còn hạn",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "otp",
+                          "text": "consume(factor)"
+                        },
+                        {
+                          "from": "otp",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ses",
+                          "text": "startSession(account, request, response)"
+                        },
+                        {
+                          "from": "ses",
+                          "to": "svc",
+                          "text": "return cookie phiên 30 ngày",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return CurrentUserResponse",
+                          "type": "return"
+                        }
+                      ]
+                    },
+                    {
+                      "guard": "else",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return lỗi mã sai hoặc hết hạn",
+                          "type": "return"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "from": "ctl",
+                  "to": "ui",
+                  "text": "return ApiResponse",
+                  "type": "return"
+                },
+                {
+                  "from": "ui",
+                  "to": "user",
+                  "text": "Chuyển tới trang của nhân viên hoặc báo lỗi",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seq-02-dang-ky",
+      "name": "Seq dang ky tai khoan hanh khach",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "user",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "ui",
+          "name": "RegisterForm",
+          "kind": "boundary"
+        },
+        {
+          "id": "ctl",
+          "name": "AuthController",
+          "kind": "control"
+        },
+        {
+          "id": "svc",
+          "name": "AuthService",
+          "kind": "control"
+        },
+        {
+          "id": "repo",
+          "name": "UserAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "otp",
+          "name": "OtpService",
+          "kind": "control"
+        },
+        {
+          "id": "ses",
+          "name": "UserSessionService",
+          "kind": "control"
+        },
+        {
+          "id": "acc",
+          "name": "UserAccount",
+          "kind": "entity"
+        },
+        {
+          "id": "pas",
+          "name": "Passenger",
+          "kind": "entity"
+        },
+        {
+          "id": "mail",
+          "name": "Dịch vụ email",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "user",
+          "to": "ui",
+          "text": "Nhập họ tên, email, mật khẩu, bấm Đăng ký"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "POST /api/v1/auth/register"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "register(request)"
+        },
+        {
+          "from": "svc",
+          "to": "repo",
+          "text": "findByLoginIdentifier(email)"
+        },
+        {
+          "from": "repo",
+          "to": "svc",
+          "text": "return tài khoản hoặc rỗng",
+          "type": "return"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "email chưa dùng, hoặc tài khoản chờ xác minh quá 24 giờ",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "acc",
+                  "text": "Tạo hoặc cập nhật tài khoản chờ xác minh"
+                },
+                {
+                  "from": "acc",
+                  "to": "svc",
+                  "text": "return tài khoản",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "otp",
+                  "text": "issueAndSend(factor, purpose)"
+                },
+                {
+                  "from": "otp",
+                  "to": "mail",
+                  "text": "send(destination, code, purpose)"
+                },
+                {
+                  "from": "mail",
+                  "to": "otp",
+                  "text": "return đã gửi mã",
+                  "type": "return"
+                },
+                {
+                  "from": "otp",
+                  "to": "svc",
+                  "text": "return SendDecision",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return lỗi email đã được đăng ký",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "user",
+          "text": "Mở ô nhập mã OTP hoặc báo lỗi",
+          "type": "return"
+        },
+        {
+          "fragment": "opt",
+          "operands": [
+            {
+              "guard": "hành khách nhập mã OTP",
+              "steps": [
+                {
+                  "from": "user",
+                  "to": "ui",
+                  "text": "Nhập mã OTP, bấm Xác minh"
+                },
+                {
+                  "from": "ui",
+                  "to": "ctl",
+                  "text": "POST /api/v1/auth/register/verify-otp"
+                },
+                {
+                  "from": "ctl",
+                  "to": "svc",
+                  "text": "verifyRegistration(request, httpRequest, httpResponse)"
+                },
+                {
+                  "from": "svc",
+                  "to": "otp",
+                  "text": "verify(factor, typedCode, purpose)"
+                },
+                {
+                  "from": "otp",
+                  "to": "svc",
+                  "text": "return kết quả kiểm tra mã",
+                  "type": "return"
+                },
+                {
+                  "fragment": "alt",
+                  "operands": [
+                    {
+                      "guard": "mã đúng và còn hạn",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "acc",
+                          "text": "Chuyển tài khoản sang trạng thái hoạt động"
+                        },
+                        {
+                          "from": "acc",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "pas",
+                          "text": "Tạo hồ sơ hành khách, mức xác minh bằng email"
+                        },
+                        {
+                          "from": "pas",
+                          "to": "svc",
+                          "text": "return",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ses",
+                          "text": "startSession(account, request, response)"
+                        },
+                        {
+                          "from": "ses",
+                          "to": "svc",
+                          "text": "return cookie phiên 30 ngày",
+                          "type": "return"
+                        },
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return CurrentUserResponse",
+                          "type": "return"
+                        }
+                      ]
+                    },
+                    {
+                      "guard": "else",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "ctl",
+                          "text": "return lỗi mã sai hoặc hết hạn",
+                          "type": "return"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "from": "ctl",
+                  "to": "ui",
+                  "text": "return ApiResponse",
+                  "type": "return"
+                },
+                {
+                  "from": "ui",
+                  "to": "user",
+                  "text": "Chuyển tới trang của hành khách hoặc báo lỗi",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

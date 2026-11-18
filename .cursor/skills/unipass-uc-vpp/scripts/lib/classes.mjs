@@ -1,4 +1,4 @@
-import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer, cornerSpacers } from "./xml.mjs"
 
 /** Diamond at the whole ("from") end. Values from com.vp.plugin.model.IAssociationEnd. */
 const AGGREGATION_KIND = { association: null, aggregation: "Aggregation", composition: "Composited" }
@@ -77,8 +77,31 @@ function size(cls) {
   return { w, h: NAME_H + attrH + opH }
 }
 
+/** Explicit placement: every class carries "row" and "col" (0-based); columns and rows are sized by their widest and tallest box. */
+function gridLayout(classes) {
+  const colW = new Map()
+  const rowH = new Map()
+  for (const c of classes) {
+    colW.set(c.col, Math.max(colW.get(c.col) ?? 0, c.w))
+    rowH.set(c.row, Math.max(rowH.get(c.row) ?? 0, c.h))
+  }
+  const offset = (sizes, gap, index) => {
+    let at = 40
+    for (const k of [...sizes.keys()].sort((a, b) => a - b)) {
+      if (k >= index) break
+      at += sizes.get(k) + gap
+    }
+    return at
+  }
+  for (const c of classes) {
+    c.x = offset(colW, H_GAP, c.col) + round((colW.get(c.col) - c.w) / 2)
+    c.y = offset(rowH, V_GAP, c.row)
+  }
+}
+
 /** Parents sit one row above their children; each row wraps after PER_ROW boxes. */
 function layout(classes, relations) {
+  if (classes.every((c) => Number.isInteger(c.row) && Number.isInteger(c.col))) return gridLayout(classes)
   const parentsOf = new Map(classes.map((c) => [c.id, []]))
   for (const r of relations) if (r.type === "generalization") parentsOf.get(r.from).push(r.to)
   const level = new Map()
@@ -123,6 +146,8 @@ export function buildClassDiagram(diagram, prefix, shared) {
       id: c.id,
       name: c.name,
       stereotype: c.stereotype,
+      row: c.row,
+      col: c.col,
       attributes: (c.attributes ?? []).map(parseAttribute),
       operations: (c.operations ?? []).map(parseOperation),
     }
@@ -194,13 +219,15 @@ export function buildClassDiagram(diagram, prefix, shared) {
 
   const spacer = watermarkSpacer(prefix, Math.max(...classes.map((c) => c.x + c.w)), bottom)
   models += spacer.model
+  const corners = cornerSpacers(prefix, Math.max(...classes.map((c) => c.x + c.w)))
+  models += corners.model
   const shapes =
     classes
       .map(
         (c) =>
           `\t\t\t\t<Shape id="${shapeId(c.id)}" model="${modelId(c.id)}" shapeType="Class" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}">${captionXml(0, 0, c.w, 15, "FreeMove")}</Shape>\n`,
       )
-      .join("") + spacer.shape
+      .join("") + spacer.shape + corners.shape
   const diagramXml = `\t\t<Diagram diagramType="ClassDiagram" id="${prefix}diagram" name="${escapeXml(diagram.name)}">
 \t\t\t<DiagramProperties>${DIAGRAM_BACKGROUND_WHITE}<IntegerProperty name="showAttributesType" value="1"/><IntegerProperty name="showOperationsReturnType" value="1"/><IntegerProperty name="showOperationsParameters" value="1"/><BooleanProperty name="showDiagramFrame" value="false"/></DiagramProperties>
 \t\t\t<Shapes>\n${shapes}\t\t\t</Shapes>

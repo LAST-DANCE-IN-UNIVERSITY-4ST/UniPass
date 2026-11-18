@@ -1,0 +1,174 @@
+{
+  "edition": "ce",
+  "vpHome": "C:/Program Files/Visual Paradigm CE 18.1",
+  "diagrams": {
+    "uc-10-tong-quan": {
+      "name": "UC tong quan ky sao ke duyet",
+      "type": "usecase",
+      "specSha256": "b4ef030a92c9b6fd5a5661431a4270cf4a52e43054b865bda36ec0453843a17f",
+      "pngSha256": "f4d08544fadfdd0016ecb9af03d09c0c5c0669be7f111525b9860759a1fafaab",
+      "renderedAt": "2026-11-17T12:45:02.004Z"
+    },
+    "uc-11-quan-ly-ky": {
+      "name": "UC chi tiet quan ly ky quyet toan",
+      "type": "usecase",
+      "specSha256": "80d145fd13a7d5aeb5619a2a41b9da2a80b43ec4c6c11716223bc2822c0cdc8a",
+      "pngSha256": "6a7e5aff8e9dd82e646f84eb1778a4171205d6ca501f6d95abeea9821764013c",
+      "renderedAt": "2026-11-17T12:45:02.030Z"
+    },
+    "uc-12-trinh-duyet": {
+      "name": "UC chi tiet trinh duyet ky",
+      "type": "usecase",
+      "specSha256": "5a4a21a590a1102d523e95c5b74c41ddb59653a294e4b2053c79c80384238c93",
+      "pngSha256": "0a0fe463afa3b5bfe1f9e4d99ab446ebf36f6213afa32a24876e77bd5d85147f",
+      "renderedAt": "2026-11-17T12:45:02.042Z"
+    },
+    "uc-13-xac-nhan-sao-ke": {
+      "name": "UC chi tiet xac nhan sao ke",
+      "type": "usecase",
+      "specSha256": "6156794f91c66adc7bee7f38537ac7d2f0515f505b4c277dec133c3cf099a322",
+      "pngSha256": "68715d89c9452eea1e31231c6502ba80fcde35f105e4c6b406505ae882f371a5",
+      "renderedAt": "2026-11-17T12:45:02.061Z"
+    },
+    "uc-14-duyet-ky": {
+      "name": "UC chi tiet duyet ky",
+      "type": "usecase",
+      "specSha256": "5c35e5f602e3254331011d8264d4712796dc1d7d78e4441b58b96af2dabf7437",
+      "pngSha256": "5e3d6692f19ba5d5fd62efba650bbbc9683496d922811f4998af2f3e2ddc2390",
+      "renderedAt": "2026-11-17T12:45:02.083Z"
+    },
+    "uc-15-xem-ky": {
+      "name": "UC chi tiet xem ky quyet toan",
+      "type": "usecase",
+      "specSha256": "8faaba8069f4411f28d64cf38abe4b1511984ebe75161699bd611a1fd6cc1fab",
+      "pngSha256": "a522592e1b5e1c2bad2489ba0362404faf3f8723fa916145f94c6b13bc27708d",
+      "renderedAt": "2026-11-17T12:45:02.094Z"
+    },
+    "uc-00-tong-quan": {
+      "name": "UC tong quan dang nhap",
+      "type": "usecase",
+      "specSha256": "d7c6f9451ddcf74226305ecb1331dae189ddfe604a8cfc6075f50c107adbbd31",
+      "pngSha256": "7641d0e686ebc1b97cdd883ad3a2c7bf0c4e612d84c4914576597ca14d31708f",
+      "renderedAt": "2026-11-17T08:49:32.436Z"
+    },
+    "uc-01-dang-nhap": {
+      "name": "UC chi tiet dang nhap",
+      "type": "usecase",
+      "specSha256": "bbe13a96bbdd907a458e4d2a8c85ab624ff681fa937e5c434748aa3bad6922cf",
+      "pngSha256": "2e2b453e8e9aae06b213d31cd0ef36fc9502ec69760d33bf1f557da93799ecea",
+      "renderedAt": "2026-11-17T08:49:32.462Z"
+    },
+    "uc-02-dang-ky": {
+      "name": "UC chi tiet dang ky tai khoan",
+      "type": "usecase",
+      "specSha256": "bf97cfb0a80e03289cfb338cc2da1c264260f71832ec1163cc9ad8407a6a2d94",
+      "pngSha256": "f51fc90401d45bb50e079a5a674a09ff68b6570f5556b1f1b90ae8c83fc55569",
+      "renderedAt": "2026-11-17T08:49:32.488Z"
+    },
+    "uc-03-quen-mat-khau": {
+      "name": "UC chi tiet quen mat khau",
+      "type": "usecase",
+      "specSha256": "8452b5797e6edcf5ec196dbf38b60b21a1931ad881755e8f350644165e288987",
+      "pngSha256": "594a2dc8ef34c2cf78ca9e3695ad23ab085d4c4b3c8a50d0038c11abb8cb224d",
+      "renderedAt": "2026-11-17T08:49:32.509Z"
+    },
+    "uc-04-tai-khoan-nhan-vien": {
+      "name": "UC chi tiet quan ly tai khoan nhan vien",
+      "type": "usecase",
+      "specSha256": "8b043ba0251bcf5627696612813ee9fef63ad967622255053782aeeba9cfec39",
+      "pngSha256": "acaa1e5d47a3745b8a19490550b03b2f4623e8559700df8c2bb84c9c1d427750",
+      "renderedAt": "2026-11-17T08:49:32.528Z"
+    },
+    "class-01-nguoi-dung": {
+      "name": "Class nguoi dung va phan quyen",
+      "type": "class",
+      "specSha256": "41ee86471d85ce1e4f11695590baba56cad9ee72f6f091209530f17bc82a5738",
+      "pngSha256": "3783c48ac3e8dfa23a3a0e532bf0da7e2f386263e46bbcb8e17ebc3d682fa30b",
+      "renderedAt": "2026-11-17T13:14:14.028Z"
+    },
+    "class-02-vi-ve": {
+      "name": "Class vi the va ve",
+      "type": "class",
+      "specSha256": "18f4b24690b6b6a123367ce690f72b701b6c5133f7036c1cff364803bf9dff7d",
+      "pngSha256": "55b0b27ad4b27f6c1e023752bf9970b7e540b18c40ef0b70859b341b1b98c90a",
+      "renderedAt": "2026-11-17T13:14:30.566Z"
+    },
+    "class-04-chuyen-di": {
+      "name": "Class luot quet va chuyen di",
+      "type": "class",
+      "specSha256": "3134324b9879f5adaa8535f295012c5773516c82faca747f1fdec249c7059d39",
+      "pngSha256": "41a114d2b7daf94bd389278197784ddadd8253f9e7ce817df63e34b7df5330be",
+      "renderedAt": "2026-11-17T13:15:03.250Z"
+    },
+    "class-03-mang-luoi": {
+      "name": "Class mang luoi tuyen",
+      "type": "class",
+      "specSha256": "b7818c649b06ab23b490b29ef8dbaaa5584fd9eae5a82b90ed586059c357d545",
+      "pngSha256": "f29b00d199a79a5343f3f47958ebba6ac6fa9471b46961f5e65a36280fb89dc6",
+      "renderedAt": "2026-11-17T13:14:46.991Z"
+    },
+    "class-05-boi-tru": {
+      "name": "Class phan bo va boi tru",
+      "type": "class",
+      "specSha256": "374762b6370b9bdab1126f29bc8c5a78046b3b84658418a8b7d5f459afda1cb6",
+      "pngSha256": "652a6e008fe1312ec7f5d8194b933a35d395bd85299a35106fbd07506bbb0375",
+      "renderedAt": "2026-11-17T13:15:20.047Z"
+    },
+    "class-06-ai-thong-bao": {
+      "name": "Class AI va thong bao",
+      "type": "class",
+      "specSha256": "d954f07076353bafd7e3b43f8bde14c9644f7890c729d4fe5b9e9f1979585338",
+      "pngSha256": "37a738b31245b975a2f3de1099a15ae5812f68750461482f8264bbc9577094b2",
+      "renderedAt": "2026-11-17T13:15:36.940Z"
+    },
+    "class-00-thuc-the": {
+      "name": "Class thuc the he thong pha phan tich",
+      "type": "class",
+      "specSha256": "f4098f05aafc3e3672ab3d0584c3c5e495db6d58f8781620fb1e97ede2e108ff",
+      "pngSha256": "d2ec9cec52c62720ae1f4c708601c154384cc7e949ab4badd63c2791b4486243",
+      "renderedAt": "2026-11-17T13:29:51.472Z"
+    },
+    "seq-01-dang-nhap": {
+      "name": "Seq dang nhap hanh khach va nhan vien",
+      "type": "sequence",
+      "specSha256": "643856c92551e92d2b7c1c2503bfea1abc27ef20d410222ae933e8b24e8fc7e2",
+      "pngSha256": "2059b776db6ca70aa54d3a7bbc3a344fc44ae8479a627763289b26cf9374be37",
+      "renderedAt": "2026-11-17T15:30:33.774Z"
+    },
+    "seq-02-dang-ky": {
+      "name": "Seq dang ky tai khoan hanh khach",
+      "type": "sequence",
+      "specSha256": "430c40368ea28a91cfb79d32fba0d17fb8ae72e2323cfa2f4edde3ac92197c32",
+      "pngSha256": "198a7a8b09a449afbe356366f402cec0537aeec4cb3f6a200874abe210116be5",
+      "renderedAt": "2026-11-17T15:30:33.977Z"
+    },
+    "uc-05-goi-y-hanh-trinh": {
+      "name": "UC chi tiet goi y hanh trinh",
+      "type": "usecase",
+      "specSha256": "3184df8bcd89789f106d251db1d5df335446d9be1b150e1bfbb6a9c30e73eaa2",
+      "pngSha256": "a939e9620fda797262bdf246bdb05b1b80aacf25a83fedd0702cf64743e47b0c",
+      "renderedAt": "2026-11-17T14:18:48.380Z"
+    },
+    "seq-07-tao-tinh-ky": {
+      "name": "Seq tao ky va tinh ky",
+      "type": "sequence",
+      "specSha256": "4dd52c74c62073c7ce33a276d68d116dec26f4eba3c3b5ca50908d1ba6f44125",
+      "pngSha256": "ba668ba0b22e94fc2d0847f7314729968608497592fdecf2b5034c860d99a442",
+      "renderedAt": "2026-11-18T08:12:14.114Z"
+    },
+    "seq-08-sao-ke": {
+      "name": "Seq xem va xac nhan sao ke",
+      "type": "sequence",
+      "specSha256": "281d6d52b36d2b18be66d59acc738d2d1464a7facfd414e5400a7f51e4ee25c5",
+      "pngSha256": "896ff915d8f843eb16b31cdba0814984ebeeb9fca6dd92a67ed13af8c00d916a",
+      "renderedAt": "2026-11-18T08:12:14.243Z"
+    },
+    "seq-09-xem-duyet-ky": {
+      "name": "Seq xem chi tiet ky va duyet ky",
+      "type": "sequence",
+      "specSha256": "8a1f644fc1a1887ebdbca128938b8e8d6ff4d9f6177145c41b8f5a2aeee734bf",
+      "pngSha256": "84b9105026b4fcf6dca7285a560056726abf065c43ff396e92cd8aaf5ad7a751",
+      "renderedAt": "2026-11-18T08:12:14.402Z"
+    }
+  }
+}

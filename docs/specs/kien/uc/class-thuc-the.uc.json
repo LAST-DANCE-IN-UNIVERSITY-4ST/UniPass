@@ -1,0 +1,802 @@
+{
+  "project": "UniPass Class thuc the",
+  "diagrams": [
+    {
+      "id": "class-00-thuc-the",
+      "name": "Class thuc the he thong pha phan tich",
+      "type": "class",
+      "classes": [
+        {
+          "id": "permission",
+          "name": "Permission",
+          "row": 0,
+          "col": 0,
+          "attributes": [
+            "-permissionCode: String",
+            "-resourceCode: String",
+            "-actionCode: String",
+            "-isSensitive: Boolean"
+          ],
+          "entity": "Permission"
+        },
+        {
+          "id": "rolepermission",
+          "name": "RolePermission",
+          "row": 0,
+          "col": 1,
+          "attributes": [
+            "-grantedAt: DateTime"
+          ]
+        },
+        {
+          "id": "role",
+          "name": "Role",
+          "row": 0,
+          "col": 2,
+          "attributes": [
+            "-roleCode: String",
+            "-roleName: String",
+            "-roleScopeType: String",
+            "-dataScope: String"
+          ],
+          "entity": "Role"
+        },
+        {
+          "id": "userrole",
+          "name": "UserRole",
+          "row": 0,
+          "col": 3,
+          "attributes": [
+            "-validFrom: DateTime",
+            "-validTo: DateTime",
+            "-reason: String"
+          ],
+          "entity": "UserRole"
+        },
+        {
+          "id": "organization",
+          "name": "Organization",
+          "row": 0,
+          "col": 4,
+          "attributes": [
+            "-organizationCode: String",
+            "-organizationName: String",
+            "-organizationType: String",
+            "-isSettlementParty: Boolean"
+          ],
+          "entity": "Organization"
+        },
+        {
+          "id": "routeoperator",
+          "name": "RouteOperator",
+          "row": 0,
+          "col": 6,
+          "attributes": [
+            "-validFrom: Date",
+            "-validTo: Date",
+            "-shareRatio: Decimal",
+            "-operatorRole: String"
+          ],
+          "entity": "RouteOperator"
+        },
+        {
+          "id": "route",
+          "name": "Route",
+          "row": 0,
+          "col": 7,
+          "attributes": [
+            "-routeCode: String",
+            "-routeName: String",
+            "-routeKind: String",
+            "-isSubsidized: Boolean"
+          ],
+          "entity": "Route"
+        },
+        {
+          "id": "entitlementtype",
+          "name": "EntitlementType",
+          "row": 1,
+          "col": 0,
+          "attributes": [
+            "-entitlementCode: String",
+            "-entitlementName: String",
+            "-entitlementClass: String",
+            "-minAgeYears: Integer"
+          ],
+          "entity": "EntitlementType"
+        },
+        {
+          "id": "passengerentitlement",
+          "name": "PassengerEntitlement",
+          "row": 1,
+          "col": 1,
+          "attributes": [
+            "-approvalStatus: String",
+            "-validFrom: Date",
+            "-validTo: Date",
+            "-sourceChannel: String"
+          ],
+          "entity": "PassengerEntitlement"
+        },
+        {
+          "id": "passenger",
+          "name": "Passenger",
+          "row": 1,
+          "col": 2,
+          "attributes": [
+            "-fullName: String",
+            "-dateOfBirth: Date",
+            "-gender: String",
+            "-email: String"
+          ],
+          "entity": "Passenger"
+        },
+        {
+          "id": "user",
+          "name": "User",
+          "row": 1,
+          "col": 3,
+          "attributes": [
+            "-loginIdentifier: String",
+            "-userType: String",
+            "-status: String",
+            "-lockedUntil: DateTime"
+          ],
+          "entity": "UserAccount"
+        },
+        {
+          "id": "staff",
+          "name": "Staff",
+          "row": 1,
+          "col": 4,
+          "attributes": [
+            "-staffCode: String",
+            "-fullName: String",
+            "-email: String",
+            "-jobTitle: String"
+          ],
+          "entity": "Staff"
+        },
+        {
+          "id": "afcdevice",
+          "name": "AfcDevice",
+          "row": 1,
+          "col": 5,
+          "attributes": [
+            "-deviceSerial: String",
+            "-deviceType: String",
+            "-status: String",
+            "-lastHeartbeatAt: DateTime"
+          ],
+          "entity": "AfcDevice"
+        },
+        {
+          "id": "routevariant",
+          "name": "RouteVariant",
+          "row": 1,
+          "col": 7,
+          "attributes": [
+            "-directionCode: String",
+            "-totalDistanceM: Integer",
+            "-validFrom: Date",
+            "-validTo: Date"
+          ],
+          "entity": "RouteVariant"
+        },
+        {
+          "id": "notification",
+          "name": "Notification",
+          "row": 2,
+          "col": 0,
+          "attributes": [
+            "-channel: String",
+            "-title: String",
+            "-body: String",
+            "-status: String"
+          ],
+          "entity": "Notification"
+        },
+        {
+          "id": "ledgerentry",
+          "name": "LedgerEntry",
+          "row": 2,
+          "col": 1,
+          "attributes": [
+            "-entryType: String",
+            "-direction: String",
+            "-amountVnd: Long",
+            "-balanceAfterVnd: Long"
+          ]
+        },
+        {
+          "id": "transitaccount",
+          "name": "TransitAccount",
+          "row": 2,
+          "col": 2,
+          "attributes": [
+            "-accountType: String",
+            "-status: String",
+            "-openedAt: DateTime",
+            "-closedAt: DateTime"
+          ],
+          "entity": "TransitAccount"
+        },
+        {
+          "id": "faremedium",
+          "name": "FareMedium",
+          "row": 2,
+          "col": 3,
+          "attributes": [
+            "-mediumType: String",
+            "-tokenLast4: String",
+            "-status: String",
+            "-issuedAt: DateTime"
+          ],
+          "entity": "FareMedium"
+        },
+        {
+          "id": "tapevent",
+          "name": "TapEvent",
+          "row": 2,
+          "col": 4,
+          "attributes": [
+            "-tapType: String",
+            "-tappedAt: DateTime",
+            "-resultCode: String",
+            "-denyReason: String"
+          ]
+        },
+        {
+          "id": "stop",
+          "name": "Stop",
+          "row": 2,
+          "col": 6,
+          "attributes": [
+            "-stopCode: String",
+            "-stopName: String",
+            "-latitude: Decimal",
+            "-longitude: Decimal"
+          ],
+          "entity": "Stop"
+        },
+        {
+          "id": "routevariantstop",
+          "name": "RouteVariantStop",
+          "row": 2,
+          "col": 7,
+          "attributes": [
+            "-seqNo: Integer",
+            "-cumulativeDistanceM: Integer",
+            "-isTerminal: Boolean"
+          ],
+          "entity": "RouteVariantStop"
+        },
+        {
+          "id": "fraudalert",
+          "name": "FraudAlert",
+          "row": 3,
+          "col": 4,
+          "attributes": [
+            "-alertType: String",
+            "-severity: String",
+            "-riskScore: Decimal",
+            "-status: String"
+          ],
+          "entity": "FraudAlert"
+        },
+        {
+          "id": "ticketorder",
+          "name": "TicketOrder",
+          "row": 3,
+          "col": 2,
+          "attributes": [
+            "-orderNo: String",
+            "-channel: String",
+            "-status: String",
+            "-totalAmountVnd: Long"
+          ],
+          "entity": "TicketOrder"
+        },
+        {
+          "id": "payment",
+          "name": "Payment",
+          "row": 3,
+          "col": 3,
+          "attributes": [
+            "-purpose: String",
+            "-method: String",
+            "-direction: String",
+            "-amountVnd: Long"
+          ],
+          "entity": "Payment"
+        },
+        {
+          "id": "ride",
+          "name": "Ride",
+          "row": 3,
+          "col": 5,
+          "attributes": [
+            "-coverageType: String",
+            "-boardedAt: DateTime",
+            "-alightedAt: DateTime",
+            "-distanceM: Integer"
+          ]
+        },
+        {
+          "id": "farerule",
+          "name": "FareRule",
+          "row": 3,
+          "col": 6,
+          "attributes": [
+            "-fareRuleCode: String",
+            "-paymentClass: String",
+            "-baseFareVnd: Integer",
+            "-perKmVnd: Integer"
+          ],
+          "entity": "FareRule"
+        },
+        {
+          "id": "ticketrecommendation",
+          "name": "TicketRecommendation",
+          "row": 4,
+          "col": 1,
+          "attributes": [
+            "-observationStart: Date",
+            "-observationEnd: Date",
+            "-baselineCostVnd: Long",
+            "-estimatedSavingVnd: Long"
+          ],
+          "entity": "TicketRecommendation"
+        },
+        {
+          "id": "ticketproduct",
+          "name": "TicketProduct",
+          "row": 4,
+          "col": 0,
+          "attributes": [
+            "-productCode: String",
+            "-productGroup: String",
+            "-durationUnit: String",
+            "-validityDays: Integer"
+          ],
+          "entity": "TicketProduct"
+        },
+        {
+          "id": "passengerticket",
+          "name": "PassengerTicket",
+          "row": 4,
+          "col": 3,
+          "attributes": [
+            "-ticketNo: String",
+            "-status: String",
+            "-pricePaidVnd: Long",
+            "-activatedAt: DateTime"
+          ],
+          "entity": "PassengerTicket"
+        },
+        {
+          "id": "passallocation",
+          "name": "PassAllocation",
+          "row": 4,
+          "col": 4,
+          "attributes": [
+            "-windowStart: Date",
+            "-windowEnd: Date",
+            "-pricePaidVnd: Long",
+            "-totalWeightMilli: Long"
+          ],
+          "entity": "PassAllocation"
+        },
+        {
+          "id": "passallocationline",
+          "name": "PassAllocationLine",
+          "row": 4,
+          "col": 5,
+          "attributes": [
+            "-boardingsCount: Integer",
+            "-totalDistanceM: Long",
+            "-weightMilli: Long",
+            "-allocatedAmountVnd: Long"
+          ],
+          "entity": "PassAllocationLine"
+        },
+        {
+          "id": "settlementapproval",
+          "name": "SettlementApproval",
+          "row": 4,
+          "col": 7,
+          "attributes": [
+            "-stepNo: Integer",
+            "-decision: String",
+            "-decidedAt: DateTime",
+            "-comment: String"
+          ],
+          "entity": "SettlementApproval"
+        },
+        {
+          "id": "ticketorderline",
+          "name": "TicketOrderLine",
+          "row": 5,
+          "col": 2,
+          "attributes": [
+            "-quantity: Integer",
+            "-unitPriceVnd: Long",
+            "-lineAmountVnd: Long"
+          ],
+          "entity": "TicketOrderLine"
+        },
+        {
+          "id": "ticketprice",
+          "name": "TicketPrice",
+          "row": 5,
+          "col": 1,
+          "attributes": [
+            "-riderClass: String",
+            "-priceVnd: Long"
+          ],
+          "entity": "TicketPrice"
+        },
+        {
+          "id": "settlementline",
+          "name": "SettlementLine",
+          "row": 5,
+          "col": 4,
+          "attributes": [
+            "-revenueClass: String",
+            "-fundingSource: String",
+            "-direction: String",
+            "-amountVnd: Long"
+          ],
+          "entity": "SettlementLine"
+        },
+        {
+          "id": "settlementrun",
+          "name": "SettlementRun",
+          "row": 5,
+          "col": 5,
+          "attributes": [
+            "-runNo: String",
+            "-periodStart: Date",
+            "-periodEnd: Date",
+            "-status: String"
+          ],
+          "entity": "SettlementRun"
+        },
+        {
+          "id": "operatorstatement",
+          "name": "OperatorStatement",
+          "row": 5,
+          "col": 6,
+          "attributes": [
+            "-statementNo: String",
+            "-grossRevenueVnd: Long",
+            "-cashCollectedVnd: Long",
+            "-netPayableVnd: Long"
+          ],
+          "entity": "OperatorStatement"
+        },
+        {
+          "id": "accountbalance",
+          "name": "AccountBalance",
+          "row": 3,
+          "col": 1,
+          "attributes": [
+            "-balanceVnd: Long",
+            "-overdraftLimitVnd: Long"
+          ],
+          "entity": "AccountBalance"
+        }
+      ],
+      "relations": [
+        {
+          "type": "association",
+          "from": "user",
+          "to": "userrole",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "role",
+          "to": "userrole",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "userrole",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "role",
+          "to": "rolepermission",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "permission",
+          "to": "rolepermission",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "user",
+          "to": "staff",
+          "fromMult": "1",
+          "toMult": "0..1"
+        },
+        {
+          "type": "aggregation",
+          "from": "user",
+          "to": "passenger",
+          "fromMult": "0..1",
+          "toMult": "0..1"
+        },
+        {
+          "type": "aggregation",
+          "from": "organization",
+          "to": "staff",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "entitlementtype",
+          "to": "passengerentitlement",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "passenger",
+          "to": "passengerentitlement",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "aggregation",
+          "from": "passenger",
+          "to": "transitaccount",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "aggregation",
+          "from": "transitaccount",
+          "to": "faremedium",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "transitaccount",
+          "to": "ledgerentry",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "transitaccount",
+          "to": "ticketorder",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "payment",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "payment",
+          "to": "ledgerentry",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "ticketorder",
+          "to": "ticketorderline",
+          "fromMult": "1",
+          "toMult": "1..*"
+        },
+        {
+          "type": "association",
+          "from": "ticketproduct",
+          "to": "ticketorderline",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "ticketproduct",
+          "to": "ticketprice",
+          "fromMult": "1",
+          "toMult": "1..*"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "passengerticket",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "transitaccount",
+          "to": "ticketrecommendation",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "ticketproduct",
+          "to": "ticketrecommendation",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "faremedium",
+          "to": "fraudalert",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "passenger",
+          "to": "notification",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "route",
+          "to": "routeoperator",
+          "fromMult": "1",
+          "toMult": "1..*"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "routeoperator",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "route",
+          "to": "routevariant",
+          "fromMult": "1",
+          "toMult": "1..*"
+        },
+        {
+          "type": "composition",
+          "from": "routevariant",
+          "to": "routevariantstop",
+          "fromMult": "1",
+          "toMult": "2..*"
+        },
+        {
+          "type": "association",
+          "from": "stop",
+          "to": "routevariantstop",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "afcdevice",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "afcdevice",
+          "to": "tapevent",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "faremedium",
+          "to": "tapevent",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "stop",
+          "to": "tapevent",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "aggregation",
+          "from": "ride",
+          "to": "tapevent",
+          "fromMult": "1",
+          "toMult": "1..2"
+        },
+        {
+          "type": "association",
+          "from": "farerule",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "passallocation",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "passallocation",
+          "to": "passallocationline",
+          "fromMult": "1",
+          "toMult": "1..*"
+        },
+        {
+          "type": "association",
+          "from": "passallocation",
+          "to": "settlementline",
+          "fromMult": "0..1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "settlementrun",
+          "to": "settlementline",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "settlementrun",
+          "to": "operatorstatement",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "settlementrun",
+          "to": "settlementapproval",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "operatorstatement",
+          "fromMult": "1",
+          "toMult": "0..*"
+        },
+        {
+          "type": "composition",
+          "from": "transitaccount",
+          "to": "accountbalance",
+          "fromMult": "1",
+          "toMult": "1"
+        }
+      ]
+    }
+  ]
+}

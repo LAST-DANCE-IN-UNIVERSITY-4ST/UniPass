@@ -3,7 +3,7 @@
 //   node scripts/gdocs.mjs login                                   sign in once per machine
 //   node scripts/gdocs.mjs toc                                     list headings
 //   node scripts/gdocs.mjs get-url --heading "2.2.3. ..."          link to one heading
-//   node scripts/gdocs.mjs insert-after-heading --heading "..." --file section.md [--yes]
+//   node scripts/gdocs.mjs insert-after-heading --heading "..." --file section.md [--yes] [--at-top | --after-text "<paragraph>"]
 //   ... --list   for DANH MỤC BẢNG BIỂU / HÌNH ẢNH: one line per paragraph, no caption style, no indent
 //   node scripts/gdocs.mjs read-section --heading "..."                read-only: paragraphs and table rows of one section
 //   node scripts/gdocs.mjs append-rows --heading "..." --file rows.md [--yes]   add rows below the last table of a section
@@ -281,12 +281,13 @@ export function buildPlan(blocks, insertAt, format = true, list = false) {
 
 // Step 2 of a write: the empty tables are now in the Doc, so read their real cell positions and fill them.
 // Cells are filled last to first so earlier positions do not move. The header row is bold.
-export function buildTableFill(doc, heading, tables, format = true) {
+export function buildTableFill(doc, heading, tables, format = true, atTop = false) {
   const headings = findHeadings(doc);
   const h = headings.find((x) => norm(x.text) === norm(heading.text));
   if (!h) throw new Error("The heading disappeared while the tables were being added.");
   const next = headings.find((x) => x.start > h.start);
-  const found = doc.body.content.filter((el) => el.table && el.startIndex >= h.end && (!next || el.endIndex <= next.start)).slice(-tables.length);
+  const foundAll = doc.body.content.filter((el) => el.table && el.startIndex >= h.end && (!next || el.endIndex <= next.start));
+  const found = atTop ? foundAll.slice(0, tables.length) : foundAll.slice(-tables.length);
   const empty = (t) => t.tableRows.every((r) => r.tableCells.every((c) => c.content.every((p) => !p.paragraph?.elements.some((e) => e.textRun?.content.trim()))));
   const fits = found.length === tables.length && found.every((el, i) => el.table.rows === tables[i].rows.length && el.table.columns === tables[i].cols && empty(el.table));
   if (!fits) throw new Error("Could not find the new empty tables in the section. Nothing was filled; check the Doc.");
@@ -632,20 +633,34 @@ async function main() {
     const doc = await getDoc();
     const headings = findHeadings(doc);
     const heading = pickHeading(headings, flag(args, "heading") ?? "");
-    const { insertAt, next, bodyParagraphs } = sectionEnd(doc, headings, heading);
+    const atTop = args.includes("--at-top");
+    const end = sectionEnd(doc, headings, heading);
+    const { next, bodyParagraphs } = end;
+    // --at-top: the text goes right under the heading, before the paragraphs the section already has.
+    // --after-text "<text>": the text goes right under the first paragraph of the section that starts with that text.
+    const afterText = flag(args, "after-text");
+    let anchorEnd = null;
+    if (afterText) {
+      const want = norm(afterText);
+      const el = doc.body.content.find((x) => x.paragraph && x.startIndex >= heading.end && (!next || x.endIndex <= next.start)
+        && norm(x.paragraph.elements.map((e) => e.textRun?.content ?? "").join("").replace(/^[●•\s]+/, "")).startsWith(want));
+      if (!el) throw new Error(`No paragraph in "${heading.text}" starts with: ${afterText}`);
+      anchorEnd = el.endIndex - 1;
+    }
+    const insertAt = anchorEnd ?? (atTop ? heading.end - 1 : end.insertAt);
     const format = !args.includes("--no-format");
     const plan = buildPlan(blocks, insertAt, format, list);
     console.log(`Heading : ${heading.text}`);
     console.log(`Before  : ${next ? next.text : "(end of document)"}`);
     console.log(`Adds    : ${plan.paragraphs} paragraphs, ${plan.chars} characters, ${plan.tables.length} table(s). Nothing is deleted.`);
-    if (bodyParagraphs) console.log(`Warning : this section already has ${bodyParagraphs} paragraph(s); the new text goes after them.`);
+    if (bodyParagraphs) console.log(`Warning : this section already has ${bodyParagraphs} paragraph(s); the new text goes ${atTop ? "before" : "after"} them.`);
     for (const b of blocks.slice(0, 5)) console.log(`  [${b.type}] ${b.type === "table" ? `${b.rows.length} rows x ${b.cols} columns` : b.text.slice(0, 90)}`);
     if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
     const send = (requests, revision) => docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: revision } }) });
     await send(plan.requests, doc.revisionId);
     if (plan.tables.length) {
       const after = await getDoc();
-      try { await send(buildTableFill(after, heading, plan.tables, format), after.revisionId); }
+      try { await send(buildTableFill(after, heading, plan.tables, format, atTop), after.revisionId); }
       catch (e) { throw new Error(`Text and empty tables were added, but filling the tables failed: ${e.message}\nFill or delete the empty tables by hand.`); }
     }
     console.log("\nWritten.");

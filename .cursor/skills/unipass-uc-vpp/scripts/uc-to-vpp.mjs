@@ -143,7 +143,15 @@ function exportImages(vpHome, vppPath, spec, imgDir, name) {
 /** img/manifest.json ties every PNG to the exact JSON it was drawn from, so a stale or hand-edited image is found. */
 function writeManifest(imgDir, spec, vpHome, images) {
   const edition = /Visual Paradigm CE/i.test(vpHome) ? "ce" : "non-ce"
-  const diagrams = {}
+  // Several JSON files of one module share the folder img/, so entries of the other files stay.
+  const manifestPath = join(imgDir, "manifest.json")
+  let previous = {}
+  try {
+    previous = JSON.parse(readFileSync(manifestPath, "utf8")).diagrams ?? {}
+  } catch {
+    previous = {}
+  }
+  const diagrams = { ...previous }
   for (const diagram of spec.diagrams) {
     const png = join(imgDir, `${diagram.id}.png`)
     const data = readFileSync(png)

@@ -19,6 +19,8 @@ const LABEL_W = 90
 const NOTE_MAX_W = 240
 const NOTE_LINE_H = 16
 const NOTE_GAP = 30
+const AROUND_GAP_X = 40
+const AROUND_GAP_Y = 80
 
 const CONNECTOR_PROPS =
   '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="false"/><BooleanProperty name="requestResetCaption" value="true"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="useFromShapeCenter" value="false"/><BooleanProperty name="useToShapeCenter" value="false"/><IntegerProperty name="showConnectorName" value="0"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties><ElementFont color="Cr:0,0,0,255" name="Dialog" size="11" style="0"/>'
@@ -101,6 +103,46 @@ function noteSize(text) {
   return { w, h: lines * NOTE_LINE_H + 16 }
 }
 
+/**
+ * Layout "around": the main use case (flag `main`, else the first one with extension points) stands in
+ * the middle and the others surround it, in a row above (`pos: "top"`), a row below (`"bottom"`) or a
+ * stack on its right (`"right"`). Without `pos` they alternate top and bottom. Returns the used width.
+ */
+function placeAround(useCases, originX, originY) {
+  const main = useCases.find((u) => u.main) ?? useCases.find((u) => (u.extensionPoints ?? []).length) ?? useCases[0]
+  const groups = { top: [], bottom: [], right: [] }
+  useCases
+    .filter((u) => u !== main)
+    .forEach((u, i) => groups[u.pos === "top" || u.pos === "bottom" || u.pos === "right" ? u.pos : i % 2 === 0 ? "top" : "bottom"].push(u))
+  const rowWidth = (row) => row.reduce((sum, u) => sum + u.w, 0) + Math.max(0, row.length - 1) * AROUND_GAP_X
+  const rowHeight = (row) => Math.max(0, ...row.map((u) => u.h))
+  const spanW = Math.max(main.w, rowWidth(groups.top), rowWidth(groups.bottom))
+  const stackH = groups.right.reduce((sum, u) => sum + u.h, 0) + Math.max(0, groups.right.length - 1) * ROW_GAP
+  const topH = rowHeight(groups.top)
+  const mainY = groups.top.length ? topH + AROUND_GAP_Y : 0
+  main.x = originX + round((spanW - main.w) / 2)
+  main.y = originY + mainY
+  const placeRow = (row, y, h) => {
+    let x = originX + round((spanW - rowWidth(row)) / 2)
+    for (const u of row) {
+      u.x = x
+      u.y = round(y + (h - u.h) / 2)
+      x += u.w + AROUND_GAP_X
+    }
+  }
+  placeRow(groups.top, originY, topH)
+  placeRow(groups.bottom, originY + mainY + main.h + AROUND_GAP_Y, rowHeight(groups.bottom))
+  const rightX = stackH > main.h ? originX + spanW + AROUND_GAP_X : main.x + main.w + COL_GAP
+  let y = originY + mainY + round((main.h - stackH) / 2)
+  for (const u of groups.right) {
+    u.x = rightX
+    u.y = y
+    y += u.h + ROW_GAP
+  }
+  const rightEdge = groups.right.length ? rightX - originX + Math.max(...groups.right.map((u) => u.w)) : 0
+  return Math.max(spanW, rightEdge)
+}
+
 function layout(diagram) {
   const links = diagram.links ?? []
   const useCases = (diagram.useCases ?? []).map((uc) => ({ ...uc, ...useCaseSize(uc) }))
@@ -121,12 +163,14 @@ function layout(diagram) {
   const sysY = 40 + noteBand
 
   const columns = [[], []]
-  for (const uc of useCases) columns[columnOf(uc, links, actorSide)].push(uc)
+  const around = diagram.layout === "around"
+  if (!around) for (const uc of useCases) columns[columnOf(uc, links, actorSide)].push(uc)
   const col0W = Math.max(0, ...columns[0].map((u) => u.w))
   const col1W = Math.max(0, ...columns[1].map((u) => u.w))
   const col0X = sysX + SYS_PAD_X
   const col1X = col0X + (col0W ? col0W + COL_GAP : 0)
   const top = sysY + SYS_PAD_TOP
+  const aroundW = around ? placeAround(useCases, col0X, top) : 0
 
   let rowY = top
   for (const uc of columns[0]) {
@@ -155,7 +199,7 @@ function layout(diagram) {
   }
 
   const ucBottom = Math.max(top, ...useCases.map((u) => u.y + u.h))
-  const ucRight = Math.max(col0X + col0W, columns[1].length ? col1X + col1W : 0)
+  const ucRight = Math.max(col0X + col0W, columns[1].length ? col1X + col1W : 0, col0X + aroundW)
   const sysW = round(Math.max(ucRight + SYS_PAD_X - sysX, diagram.system ? textWidth(diagram.system) + 2 * SYS_PAD_X : 0))
 
   for (const side of ["left", "right"]) {
@@ -176,7 +220,9 @@ function layout(diagram) {
     const outerItems = outer.map((actor, i) => {
       const children = links.filter((l) => l.type === "generalization" && l.to === actor.id).map((l) => actors.find((a) => a.id === l.from))
       const placed = children.filter((c) => c.y !== undefined)
-      const desiredY = placed.length ? placed.reduce((sum, c) => sum + c.y, 0) / placed.length : top + i * ACTOR_MIN_SPACING
+      let desiredY = placed.length ? placed.reduce((sum, c) => sum + c.y, 0) / placed.length : top + i * ACTOR_MIN_SPACING
+      // A parent exactly level with one of its children makes Visual Paradigm draw the generalization line in the wrong place, so it starts a little lower.
+      if (placed.some((c) => Math.abs(c.y - desiredY) < 20)) desiredY += 50
       return { actor, desiredY, h: ACTOR_MIN_SPACING - ACTOR_GAP / 2 }
     })
     spreadVertically(outerItems, ACTOR_GAP / 2, sysY + 10)

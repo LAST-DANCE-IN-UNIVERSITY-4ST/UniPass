@@ -1,0 +1,225 @@
+{
+  "project": "UniPass Tuan tu goi y hanh trinh",
+  "diagrams": [
+    {
+      "id": "seq-06-goi-y-hanh-trinh",
+      "name": "Seq goi y hanh trinh",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "user",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "ui",
+          "name": "DirectionsScreen",
+          "kind": "boundary"
+        },
+        {
+          "id": "ctl",
+          "name": "JourneyController",
+          "kind": "control"
+        },
+        {
+          "id": "svc",
+          "name": "JourneyRecommendationServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "repo",
+          "name": "StopRepository",
+          "kind": "control"
+        },
+        {
+          "id": "pas",
+          "name": "PassengerAccountService",
+          "kind": "control"
+        },
+        {
+          "id": "plan",
+          "name": "JourneyPlanner",
+          "kind": "control"
+        },
+        {
+          "id": "fare",
+          "name": "FareService",
+          "kind": "control"
+        },
+        {
+          "id": "flt",
+          "name": "JourneyParetoFilter",
+          "kind": "control"
+        },
+        {
+          "id": "stop",
+          "name": "Stop",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "user",
+          "to": "ui",
+          "text": "Chọn điểm đi, điểm đến, bấm Tìm đường"
+        },
+        {
+          "from": "ui",
+          "to": "ctl",
+          "text": "POST /api/v1/journeys/recommend"
+        },
+        {
+          "from": "ctl",
+          "to": "svc",
+          "text": "recommend(request)"
+        },
+        {
+          "from": "svc",
+          "to": "repo",
+          "text": "findByStatusOrderByStopId(status)"
+        },
+        {
+          "from": "repo",
+          "to": "svc",
+          "text": "return danh sách trạm",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "stop",
+          "text": "Đọc tên, tọa độ, mã vùng của trạm"
+        },
+        {
+          "from": "stop",
+          "to": "svc",
+          "text": "return",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "svc",
+          "text": "resolve(point, snapshot)"
+        },
+        {
+          "fragment": "break",
+          "operands": [
+            {
+              "guard": "điểm đi trùng điểm đến",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return lỗi dữ liệu đầu vào",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "svc",
+          "to": "pas",
+          "text": "findMyOpenAccountId()"
+        },
+        {
+          "from": "pas",
+          "to": "svc",
+          "text": "return tài khoản đi lại nếu có",
+          "type": "return"
+        },
+        {
+          "from": "svc",
+          "to": "svc",
+          "text": "nearby(point, resolved, snapshot)"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "có trạm gần cả hai điểm",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "plan",
+                  "text": "plan(network, params, access, egress)"
+                },
+                {
+                  "from": "plan",
+                  "to": "svc",
+                  "text": "return các hành trình thô",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "svc",
+                  "text": "rank(raws, snapshot, origin, destination, ...)"
+                },
+                {
+                  "fragment": "loop",
+                  "operands": [
+                    {
+                      "guard": "mỗi chặng xe của mỗi hành trình",
+                      "steps": [
+                        {
+                          "from": "svc",
+                          "to": "fare",
+                          "text": "calculateFare(request)"
+                        },
+                        {
+                          "from": "fare",
+                          "to": "svc",
+                          "text": "return FareQuoteResponse",
+                          "type": "return"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "from": "svc",
+                  "to": "flt",
+                  "text": "filter(candidates, time, fare, transfers)"
+                },
+                {
+                  "from": "flt",
+                  "to": "svc",
+                  "text": "return hành trình không bị vượt trội",
+                  "type": "return"
+                },
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return JourneyRecommendResponse",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "svc",
+                  "to": "ctl",
+                  "text": "return danh sách rỗng kèm lý do",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "ctl",
+          "to": "ui",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "ui",
+          "to": "user",
+          "text": "Hiển thị hành trình, hướng dẫn từng bước hoặc báo lỗi",
+          "type": "return"
+        }
+      ]
+    }
+  ]
+}

@@ -53,17 +53,18 @@
       "id": "uc-01-dang-nhap",
       "name": "UC chi tiet dang nhap",
       "type": "usecase",
+      "layout": "around",
       "actors": [
         { "id": "user", "name": "Người dùng" },
         { "id": "mail", "name": "Dịch vụ email", "side": "right" }
       ],
       "useCases": [
         { "id": "login", "name": "Đăng nhập", "col": 0, "extensionPoints": ["Khóa tài khoản tạm thời", "Đổi mật khẩu bắt buộc", "Xác thực OTP nhân viên"] },
-        { "id": "form", "name": "Nhập email và mật khẩu", "col": 1 },
-        { "id": "lock", "name": "Khóa tài khoản tạm thời" },
-        { "id": "must", "name": "Đổi mật khẩu bắt buộc" },
-        { "id": "otp", "name": "Xác thực OTP nhân viên" },
-        { "id": "send", "name": "Gửi mã OTP", "col": 1 }
+        { "id": "form", "name": "Nhập email và mật khẩu", "pos": "top" },
+        { "id": "lock", "name": "Khóa tài khoản tạm thời", "pos": "top" },
+        { "id": "must", "name": "Đổi mật khẩu bắt buộc", "pos": "bottom" },
+        { "id": "otp", "name": "Xác thực OTP nhân viên", "pos": "bottom" },
+        { "id": "send", "name": "Gửi mã OTP", "pos": "right" }
       ],
       "notes": [{ "id": "n1", "text": "Hành khách đúng mật khẩu: tạo phiên ngay. Nhân viên: chưa có phiên, phải nhập OTP gửi qua email" }],
       "links": [
@@ -80,22 +81,25 @@
       "id": "uc-02-dang-ky",
       "name": "UC chi tiet dang ky tai khoan",
       "type": "usecase",
+      "layout": "around",
       "actors": [
         { "id": "pax", "name": "Hành khách" },
         { "id": "mail", "name": "Dịch vụ email", "side": "right" }
       ],
       "useCases": [
         { "id": "register", "name": "Đăng ký tài khoản", "col": 0, "extensionPoints": ["Email đã được đăng ký", "Mật khẩu không hợp lệ", "Xác minh OTP đăng ký", "Gửi lại mã OTP"] },
-        { "id": "dup", "name": "Email đã được đăng ký" },
-        { "id": "weak", "name": "Mật khẩu không hợp lệ" },
-        { "id": "verify", "name": "Xác minh OTP đăng ký" },
-        { "id": "resend", "name": "Gửi lại mã OTP" },
-        { "id": "send", "name": "Gửi mã OTP", "col": 1 }
+        { "id": "form", "name": "Nhập thông tin đăng ký", "pos": "top" },
+        { "id": "dup", "name": "Email đã được đăng ký", "pos": "top" },
+        { "id": "weak", "name": "Mật khẩu không hợp lệ", "pos": "top" },
+        { "id": "verify", "name": "Xác minh OTP đăng ký", "pos": "bottom" },
+        { "id": "resend", "name": "Gửi lại mã OTP", "pos": "bottom" },
+        { "id": "send", "name": "Gửi mã OTP", "pos": "right" }
       ],
       "notes": [{ "id": "n1", "text": "OTP đúng: tài khoản sang ACTIVE, tạo hồ sơ hành khách và phiên đăng nhập (UP-IAM-18)" }],
       "links": [
         { "type": "association", "from": "pax", "to": "register" },
         { "type": "association", "from": "mail", "to": "send" },
+        { "type": "include", "from": "register", "to": "form" },
         { "type": "include", "from": "register", "to": "send" },
         { "type": "include", "from": "resend", "to": "send" },
         { "type": "extend", "from": "dup", "to": "register", "point": "Email đã được đăng ký" },

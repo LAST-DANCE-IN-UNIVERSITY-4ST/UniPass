@@ -88,6 +88,7 @@ Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-
 - `extensionPoints`: shown in the ellipse under "extension points". Visual Paradigm lists only points that an `extend` names, so the script refuses an unused one.
 - `actors[].side`: `left` (default) or `right`. A parent actor of a generalization stands one column further out.
 - `useCases[].col`: `0` or `1` to force a column. By default, use cases of a left actor go in column 0, included / extending ones in column 1.
+- `layout`: `"around"` on a detail diagram puts the main use case (flag `"main": true`, else the first one with extension points) in the middle and the others around it, instead of two columns. `useCases[].pos` is `top`, `bottom` (a row above or below) or `right` (a stack on its right); without `pos` they alternate top and bottom. Use it when one function has many extensions and the columns leave a wide empty area.
 - Same actor `id` across diagrams shares one model.
 
 ### Sequence

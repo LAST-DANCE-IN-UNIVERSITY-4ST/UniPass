@@ -1,0 +1,36 @@
+{
+  "project": "UniPass Goi y hanh trinh",
+  "diagrams": [
+    {
+      "id": "uc-05-goi-y-hanh-trinh",
+      "name": "UC chi tiet goi y hanh trinh",
+      "type": "usecase",
+      "layout": "around",
+      "actors": [
+        { "id": "pax", "name": "Hành khách" },
+        { "id": "geo", "name": "Dịch vụ tìm địa chỉ", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "suggest", "name": "Gợi ý hành trình", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "extensionPoints": ["Cá nhân hóa theo vé và ví", "Không tìm thấy hành trình", "Xem thông tin lộ trình"] },
+        { "id": "pick", "name": "Chọn điểm đi và điểm đến", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "top", "extensionPoints": ["Tìm địa chỉ", "Dùng vị trí của tôi"] },
+        { "id": "fare", "name": "Tính cước các chặng", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "top" },
+        { "id": "geocode", "name": "Tìm địa chỉ", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "right" },
+        { "id": "locate", "name": "Dùng vị trí của tôi", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "right" },
+        { "id": "personal", "name": "Cá nhân hóa theo vé và ví", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "bottom" },
+        { "id": "empty", "name": "Không tìm thấy hành trình", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "bottom" },
+        { "id": "detail", "name": "Xem thông tin lộ trình", "source": "docs/specs/architecture/05-huong-dan-tich-hop-goi-y-hanh-trinh-tu-dia-chi.md", "pos": "bottom" }
+      ],
+      "links": [
+        { "type": "association", "from": "pax", "to": "suggest" },
+        { "type": "association", "from": "geo", "to": "geocode" },
+        { "type": "include", "from": "suggest", "to": "pick" },
+        { "type": "include", "from": "suggest", "to": "fare" },
+        { "type": "extend", "from": "geocode", "to": "pick", "point": "Tìm địa chỉ" },
+        { "type": "extend", "from": "locate", "to": "pick", "point": "Dùng vị trí của tôi" },
+        { "type": "extend", "from": "personal", "to": "suggest", "point": "Cá nhân hóa theo vé và ví" },
+        { "type": "extend", "from": "empty", "to": "suggest", "point": "Không tìm thấy hành trình" },
+        { "type": "extend", "from": "detail", "to": "suggest", "point": "Xem thông tin lộ trình" }
+      ]
+    }
+  ]
+}

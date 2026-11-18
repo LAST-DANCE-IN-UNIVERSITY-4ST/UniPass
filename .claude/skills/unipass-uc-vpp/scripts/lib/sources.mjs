@@ -201,7 +201,9 @@ export function hasRoute(api, method, path) {
 export function loadJava(root) {
   const files = new Map()
   for (const file of walk(join(root, "server/src/main/java"), (f) => f.endsWith(".java"))) {
-    files.set(file.split(/[\\/]/).pop().replace(/\.java$/, ""), file)
+    const name = file.split(/[\\/]/).pop().replace(/\.java$/, "")
+    // Two classes can share a name (entity and a service record): the entity package wins.
+    if (!files.has(name) || /[\\/]entity[\\/]/.test(file)) files.set(name, file)
   }
   return { files, read: (name) => (files.has(name) ? readFileSync(files.get(name), "utf8") : null) }
 }
@@ -214,6 +216,10 @@ export function javaFields(source) {
   const fields = new Set()
   for (const match of source.matchAll(/(?:private|protected|public)\s+(?:final\s+)?[\w<>,\[\]?\s]+?\s+(\w+)\s*(?:=[^;]*)?;/g)) fields.add(match[1])
   for (const match of source.matchAll(/^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:[\w<>,\[\]?]+)\s+(\w+)\s*[,)]/gm)) fields.add(match[1]) // record components
+  // Lombok @FieldDefaults(level = PRIVATE): fields carry no modifier and sit four spaces in.
+  if (/@FieldDefaults\s*\(\s*level\s*=\s*AccessLevel\.PRIVATE/.test(source)) {
+    for (const match of source.matchAll(/^ {4}(?:final\s+)?[A-Z][\w<>,\[\]?. ]*\s+(\w+)\s*(?:=[^;]*)?;/gm)) fields.add(match[1])
+  }
   return fields
 }
 

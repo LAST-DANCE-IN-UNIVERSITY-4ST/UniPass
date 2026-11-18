@@ -1,0 +1,177 @@
+{
+  "project": "UniPass Ky sao ke duyet",
+  "diagrams": [
+    {
+      "id": "uc-10-tong-quan",
+      "name": "UC tong quan ky sao ke duyet",
+      "type": "usecase",
+      "system": "UniPass - Kỳ, sao kê và duyệt",
+      "actors": [
+        { "id": "maker", "name": "Người lập kỳ" },
+        { "id": "acct", "name": "Kế toán nhà vận hành" },
+        { "id": "appr", "name": "Người duyệt" },
+        { "id": "l1", "name": "Cán bộ Trung tâm QL&ĐH" },
+        { "id": "sgtvt", "name": "Cán bộ Sở GTVT" },
+        { "id": "stc", "name": "Cán bộ Sở Tài chính" },
+        { "id": "job", "name": "Tiến trình tự xác nhận", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "manage", "name": "Quản lý kỳ quyết toán", "srs": "UP-CLR-17" },
+        { "id": "submit", "name": "Trình duyệt kỳ", "srs": "UP-CLR-14" },
+        { "id": "view", "name": "Xem kỳ quyết toán", "srs": "UP-CLR-35" },
+        { "id": "tasks", "name": "Xem việc chờ", "srs": "UP-CLR-32" },
+        { "id": "confirm", "name": "Xác nhận sao kê", "srs": "UP-CLR-13", "extensionPoints": ["Tự xác nhận sao kê quá hạn"] },
+        { "id": "approve", "name": "Duyệt kỳ", "srs": "UP-CLR-06" },
+        { "id": "auto", "name": "Tự xác nhận sao kê quá hạn", "srs": "UP-CLR-30" }
+      ],
+      "links": [
+        { "type": "generalization", "from": "l1", "to": "appr" },
+        { "type": "generalization", "from": "sgtvt", "to": "appr" },
+        { "type": "generalization", "from": "stc", "to": "appr" },
+        { "type": "association", "from": "maker", "to": "manage" },
+        { "type": "association", "from": "maker", "to": "submit" },
+        { "type": "association", "from": "maker", "to": "view" },
+        { "type": "association", "from": "maker", "to": "tasks" },
+        { "type": "association", "from": "acct", "to": "confirm" },
+        { "type": "association", "from": "acct", "to": "view" },
+        { "type": "association", "from": "acct", "to": "tasks" },
+        { "type": "association", "from": "appr", "to": "approve" },
+        { "type": "association", "from": "appr", "to": "view" },
+        { "type": "association", "from": "appr", "to": "tasks" },
+        { "type": "association", "from": "job", "to": "auto" },
+        { "type": "extend", "from": "auto", "to": "confirm", "point": "Tự xác nhận sao kê quá hạn" }
+      ]
+    },
+    {
+      "id": "uc-11-quan-ly-ky",
+      "name": "UC chi tiet quan ly ky quyet toan",
+      "type": "usecase",
+      "layout": "around",
+      "actors": [
+        { "id": "maker", "name": "Người lập kỳ" },
+        { "id": "thu", "name": "Phân hệ Thu", "side": "right" },
+        { "id": "do", "name": "Phân hệ Đo", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "manage", "name": "Quản lý kỳ quyết toán", "srs": "UP-CLR-17", "extensionPoints": ["Tạo kỳ tháng", "Tính lại kỳ", "Tính kỳ"] },
+        { "id": "create", "name": "Tạo kỳ tháng", "srs": "UP-CLR-24", "pos": "top" },
+        { "id": "recalc", "name": "Tính lại kỳ", "srs": "UP-CLR-22", "pos": "top" },
+        { "id": "calc", "name": "Tính kỳ", "srs": "UP-CLR-11", "pos": "top" },
+        { "id": "readpass", "name": "Đọc phân bổ vé thời gian", "srs": "UP-CLR-11", "pos": "right" },
+        { "id": "readride", "name": "Đọc cước vé lượt", "srs": "UP-CLR-02", "pos": "right" }
+      ],
+      "links": [
+        { "type": "association", "from": "maker", "to": "manage" },
+        { "type": "association", "from": "thu", "to": "readpass" },
+        { "type": "association", "from": "do", "to": "readride" },
+        { "type": "include", "from": "calc", "to": "readpass" },
+        { "type": "include", "from": "calc", "to": "readride" },
+        { "type": "extend", "from": "create", "to": "manage", "point": "Tạo kỳ tháng" },
+        { "type": "extend", "from": "recalc", "to": "manage", "point": "Tính lại kỳ" },
+        { "type": "extend", "from": "calc", "to": "manage", "point": "Tính kỳ" }
+      ]
+    },
+    {
+      "id": "uc-12-trinh-duyet",
+      "name": "UC chi tiet trinh duyet ky",
+      "type": "usecase",
+      "layout": "around",
+      "actors": [{ "id": "maker", "name": "Người lập kỳ" }],
+      "useCases": [
+        { "id": "submit", "name": "Trình duyệt kỳ", "srs": "UP-CLR-14", "extensionPoints": ["Sao kê chưa xác nhận", "Dữ liệu đầu vào đã đổi"] },
+        { "id": "hash", "name": "Kiểm tra mã băm dữ liệu đầu vào", "srs": "UP-CLR-26", "pos": "top" },
+        { "id": "notconf", "name": "Sao kê chưa xác nhận", "srs": "UP-CLR-14", "pos": "bottom" },
+        { "id": "changed", "name": "Dữ liệu đầu vào đã đổi", "srs": "UP-CLR-26", "pos": "bottom" }
+      ],
+      "links": [
+        { "type": "association", "from": "maker", "to": "submit" },
+        { "type": "include", "from": "submit", "to": "hash" },
+        { "type": "extend", "from": "notconf", "to": "submit", "point": "Sao kê chưa xác nhận" },
+        { "type": "extend", "from": "changed", "to": "submit", "point": "Dữ liệu đầu vào đã đổi" }
+      ]
+    },
+    {
+      "id": "uc-13-xac-nhan-sao-ke",
+      "name": "UC chi tiet xac nhan sao ke",
+      "type": "usecase",
+      "layout": "around",
+      "actors": [
+        { "id": "acct", "name": "Kế toán nhà vận hành" },
+        { "id": "job", "name": "Tiến trình tự xác nhận", "side": "right" }
+      ],
+      "useCases": [
+        { "id": "confirm", "name": "Xác nhận sao kê", "srs": "UP-CLR-13", "extensionPoints": ["Từ chối sao kê", "Tự xác nhận sao kê quá hạn"] },
+        { "id": "viewline", "name": "Xem sao kê theo tuyến", "srs": "UP-CLR-19", "pos": "top" },
+        { "id": "reject", "name": "Từ chối sao kê", "srs": "UP-CLR-13", "pos": "top" },
+        { "id": "evid", "name": "Đính kèm bằng chứng", "srs": "UP-CLR-33", "pos": "right" },
+        { "id": "auto", "name": "Tự xác nhận sao kê quá hạn", "srs": "UP-CLR-30", "pos": "bottom" }
+      ],
+      "links": [
+        { "type": "association", "from": "acct", "to": "confirm" },
+        { "type": "association", "from": "job", "to": "auto" },
+        { "type": "include", "from": "confirm", "to": "viewline" },
+        { "type": "include", "from": "reject", "to": "evid" },
+        { "type": "extend", "from": "reject", "to": "confirm", "point": "Từ chối sao kê" },
+        { "type": "extend", "from": "auto", "to": "confirm", "point": "Tự xác nhận sao kê quá hạn" }
+      ]
+    },
+    {
+      "id": "uc-14-duyet-ky",
+      "name": "UC chi tiet duyet ky",
+      "type": "usecase",
+      "layout": "around",
+      "actors": [
+        { "id": "appr", "name": "Người duyệt" },
+        { "id": "l1", "name": "Cán bộ Trung tâm QL&ĐH" },
+        { "id": "sgtvt", "name": "Cán bộ Sở GTVT" },
+        { "id": "stc", "name": "Cán bộ Sở Tài chính" }
+      ],
+      "useCases": [
+        { "id": "approve", "name": "Duyệt kỳ", "srs": "UP-CLR-06", "extensionPoints": ["Từ chối kỳ", "Kỳ tự bị từ chối vì dữ liệu đổi"] },
+        { "id": "hash", "name": "Kiểm tra mã băm dữ liệu đầu vào", "srs": "UP-CLR-26", "pos": "top" },
+        { "id": "auth", "name": "Kiểm tra quyền theo cấu hình người duyệt", "srs": "UP-CLR-28", "pos": "top" },
+        { "id": "autorej", "name": "Kỳ tự bị từ chối vì dữ liệu đổi", "srs": "UP-CLR-26", "pos": "bottom" },
+        { "id": "reject", "name": "Từ chối kỳ", "srs": "UP-CLR-22", "pos": "bottom" },
+        { "id": "evid", "name": "Đính kèm bằng chứng", "srs": "UP-CLR-33", "pos": "right" },
+        { "id": "detail", "name": "Xem chi tiết kỳ", "srs": "UP-CLR-35", "pos": "top" }
+      ],
+      "links": [
+        { "type": "generalization", "from": "l1", "to": "appr" },
+        { "type": "generalization", "from": "sgtvt", "to": "appr" },
+        { "type": "generalization", "from": "stc", "to": "appr" },
+        { "type": "association", "from": "appr", "to": "approve" },
+        { "type": "include", "from": "approve", "to": "detail" },
+        { "type": "include", "from": "approve", "to": "hash" },
+        { "type": "include", "from": "approve", "to": "auth" },
+        { "type": "include", "from": "reject", "to": "evid" },
+        { "type": "extend", "from": "reject", "to": "approve", "point": "Từ chối kỳ" },
+        { "type": "extend", "from": "autorej", "to": "approve", "point": "Kỳ tự bị từ chối vì dữ liệu đổi" }
+      ]
+    },
+    {
+      "id": "uc-15-xem-ky",
+      "name": "UC chi tiet xem ky quyet toan",
+      "type": "usecase",
+      "layout": "around",
+      "actors": [
+        { "id": "maker", "name": "Người lập kỳ" },
+        { "id": "acct", "name": "Kế toán nhà vận hành" },
+        { "id": "appr", "name": "Người duyệt" }
+      ],
+      "useCases": [
+        { "id": "view", "name": "Xem kỳ quyết toán", "srs": "UP-CLR-35", "extensionPoints": ["So sánh phiên bản", "Xem lịch sử duyệt"] },
+        { "id": "scope", "name": "Lọc theo phạm vi người xem", "srs": "UP-CLR-35", "pos": "top" },
+        { "id": "compare", "name": "So sánh phiên bản", "srs": "UP-CLR-31", "pos": "bottom" },
+        { "id": "history", "name": "Xem lịch sử duyệt", "source": "docs/specs/kien/man-hinh-ky-duyet-sao-ke.md", "pos": "bottom" }
+      ],
+      "links": [
+        { "type": "association", "from": "maker", "to": "view" },
+        { "type": "association", "from": "acct", "to": "view" },
+        { "type": "association", "from": "appr", "to": "view" },
+        { "type": "include", "from": "view", "to": "scope" },
+        { "type": "extend", "from": "compare", "to": "view", "point": "So sánh phiên bản" },
+        { "type": "extend", "from": "history", "to": "view", "point": "Xem lịch sử duyệt" }
+      ]
+    }
+  ]
+}

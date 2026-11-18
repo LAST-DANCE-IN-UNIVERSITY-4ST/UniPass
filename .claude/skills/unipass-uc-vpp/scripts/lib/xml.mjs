@@ -136,6 +136,18 @@ export function watermarkSpacer(prefix, right, bottom) {
   }
 }
 
+/** Two white notes in the top corners, so a box in the first row never touches a corner of the tight-cropped image. */
+export function cornerSpacers(prefix, right) {
+  const spots = [["tl", 0], ["tr", right]]
+  const size = 20
+  return {
+    model: spots.map(([k]) => `		<Model id="${prefix}corner${k}" modelType="NOTE" name=""><ModelProperties><StringProperty name="name" value=""/></ModelProperties></Model>
+`).join(""),
+    shape: spots.map(([k, x]) => `				<Shape id="s_${prefix}corner${k}" model="${prefix}corner${k}" shapeType="NOTE" x="${round(x)}" y="0" width="${size}" height="${size}"><Line cap="0" color="${COLOR_WHITE}" transparency="0" weight="1.0"><Stroke/></Line>${fillXml(COLOR_WHITE)}</Shape>
+`).join(""),
+  }
+}
+
 export function uniqueIds(where, items) {
   const ids = new Set()
   for (const item of items) {
