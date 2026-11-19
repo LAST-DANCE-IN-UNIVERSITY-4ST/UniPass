@@ -64,14 +64,16 @@ envVarGroups:
         value: "100"
       - key: TAP_SAME_TRIP_MINUTES
         value: "30"
+      # Free tier is 512 MB: skip heavy demo seeders (ticket = 20 real orders; clearing = allocation cases).
+      # Keep wallet + entitlement catalog so staff/pax login and concession screens still work.
       - key: SEED_WALLET_DEMO
         value: "true"
       - key: SEED_TICKET_DEMO
-        value: "true"
+        value: "false"
       - key: SEED_ENTITLEMENT_CATALOG
         value: "true"
       - key: SEED_CLEARING_DEMO
-        value: "true"
+        value: "false"
       - key: SEED_DEMO_PASSENGER
         value: "false"
       - key: ZALOPAY_ENABLED
