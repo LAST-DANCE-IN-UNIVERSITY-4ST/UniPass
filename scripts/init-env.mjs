@@ -71,6 +71,7 @@ const KEYS = [
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
   ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
   ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],
+  ["AI_TRAIN_TIMEOUT_MS", "60000", "HTTP timeout (ms) of the journey-ranking retraining call"],
   // Journey recommendation (UNI-91): radii in metres, times in minutes, integer ranking weights.
   ["JOURNEY_SEARCH_RADIUS_1_M", "500", "First stop search radius (m)"],
   ["JOURNEY_SEARCH_RADIUS_2_M", "1000", "Wider stop search radius (m), used only when the first finds no stop"],
@@ -95,6 +96,7 @@ const KEYS = [
   ["JOURNEY_PRIORITY_BALANCED_PCT", "100", "Cost weight factor in percent for the balanced priority"],
   ["JOURNEY_PRIORITY_SAVER_PCT", "200", "Cost weight factor in percent for the saver priority"],
   ["JOURNEY_LOW_WALLET_COST_PCT", "150", "Cost weight factor in percent when the wallet is low"],
+  ["JOURNEY_RANKING_MODE", "MODEL", "MODEL asks the AI ranking service, RULE uses the fixed weights"],
   // Notification (UNI-81): Redis only carries a "new notification for user X" signal; Postgres keeps every notification.
   ["REDIS_HOST", "localhost", "Redis host for the notification signal. Docker compose overrides it with the service name"],
   ["REDIS_PORT", "6379", "Redis port"],

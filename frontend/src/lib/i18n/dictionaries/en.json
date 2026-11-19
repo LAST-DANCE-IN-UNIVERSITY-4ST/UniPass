@@ -42,7 +42,8 @@
     "trips": "Trips",
     "directions": "Directions",
     "verifyIdentity": "Verify ID",
-    "refundReceipts": "Refund receipts"
+    "refundReceipts": "Refund receipts",
+    "aiModels": "AI model"
   },
   "dashboard": {
     "greeting": "Hello, {{name}}",
@@ -2368,6 +2369,14 @@
     "cmpMoreTransfers": "{{n}} more transfers",
     "cmpSame": "Similar to the next option.",
     "cmpPrefix": "Compared with the next option: {{parts}}.",
+    "aiRanked": "AI ranked",
+    "ruleRanked": "Ranked by rule",
+    "aiReasonPrefix": "Ranked first because {{reason}}.",
+    "whyInVehicle": "less time on the vehicle",
+    "whyWait": "less waiting",
+    "whyWalk": "less walking",
+    "whyTransfer": "fewer transfers",
+    "whyCost": "a lower fare",
     "emptyOrigin": "No stop near your start. Pick a stop instead.",
     "emptyDestination": "No stop near your destination. Pick a stop instead.",
     "emptyNotConnected": "No bus or metro connection found between these two points.",
@@ -2378,6 +2387,16 @@
       "TAP_OUT_REMINDER": "Remember to tap out when you get off at {{to}} so the held fare is refunded.",
       "TRANSFER_WALK": "Walk {{distance}} m (about {{minutes}} min) to {{to}} to change.",
       "WALK_TO_DESTINATION": "Walk {{distance}} m (about {{minutes}} min) to your destination."
+    },
+    "aiBreakdownTitle": "How the AI scored this journey",
+    "aiProbability": "Probability the model picks this journey: {{p}}%",
+    "aiBreakdownHint": "The longer the bar, the more that factor counts against this journey.",
+    "factor": {
+      "in_vehicle": "Time on the vehicle",
+      "wait": "Waiting",
+      "walk": "Walking",
+      "transfer": "Transfers",
+      "cost": "Fare"
     }
   },
   "notifications": {
@@ -2494,5 +2513,231 @@
     "notFound": "This refund receipt was not found in your account.",
     "loadError": "The receipt could not be loaded. Please try again in a few minutes.",
     "backToNotifications": "Back to notifications"
+  },
+  "aiModels": {
+    "title": "AI model",
+    "subtitle": "Data, training and versions of the journey-ranking model.",
+    "loadError": "Could not load the model data.",
+    "noActive": "No version is in service yet. Train one on the Training tab.",
+    "tab": {
+      "overview": "Overview",
+      "datasets": "Datasets",
+      "train": "Training",
+      "versions": "Versions"
+    },
+    "active": "In service",
+    "notActive": "Not in service",
+    "version": "Version",
+    "trainedAt": "Trained at",
+    "datasetCol": "Data",
+    "queries": "Queries",
+    "feature": {
+      "in_vehicle": "time on the vehicle",
+      "wait": "waiting time",
+      "walk": "walking time",
+      "transfer": "number of transfers",
+      "cost": "fare",
+      "extra_minutes": "total time longer than the fastest option",
+      "extra_cost": "fare higher than the cheapest option",
+      "extra_transfers": "more transfers than the option with the fewest",
+      "priority_fastest": "priority on speed",
+      "priority_saver": "priority on saving",
+      "has_period_ticket": "having a period ticket",
+      "wallet_low": "low wallet balance"
+    },
+    "technical": {
+      "title": "Technical details (for statisticians)",
+      "groups": "Queries per group: {{line}}"
+    },
+    "glossary": {
+      "top1": "Top-1: how often the AI puts the journey the passenger chose in first place.",
+      "mrr": "MRR: the average of 1 divided by the position of the chosen journey; the closer to 1 the better.",
+      "ndcg": "NDCG@3: a reward when the chosen journey is in the first 3 places."
+    },
+    "factorCol": "Factor",
+    "weightCol": "Weight",
+    "meaningCol": "In minutes on the vehicle",
+    "meaning": "≈ {{n}} min on the vehicle",
+    "importanceCol": "Importance",
+    "factor": {
+      "in_vehicle": "Minutes on the vehicle",
+      "wait": "Minutes waiting",
+      "walk": "Minutes walking",
+      "transfer": "Per transfer",
+      "cost": "Per 1,000 VND"
+    },
+    "metricsTitle": "Four rankers compared on held-out queries",
+    "chartAria": "Chart of Top-1, MRR and NDCG@3 for the four rankers",
+    "rankerCol": "Ranker",
+    "noiseNote": "Top-1 of the model: {{top1}} ± {{se}} (standard error over {{n}} queries). A gap smaller than this may be noise.",
+    "sensitivityTitle": "Sensitivity: hidden weights moved by 30%",
+    "scenario": "Scenario",
+    "ranker": {
+      "alwaysFastest": "Always the fastest",
+      "alwaysCheapest": "Always the cheapest",
+      "handWeights": "Hand-set weights",
+      "learnedModel": "AI (learned model)"
+    },
+    "metric": {
+      "top1": "Top-1",
+      "mrr": "MRR",
+      "ndcg3": "NDCG@3"
+    },
+    "datasetsTitle": "Datasets",
+    "datasetsEmpty": "No datasets yet.",
+    "nameCol": "Name",
+    "sourceCol": "Source",
+    "createdCol": "Created",
+    "groups": "Passenger groups",
+    "view": "View",
+    "source": {
+      "BUILT_IN": "Original",
+      "SIMULATED": "Simulated",
+      "UPLOADED": "Uploaded"
+    },
+    "group": {
+      "STUDENT": "Students",
+      "OFFICE": "Commuters in a hurry",
+      "PASS": "Period ticket holders",
+      "SENIOR": "Seniors"
+    },
+    "datasetLoadError": "Could not load the dataset.",
+    "datasetTitle": "Dataset",
+    "col": {
+      "query": "Query",
+      "group": "Group",
+      "inVehicle": "Min on vehicle",
+      "wait": "Min waiting",
+      "walk": "Min walking",
+      "transfers": "Transfers",
+      "fare": "Fare (VND)",
+      "chosen": "Chosen"
+    },
+    "chosenYes": "Chosen",
+    "createTitle": "Create a simulated dataset",
+    "createHelp": "Choose the number of queries and the share of each simulated group.",
+    "create": "Create",
+    "createDone": "Dataset {{name}} created.",
+    "createError": "Could not create the dataset.",
+    "nameLabel": "Dataset name",
+    "nQueriesLabel": "Number of queries (at most {{max}})",
+    "shareLabel": "{{group}} (%)",
+    "shareTotal": "Total of the shares: {{n}}% (must be 100%).",
+    "seedLabel": "Random seed",
+    "uploadTitle": "Upload a CSV dataset",
+    "uploadHelp": "A .csv file, at most 5 MB and 20,000 rows.",
+    "upload": "Upload",
+    "uploadDone": "Dataset {{name}} uploaded.",
+    "uploadError": "Could not upload the dataset.",
+    "uploadTooBig": "The file is larger than 5 MB.",
+    "uploadDrop": "Click or drag a .csv file here",
+    "trainTitle": "Train a new version",
+    "trainStep1": "1. Data",
+    "trainStep2": "2. Algorithm",
+    "datasetOption": "{{name}} ({{n}})",
+    "noFactorSplit": "The route page will show only the probability, not the bars per factor.",
+    "trainButton": "Train",
+    "noManage": "You can only view.",
+    "trainDone": "Version {{v}} trained.",
+    "trainError": "Could not train. Please try again.",
+    "trainResult": "Result: {{v}} · {{algo}}",
+    "trainActive": "Put in service (the first version).",
+    "trainNotActive": "Not serving passengers yet.",
+    "openVersions": "Go to the Versions tab",
+    "algo": {
+      "LOGIT": {
+        "name": "Choice model",
+        "hint": "Every factor can be explained"
+      },
+      "DECISION_TREE": {
+        "name": "Decision tree",
+        "hint": "Asks yes or no in turn"
+      },
+      "RANDOM_FOREST": {
+        "name": "Random forest",
+        "hint": "Many trees vote together"
+      },
+      "GRADIENT_BOOSTING": {
+        "name": "Gradient boosting",
+        "hint": "Each tree fixes the last one"
+      }
+    },
+    "versionsTitle": "Versions",
+    "versionsEmpty": "No versions yet.",
+    "accuracyCol": "AI right",
+    "statusCol": "Status",
+    "activate": "Put in service",
+    "activated": "Version {{v}} is now in service.",
+    "activateError": "Could not put it in service.",
+    "activateConfirmTitle": "Put {{v}} in service?",
+    "uploadFormat": "Columns: query_id, group, priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Each query needs 2 or more journeys and exactly one row with chosen = 1.",
+    "createShort": "Create simulated",
+    "uploadShort": "Upload CSV",
+    "rowsLabel": "Rows",
+    "rowRange": "{{from}}–{{to}} / {{total}}",
+    "outOf": "{{n}}/100",
+    "hitsTitle": "How many times out of 100 is the AI right?",
+    "hitsTip": "Each time is one passenger search. The longer the bar, the more often that ordering puts the journey the passenger chose first.",
+    "careTitle": "What does the AI care about?",
+    "careTipLogit": "Each bar shows how many minutes on the vehicle that factor is worth.",
+    "careTipTree": "Each bar is how much that factor influences the choice of journey.",
+    "careMinutes": "≈ {{n}} min",
+    "carePercent": "{{n}}%",
+    "care": {
+      "transfer": "Transfer",
+      "walk": "Walking (per minute)",
+      "wait": "Waiting (per minute)",
+      "cost": "Fare (per 1,000 VND)",
+      "in_vehicle": "On the vehicle",
+      "extra_minutes": "Slower than the fastest option",
+      "extra_cost": "Pricier than the cheapest option",
+      "extra_transfers": "More transfers",
+      "priority_fastest": "Priority on speed",
+      "priority_saver": "Priority on saving",
+      "has_period_ticket": "Has a period ticket",
+      "wallet_low": "Low wallet balance"
+    },
+    "verdict": {
+      "better": "Better",
+      "same": "About the same",
+      "worse": "Worse"
+    },
+    "kpi": {
+      "hits": "AI is right",
+      "hitsNote": "on held-out queries",
+      "queries": "Queries",
+      "queriesNote": "train {{train}} · test {{test}}",
+      "vsHand": "Versus hand-set weights",
+      "vsHandTip": "About the same means the gap is within random variation.",
+      "vsHandNote": "Hand-set: {{n}}/100"
+    },
+    "dataSimulated": "Simulated data",
+    "dataUploaded": "Uploaded data",
+    "simulatedTip": "The journeys are real, but the choosers are simulated passengers. The result does not show how people in Hanoi choose.",
+    "uploadedTip": "The system does not know whether the labels in this set are real behaviour or simulated.",
+    "seedTip": "A number that decides how the draw works when the set is made: which queries are picked and what each simulated passenger chooses. The same number gives exactly the same set; another number gives another set. No need to change it without a reason.",
+    "action": {
+      "view": "View details",
+      "edit": "Edit",
+      "delete": "Delete",
+      "activate": "Put in service",
+      "deleteBlocked": "The version in service cannot be deleted"
+    },
+    "editTitle": "Edit version {{v}}",
+    "labelLabel": "Display name",
+    "descriptionLabel": "Note",
+    "saved": "Saved.",
+    "saveError": "Could not save.",
+    "deleted": "{{v}} deleted.",
+    "deleteError": "Could not delete.",
+    "deleteConfirmTitle": "Delete {{v}}?",
+    "deleteConfirmBody": "This cannot be undone.",
+    "nQueriesTip": "The system draws at random, without repeating, from {{max}} real journey searches already collected (each has 2 or more journeys to choose from). So it cannot give more than {{max}}.",
+    "nQueriesRange": "Only {{max}} real journey searches are available. Enter a number from 2 to {{max}}.",
+    "nameTaken": "This name is already used. Choose another.",
+    "datasetDeleted": "Dataset {{name}} deleted.",
+    "datasetDeleteBlocked": "The original dataset cannot be deleted",
+    "datasetDeleteConfirmTitle": "Delete dataset {{name}}?",
+    "datasetDeleteConfirmBody": "Versions already trained from this dataset are not changed."
   }
 }

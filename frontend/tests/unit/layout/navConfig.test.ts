@@ -147,14 +147,19 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/staff", user)).toBe(false)
     })
 
-    it("U10 SYS_ADMIN / ORG_ADMIN sees only dashboard, staff", () => {
+    it("U10 SYS_ADMIN sees dashboard, staff and the AI model screen (UNI-91 Q41); ORG_ADMIN only dashboard, staff", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["SYS_ADMIN"],
-        permissions: ["STAFF:READ", "STAFF:CREATE"],
+        permissions: ["STAFF:READ", "STAFF:CREATE", "AI:READ", "AI:MANAGE"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/staff"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/staff", "/ai-models"])
+      expect(canAccessRoute("/ai-models", user)).toBe(true)
+
+      const orgAdmin = { userType: "STAFF" as const, roles: ["ORG_ADMIN"], permissions: ["STAFF:READ", "STAFF:CREATE"] }
+      expect(getNavItemsForUser(orgAdmin).map((i) => i.href)).toEqual(["/dashboard", "/staff"])
+      expect(canAccessRoute("/ai-models", orgAdmin)).toBe(false)
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)
       expect(canAccessRoute("/staff", user)).toBe(true)

@@ -9,7 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,5 +110,51 @@ class JourneyRecommendationScenarioTest extends NetworkScenarioSupport {
         assertThat(jdbc.queryForObject("select count(*) from tblLedgerEntry", Long.class)).isEqualTo(ledgerBefore);
         assertThat(jdbc.queryForObject("select count(*) from tblSystemLog where Message like '%21.02851%' or Message like '%105.82737%'", Long.class))
                 .isZero();
+    }
+
+    private String body(String fromCode, String toCode, String priority) throws Exception {
+        String json = "{\"origin\":{\"type\":\"STOP\",\"stopId\":" + stopId(fromCode) + "},\"destination\":{\"type\":\"STOP\",\"stopId\":"
+                + stopId(toCode) + "},\"priority\":\"" + priority + "\"}";
+        return recommend(json).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    @DisplayName("T8 D4: two ends the network does not connect answer 200 with no journey and the reason NOT_CONNECTED")
+    void T8() throws Exception {
+        recommendStops("BUS_15_B_07", "BUS_12_A_22")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.journeys", hasSize(0)))
+                .andExpect(jsonPath("$.data.emptyReason").value("NOT_CONNECTED"));
+    }
+
+    @Test
+    @DisplayName("T10 T40: a metro and a bus ride: the total is the sum of the leg fares, every number is a whole number, the distance is the sum of the legs, every ride lists its stops")
+    void T10AndT40() throws Exception {
+        String json = body("METRO_2A_cat-linh", "BRT_01_KDT_PARK_CITY", "BALANCED");
+
+        int journeys = JsonPath.<List<Object>>read(json, "$.data.journeys").size();
+        assertThat(journeys).isGreaterThanOrEqualTo(2);
+        for (int i = 0; i < journeys; i++) {
+            String at = "$.data.journeys[" + i + "]";
+            List<Object> fares = JsonPath.read(json, at + ".legs[*].fareVnd");
+            assertThat(fares).allSatisfy(fare -> assertThat(fare).isInstanceOf(Integer.class));
+            assertThat(fares.stream().mapToLong(f -> ((Number) f).longValue()).sum()).isEqualTo(JsonPath.<Number>read(json, at + ".totalFareVnd").longValue());
+            List<Integer> distances = JsonPath.read(json, at + ".legs[*].distanceM");
+            assertThat(distances.stream().mapToInt(Integer::intValue).sum()).isEqualTo(JsonPath.<Integer>read(json, at + ".totalDistanceM"));
+            List<List<Object>> rideStops = JsonPath.read(json, at + ".legs[?(@.mode!='WALK')].stops");
+            assertThat(rideStops).isNotEmpty().allSatisfy(stops -> assertThat(stops).isNotEmpty());
+        }
+        assertThat(JsonPath.<List<String>>read(json, "$.data.journeys[*].legs[*].mode")).contains("METRO", "BUS");
+    }
+
+    @Test
+    @DisplayName("T18 Q13: the fastest priority never puts a slower journey first than the saver priority does, and the saver one never a dearer one")
+    void T18() throws Exception {
+        String fastest = body("METRO_2A_cat-linh", "BRT_01_KDT_PARK_CITY", "FASTEST");
+        String saver = body("METRO_2A_cat-linh", "BRT_01_KDT_PARK_CITY", "SAVER");
+
+        assertThat(JsonPath.<Integer>read(fastest, "$.data.journeys[0].totalMinutes")).isLessThanOrEqualTo(JsonPath.<Integer>read(saver, "$.data.journeys[0].totalMinutes"));
+        assertThat(JsonPath.<Number>read(saver, "$.data.journeys[0].totalFareVnd").longValue()).isLessThanOrEqualTo(JsonPath.<Number>read(fastest, "$.data.journeys[0].totalFareVnd").longValue());
+        assertThat(JsonPath.<String>read(fastest, "$.data.priority")).isEqualTo("FASTEST");
     }
 }

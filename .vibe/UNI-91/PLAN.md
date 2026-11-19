@@ -129,3 +129,95 @@ FastAPI `/journeys/rank`, trang quản trị AI, `AI:READ/AI:MANAGE`, màn mobil
 - "Vị trí của tôi" chuẩn và ổn định (SPECS Q30): `features/journey/lib/locate.ts` (hàm `locate` đọc vị trí và nêu đúng lý do thất bại, có thể thay đối tượng trình duyệt để kiểm thử), `features/journey/lib/geocodeCore.ts` (`isInHanoi`), `JourneyPointPicker.tsx` (dùng `locate`, nút Hủy, sai số, cảnh báo gần đúng/ngoài Hà Nội, chi tiết lỗi), `vi.json`, `en.json`. Kiểm thử đơn vị `features/journey/lib/locate.test.ts` ở bước 4.
 - Hộp thoại chọn điểm toàn màn hình ba tab (SPECS 1.21, Q31): `features/journey/components/PointPickerModal.tsx` (khung toàn màn hình, ba tab, đóng bằng Esc và nút quay lại), `PickerAddressTab.tsx` (gõ địa chỉ, "Vị trí của tôi" cho điểm đi, điểm gần đây), `PickerMapTab.tsx` (bấm bản đồ chọn điểm), `PickerStopsTab.tsx` (danh sách điểm dừng có lọc), `DirectionsPointField.tsx` (nút A/B ở trang chính), `lib/recentPoints.ts` (điểm gần đây trong `localStorage`, tối đa 8, không lưu vị trí thiết bị); sửa `DirectionsSearchView.tsx`, `DirectionsScreen.tsx` (bỏ chế độ chọn trên bản đồ của trang), `PointsMap.tsx` (chọn điểm tùy chọn), `types.ts` (`PointValue` thêm `fromDevice`, `note`); xóa `JourneyPointPicker.tsx`; `vi.json`, `en.json`. Kiểm thử đơn vị `features/journey/lib/recentPoints.test.ts` ở bước 4.
 - Thêm `insufficientBalance` (boolean) vào `JourneyResponse`: cảnh báo khi số dư thấp hơn cước hành trình, đúng SPECS Q18 (1). Ca kiểm thử T27 ghi trong file ca kiểm thử.
+
+## 9. Mở rộng AI (18/11/2026, SPECS 1.22 đến 1.27, Q34 đến Q37)
+
+Một backend cho công thức cước không đổi (Spring Boot). Python chỉ xếp hạng, không đọc hay ghi tiền (nhận `fareVnd` nguyên làm đặc trưng, không trả số tiền), không thêm thư viện (`scikit-learn`, `numpy`, `joblib` đã có trong `api/pyproject.toml`; nếu cần `scipy` thì hỏi trước).
+
+### 9.1 Python (`api/`)
+- `domain/journey_ranking.py` (hàm thuần, không import FastAPI): `utility(features, betas)`, `softmax(utilities)`, `contributions(features, betas)`, `rank(candidates, profile, model)`; β theo hồ sơ (ưu tiên, vé thời gian, ví thấp, dải tuổi). Lỗi: `ModelNotLoadedError` (đã có ở `domain/scoring.py`, dùng lại).
+- `application/rank_journeys.py`: use case gọi hàm thuần.
+- `app/schemas/journey.py`, `app/routers/journey.py` (đăng ký trong `app/main.py`), `app/dependencies.py` (nạp `models/journey_rank_mnl.json`, đường dẫn từ `AI_JOURNEY_RANK_MODEL_PATH`, tùy chọn). Số thực ở trường nguyên và giá trị âm: 422; chưa nạp model: 503.
+- `scripts/fit_journey_utility.py`: sinh truy vấn và hành khách ảo (hạt giống cố định), ước lượng β bằng cực đại hợp lý, chia 80/20, ghi `models/journey_rank_mnl.json` và `.metrics.json`.
+- `scripts/evaluate_journey_ranking.py`: bốn bộ xếp hạng, Top-1, MRR, NDCG@3, độ nhạy ±30%, ghi `models/journey_rank_eval.json`.
+- Test: `tests/domain/test_journey_ranking.py`, `tests/test_journey_rank.py`.
+
+### 9.2 Java (`server/`)
+- `service/JourneyRankingClient.java` (giao diện) và `service/impl/HttpJourneyRankingClient.java` (`POST {AI_RECOMMENDATION_SERVICE_URL}/journeys/rank`, dùng bean `aiRecommendationRestTemplate`); record đầu vào và kết quả ở `domain/journey/`.
+- `service/impl/JourneyRecommendationServiceImpl.java` (`rank`): theo `JOURNEY_RANKING_MODE` gọi client hoặc `JourneyScoreCalculator`; mọi lỗi thì dự phòng và ghi WARN (1.24).
+- `config/JourneyProperties.java` (`rankingMode`), `application.properties`, `.env.example`, `scripts/init-env.mjs`, `docker-compose.yml`: biến mới `JOURNEY_RANKING_MODE`.
+- DTO: `JourneyResponse.rankingModel`, `JourneyResponse.rankingModelVersion`, `JourneyResponse.contrib` ở từng hành trình qua `JourneyMapper`; OpenAPI annotation.
+- Test: `FakeJourneyRankingClient`, `HttpJourneyRankingClientTest`, ca mới trong `JourneyRecommendationScenarioTest`.
+
+### 9.3 Frontend
+- `features/journey/types.ts`, `lib/journeyText.ts` (câu vì sao từ `contrib`), `RouteSummaryCard.tsx`, `DirectionsDetailView.tsx`, `lib/i18n/dictionaries/{vi,en}.json` (nhãn "AI xếp hạng" và "Xếp hạng theo quy tắc"). Màn hình chạm vào thì qua `approve ui`.
+
+### 9.4 Tài liệu (bước 4)
+ADR-0003 phần Sửa đổi (Q34), `docs/database/10-ai.md` nhật ký thiết kế (không migration, Q36), `docs/overview/`, `docs/api/`, DELIVERY.md ghi bảng Top-1, MRR, NDCG@3 thật và giới hạn dữ liệu mô phỏng (Q37).
+
+### 9.5 Không làm (designed, not built)
+Ghi lại lựa chọn thật của khách để huấn luyện lại, bảng mới, đồng ý `AI_PERSONALIZATION`, contextual bandit, LambdaMART, LLM (docs 04 §5.3, §5.4).
+
+## 10. Phần 3: AI trình bày được (23/11/2026, SPECS 1.28 đến 1.34, Q41 đến Q44)
+
+Kế hoạch chi tiết đã duyệt nằm ở `C:\Users\ADMIN\.claude\plans\fizzy-leaping-rocket.md`. Một backend cho công thức cước không đổi; Python không đọc hay ghi tiền; không thêm thư viện.
+
+### 10.1 Python (`api/`)
+- `scripts/collect_journey_candidates.py` (gọi server đang chạy, ghi `data/candidates.csv`), `scripts/simulate_journey_choices.py` (4 nhóm khách ảo, hạt giống cố định, ghi `data/journey_choices.csv` và `data/journey_choices.card.md`).
+- `application/journey_training.py` (đọc CSV, chia 80/20 theo truy vấn, ước lượng β bằng `fit_betas`, bốn bộ xếp hạng, độ nhạy ±30%, ghi nguyên tử, giữ `.prev`), `application/journey_model_card.py` (thẻ mô hình, nghĩa quy đổi của β).
+- `app/routers/journey.py` thêm `GET /journeys/model` và `POST /journeys/train` (khoá một lần chạy; lần thứ hai cùng lúc trả 409), `app/schemas/journey.py`, `app/dependencies.py` (xoá cache khi nạp lại), `Dockerfile` copy `data/`.
+- Sửa `scripts/fit_journey_utility.py`, `scripts/evaluate_journey_ranking.py` để dùng `journey_training`.
+- Test: `tests/domain/test_journey_training.py`, `tests/test_journey_model_api.py`.
+
+### 10.2 Java (`server/`)
+- `controller/AiModelController.java`, `service/AiModelService.java`, `service/impl/AiModelServiceImpl.java`, `service/AiModelClient.java`, `service/impl/HttpAiModelClient.java`, `dto/response/aimodel/*`, `mapper/AiModelMapper.java`.
+- `config/AiRecommendationProperties.java` thêm `trainTimeoutMs` và bean RestTemplate dùng timeout dài; biến `AI_TRAIN_TIMEOUT_MS` ở `application.properties`, `.env.example`, `scripts/init-env.mjs`, `docker-compose.yml`.
+- `db/migration/V51__ai_permissions.sql`: hai quyền `AI:READ`, `AI:MANAGE`, gán SYS_ADMIN (Q41).
+- Giải thích: `RankedCandidate.probability` đi qua `PricedJourney.choiceProbability` và `JourneyResponse` (`JourneyMapper`), OpenAPI.
+- Test: `FakeAiModelClient`, `AiModelServiceImplTest`, ca quyền (403 và 200) trong lớp kịch bản mới `AiModelScenarioTest`, ca `choiceProbability` trong `JourneyRecommendationScenarioTest`.
+
+### 10.3 Frontend
+- `app/(dashboard)/ai-models/page.tsx`, `features/aiModels/` (`AiModelScreen`, `ModelCard`, `MetricsChart`, `BetaTable`, `RetrainButton`), `services/aiModelService.ts`, `types/aiModel.ts`, `components/layout/navConfig.ts` (mục "Mô hình AI", quyền `AI:READ`), `lib/i18n/dictionaries/{vi,en}.json`.
+- `features/journey/components/DirectionsDetailView.tsx`, `features/journey/types.ts`, `features/journey/lib/journeyText.ts` (xác suất và thanh đóng góp). Màn hình qua `approve ui`.
+
+### 10.4 Tài liệu (bước 4)
+`docs/database/10-ai.md` nhật ký thiết kế (hai quyền mới, không đổi bảng), `docs/overview/`, `docs/api/`, DELIVERY.md ghi số truy vấn thật, bảng số liệu thật và giới hạn dữ liệu mô phỏng (Q37).
+
+### 10.5 Không làm (designed, not built)
+Ghi lại lựa chọn thật của khách để huấn luyện lại, bảng mới, đồng ý `AI_PERSONALIZATION`, theo dõi trôi dạt, so sánh trực tuyến.
+
+- Khung tài khoản demo ở trang đăng nhập hiện lại `fmc.sys-admin` (người dùng 23/11/2026): sửa `frontend/src/features/auth/lib/demoStaffEmails.ts`, bỏ cờ `hidden`.
+
+## 11. Phần 4: trang quản trị dễ hiểu, nhiều tập dữ liệu, chọn thuật toán và phiên bản (23/11/2026, SPECS 1.35 đến 1.43, Q45 đến Q47)
+
+Không thêm thư viện: `scikit-learn`, `numpy`, `joblib` đã có; tải CSV nhận thân `text/csv` (không dùng `python-multipart`); phía Spring dùng `MultipartFile` có sẵn của Spring MVC. Cước chỉ là đặc trưng; AI không tạo số tiền.
+
+### 11.1 Python (`api/`)
+- Cấu trúc ghi: `data/datasets/<datasetId>/{journey_choices.csv,card.json}` (có `builtin`), `data/candidates.csv` giữ nguyên; `models/journey/versions/<versionId>/{model.json|model.joblib,card.json}` và `models/journey/active.json`. Thư mục gốc đọc từ `AI_JOURNEY_DATA_DIR` và `AI_JOURNEY_RANK_MODEL_PATH` như hiện nay.
+- `domain/journey_ranking.py`: thêm `classifier_features` (đặc trưng ứng viên, tương đối trong truy vấn và hồ sơ) và `rank_with_classifier` (xác suất chuẩn hóa trong truy vấn, không có `contrib`); `LOGIT` giữ `rank` cũ.
+- `application/journey_datasets.py`: liệt kê, xem (thẻ, thống kê nhóm, 20 dòng đầu), tạo tập mô phỏng (từ `candidates.csv`, số truy vấn, tỉ lệ nhóm, hạt giống), lưu tập tải lên (kiểm tra cột, số nguyên không âm, mỗi truy vấn từ 2 ứng viên và đúng 1 nhãn, 5 MB, 20.000 dòng, tên do hệ thống đặt), giới hạn 20 tập tạo thêm (Q45, Q46).
+- `application/journey_training.py` viết lại: `train(datasetId, algorithm)` với `LOGIT`, `DECISION_TREE`, `RANDOM_FOREST`, `GRADIENT_BOOSTING`, chia 80/20 theo truy vấn, bốn cách xếp hạng và độ nhạy, tạo phiên bản mới, không đổi mô hình đang phục vụ; `list_versions`, `activate_version` (Q46: tối đa 20 phiên bản, không xóa bản đang phục vụ; Q47).
+- `application/journey_model_card.py`, `app/schemas/journey.py`, `app/routers/journey.py` (`GET /journeys/datasets`, `GET /journeys/datasets/{id}`, `POST /journeys/datasets/simulate`, `POST /journeys/datasets/upload`, `POST /journeys/train`, `GET /journeys/versions`, `POST /journeys/versions/{id}/activate`, `GET /journeys/model`), `app/dependencies.py` (nạp mô hình theo phiên bản đang phục vụ và xóa bộ nhớ đệm khi đổi).
+- `scripts/simulate_journey_choices.py` ghi tập `builtin`; `scripts/fit_journey_utility.py` huấn luyện `LOGIT` trên `builtin` và đưa vào phục vụ.
+- Test: `tests/domain/test_journey_ranking.py` mở rộng, `tests/test_journey_datasets.py`, `tests/test_journey_training.py`, `tests/test_journey_model_api.py`.
+
+### 11.2 Java (`server/`)
+- `AiModelClient` thêm: danh sách và chi tiết tập, tạo tập mô phỏng, gửi tập tải lên (`text/csv`), huấn luyện, danh sách phiên bản, đưa vào phục vụ. `HttpAiModelClient` dịch lỗi 409 (đang huấn luyện hoặc đã quá giới hạn), 422 (dữ liệu không hợp lệ), 404 (không có tập hoặc phiên bản), 503.
+- `AiModelController` thêm `/ai-models/journey-ranking/datasets` (GET, GET `/{id}`, POST `/simulate`, POST `/upload` multipart), `/train` (POST), `/versions` (GET, POST `/{id}/activate`); `AI:READ` cho đọc, `AI:MANAGE` cho ghi; `AiModelServiceImpl` ghi `tblSystemLog` mỗi thao tác ghi.
+- DTO `dto/request/aimodel/*`, `dto/response/aimodel/*`; mã lỗi mới trong `ErrorCode`; thông điệp trong `ResponseMessage`; `application.properties`, `.env.example`, `scripts/init-env.mjs`, `docker-compose.yml`: biến mới `AI_DATASET_MAX_UPLOAD` (giới hạn tệp tải lên của Spring, giá trị mẫu 5MB).
+- Test: `AiModelServiceImplTest` (client giả), mở rộng `AiModelScenarioTest` (quyền, đường đi multipart).
+
+### 11.3 Frontend
+- `features/aiModels/components/`: làm lại `AiModelScreen.tsx` thành bốn tab (Tổng quan, Tập dữ liệu, Huấn luyện, Phiên bản); `OverviewTab.tsx` (câu diễn giải, ví dụ "trong 100 lần", mục gập "Chi tiết kỹ thuật" chứa `ModelMetrics.tsx` và bảng hệ số), `DatasetsTab.tsx`, `DatasetDetailDrawer.tsx`, `CreateDatasetModal.tsx`, `UploadDatasetModal.tsx`, `TrainTab.tsx`, `VersionsTab.tsx`; thay `RetrainButton.tsx` bằng nút "Huấn luyện phiên bản mới" trong `TrainTab`.
+- `features/aiModels/lib/modelView.ts` thêm hàm diễn giải bằng lời (số lần trên 100, câu về chuyển tuyến); `services/aiModelService.ts`, `types/aiModel.ts`, `lib/i18n/dictionaries/{vi,en}.json`; `features/journey/components/AiBreakdown.tsx` ẩn thanh đóng góp khi phiên bản không có `contrib`. Màn hình qua `approve ui`.
+
+### 11.4 Tài liệu (bước 4)
+`docs/overview/`, `docs/api/`, `docs/database/10-ai.md` (không đổi bảng; ghi cấu trúc thư mục dữ liệu và phiên bản), DELIVERY.md ghi số liệu từng thuật toán chạy thật và giới hạn (nhãn mô phỏng; contrib chỉ có với LOGIT; huấn luyện trong Docker ghi vào ổ của container).
+
+### 11.5 Không làm (designed, not built)
+Chỉnh tham số huấn luyện (độ sâu cây, số vòng lặp), xóa tập dữ liệu từ giao diện, lưu bền ngoài container, học từ lựa chọn thật. (Xem, sửa tên và ghi chú, xóa phiên bản đã đưa vào phạm vi ngày 23/11/2026, SPECS 1.44 đến 1.46.)
+
+### 11.6 Hành động trên phiên bản (23/11/2026, SPECS 1.44 đến 1.46, Q48, Q49)
+- Python: `application/journey_errors.py` (`VersionInUseError`), `application/journey_model_store.py` (`update_version`, `delete_version`, bộ đếm số phiên bản không cấp lại), `app/schemas/journey.py` (`UpdateVersionRequest`, `label`, `description` trong thẻ), `app/routers/journey.py` (`PUT` và `DELETE /journeys/versions/{id}`).
+- Java: `dto/request/aimodel/UpdateVersionRequest.java`, `JourneyModelCardResponse` thêm `label`, `description`; `AiModelClient`, `HttpAiModelClient`, `AiModelService`, `AiModelServiceImpl`, `AiModelController` (`PATCH` và `DELETE .../versions/{id}`, `AI:MANAGE`), `ResponseMessage`.
+- Frontend: `VersionsTab.tsx` (cột hành động bằng biểu tượng có tooltip), `VersionDetailModal.tsx`, `EditVersionModal.tsx`, `services/aiModelService.ts`, `types/aiModel.ts`, `lib/i18n/dictionaries/{vi,en}.json`.

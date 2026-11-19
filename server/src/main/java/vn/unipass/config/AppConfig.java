@@ -69,6 +69,16 @@ public class AppConfig {
         return new RestTemplate(ClientHttpRequestFactories.get(settings));
     }
 
+    // Longer timeout for retraining the journey-ranking model, which takes seconds (UNI-91 SPECS 1.31).
+    @Bean
+    public RestTemplate aiTrainRestTemplate(AiRecommendationProperties properties) {
+        Duration timeout = Duration.ofMillis(properties.trainTimeoutMs());
+        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
+                .withConnectTimeout(Duration.ofMillis(properties.timeoutMs()))
+                .withReadTimeout(timeout);
+        return new RestTemplate(ClientHttpRequestFactories.get(settings));
+    }
+
     /** Timeout for Gemini CCCD OCR (upload base64 images + generateContent). */
     @Bean
     public RestTemplate geminiOcrRestTemplate(GeminiOcrProperties properties) {
