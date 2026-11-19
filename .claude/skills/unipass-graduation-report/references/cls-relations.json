@@ -1,0 +1,29 @@
+{
+  "_source": "Hình 3.26 (Biểu đồ thực thể hệ thống pha phân tích). Names are the design classes: User of the analysis is UserAccount. Only the arrows of that figure are listed; every other foreign key keeps its plain association. 'split' is a many-to-many of the analysis (drawn there as a dashed association class) cut into two one-to-many lines through the junction class.",
+  "composition": [
+    { "whole": "Route", "part": "RouteVariant", "partMult": "1..*" },
+    { "whole": "UserAccount", "part": "Staff", "partMult": "0..1" },
+    { "whole": "Passenger", "part": "PassengerEntitlement", "partMult": "0..*" },
+    { "whole": "TransitAccount", "part": "AccountBalance", "partMult": "1" },
+    { "whole": "TransitAccount", "part": "LedgerEntry", "partMult": "0..*" },
+    { "whole": "TicketProduct", "part": "TicketPrice", "partMult": "1..*" },
+    { "whole": "PassAllocation", "part": "PassAllocationLine", "partMult": "0..*" },
+    { "whole": "SettlementRun", "part": "SettlementApproval", "partMult": "0..*" },
+    { "whole": "SettlementRun", "part": "OperatorStatement", "partMult": "0..*" },
+    { "whole": "SettlementRun", "part": "SettlementLine", "partMult": "0..*" }
+  ],
+  "aggregation": [
+    { "whole": "Organization", "part": "Staff", "partMult": "0..*" },
+    { "whole": "UserAccount", "part": "Passenger", "wholeMult": "0..1", "partMult": "0..1" },
+    { "whole": "Passenger", "part": "TransitAccount", "wholeMult": "0..1", "partMult": "0..*" },
+    { "whole": "TransitAccount", "part": "FareMedium", "wholeMult": "0..1", "partMult": "0..*" },
+    { "whole": "Ride", "part": "TapEvent", "partMult": "1..2", "label": "tripKey", "noForeignKey": true }
+  ],
+  "split": [
+    { "junction": "RolePermission", "parents": ["Role", "Permission"] },
+    { "junction": "UserRole", "parents": [{ "class": "UserAccount", "column": "userAccountId" }, "Role", "Organization"] },
+    { "junction": "RouteOperator", "parents": ["Route", "Organization"] },
+    { "junction": "RouteVariantStop", "parents": ["RouteVariant", "Stop"] },
+    { "junction": "TicketOrderLine", "parents": ["TicketOrder", "TicketProduct"] }
+  ]
+}

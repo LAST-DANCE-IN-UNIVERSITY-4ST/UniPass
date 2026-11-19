@@ -1,0 +1,18 @@
+%% id: uc-bao-00-tong-quan
+%% name: UC tong quan phan he Xac minh va giam sat
+%% srs: hoso=UP-PAX-01, cccd=UP-PAX-01, miengiam=UP-PAX-03, thongke=UP-AI-01
+flowchart LR
+  pax((Hành khách))
+  nv((Nhân viên đối soát))
+  subgraph S["UniPass - Phân hệ Xác minh và giám sát"]
+    hoso([Quản lý hồ sơ cá nhân])
+    cccd([Xác thực căn cước])
+    miengiam([Duyệt minh chứng miễn giảm])
+    thongke([Xem thống kê quẹt thẻ])
+  end
+  pax --> hoso
+  pax --> cccd
+  nv --> cccd
+  pax --> miengiam
+  nv --> miengiam
+  nv --> thongke

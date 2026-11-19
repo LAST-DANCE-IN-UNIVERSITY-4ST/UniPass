@@ -99,9 +99,20 @@ Nếu script báo không thấy Visual Paradigm, thêm đường dẫn cài đ�
 | `seq-thu-03-nap-vi-xem-ket-qua.png` | Hình 2.15 |
 | `uc-thu-06-tra-cuoc-chuyen-di.png` | Hình 2.16 |
 | `uc-thu-07-phan-bo-doanh-thu.png` | Hình 2.17 |
+| `uc-do-00-tong-quan.png` | tổng quan phân hệ Đo của Tuấn Anh (chưa có số hình, Hình 2.21 của Doc là bản của Bảo) |
+| `uc-do-01-mang-luoi-lich-chay.png` | Hình 2.30 |
+| `uc-do-02-quet-the-chuyen-di.png` | Hình 2.31 |
+| `uc-do-03-ca-xe.png` | Hình 2.32 |
+| `uc-do-04-lich-su-chuyen-di.png` | Hình 2.33 |
 | `seq-do-01-quet-the-len-xe.png` | Hình 2.18 |
 | `seq-do-02-quet-the-xuong-xe.png` | Hình 2.19 |
 | `seq-do-03-goi-y-hanh-trinh.png` | Hình 2.20 |
+| `seq-thu-04-kich-hoat-the-ao.png` | Hình 2.38 |
+| `seq-thu-05-mua-ve-tao-don.png` | Hình 2.39 |
+| `seq-thu-06-mua-ve-thanh-toan.png` | Hình 2.40 |
+| `seq-thu-07-huy-ve.png` | Hình 2.41 |
+| `seq-thu-08-phan-bo-doanh-thu.png` | Hình 2.42 |
+| `seq-do-04-mo-ca-xe.png` | Hình 2.43 |
 
 **Khi gặp lỗi**
 
@@ -117,6 +128,34 @@ Nếu script báo không thấy Visual Paradigm, thêm đường dẫn cài đ�
 | Đường dẫn repo có dấu tiếng Việt hoặc quá dài | Đặt repo ở thư mục ngắn không dấu, ví dụ `C:\UniPass` |
 
 Sau khi sửa `.mmd`, chạy lại cùng một lệnh. Ảnh cũ bị ghi đè, nên chèn lại ảnh mới vào Doc.
+
+## Chụp ảnh màn hình cho mục 4.5 (tạo dữ liệu, chụp từng phần, đặt tên khớp Doc)
+
+Ba bước, chạy từ thư mục gốc repo với stack local đang chạy (web :3000, server, Mailpit):
+
+1. `node .claude/skills/unipass-graduation-report/scripts/seed-report-data.mjs`: tạo 12 hành khách demo (kh.01 đến kh.12) qua API thật, ví, vé, chuyến metro và bus, một kỳ bù trừ. Mật khẩu dùng chung là mật khẩu nhân viên seed trong `.env`, không in ra.
+2. `cd frontend && PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test e2e/ui-screens.spec.ts --reporter=line`: chụp các màn trong `docs/report/screens/screens.json` vào `_raw/`. Màn dài được chụp từng phần (tối đa 3 ảnh, mỗi ảnh một khung nhìn), không chụp một ảnh dài. `SHOT_ONLY=<id>` chụp lại một màn.
+3. `node .claude/skills/unipass-graduation-report/scripts/finalize-screens.mjs`: đánh số hình liên tục, copy ảnh sang `docs/report/screens/final/hinh-4-<k>-<id>[-phan-<p>].png` và ghi văn bản Doc (`docs/report/doc-sections/4-5-1-*.md`, `4-5-2-*.md`, `4-5-man-hinh-chinh.md`). Tên file ảnh trùng đúng tên trong dòng "[Chèn ảnh ... tại đây]". Ba màn ZaloPay chỉ có ghi chú, bạn tự thêm ảnh với tên đã ghi.
+
+## Sơ đồ cơ sở dữ liệu và sơ đồ lớp (mục 3.3.1 và 3.3.2): xuất ERD ra Visual Paradigm
+
+Cơ sở dữ liệu có 61 bảng nghiệp vụ, chia thành 9 nhóm trong `references/db-groups.json`. Ảnh xuất từ công cụ cơ sở dữ liệu (`unipass - unipass - public.png`) quá lớn để đọc, nên các sơ đồ trong báo cáo được **sinh thẳng từ các tệp Flyway** (cùng nguồn với cơ sở dữ liệu thật), không gõ tay cột nào.
+
+Cách làm, trên Windows có Visual Paradigm CE:
+
+1. Chạy `powershell -ExecutionPolicy Bypass -File .\.claude\skills\unipass-graduation-report\scripts\render-windows.ps1`. Script tự chạy `db-diagrams.mjs` (sinh lại các tệp Mermaid từ Flyway) rồi vẽ.
+2. Kết quả nằm ở `docs/specs/db/`: `db.vpp` (một dự án Visual Paradigm, có 9 ERD và 9 sơ đồ lớp) và `docs/specs/db/img/*.png` (ảnh nền trắng).
+3. Mở `db.vpp` trong Visual Paradigm CE. Trong Diagram Navigator chọn từng ERD để xem, kéo lại vị trí hộp nếu muốn.
+4. Xuất ảnh từ chính Visual Paradigm: mở sơ đồ, vào Diagram > Export As Image (hoặc chuột phải vào nền sơ đồ > Export As Image), chọn PNG, bật nền trắng. Hoặc dùng luôn ảnh script đã vẽ.
+5. Xuất cả dự án: File > Export > Project Report (HTML hoặc PDF) nếu cần bản tài liệu.
+
+Điều cần biết:
+- Bản Community của Visual Paradigm **không** có chức năng đọc ngược (reverse engineer) từ cơ sở dữ liệu. Vì vậy đường chuẩn nhất là đường Flyway → Mermaid → `db.vpp` ở trên. Tên bảng, kiểu cột, khóa chính, khóa ngoại, cột duy nhất và cột được trống đều được `verify-diagrams.mjs` so với Flyway, sai là lỗi.
+- Khi đổi cơ sở dữ liệu: thêm tệp Flyway rồi chạy lại bước 1. Muốn thêm hoặc chuyển bảng giữa các nhóm thì sửa `references/db-groups.json`, và mô tả một câu của bảng mới trong `references/db-table-purposes.json`.
+- Năm cột kiểm soát (CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, RowVersion) có ở mọi bảng. Sơ đồ ER vẽ đủ, sơ đồ lớp bỏ vì đã nằm ở lớp cha chung. CreatedBy và UpdatedBy không vẽ thành đường nối. Mọi bảng đều có một khóa chính.
+- Bảng ánh xạ ảnh với số hình: `cls-01…cls-09` là Hình 2.52 đến 2.60 (mục 3.3.1), `erd-01…erd-09` là Hình 2.61 đến 2.69 (mục 3.3.2), theo đúng thứ tự nhóm 01 đến 09.
+
+Bảng 3.3.2 gồm hai bảng cho mỗi nhóm: bảng các bảng (việc của bảng, khóa chính, khóa duy nhất, số cột) và bảng quan hệ (bảng cha, bảng con, khóa ngoại, bội số). Cả hai cũng do `db-diagrams.mjs` sinh ra (`tables-*.md` và `db-*.md`), chỉ phần mô tả một câu cho mỗi bảng là viết tay.
 
 ## Cách gọi
 
@@ -203,7 +242,7 @@ unipass-graduation-report/
     check-readability.mjs    kiểm trang overview
     audit-sections.mjs       update pass: rà mọi bản nháp theo quy tắc hiện tại
     code-trace.mjs           ai viết code, commit cuối, code đổi gì
-    capture-screens.mjs      chụp ảnh màn hình cho kịch bản (chưa chạy)
+    capture-screens.mjs      (cũ) chụp thủ công nhiều vai trò; thay bằng seed-report-data + ui-screens.spec + finalize-screens
     fetch-reference.mjs      lấy trang tham khảo và ghi dấu vết nguồn
 ```
 
@@ -212,3 +251,7 @@ Bản trong `.cursor/skills/` phải giống hệt bản trong `.claude/skills/`
 ## Chưa có (đề xuất làm tiếp)
 
 Script kiểm sổ bằng chứng (nguồn còn tồn tại, hash khớp), `verify-arch.mjs` cho sơ đồ kiến trúc, và tự động hóa kế hoạch ghi có hash. Hiện các bước này theo quy trình chữ trong `references/`.
+
+## Sơ đồ lớp thiết kế (3.3.1): mũi tên lấy từ Hình 3.26
+
+`references/cls-relations.json` liệt kê đúng các mũi tên của sơ đồ thực thể pha phân tích (Hình 3.26): composition (hình thoi đặc ở phía tổng thể), aggregation (hình thoi rỗng), và quan hệ n-n được tách qua lớp trung gian (RolePermission, UserRole, RouteOperator, RouteVariantStop, TicketOrderLine, mỗi lớp nối hai đường 1 - 0..*). Mọi khóa ngoại khác vẫn là đường kết hợp `-->`. `db-modules.mjs` và `db-diagrams.mjs` đọc file này qua `scripts/lib/clsrel.mjs`; sửa file JSON rồi chạy lại, không sửa tay file `.mmd`. Cách chạy: `node .claude/skills/unipass-graduation-report/scripts/db-modules.mjs docs/specs/db/modules/mermaid --no-audit-fk`, sau đó render trên Windows bằng `render-windows.ps1`. Lấy lại ảnh một hình trong Doc để xem: `node scripts/gdocs.mjs save-figure --caption "Hình 3.26." --out <file.png>`.

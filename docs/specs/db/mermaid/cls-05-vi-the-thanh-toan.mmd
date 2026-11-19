@@ -1,0 +1,126 @@
+%% id: cls-05-vi-the-thanh-toan
+%% name: Lop thuc the Ví, thẻ và thanh toán
+classDiagram
+  class TransitAccount {
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -accountType: String
+    -status: String
+    -openedAt: OffsetDateTime
+    -closedAt: OffsetDateTime
+  }
+  class AccountBalance {
+    -transitAccountId: UUID
+    -balanceVnd: Long
+    -overdraftLimitVnd: Long
+    -lastLedgerEntryId: Long
+  }
+  class WalletPin {
+    -transitAccountId: UUID
+    -pinHash: String
+    -pinSetAt: OffsetDateTime
+    -failedAttempts: Short
+    -lockedUntil: OffsetDateTime
+  }
+  class FareMedium {
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -mediumType: String
+    -tokenHash: byte[]
+    -tokenLast4: String
+    -keyRef: String
+    -status: String
+    -issuedAt: OffsetDateTime
+    -expiresAt: OffsetDateTime
+    -issuedByOrganizationId: Integer
+    -blockedAt: OffsetDateTime
+    -blockReason: String
+  }
+  class PhysicalCardRequest {
+    -physicalCardRequestId: UUID
+    -requestNo: String
+    -channel: String
+    -passengerId: UUID
+    -phoneNumber: String
+    -idNumberHash: byte[]
+    -photoFrontKey: String
+    -photoBackKey: String
+    -portraitKey: String
+    -requestedClass: String
+    -passengerEntitlementId: UUID
+    -deliveryMethod: String
+    -deliveryAddress: String
+    -ticketOrderId: UUID
+    -status: String
+    -fareMediumId: UUID
+    -submittedAt: OffsetDateTime
+    -activatedAt: OffsetDateTime
+  }
+  class Payment {
+    -paymentId: UUID
+    -ticketOrderId: UUID
+    -transitAccountId: UUID
+    -purpose: String
+    -method: String
+    -direction: String
+    -amountVnd: Long
+    -status: String
+    -providerCode: String
+    -providerTxnId: String
+    -providerPayload: Map
+    -collectedByOrganizationId: Integer
+    -salesShiftId: UUID
+    -paidAt: OffsetDateTime
+    -failureCode: String
+    -failureMessage: String
+    -ledgerEntryId: Long
+    -ledgerBusinessDate: LocalDate
+  }
+  class LedgerEntry {
+    -ledgerEntryId: Long
+    -businessDate: LocalDate
+    -postedAt: OffsetDateTime
+    -transitAccountId: UUID
+    -entryType: String
+    -direction: String
+    -amountVnd: Long
+    -balanceAfterVnd: Long
+    -rideId: Long
+    -rideBusinessDate: LocalDate
+    -ticketOrderId: UUID
+    -paymentId: UUID
+    -rideAdjustmentId: UUID
+    -reversalOfLedgerEntryId: Long
+    -reversalOfBusinessDate: LocalDate
+  }
+  class IdempotencyKey {
+    -idempotencyKey: String
+    -userAccountId: UUID
+    -requestHash: String
+    -responseCode: Integer
+    -responseBody: Map
+    -status: String
+    -expiresAt: OffsetDateTime
+  }
+  class Passenger {
+    -passengerId: UUID
+    -userAccountId: UUID
+    -fullName: String
+    -dateOfBirth: LocalDate
+    -gender: String
+    -phoneNumberEnc: byte[]
+    -phoneHash: byte[]
+    -email: String
+    -verificationLevel: String
+    -status: String
+    -preferredLanguage: String
+  }
+  Passenger "0..1" o-- "0..*" TransitAccount : passengerId
+  TransitAccount "1" *-- "1" AccountBalance : transitAccountId
+  WalletPin "0..*" --> "1" TransitAccount : transitAccountId
+  TransitAccount "0..1" o-- "0..*" FareMedium : transitAccountId
+  PhysicalCardRequest "0..*" --> "0..1" Passenger : passengerId
+  PhysicalCardRequest "0..*" --> "0..1" FareMedium : fareMediumId
+  Payment "0..*" --> "0..1" TransitAccount : transitAccountId
+  TransitAccount "1" *-- "0..*" LedgerEntry : transitAccountId
+  LedgerEntry "0..*" --> "0..1" Payment : paymentId

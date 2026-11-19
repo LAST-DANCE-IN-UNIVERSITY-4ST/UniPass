@@ -43,7 +43,7 @@ for (const f of files) {
   const text = readFileSync(join(dir, f), "utf8")
   // Design sections (2.3.1 classes, 2.3.2 database, 2.3.3 sequence) name classes, functions, endpoints and tables on purpose,
   // each with its plain meaning next to it. Only the names of team members stay forbidden there.
-  const design = /^2-3-[123]-/.test(f)
+  const design = /^[23]-3-[123]-/.test(f) // design sections (class, database, sequence) may name classes, tables, columns and functions
   text.split("\n").forEach((line, i) => {
     for (const [re, what] of rules) if ((!design || what.startsWith("name of")) && re.test(line)) say(f, `line ${i + 1}: ${what}`)
     for (const m of line.matchAll(/\[(\d+)\]/g)) if (!defined.has(Number(m[1]))) say(f, `line ${i + 1}: citation [${m[1]}] is in no reference file`)
@@ -92,3 +92,16 @@ for (const f of files.filter((x) => /^2-3-3-seq-/.test(x))) {
 }
 console.log(issues ? `\n${issues} point(s) to update.` : `\nAll ${files.length} drafts pass.`)
 process.exit(issues ? 1 : 0)
+// Scenario depth (SKILL.md rule 12a): the main flow of a use case scenario walks the real screens, so it is not a four-step
+// summary. A table whose caption names a use case with no screen of its own is exempt (list it here).
+const NO_SCREEN = [/Tính giá vé lượt/]
+for (const f of files.filter((x) => /^2-2-3-uc-/.test(x))) {
+  const text = readFileSync(join(dir, f), "utf8")
+  for (const m of text.matchAll(/^(Bảng \d+\.\d+\. [^\n]+)\n\n([\s\S]*?)(?=\n\n|$)/gm)) {
+    if (NO_SCREEN.some((re) => re.test(m[1]))) continue
+    const main = /^\| Luồng sự kiện chính \| (.*) \|$/m.exec(m[2])?.[1]
+    if (!main) continue
+    const n = main.split("<br>").filter((s) => /^\d+\. /.test(s)).length
+    if (n < 6) say(f, `${m[1].split(". ")[0]}: main flow has ${n} step(s); walk the screens (menu, screen, fields, buttons, dialogs, result) from screen-facts.mjs, at least 6`)
+  }
+}

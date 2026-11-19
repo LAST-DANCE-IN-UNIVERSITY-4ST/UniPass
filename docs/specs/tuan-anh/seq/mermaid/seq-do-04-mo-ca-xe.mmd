@@ -1,0 +1,55 @@
+%% id: seq-do-04-mo-ca-xe
+%% name: Seq mo ca xe thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Tài xế
+  participant G@{ "type": "boundary" } as BusShiftPanel
+  participant C@{ "type": "control" } as VehicleShiftController
+  participant S@{ "type": "control" } as VehicleShiftServiceImpl
+  participant VR@{ "type": "control" } as VehicleRepository
+  participant RV@{ "type": "control" } as RouteVariantRepository
+  participant RR@{ "type": "control" } as RouteRepository
+  participant WR@{ "type": "control" } as RouteServiceWindowRepository
+  participant DR@{ "type": "control" } as TerminalDepartureRepository
+  participant AR@{ "type": "control" } as VehicleAssignmentRepository
+  participant VE@{ "type": "entity" } as Vehicle
+  participant VA@{ "type": "entity" } as RouteVariant
+  participant RO@{ "type": "entity" } as Route
+  participant TD@{ "type": "entity" } as TerminalDeparture
+  participant SH@{ "type": "entity" } as VehicleAssignment
+  U->>G: Chọn xe, chiều, giờ xuất bến và bấm Đăng nhập ca
+  G->>C: POST /api/v1/vehicle-shifts
+  C->>S: startShift(request)
+  S->>VR: findById(vehicleId)
+  VR-->>S: return Vehicle
+  S->>VE: getStatus()
+  VE->>VE: Vehicle()
+  VE-->>S: return trạng thái xe
+  S->>RV: findById(routeVariantId)
+  RV-->>S: return RouteVariant
+  S->>VA: getRouteId()
+  VA->>VA: RouteVariant()
+  VA-->>S: return mã tuyến
+  S->>RR: findById(routeId)
+  RR-->>S: return Route
+  S->>S: requirePublishedDeparture(route, variant, departTime)
+  S->>WR: findByRouteCodeWithNotice(routeCode)
+  WR-->>S: return các khung giờ đã công bố của tuyến
+  S->>DR: findByWindowId(routeServiceWindowId)
+  DR-->>S: return List of TerminalDeparture
+  S->>TD: getDepartTime()
+  TD->>TD: TerminalDeparture()
+  TD-->>S: return giờ xuất bến đã công bố
+  S->>AR: lockActiveByVehicleId(vehicleId)
+  AR-->>S: return ca đang chạy của xe nếu có
+  S->>SH: setEndReason(endReason)
+  SH->>SH: VehicleAssignment()
+  S->>AR: saveAndFlush(running)
+  AR-->>S: return ca cũ đã đóng
+  S->>SH: builder(...).build()
+  SH-->>S: return VehicleAssignment mới
+  S->>AR: saveAndFlush(shift)
+  AR-->>S: return VehicleAssignment
+  S-->>C: return VehicleShiftResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Hiển thị Đang chạy ca

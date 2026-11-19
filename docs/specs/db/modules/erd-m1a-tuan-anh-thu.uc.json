@@ -1,0 +1,891 @@
+{
+  "project": "erd-m1a-tuan-anh-thu",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "erd-m1a-tuan-anh-thu",
+      "name": "ERD module Thu và phân bổ của Tuấn Anh",
+      "layout": "ortho",
+      "type": "erd",
+      "tables": [
+        {
+          "id": "tblfarerule",
+          "name": "tblFareRule",
+          "columns": [
+            "FareRuleId integer PK",
+            "FareRuleCode varchar(40) U",
+            "ModeId smallint FK",
+            "PaymentClass varchar(10)",
+            "BaseFareVnd integer",
+            "PerKmVnd integer",
+            "DistanceBasis varchar(20)",
+            "RoundingMode varchar(10)",
+            "RoundingUnitVnd integer",
+            "ValidDuring daterange",
+            "LegalDocumentId integer FK",
+            "Status varchar(10)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblticketproduct",
+          "name": "tblTicketProduct",
+          "columns": [
+            "TicketProductId integer PK",
+            "ProductCode varchar(40) U",
+            "ProductGroup varchar(12)",
+            "CoverageScope varchar(20)",
+            "DurationUnit varchar(6) NULL",
+            "DurationValue smallint NULL",
+            "ValidityDays smallint NULL",
+            "ActivationPolicy varchar(12)",
+            "RequiresScopeRoute boolean",
+            "RequiresIdentifiedHolder boolean",
+            "AllowsPriorityPrice boolean",
+            "AllocationMethod varchar(25)",
+            "IsActive boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblticketprice",
+          "name": "tblTicketPrice",
+          "columns": [
+            "TicketPriceId integer PK",
+            "TicketProductId integer FK",
+            "RiderClass varchar(10)",
+            "PriceVnd bigint",
+            "ValidDuring daterange",
+            "LegalDocumentId integer FK",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tbltransitaccount",
+          "name": "tblTransitAccount",
+          "columns": [
+            "TransitAccountId uuid PK",
+            "PassengerId uuid FK NULL",
+            "AccountType varchar(15)",
+            "Status varchar(10)",
+            "OpenedAt timestamptz",
+            "ClosedAt timestamptz NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblaccountbalance",
+          "name": "tblAccountBalance",
+          "columns": [
+            "TransitAccountId uuid PK FK",
+            "BalanceVnd bigint",
+            "OverdraftLimitVnd bigint",
+            "LastLedgerEntryId bigint NULL",
+            "UpdatedAt timestamptz",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblfaremedium",
+          "name": "tblFareMedium",
+          "columns": [
+            "FareMediumId uuid PK",
+            "TransitAccountId uuid FK NULL",
+            "MediumType varchar(15)",
+            "TokenHash bytea",
+            "TokenLast4 varchar(4) NULL",
+            "KeyRef varchar(80) NULL",
+            "Status varchar(10)",
+            "IssuedAt timestamptz",
+            "ExpiresAt timestamptz NULL",
+            "IssuedByOrganizationId integer FK NULL",
+            "BlockedAt timestamptz NULL",
+            "BlockReason varchar(200) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblledgerentry",
+          "name": "tblLedgerEntry",
+          "columns": [
+            "LedgerEntryId bigint PK",
+            "BusinessDate date PK",
+            "PostedAt timestamptz",
+            "TransitAccountId uuid FK",
+            "EntryType varchar(24)",
+            "Direction char(2)",
+            "AmountVnd bigint",
+            "BalanceAfterVnd bigint",
+            "RideId bigint NULL",
+            "RideBusinessDate date NULL",
+            "TicketOrderId uuid FK NULL",
+            "PaymentId uuid FK NULL",
+            "RideAdjustmentId uuid NULL",
+            "ReversalOfLedgerEntryId bigint NULL",
+            "ReversalOfBusinessDate date NULL",
+            "CreatedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tblticketorder",
+          "name": "tblTicketOrder",
+          "columns": [
+            "TicketOrderId uuid PK",
+            "OrderNo varchar(30) U",
+            "Channel varchar(15)",
+            "BuyerTransitAccountId uuid FK NULL",
+            "HolderPassengerId uuid FK NULL",
+            "SalesShiftId uuid NULL",
+            "SoldByStaffId uuid FK NULL",
+            "Status varchar(20)",
+            "CurrencyCode char(3)",
+            "SubtotalVnd bigint",
+            "DiscountVnd bigint",
+            "TotalAmountVnd bigint",
+            "PaidAmountVnd bigint",
+            "PlacedAt timestamptz",
+            "PaidAt timestamptz NULL",
+            "IssuedAt timestamptz NULL",
+            "CancelledAt timestamptz NULL",
+            "IdempotencyKey varchar(80) U",
+            "Note varchar(300) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblticketorderline",
+          "name": "tblTicketOrderLine",
+          "columns": [
+            "TicketOrderLineId bigint PK",
+            "TicketOrderId uuid FK",
+            "LineNo smallint",
+            "TicketProductId integer FK",
+            "TicketPriceId integer FK NULL",
+            "RiderClassApplied varchar(10)",
+            "Quantity smallint",
+            "UnitPriceVnd bigint",
+            "LineAmountVnd bigint",
+            "ScopeRouteId integer FK NULL",
+            "OriginStopId integer FK NULL",
+            "DestinationStopId integer FK NULL",
+            "PassengerEntitlementId uuid FK NULL",
+            "SupplementOfTicketId uuid FK NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpassengerticket",
+          "name": "tblPassengerTicket",
+          "columns": [
+            "PassengerTicketId uuid PK",
+            "TicketNo varchar(30) U",
+            "TicketOrderLineId bigint FK NULL",
+            "TicketProductId integer FK",
+            "TransitAccountId uuid FK NULL",
+            "PassengerId uuid FK NULL",
+            "FareMediumId uuid FK NULL",
+            "RiderClassApplied varchar(10)",
+            "PricePaidVnd bigint",
+            "ScopeRouteId integer FK NULL",
+            "OriginStopId integer FK NULL",
+            "DestinationStopId integer FK NULL",
+            "SupplementOfTicketId uuid FK NULL",
+            "Status varchar(15)",
+            "PurchasedAt timestamptz",
+            "ActivatedAt timestamptz NULL",
+            "ValidFrom timestamptz NULL",
+            "ValidTo timestamptz NULL",
+            "AllocationStatus varchar(20)",
+            "AllocationWindowStart date NULL",
+            "AllocationWindowEnd date NULL",
+            "LegalDocumentId integer NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer",
+            "RefundedVnd bigint",
+            "RefundEffectiveFrom date NULL"
+          ]
+        },
+        {
+          "id": "tblpayment",
+          "name": "tblPayment",
+          "columns": [
+            "PaymentId uuid PK",
+            "TicketOrderId uuid FK NULL",
+            "TransitAccountId uuid FK NULL",
+            "Purpose varchar(20)",
+            "Method varchar(20)",
+            "Direction varchar(3)",
+            "AmountVnd bigint",
+            "Status varchar(15)",
+            "ProviderCode varchar(30) NULL",
+            "ProviderTxnId varchar(80) NULL",
+            "ProviderPayload jsonb NULL",
+            "CollectedByOrganizationId integer FK NULL",
+            "SalesShiftId uuid NULL",
+            "PaidAt timestamptz NULL",
+            "FailureCode varchar NULL",
+            "FailureMessage varchar NULL",
+            "LedgerEntryId bigint NULL",
+            "LedgerBusinessDate date NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblphysicalcardrequest",
+          "name": "tblPhysicalCardRequest",
+          "columns": [
+            "PhysicalCardRequestId uuid PK",
+            "RequestNo varchar(30) U",
+            "Channel varchar(10)",
+            "PassengerId uuid FK NULL",
+            "PhoneNumber varchar(20)",
+            "IdNumberHash bytea",
+            "PhotoFrontKey varchar(300)",
+            "PhotoBackKey varchar(300)",
+            "PortraitKey varchar(300)",
+            "RequestedClass varchar(10)",
+            "PassengerEntitlementId uuid FK NULL",
+            "DeliveryMethod varchar(15)",
+            "DeliveryAddress varchar(300) NULL",
+            "TicketOrderId uuid FK NULL",
+            "Status varchar(15)",
+            "FareMediumId uuid FK NULL",
+            "SubmittedAt timestamptz",
+            "ActivatedAt timestamptz NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblidempotencykey",
+          "name": "tblIdempotencyKey",
+          "columns": [
+            "IdempotencyKey varchar(120) PK",
+            "UserAccountId uuid FK NULL",
+            "RequestHash char(64)",
+            "ResponseCode integer NULL",
+            "ResponseBody jsonb NULL",
+            "Status varchar(12)",
+            "CreatedAt timestamptz",
+            "ExpiresAt timestamptz"
+          ]
+        },
+        {
+          "id": "tblticketrecommendation",
+          "name": "tblTicketRecommendation",
+          "columns": [
+            "RecommendationId uuid PK",
+            "TransitAccountId uuid FK",
+            "PassengerId uuid FK NULL",
+            "ModelId integer FK",
+            "ObservationStart date",
+            "ObservationEnd date",
+            "BaselineCostVnd bigint",
+            "CandidateCosts jsonb",
+            "RecommendedProductId integer FK",
+            "RecommendedRiderClass varchar(10)",
+            "EstimatedSavingVnd bigint",
+            "Explanation jsonb",
+            "Status varchar(12)",
+            "ValidUntil timestamptz",
+            "GeneratedAt timestamptz",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpassallocation",
+          "name": "tblPassAllocation",
+          "columns": [
+            "PassAllocationId uuid PK",
+            "PassengerTicketId uuid FK",
+            "WindowStart date",
+            "WindowEnd date",
+            "IsProvisional boolean",
+            "PricePaidVnd bigint",
+            "TotalWeightMilli bigint",
+            "FormulaVersion varchar(20)",
+            "AllocationBucket varchar(20)",
+            "Status varchar(24)",
+            "CalculatedAt timestamptz NULL",
+            "SettlementRunId uuid FK NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpassallocationline",
+          "name": "tblPassAllocationLine",
+          "columns": [
+            "PassAllocationLineId bigint PK",
+            "PassAllocationId uuid FK",
+            "RouteId integer FK",
+            "OrganizationId integer FK",
+            "ModeId smallint",
+            "BoardingsCount integer",
+            "TotalDistanceM bigint",
+            "BaseFareVndUsed integer",
+            "PerKmVndUsed integer",
+            "WeightMilli bigint",
+            "AllocatedAmountVnd bigint",
+            "RemainderRank smallint NULL",
+            "CreatedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tblwalletpin",
+          "name": "tblWalletPin",
+          "columns": [
+            "TransitAccountId uuid PK FK",
+            "PinHash varchar(100)",
+            "PinSetAt timestamptz",
+            "FailedAttempts smallint",
+            "LockedUntil timestamptz NULL",
+            "UpdatedAt timestamptz",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tbllegaldocument",
+          "name": "tblLegalDocument",
+          "columns": [
+            "LegalDocumentId integer PK",
+            "DocumentCode varchar(40) U",
+            "DocumentNo varchar(60) NULL",
+            "Title varchar(300)",
+            "IssuingBody varchar(150)",
+            "SignedDate date NULL",
+            "EffectiveDate date NULL",
+            "DocumentStatus varchar(12)",
+            "FileKey varchar(300) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblaimodelregistry",
+          "name": "tblAiModelRegistry",
+          "columns": [
+            "ModelId integer PK",
+            "ModelCode varchar(40)",
+            "ModelVersion varchar(20)",
+            "ModelPurpose varchar(30)",
+            "Algorithm varchar(40)",
+            "ArtifactUri varchar(300) NULL",
+            "Metrics jsonb NULL",
+            "Status varchar(12)",
+            "ActivatedAt timestamptz NULL",
+            "RetiredAt timestamptz NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblconcessionrefundreceipt",
+          "name": "tblConcessionRefundReceipt",
+          "columns": [
+            "ConcessionRefundReceiptId uuid PK",
+            "ReceiptNo varchar(30) U",
+            "PassengerId uuid FK",
+            "TransitAccountId uuid FK",
+            "PassengerEntitlementId uuid FK U",
+            "TotalRefundVnd bigint",
+            "BalanceAfterVnd bigint",
+            "ApprovedAt timestamptz",
+            "CreatedAt timestamptz",
+            "UpdatedAt timestamptz",
+            "RowVersion integer",
+            "DeletedAt timestamptz NULL",
+            "CreatedBy uuid FK",
+            "UpdatedBy uuid FK"
+          ]
+        },
+        {
+          "id": "tblconcessionrefundline",
+          "name": "tblConcessionRefundLine",
+          "columns": [
+            "ConcessionRefundLineId bigint PK",
+            "ConcessionRefundReceiptId uuid FK",
+            "PassengerEntitlementId uuid FK",
+            "PassengerTicketId uuid FK",
+            "PaymentId uuid FK NULL",
+            "LineNo smallint",
+            "StandardPriceVnd bigint",
+            "ConcessionPriceVnd bigint",
+            "DifferenceVnd bigint",
+            "ValidityDays smallint",
+            "RefundDays smallint",
+            "EffectiveFrom date",
+            "RefundVnd bigint",
+            "CreatedAt timestamptz",
+            "UpdatedAt timestamptz",
+            "RowVersion integer",
+            "DeletedAt timestamptz NULL",
+            "CreatedBy uuid FK",
+            "UpdatedBy uuid FK"
+          ]
+        },
+        {
+          "id": "tbltransportmode",
+          "name": "tblTransportMode",
+          "columns": [
+            "ModeId smallint PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblpassenger",
+          "name": "tblPassenger",
+          "columns": [
+            "PassengerId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblorganization",
+          "name": "tblOrganization",
+          "columns": [
+            "OrganizationId integer PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblstaff",
+          "name": "tblStaff",
+          "columns": [
+            "StaffId uuid PK FK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblroute",
+          "name": "tblRoute",
+          "columns": [
+            "RouteId integer PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblstop",
+          "name": "tblStop",
+          "columns": [
+            "StopId integer PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblpassengerentitlement",
+          "name": "tblPassengerEntitlement",
+          "columns": [
+            "PassengerEntitlementId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tbluseraccount",
+          "name": "tblUserAccount",
+          "columns": [
+            "UserAccountId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblsettlementrun",
+          "name": "tblSettlementRun",
+          "columns": [
+            "SettlementRunId uuid PK"
+          ],
+          "partial": true
+        }
+      ],
+      "relations": [
+        {
+          "child": "tblfarerule",
+          "parent": "tbltransportmode",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfarerule",
+          "parent": "tbllegaldocument",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketprice",
+          "parent": "tblticketproduct",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketprice",
+          "parent": "tbllegaldocument",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltransitaccount",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblaccountbalance",
+          "parent": "tbltransitaccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfaremedium",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfaremedium",
+          "parent": "tblorganization",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblledgerentry",
+          "parent": "tbltransitaccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblledgerentry",
+          "parent": "tblticketorder",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblledgerentry",
+          "parent": "tblpayment",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorder",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorder",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorder",
+          "parent": "tblstaff",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblticketorder",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblticketproduct",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblticketprice",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblroute",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblpassengerentitlement",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tblpassengerticket",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblticketorderline",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblticketproduct",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblfaremedium",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblroute",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tblpassengerticket",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpayment",
+          "parent": "tblticketorder",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpayment",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpayment",
+          "parent": "tblorganization",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblphysicalcardrequest",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblphysicalcardrequest",
+          "parent": "tblpassengerentitlement",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblphysicalcardrequest",
+          "parent": "tblticketorder",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblphysicalcardrequest",
+          "parent": "tblfaremedium",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblidempotencykey",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketrecommendation",
+          "parent": "tbltransitaccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketrecommendation",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketrecommendation",
+          "parent": "tblaimodelregistry",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketrecommendation",
+          "parent": "tblticketproduct",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocation",
+          "parent": "tblpassengerticket",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocation",
+          "parent": "tblsettlementrun",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocationline",
+          "parent": "tblpassallocation",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocationline",
+          "parent": "tblroute",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocationline",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblwalletpin",
+          "parent": "tbltransitaccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundreceipt",
+          "parent": "tblpassenger",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundreceipt",
+          "parent": "tbltransitaccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundreceipt",
+          "parent": "tblpassengerentitlement",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundline",
+          "parent": "tblconcessionrefundreceipt",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundline",
+          "parent": "tblpassengerentitlement",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundline",
+          "parent": "tblpassengerticket",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblconcessionrefundline",
+          "parent": "tblpayment",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        }
+      ]
+    }
+  ]
+}

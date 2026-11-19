@@ -50,7 +50,7 @@ Build it from the overview, in four steps:
 
 1. **Extract** the function from the overview: the same actor(s), the same use case name. The detail breaks that use case down; it does not invent a new one.
 2. **Propose sub use cases.** Each screen or interface the actor interacts with in this function can be a sub use case (the entry or login, the function's page, a confirmation).
-3. **Choose the relationship** of each sub use case to the main use case: `include` when the main use case cannot finish without it, `extend` when it is a conditional addition at a named extension point, `generalization` when it is a specific kind of the main use case (pay by wallet, pay by pass).
+3. **Choose the relationship** of each sub use case to the main use case: `generalization` when it is one specific function or variant of the main use case (each function the actor does: pay by wallet, pay by pass, open shift, close shift); `include` when the main use case cannot finish without it; `extend` when it is a conditional addition at a named extension point. The actor links only to the main use case.
 4. **Regroup** sub use cases that are similar into one more general use case when that makes the figure shorter without losing a case.
 
 Drawing rules:
@@ -134,7 +134,7 @@ Messages:
 | Include | `include` base → included | dashed, open head at the **included** | the base cannot finish without the step (login, send OTP) | a step is split out only to look tidy |
 | Extend | `extend` extension → base, with `point` | dashed, open head at the **base** | a conditional addition at a named extension point; the base is complete without it | every error or optional branch, or a separate use case that merely starts from the same screen |
 | Actor generalization | `generalization` child → parent | hollow triangle at the **parent** | the child can do everything the parent does (Admin is a user) | the roles only share some functions |
-| Use case generalization | `generalization` child use case → parent use case | hollow triangle at the **parent** | two or more similar use cases that differ in a variant (pay by wallet, pay by pass); the parent is the abstract common goal | one child only, or an optional addition (that is `extend`) |
+| Use case generalization | `generalization` child use case → parent use case | hollow triangle at the **parent** | each function or variant of the main use case of a detail diagram (decision of the human, UNI-96); the actor links to the parent only | the child is an optional addition (that is `extend`), or a step the parent cannot finish without (that is `include`) |
 | Composition | `composition` whole → part | filled diamond at the **whole** | the part cannot exist without the whole | the part is shared |
 | Aggregation | `aggregation` whole → part | hollow diamond at the **whole** | a shared part (Role ◇— User) | |
 

@@ -237,6 +237,7 @@ Open every new or changed PNG with the Read tool. Rendering: cut-off labels, a l
 
 - [ ] Every actor, main-flow step and alternative flow is on the picture. A box that appears but whose step is missing still counts as missing.
 - [ ] Arrow directions: `include` ends at the included case, `extend` ends at the base, generalization triangle at the parent, composition diamond at the whole.
+- [ ] Sequence data layer: every repository call is the real method name (find/save/insert/update), a new JPA entity is created with `builder(...).build()` followed by its own self message `Entity()` (constructor) before `save`, an update is getter/setter then `save`, JDBC repositories show `INSERT/SELECT/UPDATE <Entity>`, no `tbl` in a lifeline or message, every entity of the flow is drawn or listed in the entity table.
 - [ ] Sequence: messages are numbered 1..n (`autonumber`), the last number on the PNG equals the last numbered step of the text; each call that returns data has its dashed return; the last message reaches the user; guards read as business conditions; no secret or token in a message text.
 - [ ] ERD: every FK column has its line, cardinality reads parent `1` to child `0..*`, types and lengths match `docs/database/`.
 - [ ] Class: multiplicities on every association, owning FK in the database shows as composition or aggregation.

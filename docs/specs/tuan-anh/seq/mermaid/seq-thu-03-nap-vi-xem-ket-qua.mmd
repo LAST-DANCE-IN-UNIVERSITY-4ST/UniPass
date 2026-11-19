@@ -6,10 +6,27 @@ sequenceDiagram
   participant F@{ "type": "boundary" } as ZaloPayScanPanel
   participant C@{ "type": "control" } as TopUpPaymentController
   participant S@{ "type": "control" } as TopUpPaymentServiceImpl
+  participant Z@{ "type": "control" } as ZaloPayGatewayClient
+  participant TR@{ "type": "control" } as TransitAccountRepository
+  participant PR@{ "type": "control" } as PaymentRepository
+  participant PA@{ "type": "entity" } as Payment
+  actor W as Cổng ZaloPay
   U->>F: Giữ màn hình mã QR đang mở
   F->>C: GET /api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}
   C->>S: getStatus(transitAccountId, paymentId, clientIp)
+  S->>S: requireOwnedAccount(userId, transitAccountId, method)
+  S->>TR: findById(transitAccountId)
+  TR-->>S: return TransitAccount
+  S->>PR: findById(paymentId)
+  PR-->>S: return Payment
+  S->>PA: getStatus()
+  PA->>PA: Payment()
+  PA-->>S: return trạng thái khoản thanh toán
   S->>S: refreshFromGateway(payment)
+  S->>Z: queryOrder(appTransId)
+  Z->>W: Hỏi trạng thái đơn
+  W-->>Z: return trạng thái đơn
+  Z-->>S: return QueryResult
   S-->>C: return TopUpRequestResponse
   C-->>F: return ApiResponse
   F-->>U: return Hiển thị nạp thành công hoặc tiếp tục chờ

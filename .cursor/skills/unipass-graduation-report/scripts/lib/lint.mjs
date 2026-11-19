@@ -40,6 +40,31 @@ function lintUseCase(d, add) {
     if (link.type === "extend" && !link.point) add("warn", `extend ${link.from} -> ${link.to} names no extension point; UML needs the condition point on the base use case`)
   }
 
+  // UML 2.5.1 use case relations. A use case and its own ancestor or descendant (generalization) are one concept at two levels:
+  // include or extend between them is wrong. The same pair is never both included and extended.
+  const parentsOf = new Map()
+  for (const l of links) if (l.type === "generalization" && ucIds.has(l.from) && ucIds.has(l.to)) parentsOf.set(l.from, [...(parentsOf.get(l.from) ?? []), l.to])
+  const ancestors = (id, seenIds = new Set()) => {
+    for (const p of parentsOf.get(id) ?? []) if (!seenIds.has(p)) { seenIds.add(p); ancestors(p, seenIds) }
+    return seenIds
+  }
+  for (const l of links) {
+    if (l.type !== "include" && l.type !== "extend") continue
+    if (ancestors(l.from).has(l.to) || ancestors(l.to).has(l.from)) add("error", `${l.type} ${l.from} -> ${l.to}: one of them is a generalization ancestor of the other; a use case cannot include or extend its own parent or child`)
+  }
+  const pairKinds = new Map()
+  for (const l of links) if (l.type === "include" || l.type === "extend") pairKinds.set([l.from, l.to].sort().join("|"), new Set([...(pairKinds.get([l.from, l.to].sort().join("|")) ?? []), l.type]))
+  for (const [pair, kinds] of pairKinds) if (kinds.size > 1) add("error", `${pair.replace("|", " and ")} are linked by both include and extend`)
+  // Every extend names the condition (its extension point) and the base lists it; an include never carries one.
+  for (const l of links) if (l.type === "include" && l.point) add("error", `include ${l.from} -> ${l.to} carries an extension point; only extend does`)
+  // An actor never links to the same use case twice, and a generalization child never has its own actor line.
+  const assoc = new Set()
+  for (const l of links) if (l.type === "association") {
+    const key = `${l.from}|${l.to}`
+    if (assoc.has(key)) add("error", `actor ${l.from} is linked to ${l.to} twice`)
+    assoc.add(key)
+  }
+
   // Direction: a base never extends its own extension, and include/extend never loop.
   const edges = new Map()
   for (const l of links) if (l.type === "include" || l.type === "extend") edges.set(`${l.from}>${l.to}`, l.type)
@@ -59,6 +84,19 @@ function lintUseCase(d, add) {
   const kids = new Map()
   for (const l of links) if (l.type === "generalization" && ucIds.has(l.to)) kids.set(l.to, (kids.get(l.to) ?? 0) + 1)
   for (const [parent, n] of kids) if (n < 2) add("warn", `parent use case "${byId.get(parent).name}" has one child; a generalization groups at least two similar use cases`)
+
+  // Detail diagram (no system box): the actor links only to the main use case (the parent). Its functions are children
+  // (generalization arrows into the parent); the parent holds the include and extend lines. (Decision of the human, UNI-96.)
+  if (!overview) {
+    const children = new Set(links.filter((l) => l.type === "generalization" && ucIds.has(l.from)).map((l) => l.from))
+    for (const l of links) {
+      if (l.type === "association" && children.has(l.to)) add("error", `actor "${byId.get(l.from)?.name}" links to the child use case "${byId.get(l.to).name}"; link the actor to its parent only and make this one a generalization of the parent`)
+    }
+    for (const a of actors) {
+      const targets = links.filter((l) => l.type === "association" && l.from === a.id)
+      if (targets.length > 1) add("warn", `actor "${a.name}" links to ${targets.length} use cases; a detail diagram has one main use case (the parent) and the actor links only to it`)
+    }
+  }
 
   // Every element is connected.
   const linked = new Set(links.flatMap((l) => [l.from, l.to]))
@@ -260,7 +298,8 @@ function lintOverviewVsDetail(spec, addFor) {
     if (d === overview || d.system) continue
     const add = addFor(d)
     for (const a of d.actors ?? []) if (!actorNames.has(norm(a.name))) add("warn", `actor "${a.name}" is not in the overview diagram; extract the detail from the overview or add the actor there`)
-    const main = (d.useCases ?? []).filter((u) => (u.extensionPoints ?? []).length || (d.links ?? []).some((l) => l.type === "include" && l.from === u.id))
+    // The main (parent) use case of a detail diagram keeps the name of the overview use case it breaks down.
+    const main = (d.useCases ?? []).filter((u) => (d.links ?? []).some((l) => l.type === "generalization" && l.to === u.id))
     const candidates = main.length ? main : d.useCases ?? []
     if (!candidates.some((u) => ucNames.has(norm(u.name)))) add("warn", "no use case of this detail diagram has the name of an overview use case; the detail is the overview function broken down, keep the name")
   }

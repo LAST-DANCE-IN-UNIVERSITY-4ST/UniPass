@@ -19,8 +19,7 @@ Bảng 2.3. Ma trận phân quyền của hành khách, đơn vị vận hành, 
 | 9 | Xử lý khiếu nại | | | | ✔ | |
 | 10 | Xem kỳ và sao kê | | | đơn vị | | ✔ |
 | 11 | Xác nhận hoặc từ chối sao kê | | | đơn vị | | |
-| 12 | Xem cảnh báo gian lận (nhạy cảm) | | | | ✔ | ✔ |
-| 13 | Đọc nhật ký kiểm toán | | | | | ✔ |
+| 12 | Đọc nhật ký kiểm toán | | | | | ✔ |
 
 Bảng 2.4. Ma trận phân quyền của các vai trò lập và duyệt bù trừ
 
@@ -32,7 +31,6 @@ Bảng 2.4. Ma trận phân quyền của các vai trò lập và duyệt bù tr
 | 4 | Hủy kỳ bù trừ (nhạy cảm) | ✔ | | | | |
 | 5 | Duyệt kỳ (nhạy cảm) | | cấp 1 | cấp 2 | | cấp 2 |
 | 6 | Quản lý chính sách giá (nhạy cảm) | | | ✔ | | |
-| 7 | Xem cảnh báo gian lận (nhạy cảm) | | ✔ | ✔ | | |
 
 Bảng 2.5. Ma trận phân quyền quản trị tài khoản nhân viên
 
@@ -49,7 +47,7 @@ Người lập kỳ không tự duyệt kỳ của mình. Người lập kỳ l�
 
 Duyệt kỳ có hai cấp. Cấp nào cần vai trò nào do chính sách duyệt quyết định, không do quyền. Cấp 1 do Trung tâm Quản lý và Điều hành duyệt. Cấp 2 do Sở Giao thông Vận tải duyệt, và thêm Sở Tài chính khi kỳ có trợ giá. Ba vai trò này cùng có quyền duyệt kỳ. Quyền chỉ cho phép gọi chức năng duyệt, còn việc người đó được tính ở cấp nào do kỳ đang ở trạng thái nào và do chính sách duyệt.
 
-Bốn quyền được đánh dấu nhạy cảm: duyệt kỳ, hủy kỳ, quản lý chính sách giá và xem cảnh báo gian lận. Quyền hủy kỳ chỉ nằm ở người lập kỳ.
+Ba quyền được đánh dấu nhạy cảm: duyệt kỳ, hủy kỳ và quản lý chính sách giá. Quyền hủy kỳ chỉ nằm ở người lập kỳ.
 
 Quản trị hệ thống và quản trị tổ chức không có quyền nào về tiền. Hai vai trò này chỉ có bốn quyền quản trị tài khoản, nên người tạo và gán vai trò cho nhân viên không thể tự duyệt một kỳ bù trừ. Quản trị tổ chức chỉ tạo và gán vai trò cho nhân viên cùng đơn vị. Quyền xem xét hồ sơ ưu tiên và quyền xác minh danh tính chỉ thuộc vai trò hỗ trợ khách hàng.
 
@@ -57,7 +55,7 @@ Kế toán nhà vận hành chỉ thấy phần của đơn vị mình. Khi đ�
 
 Sở Tài chính có hai vai trò. Vai trò xem chỉ có quyền xem kỳ và sao kê, để theo dõi trợ giá. Vai trò duyệt có thêm quyền duyệt, và chỉ được tính ở cấp 2 khi kỳ có trợ giá.
 
-Hành khách không có quyền nào của nhân viên. Hành khách không xem được cảnh báo gian lận hay chuyến đi của người khác, và không có quyền nào về bù trừ. Hành khách chỉ xem được chuyến của chính mình.
+Hành khách không có quyền nào của nhân viên. Hành khách không xem được chuyến đi của người khác, và không có quyền nào về bù trừ. Hành khách chỉ xem được chuyến của chính mình.
 
 Hai nhóm chủ thể không đi qua ma trận này. Thiết bị soát vé xác thực bằng khóa riêng của từng thiết bị, và đối tác thanh toán dùng tài khoản dịch vụ. Cả hai không có vai trò người dùng.
 

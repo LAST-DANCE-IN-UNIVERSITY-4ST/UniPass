@@ -12,7 +12,7 @@
  * Exit code 1 when any ERROR is found. WARN never fails.
  */
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { inflateSync } from "node:zlib"
@@ -97,8 +97,8 @@ function checkErd(diagram, ctx, report) {
     if (!links) report.error(where, `relation ${child.spec.name} -> ${parent.spec.name}: no foreign key in migrations`)
     drawn.add(`${child.t.name.toLowerCase()}>${parent.t.name.toLowerCase()}`)
   }
-  for (const { t } of byId.values()) {
-    if (!t) continue
+  for (const { t, spec } of byId.values()) {
+    if (!t || spec?.partial) continue // a reference box (partial) shows only its primary key, its own keys are drawn in its own module
     for (const c of t.columns.values()) {
       if (c.ref && [...byId.values()].some((o) => o.t?.name.toLowerCase() === c.ref) && !drawn.has(`${t.name.toLowerCase()}>${c.ref}`)) {
         report.warn(where, `${t.name}.${c.name} references ${c.ref}, both are in the diagram but no line is drawn`)
@@ -149,6 +149,10 @@ function checkSequence(diagram, ctx, report) {
     if (/^[A-Z]\w*(Controller|Service|ServiceImpl|Calculator|Repository|Mapper)$/.test(p.name) && !ctx.java.files.has(p.name)) {
       report.error(where, `participant ${p.name}: no such Java class`)
     }
+    if (p.kind === "entity") {
+      const known = ctx.java.files.has(p.name) || ctx.db.tables.has(`tbl${p.name}`.toLowerCase())
+      if (!known) report.error(where, `entity ${p.name}: neither a Java class nor a table tbl<Name> of a Flyway migration`)
+    }
     if (/^[A-Z]\w*(Page|Panel|Form|Modal)$/.test(p.name) && !ctx.frontend.has(p.name)) report.warn(where, `participant ${p.name}: no file of that name under frontend/src`)
   }
   let total = 0
@@ -161,6 +165,16 @@ function checkSequence(diagram, ctx, report) {
       if (!ctx.api.loaded) report.warn(where, "docs/api/openapi.json missing, endpoints not checked")
       else if (!hasRoute(ctx.api, http[1], http[2])) report.error(where, `"${step.text}": endpoint is not in docs/api/openapi.json`)
       else verified++
+      continue
+    }
+    // An entity creates itself: a self message `Name()` on an entity lifeline is its constructor (Lombok or written).
+    const ctor = step.text.match(/^([A-Z]\w*)\(\)$/)
+    if (ctor && step.from === step.to) {
+      const source = ctx.java.read(ctor[1])
+      if (!source && ctx.db.tables.has(`tbl${ctor[1]}`.toLowerCase())) verified++ // a JDBC entity: the row is a table, mapped into a record
+      else if (!source) report.error(where, `"${step.text}": no Java class ${ctor[1]}`)
+      else if (/@(?:NoArgsConstructor|AllArgsConstructor|RequiredArgsConstructor|Data|Value)\b/.test(source) || new RegExp(`\\b${ctor[1]}\\s*\\(`).test(source)) verified++
+      else report.error(where, `"${step.text}": ${ctor[1]}.java has no constructor`)
       continue
     }
     const call = step.text.match(/^(?:([A-Z]\w*)\.)?([a-z]\w*)\s*\(/)
@@ -276,9 +290,10 @@ function checkImages(specPath, spec, final, report) {
     return
   }
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
-  if (final && manifest.edition !== "ce") report.error("images", `rendered with edition "${manifest.edition}", not Community Edition: an evaluation copy stamps a watermark`)
   for (const diagram of spec.diagrams) {
     const entry = manifest.diagrams?.[diagram.id]
+    const edition = entry?.edition ?? manifest.edition
+    if (final && entry && edition !== "ce") report.error(`image "${diagram.id}"`, `rendered with edition "${edition}", not Community Edition: an evaluation copy stamps a watermark`)
     const png = join(dir, "img", `${diagram.id}.png`)
     if (!entry || !existsSync(png)) {
       report.error(`image "${diagram.id}"`, "no rendered PNG or no manifest entry")
@@ -290,6 +305,45 @@ function checkImages(specPath, spec, final, report) {
     for (const problem of pngProblems(data)) report.error(`image "${diagram.id}"`, problem)
   }
   report.note(`images: ${spec.diagrams.length} diagrams compared with ${manifestPath}`)
+}
+
+/**
+ * After the human edited a diagram in Visual Paradigm and exported the PNG by hand, record that
+ * PNG in the manifest as "manual". Allowed only while the JSON is unchanged since the render
+ * (specSha256 matches); the PNG must still be a usable white-background image.
+ */
+function acceptManual(specPath, spec, report) {
+  const manifestPath = join(dirname(specPath), "img", "manifest.json")
+  if (!existsSync(manifestPath)) {
+    report.error("images", `${manifestPath} missing: render once first`)
+    return
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
+  for (const diagram of spec.diagrams) {
+    const entry = manifest.diagrams?.[diagram.id]
+    const png = join(dirname(specPath), "img", `${diagram.id}.png`)
+    if (!entry || !existsSync(png)) {
+      report.error(`image "${diagram.id}"`, "no rendered PNG or no manifest entry")
+      continue
+    }
+    if (entry.specSha256 !== diagramHash(diagram)) {
+      report.error(`image "${diagram.id}"`, "the JSON changed after this image was drawn: render again, then edit by hand")
+      continue
+    }
+    const data = readFileSync(png)
+    const problems = pngProblems(data)
+    if (problems.length) {
+      for (const problem of problems) report.error(`image "${diagram.id}"`, problem)
+      continue
+    }
+    const hash = sha256(data)
+    if (hash === entry.pngSha256) continue
+    entry.pngSha256 = hash
+    entry.manual = true
+    entry.manualAt = new Date().toISOString()
+    report.note(`image "${diagram.id}": hand-edited PNG accepted and marked manual`)
+  }
+  if (!report.errors.length) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8")
 }
 
 function checkMarkdown(files, specPath, spec, report) {
@@ -386,7 +440,7 @@ function main() {
   }
   const specArg = argv.find((a) => !a.startsWith("--") && a.endsWith(".json"))
   if (!specArg) {
-    console.error("Usage: verify-diagrams.mjs <spec.json> [--describe] [--check-images [--final]] [--md a.md,b.md]")
+    console.error("Usage: verify-diagrams.mjs <spec.json> [--describe] [--accept-manual] [--check-images [--final]] [--md a.md,b.md]")
     process.exit(2)
   }
   const specPath = resolve(specArg)
@@ -397,6 +451,7 @@ function main() {
     return
   }
   const report = verifySource(spec, root)
+  if (argv.includes("--accept-manual")) acceptManual(specPath, spec, report)
   if (argv.includes("--check-images")) checkImages(specPath, spec, argv.includes("--final"), report)
   const md = argv[argv.indexOf("--md") + 1]
   if (argv.includes("--md") && md) checkMarkdown(md.split(",").map((f) => resolve(f)), specPath, spec, report)

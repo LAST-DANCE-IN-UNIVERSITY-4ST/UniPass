@@ -151,14 +151,16 @@ function exportImages(vpHome, vppPath, spec, imgDir, name) {
 
 /** img/manifest.json ties every PNG to the exact JSON it was drawn from, so a stale or hand-edited image is found. */
 function writeManifest(imgDir, spec, vpHome, images) {
-  const edition = /Visual Paradigm CE/i.test(vpHome) ? "ce" : "non-ce"
-  const diagrams = {}
+  const edition = /Visual[ _]Paradigm[ _]CE/i.test(vpHome) ? "ce" : "non-ce"
+  // Several projects can share one img folder (Thu and Đo): keep the entries of the other projects.
+  const manifestPath = join(imgDir, "manifest.json")
+  const diagrams = existsSync(manifestPath) ? { ...(JSON.parse(readFileSync(manifestPath, "utf8")).diagrams ?? {}) } : {}
   for (const diagram of spec.diagrams) {
     const png = join(imgDir, `${diagram.id}.png`)
     const data = readFileSync(png)
     const problems = pngProblems(data)
     if (problems.length) fail(`Rendered image "${diagram.id}" is not usable: ${problems.join("; ")}`)
-    diagrams[diagram.id] = { name: diagram.name, type: diagram.type ?? "usecase", specSha256: diagramHash(diagram), pngSha256: sha256(data), renderedAt: new Date().toISOString() }
+    diagrams[diagram.id] = { name: diagram.name, type: diagram.type ?? "usecase", edition, specSha256: diagramHash(diagram), pngSha256: sha256(data), renderedAt: new Date().toISOString() }
   }
   writeFileSync(join(imgDir, "manifest.json"), `${JSON.stringify({ edition, vpHome, diagrams }, null, 2)}\n`, "utf8")
   if (edition !== "ce") console.warn("WARN rendered with a non-Community copy: an evaluation copy stamps a watermark. Do not use these images in the thesis.")

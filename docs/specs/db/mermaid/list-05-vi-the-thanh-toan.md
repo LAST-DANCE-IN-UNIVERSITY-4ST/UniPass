@@ -1,0 +1,8 @@
+- tblTransitAccount: TransitAccountId (PK), PassengerId (FK → tblPassenger), AccountType, Status, OpenedAt, ClosedAt.
+- tblAccountBalance: TransitAccountId (PK, FK → tblTransitAccount), BalanceVnd, OverdraftLimitVnd, LastLedgerEntryId.
+- tblWalletPin: TransitAccountId (PK, FK → tblTransitAccount), PinHash, PinSetAt, FailedAttempts, LockedUntil.
+- tblFareMedium: FareMediumId (PK), TransitAccountId (FK → tblTransitAccount), MediumType, TokenHash, TokenLast4, KeyRef, Status, IssuedAt, ExpiresAt, IssuedByOrganizationId (FK → tblOrganization), BlockedAt, BlockReason.
+- tblPhysicalCardRequest: PhysicalCardRequestId (PK), RequestNo (UK), Channel, PassengerId (FK → tblPassenger), PhoneNumber, IdNumberHash, PhotoFrontKey, PhotoBackKey, PortraitKey, RequestedClass, PassengerEntitlementId (FK → tblPassengerEntitlement), DeliveryMethod, DeliveryAddress, TicketOrderId (FK → tblTicketOrder), Status, FareMediumId (FK → tblFareMedium), SubmittedAt, ActivatedAt.
+- tblPayment: PaymentId (PK), TicketOrderId (FK → tblTicketOrder), TransitAccountId (FK → tblTransitAccount), Purpose, Method, Direction, AmountVnd, Status, ProviderCode, ProviderTxnId, ProviderPayload, CollectedByOrganizationId (FK → tblOrganization), SalesShiftId, PaidAt, FailureCode, FailureMessage, LedgerEntryId, LedgerBusinessDate.
+- tblLedgerEntry: LedgerEntryId (PK), BusinessDate (PK), PostedAt, TransitAccountId (FK → tblTransitAccount), EntryType, Direction, AmountVnd, BalanceAfterVnd, RideId, RideBusinessDate, TicketOrderId (FK → tblTicketOrder), PaymentId (FK → tblPayment), RideAdjustmentId, ReversalOfLedgerEntryId, ReversalOfBusinessDate.
+- tblIdempotencyKey: IdempotencyKey (PK), UserAccountId (FK → tblUserAccount), RequestHash, ResponseCode, ResponseBody, Status, ExpiresAt.

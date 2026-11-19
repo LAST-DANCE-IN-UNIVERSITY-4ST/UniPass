@@ -10,19 +10,18 @@ Tác nhân: Hành khách; Người xin thẻ vật lý; Nhân viên bù trừ
 
 ## uc-thu-01-tinh-gia-ve-luot (usecase): UC chi tiet tinh gia ve luot
 Tác nhân: Hành khách
-- association: Hành khách -> Quẹt thẻ lên xe hoặc vào ga
-- association: Hành khách -> Quẹt thẻ xuống xe hoặc ra ga
-- association: Hành khách -> Xem gợi ý hành trình
-- include: Quẹt thẻ lên xe hoặc vào ga -> Tính giá vé lượt
-- include: Quẹt thẻ xuống xe hoặc ra ga -> Tính giá vé lượt
-- include: Xem gợi ý hành trình -> Tính giá vé lượt
+- association: Hành khách -> Tra giá vé lượt
+- generalization: Quẹt thẻ lên xe hoặc vào ga -> Tra giá vé lượt
+- generalization: Quẹt thẻ xuống xe hoặc ra ga -> Tra giá vé lượt
+- generalization: Xem gợi ý hành trình -> Tra giá vé lượt
+- include: Tra giá vé lượt -> Tính giá vé lượt
 - include: Tính giá vé lượt -> Chọn quy tắc giá theo ngày
 - include: Tính giá vé lượt -> Tính số tiền theo công thức
 
 ## uc-thu-02-the-va-ma-qr (usecase): UC chi tiet the va ma QR
 Tác nhân: Hành khách; Người xin thẻ vật lý
 - association: Hành khách -> Dùng thẻ và mã QR
-- association: Người xin thẻ vật lý -> Xin cấp thẻ vật lý
+- association: Người xin thẻ vật lý -> Dùng thẻ và mã QR
 - generalization: Kích hoạt thẻ ảo -> Dùng thẻ và mã QR
 - generalization: Xem mã QR thẻ ảo -> Dùng thẻ và mã QR
 - generalization: Khóa hoặc báo mất thẻ -> Dùng thẻ và mã QR
@@ -34,11 +33,8 @@ Tác nhân: Hành khách; Người xin thẻ vật lý
 Tác nhân: Hành khách
 - association: Hành khách -> Dùng ví và nạp tiền
 - generalization: Nạp tiền vào ví -> Dùng ví và nạp tiền
-- generalization: Xem số dư ví -> Dùng ví và nạp tiền
 - generalization: Xem sao kê ví -> Dùng ví và nạp tiền
-- generalization: Xem thống kê chi tiêu -> Dùng ví và nạp tiền
-- include: Dùng ví và nạp tiền -> Xem ví của tôi
-- extend: Đặt hoặc đổi mã PIN ví -> Nạp tiền vào ví (điểm mở rộng: Chưa có mã PIN)
+- extend: Đặt hoặc đổi mã PIN ví -> Dùng ví và nạp tiền (điểm mở rộng: Chưa có mã PIN khi nạp tiền)
 
 ## uc-thu-04-ve-thoi-gian (usecase): UC chi tiet ve thoi gian
 Tác nhân: Hành khách

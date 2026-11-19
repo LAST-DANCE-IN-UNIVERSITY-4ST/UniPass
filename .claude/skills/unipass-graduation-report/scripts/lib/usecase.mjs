@@ -1,4 +1,5 @@
 import { COLOR_WHITE, DIAGRAM_BACKGROUND_WHITE, LABEL_H, STRAIGHT_CONNECTOR, center, connectorXml, escapeXml, fail, fillXml, namedModel, round, textWidth, uniqueIds } from "./xml.mjs"
+import { canOrthogonal, orthoLayout, translate } from "./ucroute.mjs"
 
 const ACTOR_W = 30
 const ACTOR_H = 60
@@ -22,6 +23,9 @@ const NOTE_GAP = 30
 
 const CONNECTOR_PROPS =
   '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="false"/><BooleanProperty name="requestResetCaption" value="true"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="useFromShapeCenter" value="false"/><BooleanProperty name="useToShapeCenter" value="false"/><IntegerProperty name="showConnectorName" value="0"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties><ElementFont color="Cr:0,0,0,255" name="Dialog" size="11" style="0"/>'
+
+/** Same, but the label stays where the orthogonal router put it (ucroute.mjs) instead of being reset by Visual Paradigm. */
+const ORTHO_CONNECTOR_PROPS = CONNECTOR_PROPS.replace('name="requestResetCaption" value="true"', 'name="requestResetCaption" value="false"')
 
 export const USE_CASE_STEREOTYPES =
   '\t\t<Model id="st_include" modelType="Stereotype" name="include"><ModelProperties><StringProperty name="name" value="include"/><StringProperty name="baseType" value="Include"/></ModelProperties></Model>\n' +
@@ -101,7 +105,69 @@ function noteSize(text) {
   return { w, h: lines * NOTE_LINE_H + 16 }
 }
 
+/**
+ * Orthogonal layout (lib/ucroute.mjs): square lines, no crossings, nothing to move by hand.
+ * Same result shape as layout(), plus `routes` (link index -> points and label position).
+ */
+function layoutOrtho(diagram) {
+  const boundary = Boolean(diagram.system)
+  const laid = orthoLayout(diagram, {
+    actorW: ACTOR_W,
+    actorH: ACTOR_H,
+    actorLabelW: (a) => Math.max(ACTOR_W, textWidth(a.name)),
+    ucSize: useCaseSize,
+    boundary,
+    sysPadX: SYS_PAD_X,
+  })
+  const actors = (diagram.actors ?? []).map((a) => ({ ...a, ...laid.nodes.get(a.id), side: "left" }))
+  const useCases = (diagram.useCases ?? []).map((u) => ({ ...u, ...laid.nodes.get(u.id) }))
+  // Actors keep clear of the top edge of the system box, use cases sit under its title.
+  const top = Math.min(...useCases.map((u) => u.y - (boundary ? SYS_PAD_TOP : 0)), ...actors.map((a) => a.y - 10))
+  translate(laid, 40, 40 - top)
+  for (const a of actors) Object.assign(a, laid.nodes.get(a.id))
+  for (const u of useCases) Object.assign(u, laid.nodes.get(u.id))
+  const sysY = 40
+  const ucColumns = laid.columns.filter((c) => c.hasUseCase)
+  // Whole numbers only: Visual Paradigm reads a fractional x as 0.
+  const sysX = round(Math.min(...ucColumns.map((c) => c.left)) - SYS_PAD_X)
+  const sysW = round(Math.max(Math.max(...ucColumns.map((c) => c.right)) + SYS_PAD_X - sysX, diagram.system ? textWidth(diagram.system) + 2 * SYS_PAD_X : 0))
+  const ucBottom = Math.max(...useCases.map((u) => u.y + u.h))
+  const actorBottom = Math.max(0, ...actors.map((a) => a.y + a.h + LABEL_H + 40))
+  const sysH = round(Math.max(ucBottom + SYS_PAD_BOTTOM, actorBottom) - sysY)
+  assertArrowEnds(diagram, useCases, laid.routes)
+  return { system: { x: sysX, y: sysY, w: sysW, h: sysH }, actors, useCases, notes: [], routes: laid.routes, crossings: laid.crossings }
+}
+
+/**
+ * Self-check against UML before anything is drawn: the end of a line that carries an arrow must lie on the border of the
+ * right use case. include: arrowhead at the included use case (the "to" end of the route); extend: arrowhead at the base;
+ * generalization: triangle at the parent. The orthogonal router always runs a route from the left shape to the right shape, so a
+ * wrong end here means the model and the picture disagree and the figure must not be drawn.
+ */
+function assertArrowEnds(diagram, useCases, routes) {
+  const byId = new Map(useCases.map((u) => [u.id, u]))
+  const onBorder = (u, p) => {
+    const v = ((p.x - (u.x + u.w / 2)) / (u.w / 2)) ** 2 + ((p.y - (u.y + u.h / 2)) / (u.h / 2)) ** 2
+    return v > 0.7 && v < 1.35
+  }
+  ;(diagram.links ?? []).forEach((link, i) => {
+    const route = routes.get(i)
+    if (!route || !["include", "extend", "generalization"].includes(link.type)) return
+    const target = byId.get(link.to)
+    const source = byId.get(link.from)
+    if (!target || !source) return
+    // arrow end: include at the included use case (last point); extend and generalization at the base / parent (first point)
+    const end = link.type === "include" ? route.points.at(-1) : route.points[0]
+    const start = link.type === "include" ? route.points[0] : route.points.at(-1)
+    const arrowOwner = link.type === "include" ? target : target
+    const tailOwner = source
+    if (!onBorder(arrowOwner, end)) fail(`${link.type} ${link.from} -> ${link.to}: the arrow end is not on "${arrowOwner.name}"; the drawing would show the wrong direction`)
+    if (!onBorder(tailOwner, start)) fail(`${link.type} ${link.from} -> ${link.to}: the line does not start on "${tailOwner.name}"`)
+  })
+}
+
 function layout(diagram) {
+  if (diagram.layout !== "legacy" && canOrthogonal(diagram)) return layoutOrtho(diagram)
   const links = diagram.links ?? []
   const useCases = (diagram.useCases ?? []).map((uc) => ({ ...uc, ...useCaseSize(uc) }))
   const actors = (diagram.actors ?? []).map((a) => ({ ...a, w: ACTOR_W, h: ACTOR_H, side: a.side === "right" ? "right" : "left" }))
@@ -223,6 +289,10 @@ function linkCaption(start, end) {
   return `<Caption side="None" visible="true" x="${cx}" y="${cy}" width="${LABEL_W}" height="${LABEL_H}"/>`
 }
 
+function routeCaption(c) {
+  return `<Caption side="None" visible="true" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
+}
+
 function shapeXml(node, shapeType, inner, indent) {
   return `${indent}<Shape id="s_${node.key}" model="${node.modelId}" shapeType="${shapeType}" x="${node.x}" y="${node.y}" width="${node.w}" height="${node.h}">${inner}</Shape>\n`
 }
@@ -252,10 +322,9 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
   }
   for (const uc of placed.useCases) {
     uc.key = key(uc.id)
-    // Root-level use cases without extension points are one model per name, so a second diagram does not get "Name2".
-    uc.shared = !boundary && !uc.extensionPoints?.length
-    uc.modelId = uc.shared ? `m_uc_${Buffer.from(uc.name).toString("hex")}` : `m_${uc.key}`
-    if (uc.shared) shared.add(uc.modelId, uc.name, () => useCaseModelXml(uc, "\t\t"))
+    // Every use case of a detail diagram lives in a package of its own diagram, so the same name in two diagrams never becomes "Name2".
+    uc.shared = false
+    uc.modelId = `m_${uc.key}`
   }
   const actorById = new Map(placed.actors.map((a) => [a.id, a]))
   const ucById = new Map(placed.useCases.map((u) => [u.id, u]))
@@ -263,7 +332,7 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
 
   let models = boundary
     ? namedModel(`m_${sysKey}`, "System", diagram.system, "\t\t", placed.useCases.map((u) => useCaseModelXml(u, "\t\t\t\t")).join(""))
-    : placed.useCases.filter((u) => !u.shared).map((u) => useCaseModelXml(u, "\t\t")).join("")
+    : namedModel(`m_${prefix}package`, "Package", diagram.name, "\t\t", placed.useCases.map((u) => useCaseModelXml(u, "\t\t\t\t")).join(""))
   let connectors = ""
   ;(diagram.links ?? []).forEach((link, i) => {
     const relId = `${prefix}rel${i}`
@@ -272,6 +341,7 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
       const uc = ucById.get(link.to)
       const start = actorEdge(actor, center(uc))
       const end = ellipseEdge(uc, start)
+      const route = placed.routes?.get(i)
       models += `\t\t<Model id="m_${relId}" modelType="Association">
 \t\t\t<ModelProperties>
 \t\t\t\t<ModelRefProperty name="endRelationshipFromMetaModelElement"><ModelRef id="${actor.modelId}"/></ModelRefProperty>
@@ -286,8 +356,8 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
         shapeType: "Association",
         from: `s_${actor.key}`,
         to: `s_${uc.key}`,
-        points: [start, end],
-        props: CONNECTOR_PROPS,
+        points: route ? route.points : [start, end],
+        props: route ? ORTHO_CONNECTOR_PROPS : CONNECTOR_PROPS,
       })
       return
     }
@@ -304,8 +374,9 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
         shapeType: "Generalization",
         from: `s_${parent.key}`,
         to: `s_${child.key}`,
-        points: [edge(parent, center(child)), edge(child, center(parent))],
-        props: STRAIGHT_CONNECTOR,
+        points: placed.routes?.get(i) ? (useCaseLink ? placed.routes.get(i).points : [...placed.routes.get(i).points].reverse()) : [edge(parent, center(child)), edge(child, center(parent))],
+        props: placed.routes?.get(i) ? ORTHO_CONNECTOR_PROPS : STRAIGHT_CONNECTOR,
+        pad: placed.routes?.get(i) ? 10 : 0,
       })
       return
     }
@@ -333,9 +404,9 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
       shapeType: modelType,
       from: `s_${from.key}`,
       to: `s_${to.key}`,
-      points: [start, end],
-      caption: linkCaption(start, end),
-      props: CONNECTOR_PROPS,
+      points: placed.routes?.get(i) ? placed.routes.get(i).points : [start, end],
+      caption: placed.routes?.get(i) ? routeCaption(placed.routes.get(i).caption) : linkCaption(start, end),
+      props: placed.routes?.get(i) ? ORTHO_CONNECTOR_PROPS : CONNECTOR_PROPS,
     })
   })
 

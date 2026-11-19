@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -39,6 +39,17 @@ export function findVpHome(explicit) {
   const home = candidates.find((dir) => existsSync(join(dir, "scripts", `ImportXML.${SCRIPT_EXT}`)))
   if (!home) fail(`Visual Paradigm not found (looked for scripts/ImportXML.${SCRIPT_EXT}). Tried: ${candidates.join(", ") || "nothing"}. Pass --vp-home or set VP_HOME.`)
   return home
+}
+
+/**
+ * Opens a project in the Visual Paradigm window so the human can move shapes by hand.
+ * Starts the vendor's own launcher detached and returns at once (needs a desktop session).
+ */
+export function openVpProject(vpHome, vppPath) {
+  const launcher = process.platform === "win32" ? join(vpHome, "bin", "Visual_Paradigm.exe") : join(vpHome, "bin", "Visual_Paradigm")
+  if (!existsSync(launcher)) fail(`${launcher} not found`)
+  const child = spawn(launcher, [vppPath], { detached: true, stdio: "ignore", cwd: join(vpHome, "bin") })
+  child.unref()
 }
 
 /**

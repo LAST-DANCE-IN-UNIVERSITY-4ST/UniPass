@@ -1,0 +1,4 @@
+- tblNotificationTemplate: NotificationTemplateId (PK), TemplateCode, Channel, TitleTemplate, BodyTemplate, IsActive.
+- tblNotification: NotificationId (PK), BusinessDate, NotificationTemplateId (FK → tblNotificationTemplate), Channel, PassengerId (FK → tblPassenger), UserAccountId (FK → tblUserAccount), Title, Body, Payload, Status, ScheduledAt, SentAt, ReadAt, ProviderMsgId, ErrorMessage, AttemptCount.
+- tblNotificationPreference: PassengerId (PK, FK → tblPassenger), Channel (PK), IsEnabled, QuietHoursStart, QuietHoursEnd.
+- tblSystemLog: LogId (PK), ServiceName, MethodName, LogLevel, Message.

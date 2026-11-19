@@ -1,4 +1,5 @@
-import { DIAGRAM_BACKGROUND_WHITE, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+import { orthoLayoutBoxes } from "./ucroute.mjs"
+import { DIAGRAM_BACKGROUND_WHITE, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer, whiteCanvas } from "./xml.mjs"
 
 const HEADER_H = 26
 const ROW_H = 18
@@ -21,13 +22,13 @@ const FLAGS = new Set(["PK", "FK", "NULL", "U"])
 function parseColumn(column, where) {
   if (typeof column === "object") {
     if (!column.name || !column.type) fail(`${where}: column needs a name and a type`)
-    return { name: column.name, type: column.type, pk: Boolean(column.pk), nullable: Boolean(column.nullable), unique: Boolean(column.unique) }
+    return { name: column.name, type: column.type, pk: Boolean(column.pk), fk: Boolean(column.fk), nullable: Boolean(column.nullable), unique: Boolean(column.unique) }
   }
   const [name, type, ...flags] = String(column).trim().split(/\s+/)
   if (!name || !type) fail(`${where}: column "${column}" must be "Name type [PK] [FK] [U] [NULL]"`)
   for (const flag of flags) if (!FLAGS.has(flag.toUpperCase())) fail(`${where}: column "${column}" has unknown flag "${flag}"`)
   const upper = flags.map((f) => f.toUpperCase())
-  return { name, type, pk: upper.includes("PK"), nullable: upper.includes("NULL"), unique: upper.includes("U") }
+  return { name, type, pk: upper.includes("PK"), fk: upper.includes("FK"), nullable: upper.includes("NULL"), unique: upper.includes("U") }
 }
 
 /** Returns the Visual Paradigm type, length and scale, or null when Visual Paradigm cannot draw this type. */
@@ -43,7 +44,7 @@ function columnXml(id, column, native) {
   const typeXml = native
     ? `<StringProperty name="type" value="${native.type}"/>${native.length ? `<IntegerProperty name="length" value="${native.length}"/>` : ""}${native.scale !== null ? `<IntegerProperty name="scale" value="${native.scale}"/>` : ""}`
     : ""
-  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.label)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.label)}"/>${typeXml}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
+  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.label)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.label)}"/>${typeXml}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="foreignKey" value="${Boolean(column.fk)}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
 }
 
 function layout(tables) {
@@ -84,7 +85,10 @@ export function buildErDiagram(diagram, prefix, shared) {
   for (const r of relations) {
     if (!ids.has(r.child) || !ids.has(r.parent)) fail(`${where}: relation needs a known child and parent table`)
   }
-  layout(tables)
+  // layout "ortho": square lines from the layered router (ucroute.mjs); the old grid stays for the diagrams that do not ask for it
+  const ortho = diagram.layout === "ortho" ? orthoLayoutBoxes(tables.map((t) => ({ id: t.id, w: t.w, h: t.h })), relations.map((r) => ({ parent: r.parent, child: r.child }))) : null
+  if (ortho) for (const t of tables) Object.assign(t, ortho.nodes.get(t.id))
+  else layout(tables)
 
   const modelId = (id) => `m_table_${id}`
   const shapeId = (id) => `s_${prefix}${id}`
@@ -107,7 +111,8 @@ export function buildErDiagram(diagram, prefix, shared) {
     const parent = byId.get(r.parent)
     const child = byId.get(r.child)
     models += `\t\t<Model id="m_${relId}" modelType="DBForeignKey"><ModelProperties><ModelRefProperty name="from"><ModelRef id="${modelId(parent.id)}"/></ModelRefProperty><ModelRefProperty name="to"><ModelRef id="${modelId(child.id)}"/></ModelRefProperty><StringProperty name="fromMultiplicity" value="${escapeXml(r.parentMult ?? "1")}"/><StringProperty name="toMultiplicity" value="${escapeXml(r.childMult ?? "0..*")}"/></ModelProperties></Model>\n`
-    const points = boxRoute(parent, child, tables, lanes)
+    const routed = ortho?.routes.get(i)
+    const points = routed ? (routed.flipped ? [...routed.points].reverse() : routed.points) : boxRoute(parent, child, tables, lanes)
     bottom = Math.max(bottom, ...points.map((p) => p.y))
     connectors += connectorXml({
       id: `c_${relId}`,
@@ -121,7 +126,10 @@ export function buildErDiagram(diagram, prefix, shared) {
 
   const spacer = watermarkSpacer(prefix, Math.max(...tables.map((t) => t.x + t.w)), bottom)
   models += spacer.model
+  const canvas = ortho ? whiteCanvas(prefix, Math.max(...tables.map((t) => t.x + t.w), ...[...(ortho.routes.values())].flatMap((r) => r.points.map((q) => q.x))), bottom) : null
+  if (canvas) models += canvas.model
   const shapes =
+    (canvas ? canvas.shape : "") +
     tables
       .map(
         (t) =>

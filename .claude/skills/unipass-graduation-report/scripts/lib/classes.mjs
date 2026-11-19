@@ -1,8 +1,13 @@
-import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+import { orthoLayoutBoxes } from "./ucroute.mjs"
+import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer, whiteCanvas } from "./xml.mjs"
 
 /** Diamond at the whole ("from") end. Values from com.vp.plugin.model.IAssociationEnd. */
 const AGGREGATION_KIND = { association: null, aggregation: "Aggregation", composition: "Composited" }
 const RELATION_TYPES = new Set([...Object.keys(AGGREGATION_KIND), "generalization"])
+
+/** Same connector, but Visual Paradigm keeps the route given (no rebuild). */
+const ORTHO_ASSOCIATION_PROPS =
+  '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="false"/><BooleanProperty name="requestResetCaption" value="false"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties>'
 
 const ROW_H = 18
 const NAME_H = 26
@@ -138,7 +143,10 @@ export function buildClassDiagram(diagram, prefix, shared) {
   for (const cls of classes) {
     shared.add(`m_class_${cls.id}`, JSON.stringify(diagram.classes.find((c) => c.id === cls.id)), () => classModelXml(cls))
   }
-  layout(classes, relations)
+  // layout "ortho": the layered router (ucroute.mjs) puts the referenced class left of the referencing one and draws square lines
+  const ortho = diagram.layout === "ortho" ? orthoLayoutBoxes(classes.map((c) => ({ id: c.id, w: c.w, h: c.h })), relations.map((r) => ({ parent: r.to, child: r.from }))) : null
+  if (ortho) for (const c of classes) Object.assign(c, ortho.nodes.get(c.id))
+  else layout(classes, relations)
   const byId = new Map(classes.map((c) => [c.id, c]))
   const modelId = (id) => `m_class_${id}`
   const shapeId = (id) => `s_${prefix}${id}`
@@ -147,12 +155,16 @@ export function buildClassDiagram(diagram, prefix, shared) {
   let connectors = ""
   let bottom = Math.max(...classes.map((c) => c.y + c.h))
   const lanes = new Map()
+  let relIndex = 0
   const route = (a, b) => {
-    const points = boxRoute(a, b, classes, lanes)
+    const routed = ortho?.routes.get(relIndex)
+    // a route runs parent -> child (flipped: child -> parent); the association is drawn from the child (a) to the parent (b)
+    const points = routed ? (routed.flipped ? routed.points : [...routed.points].reverse()) : boxRoute(a, b, classes, lanes)
     bottom = Math.max(bottom, ...points.map((p) => p.y))
     return points
   }
   relations.forEach((r, i) => {
+    relIndex = i
     const relId = `${prefix}rel${i}`
     if (r.type === "generalization") {
       // Visual Paradigm stores a generalization from the superclass to the subclass and draws the triangle at "from".
@@ -175,8 +187,9 @@ export function buildClassDiagram(diagram, prefix, shared) {
     const kind = AGGREGATION_KIND[r.type ?? "association"]
     const end = (suffix, cls, multiplicity, aggregation) =>
       `<Model id="m_${relId}_${suffix}" modelType="AssociationEnd" composite="true"><ModelProperties><ModelRefProperty name="EndModelElement"><ModelRef id="${modelId(cls.id)}"/></ModelRefProperty>${multiplicity ? `<StringProperty name="multiplicity" value="${escapeXml(multiplicity)}"/>` : ""}${aggregation ? `<StringProperty name="aggregationKind" value="${aggregation}"/>` : ""}</ModelProperties></Model>`
-    const name = r.name ? `<StringProperty name="name" value="${escapeXml(r.name)}"/>` : ""
-    models += `\t\t<Model id="m_${relId}" modelType="Association"${r.name ? ` name="${escapeXml(r.name)}"` : ""}><ModelProperties>${name}<ModelRefProperty name="endRelationshipFromMetaModelElement"><ModelRef id="${modelId(from.id)}"/></ModelRefProperty><ModelRefProperty name="endRelationshipToMetaModelElement"><ModelRef id="${modelId(to.id)}"/></ModelRefProperty></ModelProperties><FromEnd>${end("a", from, r.fromMult, kind)}</FromEnd><ToEnd>${end("b", to, r.toMult, null)}</ToEnd></Model>\n`
+    const relName = ortho ? "" : r.name // ortho diagrams carry no association names: the key column is an attribute and is listed in the relation table
+    const name = relName ? `<StringProperty name="name" value="${escapeXml(relName)}"/>` : ""
+    models += `\t\t<Model id="m_${relId}" modelType="Association"${relName ? ` name="${escapeXml(relName)}"` : ""}><ModelProperties>${name}<ModelRefProperty name="endRelationshipFromMetaModelElement"><ModelRef id="${modelId(from.id)}"/></ModelRefProperty><ModelRefProperty name="endRelationshipToMetaModelElement"><ModelRef id="${modelId(to.id)}"/></ModelRefProperty></ModelProperties><FromEnd>${end("a", from, r.fromMult, kind)}</FromEnd><ToEnd>${end("b", to, r.toMult, null)}</ToEnd></Model>\n`
     const points = route(from, to)
     const start = points[0]
     const stop = points[points.length - 1]
@@ -187,14 +200,17 @@ export function buildClassDiagram(diagram, prefix, shared) {
       from: shapeId(from.id),
       to: shapeId(to.id),
       points,
-      caption: r.name ? captionXml((start.x + stop.x) / 2 - textWidth(r.name) / 2, (start.y + stop.y) / 2 - 20, textWidth(r.name) + 10, 15) : "",
-      props: STRAIGHT_CONNECTOR,
+      caption: relName ? captionXml((start.x + stop.x) / 2 - textWidth(relName) / 2, (start.y + stop.y) / 2 - 20, textWidth(relName) + 10, 15) : "",
+      props: ortho ? ORTHO_ASSOCIATION_PROPS : STRAIGHT_CONNECTOR,
     })
   })
 
   const spacer = watermarkSpacer(prefix, Math.max(...classes.map((c) => c.x + c.w)), bottom)
   models += spacer.model
+  const canvas = ortho ? whiteCanvas(prefix, Math.max(...classes.map((c) => c.x + c.w), ...[...(ortho.routes.values())].flatMap((r) => r.points.map((q) => q.x))), bottom) : null
+  if (canvas) models += canvas.model
   const shapes =
+    (canvas ? canvas.shape : "") +
     classes
       .map(
         (c) =>

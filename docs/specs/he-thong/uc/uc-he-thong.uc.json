@@ -1,0 +1,325 @@
+{
+  "project": "uc-he-thong",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "uc-he-thong-00-tong-quan",
+      "name": "UC tong quan he thong UniPass",
+      "type": "usecase",
+      "system": "UniPass - Hệ thống vé điện tử liên thông",
+      "actors": [
+        {
+          "id": "user",
+          "name": "Người dùng"
+        },
+        {
+          "id": "pax",
+          "name": "Hành khách"
+        },
+        {
+          "id": "xin",
+          "name": "Người xin thẻ vật lý"
+        },
+        {
+          "id": "tx",
+          "name": "Tài xế"
+        },
+        {
+          "id": "dv",
+          "name": "Nhân viên đối soát"
+        },
+        {
+          "id": "bz",
+          "name": "Nhân viên bù trừ"
+        },
+        {
+          "id": "lap",
+          "name": "Người lập kỳ"
+        },
+        {
+          "id": "kt",
+          "name": "Kế toán nhà vận hành"
+        },
+        {
+          "id": "nd",
+          "name": "Người duyệt"
+        },
+        {
+          "id": "tt",
+          "name": "Cán bộ Trung tâm QL và ĐH"
+        },
+        {
+          "id": "gtvt",
+          "name": "Cán bộ Sở GTVT"
+        },
+        {
+          "id": "tc",
+          "name": "Cán bộ Sở Tài chính"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "dangnhap",
+          "name": "Đăng nhập",
+          "srs": "UP-IAM-02"
+        },
+        {
+          "id": "dangky",
+          "name": "Đăng ký tài khoản",
+          "srs": "UP-IAM-18"
+        },
+        {
+          "id": "vi",
+          "name": "Dùng ví và nạp tiền",
+          "srs": "UP-WAL-01"
+        },
+        {
+          "id": "the",
+          "name": "Dùng thẻ và mã QR",
+          "srs": "UP-WAL-02"
+        },
+        {
+          "id": "gia",
+          "name": "Tra giá vé lượt",
+          "srs": "UP-FARE-01"
+        },
+        {
+          "id": "ve",
+          "name": "Mua và quản lý vé thời gian",
+          "srs": "UP-SALE-01"
+        },
+        {
+          "id": "cuoc",
+          "name": "Trả cước chuyến đi",
+          "srs": "UP-WAL-05"
+        },
+        {
+          "id": "phanbo",
+          "name": "Chạy phân bổ doanh thu vé",
+          "srs": "UP-CLR-03"
+        },
+        {
+          "id": "mang",
+          "name": "Xem mạng lưới và lịch chạy",
+          "srs": "UP-NET-01"
+        },
+        {
+          "id": "quet",
+          "name": "Quẹt thẻ lên và xuống",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "goiy",
+          "name": "Xem gợi ý hành trình",
+          "srs": "UP-NET-05"
+        },
+        {
+          "id": "lichsu",
+          "name": "Xem lịch sử chuyến đi",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "ca",
+          "name": "Quản lý ca xe"
+        },
+        {
+          "id": "hoso",
+          "name": "Quản lý hồ sơ cá nhân",
+          "srs": "UP-PAX-01"
+        },
+        {
+          "id": "cccd",
+          "name": "Xác thực căn cước",
+          "srs": "UP-PAX-01"
+        },
+        {
+          "id": "miengiam",
+          "name": "Duyệt minh chứng miễn giảm",
+          "srs": "UP-PAX-03"
+        },
+        {
+          "id": "thongke",
+          "name": "Xem thống kê quẹt thẻ",
+          "srs": "UP-AI-01"
+        },
+        {
+          "id": "ky",
+          "name": "Quản lý kỳ quyết toán",
+          "srs": "UP-CLR-24"
+        },
+        {
+          "id": "trinh",
+          "name": "Trình duyệt kỳ",
+          "srs": "UP-CLR-14"
+        },
+        {
+          "id": "xacnhan",
+          "name": "Xác nhận sao kê",
+          "srs": "UP-CLR-13"
+        },
+        {
+          "id": "duyet",
+          "name": "Duyệt kỳ",
+          "srs": "UP-CLR-06"
+        },
+        {
+          "id": "xem",
+          "name": "Xem kỳ quyết toán",
+          "srs": "UP-CLR-35"
+        }
+      ],
+      "links": [
+        {
+          "from": "user",
+          "to": "dangnhap",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "dangky",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "vi",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "the",
+          "type": "association"
+        },
+        {
+          "from": "xin",
+          "to": "the",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "gia",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "ve",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "cuoc",
+          "type": "association"
+        },
+        {
+          "from": "bz",
+          "to": "phanbo",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "mang",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "quet",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "goiy",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "lichsu",
+          "type": "association"
+        },
+        {
+          "from": "tx",
+          "to": "ca",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "hoso",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "cccd",
+          "type": "association"
+        },
+        {
+          "from": "dv",
+          "to": "cccd",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "miengiam",
+          "type": "association"
+        },
+        {
+          "from": "dv",
+          "to": "miengiam",
+          "type": "association"
+        },
+        {
+          "from": "dv",
+          "to": "thongke",
+          "type": "association"
+        },
+        {
+          "from": "lap",
+          "to": "ky",
+          "type": "association"
+        },
+        {
+          "from": "lap",
+          "to": "trinh",
+          "type": "association"
+        },
+        {
+          "from": "kt",
+          "to": "xacnhan",
+          "type": "association"
+        },
+        {
+          "from": "nd",
+          "to": "duyet",
+          "type": "association"
+        },
+        {
+          "from": "lap",
+          "to": "xem",
+          "type": "association"
+        },
+        {
+          "from": "kt",
+          "to": "xem",
+          "type": "association"
+        },
+        {
+          "from": "nd",
+          "to": "xem",
+          "type": "association"
+        },
+        {
+          "from": "tt",
+          "to": "nd",
+          "type": "generalization"
+        },
+        {
+          "from": "gtvt",
+          "to": "nd",
+          "type": "generalization"
+        },
+        {
+          "from": "tc",
+          "to": "nd",
+          "type": "generalization"
+        }
+      ]
+    }
+  ]
+}

@@ -165,7 +165,8 @@ export function loadDatabase(root) {
         }
       }
     }
-    for (const index of sql.matchAll(/create\s+unique\s+index\s+\w+\s+on\s+"?(\w+)"?\s*\(\s*(\w+)\s*\)/gi)) {
+    for (const index of sql.matchAll(/create\s+unique\s+index\s+\w+\s+on\s+"?(\w+)"?\s*\(\s*(\w+)\s*\)([^;]*)/gi)) {
+      if (/\bwhere\b/i.test(index[3])) continue // a partial unique index (for example one ACTIVE card per account) is not a unique column
       db.tables.get(index[1].toLowerCase())?.uniqueColumns.add(index[2].toLowerCase())
     }
   }
@@ -201,13 +202,23 @@ export function hasRoute(api, method, path) {
 export function loadJava(root) {
   const files = new Map()
   for (const file of walk(join(root, "server/src/main/java"), (f) => f.endsWith(".java"))) {
-    files.set(file.split(/[\\/]/).pop().replace(/\.java$/, ""), file)
+    const name = file.split(/[\\/]/).pop().replace(/\.java$/, "")
+    // Two files can share a name (service/PassAllocation and entity/PassAllocation): a diagram entity means the one under entity/.
+    if (!files.has(name) || /[\\/]entity[\\/]/.test(file)) files.set(name, file)
   }
   return { files, read: (name) => (files.has(name) ? readFileSync(files.get(name), "utf8") : null) }
 }
 
+const SPRING_DATA_INHERITED = new Set(["findById", "findAll", "save", "saveAndFlush", "saveAll", "existsById", "deleteById", "delete", "count", "findAllById", "saveAllAndFlush", "getReferenceById"])
+
 export function javaHasMethod(source, method) {
-  return new RegExp(`\\b${method}\\s*\\(`).test(source)
+  if (new RegExp(`\\b${method}\\s*\\(`).test(source)) return true
+  // Lombok writes these at compile time: getters, setters, builder().
+  if (/@(?:Getter|Data)\b/.test(source) && /^(?:get|is)[A-Z]/.test(method)) return true
+  if (/@(?:Setter|Data)\b/.test(source) && /^set[A-Z]/.test(method)) return true
+  if (/@(?:Super)?Builder\b/.test(source) && ["builder", "build"].includes(method)) return true
+  // A Spring Data repository inherits these from JpaRepository and does not declare them.
+  return /interface\s+\w+\s+extends\s+(?:Jpa|Crud)Repository/.test(source) && SPRING_DATA_INHERITED.has(method)
 }
 
 export function javaFields(source) {

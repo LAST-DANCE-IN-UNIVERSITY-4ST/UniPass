@@ -354,7 +354,7 @@ export function convertMermaid(text, file) {
   if (!/^[a-z0-9-]+$/.test(id)) fail(file, null, `id "${id}" must be lowercase ascii, digits, dashes; add "%% id: ..." at the top`)
   const name = meta.name ?? id
   if (/[\\/:*?"<>|]/.test(name)) fail(file, null, `name "${name}" is not a valid file name`)
-  return { id, name, ...diagram }
+  return { id, name, ...(meta.layout ? { layout: meta.layout } : {}), ...diagram }
 }
 
 function collect(inputs) {

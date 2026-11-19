@@ -85,13 +85,15 @@ export function boxRoute(a, b, boxes, lanes) {
   ]
 }
 
-export function connectorXml({ id, modelId, shapeType, from, to, points, caption = "", props = "" }) {
+export function connectorXml({ id, modelId, shapeType, from, to, points, caption = "", props = "", pad = 0 }) {
   const xs = points.map((p) => p.x)
   const ys = points.map((p) => p.y)
-  const x = Math.min(...xs)
-  const y = Math.min(...ys)
-  const w = Math.max(1, Math.max(...xs) - x)
-  const h = Math.max(1, Math.max(...ys) - y)
+  // pad: Visual Paradigm builds a generalization triangle from the connector's bounding box; a box that hugs the first point
+  // gives a bent triangle (measured in 18.1), a box with room around the line gives the right one.
+  const x = Math.min(...xs) - pad
+  const y = Math.min(...ys) - pad
+  const w = Math.max(1, Math.max(...xs) - Math.min(...xs)) + 2 * pad
+  const h = Math.max(1, Math.max(...ys) - Math.min(...ys)) + 2 * pad
   const pointXml = points.map((p) => `<Point x="${p.x}" y="${p.y}"/>`).join("")
   return `\t\t\t\t<Connector id="${id}" model="${modelId}" shapeType="${shapeType}" from="${from}" to="${to}" x="${x}" y="${y}" width="${w}" height="${h}">${props}${caption}<Points>${pointXml}</Points></Connector>\n`
 }
@@ -144,4 +146,13 @@ export function uniqueIds(where, items) {
     ids.add(item.id)
   }
   return ids
+}
+
+/** A borderless white note under everything, from (0,0): the picture keeps a white margin around the boxes (the exported image is cropped to the shapes). */
+export function whiteCanvas(prefix, right, bottom) {
+  const id = `${prefix}canvas`
+  return {
+    model: `\t\t<Model id="${id}" modelType="NOTE" name=""><ModelProperties><StringProperty name="name" value=""/></ModelProperties></Model>\n`,
+    shape: `\t\t\t\t<Shape id="s_${id}" model="${id}" shapeType="NOTE" x="0" y="0" width="${round(right + 40)}" height="${round(bottom + 40)}"><Line cap="0" color="${COLOR_WHITE}" transparency="0" weight="1.0"><Stroke/></Line>${fillXml(COLOR_WHITE)}</Shape>\n`,
+  }
 }

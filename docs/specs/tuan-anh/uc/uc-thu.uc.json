@@ -103,6 +103,11 @@
       ],
       "useCases": [
         {
+          "id": "gia",
+          "name": "Tra giá vé lượt",
+          "srs": "UP-FARE-01"
+        },
+        {
           "id": "taplen",
           "name": "Quẹt thẻ lên xe hoặc vào ga",
           "srs": "UP-RIDE-01"
@@ -136,31 +141,26 @@
       "links": [
         {
           "from": "pax",
-          "to": "taplen",
-          "type": "association"
-        },
-        {
-          "from": "pax",
-          "to": "tapxuong",
-          "type": "association"
-        },
-        {
-          "from": "pax",
-          "to": "goiyhanhtrinh",
+          "to": "gia",
           "type": "association"
         },
         {
           "from": "taplen",
-          "to": "tinh",
-          "type": "include"
+          "to": "gia",
+          "type": "generalization"
         },
         {
           "from": "tapxuong",
-          "to": "tinh",
-          "type": "include"
+          "to": "gia",
+          "type": "generalization"
         },
         {
           "from": "goiyhanhtrinh",
+          "to": "gia",
+          "type": "generalization"
+        },
+        {
+          "from": "gia",
           "to": "tinh",
           "type": "include"
         },
@@ -232,7 +232,7 @@
         },
         {
           "from": "xin",
-          "to": "vatly",
+          "to": "the",
           "type": "association"
         },
         {
@@ -282,20 +282,15 @@
         {
           "id": "vi",
           "name": "Dùng ví và nạp tiền",
-          "srs": "UP-WAL-01"
-        },
-        {
-          "id": "xemvi",
-          "name": "Xem ví của tôi",
-          "srs": "UP-WAL-01"
+          "srs": "UP-WAL-01",
+          "extensionPoints": [
+            "Chưa có mã PIN khi nạp tiền"
+          ]
         },
         {
           "id": "nap",
           "name": "Nạp tiền vào ví",
-          "srs": "UP-WAL-01",
-          "extensionPoints": [
-            "Chưa có mã PIN"
-          ]
+          "srs": "UP-WAL-01"
         },
         {
           "id": "pin",
@@ -303,18 +298,8 @@
           "srs": "UP-WAL-01"
         },
         {
-          "id": "sodu",
-          "name": "Xem số dư ví",
-          "srs": "UP-WAL-01"
-        },
-        {
           "id": "saoke",
           "name": "Xem sao kê ví",
-          "srs": "UP-WAL-01"
-        },
-        {
-          "id": "chitieu",
-          "name": "Xem thống kê chi tiêu",
           "srs": "UP-WAL-01"
         }
       ],
@@ -330,30 +315,15 @@
           "type": "generalization"
         },
         {
-          "from": "sodu",
-          "to": "vi",
-          "type": "generalization"
-        },
-        {
           "from": "saoke",
           "to": "vi",
           "type": "generalization"
         },
         {
-          "from": "chitieu",
-          "to": "vi",
-          "type": "generalization"
-        },
-        {
-          "from": "vi",
-          "to": "xemvi",
-          "type": "include"
-        },
-        {
           "from": "pin",
-          "to": "nap",
+          "to": "vi",
           "type": "extend",
-          "point": "Chưa có mã PIN"
+          "point": "Chưa có mã PIN khi nạp tiền"
         }
       ]
     },

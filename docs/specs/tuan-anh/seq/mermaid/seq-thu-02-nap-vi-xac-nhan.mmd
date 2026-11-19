@@ -5,21 +5,64 @@ sequenceDiagram
   actor U as Hành khách
   participant CB@{ "type": "control" } as ZaloPayCallbackController
   participant S@{ "type": "control" } as TopUpPaymentServiceImpl
-  participant L@{ "type": "control" } as LedgerService
-  participant N@{ "type": "control" } as NotificationPublisher
+  participant L@{ "type": "control" } as LedgerServiceImpl
+  participant N@{ "type": "control" } as NotificationPublisherImpl
+  participant PR@{ "type": "control" } as PaymentRepository
+  participant TR@{ "type": "control" } as TransitAccountRepository
+  participant AR@{ "type": "control" } as AccountBalanceJdbcRepository
+  participant LR@{ "type": "control" } as LedgerEntryJdbcRepository
+  participant NR@{ "type": "control" } as NotificationRepository
+  participant PA@{ "type": "entity" } as Payment
+  participant TA@{ "type": "entity" } as TransitAccount
+  participant AB@{ "type": "entity" } as AccountBalance
+  participant LE@{ "type": "entity" } as LedgerEntry
+  participant NO@{ "type": "entity" } as Notification
   actor W as Cổng ZaloPay
   U->>W: Quét mã QR và xác nhận thanh toán
   W->>CB: POST /api/v1/payments/zalopay/callback
   CB->>S: confirmFromCallback(callback)
   Note over S: Kiểm tra chữ ký của ZaloPay và mã ứng dụng
+  S->>PR: findByProviderCodeAndProviderTxnId(providerCode, providerTxnId)
+  PR-->>S: return Payment
   S->>S: acceptCollectedPayment(paymentId, gatewayAmount)
+  S->>PR: findByIdForUpdate(paymentId)
+  PR-->>S: return Payment đã khóa dòng
   S->>S: creditIfCollected(payment, gatewayAmount)
+  S->>PA: getAmountVnd()
+  PA->>PA: Payment()
+  PA-->>S: return số tiền của yêu cầu
   alt số tiền khớp và chưa cộng
     S->>S: credit(payment)
     S->>L: post(transitAccountId, type, direction, amountVnd, source)
+    L->>TR: existsById(transitAccountId)
+    TR-->>L: return true
+    L->>AR: credit(transitAccountId, amountVnd, now)
+    AR->>AB: UPDATE AccountBalance cộng số tiền nạp
+    AB->>AB: AccountBalance()
+    AB-->>AR: return số dư mới
+    AR-->>L: return số dư mới
+    L->>LR: insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)
+    LR->>LE: INSERT LedgerEntry dòng nạp tiền
+    LE->>LE: LedgerEntry()
+    LE-->>LR: return mã dòng sổ cái
+    LR-->>L: return ledgerEntryId
     L-->>S: return LedgerEntryRecord
+    S->>PA: setStatus(status)
+    S->>PA: setLedgerEntryId(ledgerEntryId)
+    S->>PR: save(payment)
+    PR-->>S: return Payment đã cập nhật
+    S->>TR: findById(transitAccountId)
+    TR-->>S: return TransitAccount
+    S->>TA: getPassengerId()
+    TA->>TA: TransitAccount()
+    TA-->>S: return mã hành khách
     S->>N: publish(event)
-    N-->>S: return đã gửi thông báo
+    N->>NO: builder(...).build()
+    NO->>NO: Notification()
+    NO-->>N: return Notification mới
+    N->>NR: save(notification)
+    NR-->>N: return Notification
+    N-->>S: return đã lưu thông báo
     S-->>CB: return ZaloPayCallbackResponse thành công
   else
     S-->>CB: return từ chối hoặc đã cộng trước đó

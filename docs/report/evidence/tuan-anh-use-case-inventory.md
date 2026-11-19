@@ -48,4 +48,4 @@ Nguồn: `docs/api/openapi.json` và controller ở HEAD fefaade (code là chu�
 
 ## Không thuộc Tuấn Anh (không gen)
 
-Đăng nhập và phân quyền, thông báo, kỳ bù trừ, sao kê nhà vận hành, nhật ký hệ thống (Kiên). Hồ sơ, giấy tờ, đối tượng ưu đãi, cảnh báo gian lận, thống kê quẹt thẻ cho nhân viên (Bảo).
+Đăng nhập và phân quyền, thông báo, kỳ bù trừ, sao kê nhà vận hành, nhật ký hệ thống (Kiên). Hồ sơ, giấy tờ, đối tượng ưu đãi, thống kê quẹt thẻ cho nhân viên (Bảo).

@@ -12,6 +12,10 @@
  * Usage (repo root):
  *   node .cursor/skills/unipass-graduation-report/scripts/mermaid-to-vpp.mjs <dir-with-.mmd> --project <name> [--out-dir DIR] [--check-only] [--vp-home DIR]
  *
+ * --open       after step 4, open the .vpp in Visual Paradigm so you can edit by hand, then stop.
+ *              Export each diagram as PNG over img/<id>.png yourself.
+ * --keep-edits skip rendering (nothing is overwritten); accept your hand-exported PNGs, mark them
+ *              "manual" in img/manifest.json and check them. Allowed only while the .mmd is unchanged.
  * --check-only stops after step 3 (Linux, macOS, or no Visual Paradigm). A figure that was not
  * rendered is reported as "NOT RENDERED" and is never sent to the Doc.
  */
@@ -19,7 +23,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { findVpHome } from "./lib/vp.mjs"
+import { findVpHome, openVpProject } from "./lib/vp.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -29,7 +33,7 @@ const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : nu
 const input = args.find((a) => !a.startsWith("--") && ![value("--project"), value("--out-dir"), value("--vp-home")].includes(a))
 const project = value("--project")
 if (!input || !project) {
-  console.error("Usage: mermaid-to-vpp.mjs <dir-with-.mmd> --project <name> [--out-dir DIR] [--check-only] [--vp-home DIR]")
+  console.error("Usage: mermaid-to-vpp.mjs <dir-with-.mmd> --project <name> [--out-dir DIR] [--check-only] [--open | --keep-edits] [--vp-home DIR]")
   process.exit(2)
 }
 const outDir = resolve(value("--out-dir") ?? join(resolve(input), ".."))
@@ -62,14 +66,30 @@ if (flag("--check-only")) {
   console.log("\nNOT RENDERED (--check-only). Source and text are checked. Render on Windows with Visual Paradigm CE before any figure goes to the Doc.")
   process.exit(0)
 }
+if (flag("--keep-edits")) {
+  // The human edited the .vpp in Visual Paradigm and exported the PNGs by hand: draw nothing, overwrite nothing.
+  run("4 Accept hand-edited PNGs (marked manual in img/manifest.json)", "verify-diagrams.mjs", [spec, "--accept-manual"])
+  run("5 Check the PNGs (white background, not blank, JSON unchanged)", "verify-diagrams.mjs", [spec, "--check-images", "--final"])
+  console.log(`\nDone. ${join(outDir, "img")} keeps your hand-edited images. Look at each PNG, then register the figures.`)
+  process.exit(0)
+}
+let vpHome
 try {
-  findVpHome(value("--vp-home"))
+  vpHome = findVpHome(value("--vp-home"))
 } catch (e) {
   console.log(`\nNOT RENDERED: ${e.message}\nInstall Visual Paradigm CE (see README.md), set VP_HOME, or use --check-only. The source and the text above are checked.`)
   process.exit(0)
 }
 const render = ["--vp-home"].flatMap((f) => (value(f) ? [f, value(f)] : []))
 run("4 Render with Visual Paradigm", "uc-to-vpp.mjs", [spec, "--out", outDir, ...render])
+if (flag("--open")) {
+  const vpp = join(outDir, `${project}.vpp`)
+  openVpProject(vpHome, vpp)
+  console.log(`\nOpened ${vpp} in Visual Paradigm. Edit the shapes, then for each diagram: Diagram > Export As Image > PNG,
+save over ${join(outDir, "img")}/<diagram-id>.png (same file name). Close Visual Paradigm, then run the same command with --keep-edits instead of --open.
+Do NOT run it again without --keep-edits: it rebuilds the .vpp and the PNGs and your edits are lost.`)
+  process.exit(0)
+}
 run("5 Prove the PNG matches the JSON", "verify-diagrams.mjs", [spec, "--check-images", "--final"])
 console.log(`\nDone. Now look at every PNG in ${join(outDir, "img")} (Read tool) against the checklist in references/vpp-recipe.md section 3, then register the figures.`)
 void existsSync

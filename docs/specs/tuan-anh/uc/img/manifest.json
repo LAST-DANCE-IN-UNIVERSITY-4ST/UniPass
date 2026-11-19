@@ -1,0 +1,102 @@
+{
+  "edition": "ce",
+  "vpHome": "/home/anhnt9/Visual_Paradigm_CE_18.1",
+  "diagrams": {
+    "uc-thu-00-tong-quan": {
+      "name": "UC tong quan phan he Thu",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "7d6bf968b11a2ec9635315caac3108183a7149aeac97d2316aeed35d28ed0cc4",
+      "pngSha256": "1a0666810966cf7710ac2beef1afac47e2225bff24c82eea61355e9da6b1cd6c",
+      "renderedAt": "2026-11-19T10:39:54.443Z"
+    },
+    "uc-thu-01-tinh-gia-ve-luot": {
+      "name": "UC chi tiet tinh gia ve luot",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "36225b710a1e00dd21b5e810546153fe52f3128376761a6ba2c360035668d75c",
+      "pngSha256": "2ec153bc4404cd55d0588cc6c47c04c00a4c27758824011c3c4ef291ad2afbd5",
+      "renderedAt": "2026-11-19T10:39:54.455Z"
+    },
+    "uc-thu-02-the-va-ma-qr": {
+      "name": "UC chi tiet the va ma QR",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "7c3ea1b5a9e9621a343ba79d3f4059a1964358da99f9be2bdf8e4612ede98b25",
+      "pngSha256": "ee2427fb41d643fb3181c1cc57a35b867e36392a3ff230fe5ae39a259c3b8bf0",
+      "renderedAt": "2026-11-19T10:39:54.466Z"
+    },
+    "uc-thu-03-vi-va-nap-tien": {
+      "name": "UC chi tiet vi va nap tien",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "590f8106f1e6aa31d9d0cd8077dfe5be95d4d4c20062a9fbd3e8b9f833b6fa2e",
+      "pngSha256": "4136a967fbc21b97a2d6a34a865fe60016333d4eafbae6cd575744e918b4fc29",
+      "renderedAt": "2026-11-19T10:39:54.471Z"
+    },
+    "uc-thu-04-ve-thoi-gian": {
+      "name": "UC chi tiet ve thoi gian",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "c5b94c0b71f64da28761efe35030e9d275fe789012c7943610ffe62e30141fd9",
+      "pngSha256": "b56f8c29974ce5d95dac3eaa4c37b729b904f9ea4ac69f90313104f5b0e6fe0b",
+      "renderedAt": "2026-11-19T10:39:54.483Z"
+    },
+    "uc-thu-06-tra-cuoc-chuyen-di": {
+      "name": "UC chi tiet tra cuoc chuyen di",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "a05c6c629e6d3318b3bf496318542148a1056147fab75a506c3302134027f4cc",
+      "pngSha256": "61f1b1834095d81a53c91c710079483a96f19b188c4b4fe275bd23e9cc6a178b",
+      "renderedAt": "2026-11-19T10:39:54.494Z"
+    },
+    "uc-thu-07-phan-bo-doanh-thu": {
+      "name": "UC chi tiet phan bo doanh thu ve",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "9aad084d8dae6d50d6e9ab7d79880a025018a72c8a9832f9958e1c087535e2ed",
+      "pngSha256": "1ed37ab3dc732f78ce3d0e3a4391f4293df94ce4e0bf9650ea6ca85142625002",
+      "renderedAt": "2026-11-19T10:39:54.503Z"
+    },
+    "uc-do-00-tong-quan": {
+      "name": "UC tong quan phan he Do",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "cf70c17ba29325a2ed8ab2b94d6787e5993dbd9db94f4f36dc4a7a166a096171",
+      "pngSha256": "a1d235bc1964928871b1433a5e133d21cd8afb9f8f9bd211d1541672d14fc6cf",
+      "renderedAt": "2026-11-19T10:40:02.753Z"
+    },
+    "uc-do-01-mang-luoi-lich-chay": {
+      "name": "UC chi tiet xem mang luoi va lich chay",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "57687c8d9ec36760a50097b9374807ffb4a6e355552a1cfc14ba45d2805c7ac6",
+      "pngSha256": "ed1df3ae2a9d1741d8d5b34cd42f573b8a44a67db3db27989b757b7305c04775",
+      "renderedAt": "2026-11-19T10:40:02.761Z"
+    },
+    "uc-do-02-quet-the-chuyen-di": {
+      "name": "UC chi tiet quet the len va xuong",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "83a537e92bb457e1cbaf5be31a54d9bd07a8f9a8882cb492389583bd9eb802c4",
+      "pngSha256": "2ebf7c6693215f46897bf0006ca8cac1d099f908278077af51996e5e446376be",
+      "renderedAt": "2026-11-19T10:40:02.768Z"
+    },
+    "uc-do-03-ca-xe": {
+      "name": "UC chi tiet quan ly ca xe",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "5300bac1d3eacf9d04c0c20387fe48c25526b1abbb34983f5831397e77c273f5",
+      "pngSha256": "6d5d18b6c2f1fb768db438c215cbff5f70115c555445ecba29d33c67331ce432",
+      "renderedAt": "2026-11-19T10:40:02.771Z"
+    },
+    "uc-do-04-lich-su-chuyen-di": {
+      "name": "UC chi tiet xem lich su chuyen di",
+      "type": "usecase",
+      "edition": "ce",
+      "specSha256": "75711244c9f40a1a5b1713807ee00ce65b8ca1505adbcb122f51f1d480b3c70f",
+      "pngSha256": "2598b5eb082e69763160e4fe4109a55b2b372f30b80335c78018d11086dfee1e",
+      "renderedAt": "2026-11-19T10:40:02.773Z"
+    }
+  }
+}

@@ -13,12 +13,18 @@
 //   (add-column also takes --widths, one percentage per column including the new one)
 //   node scripts/gdocs.mjs format-section --heading "..." [--yes]    apply the school format to text already in a section
 //   node scripts/gdocs.mjs rename-caption --from "Hình 2.3. Tên" --to "Hình 2.9. Tên" [--yes]   renumber one caption (must occur exactly once)
-//   node scripts/gdocs.mjs mark-use-case --before "<first words of a paragraph>" --label "<use case>" [--yes]   add the bold line "● Use case: ..." in front of it
+//   node scripts/gdocs.mjs mark-use-case --before "<first words of a paragraph>" --label "<use case>" [--yes]   add the bold line "Use case: ..." in front of it
 //   node scripts/gdocs.mjs edit-table-cell --caption "Bảng 2.25." --row 19 --col 5 --text "..." [--yes]   replace one cell of the table below a caption
-//   node scripts/gdocs.mjs replace-text --from "<whole paragraph>" --to "<new>" [--yes]   replace one whole paragraph (exactly once)
-//   node scripts/gdocs.mjs delete-block --from "<start of first paragraph>" --until "<start of the paragraph after>" [--yes]   delete a block the agent wrote (explicit request only)
+//   node scripts/gdocs.mjs replace-text --from "<whole paragraph>" --to "<new>" [--substring] [--yes]   replace one whole paragraph (exactly once)
+//   node scripts/gdocs.mjs delete-block --from "<start of first paragraph>" --until "<start of the paragraph after>" [--first-after] [--from-nth N] [--yes]   delete a block the agent wrote (explicit request only)
 //   node scripts/gdocs.mjs delete-table-row --caption "Bảng 2.25." --row N [--yes]   delete one table row
 //   node scripts/gdocs.mjs captions     list every Hình/Bảng caption in the Doc with its section, mark duplicates, give the next free numbers
+//   node scripts/gdocs.mjs insert-images --dir docs/report/screens/final [--width 430] [--yes]   replace each note "[Chèn ảnh <file>.png tại đây]" by the image of that name (Drive upload, shared by link only while Docs reads it, then deleted)
+//   node scripts/gdocs.mjs insert-figures --map docs/report/figure-images.json [--width 450] [--yes]   put each diagram PNG above its caption "Hình x.y. <title>" (matched by title, so renumbering is safe)
+//   node scripts/gdocs.mjs unbullet-lines --prefix "● Module " [--yes]   remove the leading "● " from those lines and put them flush left (like "Use case: ...")
+//   node scripts/gdocs.mjs style-headings --prefix "4.5." [--level 3] [--size 13] [--yes]   show or set the style of headings
+//   node scripts/gdocs.mjs save-figure --caption "Hình 3.26." --out file.png   read-only: save the image above a caption so it can be looked at
+//   node scripts/gdocs.mjs replace-image --caption "Hình 3.28." --file new.png [--yes]   replace the image above a caption, same width and place
 //   node scripts/gdocs.mjs link-citations [--yes]    make every numbered citation [n] in the body a link (to the reference URL, else to the reference list)
 // insert-after-heading and format-section are dry runs until --yes is given. Inserted text gets the school format
 // (see FORMAT below) unless --no-format is passed.
@@ -31,7 +37,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const SCOPE = "https://www.googleapis.com/auth/documents";
+// drive.file reaches only the files this app creates (the screenshots uploaded by insert-images), nothing else in Drive.
+const SCOPE = "https://www.googleapis.com/auth/documents https://www.googleapis.com/auth/drive.file";
 const TOKEN_FILE = join(homedir(), ".unipass", "gdocs-token.json");
 const API = "https://docs.googleapis.com/v1/documents";
 
@@ -107,10 +114,22 @@ async function accessToken() {
 // ---------- Docs API ----------
 
 async function docsCall(path, init = {}) {
-  const res = await fetch(`${API}/${need("GOOGLE_DOCS_REPORT_ID")}${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
-  });
+  // A dropped connection ("fetch failed") is tried again up to 3 times. A write carries the revision it was planned on, so if the first
+  // try had reached the Doc, the retry is refused ("does not match the latest revision") and nothing is written twice.
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(`${API}/${need("GOOGLE_DOCS_REPORT_ID")}${path}`, {
+        ...init,
+        headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+      });
+      break;
+    } catch (e) {
+      if (attempt >= 3 || !/fetch failed/i.test(String(e.message))) throw e;
+      console.log(`  network error, trying again (${attempt}/2)`);
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
   const json = await res.json();
   if (!res.ok) throw new Error(`Docs API ${res.status}: ${json.error?.message ?? "request failed"}`);
   return json;
@@ -698,7 +717,7 @@ async function main() {
     return;
   }
   if (cmd === "mark-use-case") {
-    // Puts one bold line "● Use case: <name>" in front of the paragraph that starts with --before, so a reader sees at once
+    // Puts one bold line "Use case: <name>" in front of the paragraph that starts with --before, so a reader sees at once
     // which use case the figure and the table below it belong to. The paragraph must be found exactly once.
     const before = flag(args, "before");
     const label = flag(args, "label");
@@ -709,11 +728,11 @@ async function main() {
       const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
       if (text.startsWith(before)) found.push(el);
     }
-    const line = `● Use case: ${label}`;
+    const line = `Use case: ${label}`;
     console.log(`Paragraph starting "${before}" found ${found.length} time(s). Will add the bold line "${line}" before it.`);
     if (found.length !== 1) throw new Error("The paragraph must be found exactly once. Nothing was changed.");
     const previous = (doc.body.content.find((c) => c.endIndex === found[0].startIndex)?.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
-    if (previous.startsWith("● Use case:")) { console.log("Already marked. Nothing to do."); return; }
+    if (previous.startsWith("● Use case:") || previous.startsWith("Use case:")) { console.log("Already marked. Nothing to do."); return; }
     if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
     const at = found[0].startIndex;
     const requests = [
@@ -790,7 +809,8 @@ async function main() {
     const doc = await getDoc();
     let count = 0;
     for (const el of paragraphsOf(doc.body.content)) {
-      if ((el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "") === from) count++;
+      const paragraphText = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+      if (args.includes("--substring") ? paragraphText.includes(from) : paragraphText === from) count++;
     }
     console.log(`Paragraph found ${count} time(s).`);
     if (count !== 1) throw new Error("The paragraph must occur exactly once. Nothing was changed.");
@@ -811,11 +831,15 @@ async function main() {
     const paras = [...paragraphsOf(doc.body.content)];
     const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
     const inList = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h && /^DANH/.test(h.text); };
-    const a = paras.filter((el) => textOf(el).startsWith(from) && !inList(el));
+    const fromNth = flag(args, "from-nth");
+    let a = paras.filter((el) => textOf(el).startsWith(from) && !inList(el));
+    if (fromNth) a = a.slice(Number(fromNth) - 1, Number(fromNth)); // --from-nth N: the Nth paragraph that starts with --from
     const b = paras.filter((el) => textOf(el).startsWith(until) && !inList(el));
-    if (a.length !== 1 || b.length !== 1) throw new Error(`--from found ${a.length}, --until found ${b.length} (each must be exactly 1). Nothing was changed.`);
+    // --first-after: when --until text occurs several times, use the first one after --from (--from itself must still be unique).
+    const firstAfter = args.includes("--first-after") && a.length === 1 ? b.filter((x) => x.startIndex > a[0].startIndex).slice(0, 1) : b;
+    if (a.length !== 1 || firstAfter.length !== 1) throw new Error(`--from found ${a.length}, --until found ${firstAfter.length} (each must be exactly 1). Nothing was changed.`);
     const startIndex = a[0].startIndex;
-    const endIndex = b[0].startIndex;
+    const endIndex = firstAfter[0].startIndex;
     if (endIndex <= startIndex) throw new Error("--until must come after --from.");
     if (headings.some((h) => h.start >= startIndex && h.start < endIndex)) throw new Error("The block contains a heading. Nothing was changed.");
     const inside = paras.filter((el) => el.startIndex >= startIndex && el.startIndex < endIndex);
@@ -825,6 +849,40 @@ async function main() {
     if (!args.includes("--yes")) { console.log("\nDry run. Nothing was deleted. Add --yes to delete."); return; }
     await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteContentRange: { range: { startIndex, endIndex } } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
     console.log("\nDeleted.");
+    return;
+  }
+  if (cmd === "style-headings") {
+    // Shows how the headings whose text starts with --prefix are styled (and a --like reference heading), and with --size N --yes
+    // sets their font size, left alignment and zero indent. It changes style only, never words.
+    const prefix = flag(args, "prefix");
+    if (!prefix) throw new Error('Give --prefix "<start of the heading text>", e.g. "4.5.".');
+    const like = flag(args, "like");
+    const doc = await getDoc();
+    const paras = [...paragraphsOf(doc.body.content)];
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+    const describe = (el) => {
+      const ps = el.paragraph.paragraphStyle ?? {};
+      const ts = el.paragraph.elements?.find((e) => e.textRun)?.textRun.textStyle ?? {};
+      return `${ps.namedStyleType} | align ${ps.alignment ?? "-"} | indentStart ${ps.indentStart?.magnitude ?? 0} | indentFirst ${ps.indentFirstLine?.magnitude ?? 0} | size ${ts.fontSize?.magnitude ?? "-"} | bold ${ts.bold ?? "-"} | ${ts.weightedFontFamily?.fontFamily ?? "-"} | ${textOf(el).slice(0, 50)}`;
+    };
+    const isHeading = (el) => /^HEADING_/.test(el.paragraph.paragraphStyle?.namedStyleType ?? "");
+    const level = flag(args, "level");
+    const targets = paras.filter((el) => isHeading(el) && textOf(el).startsWith(prefix) && (!level || el.paragraph.paragraphStyle.namedStyleType === `HEADING_${level}`));
+    if (like) for (const el of paras.filter((p) => isHeading(p) && textOf(p).startsWith(like)).slice(0, 3)) console.log("ref   " + describe(el));
+    for (const el of targets) console.log("target " + describe(el));
+    const size = flag(args, "size");
+    if (!size) return;
+    if (!args.includes("--yes")) { console.log(`\nDry run. ${targets.length} heading(s) would get size ${size}, left aligned, no indent. Add --yes to write.`); return; }
+    const requests = targets.flatMap((el) => {
+      const range = { startIndex: el.startIndex, endIndex: el.endIndex };
+      const textRange = { startIndex: el.startIndex, endIndex: el.endIndex - 1 };
+      return [
+        { updateParagraphStyle: { range, paragraphStyle: { alignment: "START", indentStart: pt(0), indentFirstLine: pt(0) }, fields: "alignment,indentStart,indentFirstLine" } },
+        { updateTextStyle: { range: textRange, textStyle: { fontSize: pt(Number(size)) }, fields: "fontSize" } },
+      ];
+    });
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log(`\nStyled ${targets.length} heading(s).`);
     return;
   }
   if (cmd === "delete-table-row") {
@@ -843,6 +901,448 @@ async function main() {
     if (!args.includes("--yes")) { console.log("\nDry run. Nothing was deleted. Add --yes to delete."); return; }
     await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteTableRow: { tableCellLocation: { tableStartLocation: { index: table.startIndex }, rowIndex: row - 1, columnIndex: 0 } } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
     console.log("\nDeleted.");
+    return;
+  }
+  if (cmd === "insert-images") {
+    // Replaces every paragraph "[Chèn ảnh <name>.png tại đây]" whose file exists in --dir by that image, centered. The Docs API takes
+    // only a URL it can fetch, so each file is uploaded to Drive (scope drive.file), shared "anyone with the link" only for the
+    // moment Docs reads it, and deleted from Drive afterwards. Dry run until --yes. Captions below the notes stay as they are.
+    const dir = flag(args, "dir");
+    if (!dir) throw new Error("Give --dir <folder with the png files>.");
+    const width = Number(flag(args, "width") ?? 430);
+    const doc = await getDoc();
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+    const notes = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      const m = textOf(el).match(/^\[Chèn ảnh (\S+\.png) tại đây\]$/);
+      if (!m) continue;
+      const file = join(dir, m[1]);
+      if (!existsSync(file)) { console.log(`missing  ${m[1]}`); continue; }
+      notes.push({ el, name: m[1], file });
+    }
+    console.log(`${notes.length} note(s) have an image file in ${dir}.`);
+    for (const n of notes.slice(0, 5)) console.log("  " + n.name);
+    if (!notes.length) return;
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was uploaded or changed. Add --yes to write."); return; }
+    const token = await accessToken();
+    const drive = async (url, init = {}) => {
+      const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
+      if (res.status === 204) return {};
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`Drive API ${res.status}: ${json.error?.message ?? "request failed"}`);
+      return json;
+    };
+    const uploaded = [];
+    try {
+      for (const n of notes) {
+        const data = readFileSync(n.file);
+        const boundary = "b" + randomBytes(8).toString("hex");
+        const meta = JSON.stringify({ name: `unipass-report-${n.name}`, mimeType: "image/png" });
+        const body = Buffer.concat([
+          Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: image/png\r\n\r\n`),
+          data, Buffer.from(`\r\n--${boundary}--`),
+        ]);
+        const file = await drive("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+          method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body,
+        });
+        uploaded.push(file.id);
+        await drive(`https://www.googleapis.com/drive/v3/files/${file.id}/permissions`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }),
+        });
+        n.id = file.id;
+        // PNG size from the header: width and height are big-endian 32-bit numbers at bytes 16 and 20.
+        n.w = data.readUInt32BE(16);
+        n.h = data.readUInt32BE(20);
+        console.log(`uploaded ${n.name}`);
+      }
+      // Bottom to top, so the indexes of the notes above stay valid.
+      const requests = [...notes].sort((a, b) => b.el.startIndex - a.el.startIndex).flatMap((n) => {
+        const start = n.el.startIndex;
+        const end = n.el.endIndex - 1; // keep the paragraph mark
+        return [
+          { deleteContentRange: { range: { startIndex: start, endIndex: end } } },
+          { insertInlineImage: { location: { index: start }, uri: `https://drive.google.com/uc?export=download&id=${n.id}`, objectSize: { width: pt(width), height: pt(Math.round((width * n.h) / n.w)) } } },
+          { updateParagraphStyle: { range: { startIndex: start, endIndex: start + 1 }, paragraphStyle: { alignment: "CENTER", indentFirstLine: pt(0), indentStart: pt(0) }, fields: "alignment,indentFirstLine,indentStart" } },
+        ];
+      });
+      const fresh = await getDoc();
+      if (fresh.revisionId !== doc.revisionId) throw new Error("The Doc changed while uploading. Nothing was inserted; run again.");
+      await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+      console.log(`\nInserted ${notes.length} image(s).`);
+    } finally {
+      for (const id of uploaded) {
+        try { await drive(`https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE" }); }
+        catch (e) { console.log(`Could not delete Drive file ${id}: ${e.message}. Delete it by hand (name starts with unipass-report-).`); }
+      }
+      console.log(`Removed ${uploaded.length} temporary Drive file(s).`);
+    }
+    return;
+  }
+  if (cmd === "unbullet-lines") {
+    // Takes the leading bullet sign off lines that start with --prefix (for example "● Module ") and puts those lines flush left (no
+    // first-line indent), like the "Use case: ..." lines. Only the sign and the space after it are removed; the words stay and so does
+    // the bold. Real bullet-list items are not touched (they have no such sign in their text). Dry run until --yes.
+    const prefix = flag(args, "prefix");
+    const strip = flag(args, "strip") ?? "● ";
+    if (!prefix || !prefix.startsWith(strip)) throw new Error('Give --prefix "● Module " (it must begin with the sign to remove, default "● ").');
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const paras = [...paragraphsOf(doc.body.content)];
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+    const inList = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h && /^DANH/.test(h.text); };
+    const hits = paras.filter((el) => textOf(el).startsWith(prefix) && !inList(el));
+    console.log(`${hits.length} line(s) start with "${prefix}".`);
+    for (const el of hits) console.log(`  ${textOf(el).trim().slice(0, 90)}`);
+    if (!hits.length) return;
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    const requests = [...hits].sort((a, b) => b.startIndex - a.startIndex).flatMap((el) => [
+      { deleteContentRange: { range: { startIndex: el.startIndex, endIndex: el.startIndex + strip.length } } },
+      { updateParagraphStyle: { range: { startIndex: el.startIndex, endIndex: el.endIndex - strip.length }, paragraphStyle: { alignment: "START", indentFirstLine: pt(0), indentStart: pt(0) }, fields: "alignment,indentFirstLine,indentStart" } },
+    ]);
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "renumber-captions") {
+    // Numbers every body caption "Hình x.y." and "Bảng x.y." by the chapter of its section and its order in the Doc (x = the chapter
+    // number of the nearest heading "CHƯƠNG ..." or "n.m. ..."; y counts up from 1 per chapter and kind). Prints the old -> new table.
+    // With --yes it rewrites the label of each caption in place and every in-text mention "Hình 2.35" / "Bảng 2.4" whose old label is
+    // used by exactly one caption (a label used twice is reported, not changed). It writes the lists for DANH MỤC to --out-dir
+    // (danh-muc-bang.txt, danh-muc-hinh.txt, doi-chieu-so-hieu.md); those files are local and are written even in a dry run.
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const paras = [...paragraphsOf(doc.body.content)];
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+    const roman = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
+    const chapterOf = (el) => {
+      const h = [...headings].reverse().find((x) => x.start <= el.startIndex);
+      if (!h) return null;
+      const r = /^CHƯƠNG ([IVX]+)\b/.exec(h.text);
+      if (r) return roman[r[1]] ?? null;
+      const d = /^(\d+)\./.exec(h.text);
+      return d ? Number(d[1]) : null;
+    };
+    const sectionOf = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h ? h.text.split(" ")[0] : "-"; };
+    const inList = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h && /^DANH/.test(h.text); };
+    const counters = new Map();
+    const rows = [];
+    const unplaced = [];
+    for (const el of paras) {
+      const m = /^(Hình|Bảng) (\d+)\.(\d+)\. (.+)$/.exec(textOf(el));
+      if (!m || inList(el)) continue;
+      const chapter = chapterOf(el);
+      if (chapter == null) { unplaced.push(`${m[1]} ${m[2]}.${m[3]}  ${m[4].slice(0, 60)}`); continue; }
+      const key = `${m[1]}|${chapter}`;
+      const n = (counters.get(key) ?? 0) + 1;
+      counters.set(key, n);
+      rows.push({ el, kind: m[1], oldLabel: `${m[1]} ${m[2]}.${m[3]}`, newLabel: `${m[1]} ${chapter}.${n}`, title: m[4], section: sectionOf(el) });
+    }
+    const used = new Map();
+    for (const r of rows) used.set(r.oldLabel, (used.get(r.oldLabel) ?? 0) + 1);
+    const changed = rows.filter((r) => r.oldLabel !== r.newLabel);
+    console.log(`${rows.length} captions in the body, ${changed.length} change, ${rows.length - changed.length} keep their number.`);
+    for (const r of rows) console.log(`${r.oldLabel === r.newLabel ? "   " : " > "}${r.oldLabel.padEnd(10)} -> ${r.newLabel.padEnd(10)} ${r.section.padEnd(8)} ${r.title.slice(0, 70)}${used.get(r.oldLabel) > 1 ? "   [old label used twice]" : ""}`);
+    for (const u of unplaced) console.log(`   NOT NUMBERED (no chapter heading above it): ${u}`);
+    // In-text mentions.
+    const captionEls = new Set(rows.map((r) => r.el));
+    const byOld = new Map(rows.filter((r) => used.get(r.oldLabel) === 1).map((r) => [r.oldLabel, r.newLabel]));
+    const refs = [];
+    const ambiguous = [];
+    for (const el of paras) {
+      if (captionEls.has(el) || inList(el)) continue;
+      for (const run of el.paragraph.elements ?? []) {
+        const content = run.textRun?.content;
+        if (!content) continue;
+        for (const m of content.matchAll(/(Hình|Bảng) (\d+)\.(\d+)/g)) {
+          const old = `${m[1]} ${m[2]}.${m[3]}`;
+          if (used.get(old) > 1) { ambiguous.push(`${old}: "${content.slice(Math.max(0, m.index - 25), m.index + 30).replace(/\s+/g, " ")}"`); continue; }
+          const next = byOld.get(old);
+          if (next && next !== old) refs.push({ start: run.startIndex + m.index, length: old.length, text: next, old });
+        }
+      }
+    }
+    console.log(`\nIn-text mentions to update: ${refs.length}.`);
+    for (const r of refs.slice(0, 40)) console.log(`   ${r.old} -> ${r.text}`);
+    if (ambiguous.length) { console.log(`Mentions of a label that two captions use (left as they are, fix by hand): ${ambiguous.length}`); for (const a of ambiguous.slice(0, 40)) console.log(`   ${a}`); }
+    const outDir = flag(args, "out-dir");
+    if (outDir) {
+      mkdirSync(outDir, { recursive: true });
+      const lines = (kind) => rows.filter((r) => r.kind === kind).map((r) => `${r.newLabel}. ${r.title}`).join("\n") + "\n";
+      writeFileSync(join(outDir, "danh-muc-bang.txt"), lines("Bảng"), "utf8");
+      writeFileSync(join(outDir, "danh-muc-hinh.txt"), lines("Hình"), "utf8");
+      const md = ["# Đối chiếu số hiệu hình và bảng", "", `Tạo từ Google Doc ngày ${new Date().toISOString().slice(0, 10)}. Số mới theo chương của mục chứa nó và thứ tự xuất hiện trong Doc.`, "", "| Số cũ | Số mới | Mục | Tên |", "|---|---|---|---|", ...rows.map((r) => `| ${r.oldLabel} | ${r.newLabel} | ${r.section} | ${r.title} |`), ""].join("\n");
+      writeFileSync(join(outDir, "doi-chieu-so-hieu.md"), md, "utf8");
+      console.log(`\nWrote danh-muc-bang.txt, danh-muc-hinh.txt and doi-chieu-so-hieu.md in ${outDir}.`);
+    }
+    if (!changed.length && !refs.length) return;
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written to the Doc. Add --yes to write."); return; }
+    const edits = [
+      ...changed.map((r) => ({ start: r.el.startIndex, length: r.oldLabel.length, text: r.newLabel })),
+      ...refs,
+    ].sort((a, b) => b.start - a.start);
+    const requests = edits.flatMap((e) => [
+      { deleteContentRange: { range: { startIndex: e.start, endIndex: e.start + e.length } } },
+      { insertText: { location: { index: e.start }, text: e.text } },
+    ]);
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log(`\nWritten: ${changed.length} caption(s) and ${refs.length} mention(s) renumbered.`);
+    return;
+  }
+  if (cmd === "replace-lists") {
+    // Replaces the lines of both lists in one write: the Bảng lines under the heading "DANH MỤC BẢNG BIỂU" and the Hình lines under the
+    // plain paragraph "DANH MỤC HÌNH ẢNH" that sits in the same section. --tables and --figures are files with one caption line each
+    // (written by renumber-captions --out-dir). Only caption lines of either kind (and empty paragraphs) are removed; anything else in those two
+    // places stops the command with nothing changed. New lines get the same format as insert-after-heading --list.
+    const tablesFile = flag(args, "tables");
+    const figuresFile = flag(args, "figures");
+    if (!tablesFile || !figuresFile) throw new Error("Give --tables <danh-muc-bang.txt> and --figures <danh-muc-hinh.txt>.");
+    const lines = (f) => readFileSync(f, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const newTables = lines(tablesFile);
+    const newFigures = lines(figuresFile);
+    if (newTables.some((l) => !/^Bảng \d+\.\d+\. \S/.test(l)) || newFigures.some((l) => !/^Hình \d+\.\d+\. \S/.test(l))) throw new Error("Every line must be a caption such as \"Bảng 3.1. Tên\".");
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const h = pickHeading(headings, flag(args, "heading") ?? "DANH MỤC BẢNG BIỂU");
+    const next = headings.find((x) => x.start > h.start);
+    const end = next ? next.start : doc.body.content.at(-1).endIndex;
+    const inside = doc.body.content.filter((el) => el.startIndex >= h.end && el.endIndex <= end);
+    const textOf = (el) => (el.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "").trim();
+    const labelText = flag(args, "figure-label") ?? "DANH MỤC HÌNH ẢNH";
+    const labels = inside.filter((el) => el.paragraph && textOf(el) === labelText);
+    if (labels.length !== 1) throw new Error(`Expected exactly one paragraph "${labelText}" under "${h.text}", found ${labels.length}. Nothing was changed.`);
+    const label = labels[0];
+    const tableOld = inside.filter((el) => el.endIndex <= label.startIndex);
+    const figureOld = inside.filter((el) => el.startIndex >= label.endIndex);
+    // Either kind of caption line may be in either place (Bảng lines have been pasted under the Hình label before); all of them are replaced.
+    const isCaptionLine = (el) => el.paragraph && (!textOf(el) || /^(Hình|Bảng) \d+\.\d+\./.test(textOf(el)));
+    const bad = [...tableOld, ...figureOld].filter((el) => !isCaptionLine(el));
+    const count = (els, kind) => els.filter((e) => textOf(e).startsWith(kind)).length;
+    console.log(`"${h.text}": now ${count(tableOld, "Bảng")} Bảng + ${count(tableOld, "Hình")} Hình line(s); new ${newTables.length} Bảng. "${labelText}": now ${count(figureOld, "Hình")} Hình + ${count(figureOld, "Bảng")} Bảng line(s); new ${newFigures.length} Hình.`);
+    if (bad.length) throw new Error(`Refusing: ${bad.length} item(s) are not caption lines of the right kind, for example "${(bad[0].paragraph ? textOf(bad[0]) : "[table or other block]").slice(0, 70)}". Nothing was changed.`);
+    for (const l of newTables.slice(0, 3)) console.log("  " + l);
+    console.log("  ...");
+    for (const l of newFigures.slice(0, 3)) console.log("  " + l);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    // Bottom to top: the Hình part first, so the indexes of the Bảng part above stay valid.
+    const requests = [];
+    if (figureOld.length) requests.push({ deleteContentRange: { range: { startIndex: figureOld[0].startIndex, endIndex: figureOld.at(-1).endIndex } } });
+    requests.push(...buildPlan(newFigures.map((text) => ({ type: "paragraph", text })), label.endIndex - 1, true, true).requests);
+    if (tableOld.length) requests.push({ deleteContentRange: { range: { startIndex: tableOld[0].startIndex, endIndex: tableOld.at(-1).endIndex } } });
+    requests.push(...buildPlan(newTables.map((text) => ({ type: "paragraph", text })), h.end - 1, true, true).requests);
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten. Read the two lists back in the Doc (page numbers are filled by hand or by Word's table of figures).");
+    return;
+  }
+  if (cmd === "insert-figures") {
+    // Puts each diagram PNG directly above its caption "Hình x.y. <title>" (figure above, caption below). --map is a JSON file
+    // { "<title without the label>": "<png path from the repo root>" }. The title is matched exactly, so renumbering the captions
+    // never breaks the match. A caption that is missing, found twice, or already has an image above it is skipped and reported.
+    // A note "[Chèn ảnh <file>.png tại đây]" directly above the caption is replaced by the image. Upload to Drive works like
+    // insert-images (drive.file scope, shared by link only while Docs reads it, deleted afterwards). Dry run until --yes.
+    const mapPath = flag(args, "map");
+    if (!mapPath) throw new Error('Give --map <json file: {"<caption title>": "<png path>"}>.');
+    const map = JSON.parse(readFileSync(mapPath, "utf8"));
+    const width = Number(flag(args, "width") ?? 450);
+    const batch = Number(flag(args, "batch") ?? 3);
+    // --replace "<regex>": an image already above the caption is replaced when the caption title matches (e.g. "^Biểu đồ use case").
+    const replaceRe = flag(args, "replace") ? new RegExp(flag(args, "replace")) : null;
+    const done = new Set(); // titles handled in this run, so a replaced image is not replaced again
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+    const norm = (t) => t.replace(/\s+/g, " ").trim().replace(/\.$/, "");
+    // What can be inserted right now, read from the Doc as it is.
+    const planFrom = (doc) => {
+      const headings = findHeadings(doc);
+      const paras = [...paragraphsOf(doc.body.content)];
+      const inList = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h && /^DANH/.test(h.text); };
+      const caps = [];
+      paras.forEach((el, i) => {
+        const m = /^Hình (\d+)\.(\d+)\. (.+)$/.exec(textOf(el));
+        if (m && !inList(el)) caps.push({ el, i, label: `Hình ${m[1]}.${m[2]}`, title: norm(m[3]) });
+      });
+      const jobs = [];
+      const skipped = [];
+      for (const [title, file] of Object.entries(map)) {
+        if (title.startsWith("_") || done.has(title)) continue;
+        if (!existsSync(file)) { skipped.push(`no file      ${file}  (${title})`); continue; }
+        const hits = caps.filter((c) => c.title === norm(title));
+        if (hits.length === 0) { skipped.push(`not in Doc   ${title}`); continue; }
+        if (hits.length > 1) { skipped.push(`DUPLICATE x${hits.length} ${hits.map((h) => h.label).join(", ")}  ${title}  (renumber first, then run again)`); continue; }
+        const cap = hits[0];
+        const prev = paras[cap.i - 1];
+        const hasImage = prev && (prev.paragraph.elements ?? []).some((e) => e.inlineObjectElement);
+        if (hasImage && !(replaceRe && replaceRe.test(title))) { skipped.push(`has image    ${cap.label}  ${title}`); continue; }
+        const note = hasImage || (prev && /^\[Chèn ảnh .+ tại đây\]$/.test(textOf(prev))) ? prev : null;
+        jobs.push({ file, label: cap.label, title, cap: cap.el, note, replaces: hasImage ? "image" : note ? "note" : null });
+      }
+      return { jobs, skipped };
+    };
+    const doc0 = await getDoc();
+    const first = planFrom(doc0);
+    console.log(`${first.jobs.length} image(s) ready to insert, ${first.skipped.length} skipped.`);
+    for (const j of first.jobs) console.log(`  insert  ${j.label}  <-  ${j.file}${j.replaces ? `  (replaces the ${j.replaces})` : ""}`);
+    for (const s of first.skipped) console.log(`  skip    ${s}`);
+    if (!first.jobs.length) return;
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was uploaded or changed. Add --yes to write."); return; }
+    const token = await accessToken();
+    const drive = async (url, init = {}) => {
+      const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
+      if (res.status === 204) return {};
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`Drive API ${res.status}: ${json.error?.message ?? "request failed"}`);
+      return json;
+    };
+    // A few images per write: Docs fetches each image itself, so one write with every image can run too long and be dropped.
+    // A write that is retried carries the same required revision, so it can never be applied twice.
+    const send = async (requests, revisionId) => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: revisionId } }) });
+        } catch (e) {
+          if (attempt >= 3 || !/fetch failed|ECONNRESET|ETIMEDOUT|socket/i.test(`${e.message} ${e.cause?.code ?? ""}`)) throw e;
+          console.log(`  network error (${e.cause?.code ?? e.message}), retrying ${attempt}/2`);
+          await new Promise((r) => setTimeout(r, 3000 * attempt));
+        }
+      }
+    };
+    let inserted = 0;
+    try {
+      for (let round = 1; ; round++) {
+        if (round > 1) await new Promise((r) => setTimeout(r, 1500));
+        const doc = round === 1 ? doc0 : await getDoc();
+        const { jobs } = planFrom(doc);
+        const chunk = jobs.slice(0, batch);
+        if (!chunk.length) break;
+        const uploaded = [];
+        try {
+          for (const j of chunk) {
+            const data = readFileSync(j.file);
+            const boundary = "b" + randomBytes(8).toString("hex");
+            const meta = JSON.stringify({ name: `unipass-report-${j.file.split("/").pop()}`, mimeType: "image/png" });
+            const body = Buffer.concat([
+              Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: image/png\r\n\r\n`),
+              data, Buffer.from(`\r\n--${boundary}--`),
+            ]);
+            const file = await drive("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+              method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body,
+            });
+            uploaded.push(file.id);
+            await drive(`https://www.googleapis.com/drive/v3/files/${file.id}/permissions`, {
+              method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }),
+            });
+            j.id = file.id;
+            j.w = data.readUInt32BE(16); // PNG header: width and height are big-endian 32-bit numbers at bytes 16 and 20
+            j.h = data.readUInt32BE(20);
+          }
+          // Docs changes the revision id of the Doc a moment after each write, so a write can be refused with "does not match the latest
+          // revision". Then read the Doc again, work out the places again (the uploaded images are kept) and write once more.
+          const build = (list) => {
+            // Bottom to top, so the indexes of the places above stay valid.
+            const at = (j) => (j.note ? j.note.startIndex : j.cap.startIndex);
+            return [...list].sort((a, b) => at(b) - at(a)).flatMap((j) => {
+              const start = at(j);
+              const image = { insertInlineImage: { location: { index: start }, uri: `https://drive.google.com/uc?export=download&id=${j.id}`, objectSize: { width: pt(width), height: pt(Math.round((width * j.h) / j.w)) } } };
+              const style = { updateParagraphStyle: { range: { startIndex: start, endIndex: start + 1 }, paragraphStyle: { alignment: "CENTER", indentFirstLine: pt(0), indentStart: pt(0), lineSpacing: 100 }, fields: "alignment,indentFirstLine,indentStart,lineSpacing" } };
+              if (j.note) return [{ deleteContentRange: { range: { startIndex: start, endIndex: j.note.endIndex - 1 } } }, image, style];
+              return [{ insertText: { location: { index: start }, text: "\n" } }, image, style];
+            });
+          };
+          for (let attempt = 1; ; attempt++) {
+            const d = attempt === 1 ? doc : await getDoc();
+            const fresh = new Map(planFrom(d).jobs.map((j) => [j.title, j]));
+            const current = chunk.map((j) => { const f = fresh.get(j.title); return f ? Object.assign(f, { id: j.id, w: j.w, h: j.h }) : null; }).filter(Boolean);
+            if (!current.length) break; // already in place
+            try { await send(build(current), d.revisionId); break; }
+            catch (e) {
+              if (attempt >= 4 || !/does not match the latest revision/.test(e.message)) throw e;
+              console.log(`  the Doc moved on (revision changed), reading it again, try ${attempt + 1}/4`);
+              await new Promise((r) => setTimeout(r, 2000 * attempt));
+            }
+          }
+          inserted += chunk.length;
+          for (const j of chunk) done.add(j.title);
+          console.log(`inserted ${chunk.map((j) => j.label).join(", ")}  (${inserted} done)`);
+        } finally {
+          for (const id of uploaded) {
+            try { await drive(`https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE" }); }
+            catch (e) { console.log(`Could not delete Drive file ${id}: ${e.message}. Delete it by hand (name starts with unipass-report-).`); }
+          }
+        }
+      }
+      console.log(`\nInserted ${inserted} image(s). Run the same command again to see what is left (images already in place are skipped).`);
+    } catch (e) {
+      console.log(`\nStopped after ${inserted} image(s): ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ""}. Run the same command again: images already inserted are skipped.`);
+      process.exitCode = 1;
+    }
+    return;
+  }
+  if (cmd === "save-figure") {
+    // Read-only: saves the image that sits just above the caption --caption (e.g. "Hình 3.26.") to --out, so it can be looked at.
+    const caption = flag(args, "caption");
+    const out = flag(args, "out");
+    if (!caption || !out) throw new Error('Give --caption "Hình 3.26." and --out <file.png>.');
+    const doc = await getDoc();
+    const paras = [...paragraphsOf(doc.body.content)];
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+    const hits = paras.map((el, i) => ({ el, i })).filter(({ el }) => textOf(el).startsWith(caption) && !textOf(el).startsWith("Hình") === false);
+    const real = hits.filter(({ i }) => paras.slice(Math.max(0, i - 3), i).some((p) => p.paragraph.elements?.some((e) => e.inlineObjectElement)));
+    if (real.length !== 1) throw new Error(`Found ${real.length} caption(s) with an image above (${hits.length} text matches). Nothing saved.`);
+    const above = paras.slice(Math.max(0, real[0].i - 3), real[0].i).reverse().find((p) => p.paragraph.elements?.some((e) => e.inlineObjectElement));
+    const id = above.paragraph.elements.find((e) => e.inlineObjectElement).inlineObjectElement.inlineObjectId;
+    const uri = doc.inlineObjects?.[id]?.inlineObjectProperties?.embeddedObject?.imageProperties?.contentUri;
+    if (!uri) throw new Error("The object above the caption has no image address.");
+    const res = await fetch(uri);
+    if (!res.ok) throw new Error(`Image download failed: ${res.status}`);
+    writeFileSync(out, Buffer.from(await res.arrayBuffer()));
+    console.log(`Saved ${out}`);
+    return;
+  }
+  if (cmd === "replace-image") {
+    // Replaces the image above a caption by a new png, keeping its width and its place (and the caption). --caption "Hình 3.28." --file new.png.
+    // Same Drive route as insert-images: uploaded, shared by link only while Docs reads it, deleted afterwards. Dry run until --yes.
+    const caption = flag(args, "caption");
+    const file = flag(args, "file");
+    if (!caption || !file) throw new Error('Give --caption "Hình 3.28." and --file <new.png>.');
+    const doc = await getDoc();
+    const paras = [...paragraphsOf(doc.body.content)];
+    const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+    const hits = paras.map((el, i) => ({ el, i })).filter(({ el, i }) => textOf(el).startsWith(caption) && paras.slice(Math.max(0, i - 3), i).some((q) => q.paragraph.elements?.some((e) => e.inlineObjectElement)));
+    if (hits.length !== 1) throw new Error(`Found ${hits.length} caption(s) with an image above. Nothing changed.`);
+    const above = paras.slice(Math.max(0, hits[0].i - 3), hits[0].i).reverse().find((q) => q.paragraph.elements?.some((e) => e.inlineObjectElement));
+    const element = above.paragraph.elements.find((e) => e.inlineObjectElement);
+    const object = doc.inlineObjects?.[element.inlineObjectElement.inlineObjectId]?.inlineObjectProperties?.embeddedObject;
+    const width = object?.size?.width?.magnitude;
+    if (!width) throw new Error("The old image has no size. Nothing changed.");
+    const data = readFileSync(file);
+    const height = Math.round((width * data.readUInt32BE(20)) / data.readUInt32BE(16));
+    console.log(`${caption} : the image of the paragraph at ${element.startIndex} (width ${Math.round(width)} pt) becomes ${file} (height ${height} pt).`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was uploaded or changed. Add --yes to write."); return; }
+    const token = await accessToken();
+    const drive = async (url, init = {}) => {
+      const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
+      if (res.status === 204) return {};
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`Drive API ${res.status}: ${json.error?.message ?? "request failed"}`);
+      return json;
+    };
+    let id;
+    try {
+      const boundary = "b" + randomBytes(8).toString("hex");
+      const meta = JSON.stringify({ name: "unipass-report-replace.png", mimeType: "image/png" });
+      const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: image/png\r\n\r\n`), data, Buffer.from(`\r\n--${boundary}--`)]);
+      id = (await drive("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body })).id;
+      await drive(`https://www.googleapis.com/drive/v3/files/${id}/permissions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }) });
+      const at = element.startIndex;
+      await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [
+        { deleteContentRange: { range: { startIndex: at, endIndex: at + 1 } } },
+        { insertInlineImage: { location: { index: at }, uri: `https://drive.google.com/uc?export=download&id=${id}`, objectSize: { width: pt(width), height: pt(height) } } },
+      ], writeControl: { requiredRevisionId: doc.revisionId } }) });
+      console.log("\nReplaced.");
+    } finally {
+      if (id) {
+        try { await drive(`https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE" }); console.log("Removed the temporary Drive file."); }
+        catch (e) { console.log(`Could not delete Drive file ${id}: ${e.message}. Delete it by hand (name unipass-report-replace.png).`); }
+      }
+    }
     return;
   }
   if (cmd === "link-citations") {

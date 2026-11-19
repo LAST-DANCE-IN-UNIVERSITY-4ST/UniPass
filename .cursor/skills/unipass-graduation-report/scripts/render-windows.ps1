@@ -21,9 +21,14 @@ Write-Host "Node $(node -v), repo $root"
 $tool = ".claude/skills/unipass-graduation-report/scripts/mermaid-to-vpp.mjs"
 $jobs = @(
   @{ Dir = "docs/specs/tuan-anh/uc/mermaid";  Project = "uc-thu"  },
+  @{ Dir = "docs/specs/tuan-anh/uc/mermaid-do"; Project = "uc-do" },
+  @{ Dir = "docs/specs/bao/uc/mermaid"; Project = "uc-bao" },
+  @{ Dir = "docs/specs/db/mermaid"; Project = "db" },
   @{ Dir = "docs/specs/tuan-anh/seq/mermaid"; Project = "seq-thu" }
 )
 
+Write-Host "`n=== Database diagrams from the Flyway migrations"
+node .claude/skills/unipass-graduation-report/scripts/db-diagrams.mjs docs/specs/db/mermaid
 $failed = @()
 foreach ($job in $jobs) {
   if (-not (Test-Path $job.Dir)) { Write-Host "SKIP $($job.Dir) (folder not found)"; continue }
