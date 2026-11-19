@@ -6,7 +6,8 @@
 # Do not commit secrets into this file — paste them in the Render Blueprint prompt or the service Environment tab.
 #
 # Not deployed here (local demo only): mailpit, logview, log-collector.
-# Mail: use a real SMTP provider; or set AUTH_STAFF_LOGIN_OTP_ENABLED=false (default below).
+# Mail: real SMTP (MAIL_SMTP_AUTH=true; MAIL_USERNAME/PASSWORD on unipass-server). Mailpit is local only.
+# Or set AUTH_STAFF_LOGIN_OTP_ENABLED=false and skip passenger sign-up mail on demo.
 #
 # Free tier (no card): plan `free` on web + Postgres + Key Value only — https://render.com/docs/free
 # Private services (pserv) have no free plan; AI runs as a free web service (public URL, demo only).
@@ -43,6 +44,12 @@ envVarGroups:
         value: 24h
       - key: MAIL_FROM
         value: no-reply@unipass.local
+      - key: MAIL_SMTP_AUTH
+        value: "true"
+      - key: MAIL_SMTP_STARTTLS
+        value: "true"
+      - key: MAIL_SMTP_STARTTLS_REQUIRED
+        value: "false"
       - key: SEED_STAFF_EMAIL_DOMAIN
         value: unipass.local
       - key: FARE_MEDIUM_QR_KEY_REF
@@ -243,6 +250,12 @@ services:
       - key: MAIL_HOST
         sync: false
       - key: MAIL_PORT
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_DEMO_SINK_TO
         sync: false
       - key: SEED_STAFF_PASSWORD
         generateValue: true

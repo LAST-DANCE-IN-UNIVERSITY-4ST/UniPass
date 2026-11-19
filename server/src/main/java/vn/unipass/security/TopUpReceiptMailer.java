@@ -16,6 +16,7 @@ import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.security.TopUpReceiptTemplate.ReceiptMail;
 import vn.unipass.service.CurrentUserService;
+import vn.unipass.util.MailDemoSink;
 
 /**
  * Mails the top-up receipt after the money is already stored. A mail failure does not undo the top-up.
@@ -33,6 +34,7 @@ public class TopUpReceiptMailer {
     private final CurrentUserService currentUserService;
     private final UserAccountRepository userAccountRepository;
     private final PassengerRepository passengerRepository;
+    private final MailDemoSink mailDemoSink;
     private final TopUpReceiptTemplate template = TopUpReceiptTemplate.fromClasspath();
 
     public ReceiptDelivery deliver(WalletBalanceResponse posted) {
@@ -65,13 +67,14 @@ public class TopUpReceiptMailer {
     }
 
     private void send(String email, ReceiptMail mail) {
+        String sinkNote = mailDemoSink.bodySuffix(email);
         MimeMessage message = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
             helper.setFrom(authProperties.mailFrom());
-            helper.setTo(email);
-            helper.setSubject(mail.subject());
-            helper.setText(mail.text(), mail.html());
+            helper.setTo(mailDemoSink.deliverTo(email));
+            helper.setSubject(mailDemoSink.subjectPrefix(email) + mail.subject());
+            helper.setText(mail.text() + sinkNote, mail.html() + sinkNote);
         } catch (MessagingException e) {
             throw new MailPreparationException("Cannot build the top-up receipt mail", e);
         }

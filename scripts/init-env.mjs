@@ -41,7 +41,13 @@ const KEYS = [
   ["AUTH_PASSENGER_PENDING_REUSE_AFTER", "24h", "Age after which a PENDING sign-up email can sign up again"],
   ["MAIL_HOST", "localhost", "OTP mail. Dev: Mailpit from docker compose"],
   ["MAIL_PORT", "1025", "Mailpit SMTP port"],
+  ["MAIL_USERNAME", "", "SMTP login; leave empty for Mailpit"],
+  ["MAIL_PASSWORD", "", "SMTP password or API key; leave empty for Mailpit"],
+  ["MAIL_SMTP_AUTH", "false", "true for real SMTP on Render; false for Mailpit"],
+  ["MAIL_SMTP_STARTTLS", "false", "true for typical provider port 587"],
+  ["MAIL_SMTP_STARTTLS_REQUIRED", "false", "true only if the provider requires STARTTLS"],
   ["MAIL_FROM", "no-reply@unipass.local", "Sender of OTP mails"],
+  ["MAIL_DEMO_SINK_TO", "", "If set, all JavaMail goes to this inbox (demo / Resend without domain)"],
   ["CORS_ALLOWED_ORIGINS", "http://localhost:3000", "Comma-separated web origins allowed to send the session cookie"],
   ["SEED_STAFF_EMAIL_DOMAIN", "unipass.local", "Email domain of the seed staff accounts"],
   // Card module (UNI-28): the Ed25519 pair signs and verifies the 30-second QR; the pepper keys the HMAC of card tokens.

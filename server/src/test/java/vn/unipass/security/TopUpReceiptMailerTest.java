@@ -56,7 +56,7 @@ class TopUpReceiptMailerTest {
     private TopUpReceiptMailer mailer(JavaMailSender mailSender, UserAccountRepository accounts, PassengerRepository passengers) {
         CurrentUserService currentUser = mock(CurrentUserService.class);
         when(currentUser.currentUserId()).thenReturn(USER_ID);
-        return new TopUpReceiptMailer(mailSender, properties(), currentUser, accounts, passengers);
+        return new TopUpReceiptMailer(mailSender, properties(), currentUser, accounts, passengers, new vn.unipass.util.MailDemoSink(""));
     }
 
     @Test
