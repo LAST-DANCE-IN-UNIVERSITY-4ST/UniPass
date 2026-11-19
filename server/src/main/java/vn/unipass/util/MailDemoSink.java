@@ -22,7 +22,7 @@ public class MailDemoSink {
     @PostConstruct
     void logWhenActive() {
         if (isActive()) {
-            log.warn("[MailDemoSink] MAIL_DEMO_SINK_TO is set: all JavaMail mail goes to {}. Demo only; turn off in production.",
+            log.warn("[MailDemoSink] MAIL_DEMO_SINK_TO is set: all outbound mail goes to {}. Demo only; turn off in production.",
                     sinkTo);
         }
     }

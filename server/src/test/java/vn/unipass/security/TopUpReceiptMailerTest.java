@@ -8,24 +8,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.Properties;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.javamail.JavaMailSender;
 import vn.unipass.config.AuthProperties;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.UserAccount;
+import vn.unipass.mail.OutboundMailClient;
+import vn.unipass.mail.OutboundMailMessage;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.service.CurrentUserService;
@@ -53,17 +51,18 @@ class TopUpReceiptMailerTest {
                 .build();
     }
 
-    private TopUpReceiptMailer mailer(JavaMailSender mailSender, UserAccountRepository accounts, PassengerRepository passengers) {
+    private TopUpReceiptMailer mailer(
+            OutboundMailClient outboundMailClient, UserAccountRepository accounts, PassengerRepository passengers) {
         CurrentUserService currentUser = mock(CurrentUserService.class);
         when(currentUser.currentUserId()).thenReturn(USER_ID);
-        return new TopUpReceiptMailer(mailSender, properties(), currentUser, accounts, passengers, new vn.unipass.util.MailDemoSink(""));
+        return new TopUpReceiptMailer(
+                outboundMailClient, properties(), currentUser, accounts, passengers, new vn.unipass.util.MailDemoSink(""));
     }
 
     @Test
     @DisplayName("one receipt goes to the login email, from MAIL_FROM, and a send failure does not escape")
-    void sendsOnceAndKeepsAFailedSendInsideTheMailer() throws Exception {
-        JavaMailSender mailSender = mock(JavaMailSender.class);
-        when(mailSender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
+    void sendsOnceAndKeepsAFailedSendInsideTheMailer() {
+        OutboundMailClient outboundMailClient = mock(OutboundMailClient.class);
         UserAccountRepository accounts = mock(UserAccountRepository.class);
         UserAccount account = new UserAccount();
         account.setLoginIdentifier("lan@wallet.test");
@@ -73,19 +72,19 @@ class TopUpReceiptMailerTest {
         passenger.setFullName("Nguyễn Thị Lan");
         when(passengers.findByUserAccountId(USER_ID)).thenReturn(Optional.of(passenger));
 
-        TopUpReceiptMailer.ReceiptDelivery sent = mailer(mailSender, accounts, passengers).deliver(posted());
+        TopUpReceiptMailer.ReceiptDelivery sent = mailer(outboundMailClient, accounts, passengers).deliver(posted());
 
         assertThat(sent.sent()).isTrue();
         assertThat(sent.email()).isEqualTo("lan@wallet.test");
         assertThat(sent.payerName()).isEqualTo("Nguyễn Thị Lan");
-        ArgumentCaptor<MimeMessage> message = ArgumentCaptor.forClass(MimeMessage.class);
-        verify(mailSender).send(message.capture());
-        assertThat(message.getValue().getAllRecipients()).extracting(Object::toString).containsExactly("lan@wallet.test");
-        assertThat(message.getValue().getFrom()).extracting(Object::toString).containsExactly("no-reply@unipass.test");
-        assertThat(message.getValue().getSubject()).isEqualTo("[UniPass] Biên lai nạp tiền thành công");
+        ArgumentCaptor<OutboundMailMessage> message = ArgumentCaptor.forClass(OutboundMailMessage.class);
+        verify(outboundMailClient).send(message.capture());
+        assertThat(message.getValue().to()).isEqualTo("lan@wallet.test");
+        assertThat(message.getValue().from()).isEqualTo("no-reply@unipass.test");
+        assertThat(message.getValue().subject()).isEqualTo("[UniPass] Biên lai nạp tiền thành công");
 
-        doThrow(new MailSendException("down")).when(mailSender).send(any(MimeMessage.class));
-        TopUpReceiptMailer.ReceiptDelivery failed = mailer(mailSender, accounts, passengers).deliver(posted());
+        doThrow(new MailSendException("down")).when(outboundMailClient).send(any(OutboundMailMessage.class));
+        TopUpReceiptMailer.ReceiptDelivery failed = mailer(outboundMailClient, accounts, passengers).deliver(posted());
         assertThat(failed.sent()).isFalse();
         assertThat(failed.email()).isEqualTo("lan@wallet.test");
     }
@@ -93,7 +92,7 @@ class TopUpReceiptMailerTest {
     @Test
     @DisplayName("no posted amount means no mail")
     void skipsMailWhenThePostedAmountIsMissing() {
-        JavaMailSender mailSender = mock(JavaMailSender.class);
+        OutboundMailClient outboundMailClient = mock(OutboundMailClient.class);
         UserAccountRepository accounts = mock(UserAccountRepository.class);
         UserAccount account = new UserAccount();
         account.setLoginIdentifier("lan@wallet.test");
@@ -103,9 +102,10 @@ class TopUpReceiptMailerTest {
         WalletBalanceResponse balanceOnly = posted();
         balanceOnly.setPostedAmountVnd(null);
 
-        TopUpReceiptMailer.ReceiptDelivery delivery = mailer(mailSender, accounts, passengers).deliver(balanceOnly);
+        TopUpReceiptMailer.ReceiptDelivery delivery =
+                mailer(outboundMailClient, accounts, passengers).deliver(balanceOnly);
 
         assertThat(delivery.sent()).isFalse();
-        verify(mailSender, never()).send(any(MimeMessage.class));
+        verify(outboundMailClient, never()).send(any(OutboundMailMessage.class));
     }
 }

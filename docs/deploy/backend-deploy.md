@@ -52,7 +52,7 @@ Cả hai nền tảng đều không phải production: dùng cho demo, đồ án
 1. Tạo **Postgres** (miễn phí hết hạn sau 30 ngày: tạo sát ngày demo, ghi nhớ ngày hết hạn). Lấy host, tên DB, user/mật khẩu từ trang dịch vụ.
 2. Tạo **Web Service** cho backend: chọn runtime Docker, thư mục gốc `server`, Dockerfile `server/Dockerfile`, health check `/actuator/health/readiness`. Điền biến môi trường theo mục 6 (`POSTGRES_HOST` v.v. từ bước 1). Kiểm tra role `unipass_app` được tạo (nếu tài khoản không đủ quyền, đây là chỗ sẽ lỗi khi Flyway chạy).
 3. Tạo **Web Service** thứ hai cho frontend (Node: `npm ci && npm run build`, khởi chạy `npm start`), đặt `API_URL` trỏ tới URL nội bộ/công khai của backend và `NEXT_PUBLIC_API_BASE_PATH` khớp `API_BASE_PATH`.
-4. SMTP: dùng một dịch vụ SMTP ngoài và điền `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, tài khoản/mật khẩu; **chọn dịch vụ cần anh/chị duyệt** (chưa có trong danh sách đã duyệt).
+4. Mail OTP trên **gói free Render**: đặt `MAIL_TRANSPORT=resend_api`, `MAIL_PASSWORD` = API key Resend (`re_...`), `MAIL_FROM=onboarding@resend.dev` (hoặc domain đã xác minh). Render free **chặn SMTP** cổng 587 — không dùng `MAIL_TRANSPORT=smtp` ở đó. Tùy chọn `MAIL_DEMO_SINK_TO` để mọi thư về một inbox demo. Local vẫn dùng Mailpit (`MAIL_TRANSPORT=smtp`).
 5. Dịch vụ miễn phí ngủ sau 15 phút: mở trang và gọi API trước buổi demo ~2 phút để "làm nóng". Dùng công cụ ping ngoài để giữ thức là thêm công cụ chưa duyệt.
 6. Ổ đĩa tạm: ảnh thẻ vật lý lưu ở `PHYSICAL_CARD_UPLOAD_DIR` sẽ mất khi dịch vụ ngủ; chỉ dùng cho demo.
 
@@ -73,7 +73,7 @@ Nhóm và ý nghĩa; danh sách đầy đủ và giá trị mặc định cho de
 | Postgres | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD` |
 | API | `SERVER_PORT`, `API_BASE_PATH`, `CORS_ALLOWED_ORIGINS` |
 | Phiên và OTP | `AUTH_STAFF_SESSION_IDLE_TIMEOUT`, `AUTH_STAFF_SESSION_MAX_LIFETIME`, `AUTH_PASSENGER_SESSION_MAX_LIFETIME`, `AUTH_OTP_*`, `AUTH_LOGIN_*` |
-| Mail | `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, `MAIL_SMTP_STARTTLS_REQUIRED` (dev Mailpit: auth/tls `false`, username/password để trống) |
+| Mail | `MAIL_TRANSPORT` (`smtp` \| `resend_api`), `MAIL_RESEND_API_URL`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEMO_SINK_TO`, `MAIL_SMTP_*` (chỉ khi `smtp`; dev Mailpit: auth/tls `false`) |
 | Thẻ, mã QR | `FARE_MEDIUM_QR_SIGNING_KEY`, `FARE_MEDIUM_QR_PUBLIC_KEY`, `FARE_MEDIUM_TOKEN_PEPPER`, `FARE_MEDIUM_QR_KEY_REF`, `PHYSICAL_CARD_UPLOAD_DIR`, `PHYSICAL_CARD_ID_NUMBER_PEPPER` |
 | Dữ liệu demo | `SEED_NETWORK_DEMO`, `SEED_WALLET_DEMO`, `SEED_TICKET_DEMO`, `SEED_ENTITLEMENT_CATALOG`, `SEED_CLEARING_DEMO`, `SEED_STAFF_EMAIL_DOMAIN`, `SEED_STAFF_PASSWORD` |
 | Lưu tệp | `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_READ_TIMEOUT_SECONDS`, `SUPABASE_WRITE_TIMEOUT_SECONDS`, `SUPABASE_SIGNED_URL_TTL_SECONDS`, `FILE_CACHE_PRIVATE_MAX_AGE_SECONDS`, `STORAGE_PROVIDER` (`supabase` hoặc `cloudinary`), và khi dùng Cloudinary: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_SIGNED_URL_TTL_SECONDS`, `CLOUDINARY_TIMEOUT_SECONDS` |

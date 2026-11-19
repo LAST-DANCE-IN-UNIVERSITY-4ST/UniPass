@@ -1,16 +1,12 @@
 package vn.unipass.security;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.mail.MailPreparationException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import vn.unipass.config.AuthProperties;
+import vn.unipass.mail.OutboundMailClient;
+import vn.unipass.mail.OutboundMailMessage;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
@@ -29,7 +25,7 @@ public class TopUpReceiptMailer {
 
     public record ReceiptDelivery(String payerName, String email, boolean sent) {}
 
-    private final JavaMailSender mailSender;
+    private final OutboundMailClient outboundMailClient;
     private final AuthProperties authProperties;
     private final CurrentUserService currentUserService;
     private final UserAccountRepository userAccountRepository;
@@ -68,16 +64,11 @@ public class TopUpReceiptMailer {
 
     private void send(String email, ReceiptMail mail) {
         String sinkNote = mailDemoSink.bodySuffix(email);
-        MimeMessage message = mailSender.createMimeMessage();
-        try {
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(authProperties.mailFrom());
-            helper.setTo(mailDemoSink.deliverTo(email));
-            helper.setSubject(mailDemoSink.subjectPrefix(email) + mail.subject());
-            helper.setText(mail.text() + sinkNote, mail.html() + sinkNote);
-        } catch (MessagingException e) {
-            throw new MailPreparationException("Cannot build the top-up receipt mail", e);
-        }
-        mailSender.send(message);
+        outboundMailClient.send(new OutboundMailMessage(
+                authProperties.mailFrom(),
+                mailDemoSink.deliverTo(email),
+                mailDemoSink.subjectPrefix(email) + mail.subject(),
+                mail.text() + sinkNote,
+                mail.html() + sinkNote));
     }
 }

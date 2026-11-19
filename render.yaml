@@ -6,7 +6,7 @@
 # Do not commit secrets into this file — paste them in the Render Blueprint prompt or the service Environment tab.
 #
 # Not deployed here (local demo only): mailpit, logview, log-collector.
-# Mail: real SMTP (MAIL_SMTP_AUTH=true; MAIL_USERNAME/PASSWORD on unipass-server). Mailpit is local only.
+# Mail on Render free: MAIL_TRANSPORT=resend_api (HTTPS; MAIL_PASSWORD = Resend API key). SMTP 587 is blocked on free tier.
 # Or set AUTH_STAFF_LOGIN_OTP_ENABLED=false and skip passenger sign-up mail on demo.
 #
 # Free tier (no card): plan `free` on web + Postgres + Key Value only — https://render.com/docs/free
@@ -44,6 +44,8 @@ envVarGroups:
         value: 24h
       - key: MAIL_FROM
         value: no-reply@unipass.local
+      - key: MAIL_TRANSPORT
+        value: resend_api
       - key: MAIL_SMTP_AUTH
         value: "true"
       - key: MAIL_SMTP_STARTTLS
