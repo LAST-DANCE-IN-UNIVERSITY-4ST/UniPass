@@ -184,7 +184,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
     if (!photoFront || !photoBack) {
       showError(
         t("identity.photoRequired", {
-          fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPEG/PNG).",
+          fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (định dạng ảnh được hỗ trợ).",
         }),
       )
       return

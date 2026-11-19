@@ -30,6 +30,7 @@ import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.CccdOcrService;
 import vn.unipass.service.SystemLogService;
+import vn.unipass.util.PassengerPhotoFormats;
 
 /**
  * Reads Vietnamese CCCD front+back via Gemini multimodal generateContent (REST).
@@ -41,7 +42,6 @@ import vn.unipass.service.SystemLogService;
 public class GeminiCccdOcrServiceImpl implements CccdOcrService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
     private static final String PROMPT = """
             You classify and read a Vietnamese citizen ID card (CCCD / Căn cước công dân / Căn cước).
             Image 1 is the FRONT slot. Image 2 is the BACK slot.
@@ -326,9 +326,10 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
         if (photo.getSize() > MAX_BYTES) {
             throw new AppException(ErrorCode.IDENTITY_PHOTO_INVALID);
         }
-        String contentType = photo.getContentType() == null ? "" : photo.getContentType().toLowerCase(Locale.ROOT);
-        if (!IMAGE_TYPES.contains(contentType)) {
+        if (!PassengerPhotoFormats.isAllowedMime(PassengerPhotoFormats.normalizeMime(photo.getContentType()))) {
             throw new AppException(ErrorCode.IDENTITY_PHOTO_INVALID);
         }
+        PassengerPhotoFormats.validateContentType(
+                PassengerPhotoFormats.normalizeMime(photo.getContentType()), photo.getOriginalFilename());
     }
 }

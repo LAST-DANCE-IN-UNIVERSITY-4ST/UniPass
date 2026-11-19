@@ -102,7 +102,7 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
                 .filter(e -> FACE_PHOTO.equals(e.getDocumentType()))
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
         String key = photo.getStorageKey();
-        String type = key.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+        String type = vn.unipass.util.PassengerPhotoFormats.contentTypeFromStorageKey(key);
         return served(evidenceStorage.loadAsResource(key), "portrait-" + evidenceId, type);
     }
 
@@ -115,8 +115,7 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
         if (key == null || key.isBlank()) {
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
         }
-        String lower = key.toLowerCase();
-        String type = lower.endsWith(".png") ? "image/png" : "image/jpeg";
+        String type = vn.unipass.util.PassengerPhotoFormats.contentTypeFromStorageKey(key);
         return served(photoStorageService.loadAsResource(key), "id-" + ("back".equalsIgnoreCase(side) ? "back" : "front"), type);
     }
 

@@ -261,10 +261,6 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     }
 
     private static String contentTypeOf(String storageKey) {
-        String ext = extensionOf(storageKey);
-        if (".png".equals(ext)) {
-            return "image/png";
-        }
-        return "image/jpeg";
+        return vn.unipass.util.PassengerPhotoFormats.contentTypeFromStorageKey(storageKey);
     }
 }

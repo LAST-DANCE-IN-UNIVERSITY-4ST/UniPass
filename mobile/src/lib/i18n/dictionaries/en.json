@@ -1718,7 +1718,7 @@
     "photoHint": "JPEG or PNG, max 5 MB.",
     "photoFrontHint": "JPEG or PNG, max 5 MB — front side.",
     "photoBackHint": "JPEG or PNG, max 5 MB — back side.",
-    "photoRequired": "Choose both CCCD front and back photos (JPEG/PNG).",
+    "photoRequired": "Choose both CCCD front and back photos (supported image formats).",
     "replacePhoto": "Replace photo",
     "ocrRunning": "Reading CCCD information…",
     "ocrSuccess": "CCCD read — review and edit if needed, then submit.",

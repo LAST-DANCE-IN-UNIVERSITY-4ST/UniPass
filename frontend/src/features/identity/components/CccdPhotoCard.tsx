@@ -5,7 +5,7 @@ import type { UploadFile } from "antd/es/upload/interface"
 import { Button } from "antd"
 import { CheckCircleFilled, DeleteOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { CCCD_PHOTO_TYPES, previewFromFile, revokePreviews } from "../lib/photoPreview"
+import { CCCD_PHOTO_ACCEPT, isPassengerPhotoMime, previewFromFile, revokePreviews } from "../lib/photoPreview"
 
 type Props = {
   step: 1 | 2
@@ -51,9 +51,9 @@ export function CccdPhotoCard({ step, side, label, hint, fileList, disabled = fa
   const [over, setOver] = useState(false)
   const preview = fileList[0]?.preview || fileList[0]?.thumbUrl
 
-  // Keeps one JPEG or PNG photo; any other file is ignored.
+  // Keeps one supported image; any other file is ignored.
   const take = async (file: File | undefined) => {
-    if (!file || !(CCCD_PHOTO_TYPES as readonly string[]).includes(file.type)) return
+    if (!file || !isPassengerPhotoMime(file.type)) return
     revokePreviews(fileList)
     onChange(await previewFromFile(file))
   }
@@ -67,7 +67,7 @@ export function CccdPhotoCard({ step, side, label, hint, fileList, disabled = fa
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png"
+        accept={CCCD_PHOTO_ACCEPT}
         className="hidden"
         disabled={disabled}
         onChange={(event) => {

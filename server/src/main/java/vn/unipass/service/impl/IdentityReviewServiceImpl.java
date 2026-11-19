@@ -217,10 +217,6 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
     }
 
     private static String contentTypeOf(String key) {
-        String lower = key.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".png")) {
-            return "image/png";
-        }
-        return "image/jpeg";
+        return vn.unipass.util.PassengerPhotoFormats.contentTypeFromStorageKey(key);
     }
 }

@@ -1,15 +1,18 @@
 /**
- * Downscale and re-encode a JPEG or PNG as JPEG so every photo upload stays under a few hundred KB (UNI-86 Q6). Other files
- * (PDF, DOCX, XLSX, CSV) and photos the browser cannot decode (for example HEIC) are returned unchanged, never an error.
+ * Downscale and re-encode decodable raster photos as JPEG so uploads stay under a few hundred KB (UNI-86 Q6). Non-images, SVG, and
+ * photos the browser cannot decode (for example some HEIC) are returned unchanged, never an error.
  */
+
+import { isPassengerPhotoMime } from "./passengerPhotoTypes"
 
 const MAX_EDGE = 1600
 const JPEG_QUALITY = 0.82
 
 export async function compressImageForUpload(file: File): Promise<File> {
-  if (file.type !== "image/jpeg" && file.type !== "image/jpg" && file.type !== "image/png") return file
-  // Already small enough — keep original.
-  if (file.size <= 400_000 && (file.type === "image/jpeg" || file.type === "image/jpg")) {
+  if (!isPassengerPhotoMime(file.type) || file.type === "image/svg+xml") return file
+  // Already small enough JPEG — keep original.
+  const mime = file.type.toLowerCase() === "image/jpg" ? "image/jpeg" : file.type.toLowerCase()
+  if (file.size <= 400_000 && mime === "image/jpeg") {
     return file
   }
 

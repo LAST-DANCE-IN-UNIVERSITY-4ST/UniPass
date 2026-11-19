@@ -6,7 +6,6 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -22,6 +21,7 @@ import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.PhotoStorageService;
+import vn.unipass.util.PassengerPhotoFormats;
 
 /**
  * Photo uploads (CCCD identity, physical-card request) via the same EvidenceStorage as minh chứng
@@ -35,10 +35,6 @@ import vn.unipass.service.PhotoStorageService;
 public class LocalPhotoStorageService implements PhotoStorageService {
 
     private static final String KEY_PREFIX = "photos/";
-    private static final Map<String, byte[]> MAGIC_BYTES = Map.of(
-            "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
-            "image/png", new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47});
-    private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", ".jpg", "image/png", ".png");
 
     EvidenceStorage evidenceStorage;
     ExecutorService storageExecutor;
@@ -85,9 +81,10 @@ public class LocalPhotoStorageService implements PhotoStorageService {
 
     // Writes one already-checked photo under a new key.
     private String write(MultipartFile file) {
-        String key = KEY_PREFIX + UUID.randomUUID() + EXTENSIONS.get(file.getContentType());
+        String mime = PassengerPhotoFormats.normalizeMime(file.getContentType());
+        String key = KEY_PREFIX + UUID.randomUUID() + PassengerPhotoFormats.extensionForMime(mime);
         try (InputStream in = file.getInputStream()) {
-            evidenceStorage.store(key, in, file.getSize(), file.getContentType());
+            evidenceStorage.store(key, in, file.getSize(), mime);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not store photo key=" + key, e);
         } catch (RuntimeException e) {
@@ -109,17 +106,18 @@ public class LocalPhotoStorageService implements PhotoStorageService {
     }
 
     private void validateImage(MultipartFile file) {
-        byte[] signature = MAGIC_BYTES.get(file.getContentType());
-        if (signature == null) {
+        String mime = PassengerPhotoFormats.normalizeMime(file.getContentType());
+        if (!PassengerPhotoFormats.isAllowedMime(mime)) {
             throw new AppException(ErrorCode.INVALID_PHOTO_FORMAT);
         }
+        PassengerPhotoFormats.validateContentType(mime, file.getOriginalFilename());
         byte[] header;
         try (InputStream in = file.getInputStream()) {
-            header = in.readNBytes(signature.length);
+            header = in.readNBytes(16);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        if (!Arrays.equals(signature, header)) {
+        if (!PassengerPhotoFormats.verifyMagicBytes(mime, header)) {
             throw new AppException(ErrorCode.INVALID_PHOTO_FORMAT);
         }
     }

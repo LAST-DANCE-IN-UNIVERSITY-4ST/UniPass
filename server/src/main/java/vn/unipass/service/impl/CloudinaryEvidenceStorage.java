@@ -15,7 +15,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -28,6 +27,7 @@ import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.util.PassengerPhotoFormats;
 
 /**
  * Cloudinary implementation of EvidenceStorage, used when STORAGE_PROVIDER=cloudinary. Every file is stored with delivery type
@@ -43,8 +43,6 @@ import vn.unipass.service.EvidenceStorage;
 public class CloudinaryEvidenceStorage implements EvidenceStorage {
 
     private static final String AUTHENTICATED = "authenticated";
-    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png");
-
     Cloudinary cloudinary;
     CloudinaryProperties properties;
     HttpClient httpClient;
@@ -190,7 +188,7 @@ public class CloudinaryEvidenceStorage implements EvidenceStorage {
         int dot = normalized.lastIndexOf('.');
         int slash = normalized.lastIndexOf('/');
         String extension = dot > slash ? normalized.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
-        if (IMAGE_EXTENSIONS.contains(extension)) {
+        if (PassengerPhotoFormats.CLOUDINARY_IMAGE_EXTENSIONS.contains(extension)) {
             String format = "jpeg".equals(extension) ? "jpg" : extension;
             return new Asset("image", normalized.substring(0, dot), format);
         }

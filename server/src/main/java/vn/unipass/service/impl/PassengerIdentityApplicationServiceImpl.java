@@ -16,7 +16,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +46,7 @@ import vn.unipass.service.PassengerIdentityApplicationService;
 import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.PhotoStorageService;
+import vn.unipass.util.PassengerPhotoFormats;
 import vn.unipass.service.SystemLogService;
 
 /**
@@ -60,7 +60,6 @@ import vn.unipass.service.SystemLogService;
 public class PassengerIdentityApplicationServiceImpl implements PassengerIdentityApplicationService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
 
     PassengerRepository passengerRepository;
     PassengerIdentityRepository passengerIdentityRepository;
@@ -313,10 +312,11 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         if (photo.getSize() > MAX_BYTES) {
             throw new AppException(ErrorCode.IDENTITY_PHOTO_INVALID);
         }
-        String contentType = photo.getContentType() == null ? "" : photo.getContentType().toLowerCase(Locale.ROOT);
-        if (!IMAGE_TYPES.contains(contentType)) {
+        String contentType = PassengerPhotoFormats.normalizeMime(photo.getContentType());
+        if (!PassengerPhotoFormats.isAllowedMime(contentType)) {
             throw new AppException(ErrorCode.IDENTITY_PHOTO_INVALID);
         }
+        PassengerPhotoFormats.validateContentType(contentType, photo.getOriginalFilename());
     }
 
     private static String sha256Of(MultipartFile file) {
@@ -351,13 +351,6 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     }
 
     private static String contentTypeOf(String storageKey) {
-        String lower = storageKey.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".png")) {
-            return "image/png";
-        }
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
-            return "image/jpeg";
-        }
-        return "application/octet-stream";
+        return PassengerPhotoFormats.contentTypeFromStorageKey(storageKey);
     }
 }

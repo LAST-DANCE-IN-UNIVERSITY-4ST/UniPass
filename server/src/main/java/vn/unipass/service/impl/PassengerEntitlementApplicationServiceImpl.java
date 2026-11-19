@@ -50,7 +50,7 @@ import vn.unipass.service.PassengerEntitlementApplicationService;
 import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
-import vn.unipass.service.calculator.EvidenceValidator;
+import vn.unipass.util.PassengerPhotoFormats;
 
 /**
  * Submits app entitlement applications with type-specific proof images.
@@ -63,7 +63,6 @@ import vn.unipass.service.calculator.EvidenceValidator;
 public class PassengerEntitlementApplicationServiceImpl implements PassengerEntitlementApplicationService {
 
     private static final int MAX_AGE_YEARS = 120;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
 
 
     EntitlementTypeRepository entitlementTypeRepository;
@@ -364,11 +363,11 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         if (evidenceFile == null || evidenceFile.isEmpty()) {
             throw new AppException(ErrorCode.EVIDENCE_FILE_EMPTY);
         }
-        String contentType = evidenceFile.getContentType() == null ? "" : evidenceFile.getContentType().toLowerCase(Locale.ROOT);
-        if (!IMAGE_TYPES.contains(contentType)) {
+        String contentType = PassengerPhotoFormats.normalizeMime(evidenceFile.getContentType());
+        if (!PassengerPhotoFormats.isAllowedMime(contentType)) {
             throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
         }
-        EvidenceValidator.validateContentType(evidenceFile.getContentType(), evidenceFile.getOriginalFilename());
+        PassengerPhotoFormats.validateContentType(contentType, evidenceFile.getOriginalFilename());
     }
 
     private void applyPassengerContact(
@@ -414,10 +413,6 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     }
 
     private static String contentTypeOf(String storageKey) {
-        String ext = extensionOf(storageKey);
-        if (".png".equals(ext)) {
-            return "image/png";
-        }
-        return "image/jpeg";
+        return PassengerPhotoFormats.contentTypeFromStorageKey(storageKey);
     }
 }

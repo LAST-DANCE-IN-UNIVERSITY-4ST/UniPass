@@ -30,6 +30,7 @@ import vn.unipass.dto.response.entitlement.EntitlementOcrResponse;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.EntitlementOcrService;
+import vn.unipass.util.PassengerPhotoFormats;
 import vn.unipass.service.SystemLogService;
 
 /**
@@ -42,7 +43,6 @@ import vn.unipass.service.SystemLogService;
 public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
     static final Map<String, String> DOCUMENT_TYPES = Map.of(
             "PRIORITY_STUDENT", "STUDENT_CARD",
             "FREE_POOR", "POOR_HOUSEHOLD_CERT",
@@ -318,10 +318,11 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
         if (photo.getSize() > MAX_BYTES) {
             throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
         }
-        String contentType = photo.getContentType() == null ? "" : photo.getContentType().toLowerCase(Locale.ROOT);
-        if (!IMAGE_TYPES.contains(contentType)) {
+        if (!PassengerPhotoFormats.isAllowedMime(PassengerPhotoFormats.normalizeMime(photo.getContentType()))) {
             throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
         }
+        PassengerPhotoFormats.validateContentType(
+                PassengerPhotoFormats.normalizeMime(photo.getContentType()), photo.getOriginalFilename());
     }
 
     private static boolean isTransient(HttpStatusCode status) {

@@ -8,6 +8,7 @@ import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { compressImageForUpload } from "../../../lib/images/compressImage"
+import { PASSENGER_PHOTO_ACCEPT } from "../../../lib/images/passengerPhotoTypes"
 import {
   listEntitlementTypes,
   listMyEntitlements,
@@ -16,8 +17,6 @@ import {
 } from "../../../services/entitlementService"
 import type { EntitlementApplicationDto, EntitlementTypeDto } from "../../../types/entitlement"
 import { majorSuggestions } from "../data/vnMajors"
-
-const IMAGE_ACCEPT = "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
 
 /** VN mobile: 0xxxxxxxxx or +84xxxxxxxxx / 84xxxxxxxxx (9 digits after 0/+84). */
 const VN_PHONE_RE = /^(?:\+?84|0)(?:3|5|7|8|9)\d{8}$/
@@ -155,7 +154,7 @@ function EvidencePhotoField({
           <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
             <span className="truncate max-w-[220px]">{fileName}</span>
             <Upload
-              accept={IMAGE_ACCEPT}
+              accept={PASSENGER_PHOTO_ACCEPT}
               maxCount={1}
               showUploadList={false}
               beforeUpload={() => false}
@@ -185,7 +184,7 @@ function EvidencePhotoField({
         </div>
       ) : (
         <Upload.Dragger
-          accept={IMAGE_ACCEPT}
+          accept={PASSENGER_PHOTO_ACCEPT}
           maxCount={1}
           fileList={fileList}
           showUploadList={false}
@@ -406,7 +405,7 @@ export function EntitlementApplyForm({
     if (!photoEvidence) {
       showError(
         t("entitlement.fileRequired", {
-          fallback: "Cần chọn ảnh minh chứng (JPG/JPEG/PNG).",
+          fallback: "Cần chọn ảnh minh chứng (định dạng ảnh được hỗ trợ).",
         }),
       )
       return
