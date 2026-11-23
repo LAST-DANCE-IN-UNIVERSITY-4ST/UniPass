@@ -1,4 +1,4 @@
-import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer, cornerSpacers } from "./xml.mjs"
+import { DIAGRAM_BACKGROUND_WHITE, STRAIGHT_CONNECTOR, boxRoute, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer, cornerSpacers, rectEdge } from "./xml.mjs"
 
 /** Diamond at the whole ("from") end. Values from com.vp.plugin.model.IAssociationEnd. */
 const AGGREGATION_KIND = { association: null, aggregation: "Aggregation", composition: "Composited" }
@@ -158,6 +158,7 @@ export function buildClassDiagram(diagram, prefix, shared) {
   const relations = diagram.relations ?? []
   for (const r of relations) {
     if (!ids.has(r.from) || !ids.has(r.to)) fail(`${where}: relation ${r.from} -> ${r.to} uses an unknown class`)
+    if (r.via && (!ids.has(r.via) || (r.type ?? "association") !== "association")) fail(`${where}: relation ${r.from} -> ${r.to}: "via" must name a class and the relation must be an association`)
     if (!RELATION_TYPES.has(r.type ?? "association")) fail(`${where}: relation type must be one of ${[...RELATION_TYPES].join(", ")}`)
   }
   for (const cls of classes) {
@@ -215,6 +216,21 @@ export function buildClassDiagram(diagram, prefix, shared) {
       caption: r.name ? captionXml((start.x + stop.x) / 2 - textWidth(r.name) / 2, (start.y + stop.y) / 2 - 20, textWidth(r.name) + 10, 15) : "",
       props: STRAIGHT_CONNECTOR,
     })
+    if (r.via) {
+      // Association class: the class hangs on the middle of the association by a dashed line (UML 2.5.1 §11.5.4).
+      const holder = byId.get(r.via)
+      const mid = { x: round((start.x + stop.x) / 2), y: round((start.y + stop.y) / 2) }
+      models += `\t\t<Model id="m_${relId}_ac" modelType="AssociationClass"><ModelProperties><ModelRefProperty name="from"><ModelRef id="${modelId(holder.id)}"/></ModelRefProperty><ModelRefProperty name="to"><ModelRef id="m_${relId}"/></ModelRefProperty></ModelProperties></Model>\n`
+      connectors += connectorXml({
+        id: `c_${relId}_ac`,
+        modelId: `m_${relId}_ac`,
+        shapeType: "AssociationClass",
+        from: shapeId(holder.id),
+        to: `c_${relId}`,
+        points: [rectEdge(holder, mid), mid],
+        props: `<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/></DiagramElementProperties>`,
+      })
+    }
   })
 
   const spacer = watermarkSpacer(prefix, Math.max(...classes.map((c) => c.x + c.w)), bottom)

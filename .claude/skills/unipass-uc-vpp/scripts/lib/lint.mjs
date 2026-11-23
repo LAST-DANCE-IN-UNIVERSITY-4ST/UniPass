@@ -206,7 +206,7 @@ function lintClass(d, add) {
     if ((type === "composition" || type === "aggregation") && (!r.fromMult || !r.toMult)) add("warn", `${type} ${r.from} -> ${r.to} lacks multiplicities`)
     if ((type === "composition" || type === "aggregation") && r.fromMult && !WHOLE_MULTS.has(r.fromMult)) add("warn", `${type} whole ${r.from} has multiplicity ${r.fromMult}; the whole is 1 or 0..1`)
   }
-  const used = new Set(relations.flatMap((r) => [r.from, r.to]))
+  const used = new Set(relations.flatMap((r) => [r.from, r.to, r.via].filter(Boolean)))
   for (const c of classes) if (classes.length > 1 && !used.has(c.id)) add("warn", `class ${c.name} has no relation`)
 }
 
@@ -245,7 +245,38 @@ function lintErd(d, add) {
   for (const t of tables) if (tables.length > 1 && !used.has(t.id)) add("warn", `table ${t.name} has no relation line`)
 }
 
-const LINTERS = { usecase: lintUseCase, sequence: lintSequence, class: lintClass, erd: lintErd }
+/** Layered component diagram: every element is reachable by a line, an actor only uses, nothing floats. */
+function lintComponent(d, add) {
+  const frames = d.frames ?? []
+  const items = frames.flatMap((f) => f.items ?? [])
+  const kind = new Map([...frames.map((f) => [f.id, "frame"]), ...items.map((it) => [it.id, it.kind ?? "component"])])
+  const linked = new Set((d.links ?? []).flatMap((l) => [l.from, l.to]))
+  for (const l of d.links ?? []) {
+    if (!kind.has(l.from) || !kind.has(l.to)) add("error", `link ${l.from} -> ${l.to} uses an unknown id`)
+    if (kind.get(l.to) === "actor") add("warn", `link ${l.from} -> ${l.to} ends at an actor; a dependency points from the user of a service to the service`)
+    if ((l.label ?? "").length > 40) add("warn", `link ${l.from} -> ${l.to}: label longer than 40 characters, shorten it or break it with \\n`)
+  }
+  for (const it of items) {
+    if ((it.kind ?? "component") !== "note" && !linked.has(it.id) && !frames.some((f) => linked.has(f.id) && (f.items ?? []).includes(it))) {
+      add("warn", `"${it.name}" has no line and its frame has none either; say why it is on the picture or remove it`)
+    }
+  }
+  const rows = new Set(frames.map((f, i) => (Number.isInteger(f.row) ? f.row : i)))
+  const rowOf = new Map()
+  frames.forEach((f, i) => {
+    const r = Number.isInteger(f.row) ? f.row : i
+    rowOf.set(f.id, r)
+    for (const it of f.items ?? []) rowOf.set(it.id, r)
+  })
+  const sorted = [...rows].sort((a, b) => a - b)
+  for (const l of d.links ?? []) {
+    const gap = Math.abs(sorted.indexOf(rowOf.get(l.from)) - sorted.indexOf(rowOf.get(l.to)))
+    if (gap > 1) add("warn", `link ${l.from} -> ${l.to} skips ${gap - 1} row(s) and may cross a frame; put the two frames in neighbouring rows`)
+  }
+  if (items.length > 20) add("warn", `${items.length} items in one diagram; split it`)
+}
+
+const LINTERS = { usecase: lintUseCase, sequence: lintSequence, class: lintClass, erd: lintErd, component: lintComponent }
 
 const norm = (text) => String(text).trim().toLowerCase().replace(/\s+/g, " ")
 

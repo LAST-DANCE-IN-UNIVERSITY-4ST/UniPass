@@ -1,8 +1,8 @@
 Use case Đăng ký tài khoản luôn gọi use case Nhập thông tin đăng ký, là form mà hành khách nhập họ tên, email và mật khẩu. Use case này cũng luôn gọi use case Gửi mã OTP, vì tài khoản mới chỉ kích hoạt được sau khi hành khách nhập đúng mã. Bốn use case mở rộng là Email đã được đăng ký, Mật khẩu không hợp lệ, Xác minh OTP đăng ký và Gửi lại mã OTP. Mỗi use case mở rộng chỉ chạy khi điều kiện của nó xảy ra, và Đăng ký tài khoản vẫn đủ nghĩa khi chúng không xảy ra. Use case Gửi lại mã OTP cũng gọi use case Gửi mã OTP. Dịch vụ email là tác nhân hệ thống, chỉ tham gia khi hệ thống gửi mã. Mã OTP sai hoặc hết hạn là luồng từ chối, được ghi trong luồng ngoại lệ của bảng kịch bản.
 
-Hình 2.3. Biểu đồ use case chi tiết chức năng đăng ký tài khoản
+Hình 3.4. Biểu đồ use case chi tiết chức năng đăng ký tài khoản
 
-Bảng 2.7. Kịch bản use case đăng ký tài khoản
+Bảng 3.7. Kịch bản use case đăng ký tài khoản
 
 | Tên use case | Đăng ký tài khoản |
 |---|---|

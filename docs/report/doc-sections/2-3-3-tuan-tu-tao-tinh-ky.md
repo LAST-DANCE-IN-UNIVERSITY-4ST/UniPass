@@ -34,6 +34,6 @@ Kịch bản phiên bản 3 của chức năng tạo kỳ và tính kỳ như sa
 32. Hàm calculateRun() của SettlementRunController trả kết quả đóng trong ApiResponse về màn hình.
 33. Màn hình hiển thị kỳ ở trạng thái đã tính cùng các sao kê nháp, hoặc báo lỗi.
 
-![Hình 2.49. Biểu đồ tuần tự tạo kỳ và tính kỳ](../../specs/kien/uc/img/seq-07-tao-tinh-ky.png)
+![Hình 3.14. Biểu đồ tuần tự tạo kỳ và tính kỳ](../../specs/kien/uc/img/seq-07-tao-tinh-ky.png)
 
-Hình 2.49. Biểu đồ tuần tự tạo kỳ và tính kỳ
+Hình 3.14. Biểu đồ tuần tự tạo kỳ và tính kỳ

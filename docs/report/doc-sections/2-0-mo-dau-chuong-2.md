@@ -1,0 +1,3 @@
+Chương II trình bày phần trí tuệ nhân tạo (Artificial Intelligence, AI) của UniPass, gồm một tính năng là gợi ý hành trình đi bằng xe buýt và metro. Hệ thống tìm các cách đi giữa hai điểm, tính cước của từng cách bằng công thức cước trên máy chủ, rồi dùng một mô hình học máy để xếp hạng các cách đi theo từng hành khách. Tính năng tuân theo một nguyên tắc của dự án: phần AI được đưa ra gợi ý nhưng không bao giờ ghi một số tiền.
+
+Mục 2.1 nêu bài toán, nguyên tắc an toàn và phạm vi của phần AI. Mục 2.2 trình bày cơ sở lý thuyết của các thuật toán và mô hình được dùng. Mục 2.3 mô tả kiến trúc của phần AI trong hệ thống. Mục 2.4 mô tả cách dữ liệu đầu vào được chuẩn bị trước khi đưa vào mô hình. Mục 2.5 trình bày cách mô hình được huấn luyện, chạy và đánh giá.

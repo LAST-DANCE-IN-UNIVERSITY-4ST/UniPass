@@ -1,4 +1,4 @@
-Các biểu đồ tuần tự của phân hệ Chia và Duyệt dưới đây là chức năng đăng nhập và đăng ký tài khoản. Chúng cũng ở mức thiết kế và được vẽ theo kịch bản phiên bản 3 [16], cùng quy ước với các biểu đồ của phân hệ Đo ở phần sau: mỗi bước của kịch bản ứng với đúng một thông điệp, các lớp xếp từ trái sang phải theo tầng, và những việc phụ như ghi nhật ký hay đóng gói dữ liệu trả về được nêu trong bước liên quan. Mỗi chức năng có một biểu đồ trọn quy trình. Biểu đồ đăng nhập dùng chung cho hành khách và nhân viên, vì hai đối tượng cùng một màn hình và một địa chỉ gọi, chỉ khác ở nhánh sau khi mật khẩu đúng. Biểu đồ đăng ký gồm cả bước gửi mã OTP và bước xác minh mã. Hai use case tương ứng là đăng nhập (Bảng 2.6) và đăng ký tài khoản (Bảng 2.7). Bảng 2.30 ở cuối phần này giải thích mục đích của từng hàm. Việc ghi vào các thực thể UserAccount và Passenger được viết bằng lời trong thông điệp, vì chúng là thao tác đọc ghi cột dữ liệu chứ không phải một hàm riêng.
+Các biểu đồ tuần tự của phân hệ Chia và Duyệt dưới đây là chức năng đăng nhập và đăng ký tài khoản. Chúng cũng ở mức thiết kế và được vẽ theo kịch bản phiên bản 3 [16], cùng quy ước với các biểu đồ của phân hệ Đo ở phần sau: mỗi bước của kịch bản ứng với đúng một thông điệp, các lớp xếp từ trái sang phải theo tầng, và những việc phụ như ghi nhật ký hay đóng gói dữ liệu trả về được nêu trong bước liên quan. Mỗi chức năng có một biểu đồ trọn quy trình. Biểu đồ đăng nhập dùng chung cho hành khách và nhân viên, vì hai đối tượng cùng một màn hình và một địa chỉ gọi, chỉ khác ở nhánh sau khi mật khẩu đúng. Biểu đồ đăng ký gồm cả bước gửi mã OTP và bước xác minh mã. Hai use case tương ứng là đăng nhập (Bảng 3.6) và đăng ký tài khoản (Bảng 3.7). Bảng 3.28 ở cuối phần này giải thích mục đích của từng hàm. Việc ghi vào các thực thể UserAccount và Passenger được viết bằng lời trong thông điệp, vì chúng là thao tác đọc ghi cột dữ liệu chứ không phải một hàm riêng.
 
 - Use case: Đăng nhập của hành khách và nhân viên
 
@@ -36,9 +36,9 @@ Kịch bản phiên bản 3 của chức năng đăng nhập bằng email và m�
 30. Hàm verifyLoginOtp() của AuthController trả kết quả đóng trong ApiResponse về lớp StaffOtpModal.
 31. Hàm submitCode() chuyển nhân viên tới trang của mình hoặc hiển thị lỗi.
 
-![Hình 2.21. Biểu đồ tuần tự đăng nhập của hành khách và nhân viên](../../specs/kien/uc/img/seq-01-dang-nhap.png)
+![Hình 3.12. Biểu đồ tuần tự đăng nhập của hành khách và nhân viên](../../specs/kien/uc/img/seq-01-dang-nhap.png)
 
-Hình 2.21. Biểu đồ tuần tự đăng nhập của hành khách và nhân viên
+Hình 3.12. Biểu đồ tuần tự đăng nhập của hành khách và nhân viên
 
 - Use case: Đăng ký tài khoản hành khách
 
@@ -75,11 +75,11 @@ Kịch bản phiên bản 3 của chức năng đăng ký, từ lúc nhập thô
 29. Hàm verifyRegistration() của AuthController trả kết quả đóng trong ApiResponse về lớp RegisterForm.
 30. Hàm submitCode() chuyển hành khách tới trang của mình hoặc hiển thị lỗi.
 
-![Hình 2.22. Biểu đồ tuần tự đăng ký tài khoản hành khách](../../specs/kien/uc/img/seq-02-dang-ky.png)
+![Hình 3.13. Biểu đồ tuần tự đăng ký tài khoản hành khách](../../specs/kien/uc/img/seq-02-dang-ky.png)
 
-Hình 2.22. Biểu đồ tuần tự đăng ký tài khoản hành khách
+Hình 3.13. Biểu đồ tuần tự đăng ký tài khoản hành khách
 
-Bảng 2.30. Các hàm trong biểu đồ tuần tự đăng nhập và đăng ký
+Bảng 3.28. Các hàm trong biểu đồ tuần tự đăng nhập và đăng ký
 
 | Hàm | Lớp | Việc làm | Hình |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-Kịch bản phiên bản 3 của chức năng gợi ý hành trình cho hành khách, theo use case ở Bảng 2.20, như sau. Chức năng chỉ đọc dữ liệu, không ghi sổ cái, không đổi số dư, vé hay giá. Khách chưa đăng nhập cũng dùng được, khi đó hệ thống không cá nhân hóa. Việc đọc vé thời gian và số dư ví của hành khách đã đăng nhập được nêu trong bước 11 và không vẽ thành lifeline riêng.
+Kịch bản phiên bản 3 của chức năng gợi ý hành trình cho hành khách, theo use case ở Bảng 3.19, như sau. Chức năng chỉ đọc dữ liệu, không ghi sổ cái, không đổi số dư, vé hay giá. Khách chưa đăng nhập cũng dùng được, khi đó hệ thống không cá nhân hóa. Việc đọc vé thời gian và số dư ví của hành khách đã đăng nhập được nêu trong bước 11 và không vẽ thành lifeline riêng.
 
 1. Hành khách chọn điểm đi, điểm đến trên màn hình Tìm đường rồi bấm Tìm đường.
 2. Hàm search() của lớp DirectionsScreen gửi yêu cầu POST /api/v1/journeys/recommend tới lớp JourneyController, qua hàm recommendJourneys() của tầng gọi API phía giao diện.
@@ -24,6 +24,6 @@ Kịch bản phiên bản 3 của chức năng gợi ý hành trình cho hành k
 22. Hàm recommend() của JourneyController trả kết quả đóng trong ApiResponse về lớp DirectionsScreen.
 23. Hàm search() hiển thị cho hành khách các hành trình cùng hướng dẫn từng bước, hoặc báo lỗi, hoặc báo không tìm thấy hành trình.
 
-![Hình 2.20. Biểu đồ tuần tự gợi ý hành trình cho hành khách](../../specs/bao/uc/img/seq-06-goi-y-hanh-trinh.png)
+![Hình 3.17. Biểu đồ tuần tự gợi ý hành trình cho hành khách](../../specs/bao/uc/img/seq-06-goi-y-hanh-trinh.png)
 
-Hình 2.20. Biểu đồ tuần tự gợi ý hành trình cho hành khách
+Hình 3.17. Biểu đồ tuần tự gợi ý hành trình cho hành khách

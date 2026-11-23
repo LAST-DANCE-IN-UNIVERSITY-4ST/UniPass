@@ -2,11 +2,11 @@ Chức năng đăng nhập dùng chung một endpoint cho hành khách và nhân
 
 Use case Đăng nhập luôn gọi use case Nhập email và mật khẩu, là màn hình đăng nhập mà người dùng thao tác. Ba use case mở rộng là Khóa tài khoản tạm thời, Đổi mật khẩu bắt buộc và Xác thực OTP nhân viên. Mỗi use case mở rộng chỉ chạy khi điều kiện của nó xảy ra, và Đăng nhập vẫn đủ nghĩa khi chúng không xảy ra: hành khách không đi qua bước OTP. Use case Xác thực OTP nhân viên luôn gọi use case Gửi mã OTP. Sai email hoặc mật khẩu, OTP sai hoặc hết hạn là các luồng từ chối, được ghi trong luồng ngoại lệ của bảng kịch bản.
 
-![Hình 2.2. Biểu đồ use case chi tiết chức năng đăng nhập](../../specs/kien/uc/img/uc-01-dang-nhap.png)
+![Hình 3.3. Biểu đồ use case chi tiết chức năng đăng nhập](../../specs/kien/uc/img/uc-01-dang-nhap.png)
 
-Hình 2.2. Biểu đồ use case chi tiết chức năng đăng nhập
+Hình 3.3. Biểu đồ use case chi tiết chức năng đăng nhập
 
-Bảng 2.6. Kịch bản use case đăng nhập
+Bảng 3.6. Kịch bản use case đăng nhập
 
 | Tên use case | Đăng nhập |
 |---|---|

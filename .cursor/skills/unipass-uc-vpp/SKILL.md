@@ -1,6 +1,6 @@
 ---
 name: unipass-uc-vpp
-description: Turn UniPass use-case, sequence, class, and ER diagrams (with a UML standards lint, fact-list and verify loop) into a Visual Paradigm project (.vpp) and Visual Paradigm-rendered PNG images, from one JSON source per module, drawn in the PTIT thesis template style (overview UC with system box and actor generalization, detail UC with extension points and a scenario table, boundary/control/entity sequence with returns and activations, entity class diagram with composition/aggregation, ERD with PK/FK/U/N). Use when the user asks to draw, convert, export, or capture UC / sequence / class / ERD in Visual Paradigm, after generating overview docs that contain diagrams, or to put diagram images into docs or the thesis.
+description: Turn UniPass use-case, sequence, class, ER and layered component (architecture) diagrams (with a UML standards lint, fact-list and verify loop) into a Visual Paradigm project (.vpp) and Visual Paradigm-rendered PNG images, from one JSON source per module, drawn in the PTIT thesis template style (overview UC with system box and actor generalization, detail UC with extension points and a scenario table, boundary/control/entity sequence with returns and activations, entity class diagram with composition/aggregation, ERD with PK/FK/U/N). Use when the user asks to draw, convert, export, or capture UC / sequence / class / ERD in Visual Paradigm, after generating overview docs that contain diagrams, or to put diagram images into docs or the thesis.
 ---
 
 # Diagrams to Visual Paradigm
@@ -20,6 +20,7 @@ The diagrams follow the PTIT report layout the team uses as its model. **Read [t
 | Analysis entity classes (chapter 3) | `class`, attributes only, `composition` / `aggregation` / `association` with multiplicities |
 | Database design (chapter 4) | `erd`, `type(length)`, `PK` `FK` `U` `NULL` |
 | Sequence per main function (chapter 4) | `sequence`, `actor` → `boundary` → `control` → `entity`, a `return` for every call that returns data |
+| Architecture overview (system or AI architecture chapter) | `component`: layers as frames stacked top to bottom, components inside, dependencies between them |
 
 Colors are Visual Paradigm defaults (light blue UML shapes, orange ER tables), as in the template. Do not set fills.
 
@@ -56,6 +57,7 @@ Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-
 | `sequence` | `participants`, `steps` | `activations` |
 | `class` | `classes` | `relations` |
 | `erd` | `tables` | `relations` |
+| `component` | `frames` | `links` |
 
 ### Use case
 
@@ -151,6 +153,8 @@ Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-
 
 - Attribute / operation strings use UML visibility (`-` private, `+` public, `#` protected, `~` package). Operations look like `+name(param: Type): Return`. Analysis entity classes have no operations.
 - Relation `type`: `association` (default), `aggregation` (hollow diamond at `from`, the whole), `composition` (filled diamond at `from`), `generalization` (`from` child → `to` parent). Optional `name`, `fromMult`, `toMult`.
+- Association class: on a many-to-many `association`, `"via": "<class id>"` hangs that class on the middle of the line by a dashed line (UML 2.5.1 §11.5.4). Use it for the link class of a many-to-many relation (UserRole between User and Role) instead of two one-to-many lines. Put the via class next to the gap between the two ends.
+- Placement: give every class `"row"` and `"col"` (0-based grid) to place it by hand; without them the classes fill rows of four in order. Lines run straight between boxes in the same row or column with an empty cell between, and between neighbouring cells; a long diagonal crosses other boxes, so check the picture.
 
 ### ERD
 
@@ -169,6 +173,34 @@ Every diagram needs `id` (lowercase ascii, digits, dashes), `name` (ascii, file-
 - Column: `Name type [PK] [FK] [U] [NULL]` (no space inside the type), or `{ "name", "type", "pk", "nullable", "unique" }`.
 - Types Visual Paradigm draws as written: `integer` (`int`), `bigint`, `smallint`, `tinyint`, `varchar(n)`, `char(n)`, `numeric`, `decimal(p,s)`, `float`, `double`, `date`, `time`, `timestamp`, `bit`, `binary`. Any other type (`uuid`, `text`, `boolean`, `datetime`, `jsonb`) switches the whole diagram to `Name : type` labels so no column shows a wrong type.
 - `relations[]`: `child` holds the FK, `parent` is referenced. Optional `parentMult` (default `1`) and `childMult` (default `0..*`).
+
+### Component (layered architecture)
+
+A UML component diagram drawn as a layer view: each frame is a Package (name top left, white), frames stack by `row` from top to bottom, frames of one row stand side by side in array order, the items of a frame sit in one row.
+
+```json
+{
+  "id": "comp-ai-kien-truc-tong-the",
+  "name": "Kien truc tong the goi y hanh trinh",
+  "type": "component",
+  "frames": [
+    { "id": "nguoidung", "name": "Người dùng", "row": 0, "items": [{ "id": "hk", "name": "Hành khách", "kind": "actor" }] },
+    { "id": "maychu", "name": "Lớp nghiệp vụ: máy chủ Spring Boot", "row": 1, "items": [{ "id": "near", "name": "1. Tìm trạm gần\n(haversine)" }, { "id": "client", "name": "2. Bộ gọi xếp hạng" }] },
+    { "id": "ai", "name": "Lớp xử lý AI", "row": 2, "items": [{ "id": "fastapi", "name": "Dịch vụ AI FastAPI" }, { "id": "model", "name": "Tệp mô hình JSON", "kind": "artifact" }] }
+  ],
+  "links": [
+    { "from": "hk", "to": "maychu", "label": "HTTP" },
+    { "from": "client", "to": "fastapi", "label": "POST /journeys/rank" },
+    { "from": "fastapi", "to": "model", "label": "nạp" }
+  ]
+}
+```
+
+- Item `kind`: `component` (default, `<<component>>` and icon), `node` (3D box), `artifact` (`<<artifact>>`, a file), `actor`, `note` (no line). `\n` breaks a name.
+- A link is a UML dependency: dashed line, open arrow at `to`. Point it from the user of a service to the service (`from` uses `to`). A frame id may be an end (the whole layer uses or is used).
+- Processing order inside one layer is not a dependency: number the items (`1.`, `2.`) instead of chaining them with links.
+- Put two frames that share a link in neighbouring rows: a link that skips a row may cross a frame (lint warning). Keep a row to about five items, otherwise the text is too small once the image fits the page width.
+- No source check exists for this type: every frame, item and label needs a line in the fact-list with its source (code path, compose service, spec).
 
 ## 1b. Make the diagram match the repo
 
@@ -262,6 +294,7 @@ After each detail use case image, add its scenario table (template in [template.
 - Sequence: calls, returns, self-messages, notes, combined fragments, one activation bar per lifeline. No create/destroy message, no nested activation, no duration constraint.
 - Class: attributes, operations, association, aggregation, composition, generalization, multiplicity.
 - ERD: tables, columns, PK / FK / unique / nullable, FK lines. Physical data model.
+- Component: Package frames in rows, component / node / artifact / actor / note items in one row per frame, dependencies with labels. No interface (lollipop), port, assembly connector or nested frame.
 - Layout is automatic. Lines between two boxes of one row with a box in between detour under the row. Fine placement in Visual Paradigm is lost on the next run.
 - Activity, state machine and data flow diagrams are not drawn by this tool and are not checked; their notation rules and sources are in [reference.md](reference.md).
 - The checks cover facts (names, types, keys, endpoints, methods, codes). Layout and legibility are still read by eye (section 3).

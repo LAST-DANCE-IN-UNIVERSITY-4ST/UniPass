@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Turns a diagram spec (JSON: use case, sequence, class, ER) into a Visual
+ * Turns a diagram spec (JSON: use case, sequence, class, ER, layered component) into a Visual
  * Paradigm project (.vpp) and one white-background PNG per diagram, rendered by
  * Visual Paradigm itself.
  * Usage (from repo root):
@@ -13,6 +13,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import { buildClassDiagram } from "./lib/classes.mjs"
+import { buildComponentDiagram } from "./lib/component.mjs"
 import { buildErDiagram } from "./lib/erd.mjs"
 import { SEQUENCE_STEREOTYPES, buildSequenceDiagram } from "./lib/sequence.mjs"
 import { USE_CASE_STEREOTYPES, buildUseCaseDiagram } from "./lib/usecase.mjs"
@@ -51,6 +52,7 @@ const BUILDERS = {
   sequence: buildSequenceDiagram,
   class: buildClassDiagram,
   erd: buildErDiagram,
+  component: buildComponentDiagram,
 }
 
 function parseArgs(argv) {

@@ -124,9 +124,9 @@
     "class-00-thuc-the": {
       "name": "Class thuc the he thong pha phan tich",
       "type": "class",
-      "specSha256": "f4098f05aafc3e3672ab3d0584c3c5e495db6d58f8781620fb1e97ede2e108ff",
-      "pngSha256": "d2ec9cec52c62720ae1f4c708601c154384cc7e949ab4badd63c2791b4486243",
-      "renderedAt": "2026-11-17T13:29:51.472Z"
+      "specSha256": "a1adff2de2959b77dd81434de2303284cf48454f976489f6a3c20af9e4ef4436",
+      "pngSha256": "e04fa6ac1caae298e7522a590c185c4c2f1ba03680d93cbe3d26a7f8fc1890cb",
+      "renderedAt": "2026-11-19T11:33:37.857Z"
     },
     "seq-01-dang-nhap": {
       "name": "Seq dang nhap hanh khach va nhan vien",

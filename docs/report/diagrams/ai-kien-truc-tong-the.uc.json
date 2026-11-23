@@ -1,0 +1,141 @@
+{
+  "project": "ai-kien-truc-tong-the",
+  "diagrams": [
+    {
+      "id": "comp-ai-kien-truc-tong-the",
+      "name": "Kien truc tong the goi y hanh trinh",
+      "type": "component",
+      "frames": [
+        {
+          "id": "nguoidung",
+          "name": "Người dùng",
+          "row": 0,
+          "items": [
+            {
+              "id": "hk",
+              "name": "Hành khách",
+              "kind": "actor"
+            }
+          ]
+        },
+        {
+          "id": "giaodien",
+          "name": "Lớp giao diện",
+          "row": 1,
+          "items": [
+            {
+              "id": "web",
+              "name": "Giao diện web Next.js\n(trang tìm đường)"
+            }
+          ]
+        },
+        {
+          "id": "maychu",
+          "name": "Lớp nghiệp vụ: máy chủ Spring Boot",
+          "row": 2,
+          "items": [
+            {
+              "id": "near",
+              "name": "1. Tìm trạm gần\n(haversine)"
+            },
+            {
+              "id": "raptor",
+              "name": "2. Tìm đường\n(RAPTOR)"
+            },
+            {
+              "id": "fare",
+              "name": "3. Tính cước\n(công thức duy nhất)"
+            },
+            {
+              "id": "pareto",
+              "name": "4. Lọc Pareto,\nhàm điểm quy tắc"
+            },
+            {
+              "id": "client",
+              "name": "5. Bộ gọi xếp hạng\nvà dự phòng"
+            }
+          ]
+        },
+        {
+          "id": "dulieu",
+          "name": "Lớp dữ liệu: PostgreSQL",
+          "row": 3,
+          "items": [
+            {
+              "id": "net",
+              "name": "Tuyến, điểm dừng,\nbảng giá"
+            },
+            {
+              "id": "log",
+              "name": "Nhật ký hệ thống"
+            }
+          ]
+        },
+        {
+          "id": "ai",
+          "name": "Lớp xử lý AI: container ai",
+          "row": 3,
+          "items": [
+            {
+              "id": "fastapi",
+              "name": "Dịch vụ AI FastAPI\n(logit đa thức)"
+            },
+            {
+              "id": "model",
+              "name": "Tệp mô hình JSON\n(5 hệ số β)",
+              "kind": "artifact"
+            }
+          ]
+        },
+        {
+          "id": "huanluyen",
+          "name": "Huấn luyện ngoại tuyến",
+          "row": 4,
+          "items": [
+            {
+              "id": "train",
+              "name": "Script mô phỏng và\nước lượng Newton"
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "hk",
+          "to": "web",
+          "label": "chọn điểm đi, điểm đến"
+        },
+        {
+          "from": "web",
+          "to": "maychu",
+          "label": "HTTP"
+        },
+        {
+          "from": "maychu",
+          "to": "net",
+          "label": "chỉ đọc"
+        },
+        {
+          "from": "client",
+          "to": "log",
+          "label": "ghi cảnh báo"
+        },
+        {
+          "from": "client",
+          "to": "fastapi",
+          "label": "POST /journeys/rank"
+        },
+        {
+          "from": "fastapi",
+          "to": "model",
+          "label": "nạp"
+        },
+        {
+          "from": "train",
+          "to": "model",
+          "label": "ghi hệ số β"
+        }
+      ]
+    }
+  ]
+}

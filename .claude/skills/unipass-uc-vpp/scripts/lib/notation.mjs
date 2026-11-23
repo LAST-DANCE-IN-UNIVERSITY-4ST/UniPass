@@ -76,7 +76,7 @@ function lintClass(d, report) {
       seen.add(cur)
     }
   }
-  const linked = new Set((d.relations ?? []).flatMap((r) => [r.from, r.to]))
+  const linked = new Set((d.relations ?? []).flatMap((r) => [r.from, r.to, r.via].filter(Boolean)))
   for (const id of ids) if (!linked.has(id)) report.warn(where, `class ${id} has no relation`)
 }
 

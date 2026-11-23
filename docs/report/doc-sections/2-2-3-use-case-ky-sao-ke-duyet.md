@@ -2,9 +2,9 @@ Use case quản lý kỳ quyết toán
 
 Chức năng này do người lập kỳ thực hiện: tạo kỳ cho một tháng, tính kỳ và tính lại kỳ. Khi tính kỳ, hệ thống cần số liệu của hai phân hệ khác trong UniPass, nên hai phân hệ này là tác nhân hệ thống của biểu đồ. Phân hệ Thu (Collect) lo phần tiền vào: giá, ví, thẻ, vé và việc chia giá vé thời gian cho từng tuyến. Từ đó phân hệ Thu cung cấp các cửa sổ phân bổ vé thời gian. Phân hệ Đo (Measure) lo việc ghi lại ai đã đi đâu, bao xa: tuyến, điểm dừng, lần quẹt thẻ và chuyến đi. Từ đó phân hệ Đo cung cấp cước vé lượt theo tổ chức, tuyến và ngày vận hành. Phân hệ Đo không tính tiền và không ghi sổ cái. Use case Quản lý kỳ quyết toán có ba use case mở rộng là Tạo kỳ tháng, Tính lại kỳ và Tính kỳ, mỗi use case do người lập kỳ chọn khi cần. Use case Tính kỳ luôn gọi hai use case Đọc phân bổ vé thời gian và Đọc cước vé lượt, vì không có hai nguồn này thì kỳ không có số để tính. Các trường hợp tháng đã có kỳ, kỳ không ở trạng thái nháp hay phân bổ đổi giữa lúc tính được ghi trong luồng ngoại lệ của các bảng kịch bản.
 
-Hình 2.4. Biểu đồ use case chi tiết chức năng quản lý kỳ quyết toán
+Hình 3.5. Biểu đồ use case chi tiết chức năng quản lý kỳ quyết toán
 
-Bảng 2.8. Kịch bản use case tạo kỳ tháng
+Bảng 3.8. Kịch bản use case tạo kỳ tháng
 
 | Tên use case | Tạo kỳ tháng |
 |---|---|
@@ -15,7 +15,7 @@ Bảng 2.8. Kịch bản use case tạo kỳ tháng
 | Luồng sự kiện chính | 1. Người lập kỳ chọn tháng cần tạo rồi bấm Mở kỳ.<br>2. Hệ thống kiểm tra tháng hợp lệ và tháng đó chưa có kỳ thường nào còn hiệu lực.<br>3. Hệ thống ghi một kỳ ở trạng thái nháp và hiển thị mã kỳ. |
 | Luồng ngoại lệ | 2.1. Tháng đã có một kỳ thường chưa bị hủy.<br>2.2. Hệ thống từ chối và không tạo kỳ mới. Mỗi tháng chỉ có một kỳ thường còn hiệu lực. |
 
-Bảng 2.9. Kịch bản use case tính kỳ
+Bảng 3.9. Kịch bản use case tính kỳ
 
 | Tên use case | Tính kỳ |
 |---|---|
@@ -26,7 +26,7 @@ Bảng 2.9. Kịch bản use case tính kỳ
 | Luồng sự kiện chính | 1. Người lập kỳ bấm Tính kỳ.<br>2. Hệ thống khóa kỳ, kiểm tra người gọi là người tạo kỳ và kỳ đang nháp.<br>3. Hệ thống đọc các cửa sổ phân bổ của kỳ từ phân hệ Thu (use case Đọc phân bổ vé thời gian) và cước vé lượt trong kỳ từ phân hệ Đo (use case Đọc cước vé lượt).<br>4. Hệ thống tạo các dòng kỳ, sao kê của từng tổ chức và tổng của kỳ.<br>5. Hệ thống ghi các sao kê nháp, rồi các dòng kỳ.<br>6. Hệ thống tính mã băm của dữ liệu đầu vào, ghi tổng kỳ, mã băm và chuyển kỳ sang trạng thái đã tính.<br>7. Hệ thống đánh dấu các phân bổ đã được kỳ nhận. |
 | Luồng ngoại lệ | 2.1. Không tìm thấy kỳ, hoặc người gọi không phải người tạo kỳ, hoặc kỳ không ở trạng thái nháp.<br>2.2. Hệ thống từ chối: báo không tìm thấy, không đủ quyền hoặc xung đột trạng thái tùy trường hợp.<br>7.1. Số phân bổ đánh dấu được ít hơn số cần, vì phân bổ vừa đổi.<br>7.2. Hệ thống hủy cả giao dịch. Kỳ vẫn ở trạng thái nháp, không còn sao kê hay dòng kỳ nào, và người lập kỳ tính lại.<br>4.1. Một cửa sổ phân bổ có tổng trọng số bằng 0.<br>4.2. Hệ thống ghi cửa sổ đó vào khoản chưa phân bổ và không sinh dòng kỳ. |
 
-Bảng 2.10. Kịch bản use case tính lại kỳ
+Bảng 3.10. Kịch bản use case tính lại kỳ
 
 | Tên use case | Tính lại kỳ |
 |---|---|
@@ -41,9 +41,9 @@ Use case trình duyệt kỳ
 
 Người lập kỳ trình một kỳ đã tính lên cho người duyệt. Use case Trình duyệt kỳ luôn gọi use case Kiểm tra mã băm dữ liệu đầu vào, vì hệ thống không trình một kỳ có dữ liệu đã khác lúc tính. Hai use case mở rộng là Sao kê chưa xác nhận và Dữ liệu đầu vào đã đổi. Mỗi use case chỉ chạy khi điều kiện của nó xảy ra, và Trình duyệt kỳ vẫn đủ nghĩa khi chúng không xảy ra.
 
-Hình 2.5. Biểu đồ use case chi tiết chức năng trình duyệt kỳ
+Hình 3.6. Biểu đồ use case chi tiết chức năng trình duyệt kỳ
 
-Bảng 2.11. Kịch bản use case trình duyệt kỳ
+Bảng 3.11. Kịch bản use case trình duyệt kỳ
 
 | Tên use case | Trình duyệt kỳ |
 |---|---|
@@ -58,9 +58,9 @@ Use case xác nhận sao kê
 
 Sao kê là bảng doanh thu của một tổ chức vận hành trong kỳ, chia theo tuyến và phương thức. Kế toán nhà vận hành xác nhận hoặc từ chối sao kê của đơn vị mình. Use case Xác nhận sao kê luôn gọi use case Xem sao kê theo tuyến, vì kế toán chỉ xác nhận sau khi xem số lượt lên, số km và số tiền của từng tuyến. Hai use case mở rộng là Từ chối sao kê và Tự xác nhận sao kê quá hạn. Use case Từ chối sao kê luôn gọi use case Đính kèm bằng chứng, vì một lần từ chối bắt buộc có ít nhất một tệp. Tiến trình tự xác nhận là tác nhân hệ thống, chỉ tham gia khi sao kê quá hạn.
 
-Hình 2.6. Biểu đồ use case chi tiết chức năng xác nhận sao kê
+Hình 3.7. Biểu đồ use case chi tiết chức năng xác nhận sao kê
 
-Bảng 2.12. Kịch bản use case xác nhận sao kê
+Bảng 3.12. Kịch bản use case xác nhận sao kê
 
 | Tên use case | Xác nhận sao kê |
 |---|---|
@@ -69,9 +69,9 @@ Bảng 2.12. Kịch bản use case xác nhận sao kê
 | Tiền điều kiện | - Kế toán đã đăng nhập, thuộc đúng tổ chức của sao kê.<br>- Kỳ ở trạng thái đã tính, sao kê ở trạng thái nháp của phiên bản hiện tại. |
 | Hậu điều kiện | Sao kê ở trạng thái đã xác nhận, ghi người xác nhận và thời điểm. Khi mọi sao kê của kỳ đã xác nhận, người lập kỳ trình duyệt được. |
 | Luồng sự kiện chính | 1. Kế toán mở danh sách sao kê của kỳ và chọn sao kê của đơn vị mình.<br>2. Hệ thống hiển thị số lượt lên, tổng cự ly tính bằng km và số tiền theo từng tuyến, phương thức, kèm đồng hồ đếm ngược đến hạn tự xác nhận (use case Xem sao kê theo tuyến).<br>3. Kế toán bấm Xác nhận, có thể kèm tệp đính kèm.<br>4. Hệ thống chuyển sao kê sang đã xác nhận. |
-| Luồng ngoại lệ | 1.1. Sao kê thuộc tổ chức khác với tổ chức của kế toán.<br>1.2. Hệ thống từ chối vì không đủ quyền.<br>3.1. Sao kê đã được xác nhận, đã bị từ chối hoặc đã được hệ thống tự xác nhận.<br>3.2. Hệ thống từ chối với lỗi xung đột. Sao kê đã xác nhận không xác nhận hay từ chối lại được.<br>3.3. Kế toán chọn từ chối (use case Từ chối sao kê, xem Bảng 2.13).<br>3.4. Sao kê quá 5 ngày không có trả lời (use case Tự xác nhận sao kê quá hạn, xem Bảng 2.14). |
+| Luồng ngoại lệ | 1.1. Sao kê thuộc tổ chức khác với tổ chức của kế toán.<br>1.2. Hệ thống từ chối vì không đủ quyền.<br>3.1. Sao kê đã được xác nhận, đã bị từ chối hoặc đã được hệ thống tự xác nhận.<br>3.2. Hệ thống từ chối với lỗi xung đột. Sao kê đã xác nhận không xác nhận hay từ chối lại được.<br>3.3. Kế toán chọn từ chối (use case Từ chối sao kê, xem Bảng 3.13).<br>3.4. Sao kê quá 5 ngày không có trả lời (use case Tự xác nhận sao kê quá hạn, xem Bảng 3.14). |
 
-Bảng 2.13. Kịch bản use case từ chối sao kê
+Bảng 3.13. Kịch bản use case từ chối sao kê
 
 | Tên use case | Từ chối sao kê |
 |---|---|
@@ -82,7 +82,7 @@ Bảng 2.13. Kịch bản use case từ chối sao kê
 | Luồng sự kiện chính | 1. Kế toán bấm Từ chối và nhập lý do.<br>2. Kế toán tải lên ít nhất một tệp bằng chứng (use case Đính kèm bằng chứng).<br>3. Hệ thống kiểm tra loại tệp, dung lượng và số tệp.<br>4. Hệ thống ghi quyết định từ chối cùng lý do, chuyển sao kê sang bị từ chối. |
 | Luồng ngoại lệ | 1.1. Kế toán không nhập lý do, hoặc không có tệp nào.<br>1.2. Hệ thống từ chối yêu cầu.<br>3.1. Tệp không thuộc các loại PDF, DOCX, XLSX, CSV, PNG, JPG, hoặc lớn hơn 5 MB, hoặc đã đủ 5 tệp.<br>3.2. Hệ thống từ chối tệp đó.<br>4.1. Sao kê không còn ở trạng thái nháp.<br>4.2. Hệ thống từ chối với lỗi xung đột. |
 
-Bảng 2.14. Kịch bản use case tự xác nhận sao kê quá hạn
+Bảng 3.14. Kịch bản use case tự xác nhận sao kê quá hạn
 
 | Tên use case | Tự xác nhận sao kê quá hạn |
 |---|---|
@@ -97,9 +97,9 @@ Use case duyệt kỳ
 
 Kỳ phải qua hai cấp duyệt: cán bộ Trung tâm Quản lý và Điều hành duyệt cấp 1, cán bộ Sở Giao thông Vận tải duyệt cấp 2, và cán bộ Sở Tài chính cùng duyệt cấp 2 khi kỳ có trợ giá. Người duyệt là tác nhân cha của ba loại cán bộ này. Use case Duyệt kỳ luôn gọi ba use case: Xem chi tiết kỳ, vì màn duyệt hiện nội dung kỳ để người duyệt đọc trước khi quyết định; Kiểm tra mã băm dữ liệu đầu vào; và Kiểm tra quyền theo cấu hình người duyệt. Hai use case mở rộng là Từ chối kỳ và Kỳ tự bị từ chối vì dữ liệu đổi. Use case Từ chối kỳ luôn gọi use case Đính kèm bằng chứng.
 
-Hình 2.7. Biểu đồ use case chi tiết chức năng duyệt kỳ
+Hình 3.8. Biểu đồ use case chi tiết chức năng duyệt kỳ
 
-Bảng 2.15. Kịch bản use case duyệt kỳ
+Bảng 3.15. Kịch bản use case duyệt kỳ
 
 | Tên use case | Duyệt kỳ |
 |---|---|
@@ -110,7 +110,7 @@ Bảng 2.15. Kịch bản use case duyệt kỳ
 | Luồng sự kiện chính | 1. Người duyệt mở kỳ từ việc chờ và đọc chi tiết kỳ: các dòng kỳ, sao kê, lịch sử duyệt (use case Xem chi tiết kỳ).<br>2. Người duyệt bấm Duyệt, có thể nhập ghi chú.<br>3. Hệ thống kiểm tra người duyệt không phải người lập kỳ.<br>4. Hệ thống kiểm tra kỳ đang chờ duyệt.<br>5. Hệ thống tính lại mã băm dữ liệu đầu vào (use case Kiểm tra mã băm dữ liệu đầu vào).<br>6. Hệ thống kiểm tra người duyệt chưa quyết định lần nào ở phiên bản này, rồi khớp vai trò và tổ chức của người đó với các dòng cấu hình (use case Kiểm tra quyền theo cấu hình người duyệt).<br>7. Hệ thống ghi lượt duyệt.<br>8. Hệ thống kiểm tra cấp hiện tại đã đủ chưa và chuyển trạng thái của kỳ tương ứng. |
 | Luồng ngoại lệ | 3.1. Người duyệt chính là người lập kỳ, hoặc đã có một lượt duyệt của chính người đó ở phiên bản này.<br>3.2. Hệ thống từ chối. Mọi người duyệt trong cùng một phiên bản phải là những người khác nhau.<br>6.1. Vai trò hoặc loại tổ chức của người duyệt không khớp dòng cấu hình nào.<br>6.2. Hệ thống từ chối, dù người đó có quyền duyệt nói chung.<br>8.1. Kỳ có trợ giá và mới một Sở duyệt, hoặc cấp 2 chưa đủ các dòng áp dụng.<br>8.2. Kỳ giữ trạng thái đã duyệt cấp 1 và chờ người còn lại.<br>5.1. Mã băm khác mã đã lưu (use case Kỳ tự bị từ chối vì dữ liệu đổi).<br>5.2. Hệ thống chuyển kỳ sang bị từ chối với lý do dữ liệu đầu vào đã đổi, trả lỗi xung đột và không ghi lượt duyệt. |
 
-Bảng 2.16. Kịch bản use case từ chối kỳ
+Bảng 3.16. Kịch bản use case từ chối kỳ
 
 | Tên use case | Từ chối kỳ |
 |---|---|
@@ -125,9 +125,9 @@ Use case xem kỳ quyết toán
 
 Người lập kỳ, kế toán nhà vận hành và người duyệt cùng xem kỳ, nhưng mỗi người thấy một phạm vi khác nhau. Use case Xem kỳ quyết toán luôn gọi use case Lọc theo phạm vi người xem. Hai use case mở rộng là So sánh phiên bản và Xem lịch sử duyệt.
 
-Hình 2.8. Biểu đồ use case chi tiết chức năng xem kỳ quyết toán
+Hình 3.9. Biểu đồ use case chi tiết chức năng xem kỳ quyết toán
 
-Bảng 2.17. Kịch bản use case xem kỳ quyết toán
+Bảng 3.17. Kịch bản use case xem kỳ quyết toán
 
 | Tên use case | Xem kỳ quyết toán |
 |---|---|
@@ -138,7 +138,7 @@ Bảng 2.17. Kịch bản use case xem kỳ quyết toán
 | Luồng sự kiện chính | 1. Người dùng mở danh sách kỳ, mới nhất trước, rồi chọn một kỳ.<br>2. Hệ thống lọc dữ liệu theo phạm vi của người xem (use case Lọc theo phạm vi người xem). Người có phạm vi toàn bộ thấy kỳ đầy đủ.<br>3. Hệ thống hiển thị đầu kỳ, các sao kê của phiên bản hiện tại và các dòng của kỳ. |
 | Luồng ngoại lệ | 2.1. Người xem là kế toán nhà vận hành.<br>2.2. Hệ thống chỉ hiển thị đầu kỳ, không có tổng tiền, mã băm đầu vào, người lập và ghi chú, cùng sao kê và dòng của đơn vị mình. Danh sách chỉ gồm kỳ có sao kê của đơn vị mình, kỳ khác báo không tìm thấy.<br>3.1. Kỳ đã có từ phiên bản thứ hai và người dùng bấm So sánh phiên bản.<br>3.2. Hệ thống so phiên bản hiện tại với phiên bản liền trước, nêu số tiền của từng tổ chức, tuyến, loại doanh thu ở mỗi phiên bản và chênh lệch. Kế toán chỉ thấy đơn vị mình.<br>3.3. Người dùng bấm Xem lịch sử duyệt.<br>3.4. Hệ thống hiển thị các lượt duyệt kèm quyết định, thời điểm, ghi chú và tệp đính kèm có thể tải về. |
 
-Bảng 2.18. Kịch bản use case xem việc chờ
+Bảng 3.18. Kịch bản use case xem việc chờ
 
 | Tên use case | Xem việc chờ |
 |---|---|

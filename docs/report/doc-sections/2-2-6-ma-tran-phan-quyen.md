@@ -4,7 +4,7 @@ Mỗi vai trò còn có một phạm vi dữ liệu. Phạm vi `ALL` xem đượ
 
 Ba bảng dưới đây liệt kê quyền của từng vai trò. Mỗi dòng là một quyền, ghi theo chức năng mà quyền cho phép. Hai bảng đầu là quyền nghiệp vụ, chia theo nhóm vai trò để mỗi bảng đủ rộng: bảng thứ nhất cho hành khách, đơn vị vận hành, chăm sóc khách hàng và kiểm toán, bảng thứ hai cho các vai trò lập và duyệt bù trừ. Bảng thứ ba là quyền quản trị tài khoản nhân viên. Dấu ✔ nghĩa là vai trò có quyền trên toàn bộ dữ liệu trong phạm vi của mình. Chữ "đơn vị" nghĩa là có quyền nhưng chỉ trên dữ liệu của đơn vị mình. Chữ "của mình" nghĩa là chỉ trên dữ liệu của chính hành khách. "Cấp 1" và "cấp 2" là cấp duyệt mà vai trò được tính. Bốn quyền nhạy cảm (cờ `IsSensitive` trong bảng quyền) có ghi chú "nhạy cảm" ở cột chức năng.
 
-Bảng 2.3. Ma trận phân quyền của hành khách, đơn vị vận hành, hỗ trợ và kiểm toán
+Bảng 3.24. Ma trận phân quyền của hành khách, đơn vị vận hành, hỗ trợ và kiểm toán
 
 | STT | Chức năng | Hành khách | NV quầy/ga | Kế toán NVH | CSKH | Kiểm toán |
 |---|---|---|---|---|---|---|
@@ -22,7 +22,7 @@ Bảng 2.3. Ma trận phân quyền của hành khách, đơn vị vận hành, 
 | 12 | Xem cảnh báo gian lận (nhạy cảm) | | | | ✔ | ✔ |
 | 13 | Đọc nhật ký kiểm toán | | | | | ✔ |
 
-Bảng 2.4. Ma trận phân quyền của các vai trò lập và duyệt bù trừ
+Bảng 3.25. Ma trận phân quyền của các vai trò lập và duyệt bù trừ
 
 | STT | Chức năng | Lập kỳ (QL&ĐH) | Duyệt cấp 1 (QL&ĐH) | Sở GTVT | Sở TC (xem) | Sở TC (duyệt) |
 |---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ Bảng 2.4. Ma trận phân quyền của các vai trò lập và duyệt bù tr
 | 6 | Quản lý chính sách giá (nhạy cảm) | | | ✔ | | |
 | 7 | Xem cảnh báo gian lận (nhạy cảm) | | ✔ | ✔ | | |
 
-Bảng 2.5. Ma trận phân quyền quản trị tài khoản nhân viên
+Bảng 3.26. Ma trận phân quyền quản trị tài khoản nhân viên
 
 | STT | Chức năng | Quản trị hệ thống | Quản trị tổ chức |
 |---|---|---|---|

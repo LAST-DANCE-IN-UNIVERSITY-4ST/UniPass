@@ -12,6 +12,8 @@
 //   node scripts/gdocs.mjs fit-table --heading "..." --widths 7,14,29,50 [--yes]   set column widths as percentages of the text width
 //   (add-column also takes --widths, one percentage per column including the new one)
 //   node scripts/gdocs.mjs format-section --heading "..." [--yes]    apply the school format to text already in a section
+//   node scripts/gdocs.mjs link-citations [--only "48-56"] [--fix-wrong] [--yes]   link each unlinked "[n]" to the URL / DOI of reference n
+//     (style only, no text change); --fix-wrong also resets links of those numbers that point elsewhere than their entry
 // insert-after-heading and format-section are dry runs until --yes is given. Inserted text gets the school format
 // (see FORMAT below) unless --no-format is passed.
 // Needs Node 18+ and these keys in .env: GOOGLE_DOCS_REPORT_ID, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET.
@@ -484,6 +486,96 @@ const bulletRequest = (run) => ({
   },
 });
 
+// ---------- citation links ----------
+
+// Every paragraph of the body, tables included, in document order.
+function allParagraphs(content, out = []) {
+  for (const el of content ?? []) {
+    if (el.paragraph) out.push(el);
+    for (const row of el.table?.tableRows ?? []) for (const cell of row.tableCells) allParagraphs(cell.content, out);
+  }
+  return out;
+}
+
+const linkKind = (link) => (link.bookmarkId || link.bookmark ? "bookmark" : link.headingId || link.heading ? "heading" : link.url ? "url" : "other");
+const linkTarget = (link) => link.bookmarkId ?? link.bookmark?.id ?? link.headingId ?? link.heading?.id ?? link.url;
+
+// Where reference n sends the reader: the URL written in its entry, else its DOI, else the reference list heading
+// (the Docs API cannot create a bookmark on the entry).
+function referenceLink(entryText, refHeading) {
+  const urls = entryText.match(/https?:\/\/[^\s,;]+/g);
+  if (urls) return { url: urls.at(-1).replace(/[.)]+$/, "") };
+  const doi = entryText.match(/\bDOI\s+(10\.\d{4,9}\/[^\s,;]+)/i);
+  if (doi) return { url: `https://doi.org/${doi[1].replace(/[.)]+$/, "")}` };
+  return { headingId: refHeading.id };
+}
+
+const sameTarget = (a, b) => String(linkTarget(a) ?? "").replace(/\/+$/, "") === String(linkTarget(b) ?? "").replace(/\/+$/, "");
+
+// Links each "[n]" that has no link yet to the source of reference n (see referenceLink). Links that already exist are
+// never changed; the ones that point somewhere else than their entry are only reported.
+// Only the link style of the "n" characters changes; no text is added or removed.
+export function buildCitationLinks(doc, refHeadingText, fromHeadingText, only = null, fixWrong = false) {
+  const headings = findHeadings(doc);
+  const refHeading = pickHeading(headings, refHeadingText);
+  const refNext = headings.find((h) => h.start > refHeading.start);
+  const fromStart = fromHeadingText ? pickHeading(headings, fromHeadingText).start : 0;
+  const inRefs = (i) => i >= refHeading.start && (!refNext || i < refNext.start);
+  const refs = new Map();
+  const markers = [];
+  for (const p of allParagraphs(doc.body.content)) {
+    const runs = p.paragraph.elements.filter((e) => e.textRun);
+    const text = runs.map((e) => e.textRun.content).join("");
+    if (inRefs(p.startIndex)) {
+      const m = text.match(/^\s*\[(\d+)\]/);
+      if (m) refs.set(Number(m[1]), referenceLink(text, refHeading));
+      continue;
+    }
+    if (p.startIndex < fromStart) continue;
+    // A marker may be split over several runs (a link on part of it): scan the paragraph text and map back to runs.
+    const spans = [];
+    let at = 0;
+    for (const e of runs) {
+      spans.push({ from: at, to: at + e.textRun.content.length, doc: e.startIndex, link: e.textRun.textStyle?.link });
+      at += e.textRun.content.length;
+    }
+    const docIndex = (i) => { const s = spans.find((x) => i >= x.from && i < x.to); return s ? s.doc + (i - s.from) : null; };
+    const linksOver = (from, to) => spans.filter((s) => s.from < to && s.to > from);
+    for (const m of text.matchAll(/\[(\d+)\]/g)) {
+      const start = docIndex(m.index);
+      const last = docIndex(m.index + m[0].length - 1);
+      if (start == null || last == null || last - start !== m[0].length - 1) continue;
+      const over = linksOver(m.index, m.index + m[0].length);
+      // Linked = every character of "[n]" carries the same link; anything less is redone on the whole marker.
+      const link = over.every((s) => s.link && sameTarget(s.link, over[0].link)) ? over[0].link : undefined;
+      markers.push({ n: Number(m[1]), start, end: last + 1, link, partial: !link && over.some((s) => s.link), context: text.slice(Math.max(0, m.index - 30), m.index).replace(/\s+/g, " ") });
+    }
+  }
+  const linkKinds = {};
+  const wrong = [];
+  for (const mk of markers.filter((x) => x.link)) {
+    linkKinds[linkKind(mk.link)] = (linkKinds[linkKind(mk.link)] ?? 0) + 1;
+    if (refs.has(mk.n) && !sameTarget(mk.link, refs.get(mk.n))) wrong.push({ n: mk.n, now: linkTarget(mk.link), entry: linkTarget(refs.get(mk.n)), context: mk.context, start: mk.start, end: mk.end });
+  }
+  const todo = [];
+  const missing = new Set();
+  const requests = [];
+  const sectionOf = (i) => headings.filter((h) => h.start < i).at(-1)?.text ?? "(before the first heading)";
+  for (const mk of markers.filter((x) => !x.link && (!only || only.has(x.n)))) {
+    if (!refs.has(mk.n)) { missing.add(mk.n); continue; }
+    const link = refs.get(mk.n);
+    todo.push({ n: mk.n, target: `${linkKind(link)} ${linkTarget(link)}`, context: mk.context, section: sectionOf(mk.start) });
+    requests.push({ updateTextStyle: { range: { startIndex: mk.start, endIndex: mk.end }, textStyle: { link }, fields: "link" } });
+  }
+  // --fix-wrong: a link that points elsewhere than its entry is set to the entry's target, only for the numbers in --only.
+  if (fixWrong) {
+    if (!only) throw new Error("--fix-wrong needs --only, so links of other chapters are never changed by accident.");
+    for (const w of wrong.filter((x) => only.has(x.n))) requests.push({ updateTextStyle: { range: { startIndex: w.start, endIndex: w.end }, textStyle: { link: refs.get(w.n) }, fields: "link" } });
+  }
+  const viaUrl = [...refs.values()].filter((l) => l.url).length;
+  return { refHeading: refHeading.text, refs, viaUrl, total: markers.length, linked: markers.filter((x) => x.link).length, linkKinds, todo, wrong, missing, requests };
+}
+
 // ---------- commands ----------
 
 function flag(args, name) {
@@ -512,6 +604,97 @@ async function main() {
     const next = headings.find((h) => h.start > heading.start);
     console.log(`Heading : ${heading.text}\n`);
     for (const line of describeSection(doc, heading, next)) console.log(line);
+    return;
+  }
+  if (cmd === "inventory") {
+    // Read-only. Walks the body in order and prints headings, captions ("Bảng/Hình n.m."), tables and pictures,
+    // so a caption can be checked against the picture or table next to it.
+    const doc = await getDoc();
+    for (const el of doc.body.content) {
+      if (el.table) { console.log(`  [table ${el.table.rows} rows x ${el.table.columns} columns]`); continue; }
+      if (!el.paragraph) continue;
+      const text = el.paragraph.elements.map((e) => e.textRun?.content ?? "").join("").trim();
+      const pics = el.paragraph.elements.filter((e) => e.inlineObjectElement || e.positionedObjectElement).length;
+      const style = el.paragraph.paragraphStyle?.namedStyleType ?? "";
+      if (/^HEADING_/.test(style) && text) console.log(`## ${text}`);
+      else if (pics) console.log(`  [picture x${pics}]${text ? " " + text : ""}`);
+      else if (CAPTION.test(text) || /^(Bảng|Hình) \d+\.x\./.test(text)) console.log(`  ${text}`);
+    }
+    return;
+  }
+  if (cmd === "renumber") {
+    // Renames captions. The file holds one pair per line: "| old caption | new caption |", each the full caption
+    // line ("Hình 4.1. Tên"). Every occurrence in the Doc is renamed, the list pages included. Only the label
+    // changes; the title is repeated so that two captions never match each other.
+    const file = flag(args, "file");
+    if (!file) throw new Error("--file is required.");
+    const pairs = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !isTableRule(l)).map(tableCells)
+      .map(([from, to]) => ({ from, to }));
+    const label = /^(Bảng|Hình) \d+\.(\d+|x)\.\s/; // "4.x" marks a caption whose number is not set yet
+    if (!pairs.length || pairs.some((p) => !label.test(p.from) || !CAPTION.test(p.to) || p.from === p.to)) throw new Error('Each line must be "| old caption | new caption |", both starting "Bảng n.m." or "Hình n.m.", and different.');
+    const olds = new Set(pairs.map((p) => p.from));
+    if (olds.size !== pairs.length) throw new Error("The same old caption appears twice in the file.");
+    // A renamed caption must not become another pair's old text (it would be renamed twice), and an old text must not
+    // be the start of another old text (a shorter match would hit a longer caption).
+    for (const p of pairs) {
+      if (olds.has(p.to)) throw new Error(`"${p.to}" is also an old caption in the file; the rename would chain.`);
+      for (const o of olds) if (o !== p.from && o.startsWith(p.from)) throw new Error(`"${p.from}" is the start of another old caption "${o}".`);
+    }
+    const doc = await getDoc();
+    const all = allParagraphs(doc.body.content).map((el) => el.paragraph.elements.map((e) => e.textRun?.content ?? "").join("")).join("\n");
+    let missing = 0;
+    for (const p of pairs) {
+      const hits = all.split(p.from).length - 1;
+      if (!hits) missing++;
+      console.log(`${hits} x  ${p.from}  ->  ${p.to}${hits ? "" : "   (NOT FOUND, skipped)"}`);
+    }
+    console.log(`\n${pairs.length - missing} caption(s) will change. Only the label inside a caption is replaced. Nothing is deleted.`);
+    if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    const requests = pairs.filter((p) => all.includes(p.from)).map((p) => ({ replaceAllText: { containsText: { text: p.from, matchCase: true }, replaceText: p.to } }));
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "edit-list") {
+    // Edits single lines of the list page (the section of --heading, default DANH MỤC BẢNG BIỂU). One op per line:
+    //   | - | caption |            deletes the line whose whole text is exactly this caption
+    //   | anchor | new caption |    inserts a new line right after the line whose whole text is exactly the anchor
+    // Ops run in file order, each on the Doc as the one before left it. Only lines inside the list section are touched.
+    const file = flag(args, "file");
+    if (!file) throw new Error("--file is required.");
+    const ops = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !isTableRule(l)).map(tableCells)
+      .map(([a, b]) => (a === "-" ? { del: b } : { anchor: a, add: b }));
+    if (!ops.length || ops.some((o) => !(o.del ?? o.add))) throw new Error('Each line must be "| - | caption |" or "| anchor | new caption |".');
+    const wanted = flag(args, "heading") ?? "DANH MỤC BẢNG BIỂU";
+    const listParas = (doc) => {
+      const headings = findHeadings(doc);
+      const heading = pickHeading(headings, wanted);
+      const next = headings.find((h) => h.start > heading.start);
+      return doc.body.content.filter((el) => el.paragraph && el.startIndex >= heading.end && (!next || el.endIndex <= next.start))
+        .map((el) => ({ el, text: el.paragraph.elements.map((e) => e.textRun?.content ?? "").join("").trim() }));
+    };
+    const find = (doc, text) => { const hits = listParas(doc).filter((p) => p.text === text); return hits.length === 1 ? hits[0] : hits.length ? null : undefined; };
+    const yes = args.includes("--yes");
+    let bad = 0;
+    for (const op of ops) {
+      const key = op.del ?? op.anchor;
+      const label = op.del ? `delete  ${op.del}` : `insert  ${op.add}   (after: ${op.anchor})`;
+      // Someone else may edit the Doc between the read and the write; then the revision no longer matches. Read again and retry.
+      for (let attempt = 1; ; attempt++) {
+        const doc = await getDoc();
+        const hit = find(doc, key);
+        if (!hit) { bad++; console.log(`${label}   (${hit === null ? "ANCHOR MATCHES MORE THAN ONE LINE" : "LINE NOT FOUND"}, skipped)`); break; }
+        if (attempt === 1) console.log(label);
+        if (!yes) break;
+        const { startIndex, endIndex } = hit.el;
+        const requests = op.del
+          ? [{ deleteContentRange: { range: { startIndex, endIndex } } }]
+          : [{ insertText: { location: { index: endIndex - 1 }, text: `\n${op.add}` } }];
+        try { await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) }); break; }
+        catch (e) { if (attempt >= 4 || !/revision/i.test(e.message)) throw e; }
+      }
+    }
+    console.log(yes ? `\nWritten. ${bad} op(s) skipped.` : `\nDry run (anchors are checked against the Doc as it is now, so an anchor that a rename creates shows NOT FOUND until the rename is written). Nothing was written. Add --yes to write.`);
     return;
   }
   if (cmd === "append-rows") {
@@ -622,6 +805,31 @@ async function main() {
     console.log("\nWritten.");
     return;
   }
+  if (cmd === "link-citations") {
+    const doc = await getDoc();
+    // --only "48-56,60": link only these reference numbers (the others stay as they are).
+    const onlyArg = flag(args, "only");
+    const only = onlyArg ? new Set(onlyArg.split(",").flatMap((part) => {
+      const [a, b] = part.split("-").map((x) => Number(x.trim()));
+      if (!Number.isInteger(a) || (b !== undefined && !Number.isInteger(b))) throw new Error('--only takes numbers and ranges, for example "48-56,60".');
+      return Array.from({ length: (b ?? a) - a + 1 }, (_, k) => a + k);
+    })) : null;
+    const plan = buildCitationLinks(doc, flag(args, "heading") ?? "TÀI LIỆU THAM KHẢO", flag(args, "from-heading"), only, args.includes("--fix-wrong"));
+    console.log(`References: ${plan.refs.size} entries under "${plan.refHeading}" (${plan.viaUrl} with a URL or DOI, the rest link to the heading).`);
+    console.log(`Markers   : ${plan.total} citation number(s) in the text, ${plan.linked} already linked, ${plan.todo.length} to link.`);
+    for (const [kind, n] of Object.entries(plan.linkKinds)) console.log(`  already linked to ${kind}: ${n}`);
+    for (const t of plan.todo.slice(0, 40)) console.log(`  [${t.n}] in "${t.section}" -> ${t.target}  …${t.context}…`);
+    if (plan.todo.length > 40) console.log(`  … ${plan.todo.length - 40} more`);
+    if (plan.wrong.length) {
+      console.log(`Existing links that point elsewhere than their entry (not changed): ${plan.wrong.length}`);
+      for (const w of plan.wrong) console.log(`  [${w.n}] now ${w.now}  entry ${w.entry}  …${w.context}…`);
+    }
+    if (plan.missing.size) console.log(`No reference entry for:${[...plan.missing].sort((a, b) => a - b).map((n) => `[${n}]`).join(" ")}`);
+    if (!args.includes("--yes") || !plan.requests.length) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: plan.requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log(`\nWritten: ${plan.requests.length} link(s).`);
+    return;
+  }
   if (cmd === "insert-after-heading") {
     const file = flag(args, "file");
     if (!file) throw new Error("--file is required.");
@@ -666,7 +874,7 @@ async function main() {
     console.log("\nWritten.");
     return;
   }
-  throw new Error("Usage: node scripts/gdocs.mjs login | toc | get-url --heading <text> | insert-after-heading --heading <text> --file <md> [--yes] [--no-format] [--list] | read-section --heading <text> | append-rows --heading <text> --file <md> [--yes] | add-column --heading <text> --file <md> [--yes] | set-cells --heading <text> --file <md> [--yes] | fit-table --heading <text> --widths <a,b,..> [--yes] | format-section --heading <text> [--yes]");
+  throw new Error("Usage: node scripts/gdocs.mjs login | toc | get-url --heading <text> | insert-after-heading --heading <text> --file <md> [--yes] [--no-format] [--list] | read-section --heading <text> | inventory | renumber --file <md> [--yes] | edit-list --file <md> [--heading <text>] [--yes] | append-rows --heading <text> --file <md> [--yes] | add-column --heading <text> --file <md> [--yes] | set-cells --heading <text> --file <md> [--yes] | fit-table --heading <text> --widths <a,b,..> [--yes] | format-section --heading <text> [--yes]");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

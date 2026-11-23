@@ -1,0 +1,64 @@
+@startuml
+' Hình 2.1. Kiến trúc tổng thể của gợi ý hành trình (mục 2.3)
+skinparam shadowing false
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam componentStyle uml2
+skinparam monochrome true
+left to right direction
+
+actor "Hành khách" as HK
+
+node "Trình duyệt" {
+  component "Giao diện web Next.js\n(trang tìm đường)" as WEB
+}
+
+node "Container server" {
+  component "Máy chủ Spring Boot" as SRV {
+    component "Tìm trạm gần\n(haversine)" as NEAR
+    component "Tìm đường\n(RAPTOR)" as RAPTOR
+    component "Tính cước\n(công thức duy nhất)" as FARE
+    component "Lọc Pareto và\nhàm điểm quy tắc" as PARETO
+    component "Bộ gọi xếp hạng\nvà dự phòng" as CLIENT
+  }
+}
+
+node "Container ai" {
+  component "Dịch vụ AI FastAPI" as AI {
+    component "Tầng giao tiếp\nPOST /journeys/rank" as API
+    component "Tầng ứng dụng" as APP
+    component "Tầng miền\n(logit đa thức)" as DOM
+  }
+  artifact "Tệp mô hình JSON\n(mã, phiên bản, 5 hệ số β)" as MODEL
+}
+
+node "Huấn luyện ngoại tuyến" {
+  component "Script mô phỏng\nvà ước lượng Newton" as TRAIN
+}
+
+database "PostgreSQL" as DB {
+  component "Tuyến, điểm dừng,\nbảng giá" as NET
+  component "Nhật ký hệ thống" as LOG
+}
+
+HK --> WEB : chọn điểm đi,\nđiểm đến, ưu tiên
+WEB --> SRV : HTTP, yêu cầu tìm đường
+NEAR --> RAPTOR
+RAPTOR --> FARE
+FARE --> PARETO
+PARETO --> CLIENT : 5 ứng viên
+CLIENT --> API : đặc trưng ứng viên\nvà hồ sơ hành khách
+API --> APP
+APP --> DOM
+API ..> CLIENT : thứ tự, xác suất,\nphần đóng góp
+MODEL ..> API : nạp khi khởi động
+TRAIN ..> MODEL : ghi hệ số β
+SRV --> NET : chỉ đọc
+CLIENT --> LOG : cảnh báo khi dự phòng
+SRV ..> WEB : tối đa 3 hành trình,\ncước, câu giải thích
+
+note bottom of AI
+  Không có kết nối cơ sở dữ liệu.
+  Không tính cước, không trả số tiền.
+end note
+@enduml

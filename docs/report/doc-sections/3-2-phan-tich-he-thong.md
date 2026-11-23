@@ -1,0 +1,1 @@
+Mục này phân tích UniPass từ hiện trạng đến người dùng và chức năng. Mục 3.2.1 nêu cách Hà Nội đặt giá và bán vé trước khi có vé liên thông, và yêu cầu nào của hệ thống trả lời từng vấn đề. Mục 3.2.2 liệt kê các tác nhân. Các mục sau trình bày use case, phân quyền và các lớp thực thể.

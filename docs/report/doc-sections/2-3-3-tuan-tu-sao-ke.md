@@ -30,6 +30,6 @@ Kịch bản phiên bản 3 của chức năng xem chi tiết sao kê và xác n
 28. Hàm confirmStatement() của OperatorStatementController trả kết quả đóng trong ApiResponse về lớp ConfirmStatementModal.
 29. Hàm handleConfirm() hiển thị sao kê đã xác nhận hoặc báo lỗi.
 
-![Hình 2.50. Biểu đồ tuần tự xem và xác nhận sao kê](../../specs/kien/uc/img/seq-08-sao-ke.png)
+![Hình 3.15. Biểu đồ tuần tự xem và xác nhận sao kê](../../specs/kien/uc/img/seq-08-sao-ke.png)
 
-Hình 2.50. Biểu đồ tuần tự xem và xác nhận sao kê
+Hình 3.15. Biểu đồ tuần tự xem và xác nhận sao kê

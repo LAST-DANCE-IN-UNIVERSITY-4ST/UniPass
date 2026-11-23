@@ -2,7 +2,7 @@ Hệ thống UniPass có hai loại tài khoản người dùng là hành khách
 
 Các đối tượng và vai trò phân quyền tương ứng được nêu trong bảng dưới đây. Quyền chi tiết của từng vai trò nằm ở mục 2.2.6.
 
-Bảng 2.1. Đối tượng sử dụng hệ thống UniPass
+Bảng 3.2. Đối tượng sử dụng hệ thống UniPass
 
 | Đối tượng | Vai trò | Phạm vi dữ liệu | Việc chính trong hệ thống |
 |---|---|---|---|

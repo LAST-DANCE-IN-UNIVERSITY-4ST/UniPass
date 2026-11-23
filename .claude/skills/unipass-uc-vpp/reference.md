@@ -70,6 +70,19 @@ Shapes carry no `FillColor`: Visual Paradigm's defaults (light blue UML, orange 
 | Shape | No `requestFitSize`, no fill (default orange) |
 | FK | `DBForeignKey` connector, `from` = referenced table, `to` = referencing table; dashed crow's feet |
 
+## Component (`ComponentDiagram`)
+
+Verified on Visual Paradigm CE 18.1 (20/11/2026) with ImportXML probes and ExportXML.
+
+| Element | Needed |
+|---|---|
+| Layer frame | `modelType="Package"`, items as its `ChildModels`, item shapes in its `ChildShapes` (absolute coordinates). `FillColor` white so the blue items stay readable. `DiagramElementProperties` `IntegerProperty modelElementNameAlignment=0` puts the name top left (2 top right; none centres it inside the body, where lines cross it) |
+| Component / Artifact | `modelType="Component"` / `"Artifact"`, shape needs `Caption side="Center"` covering the box, or the name is not drawn (`FreeMove` draws nothing). VP adds the `<<component>>` / `<<artifact>>` line and the icon |
+| Node | `modelType="Node"`, draws its name without a caption |
+| Actor | `modelType="Actor"` is accepted inside a Package of a component diagram, `Caption side="South"` |
+| Line break in a name | `&#10;` in the `name` attribute and property |
+| Dependency | `modelType="Dependency"`, `from` client, `to` supplier: VP draws the open arrow at `to`. Name = label, `Caption` placed by hand. Connector `connectorStyle=1` **without** `requestRebuild`: a rebuild snaps the end to the actor figure and runs the line through its name |
+
 ## Quirks
 
 - Duplicate root model names become `Name`, `Name2`, … Share actors / classes / tables across diagrams.

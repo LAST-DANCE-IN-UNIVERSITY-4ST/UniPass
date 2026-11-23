@@ -342,6 +342,11 @@ function describe(spec) {
     } else if (d.type === "class") {
       const c = new Map((d.classes ?? []).map((x) => [x.id, x.name]))
       for (const r of d.relations ?? []) out.push(`- ${r.type ?? "association"}: ${c.get(r.from)} (${r.fromMult ?? "-"}) -> ${c.get(r.to)} (${r.toMult ?? "-"})`)
+    } else if (d.type === "component") {
+      const flat = (t) => String(t).replace(/\n/g, " ")
+      const n = new Map((d.frames ?? []).flatMap((f) => [[f.id, f.name], ...(f.items ?? []).map((it) => [it.id, it.name])]))
+      for (const f of d.frames ?? []) out.push(`${flat(f.name)}: ${(f.items ?? []).map((it) => flat(it.name)).join("; ")}`)
+      for (const l of d.links ?? []) out.push(`- ${flat(n.get(l.from))} phụ thuộc ${flat(n.get(l.to))}${l.label ? ` (${flat(l.label)})` : ""}`)
     }
     out.push("")
   }

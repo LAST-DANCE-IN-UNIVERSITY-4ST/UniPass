@@ -1,0 +1,13 @@
+{
+  "edition": "ce",
+  "vpHome": "C:/Program Files/Visual Paradigm CE 18.1",
+  "diagrams": {
+    "comp-ai-kien-truc-tong-the": {
+      "name": "Kien truc tong the goi y hanh trinh",
+      "type": "component",
+      "specSha256": "05ae6c1f71ed7bf879a4c26174c46f8ba975ef2b8f9b4856418117e56c098299",
+      "pngSha256": "40a062a8bcbf4829b9ad3eee8064ac70cf5b8aae2a6cd7cdb93b38bf86d61e49",
+      "renderedAt": "2026-11-20T11:11:10.242Z"
+    }
+  }
+}

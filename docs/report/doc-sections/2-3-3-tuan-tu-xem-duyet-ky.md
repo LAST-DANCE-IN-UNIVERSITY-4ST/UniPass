@@ -38,6 +38,6 @@ Kịch bản phiên bản 3 của chức năng xem chi tiết kỳ và duyệt k
 36. Hàm approveRun() của SettlementRunController trả kết quả đóng trong ApiResponse về lớp ApproveRunModal.
 37. Hàm handleApprove() hiển thị trạng thái mới của kỳ hoặc báo lỗi.
 
-![Hình 2.51. Biểu đồ tuần tự xem chi tiết kỳ và duyệt kỳ](../../specs/kien/uc/img/seq-09-xem-duyet-ky.png)
+![Hình 3.16. Biểu đồ tuần tự xem chi tiết kỳ và duyệt kỳ](../../specs/kien/uc/img/seq-09-xem-duyet-ky.png)
 
-Hình 2.51. Biểu đồ tuần tự xem chi tiết kỳ và duyệt kỳ
+Hình 3.16. Biểu đồ tuần tự xem chi tiết kỳ và duyệt kỳ

@@ -9,13 +9,14 @@
         {
           "id": "permission",
           "name": "Permission",
-          "row": 0,
+          "row": 1,
           "col": 0,
           "attributes": [
             "-permissionCode: String",
             "-resourceCode: String",
             "-actionCode: String",
-            "-isSensitive: Boolean"
+            "-isSensitive: Boolean",
+            "-description: String"
           ],
           "entity": "Permission"
         },
@@ -31,13 +32,14 @@
         {
           "id": "role",
           "name": "Role",
-          "row": 0,
+          "row": 1,
           "col": 2,
           "attributes": [
             "-roleCode: String",
             "-roleName: String",
             "-roleScopeType: String",
-            "-dataScope: String"
+            "-dataScope: String",
+            "-isSystemRole: Boolean"
           ],
           "entity": "Role"
         },
@@ -49,6 +51,7 @@
           "attributes": [
             "-validFrom: DateTime",
             "-validTo: DateTime",
+            "-grantedBy: User",
             "-reason: String"
           ],
           "entity": "UserRole"
@@ -57,19 +60,21 @@
           "id": "organization",
           "name": "Organization",
           "row": 0,
-          "col": 4,
+          "col": 5,
           "attributes": [
             "-organizationCode: String",
             "-organizationName: String",
             "-organizationType: String",
-            "-isSettlementParty: Boolean"
+            "-taxCode: String",
+            "-isSettlementParty: Boolean",
+            "-isActive: Boolean"
           ],
           "entity": "Organization"
         },
         {
           "id": "routeoperator",
           "name": "RouteOperator",
-          "row": 0,
+          "row": 1,
           "col": 6,
           "attributes": [
             "-validFrom: Date",
@@ -88,46 +93,63 @@
             "-routeCode: String",
             "-routeName: String",
             "-routeKind: String",
-            "-isSubsidized: Boolean"
+            "-isSubsidized: Boolean",
+            "-openedDate: Date",
+            "-closedDate: Date",
+            "-status: String"
           ],
           "entity": "Route"
         },
         {
           "id": "entitlementtype",
           "name": "EntitlementType",
-          "row": 1,
-          "col": 0,
+          "row": 2,
+          "col": 1,
           "attributes": [
             "-entitlementCode: String",
             "-entitlementName: String",
             "-entitlementClass: String",
-            "-minAgeYears: Integer"
+            "-autoDerivedFromDob: Boolean",
+            "-minAgeYears: Integer",
+            "-maxAgeYears: Integer",
+            "-requiresEvidence: Boolean",
+            "-defaultValidityMonths: Integer"
           ],
           "entity": "EntitlementType"
         },
         {
           "id": "passengerentitlement",
           "name": "PassengerEntitlement",
-          "row": 1,
-          "col": 1,
+          "row": 2,
+          "col": 2,
           "attributes": [
             "-approvalStatus: String",
             "-validFrom: Date",
             "-validTo: Date",
-            "-sourceChannel: String"
+            "-sourceChannel: String",
+            "-issuerName: String",
+            "-issuerReference: String",
+            "-documentExpiry: String",
+            "-reviewedBy: User",
+            "-reviewedAt: DateTime",
+            "-rejectReason: String",
+            "-matchNote: String"
           ],
           "entity": "PassengerEntitlement"
         },
         {
           "id": "passenger",
           "name": "Passenger",
-          "row": 1,
-          "col": 2,
+          "row": 2,
+          "col": 3,
           "attributes": [
             "-fullName: String",
             "-dateOfBirth: Date",
             "-gender: String",
-            "-email: String"
+            "-email: String",
+            "-verificationLevel: String",
+            "-status: String",
+            "-preferredLanguage: String"
           ],
           "entity": "Passenger"
         },
@@ -135,12 +157,16 @@
           "id": "user",
           "name": "User",
           "row": 1,
-          "col": 3,
+          "col": 4,
           "attributes": [
-            "-loginIdentifier: String",
             "-userType: String",
+            "-loginIdentifier: String",
             "-status: String",
-            "-lockedUntil: DateTime"
+            "-failedLoginCount: Integer",
+            "-lockedUntil: DateTime",
+            "-lastLoginAt: DateTime",
+            "-passwordChangedAt: DateTime",
+            "-mustChangePassword: Boolean"
           ],
           "entity": "UserAccount"
         },
@@ -148,25 +174,30 @@
           "id": "staff",
           "name": "Staff",
           "row": 1,
-          "col": 4,
+          "col": 5,
           "attributes": [
             "-staffCode: String",
             "-fullName: String",
             "-email: String",
-            "-jobTitle: String"
+            "-phoneNumber: String",
+            "-jobTitle: String",
+            "-isActive: Boolean"
           ],
           "entity": "Staff"
         },
         {
           "id": "afcdevice",
           "name": "AfcDevice",
-          "row": 1,
-          "col": 5,
+          "row": 2,
+          "col": 6,
           "attributes": [
             "-deviceSerial: String",
             "-deviceType: String",
-            "-status: String",
-            "-lastHeartbeatAt: DateTime"
+            "-doorRole: String",
+            "-firmwareVersion: String",
+            "-clockOffsetSeconds: Integer",
+            "-lastHeartbeatAt: DateTime",
+            "-status: String"
           ],
           "entity": "AfcDevice"
         },
@@ -177,6 +208,8 @@
           "col": 7,
           "attributes": [
             "-directionCode: String",
+            "-variantName: String",
+            "-version: Integer",
             "-totalDistanceM: Integer",
             "-validFrom: Date",
             "-validTo: Date"
@@ -187,21 +220,26 @@
           "id": "notification",
           "name": "Notification",
           "row": 2,
-          "col": 0,
+          "col": 5,
           "attributes": [
             "-channel: String",
             "-title: String",
             "-body: String",
-            "-status: String"
+            "-status: String",
+            "-scheduledAt: DateTime",
+            "-sentAt: DateTime",
+            "-readAt: DateTime",
+            "-errorMessage: String"
           ],
           "entity": "Notification"
         },
         {
           "id": "ledgerentry",
           "name": "LedgerEntry",
-          "row": 2,
-          "col": 1,
+          "row": 4,
+          "col": 4,
           "attributes": [
+            "-postedAt: DateTime",
             "-entryType: String",
             "-direction: String",
             "-amountVnd: Long",
@@ -211,8 +249,8 @@
         {
           "id": "transitaccount",
           "name": "TransitAccount",
-          "row": 2,
-          "col": 2,
+          "row": 3,
+          "col": 3,
           "attributes": [
             "-accountType: String",
             "-status: String",
@@ -224,38 +262,49 @@
         {
           "id": "faremedium",
           "name": "FareMedium",
-          "row": 2,
-          "col": 3,
+          "row": 3,
+          "col": 4,
           "attributes": [
             "-mediumType: String",
             "-tokenLast4: String",
             "-status: String",
-            "-issuedAt: DateTime"
+            "-issuedAt: DateTime",
+            "-expiresAt: DateTime",
+            "-blockedAt: DateTime",
+            "-blockReason: String"
           ],
           "entity": "FareMedium"
         },
         {
           "id": "tapevent",
           "name": "TapEvent",
-          "row": 2,
-          "col": 4,
+          "row": 3,
+          "col": 5,
           "attributes": [
-            "-tapType: String",
+            "-deviceSeq: Long",
             "-tappedAt: DateTime",
+            "-receivedAt: DateTime",
+            "-isOffline: Boolean",
+            "-tapType: String",
             "-resultCode: String",
-            "-denyReason: String"
+            "-denyReason: String",
+            "-tripKey: String",
+            "-isRepeat: Boolean"
           ]
         },
         {
           "id": "stop",
           "name": "Stop",
-          "row": 2,
-          "col": 6,
+          "row": 3,
+          "col": 7,
           "attributes": [
             "-stopCode: String",
             "-stopName: String",
+            "-stopKind: String",
             "-latitude: Decimal",
-            "-longitude: Decimal"
+            "-longitude: Decimal",
+            "-zoneCode: String",
+            "-status: String"
           ],
           "entity": "Stop"
         },
@@ -263,7 +312,7 @@
           "id": "routevariantstop",
           "name": "RouteVariantStop",
           "row": 2,
-          "col": 7,
+          "col": 8,
           "attributes": [
             "-seqNo: Integer",
             "-cumulativeDistanceM: Integer",
@@ -274,12 +323,13 @@
         {
           "id": "fraudalert",
           "name": "FraudAlert",
-          "row": 3,
-          "col": 4,
+          "row": 4,
+          "col": 5,
           "attributes": [
             "-alertType: String",
             "-severity: String",
             "-riskScore: Decimal",
+            "-explanation: String",
             "-status: String"
           ],
           "entity": "FraudAlert"
@@ -287,64 +337,99 @@
         {
           "id": "ticketorder",
           "name": "TicketOrder",
-          "row": 3,
-          "col": 2,
+          "row": 4,
+          "col": 3,
           "attributes": [
             "-orderNo: String",
             "-channel: String",
             "-status: String",
-            "-totalAmountVnd: Long"
+            "-currencyCode: String",
+            "-subtotalVnd: Long",
+            "-discountVnd: Long",
+            "-totalAmountVnd: Long",
+            "-paidAmountVnd: Long",
+            "-placedAt: DateTime",
+            "-paidAt: DateTime",
+            "-issuedAt: DateTime"
           ],
           "entity": "TicketOrder"
         },
         {
           "id": "payment",
           "name": "Payment",
-          "row": 3,
+          "row": 5,
           "col": 3,
           "attributes": [
             "-purpose: String",
             "-method: String",
             "-direction: String",
-            "-amountVnd: Long"
+            "-amountVnd: Long",
+            "-status: String",
+            "-providerCode: String",
+            "-paidAt: DateTime"
           ],
           "entity": "Payment"
         },
         {
           "id": "ride",
           "name": "Ride",
-          "row": 3,
-          "col": 5,
+          "row": 4,
+          "col": 6,
           "attributes": [
             "-coverageType: String",
             "-boardedAt: DateTime",
             "-alightedAt: DateTime",
-            "-distanceM: Integer"
+            "-distanceM: Integer",
+            "-distanceSource: String",
+            "-exitInferred: Boolean",
+            "-baseFareVnd: Integer",
+            "-perKmVnd: Integer",
+            "-paymentClass: String",
+            "-heldAmountVnd: Long",
+            "-releasedAmountVnd: Long",
+            "-fareAmountVnd: Long",
+            "-fareWeightMilli: Long",
+            "-status: String",
+            "-fareStatus: String",
+            "-matchedAt: DateTime",
+            "-chargedAt: DateTime",
+            "-matchingVersion: Integer",
+            "-tripKey: String"
           ]
         },
         {
           "id": "farerule",
           "name": "FareRule",
-          "row": 3,
-          "col": 6,
+          "row": 4,
+          "col": 7,
           "attributes": [
             "-fareRuleCode: String",
             "-paymentClass: String",
             "-baseFareVnd: Integer",
-            "-perKmVnd: Integer"
+            "-perKmVnd: Integer",
+            "-distanceBasis: String",
+            "-roundingMode: String",
+            "-roundingUnitVnd: Integer",
+            "-status: String"
           ],
           "entity": "FareRule"
         },
         {
           "id": "ticketrecommendation",
           "name": "TicketRecommendation",
-          "row": 4,
+          "row": 3,
           "col": 1,
           "attributes": [
             "-observationStart: Date",
             "-observationEnd: Date",
             "-baselineCostVnd: Long",
-            "-estimatedSavingVnd: Long"
+            "-candidateCosts: String",
+            "-recommendedRiderClass: String",
+            "-estimatedSavingVnd: Long",
+            "-explanation: String",
+            "-status: String",
+            "-validUntil: DateTime",
+            "-generatedAt: DateTime"
           ],
           "entity": "TicketRecommendation"
         },
@@ -352,62 +437,87 @@
           "id": "ticketproduct",
           "name": "TicketProduct",
           "row": 4,
-          "col": 0,
+          "col": 1,
           "attributes": [
             "-productCode: String",
             "-productGroup: String",
             "-durationUnit: String",
-            "-validityDays: Integer"
+            "-validityDays: Integer",
+            "-activationPolicy: String",
+            "-requiresScopeRoute: Boolean",
+            "-requiresIdentifiedHolder: Boolean",
+            "-allocationMethod: String",
+            "-allowsPriorityPrice: Boolean",
+            "-isActive: Boolean"
           ],
           "entity": "TicketProduct"
         },
         {
           "id": "passengerticket",
           "name": "PassengerTicket",
-          "row": 4,
-          "col": 3,
+          "row": 5,
+          "col": 5,
           "attributes": [
             "-ticketNo: String",
-            "-status: String",
+            "-riderClassApplied: String",
             "-pricePaidVnd: Long",
-            "-activatedAt: DateTime"
+            "-status: String",
+            "-purchasedAt: DateTime",
+            "-activatedAt: DateTime",
+            "-validFrom: DateTime",
+            "-validTo: DateTime",
+            "-allocationStatus: String",
+            "-allocationWindowStart: Date",
+            "-allocationWindowEnd: Date",
+            "-refundedVnd: Long",
+            "-refundEffectiveFrom: Date"
           ],
           "entity": "PassengerTicket"
         },
         {
           "id": "passallocation",
           "name": "PassAllocation",
-          "row": 4,
-          "col": 4,
+          "row": 6,
+          "col": 5,
           "attributes": [
             "-windowStart: Date",
             "-windowEnd: Date",
+            "-isProvisional: Boolean",
             "-pricePaidVnd: Long",
-            "-totalWeightMilli: Long"
+            "-totalWeightMilli: Long",
+            "-formulaVersion: String",
+            "-allocationBucket: String",
+            "-status: String",
+            "-calculatedAt: DateTime"
           ],
           "entity": "PassAllocation"
         },
         {
           "id": "passallocationline",
           "name": "PassAllocationLine",
-          "row": 4,
-          "col": 5,
+          "row": 6,
+          "col": 6,
           "attributes": [
             "-boardingsCount: Integer",
             "-totalDistanceM: Long",
+            "-baseFareVndUsed: Integer",
+            "-perKmVndUsed: Integer",
             "-weightMilli: Long",
-            "-allocatedAmountVnd: Long"
+            "-allocatedAmountVnd: Long",
+            "-remainderRank: Integer"
           ],
           "entity": "PassAllocationLine"
         },
         {
           "id": "settlementapproval",
           "name": "SettlementApproval",
-          "row": 4,
+          "row": 6,
           "col": 7,
           "attributes": [
             "-stepNo: Integer",
+            "-runVersion: Integer",
             "-decision: String",
+            "-decidedBy: User",
             "-decidedAt: DateTime",
             "-comment: String"
           ],
@@ -419,6 +529,8 @@
           "row": 5,
           "col": 2,
           "attributes": [
+            "-lineNo: Integer",
+            "-riderClassApplied: String",
             "-quantity: Integer",
             "-unitPriceVnd: Long",
             "-lineAmountVnd: Long"
@@ -429,7 +541,7 @@
           "id": "ticketprice",
           "name": "TicketPrice",
           "row": 5,
-          "col": 1,
+          "col": 0,
           "attributes": [
             "-riderClass: String",
             "-priceVnd: Long"
@@ -439,47 +551,69 @@
         {
           "id": "settlementline",
           "name": "SettlementLine",
-          "row": 5,
-          "col": 4,
+          "row": 7,
+          "col": 5,
           "attributes": [
+            "-runVersion: Integer",
             "-revenueClass: String",
             "-fundingSource: String",
             "-direction: String",
-            "-amountVnd: Long"
+            "-amountVnd: Long",
+            "-description: String"
           ],
           "entity": "SettlementLine"
         },
         {
           "id": "settlementrun",
           "name": "SettlementRun",
-          "row": 5,
-          "col": 5,
+          "row": 7,
+          "col": 6,
           "attributes": [
             "-runNo: String",
+            "-runType: String",
+            "-periodType: String",
             "-periodStart: Date",
             "-periodEnd: Date",
-            "-status: String"
+            "-runVersion: Integer",
+            "-status: String",
+            "-inputDataHash: String",
+            "-formulaVersion: String",
+            "-totalGrossRevenueVnd: Long",
+            "-totalCashCollectedVnd: Long",
+            "-totalDeductionVnd: Long",
+            "-totalNetPayableVnd: Long",
+            "-totalSubsidyVnd: Long",
+            "-calculatedBy: User",
+            "-calculatedAt: DateTime",
+            "-notes: String"
           ],
           "entity": "SettlementRun"
         },
         {
           "id": "operatorstatement",
           "name": "OperatorStatement",
-          "row": 5,
-          "col": 6,
+          "row": 7,
+          "col": 7,
           "attributes": [
+            "-runVersion: Integer",
             "-statementNo: String",
             "-grossRevenueVnd: Long",
+            "-subsidyRevenueVnd: Long",
             "-cashCollectedVnd: Long",
-            "-netPayableVnd: Long"
+            "-deductionVnd: Long",
+            "-netPayableVnd: Long",
+            "-status: String",
+            "-confirmedBy: User",
+            "-confirmedAt: DateTime",
+            "-confirmComment: String"
           ],
           "entity": "OperatorStatement"
         },
         {
           "id": "accountbalance",
           "name": "AccountBalance",
-          "row": 3,
-          "col": 1,
+          "row": 2,
+          "col": 4,
           "attributes": [
             "-balanceVnd: Long",
             "-overdraftLimitVnd: Long"
@@ -490,37 +624,9 @@
       "relations": [
         {
           "type": "association",
-          "from": "user",
-          "to": "userrole",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "association",
-          "from": "role",
-          "to": "userrole",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "association",
           "from": "organization",
           "to": "userrole",
           "fromMult": "0..1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "association",
-          "from": "role",
-          "to": "rolepermission",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "association",
-          "from": "permission",
-          "to": "rolepermission",
-          "fromMult": "1",
           "toMult": "0..*"
         },
         {
@@ -602,20 +708,6 @@
         },
         {
           "type": "composition",
-          "from": "ticketorder",
-          "to": "ticketorderline",
-          "fromMult": "1",
-          "toMult": "1..*"
-        },
-        {
-          "type": "association",
-          "from": "ticketproduct",
-          "to": "ticketorderline",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "composition",
           "from": "ticketproduct",
           "to": "ticketprice",
           "fromMult": "1",
@@ -650,53 +742,11 @@
           "toMult": "0..*"
         },
         {
-          "type": "association",
-          "from": "passenger",
-          "to": "notification",
-          "fromMult": "0..1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "association",
-          "from": "route",
-          "to": "routeoperator",
-          "fromMult": "1",
-          "toMult": "1..*"
-        },
-        {
-          "type": "association",
-          "from": "organization",
-          "to": "routeoperator",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
           "type": "composition",
           "from": "route",
           "to": "routevariant",
           "fromMult": "1",
           "toMult": "1..*"
-        },
-        {
-          "type": "composition",
-          "from": "routevariant",
-          "to": "routevariantstop",
-          "fromMult": "1",
-          "toMult": "2..*"
-        },
-        {
-          "type": "association",
-          "from": "stop",
-          "to": "routevariantstop",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
-          "type": "association",
-          "from": "organization",
-          "to": "afcdevice",
-          "fromMult": "1",
-          "toMult": "0..*"
         },
         {
           "type": "association",
@@ -783,18 +833,58 @@
           "toMult": "0..*"
         },
         {
-          "type": "association",
-          "from": "organization",
-          "to": "operatorstatement",
-          "fromMult": "1",
-          "toMult": "0..*"
-        },
-        {
           "type": "composition",
           "from": "transitaccount",
           "to": "accountbalance",
           "fromMult": "1",
           "toMult": "1"
+        },
+        {
+          "type": "association",
+          "from": "user",
+          "to": "role",
+          "fromMult": "0..*",
+          "toMult": "0..*",
+          "via": "userrole"
+        },
+        {
+          "type": "association",
+          "from": "role",
+          "to": "permission",
+          "fromMult": "0..*",
+          "toMult": "0..*",
+          "via": "rolepermission"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "route",
+          "fromMult": "1..*",
+          "toMult": "0..*",
+          "via": "routeoperator"
+        },
+        {
+          "type": "association",
+          "from": "routevariant",
+          "to": "stop",
+          "fromMult": "0..*",
+          "toMult": "2..*",
+          "via": "routevariantstop"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "ticketproduct",
+          "fromMult": "0..*",
+          "toMult": "1..*",
+          "via": "ticketorderline"
+        },
+        {
+          "type": "association",
+          "from": "user",
+          "to": "notification",
+          "fromMult": "0..1",
+          "toMult": "0..*"
         }
       ]
     }
