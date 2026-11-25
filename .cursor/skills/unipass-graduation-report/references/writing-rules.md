@@ -63,7 +63,7 @@ Read like a person. The goal is a text that is accurate and sourced, not a text 
 Reference list (the human decided on 17/11/2026): only (a) state documents (nghị quyết, quyết định, nghị định, thông tư, TCVN) and (b) public web pages, articles and papers that were searched, read and used in the text. Never the team's own files, the PTIT sample thesis (`assets/[ĐỒ ÁN] - Hệ Thống Tuyển Dụng Thông Minh.pdf`, a model of structure only), `.vibe/` task files, code, or chatbot text. A web source that only shaped how the agent works (for example the use case method blogs in `software-design-method.md`) is listed only if the thesis text itself relies on it.
 
 Citations. Every reference is checked before it enters the reference list:
-- Open each web link. It must work without a login and must not be cut at the start or end (a sign of a copy error). Remove tracking parameters such as `utm_source=`, `referrer=`. Give the access date.
+- Open each web link. It must work without a login and must not be cut at the start or end (a sign of a copy error). Remove tracking parameters such as `utm_source=`, `referrer=`. No access date (the human decided on 20/11/2026, replacing the school blog's access-date rule). Every web reference shows its full URL as a clickable link, and a state document with no web address has none.
 - A DOI must resolve to the cited paper. An ISBN must have a valid checksum.
 - A book needs page numbers, or a link to the text, to support a specific claim.
 - If a source cannot be checked, put it in the question table. Never keep an unchecked reference, and never invent one. A reference comes only from sources the human gave or that were read in this session.
@@ -81,8 +81,8 @@ Citations:
 - Cite every figure, table, formula, definition, statistic, expert judgment, and translated passage taken from another source. A translation is cited too.
 - Marker: `[n]`, where n is the reference number. Put it at the end of the caption, sentence or paragraph, before the punctuation mark. For a formula, cite before the formula. Never put a marker in a heading.
 - When one source is used several times in a section, the author's name may appear in the sentence, for example "Theo John et al. [6], …".
-- Each reference needs: author, title, publisher (book), conference name (conference paper), journal name (journal article), place, date and page numbers. An incomplete entry is not accepted. Web sources need an access date, and unreliable websites are not listed.
-- Reference list: at the end of the report, after the conclusion. Groups: English, Vietnamese, web. Numbers run continuously from 1 across the groups.
+- Each reference needs: author, title, publisher (book), conference name (conference paper), journal name (journal article), place, date and page numbers. An incomplete entry is not accepted. Unreliable websites are not listed (no access date, see section 4).
+- Reference list: at the end of the report, after the conclusion. Two groups, "Tài liệu tiếng Việt" then "Tài liệu tiếng Anh" (human decision 20/11/2026, replacing English, Vietnamese, web); a web page goes in the group of its language. Inside a group sort by the rule below. Numbers run continuously from 1 across the groups. A web entry ends with `Nguồn: <URL>` (Vietnamese) or `Available at: <URL>` (English). Changing the order renumbers every `[n]` in the section files and the Doc: use `gdocs.mjs rewrite-references --file <list.md> --map <map.json>`.
 - Author names and sorting (human decision): keep Vietnamese names in the natural Họ + Tên đệm + Tên order. Sort Vietnamese references by the given name (Tên). Sort foreign references by surname. Sort institutional authors by the institution's name. Do not change this convention unless the project's official citation guideline says otherwise. Never infer it or change it silently.
 
 Layout:
