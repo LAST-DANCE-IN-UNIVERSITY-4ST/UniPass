@@ -190,7 +190,29 @@ function describeTapOutcomeBody(
 
     if (result.closedMissedRouteId != null) {
       tone = "warning"
-      detail = t("gate.kiosk.closedPrevious", { fallback: "Chuyến trước chưa quẹt xuống nên được chốt đến cuối tuyến." })
+      const charged = result.closedMissedFareVnd
+      if (charged != null && charged > 0) {
+        const missedMetro = result.closedMissedMode === "METRO"
+        const routeName = result.closedMissedRouteName?.trim()
+          || t(missedMetro ? "gate.kiosk.metroRouteFallback" : "gate.kiosk.busRouteFallback", {
+            fallback: missedMetro ? "metro" : "xe buýt",
+          })
+        detail = t(missedMetro ? "gate.kiosk.missedMetroCharge" : "gate.kiosk.missedBusCharge", {
+          route: routeName,
+          amount: formatVnd(charged),
+          fallback: missedMetro
+            ? "Bạn chưa quẹt ra ở tuyến metro {{route}}. Hệ thống đã tính cước đến hết chặng: {{amount}}."
+            : "Bạn chưa quẹt xuống tuyến xe buýt {{route}}. Hệ thống đã tính cước đến hết chặng: {{amount}}.",
+        })
+        rows.unshift({
+          label: t(missedMetro ? "gate.kiosk.missedMetroFare" : "gate.kiosk.missedBusFare", {
+            fallback: missedMetro ? "Cước metro đến hết chặng" : "Cước xe buýt đến hết chặng",
+          }),
+          value: formatVnd(charged),
+        })
+      } else {
+        detail = t("gate.kiosk.closedPrevious", { fallback: "Chuyến trước chưa quẹt xuống nên được chốt đến cuối tuyến." })
+      }
     }
     if (result.repeatTap) {
       detail = t("gate.kiosk.repeatTap", {

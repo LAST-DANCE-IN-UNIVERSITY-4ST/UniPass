@@ -244,6 +244,8 @@ public class TapServiceImpl implements TapService {
                         .denyReason(response.denyReason()).tapEventId(response.tapEventId()).rideId(response.rideId())
                         .rideStatus(response.rideStatus()).fareAmountVnd(response.fareAmountVnd()).balanceVnd(response.balanceVnd())
                         .releasedAmountVnd(response.releasedAmountVnd()).closedMissedRouteId(response.closedMissedRouteId())
+                        .closedMissedRouteName(response.closedMissedRouteName()).closedMissedFareVnd(response.closedMissedFareVnd())
+                        .closedMissedMode(response.closedMissedMode())
                         .tappedAt(response.tappedAt()).coverageType(response.coverageType())
                         .ticketProductCode(response.ticketProductCode()).originStopName(response.originStopName())
                         .destinationStopName(response.destinationStopName()).distanceM(response.distanceM())
@@ -318,6 +320,9 @@ public class TapServiceImpl implements TapService {
         // forgotten, so the old ride closes (bus: hold stays, metro: one charge to the end of the route, pass: no money) and a new
         // ride opens (Q5 to Q8). Source: .vibe/UNI-90/SPECS.md; docs/database/07-afc-events-rides.md §6.
         Integer closedMissedRouteId = null;
+        String closedMissedRouteName = null;
+        Long closedMissedFareVnd = null;
+        String closedMissedMode = null;
         Optional<String> tripKey = vehicleReader != null ? Optional.of(vehicleReader.tripKey())
                 : route.getModeId() == 2 ? tripKeyResolver.metroTripKey(
                         stopRepository.findById(request.getStopId()).orElseThrow(() -> new AppException(ErrorCode.STOP_NOT_FOUND)),
@@ -340,8 +345,10 @@ public class TapServiceImpl implements TapService {
             if (decision == TapSessionResolver.Decision.REPLAY) {
                 return replayTapIn(request, businessDate, tappedAt, receivedAt, route, variant, medium, open, tripKey, vehicleReader);
             }
-            closeForgottenRide(open, tappedAt);
+            closedMissedFareVnd = closeForgottenRide(open, tappedAt);
             closedMissedRouteId = open.routeId();
+            closedMissedRouteName = routeRepository.findById(open.routeId()).map(Route::getRouteName).orElse(null);
+            closedMissedMode = open.modeId() == 2 ? "METRO" : "BUS";
         }
         int seqNo = stop.getSeqNo();
         TransportMode mode = route.getModeId() == 2 ? TransportMode.METRO : TransportMode.BUS;
@@ -429,7 +436,8 @@ public class TapServiceImpl implements TapService {
 
         return TapResponse.builder().allowed(true).resultCode(TapResultCode.ALLOW).tapEventId(tapId).rideId(rideId)
                 .rideStatus(RideStatus.OPEN).fareAmountVnd(fareAmount).balanceVnd(balance).releasedAmountVnd(null)
-                .closedMissedRouteId(closedMissedRouteId).tappedAt(tappedAt)
+                .closedMissedRouteId(closedMissedRouteId).closedMissedRouteName(closedMissedRouteName)
+                .closedMissedFareVnd(closedMissedFareVnd).closedMissedMode(closedMissedMode).tappedAt(tappedAt)
                 .coverageType(decision.coverage().name())
                 .ticketProductCode(ticketProductCodeOf(decision.ticketId()))
                 .originStopName(stopNameOrNull(stop.getStopId()))
@@ -602,8 +610,10 @@ public class TapServiceImpl implements TapService {
     /**
      * Missed alight on a new BOARD: keep the full hold (release 0), destination = terminal of the open ride's variant.
      * Source: docs/database/07-afc-events-rides.md §6 point 5–8 (EXIT_INFERRED).
+     *
+     * @return fare kept on the closed ride: the bus hold, the metro charge to the terminal, or 0 for a pass or free ride
      */
-    private void closeForgottenRide(RideRecord open, OffsetDateTime closedAt) {
+    private long closeForgottenRide(RideRecord open, OffsetDateTime closedAt) {
         if (open.routeVariantId() == null || open.originStopId() == null) {
             throw new AppException(ErrorCode.ROUTE_VARIANT_STOP_NOT_FOUND);
         }
@@ -646,6 +656,7 @@ public class TapServiceImpl implements TapService {
                 terminal.getStopId());
         systemLogService.log("TapService", "closeForgottenRide", "INFO",
                 "ride=" + open.rideId() + " EXIT_INFERRED terminalStop=" + terminal.getStopId() + " fare=" + fareAmount);
+        return fareAmount;
     }
 
     private TapResponse toIdempotentAlightResponse(RideRecord ride) {

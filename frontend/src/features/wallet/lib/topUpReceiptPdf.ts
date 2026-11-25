@@ -13,8 +13,6 @@ export interface TopUpReceiptData {
   balanceVnd: number
   /** True when it is the balance now rather than the balance right after this credit. */
   balanceIsCurrent: boolean
-  /** True when the money moved through the gateway sandbox: the slip says it is simulated. */
-  sandbox: boolean
   /** True for the demo credit that has no gateway. */
   direct: boolean
 }

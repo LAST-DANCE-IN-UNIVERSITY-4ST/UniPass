@@ -48,7 +48,6 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
     appTransId: string
     amountVnd: number
     expiresAt: string
-    sandbox: boolean
   } | null>(null)
   const [receipt, setReceipt] = useState<WalletBalanceDto | null>(null)
   // Bumped when an order is made or the QR screen closes, so the pending list reads again (UNI-83 Q5).
@@ -100,7 +99,6 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
       appTransId: request.appTransId,
       amountVnd: request.amountVnd,
       expiresAt: request.expiresAt,
-      sandbox: request.sandbox,
     })
   }
 
@@ -154,8 +152,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
         appTransId: request.appTransId,
         amountVnd: request.amountVnd,
         expiresAt: request.expiresAt,
-        sandbox: request.sandbox,
-      })
+        })
       setPendingRefresh((n) => n + 1)
     } catch (err) {
       setRedirecting(false)
@@ -220,7 +217,6 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
         appTransId={zaloPayScan.appTransId}
         amountVnd={zaloPayScan.amountVnd}
         expiresAt={zaloPayScan.expiresAt}
-        sandbox={zaloPayScan.sandbox}
         onCredited={onCredited}
         onDone={onDone}
         onBack={() => {

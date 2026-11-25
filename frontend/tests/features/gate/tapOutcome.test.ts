@@ -36,7 +36,6 @@ describe("describeTapOutcome (AFC toast & receipt)", () => {
     expect(view.heroValue).toBe("9.750 ₫")
     expect(view.rows).toContainEqual({ label: "Tạm giữ", value: "9.750 ₫", strong: true })
     expect(view.rows).toContainEqual({ label: "Loại vé", value: "Vé cự ly" })
-    expect(view.rows).toContainEqual({ label: "Tuyến", value: "BUS_01 — Tuyến 01" })
     expect(view.rows).toContainEqual({ label: "Trạm lên", value: "S2 — Trần Nhật Duật" })
     expect(view.rows.map((r) => r.value)).not.toContain("90.250 ₫")
   })
@@ -125,15 +124,59 @@ describe("describeTapOutcome (AFC toast & receipt)", () => {
     expect(view.title).toBe("Mời qua cổng ra ga")
     expect(view.ticketBadge).toBe("Vé lượt")
     expect(view.rows[0]).toMatchObject({ label: "Cước chuyến", value: "8.595 ₫", strong: true })
-    expect(view.rows).toContainEqual({ label: "Ga vào", value: "Cát Linh" })
-    expect(view.rows).toContainEqual({ label: "Ga ra", value: "La Thành" })
+    expect(view.rows).toContainEqual({ label: "Hành trình", value: "Cát Linh → La Thành" })
   })
 
-  it("a tap-in that closed the earlier open ride is a warning with the reason", () => {
-    const view = describeTapOutcome(t, result({ fareAmountVnd: 9_750, closedMissedRouteId: 3 }), "BOARD", "BUS")
+  it("a metro tap-in that closed an open bus ride warns that the bus was charged to the end of the route", () => {
+    const view = describeTapOutcome(
+      t,
+      result({
+        fareAmountVnd: null,
+        coverageType: "STORED_VALUE",
+        closedMissedRouteId: 3,
+        closedMissedRouteName: "Tuyến 01",
+        closedMissedFareVnd: 9_750,
+      }),
+      "BOARD",
+      "METRO",
+    )
+
+    expect(view.tone).toBe("warning")
+    expect(view.title).toBe("Mời qua cổng vào ga")
+    expect(view.detail).toBe("Bạn chưa quẹt xuống tuyến xe buýt Tuyến 01. Hệ thống đã tính cước đến hết chặng: 9.750 ₫.")
+    expect(view.footerNote).toBeNull()
+    expect(view.rows).toContainEqual({ label: "Cước xe buýt đến hết chặng", value: "9.750 ₫" })
+  })
+
+  it("a bus tap-in that closed an open metro ride warns that the metro was charged to the end of the line", () => {
+    const view = describeTapOutcome(
+      t,
+      result({
+        fareAmountVnd: 12_000,
+        coverageType: "STORED_VALUE",
+        closedMissedRouteId: 6,
+        closedMissedRouteName: "Metro 2A Cát Linh–Yên Nghĩa",
+        closedMissedFareVnd: 18_625,
+        closedMissedMode: "METRO",
+      }),
+      "BOARD",
+      "BUS",
+    )
+
+    expect(view.tone).toBe("warning")
+    expect(view.title).toBe("Mời lên xe")
+    expect(view.detail).toBe(
+      "Bạn chưa quẹt ra ở tuyến metro Metro 2A Cát Linh–Yên Nghĩa. Hệ thống đã tính cước đến hết chặng: 18.625 ₫.",
+    )
+    expect(view.rows).toContainEqual({ label: "Cước metro đến hết chặng", value: "18.625 ₫" })
+  })
+
+  it("a tap-in that closed a ride with no wallet charge still warns, without a fare line", () => {
+    const view = describeTapOutcome(t, result({ fareAmountVnd: 0, closedMissedRouteId: 3, closedMissedFareVnd: 0 }), "BOARD", "BUS")
 
     expect(view.tone).toBe("warning")
     expect(view.detail).toContain("chưa quẹt xuống")
+    expect(view.rows.map((row) => row.label)).not.toContain("Cước xe buýt đến hết chặng")
   })
 
   it("a tap-out of a ride closed as inferred is a warning", () => {

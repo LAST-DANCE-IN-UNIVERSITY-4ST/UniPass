@@ -12,8 +12,6 @@ import { buildTopUpReceiptDocument } from "../lib/topUpReceiptPdf"
 export interface TopUpReceiptProps {
   posted: WalletBalanceDto
   onClose: () => void
-  /** True when the money moved through the gateway sandbox: the slip says it is simulated (UNI-79 Q13). */
-  sandbox?: boolean
   /** True for the demo credit that has no gateway; the slip says so. */
   direct?: boolean
   /** Order code printed as the transaction code; the ledger line id is used when absent. */
@@ -40,7 +38,7 @@ function ReceiptRow({ label, value }: { label: string; value: string }) {
 }
 
 /** Bank-style slip for one successful top-up. Amounts are the numbers the API returned. */
-export function TopUpReceipt({ posted, onClose, sandbox = false, direct = false, reference: referenceOverride, paidAt, balanceIsCurrent = false }: TopUpReceiptProps) {
+export function TopUpReceipt({ posted, onClose, direct = false, reference: referenceOverride, paidAt, balanceIsCurrent = false }: TopUpReceiptProps) {
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -64,7 +62,7 @@ export function TopUpReceipt({ posted, onClose, sandbox = false, direct = false,
       const reference = referenceOverride ?? (posted.ledgerEntryId == null ? "—" : String(posted.ledgerEntryId))
       const blob = await createPdfReportBlob(
         buildTopUpReceiptDocument(
-          { amountVnd: amount, reference, paidAt: paidAt ?? posted.updatedAt, balanceVnd: posted.balanceVnd, balanceIsCurrent, sandbox, direct },
+          { amountVnd: amount, reference, paidAt: paidAt ?? posted.updatedAt, balanceVnd: posted.balanceVnd, balanceIsCurrent, direct },
           t,
         ),
       )

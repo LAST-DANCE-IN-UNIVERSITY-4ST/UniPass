@@ -28,7 +28,6 @@ export interface ZaloPayScanPanelProps {
   appTransId: string
   amountVnd: number
   expiresAt: string
-  sandbox: boolean
   /** "Tạo mã mới": the parent asks for the PIN again and makes a new order for this amount (UNI-83 Q4). */
   onRestart: (amountVnd: number) => void
   /** "Quay lại ví": the order stays open until its window ends and shows in the pending list (UNI-83 Q5, Q6). */
@@ -49,7 +48,6 @@ export function ZaloPayScanPanel({
   appTransId,
   amountVnd,
   expiresAt,
-  sandbox,
   onRestart,
   onBack,
   onCredited,
@@ -170,7 +168,6 @@ export function ZaloPayScanPanel({
           appTransId={appTransId}
           paidAt={paidAt}
           balanceVnd={balance?.balanceVnd ?? null}
-          sandbox={sandbox}
           onBackToWallet={() => {
             onBack()
             onDone?.()
@@ -182,8 +179,7 @@ export function ZaloPayScanPanel({
         {showReceipt && balance ? (
           <TopUpReceipt
             posted={balance}
-            sandbox={sandbox}
-            reference={appTransId}
+              reference={appTransId}
             paidAt={paidAt}
             balanceIsCurrent
             onClose={() => setShowReceipt(false)}

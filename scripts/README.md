@@ -62,7 +62,7 @@ Ví dụ: `UNIPASS_PORT=8088 unipass`, `unipass test FareCalculatorTest,FareQuot
 **`unipass start`**
 - Chạy `node scripts/init-env.mjs` để hoàn thiện `.env` (không ghi đè giá trị đã có).
 - Chọn cổng: `UNIPASS_PORT`, nếu không có thì `SERVER_PORT` của `.env`, nếu không có thì 8080. Cổng bị chiếm thì tự chuyển sang cổng trống từ 8088 trở lên.
-- Chạy `docker compose up -d --build --wait postgres mailpit ai server`. `--wait` khiến lệnh tự đợi đến khi mỗi service báo khỏe (dựa vào `healthcheck` trong `docker-compose.yml`), không cần tự `curl`.
+- Chạy `docker compose up -d --build --wait postgres mailpit server`. `--wait` khiến lệnh tự đợi đến khi mỗi service báo khỏe (dựa vào `healthcheck` trong `docker-compose.yml`), không cần tự `curl`.
 - In địa chỉ API (kèm `API_BASE_PATH`), Swagger UI, Mailpit.
 - Không chạy ở foreground: trả lại terminal ngay sau khi mọi service khỏe. Xem log: `docker compose logs -f server`.
 

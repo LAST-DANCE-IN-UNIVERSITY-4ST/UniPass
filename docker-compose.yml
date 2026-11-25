@@ -152,8 +152,6 @@ services:
         condition: service_started
       redis:
         condition: service_started
-      ai:
-        condition: service_started
     read_only: true
     tmpfs:
       - /tmp
@@ -171,8 +169,10 @@ services:
       retries: 12
       start_period: 60s
 
-  # Ticket-recommendation scorer (FastAPI). It never reads or writes money; the server falls back to a neutral score if it is down.
+  # Ticket-recommendation scorer (FastAPI). Switched off: the ticket suggestion screens are removed, so it only starts with `--profile ai`.
+  # It never reads or writes money; the server falls back to a neutral score if it is down.
   ai:
+    profiles: ["ai"]
     build:
       context: ./api
       dockerfile: Dockerfile
