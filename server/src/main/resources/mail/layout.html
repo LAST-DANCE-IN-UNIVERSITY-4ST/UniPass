@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- Shared frame of every UniPass mail, filled by MailLayout. The content and the button are trusted HTML built by the callers; the other values are escaped. Never write a double-brace name inside a comment: it would be filled there too. Source: .vibe/UNI-98/SPECS.md B1. -->
+<!-- Colors are the UniPass design-system tokens (primary-dark, primary-soft, primary-border, surface, border, text, text-muted). -->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{subject}}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f6f9f8; -webkit-text-size-adjust:100%;">
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#f6f9f8; opacity:0;">{{preheader}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f9f8;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background-color:#ffffff; border:1px solid #e4ebe8; border-radius:8px; border-collapse:separate; overflow:hidden; font-family:'Segoe UI', Arial, Helvetica, sans-serif; color:#233b3b;">
+        <tr>
+          <td style="background-color:#006b45; padding:24px 32px;">
+            <div style="font-size:24px; font-weight:700; line-height:30px; color:#ffffff;">UniPass</div>
+            <div style="font-size:13px; line-height:20px; color:#ccebd9;">Vé liên thông giao thông công cộng Hà Nội</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 32px 8px 32px; font-size:15px; line-height:24px; color:#233b3b;">
+{{content}}
+          </td>
+        </tr>
+{{button}}
+        <tr>
+          <td style="background-color:#f2f6f5; border-top:1px solid #e4ebe8; padding:20px 32px; font-size:12px; line-height:18px; color:#718582;">
+            <p style="margin:0 0 4px 0;">Đây là email tự động, vui lòng không trả lời.</p>
+            <p style="margin:0;">© 2026 UniPass</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

@@ -194,6 +194,7 @@ export function StatementDetailScreen() {
               buildStatementReportDoc(
                 {
                   statement,
+                  evidenceFiles,
                   routeItems,
                   lines: data?.lines && data.lines.length > 0 ? data.lines : statementLines,
                   progress: data.progress,
@@ -347,7 +348,6 @@ export function StatementDetailScreen() {
         statementId={statementId}
         evidenceFiles={evidenceFiles}
         isDraft={isDraft && !runVoided}
-        onFilesChanged={() => loadData(false, false)}
       />
 
       {/* Confirmation Modal */}
@@ -356,6 +356,8 @@ export function StatementDetailScreen() {
         statementId={statementId}
         statementNo={statement.statementNo}
         amountVnd={totalNet}
+        evidenceFiles={evidenceFiles}
+        onFilesChanged={() => loadData(false, false)}
         onClose={() => setConfirmModalVisible(false)}
         onSuccess={() => {
           setConfirmModalVisible(false)

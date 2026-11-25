@@ -17,7 +17,7 @@ describe("ProtectedRoute", () => {
     currentPathname = "/dashboard"
   })
 
-  it("T6 redirects anonymous visitors to /login", async () => {
+  it("T6 redirects anonymous visitors to /login and remembers the page they wanted (UNI-98 T15, Q5 B)", async () => {
     useAuthStore.getState().anonymous()
 
     render(
@@ -26,7 +26,7 @@ describe("ProtectedRoute", () => {
       </ProtectedRoute>
     )
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fdashboard"))
     expect(screen.queryByText("dashboard content")).toBeNull()
   })
 

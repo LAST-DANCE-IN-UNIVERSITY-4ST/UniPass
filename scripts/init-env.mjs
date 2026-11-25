@@ -42,6 +42,7 @@ const KEYS = [
   ["MAIL_HOST", "localhost", "OTP mail. Dev: Mailpit from docker compose"],
   ["MAIL_PORT", "1025", "Mailpit SMTP port"],
   ["MAIL_FROM", "no-reply@unipass.local", "Sender of OTP mails"],
+  ["WEB_BASE_URL", "http://localhost:3000", "Address of the web that the buttons in a mail open; the public web address on deploy (UNI-98)"],
   ["CORS_ALLOWED_ORIGINS", "http://localhost:3000", "Comma-separated web origins allowed to send the session cookie"],
   ["SEED_STAFF_EMAIL_DOMAIN", "unipass.local", "Email domain of the seed staff accounts"],
   // Card module (UNI-28): the Ed25519 pair signs and verifies the 30-second QR; the pepper keys the HMAC of card tokens.

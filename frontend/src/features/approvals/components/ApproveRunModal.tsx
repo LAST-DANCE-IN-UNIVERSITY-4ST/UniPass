@@ -1,12 +1,13 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Modal, Input, Button, Alert, App, message as staticMessage } from "antd"
 import { CheckCircleOutlined, SafetyCertificateOutlined } from "@ant-design/icons"
 import { approveSettlementRun } from "../../../services/clearingService"
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import { formatMoneyVnd, formatPeriodMonth } from "../../clearing/lib/clearingFormat"
-import type { SettlementRunDetail } from "../../../types/clearing"
+import type { SettlementRunDetail, StatementEvidence } from "../../../types/clearing"
+import { DecisionEvidencePicker } from "./DecisionEvidencePicker"
 
 interface ApproveRunModalProps {
   visible: boolean
@@ -14,7 +15,10 @@ interface ApproveRunModalProps {
   approvalStepName: string
   onClose: () => void
   onSuccess: () => void
+  onFilesChanged?: () => void
 }
+
+const EMPTY_FILES: StatementEvidence[] = []
 
 export function ApproveRunModal({
   visible,
@@ -22,11 +26,22 @@ export function ApproveRunModal({
   approvalStepName,
   onClose,
   onSuccess,
+  onFilesChanged,
 }: ApproveRunModalProps) {
   const { message: appMessage } = App.useApp()
   const message = appMessage || staticMessage
   const [comment, setComment] = useState("")
   const [loading, setLoading] = useState(false)
+  const [files, setFiles] = useState<StatementEvidence[]>(EMPTY_FILES)
+  const [uploading, setUploading] = useState(false)
+
+  // Each time the pop-up opens it starts empty: the files that wait for a decision are tied to it when it is saved (UNI-98 Q23).
+  useEffect(() => {
+    if (visible) {
+      setFiles(EMPTY_FILES)
+      setComment("")
+    }
+  }, [visible])
 
   const handleApprove = async () => {
     try {
@@ -55,13 +70,14 @@ export function ApproveRunModal({
         </div>
       }
       footer={[
-        <Button key="cancel" onClick={onClose} disabled={loading}>
+        <Button key="cancel" onClick={onClose} disabled={loading || uploading}>
           Hủy
         </Button>,
         <Button
           key="submit"
           type="primary"
           loading={loading}
+          disabled={uploading}
           onClick={handleApprove}
           className="!bg-primary hover:!bg-primary-dark font-semibold"
         >
@@ -101,6 +117,15 @@ export function ApproveRunModal({
             showCount
           />
         </div>
+
+        <DecisionEvidencePicker
+          runId={run.settlementRunId}
+          files={files}
+          onFilesChange={setFiles}
+          label="Văn bản / Tờ trình phê duyệt đính kèm"
+          onBusyChange={setUploading}
+          onFilesChanged={onFilesChanged}
+        />
       </div>
     </Modal>
   )
