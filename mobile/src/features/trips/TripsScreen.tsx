@@ -5,16 +5,15 @@ import { useTranslation } from "../../lib/i18n/i18nContext"
 import { RideHistory } from "./RideHistory"
 import { Routes } from "./Routes"
 import { Schedule } from "./Schedule"
-import { SuggestNotice } from "./SuggestNotice"
 
-type Tab = "search" | "history" | "suggest"
+type Tab = "search" | "history"
 type View = "schedule" | "routes"
 
-/** Search for a trip, the rides already taken, and trip suggestions (UNI-80 Q2, Q3, Q8, Q9). One search box and one mode switch drive both views. */
+/** Search for a trip and the rides already taken (UNI-80 Q2, Q3, Q8, Q9). One search box and one mode switch drive both views. */
 export function TripsScreen() {
   const { t } = useTranslation()
   const params = useLocalSearchParams<{ tab?: string }>()
-  const [tab, setTab] = useState<Tab>(params.tab === "history" || params.tab === "suggest" ? params.tab : "search")
+  const [tab, setTab] = useState<Tab>(params.tab === "history" ? params.tab : "search")
   const [view, setView] = useState<View>("schedule")
   const [mode, setMode] = useState<"bus" | "metro">("bus")
   const [query, setQuery] = useState("")
@@ -26,7 +25,6 @@ export function TripsScreen() {
         options={[
           { value: "search", label: t("trips.tabSearch", { fallback: "Tìm chuyến" }) },
           { value: "history", label: t("trips.tabHistory", { fallback: "Đã đi" }) },
-          { value: "suggest", label: t("trips.tabSuggest", { fallback: "Gợi ý" }) },
         ]}
       />
       {tab === "search" ? (
@@ -52,7 +50,6 @@ export function TripsScreen() {
         </>
       ) : null}
       {tab === "history" ? <RideHistory /> : null}
-      {tab === "suggest" ? <SuggestNotice /> : null}
     </Screen>
   )
 }

@@ -25,6 +25,12 @@ public record TapResponse(
          * Staff UI clears that route's pending "quét xuống" state.
          */
         Integer closedMissedRouteId,
+        /** Name of the route closed as a missed tap-out, when {@code closedMissedRouteId} is set. */
+        String closedMissedRouteName,
+        /** Fare kept on that closed ride (bus hold, or metro charge through the terminal). Null when no ride was closed. */
+        Long closedMissedFareVnd,
+        /** BUS or METRO when a previous open ride was closed. Null when none was closed. */
+        String closedMissedMode,
         /** Timestamp recorded by the server for this tap, for the AFC toast/receipt. */
         OffsetDateTime tappedAt,
         /** STORED_VALUE, TIME_PASS, SINGLE_TICKET or FREE_ENTITLEMENT. */
