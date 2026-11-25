@@ -1,0 +1,246 @@
+{
+  "project": "erd-m3-bao",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "erd-m3-bao",
+      "name": "ERD module Xác minh và giám sát của Bảo",
+      "layout": "ortho",
+      "type": "erd",
+      "tables": [
+        {
+          "id": "tblpassenger",
+          "name": "tblPassenger",
+          "columns": [
+            "PassengerId uuid PK",
+            "UserAccountId uuid FK NULL",
+            "FullName varchar(150)",
+            "DateOfBirth date NULL",
+            "Gender varchar(10) NULL",
+            "PhoneNumberEnc bytea NULL",
+            "PhoneHash bytea NULL",
+            "Email varchar(150) NULL",
+            "VerificationLevel varchar(20)",
+            "Status varchar(10)",
+            "PreferredLanguage varchar(5)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpassengeridentity",
+          "name": "tblPassengerIdentity",
+          "columns": [
+            "PassengerIdentityId bigint PK",
+            "PassengerId uuid FK",
+            "IdentityType varchar(12)",
+            "IdNumberHash bytea",
+            "IdNumberEnc bytea",
+            "IdNumberLast4 char(4)",
+            "IssuedDate date NULL",
+            "ExpiryDate date NULL",
+            "VerifiedAt timestamptz NULL",
+            "VerifiedMethod varchar(15) NULL",
+            "VerifiedBy uuid FK NULL",
+            "IsPrimary boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer",
+            "PhotoStorageKey varchar(300) NULL",
+            "PhotoSha256 char(64) NULL",
+            "ReviewStatus varchar(10) NULL",
+            "RejectReason varchar(300) NULL",
+            "PhotoBackStorageKey varchar(300) NULL",
+            "PhotoBackSha256 char(64) NULL",
+            "IdFullName varchar(150) NULL",
+            "IdDateOfBirth date NULL",
+            "IdPlaceOfOrigin varchar(200) NULL"
+          ]
+        },
+        {
+          "id": "tblentitlementtype",
+          "name": "tblEntitlementType",
+          "columns": [
+            "EntitlementTypeId smallint PK",
+            "EntitlementCode varchar(30) U",
+            "EntitlementName varchar(150)",
+            "EntitlementClass varchar(10)",
+            "AutoDerivedFromDob boolean",
+            "MinAgeYears smallint NULL",
+            "MaxAgeYears smallint NULL",
+            "RequiresEvidence boolean",
+            "DefaultValidityMonths smallint NULL",
+            "LegalDocumentId integer",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpassengerentitlement",
+          "name": "tblPassengerEntitlement",
+          "columns": [
+            "PassengerEntitlementId uuid PK",
+            "PassengerId uuid FK",
+            "EntitlementTypeId smallint FK",
+            "ApprovalStatus varchar(10)",
+            "ValidFrom date",
+            "ValidTo date NULL",
+            "SourceChannel varchar(15)",
+            "IssuerName varchar(200) NULL",
+            "IssuerReference varchar(60) NULL",
+            "ReviewedBy uuid FK NULL",
+            "ReviewedAt timestamptz NULL",
+            "RejectReason varchar(300) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer",
+            "DocumentExpiry varchar(80) NULL",
+            "MatchNote varchar(400) NULL"
+          ]
+        },
+        {
+          "id": "tblentitlementevidence",
+          "name": "tblEntitlementEvidence",
+          "columns": [
+            "EvidenceId bigint PK",
+            "PassengerEntitlementId uuid FK",
+            "DocumentType varchar(30)",
+            "StorageKey varchar(300)",
+            "Sha256 char(64)",
+            "UploadedAt timestamptz",
+            "RetentionUntil date NULL",
+            "CreatedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tblfraudalert",
+          "name": "tblFraudAlert",
+          "columns": [
+            "FraudAlertId uuid PK",
+            "ModelId integer",
+            "AlertType varchar(30)",
+            "Severity varchar(10)",
+            "RiskScore numeric(6,5)",
+            "FareMediumId uuid FK NULL",
+            "TransitAccountId uuid FK NULL",
+            "PassengerId uuid NULL",
+            "Explanation jsonb",
+            "Status varchar(15)",
+            "ReviewedBy uuid FK NULL",
+            "ReviewedAt timestamptz NULL",
+            "ResolutionAction varchar(30) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tbluseraccount",
+          "name": "tblUserAccount",
+          "columns": [
+            "UserAccountId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblstaff",
+          "name": "tblStaff",
+          "columns": [
+            "StaffId uuid PK FK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblfaremedium",
+          "name": "tblFareMedium",
+          "columns": [
+            "FareMediumId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tbltransitaccount",
+          "name": "tblTransitAccount",
+          "columns": [
+            "TransitAccountId uuid PK"
+          ],
+          "partial": true
+        }
+      ],
+      "relations": [
+        {
+          "child": "tblpassenger",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengeridentity",
+          "parent": "tblpassenger",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengeridentity",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerentitlement",
+          "parent": "tblpassenger",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerentitlement",
+          "parent": "tblentitlementtype",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerentitlement",
+          "parent": "tblstaff",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblentitlementevidence",
+          "parent": "tblpassengerentitlement",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tblfaremedium",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        }
+      ]
+    }
+  ]
+}

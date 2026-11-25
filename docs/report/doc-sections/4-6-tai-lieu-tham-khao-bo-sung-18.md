@@ -1,0 +1,1 @@
+[18] Quốc hội, Luật Người cao tuổi số 39/2009/QH12, Quốc hội khóa XII kỳ họp thứ 6 thông qua ngày 23/11/2009, có hiệu lực từ ngày 01/07/2010, Điều 2. Truy cập ngày 17/11/2026, https://storage-vnportal.vnpt.vn/ndh-ubnd/5465/2023/L39QH-Luat-nguoi-cao-tuoi.pdf

@@ -81,7 +81,7 @@ Rules in `.claude/rules/` load by file path. They are generated from `.cursor/ru
 | Any code | `unipass-clean-code`. Only files in `PLAN.md` |
 | Tests | `unipass-unit-test`: expected values come from the spec |
 | Before the human confirms step 3 or 4 | `unipass-review`: asks first on money, approval and state rules, lists findings and gaps |
-| Thesis pages | `unipass-gen-docs` (one owner per turn) and `unipass-overview-docs` |
+| Thesis pages | `unipass-graduation-report` (one owner per turn) |
 | Any endpoint added or changed | `unipass-api-docs`: annotations at step 3, `node scripts/export-openapi.mjs` at step 4, stage `docs/api/` |
 | Merge conflict | `unipass-resolve-conflict` |
 

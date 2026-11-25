@@ -1,0 +1,90 @@
+%% id: seq-do-02-quet-the-xuong-xe
+%% name: Seq quet the xuong xe thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as GateTapPanel
+  participant C@{ "type": "control" } as TapController
+  participant S@{ "type": "control" } as TapServiceImpl
+  participant W@{ "type": "control" } as RideWalletServiceImpl
+  participant L@{ "type": "control" } as LedgerServiceImpl
+  participant N@{ "type": "control" } as NotificationPublisherImpl
+  participant RR@{ "type": "control" } as RideJdbcRepository
+  participant TE@{ "type": "control" } as TapEventJdbcRepository
+  participant LR@{ "type": "control" } as LedgerEntryJdbcRepository
+  participant AR@{ "type": "control" } as AccountBalanceJdbcRepository
+  participant NR@{ "type": "control" } as NotificationRepository
+  participant RD@{ "type": "entity" } as Ride
+  participant TV@{ "type": "entity" } as TapEvent
+  participant LE@{ "type": "entity" } as LedgerEntry
+  participant AB@{ "type": "entity" } as AccountBalance
+  participant NO@{ "type": "entity" } as Notification
+  U->>G: Đưa mã QR vào đầu đọc khi xuống xe hoặc ra ga
+  G->>G: submitQr(raw)
+  G->>C: POST /api/v1/taps
+  C->>S: processTap(request)
+  S->>S: processTapChecked(request)
+  S->>S: tapOut(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium, vehicleReader)
+  S->>RR: findOpenByFareMedium(fareMediumId)
+  RR->>RD: SELECT Ride chuyến đang mở của thẻ
+  RD->>RD: Ride()
+  RD-->>RR: return chuyến đang mở
+  RR-->>S: return RideRecord
+  S->>S: writeTap(request, tapType, businessDate, tappedAt, receivedAt, medium, ticketId)
+  S->>TE: insert(businessDate, deviceId, deviceSeq, tappedAt, receivedAt, offline, tapType, fareMediumId)
+  TE->>TV: INSERT TapEvent lần quẹt thẻ xuống
+  TV->>TV: TapEvent()
+  TV-->>TE: return mã lần quẹt
+  TE-->>S: return tapEventId
+  Note over S: Cả điểm lên và điểm xuống trong Vành đai 1 thì miễn cước buýt
+  alt xe buýt trả bằng ví
+    S->>S: releaseBusHoldAtExit(open, routeVariantId, originSeqNo, alightSeqNo, ring1Waived)
+    S->>W: releaseFare(command)
+    W->>LR: findActiveByRide(rideId, rideBusinessDate, type)
+    LR->>LE: SELECT LedgerEntry dòng tạm giữ cước của chuyến
+    LE->>LE: LedgerEntry()
+    LE-->>LR: return dòng tạm giữ
+    LR-->>W: return LedgerEntryRecord
+    W->>AR: lock(transitAccountId)
+    AR->>AB: SELECT AccountBalance FOR UPDATE khóa dòng số dư
+    AB->>AB: AccountBalance()
+    AB-->>AR: return số dư
+    AR-->>W: return số dư
+    W->>L: post(transitAccountId, type, direction, amountVnd, source)
+    L->>AR: credit(transitAccountId, amountVnd, now)
+    AR->>AB: UPDATE AccountBalance cộng phần tiền giữ thừa
+    AB-->>AR: return số dư mới
+    AR-->>L: return số dư mới
+    L->>LR: insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)
+    LR->>LE: INSERT LedgerEntry dòng hoàn cước
+    LE-->>LR: return mã dòng sổ cái
+    LR-->>L: return ledgerEntryId
+    L-->>W: return LedgerEntryRecord
+    W-->>S: return FareReleaseResult
+  else
+    Note over S: Metro trả bằng ví, không có tiền giữ trước
+    S->>S: chargeMetroAtExit(transitAccountId, open, routeVariantId, fromSeqNo, toSeqNo)
+    S->>W: chargeFare(command)
+    W->>L: post(transitAccountId, type, direction, amountVnd, source)
+    L->>LR: insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)
+    LR->>LE: INSERT LedgerEntry dòng trừ cước metro
+    LE-->>LR: return mã dòng sổ cái
+    LR-->>L: return ledgerEntryId
+    L-->>W: return LedgerEntryRecord
+    W-->>S: return FareChargeResult
+  end
+  S->>RR: completeRide(rideId, businessDate, routeVariantId, tapOutId)
+  RR->>RD: UPDATE Ride đóng chuyến, ghi điểm xuống, cự ly và số tiền cuối
+  RD-->>RR: return chuyến đã đóng
+  RR-->>S: return chuyến đã đóng
+  S->>S: notifyRideCharged(transitAccountId, fareAmountVnd, releasedVnd, balanceVnd, route)
+  S->>N: publish(event)
+  N->>NO: builder(...).build()
+  NO->>NO: Notification()
+  NO-->>N: return Notification mới
+  N->>NR: save(notification)
+  NR-->>N: return Notification
+  N-->>S: return đã lưu thông báo
+  S-->>C: return TapResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Cho ra khỏi cổng

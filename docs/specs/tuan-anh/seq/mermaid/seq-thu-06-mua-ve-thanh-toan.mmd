@@ -1,0 +1,67 @@
+%% id: seq-thu-06-mua-ve-thanh-toan
+%% name: Seq mua ve thanh toan bang vi thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as BuyTicketFlow
+  participant C@{ "type": "control" } as TicketOrderController
+  participant S@{ "type": "control" } as TicketOrderServiceImpl
+  participant W@{ "type": "control" } as WalletPinServiceImpl
+  participant L@{ "type": "control" } as LedgerServiceImpl
+  participant OR@{ "type": "control" } as TicketOrderRepository
+  participant YR@{ "type": "control" } as PaymentRepository
+  participant AR@{ "type": "control" } as AccountBalanceJdbcRepository
+  participant ER@{ "type": "control" } as LedgerEntryJdbcRepository
+  participant TR@{ "type": "control" } as PassengerTicketRepository
+  participant TO@{ "type": "entity" } as TicketOrder
+  participant PA@{ "type": "entity" } as Payment
+  participant AB@{ "type": "entity" } as AccountBalance
+  participant LE@{ "type": "entity" } as LedgerEntry
+  participant PT@{ "type": "entity" } as PassengerTicket
+  U->>G: Nhập mã PIN và bấm Thanh toán bằng ví
+  G->>G: pay()
+  G->>C: POST /api/v1/ticket-orders/{ticketOrderId}/payments
+  C->>S: payOrder(ticketOrderId, request, idempotencyKey)
+  S->>OR: findById(ticketOrderId)
+  OR-->>S: return TicketOrder
+  S->>W: verifyPin(transitAccountId, pin)
+  W-->>S: return xác nhận mã PIN
+  S->>S: settleOrder(userId, ticketOrderId)
+  S->>OR: findByIdForUpdate(ticketOrderId)
+  OR-->>S: return TicketOrder đã khóa dòng
+  S->>TO: getStatus()
+  TO->>TO: TicketOrder()
+  TO-->>S: return trạng thái chờ thanh toán
+  S->>PA: builder(...).build()
+  PA->>PA: Payment()
+  PA-->>S: return Payment mới của lần mua vé
+  S->>YR: saveAndFlush(payment)
+  YR-->>S: return Payment
+  S->>L: post(transitAccountId, type, direction, amountVnd, source)
+  L->>AR: debit(transitAccountId, amountVnd, now)
+  AR->>AB: UPDATE AccountBalance trừ giá vé
+  AB->>AB: AccountBalance()
+  AB-->>AR: return số dư mới
+  AR-->>L: return số dư mới
+  L->>ER: insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)
+  ER->>LE: INSERT LedgerEntry dòng mua vé
+  LE->>LE: LedgerEntry()
+  LE-->>ER: return mã dòng sổ cái
+  ER-->>L: return ledgerEntryId
+  L-->>S: return LedgerEntryRecord
+  S->>PA: setLedgerEntryId(ledgerEntryId)
+  S->>YR: save(payment)
+  S->>TO: setStatus(status)
+  S->>OR: saveAndFlush(order)
+  OR-->>S: return TicketOrder đã thanh toán
+  S->>S: issueTickets(order, line, product, month, now, userId)
+  S->>PT: builder(...).build()
+  PT->>PT: PassengerTicket()
+  PT-->>S: return PassengerTicket mới ở trạng thái chờ kích hoạt
+  S->>TR: saveAllAndFlush(tickets)
+  TR-->>S: return các vé đã lưu
+  S->>TO: setStatus(status)
+  S->>OR: saveAndFlush(order)
+  S-->>C: return PayTicketOrderResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Hiển thị Mua vé thành công

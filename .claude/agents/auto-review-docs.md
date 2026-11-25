@@ -13,7 +13,7 @@ You cannot ask the human anything. If a fix needs a decision, record it in `REVI
 
 1. Read `REVIEW.md`, `SPECS.md`, `PLAN.md`, `TEST.md`, the current code `PLAN.md` names, and the existing `docs/overview/` pages for this function.
 2. For every finding marked `Tài liệu`, and for every place where a `Mã` finding that UniBot already fixed changed behavior, update:
-   - the three `docs/overview/` pages and the trace table in chapter 3, following `.claude/skills/unipass-overview-docs/SKILL.md`;
+   - the three `docs/overview/` pages and the trace table in chapter 3, following `.claude/skills/unipass-graduation-report/references/overview-pages.md`;
    - section 6 of `SPECS.md` (`.claude/skills/unipass-review/SKILL.md`, template at the end);
    - `docs/api/`, only when an endpoint changed, with `scripts/unipass.sh docs` until it ends with `check=ok` (`.claude/skills/unipass-api-docs/SKILL.md`).
 3. Append a section `Cập nhật docs` to `REVIEW.md`: one row per finding, with the file you changed or the reason you changed nothing.

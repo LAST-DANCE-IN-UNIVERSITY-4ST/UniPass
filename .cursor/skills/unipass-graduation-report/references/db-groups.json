@@ -1,0 +1,23 @@
+{
+  "_about": "Table groups of the thesis database chapters (3.3.1 class design, 3.3.2 ER design). Each group becomes one ER diagram and one class diagram. db-diagrams.mjs reads this file and the Flyway migrations. Dropped tables (ticket recommendation, fraud alert, AI model registry) and Spring Session infrastructure tables are left out on purpose.",
+  "groups": [
+    { "id": "01", "slug": "nguoi-dung-phan-quyen", "title": "Người dùng và phân quyền", "owner": "Kiên",
+      "tables": ["tblUserAccount", "tblRole", "tblPermission", "tblRolePermission", "tblUserRole", "tblStaff", "tblMfaFactor", "tblOrganization"] },
+    { "id": "02", "slug": "mang-luoi-thiet-bi", "title": "Mạng lưới tuyến, điểm dừng và thiết bị", "owner": "Tuấn Anh",
+      "tables": ["tblTransportMode", "tblRoute", "tblRouteOperator", "tblRouteVariant", "tblStop", "tblRouteVariantStop", "tblAfcDevice", "tblVehicle", "tblVehicleAssignment", "tblOrganization"] },
+    { "id": "03", "slug": "lich-chay-cong-bo", "title": "Lịch chạy đã công bố", "owner": "Tuấn Anh",
+      "tables": ["tblTimetableNotice", "tblRouteServiceWindow", "tblTerminalDeparture", "tblMetroLineSnapshot", "tblMetroStationSnapshot", "tblMetroStationDeparture", "tblPublishedRouteStop", "tblRoute", "tblStop"] },
+    { "id": "04", "slug": "hanh-khach-uu-dai", "title": "Hành khách, căn cước và ưu đãi", "owner": "Bảo",
+      "tables": ["tblPassenger", "tblPassengerIdentity", "tblEntitlementType", "tblPassengerEntitlement", "tblEntitlementEvidence", "tblUserAccount"] },
+    { "id": "05", "slug": "vi-the-thanh-toan", "title": "Ví, thẻ và thanh toán", "owner": "Tuấn Anh",
+      "tables": ["tblTransitAccount", "tblAccountBalance", "tblWalletPin", "tblFareMedium", "tblPhysicalCardRequest", "tblPayment", "tblLedgerEntry", "tblIdempotencyKey", "tblPassenger"] },
+    { "id": "06", "slug": "gia-ve-ban-ve", "title": "Giá vé và bán vé thời gian", "owner": "Tuấn Anh",
+      "tables": ["tblFareRule", "tblTransportMode", "tblLegalDocument", "tblTicketProduct", "tblTicketPrice", "tblTicketOrder", "tblTicketOrderLine", "tblPassengerTicket", "tblConcessionRefundReceipt", "tblConcessionRefundLine"] },
+    { "id": "07", "slug": "quet-the-chuyen-di", "title": "Quẹt thẻ và chuyến đi", "owner": "Tuấn Anh",
+      "tables": ["tblTapAttempt", "tblTapEvent", "tblRide", "tblAfcDevice", "tblFareMedium", "tblStop", "tblRoute", "tblRouteVariant"] },
+    { "id": "08", "slug": "phan-bo-bu-tru", "title": "Phân bổ doanh thu và bù trừ", "owner": "Tuấn Anh và Kiên",
+      "tables": ["tblPassAllocation", "tblPassAllocationLine", "tblSettlementRun", "tblSettlementLine", "tblOperatorStatement", "tblSettlementApproval", "tblApprovalPolicy", "tblStatementEvidence", "tblPassengerTicket"] },
+    { "id": "09", "slug": "thong-bao-nhat-ky", "title": "Thông báo và nhật ký hệ thống", "owner": "Kiên",
+      "tables": ["tblNotificationTemplate", "tblNotification", "tblNotificationPreference", "tblSystemLog", "tblPassenger"] }
+  ]
+}

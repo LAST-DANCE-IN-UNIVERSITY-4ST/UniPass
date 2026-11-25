@@ -1,0 +1,577 @@
+{
+  "project": "erd-m2-kien",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "erd-m2-kien",
+      "name": "ERD module Đăng nhập, Chia và Duyệt của Kiên",
+      "layout": "ortho",
+      "type": "erd",
+      "tables": [
+        {
+          "id": "tbluseraccount",
+          "name": "tblUserAccount",
+          "columns": [
+            "UserAccountId uuid PK",
+            "UserType varchar(10)",
+            "LoginIdentifier citext U",
+            "PasswordHash varchar(255) NULL",
+            "Status varchar(15)",
+            "FailedLoginCount smallint",
+            "LockedUntil timestamptz NULL",
+            "LastLoginAt timestamptz NULL",
+            "PasswordChangedAt timestamptz NULL",
+            "MustChangePassword boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblstaff",
+          "name": "tblStaff",
+          "columns": [
+            "StaffId uuid PK FK",
+            "OrganizationId integer FK",
+            "StaffCode varchar(30) U",
+            "FullName varchar(150)",
+            "Email varchar NULL",
+            "PhoneNumber varchar NULL",
+            "JobTitle varchar(100) NULL",
+            "IsActive boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblrole",
+          "name": "tblRole",
+          "columns": [
+            "RoleId smallint PK",
+            "RoleCode varchar(50) U",
+            "RoleName varchar(150)",
+            "RoleScopeType varchar(15)",
+            "DataScope varchar(20)",
+            "IsSystemRole boolean",
+            "PermissionsUpdatedAt timestamptz",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpermission",
+          "name": "tblPermission",
+          "columns": [
+            "PermissionId smallint PK",
+            "PermissionCode varchar(80) U",
+            "ResourceCode varchar(50)",
+            "ActionCode varchar(30)",
+            "IsSensitive boolean",
+            "Description varchar(300) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblrolepermission",
+          "name": "tblRolePermission",
+          "columns": [
+            "RoleId smallint PK FK",
+            "PermissionId smallint PK FK",
+            "GrantedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tbluserrole",
+          "name": "tblUserRole",
+          "columns": [
+            "UserRoleId bigint PK",
+            "UserAccountId uuid FK",
+            "RoleId smallint FK",
+            "OrganizationId integer FK NULL",
+            "ValidFrom timestamptz",
+            "ValidTo timestamptz NULL",
+            "GrantedBy uuid FK",
+            "Reason varchar(300) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblmfafactor",
+          "name": "tblMfaFactor",
+          "columns": [
+            "MfaFactorId uuid PK",
+            "UserAccountId uuid FK",
+            "FactorType varchar(15)",
+            "SecretEnc bytea NULL",
+            "Destination varchar(150) NULL",
+            "IsVerified boolean",
+            "OtpPurpose varchar(20) NULL",
+            "OtpHash varchar(255) NULL",
+            "OtpExpiresAt timestamptz NULL",
+            "OtpFailedCount smallint",
+            "OtpSentAt timestamptz NULL",
+            "OtpSendCount smallint",
+            "OtpSendWindowStartAt timestamptz NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblusersession",
+          "name": "tblUserSession",
+          "columns": [
+            "PRIMARY_ID char(36) PK",
+            "SESSION_ID char(36) U",
+            "CREATION_TIME bigint",
+            "LAST_ACCESS_TIME bigint",
+            "MAX_INACTIVE_INTERVAL integer",
+            "EXPIRY_TIME bigint",
+            "PRINCIPAL_NAME varchar(100) NULL"
+          ]
+        },
+        {
+          "id": "tblusersession_attributes",
+          "name": "tblUserSession_ATTRIBUTES",
+          "columns": [
+            "SESSION_PRIMARY_ID char(36) PK FK",
+            "ATTRIBUTE_NAME varchar(200) PK",
+            "ATTRIBUTE_BYTES bytea"
+          ]
+        },
+        {
+          "id": "tblsettlementrun",
+          "name": "tblSettlementRun",
+          "columns": [
+            "SettlementRunId uuid PK",
+            "RunNo varchar(30) U",
+            "RunType varchar(15)",
+            "PeriodType varchar(10)",
+            "PeriodStart date",
+            "PeriodEnd date",
+            "RunVersion smallint",
+            "AdjustsRunId uuid FK NULL",
+            "Status varchar(20)",
+            "InputDataHash char(64)",
+            "FormulaVersion varchar(20)",
+            "TotalGrossRevenueVnd bigint",
+            "TotalCashCollectedVnd bigint",
+            "TotalDeductionVnd bigint",
+            "TotalNetPayableVnd bigint",
+            "TotalSubsidyVnd bigint",
+            "CalculatedBy uuid FK",
+            "CalculatedAt timestamptz NULL",
+            "Notes text NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblsettlementline",
+          "name": "tblSettlementLine",
+          "columns": [
+            "SettlementLineId bigint PK",
+            "SettlementRunId uuid FK",
+            "OperatorStatementId uuid FK NULL",
+            "OrganizationId integer FK",
+            "RouteId integer FK NULL",
+            "RevenueClass varchar(25)",
+            "FundingSource varchar(20)",
+            "Direction char(2)",
+            "AmountVnd bigint",
+            "SourcePassAllocationId uuid FK NULL",
+            "SourceFreeCalcId uuid NULL",
+            "SourceRideBusinessDate date NULL",
+            "DeductionRuleId integer NULL",
+            "Description varchar(300) NULL",
+            "CreatedAt timestamptz",
+            "RunVersion smallint"
+          ]
+        },
+        {
+          "id": "tbloperatorstatement",
+          "name": "tblOperatorStatement",
+          "columns": [
+            "OperatorStatementId uuid PK",
+            "SettlementRunId uuid FK",
+            "OrganizationId integer FK",
+            "StatementNo varchar(60) U",
+            "GrossRevenueVnd bigint",
+            "SubsidyRevenueVnd bigint",
+            "CashCollectedVnd bigint",
+            "DeductionVnd bigint",
+            "NetPayableVnd bigint",
+            "Status varchar(20)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer",
+            "RunVersion smallint",
+            "ConfirmedBy uuid FK NULL",
+            "ConfirmedAt timestamptz NULL",
+            "ConfirmComment varchar(500) NULL"
+          ]
+        },
+        {
+          "id": "tblsettlementapproval",
+          "name": "tblSettlementApproval",
+          "columns": [
+            "SettlementApprovalId bigint PK",
+            "SettlementRunId uuid FK",
+            "StepNo smallint FK",
+            "Decision varchar(10)",
+            "DecidedBy uuid FK",
+            "DecidedAt timestamptz",
+            "Comment varchar(500) NULL",
+            "CreatedAt timestamptz",
+            "RunVersion smallint",
+            "ApprovalPolicyId smallint FK"
+          ]
+        },
+        {
+          "id": "tblapprovalpolicy",
+          "name": "tblApprovalPolicy",
+          "columns": [
+            "ApprovalPolicyId smallint PK",
+            "PolicyCode varchar(40)",
+            "StepNo smallint",
+            "RequiredRoleCode varchar(50)",
+            "RequiredOrganizationType varchar(25) NULL",
+            "IsMandatory boolean",
+            "AppliesWhen varchar(20)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblstatementevidence",
+          "name": "tblStatementEvidence",
+          "columns": [
+            "StatementEvidenceId bigint PK",
+            "OperatorStatementId uuid FK NULL",
+            "RunVersion smallint",
+            "FileName varchar(255)",
+            "ContentType varchar(100)",
+            "SizeBytes bigint",
+            "StorageKey varchar(300) U",
+            "Sha256 char(64)",
+            "UploadedBy uuid FK",
+            "UploadedAt timestamptz",
+            "CreatedAt timestamptz",
+            "SettlementRunId uuid FK NULL",
+            "SettlementApprovalId bigint FK NULL"
+          ]
+        },
+        {
+          "id": "tblsystemlog",
+          "name": "tblSystemLog",
+          "columns": [
+            "LogId bigint PK",
+            "ServiceName varchar(100)",
+            "MethodName varchar(100)",
+            "LogLevel varchar(20)",
+            "Message text",
+            "CreatedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tblnotificationtemplate",
+          "name": "tblNotificationTemplate",
+          "columns": [
+            "NotificationTemplateId integer PK",
+            "TemplateCode varchar(50)",
+            "Channel varchar(10)",
+            "TitleTemplate varchar(200)",
+            "BodyTemplate text",
+            "IsActive boolean"
+          ]
+        },
+        {
+          "id": "tblnotification",
+          "name": "tblNotification",
+          "columns": [
+            "NotificationId bigint PK",
+            "BusinessDate date",
+            "CreatedAt timestamptz",
+            "NotificationTemplateId integer FK",
+            "Channel varchar(10)",
+            "PassengerId uuid FK NULL",
+            "UserAccountId uuid FK NULL",
+            "Title varchar(200)",
+            "Body text",
+            "Payload jsonb NULL",
+            "Status varchar(12)",
+            "ScheduledAt timestamptz NULL",
+            "SentAt timestamptz NULL",
+            "ReadAt timestamptz NULL",
+            "ProviderMsgId varchar(80) NULL",
+            "ErrorMessage varchar(300) NULL",
+            "AttemptCount smallint"
+          ]
+        },
+        {
+          "id": "tblnotificationpreference",
+          "name": "tblNotificationPreference",
+          "columns": [
+            "PassengerId uuid PK FK",
+            "Channel varchar(10) PK",
+            "IsEnabled boolean",
+            "QuietHoursStart time NULL",
+            "QuietHoursEnd time NULL"
+          ]
+        },
+        {
+          "id": "tblorganization",
+          "name": "tblOrganization",
+          "columns": [
+            "OrganizationId integer PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblroute",
+          "name": "tblRoute",
+          "columns": [
+            "RouteId integer PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblpassallocation",
+          "name": "tblPassAllocation",
+          "columns": [
+            "PassAllocationId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblpassenger",
+          "name": "tblPassenger",
+          "columns": [
+            "PassengerId uuid PK"
+          ],
+          "partial": true
+        }
+      ],
+      "relations": [
+        {
+          "child": "tblstaff",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstaff",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrolepermission",
+          "parent": "tblrole",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrolepermission",
+          "parent": "tblpermission",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbluserrole",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbluserrole",
+          "parent": "tblrole",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbluserrole",
+          "parent": "tblorganization",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbluserrole",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmfafactor",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblusersession_attributes",
+          "parent": "tblusersession",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementrun",
+          "parent": "tblsettlementrun",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementrun",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementline",
+          "parent": "tblsettlementrun",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementline",
+          "parent": "tbloperatorstatement",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementline",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementline",
+          "parent": "tblroute",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementline",
+          "parent": "tblpassallocation",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbloperatorstatement",
+          "parent": "tblsettlementrun",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbloperatorstatement",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbloperatorstatement",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementapproval",
+          "parent": "tblsettlementrun",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementapproval",
+          "parent": "tblapprovalpolicy",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementapproval",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementapproval",
+          "parent": "tblapprovalpolicy",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstatementevidence",
+          "parent": "tbloperatorstatement",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstatementevidence",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstatementevidence",
+          "parent": "tblsettlementrun",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstatementevidence",
+          "parent": "tblsettlementapproval",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblnotification",
+          "parent": "tblnotificationtemplate",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblnotification",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblnotification",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblnotificationpreference",
+          "parent": "tblpassenger",
+          "parentMult": "1",
+          "childMult": "0..*"
+        }
+      ]
+    }
+  ]
+}

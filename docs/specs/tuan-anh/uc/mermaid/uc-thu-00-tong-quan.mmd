@@ -1,0 +1,22 @@
+%% id: uc-thu-00-tong-quan
+%% name: UC tong quan phan he Thu
+%% srs: vi=UP-WAL-01, the=UP-WAL-02, gia=UP-FARE-01, ve=UP-SALE-01, cuoc=UP-WAL-05, phanbo=UP-CLR-03
+flowchart LR
+  pax((Hành khách))
+  xin((Người xin thẻ vật lý))
+  bz((Nhân viên bù trừ))
+  subgraph S["UniPass - Phân hệ Thu"]
+    vi([Dùng ví và nạp tiền])
+    the([Dùng thẻ và mã QR])
+    gia([Tra giá vé lượt])
+    ve([Mua và quản lý vé thời gian])
+    cuoc([Trả cước chuyến đi])
+    phanbo([Chạy phân bổ doanh thu vé])
+  end
+  pax --> vi
+  pax --> the
+  xin --> the
+  pax --> gia
+  pax --> ve
+  pax --> cuoc
+  bz --> phanbo

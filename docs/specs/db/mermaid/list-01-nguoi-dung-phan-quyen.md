@@ -1,0 +1,8 @@
+- tblUserAccount: UserAccountId (PK), UserType, LoginIdentifier (UK), PasswordHash, Status, FailedLoginCount, LockedUntil, LastLoginAt, PasswordChangedAt, MustChangePassword.
+- tblRole: RoleId (PK), RoleCode (UK), RoleName, RoleScopeType, DataScope, IsSystemRole, PermissionsUpdatedAt.
+- tblPermission: PermissionId (PK), PermissionCode (UK), ResourceCode, ActionCode, IsSensitive, Description.
+- tblRolePermission: RoleId (PK, FK → tblRole), PermissionId (PK, FK → tblPermission), GrantedAt.
+- tblUserRole: UserRoleId (PK), UserAccountId (FK → tblUserAccount), RoleId (FK → tblRole), OrganizationId (FK → tblOrganization), ValidFrom, ValidTo, GrantedBy (FK → tblUserAccount), Reason.
+- tblStaff: StaffId (PK, FK → tblUserAccount), OrganizationId (FK → tblOrganization), StaffCode (UK), FullName, Email, PhoneNumber, JobTitle, IsActive.
+- tblMfaFactor: MfaFactorId (PK), UserAccountId (FK → tblUserAccount), FactorType, SecretEnc, Destination, IsVerified, OtpPurpose, OtpHash, OtpExpiresAt, OtpFailedCount, OtpSentAt, OtpSendCount, OtpSendWindowStartAt.
+- tblOrganization: OrganizationId (PK), OrganizationCode (UK), OrganizationName, OrganizationType, ParentOrganizationId (FK → tblOrganization), TaxCode, IsSettlementParty, IsActive.

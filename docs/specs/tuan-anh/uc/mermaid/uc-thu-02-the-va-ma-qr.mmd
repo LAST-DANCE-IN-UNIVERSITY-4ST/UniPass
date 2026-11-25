@@ -1,0 +1,20 @@
+%% id: uc-thu-02-the-va-ma-qr
+%% name: UC chi tiet the va ma QR
+%% srs: the=UP-WAL-02, kichhoat=UP-WAL-02, maqr=UP-WAL-02, khoa=UP-WAL-03, vatly=UP-SALE-06
+flowchart LR
+  pax((Hành khách))
+  xin((Người xin thẻ vật lý))
+  the([Dùng thẻ và mã QR])
+  kichhoat([Kích hoạt thẻ ảo])
+  maqr([Xem mã QR thẻ ảo])
+  khoa([Khóa hoặc báo mất thẻ])
+  vatly([Xin cấp thẻ vật lý])
+  danhsach([Xem danh sách thẻ của tôi])
+  pax --> the
+  xin --> the
+  kichhoat -->|generalization| the
+  maqr -->|generalization| the
+  khoa -->|generalization| the
+  vatly -->|generalization| the
+  the -.->|include| danhsach
+  kichhoat -.->|extend: Chưa có thẻ ảo đang dùng| maqr

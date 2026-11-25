@@ -1,0 +1,66 @@
+%% id: erd-09-thong-bao-nhat-ky
+%% name: ERD Thông báo và nhật ký hệ thống
+erDiagram
+  tblNotificationTemplate {
+    integer NotificationTemplateId PK
+    varchar(50) TemplateCode
+    varchar(10) Channel
+    varchar(200) TitleTemplate
+    text BodyTemplate
+    boolean IsActive
+  }
+  tblNotification {
+    bigint NotificationId PK
+    date BusinessDate
+    timestamptz CreatedAt
+    integer NotificationTemplateId FK
+    varchar(10) Channel
+    uuid PassengerId FK "NULL"
+    uuid UserAccountId FK "NULL"
+    varchar(200) Title
+    text Body
+    jsonb Payload "NULL"
+    varchar(12) Status
+    timestamptz ScheduledAt "NULL"
+    timestamptz SentAt "NULL"
+    timestamptz ReadAt "NULL"
+    varchar(80) ProviderMsgId "NULL"
+    varchar(300) ErrorMessage "NULL"
+    smallint AttemptCount
+  }
+  tblNotificationPreference {
+    uuid PassengerId PK, FK
+    varchar(10) Channel PK
+    boolean IsEnabled
+    time QuietHoursStart "NULL"
+    time QuietHoursEnd "NULL"
+  }
+  tblSystemLog {
+    bigint LogId PK
+    varchar(100) ServiceName
+    varchar(100) MethodName
+    varchar(20) LogLevel
+    text Message
+    timestamptz CreatedAt
+  }
+  tblPassenger {
+    uuid PassengerId PK
+    uuid UserAccountId FK "NULL"
+    varchar(150) FullName
+    date DateOfBirth "NULL"
+    varchar(10) Gender "NULL"
+    bytea PhoneNumberEnc "NULL"
+    bytea PhoneHash "NULL"
+    varchar(150) Email "NULL"
+    varchar(20) VerificationLevel
+    varchar(10) Status
+    varchar(5) PreferredLanguage
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblNotificationTemplate ||--o{ tblNotification : has
+  tblPassenger ||--o{ tblNotification : has
+  tblPassenger ||--o{ tblNotificationPreference : has

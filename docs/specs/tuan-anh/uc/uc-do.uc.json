@@ -1,0 +1,275 @@
+{
+  "project": "uc-do",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "uc-do-00-tong-quan",
+      "name": "UC tong quan phan he Do",
+      "type": "usecase",
+      "system": "UniPass - Phân hệ Đo",
+      "actors": [
+        {
+          "id": "pax",
+          "name": "Hành khách"
+        },
+        {
+          "id": "tx",
+          "name": "Tài xế"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "mang",
+          "name": "Xem mạng lưới và lịch chạy",
+          "srs": "UP-NET-01"
+        },
+        {
+          "id": "quet",
+          "name": "Quẹt thẻ lên và xuống",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "goiy",
+          "name": "Xem gợi ý hành trình",
+          "srs": "UP-NET-05"
+        },
+        {
+          "id": "lichsu",
+          "name": "Xem lịch sử chuyến đi",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "ca",
+          "name": "Quản lý ca xe"
+        }
+      ],
+      "links": [
+        {
+          "from": "pax",
+          "to": "mang",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "quet",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "goiy",
+          "type": "association"
+        },
+        {
+          "from": "pax",
+          "to": "lichsu",
+          "type": "association"
+        },
+        {
+          "from": "tx",
+          "to": "ca",
+          "type": "association"
+        }
+      ]
+    },
+    {
+      "id": "uc-do-01-mang-luoi-lich-chay",
+      "name": "UC chi tiet xem mang luoi va lich chay",
+      "type": "usecase",
+      "actors": [
+        {
+          "id": "pax",
+          "name": "Hành khách"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "mang",
+          "name": "Xem mạng lưới và lịch chạy",
+          "srs": "UP-NET-01"
+        },
+        {
+          "id": "tuyen",
+          "name": "Xem danh sách tuyến và điểm dừng",
+          "srs": "UP-NET-01"
+        },
+        {
+          "id": "thutu",
+          "name": "Xem thứ tự điểm dừng của tuyến",
+          "srs": "UP-NET-05"
+        },
+        {
+          "id": "lichbuyt",
+          "name": "Xem lịch xe buýt của tuyến",
+          "srs": "UP-NET-01"
+        },
+        {
+          "id": "lichmetro",
+          "name": "Xem lịch tàu metro tại ga",
+          "srs": "UP-NET-06"
+        }
+      ],
+      "links": [
+        {
+          "from": "pax",
+          "to": "mang",
+          "type": "association"
+        },
+        {
+          "from": "tuyen",
+          "to": "mang",
+          "type": "generalization"
+        },
+        {
+          "from": "thutu",
+          "to": "mang",
+          "type": "generalization"
+        },
+        {
+          "from": "lichbuyt",
+          "to": "mang",
+          "type": "generalization"
+        },
+        {
+          "from": "lichmetro",
+          "to": "mang",
+          "type": "generalization"
+        }
+      ]
+    },
+    {
+      "id": "uc-do-02-quet-the-chuyen-di",
+      "name": "UC chi tiet quet the len va xuong",
+      "type": "usecase",
+      "actors": [
+        {
+          "id": "pax",
+          "name": "Hành khách"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "quet",
+          "name": "Quẹt thẻ lên và xuống",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "len",
+          "name": "Quẹt thẻ lên xe hoặc vào ga",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "xuong",
+          "name": "Quẹt thẻ xuống xe hoặc ra ga",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "nhan",
+          "name": "Nhận ra thẻ từ mã QR",
+          "srs": "UP-RIDE-02"
+        },
+        {
+          "id": "cuoc",
+          "name": "Trả cước chuyến đi",
+          "srs": "UP-RIDE-04"
+        }
+      ],
+      "links": [
+        {
+          "from": "pax",
+          "to": "quet",
+          "type": "association"
+        },
+        {
+          "from": "len",
+          "to": "quet",
+          "type": "generalization"
+        },
+        {
+          "from": "xuong",
+          "to": "quet",
+          "type": "generalization"
+        },
+        {
+          "from": "quet",
+          "to": "nhan",
+          "type": "include"
+        },
+        {
+          "from": "quet",
+          "to": "cuoc",
+          "type": "include"
+        }
+      ]
+    },
+    {
+      "id": "uc-do-03-ca-xe",
+      "name": "UC chi tiet quan ly ca xe",
+      "type": "usecase",
+      "actors": [
+        {
+          "id": "tx",
+          "name": "Tài xế"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "ca",
+          "name": "Quản lý ca xe",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "mo",
+          "name": "Mở ca xe",
+          "srs": "UP-RIDE-01"
+        },
+        {
+          "id": "dong",
+          "name": "Đóng ca xe",
+          "srs": "UP-RIDE-01"
+        }
+      ],
+      "links": [
+        {
+          "from": "tx",
+          "to": "ca",
+          "type": "association"
+        },
+        {
+          "from": "mo",
+          "to": "ca",
+          "type": "generalization"
+        },
+        {
+          "from": "dong",
+          "to": "ca",
+          "type": "generalization"
+        }
+      ]
+    },
+    {
+      "id": "uc-do-04-lich-su-chuyen-di",
+      "name": "UC chi tiet xem lich su chuyen di",
+      "type": "usecase",
+      "actors": [
+        {
+          "id": "pax",
+          "name": "Hành khách"
+        }
+      ],
+      "useCases": [
+        {
+          "id": "lichsu",
+          "name": "Xem lịch sử chuyến đi",
+          "srs": "UP-RIDE-01"
+        }
+      ],
+      "links": [
+        {
+          "from": "pax",
+          "to": "lichsu",
+          "type": "association"
+        }
+      ]
+    }
+  ]
+}

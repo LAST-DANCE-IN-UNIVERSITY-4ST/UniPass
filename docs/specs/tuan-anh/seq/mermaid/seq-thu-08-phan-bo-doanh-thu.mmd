@@ -1,0 +1,81 @@
+%% id: seq-thu-08-phan-bo-doanh-thu
+%% name: Seq phan bo doanh thu ve thoi gian thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Nhân viên bù trừ
+  participant G@{ "type": "boundary" } as CreateRunModal
+  participant C@{ "type": "control" } as SettlementRunController
+  participant S@{ "type": "control" } as SettlementRunServiceImpl
+  participant A@{ "type": "control" } as PassAllocationServiceImpl
+  participant Q@{ "type": "control" } as SalesQueryServiceImpl
+  participant RQ@{ "type": "control" } as RideQueryImpl
+  participant F@{ "type": "control" } as FareServiceImpl
+  participant K@{ "type": "control" } as DtiAllocationCalculator
+  participant SR@{ "type": "control" } as SettlementRunRepository
+  participant TR@{ "type": "control" } as PassengerTicketRepository
+  participant RR@{ "type": "control" } as RideJdbcRepository
+  participant FR@{ "type": "control" } as FareRuleRepository
+  participant AR@{ "type": "control" } as PassAllocationRepository
+  participant LR@{ "type": "control" } as PassAllocationLineRepository
+  participant SE@{ "type": "entity" } as SettlementRun
+  participant PT@{ "type": "entity" } as PassengerTicket
+  participant RD@{ "type": "entity" } as Ride
+  participant FU@{ "type": "entity" } as FareRule
+  participant PA@{ "type": "entity" } as PassAllocation
+  participant PL@{ "type": "entity" } as PassAllocationLine
+  U->>G: Chọn tháng đối soát và bấm Tạo kỳ mới
+  G->>G: handleSubmit()
+  G->>C: POST /api/v1/settlement-runs/{settlementRunId}/allocation-jobs
+  C->>S: runAllocationJob(settlementRunId)
+  S->>SR: findById(settlementRunId)
+  SR-->>S: return SettlementRun
+  S->>SE: getPeriodEnd()
+  SE->>SE: SettlementRun()
+  SE-->>S: return ngày cuối kỳ
+  S->>A: allocateDueWindows(asOf)
+  A->>Q: timePassesActivatedBy(asOf)
+  Q->>TR: findByActivatedAtIsNotNullAndActivatedAtLessThanEqualAndStatusIn(asOf, statuses)
+  TR-->>Q: return List of PassengerTicket
+  Q->>PT: getPricePaidVnd()
+  PT->>PT: PassengerTicket()
+  PT-->>Q: return giá vé đã trả
+  Q-->>A: return List of TimePassForAllocation
+  A->>K: monthlyWindows(activatedAt, validityDays)
+  K-->>A: return các cửa sổ tháng
+  A->>K: splitByDays(pricePaidVnd, windows)
+  K-->>A: return phần giá của từng tháng
+  A->>AR: existsByPassengerTicketIdAndWindowStartAndWindowEndAndStatusNot(ticketId, windowStart, windowEnd, status)
+  AR-->>A: return chưa phân bổ
+  A->>A: allocateWindow(passengerTicketId, share)
+  A->>RQ: ridesOfTicketInWindow(passengerTicketId, windowStart, windowEnd)
+  RQ->>RR: aggregateByTicket(passengerTicketId, windowStart, windowEnd)
+  RR->>RD: SELECT Ride các chuyến của vé trong cửa sổ, gộp theo tuyến
+  RD->>RD: Ride()
+  RD-->>RR: return số lần lên và cự ly theo tuyến
+  RR-->>RQ: return List of RouteUsage
+  RQ-->>A: return List of RouteUsage
+  A->>F: getFareWeightRate(transportMode, onDate)
+  F->>FR: findActive(modeCode, paymentClass, onDate)
+  FR-->>F: return FareRule
+  F->>FU: getBaseFareVnd()
+  FU->>FU: FareRule()
+  FU-->>F: return giá mở cửa
+  F-->>A: return FareWeightRateResponse
+  A->>K: weightMilli(boardingsCount, totalDistanceM, baseFareVnd, perKmVnd)
+  K-->>A: return trọng số của tuyến
+  A->>PA: builder(...).build()
+  PA->>PA: PassAllocation()
+  PA-->>A: return PassAllocation mới ở trạng thái đã tính
+  A->>AR: save(allocation)
+  AR-->>A: return PassAllocation
+  A->>K: splitByWeight(priceVnd, routeWeights)
+  K-->>A: return phần tiền của từng tuyến, tổng đúng bằng giá vé
+  A->>PL: builder(...).build()
+  PL->>PL: PassAllocationLine()
+  PL-->>A: return PassAllocationLine mới của một tuyến
+  A->>LR: save(line)
+  LR-->>A: return PassAllocationLine
+  A-->>S: return đã phân bổ
+  S-->>C: return SettlementRunDetailResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Báo đã mở kỳ, chạy phân bổ và tính kỳ thành công

@@ -1,0 +1,3942 @@
+{
+  "project": "seq-thu",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "seq-do-01-quet-the-len-xe",
+      "name": "Seq quet the len xe thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "GateTapPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TapController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TapServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "M",
+          "name": "FareMediumServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "RideWalletServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "L",
+          "name": "LedgerServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "FR",
+          "name": "FareMediumRepository",
+          "kind": "control"
+        },
+        {
+          "id": "RR",
+          "name": "RideJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TE",
+          "name": "TapEventJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "AccountBalanceJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "LR",
+          "name": "LedgerEntryJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "FM",
+          "name": "FareMedium",
+          "kind": "entity"
+        },
+        {
+          "id": "RD",
+          "name": "Ride",
+          "kind": "entity"
+        },
+        {
+          "id": "TV",
+          "name": "TapEvent",
+          "kind": "entity"
+        },
+        {
+          "id": "AB",
+          "name": "AccountBalance",
+          "kind": "entity"
+        },
+        {
+          "id": "LE",
+          "name": "LedgerEntry",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Đưa mã QR của thẻ ảo vào đầu đọc"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "submitQr(raw)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/taps"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "processTap(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "processTapChecked(request)"
+        },
+        {
+          "from": "S",
+          "to": "M",
+          "text": "findByQr(qrCode)"
+        },
+        {
+          "from": "M",
+          "to": "FR",
+          "text": "findById(fareMediumId)"
+        },
+        {
+          "from": "FR",
+          "to": "M",
+          "text": "return FareMedium",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "FM",
+          "text": "getMediumType()"
+        },
+        {
+          "from": "FM",
+          "to": "FM",
+          "text": "FareMedium()"
+        },
+        {
+          "from": "FM",
+          "to": "M",
+          "text": "return loại thẻ",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "S",
+          "text": "return FareMediumLookup",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "tapIn(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium, vehicleReader)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "decideCoverage(route, businessDate, passengerId, medium)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "writeTap(request, tapType, businessDate, tappedAt, receivedAt, medium, ticketId)"
+        },
+        {
+          "from": "S",
+          "to": "TE",
+          "text": "insert(businessDate, deviceId, deviceSeq, tappedAt, receivedAt, offline, tapType, fareMediumId)"
+        },
+        {
+          "from": "TE",
+          "to": "TV",
+          "text": "INSERT TapEvent lần quẹt thẻ lên"
+        },
+        {
+          "from": "TV",
+          "to": "TV",
+          "text": "TapEvent()"
+        },
+        {
+          "from": "TV",
+          "to": "TE",
+          "text": "return mã lần quẹt",
+          "type": "return"
+        },
+        {
+          "from": "TE",
+          "to": "S",
+          "text": "return tapEventId",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RR",
+          "text": "insertOpen(draft)"
+        },
+        {
+          "from": "RR",
+          "to": "RD",
+          "text": "INSERT Ride chuyến đang mở"
+        },
+        {
+          "from": "RD",
+          "to": "RD",
+          "text": "Ride()"
+        },
+        {
+          "from": "RD",
+          "to": "RR",
+          "text": "return mã chuyến",
+          "type": "return"
+        },
+        {
+          "from": "RR",
+          "to": "S",
+          "text": "return rideId",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "W",
+          "text": "holdFare(command)"
+        },
+        {
+          "from": "W",
+          "to": "W",
+          "text": "postOnce(account, type, amountVnd, rideId, rideDate, method)"
+        },
+        {
+          "from": "W",
+          "to": "AR",
+          "text": "lock(transitAccountId)"
+        },
+        {
+          "from": "AR",
+          "to": "AB",
+          "text": "SELECT AccountBalance FOR UPDATE khóa dòng số dư"
+        },
+        {
+          "from": "AB",
+          "to": "AB",
+          "text": "AccountBalance()"
+        },
+        {
+          "from": "AB",
+          "to": "AR",
+          "text": "return số dư",
+          "type": "return"
+        },
+        {
+          "from": "AR",
+          "to": "W",
+          "text": "return số dư",
+          "type": "return"
+        },
+        {
+          "from": "W",
+          "to": "L",
+          "text": "post(transitAccountId, type, direction, amountVnd, source)"
+        },
+        {
+          "from": "L",
+          "to": "AR",
+          "text": "debit(transitAccountId, amountVnd, now)"
+        },
+        {
+          "from": "AR",
+          "to": "AB",
+          "text": "UPDATE AccountBalance trừ số tiền giữ"
+        },
+        {
+          "from": "AB",
+          "to": "AR",
+          "text": "return số dư mới",
+          "type": "return"
+        },
+        {
+          "from": "AR",
+          "to": "L",
+          "text": "return số dư mới",
+          "type": "return"
+        },
+        {
+          "from": "L",
+          "to": "LR",
+          "text": "insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)"
+        },
+        {
+          "from": "LR",
+          "to": "LE",
+          "text": "INSERT LedgerEntry dòng tạm giữ cước"
+        },
+        {
+          "from": "LE",
+          "to": "LE",
+          "text": "LedgerEntry()"
+        },
+        {
+          "from": "LE",
+          "to": "LR",
+          "text": "return mã dòng sổ cái",
+          "type": "return"
+        },
+        {
+          "from": "LR",
+          "to": "L",
+          "text": "return ledgerEntryId",
+          "type": "return"
+        },
+        {
+          "from": "L",
+          "to": "W",
+          "text": "return LedgerEntryRecord",
+          "type": "return"
+        },
+        {
+          "from": "W",
+          "to": "S",
+          "text": "return FareHoldResult",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RR",
+          "text": "updateAfterTapIn(rideId, businessDate, heldAmountVnd, fareRuleId)"
+        },
+        {
+          "from": "RR",
+          "to": "RD",
+          "text": "UPDATE Ride số tiền giữ và mã quy tắc giá"
+        },
+        {
+          "from": "RD",
+          "to": "RR",
+          "text": "return chuyến đã cập nhật",
+          "type": "return"
+        },
+        {
+          "from": "RR",
+          "to": "S",
+          "text": "return đã cập nhật chuyến",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TapResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Cho qua cổng hoặc báo từ chối",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-do-02-quet-the-xuong-xe",
+      "name": "Seq quet the xuong xe thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "GateTapPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TapController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TapServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "RideWalletServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "L",
+          "name": "LedgerServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "N",
+          "name": "NotificationPublisherImpl",
+          "kind": "control"
+        },
+        {
+          "id": "RR",
+          "name": "RideJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TE",
+          "name": "TapEventJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "LR",
+          "name": "LedgerEntryJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "AccountBalanceJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "NR",
+          "name": "NotificationRepository",
+          "kind": "control"
+        },
+        {
+          "id": "RD",
+          "name": "Ride",
+          "kind": "entity"
+        },
+        {
+          "id": "TV",
+          "name": "TapEvent",
+          "kind": "entity"
+        },
+        {
+          "id": "LE",
+          "name": "LedgerEntry",
+          "kind": "entity"
+        },
+        {
+          "id": "AB",
+          "name": "AccountBalance",
+          "kind": "entity"
+        },
+        {
+          "id": "NO",
+          "name": "Notification",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Đưa mã QR vào đầu đọc khi xuống xe hoặc ra ga"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "submitQr(raw)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/taps"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "processTap(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "processTapChecked(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "tapOut(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium, vehicleReader)"
+        },
+        {
+          "from": "S",
+          "to": "RR",
+          "text": "findOpenByFareMedium(fareMediumId)"
+        },
+        {
+          "from": "RR",
+          "to": "RD",
+          "text": "SELECT Ride chuyến đang mở của thẻ"
+        },
+        {
+          "from": "RD",
+          "to": "RD",
+          "text": "Ride()"
+        },
+        {
+          "from": "RD",
+          "to": "RR",
+          "text": "return chuyến đang mở",
+          "type": "return"
+        },
+        {
+          "from": "RR",
+          "to": "S",
+          "text": "return RideRecord",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "writeTap(request, tapType, businessDate, tappedAt, receivedAt, medium, ticketId)"
+        },
+        {
+          "from": "S",
+          "to": "TE",
+          "text": "insert(businessDate, deviceId, deviceSeq, tappedAt, receivedAt, offline, tapType, fareMediumId)"
+        },
+        {
+          "from": "TE",
+          "to": "TV",
+          "text": "INSERT TapEvent lần quẹt thẻ xuống"
+        },
+        {
+          "from": "TV",
+          "to": "TV",
+          "text": "TapEvent()"
+        },
+        {
+          "from": "TV",
+          "to": "TE",
+          "text": "return mã lần quẹt",
+          "type": "return"
+        },
+        {
+          "from": "TE",
+          "to": "S",
+          "text": "return tapEventId",
+          "type": "return"
+        },
+        {
+          "note": "Cả điểm lên và điểm xuống trong Vành đai 1 thì miễn cước buýt",
+          "over": "S"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "xe buýt trả bằng ví",
+              "steps": [
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "releaseBusHoldAtExit(open, routeVariantId, originSeqNo, alightSeqNo, ring1Waived)"
+                },
+                {
+                  "from": "S",
+                  "to": "W",
+                  "text": "releaseFare(command)"
+                },
+                {
+                  "from": "W",
+                  "to": "LR",
+                  "text": "findActiveByRide(rideId, rideBusinessDate, type)"
+                },
+                {
+                  "from": "LR",
+                  "to": "LE",
+                  "text": "SELECT LedgerEntry dòng tạm giữ cước của chuyến"
+                },
+                {
+                  "from": "LE",
+                  "to": "LE",
+                  "text": "LedgerEntry()"
+                },
+                {
+                  "from": "LE",
+                  "to": "LR",
+                  "text": "return dòng tạm giữ",
+                  "type": "return"
+                },
+                {
+                  "from": "LR",
+                  "to": "W",
+                  "text": "return LedgerEntryRecord",
+                  "type": "return"
+                },
+                {
+                  "from": "W",
+                  "to": "AR",
+                  "text": "lock(transitAccountId)"
+                },
+                {
+                  "from": "AR",
+                  "to": "AB",
+                  "text": "SELECT AccountBalance FOR UPDATE khóa dòng số dư"
+                },
+                {
+                  "from": "AB",
+                  "to": "AB",
+                  "text": "AccountBalance()"
+                },
+                {
+                  "from": "AB",
+                  "to": "AR",
+                  "text": "return số dư",
+                  "type": "return"
+                },
+                {
+                  "from": "AR",
+                  "to": "W",
+                  "text": "return số dư",
+                  "type": "return"
+                },
+                {
+                  "from": "W",
+                  "to": "L",
+                  "text": "post(transitAccountId, type, direction, amountVnd, source)"
+                },
+                {
+                  "from": "L",
+                  "to": "AR",
+                  "text": "credit(transitAccountId, amountVnd, now)"
+                },
+                {
+                  "from": "AR",
+                  "to": "AB",
+                  "text": "UPDATE AccountBalance cộng phần tiền giữ thừa"
+                },
+                {
+                  "from": "AB",
+                  "to": "AR",
+                  "text": "return số dư mới",
+                  "type": "return"
+                },
+                {
+                  "from": "AR",
+                  "to": "L",
+                  "text": "return số dư mới",
+                  "type": "return"
+                },
+                {
+                  "from": "L",
+                  "to": "LR",
+                  "text": "insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)"
+                },
+                {
+                  "from": "LR",
+                  "to": "LE",
+                  "text": "INSERT LedgerEntry dòng hoàn cước"
+                },
+                {
+                  "from": "LE",
+                  "to": "LR",
+                  "text": "return mã dòng sổ cái",
+                  "type": "return"
+                },
+                {
+                  "from": "LR",
+                  "to": "L",
+                  "text": "return ledgerEntryId",
+                  "type": "return"
+                },
+                {
+                  "from": "L",
+                  "to": "W",
+                  "text": "return LedgerEntryRecord",
+                  "type": "return"
+                },
+                {
+                  "from": "W",
+                  "to": "S",
+                  "text": "return FareReleaseResult",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "note": "Metro trả bằng ví, không có tiền giữ trước",
+                  "over": "S"
+                },
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "chargeMetroAtExit(transitAccountId, open, routeVariantId, fromSeqNo, toSeqNo)"
+                },
+                {
+                  "from": "S",
+                  "to": "W",
+                  "text": "chargeFare(command)"
+                },
+                {
+                  "from": "W",
+                  "to": "L",
+                  "text": "post(transitAccountId, type, direction, amountVnd, source)"
+                },
+                {
+                  "from": "L",
+                  "to": "LR",
+                  "text": "insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)"
+                },
+                {
+                  "from": "LR",
+                  "to": "LE",
+                  "text": "INSERT LedgerEntry dòng trừ cước metro"
+                },
+                {
+                  "from": "LE",
+                  "to": "LR",
+                  "text": "return mã dòng sổ cái",
+                  "type": "return"
+                },
+                {
+                  "from": "LR",
+                  "to": "L",
+                  "text": "return ledgerEntryId",
+                  "type": "return"
+                },
+                {
+                  "from": "L",
+                  "to": "W",
+                  "text": "return LedgerEntryRecord",
+                  "type": "return"
+                },
+                {
+                  "from": "W",
+                  "to": "S",
+                  "text": "return FareChargeResult",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "S",
+          "to": "RR",
+          "text": "completeRide(rideId, businessDate, routeVariantId, tapOutId)"
+        },
+        {
+          "from": "RR",
+          "to": "RD",
+          "text": "UPDATE Ride đóng chuyến, ghi điểm xuống, cự ly và số tiền cuối"
+        },
+        {
+          "from": "RD",
+          "to": "RR",
+          "text": "return chuyến đã đóng",
+          "type": "return"
+        },
+        {
+          "from": "RR",
+          "to": "S",
+          "text": "return chuyến đã đóng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "notifyRideCharged(transitAccountId, fareAmountVnd, releasedVnd, balanceVnd, route)"
+        },
+        {
+          "from": "S",
+          "to": "N",
+          "text": "publish(event)"
+        },
+        {
+          "from": "N",
+          "to": "NO",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "NO",
+          "to": "NO",
+          "text": "Notification()"
+        },
+        {
+          "from": "NO",
+          "to": "N",
+          "text": "return Notification mới",
+          "type": "return"
+        },
+        {
+          "from": "N",
+          "to": "NR",
+          "text": "save(notification)"
+        },
+        {
+          "from": "NR",
+          "to": "N",
+          "text": "return Notification",
+          "type": "return"
+        },
+        {
+          "from": "N",
+          "to": "S",
+          "text": "return đã lưu thông báo",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TapResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Cho ra khỏi cổng",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-do-03-goi-y-hanh-trinh",
+      "name": "Seq goi y hanh trinh thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "DirectionsScreen",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "JourneyController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "JourneyRecommendationServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "PA",
+          "name": "PassengerAccountServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "P",
+          "name": "JourneyPlanner",
+          "kind": "control"
+        },
+        {
+          "id": "FS",
+          "name": "FareServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "PF",
+          "name": "JourneyParetoFilter",
+          "kind": "control"
+        },
+        {
+          "id": "SR",
+          "name": "StopRepository",
+          "kind": "control"
+        },
+        {
+          "id": "RR",
+          "name": "RouteRepository",
+          "kind": "control"
+        },
+        {
+          "id": "VR",
+          "name": "RouteVariantRepository",
+          "kind": "control"
+        },
+        {
+          "id": "VS",
+          "name": "RouteVariantStopRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PR",
+          "name": "PassengerRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "TransitAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "FR",
+          "name": "FareRuleRepository",
+          "kind": "control"
+        },
+        {
+          "id": "ST",
+          "name": "Stop",
+          "kind": "entity"
+        },
+        {
+          "id": "RO",
+          "name": "Route",
+          "kind": "entity"
+        },
+        {
+          "id": "RV",
+          "name": "RouteVariant",
+          "kind": "entity"
+        },
+        {
+          "id": "RS",
+          "name": "RouteVariantStop",
+          "kind": "entity"
+        },
+        {
+          "id": "PS",
+          "name": "Passenger",
+          "kind": "entity"
+        },
+        {
+          "id": "TA",
+          "name": "TransitAccount",
+          "kind": "entity"
+        },
+        {
+          "id": "FU",
+          "name": "FareRule",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Chọn điểm đi, điểm đến và bấm tìm đường"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "search(from, to)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/journeys/recommend"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "recommend(request)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "loadSnapshot(day)"
+        },
+        {
+          "from": "S",
+          "to": "SR",
+          "text": "findByStatusOrderByStopId(status)"
+        },
+        {
+          "from": "SR",
+          "to": "S",
+          "text": "return List of Stop",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RR",
+          "text": "findByStatusOrderByRouteId(status)"
+        },
+        {
+          "from": "RR",
+          "to": "S",
+          "text": "return List of Route",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "VR",
+          "text": "findValidOn(day)"
+        },
+        {
+          "from": "VR",
+          "to": "S",
+          "text": "return List of RouteVariant",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "VS",
+          "text": "findByRouteVariantIdInOrderByRouteVariantIdAscSeqNoAsc(routeVariantIds)"
+        },
+        {
+          "from": "VS",
+          "to": "S",
+          "text": "return List of RouteVariantStop",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RS",
+          "text": "getRouteVariantId()"
+        },
+        {
+          "from": "RS",
+          "to": "RS",
+          "text": "RouteVariantStop()"
+        },
+        {
+          "from": "RS",
+          "to": "S",
+          "text": "return mã biến thể của điểm dừng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RV",
+          "text": "getRouteVariantId()"
+        },
+        {
+          "from": "RV",
+          "to": "RV",
+          "text": "RouteVariant()"
+        },
+        {
+          "from": "RV",
+          "to": "S",
+          "text": "return mã biến thể",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RO",
+          "text": "getRouteName()"
+        },
+        {
+          "from": "RO",
+          "to": "RO",
+          "text": "Route()"
+        },
+        {
+          "from": "RO",
+          "to": "S",
+          "text": "return tên tuyến",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "ST",
+          "text": "getLatitude()"
+        },
+        {
+          "from": "ST",
+          "to": "ST",
+          "text": "Stop()"
+        },
+        {
+          "from": "ST",
+          "to": "S",
+          "text": "return vĩ độ của điểm dừng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "resolve(point, snapshot)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "nearby(point, resolved, snapshot)"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "findMyOpenAccountId()"
+        },
+        {
+          "from": "PA",
+          "to": "PR",
+          "text": "findByUserAccountId(userAccountId)"
+        },
+        {
+          "from": "PR",
+          "to": "PA",
+          "text": "return Passenger",
+          "type": "return"
+        },
+        {
+          "from": "PA",
+          "to": "PS",
+          "text": "getPassengerId()"
+        },
+        {
+          "from": "PS",
+          "to": "PS",
+          "text": "Passenger()"
+        },
+        {
+          "from": "PS",
+          "to": "PA",
+          "text": "return mã hành khách",
+          "type": "return"
+        },
+        {
+          "from": "PA",
+          "to": "TR",
+          "text": "findFirstByPassengerIdAndStatusNotOrderByOpenedAtDesc(passengerId, status)"
+        },
+        {
+          "from": "TR",
+          "to": "PA",
+          "text": "return TransitAccount",
+          "type": "return"
+        },
+        {
+          "from": "PA",
+          "to": "TA",
+          "text": "getTransitAccountId()"
+        },
+        {
+          "from": "TA",
+          "to": "TA",
+          "text": "TransitAccount()"
+        },
+        {
+          "from": "TA",
+          "to": "PA",
+          "text": "return mã ví",
+          "type": "return"
+        },
+        {
+          "from": "PA",
+          "to": "S",
+          "text": "return mã ví nếu có",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "P",
+          "text": "plan(network, params, access, egress)"
+        },
+        {
+          "from": "P",
+          "to": "S",
+          "text": "return danh sách RawJourney",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "rank(raws, snapshot, origin, destination, day, priority, hasPass, lowWallet, balanceVnd)"
+        },
+        {
+          "from": "S",
+          "to": "FS",
+          "text": "calculateFare(request)"
+        },
+        {
+          "from": "FS",
+          "to": "FR",
+          "text": "findActive(modeCode, paymentClass, onDate)"
+        },
+        {
+          "from": "FR",
+          "to": "FS",
+          "text": "return FareRule",
+          "type": "return"
+        },
+        {
+          "from": "FS",
+          "to": "FU",
+          "text": "getBaseFareVnd()"
+        },
+        {
+          "from": "FU",
+          "to": "FU",
+          "text": "FareRule()"
+        },
+        {
+          "from": "FU",
+          "to": "FS",
+          "text": "return giá mở cửa",
+          "type": "return"
+        },
+        {
+          "from": "FS",
+          "to": "S",
+          "text": "return FareQuoteResponse",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PF",
+          "text": "filter(items, minutes, fareVnd, transfers)"
+        },
+        {
+          "from": "PF",
+          "to": "S",
+          "text": "return các hành trình không bị vượt trội",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return JourneyRecommendResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị hành trình, đánh dấu Gợi ý cho bạn",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-do-04-mo-ca-xe",
+      "name": "Seq mo ca xe thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Tài xế",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "BusShiftPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "VehicleShiftController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "VehicleShiftServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "VR",
+          "name": "VehicleRepository",
+          "kind": "control"
+        },
+        {
+          "id": "RV",
+          "name": "RouteVariantRepository",
+          "kind": "control"
+        },
+        {
+          "id": "RR",
+          "name": "RouteRepository",
+          "kind": "control"
+        },
+        {
+          "id": "WR",
+          "name": "RouteServiceWindowRepository",
+          "kind": "control"
+        },
+        {
+          "id": "DR",
+          "name": "TerminalDepartureRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "VehicleAssignmentRepository",
+          "kind": "control"
+        },
+        {
+          "id": "VE",
+          "name": "Vehicle",
+          "kind": "entity"
+        },
+        {
+          "id": "VA",
+          "name": "RouteVariant",
+          "kind": "entity"
+        },
+        {
+          "id": "RO",
+          "name": "Route",
+          "kind": "entity"
+        },
+        {
+          "id": "TD",
+          "name": "TerminalDeparture",
+          "kind": "entity"
+        },
+        {
+          "id": "SH",
+          "name": "VehicleAssignment",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Chọn xe, chiều, giờ xuất bến và bấm Đăng nhập ca"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/vehicle-shifts"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "startShift(request)"
+        },
+        {
+          "from": "S",
+          "to": "VR",
+          "text": "findById(vehicleId)"
+        },
+        {
+          "from": "VR",
+          "to": "S",
+          "text": "return Vehicle",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "VE",
+          "text": "getStatus()"
+        },
+        {
+          "from": "VE",
+          "to": "VE",
+          "text": "Vehicle()"
+        },
+        {
+          "from": "VE",
+          "to": "S",
+          "text": "return trạng thái xe",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RV",
+          "text": "findById(routeVariantId)"
+        },
+        {
+          "from": "RV",
+          "to": "S",
+          "text": "return RouteVariant",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "VA",
+          "text": "getRouteId()"
+        },
+        {
+          "from": "VA",
+          "to": "VA",
+          "text": "RouteVariant()"
+        },
+        {
+          "from": "VA",
+          "to": "S",
+          "text": "return mã tuyến",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "RR",
+          "text": "findById(routeId)"
+        },
+        {
+          "from": "RR",
+          "to": "S",
+          "text": "return Route",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "requirePublishedDeparture(route, variant, departTime)"
+        },
+        {
+          "from": "S",
+          "to": "WR",
+          "text": "findByRouteCodeWithNotice(routeCode)"
+        },
+        {
+          "from": "WR",
+          "to": "S",
+          "text": "return các khung giờ đã công bố của tuyến",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "DR",
+          "text": "findByWindowId(routeServiceWindowId)"
+        },
+        {
+          "from": "DR",
+          "to": "S",
+          "text": "return List of TerminalDeparture",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TD",
+          "text": "getDepartTime()"
+        },
+        {
+          "from": "TD",
+          "to": "TD",
+          "text": "TerminalDeparture()"
+        },
+        {
+          "from": "TD",
+          "to": "S",
+          "text": "return giờ xuất bến đã công bố",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "AR",
+          "text": "lockActiveByVehicleId(vehicleId)"
+        },
+        {
+          "from": "AR",
+          "to": "S",
+          "text": "return ca đang chạy của xe nếu có",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "SH",
+          "text": "setEndReason(endReason)"
+        },
+        {
+          "from": "SH",
+          "to": "SH",
+          "text": "VehicleAssignment()"
+        },
+        {
+          "from": "S",
+          "to": "AR",
+          "text": "saveAndFlush(running)"
+        },
+        {
+          "from": "AR",
+          "to": "S",
+          "text": "return ca cũ đã đóng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "SH",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "SH",
+          "to": "S",
+          "text": "return VehicleAssignment mới",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "AR",
+          "text": "saveAndFlush(shift)"
+        },
+        {
+          "from": "AR",
+          "to": "S",
+          "text": "return VehicleAssignment",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return VehicleShiftResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị Đang chạy ca",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-01-nap-vi-tao-yeu-cau",
+      "name": "Seq nap vi tao yeu cau thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "WalletTopUpForm",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TopUpPaymentController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TopUpPaymentServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "P",
+          "name": "WalletPinServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "Z",
+          "name": "ZaloPayGatewayClient",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "TransitAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "WR",
+          "name": "WalletPinRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PR",
+          "name": "PaymentRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TA",
+          "name": "TransitAccount",
+          "kind": "entity"
+        },
+        {
+          "id": "WP",
+          "name": "WalletPin",
+          "kind": "entity"
+        },
+        {
+          "id": "PA",
+          "name": "Payment",
+          "kind": "entity"
+        },
+        {
+          "id": "W",
+          "name": "Cổng ZaloPay",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Nhập số tiền và bấm nạp"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "onAmountFinish(values)"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Yêu cầu nhập mã PIN",
+          "type": "return"
+        },
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Nhập mã PIN và xác nhận"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "confirmPin(values)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/wallets/{transitAccountId}/top-up-requests"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "createTopUp(transitAccountId, request, idempotencyKey, clientIp)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "doCreate(userId, transitAccountId, amount, pin)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "requireOwnedAccount(userId, transitAccountId, method)"
+        },
+        {
+          "from": "S",
+          "to": "TR",
+          "text": "findById(transitAccountId)"
+        },
+        {
+          "from": "TR",
+          "to": "S",
+          "text": "return TransitAccount",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TA",
+          "text": "getStatus()"
+        },
+        {
+          "from": "TA",
+          "to": "TA",
+          "text": "TransitAccount()"
+        },
+        {
+          "from": "TA",
+          "to": "S",
+          "text": "return trạng thái ví",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "P",
+          "text": "verifyPin(transitAccountId, pin)"
+        },
+        {
+          "from": "P",
+          "to": "WR",
+          "text": "findById(transitAccountId)"
+        },
+        {
+          "from": "WR",
+          "to": "P",
+          "text": "return WalletPin",
+          "type": "return"
+        },
+        {
+          "from": "P",
+          "to": "WP",
+          "text": "getPinHash()"
+        },
+        {
+          "from": "WP",
+          "to": "WP",
+          "text": "WalletPin()"
+        },
+        {
+          "from": "WP",
+          "to": "P",
+          "text": "return mã PIN đã băm",
+          "type": "return"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "mã PIN đúng",
+              "steps": [
+                {
+                  "from": "P",
+                  "to": "S",
+                  "text": "return xác nhận mã PIN",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "PA",
+                  "text": "builder(...).build()"
+                },
+                {
+                  "from": "PA",
+                  "to": "PA",
+                  "text": "Payment()"
+                },
+                {
+                  "from": "PA",
+                  "to": "S",
+                  "text": "return Payment mới ở trạng thái chờ",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "PR",
+                  "text": "saveAndFlush(payment)"
+                },
+                {
+                  "from": "PR",
+                  "to": "S",
+                  "text": "return Payment",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "Z",
+                  "text": "createOrder(fields)"
+                },
+                {
+                  "from": "Z",
+                  "to": "W",
+                  "text": "Tạo đơn thanh toán"
+                },
+                {
+                  "from": "W",
+                  "to": "Z",
+                  "text": "return địa chỉ thanh toán",
+                  "type": "return"
+                },
+                {
+                  "from": "Z",
+                  "to": "S",
+                  "text": "return CreatedOrder",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "PA",
+                  "text": "setProviderTxnId(appTransId)"
+                },
+                {
+                  "from": "S",
+                  "to": "PR",
+                  "text": "save(payment)"
+                },
+                {
+                  "from": "PR",
+                  "to": "S",
+                  "text": "return Payment",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "present(payment)"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "P",
+                  "to": "P",
+                  "text": "recordFailedAttempt(transitAccountId, now)"
+                },
+                {
+                  "from": "P",
+                  "to": "WR",
+                  "text": "findById(transitAccountId)"
+                },
+                {
+                  "from": "WR",
+                  "to": "P",
+                  "text": "return WalletPin",
+                  "type": "return"
+                },
+                {
+                  "from": "P",
+                  "to": "WP",
+                  "text": "setFailedAttempts(attempts)"
+                },
+                {
+                  "from": "P",
+                  "to": "WR",
+                  "text": "save(row)"
+                },
+                {
+                  "from": "WR",
+                  "to": "P",
+                  "text": "return WalletPin",
+                  "type": "return"
+                },
+                {
+                  "from": "P",
+                  "to": "S",
+                  "text": "return lỗi sai mã PIN",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TopUpRequestResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị mã QR hoặc báo sai mã PIN",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-02-nap-vi-xac-nhan",
+      "name": "Seq nap vi xac nhan thanh toan thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "CB",
+          "name": "ZaloPayCallbackController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TopUpPaymentServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "L",
+          "name": "LedgerServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "N",
+          "name": "NotificationPublisherImpl",
+          "kind": "control"
+        },
+        {
+          "id": "PR",
+          "name": "PaymentRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "TransitAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "AccountBalanceJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "LR",
+          "name": "LedgerEntryJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "NR",
+          "name": "NotificationRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PA",
+          "name": "Payment",
+          "kind": "entity"
+        },
+        {
+          "id": "TA",
+          "name": "TransitAccount",
+          "kind": "entity"
+        },
+        {
+          "id": "AB",
+          "name": "AccountBalance",
+          "kind": "entity"
+        },
+        {
+          "id": "LE",
+          "name": "LedgerEntry",
+          "kind": "entity"
+        },
+        {
+          "id": "NO",
+          "name": "Notification",
+          "kind": "entity"
+        },
+        {
+          "id": "W",
+          "name": "Cổng ZaloPay",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "W",
+          "text": "Quét mã QR và xác nhận thanh toán"
+        },
+        {
+          "from": "W",
+          "to": "CB",
+          "text": "POST /api/v1/payments/zalopay/callback"
+        },
+        {
+          "from": "CB",
+          "to": "S",
+          "text": "confirmFromCallback(callback)"
+        },
+        {
+          "note": "Kiểm tra chữ ký của ZaloPay và mã ứng dụng",
+          "over": "S"
+        },
+        {
+          "from": "S",
+          "to": "PR",
+          "text": "findByProviderCodeAndProviderTxnId(providerCode, providerTxnId)"
+        },
+        {
+          "from": "PR",
+          "to": "S",
+          "text": "return Payment",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "acceptCollectedPayment(paymentId, gatewayAmount)"
+        },
+        {
+          "from": "S",
+          "to": "PR",
+          "text": "findByIdForUpdate(paymentId)"
+        },
+        {
+          "from": "PR",
+          "to": "S",
+          "text": "return Payment đã khóa dòng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "creditIfCollected(payment, gatewayAmount)"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "getAmountVnd()"
+        },
+        {
+          "from": "PA",
+          "to": "PA",
+          "text": "Payment()"
+        },
+        {
+          "from": "PA",
+          "to": "S",
+          "text": "return số tiền của yêu cầu",
+          "type": "return"
+        },
+        {
+          "fragment": "alt",
+          "operands": [
+            {
+              "guard": "số tiền khớp và chưa cộng",
+              "steps": [
+                {
+                  "from": "S",
+                  "to": "S",
+                  "text": "credit(payment)"
+                },
+                {
+                  "from": "S",
+                  "to": "L",
+                  "text": "post(transitAccountId, type, direction, amountVnd, source)"
+                },
+                {
+                  "from": "L",
+                  "to": "TR",
+                  "text": "existsById(transitAccountId)"
+                },
+                {
+                  "from": "TR",
+                  "to": "L",
+                  "text": "return true",
+                  "type": "return"
+                },
+                {
+                  "from": "L",
+                  "to": "AR",
+                  "text": "credit(transitAccountId, amountVnd, now)"
+                },
+                {
+                  "from": "AR",
+                  "to": "AB",
+                  "text": "UPDATE AccountBalance cộng số tiền nạp"
+                },
+                {
+                  "from": "AB",
+                  "to": "AB",
+                  "text": "AccountBalance()"
+                },
+                {
+                  "from": "AB",
+                  "to": "AR",
+                  "text": "return số dư mới",
+                  "type": "return"
+                },
+                {
+                  "from": "AR",
+                  "to": "L",
+                  "text": "return số dư mới",
+                  "type": "return"
+                },
+                {
+                  "from": "L",
+                  "to": "LR",
+                  "text": "insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)"
+                },
+                {
+                  "from": "LR",
+                  "to": "LE",
+                  "text": "INSERT LedgerEntry dòng nạp tiền"
+                },
+                {
+                  "from": "LE",
+                  "to": "LE",
+                  "text": "LedgerEntry()"
+                },
+                {
+                  "from": "LE",
+                  "to": "LR",
+                  "text": "return mã dòng sổ cái",
+                  "type": "return"
+                },
+                {
+                  "from": "LR",
+                  "to": "L",
+                  "text": "return ledgerEntryId",
+                  "type": "return"
+                },
+                {
+                  "from": "L",
+                  "to": "S",
+                  "text": "return LedgerEntryRecord",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "PA",
+                  "text": "setStatus(status)"
+                },
+                {
+                  "from": "S",
+                  "to": "PA",
+                  "text": "setLedgerEntryId(ledgerEntryId)"
+                },
+                {
+                  "from": "S",
+                  "to": "PR",
+                  "text": "save(payment)"
+                },
+                {
+                  "from": "PR",
+                  "to": "S",
+                  "text": "return Payment đã cập nhật",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "TR",
+                  "text": "findById(transitAccountId)"
+                },
+                {
+                  "from": "TR",
+                  "to": "S",
+                  "text": "return TransitAccount",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "TA",
+                  "text": "getPassengerId()"
+                },
+                {
+                  "from": "TA",
+                  "to": "TA",
+                  "text": "TransitAccount()"
+                },
+                {
+                  "from": "TA",
+                  "to": "S",
+                  "text": "return mã hành khách",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "N",
+                  "text": "publish(event)"
+                },
+                {
+                  "from": "N",
+                  "to": "NO",
+                  "text": "builder(...).build()"
+                },
+                {
+                  "from": "NO",
+                  "to": "NO",
+                  "text": "Notification()"
+                },
+                {
+                  "from": "NO",
+                  "to": "N",
+                  "text": "return Notification mới",
+                  "type": "return"
+                },
+                {
+                  "from": "N",
+                  "to": "NR",
+                  "text": "save(notification)"
+                },
+                {
+                  "from": "NR",
+                  "to": "N",
+                  "text": "return Notification",
+                  "type": "return"
+                },
+                {
+                  "from": "N",
+                  "to": "S",
+                  "text": "return đã lưu thông báo",
+                  "type": "return"
+                },
+                {
+                  "from": "S",
+                  "to": "CB",
+                  "text": "return ZaloPayCallbackResponse thành công",
+                  "type": "return"
+                }
+              ]
+            },
+            {
+              "guard": "else",
+              "steps": [
+                {
+                  "from": "S",
+                  "to": "CB",
+                  "text": "return từ chối hoặc đã cộng trước đó",
+                  "type": "return"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "CB",
+          "to": "W",
+          "text": "return kết quả xác nhận",
+          "type": "return"
+        },
+        {
+          "from": "W",
+          "to": "U",
+          "text": "return Thanh toán thành công",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-03-nap-vi-xem-ket-qua",
+      "name": "Seq nap vi xem ket qua thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "F",
+          "name": "ZaloPayScanPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TopUpPaymentController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TopUpPaymentServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "Z",
+          "name": "ZaloPayGatewayClient",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "TransitAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PR",
+          "name": "PaymentRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PA",
+          "name": "Payment",
+          "kind": "entity"
+        },
+        {
+          "id": "W",
+          "name": "Cổng ZaloPay",
+          "kind": "actor"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "F",
+          "text": "Giữ màn hình mã QR đang mở"
+        },
+        {
+          "from": "F",
+          "to": "C",
+          "text": "GET /api/v1/wallets/{transitAccountId}/top-up-requests/{paymentId}"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "getStatus(transitAccountId, paymentId, clientIp)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "requireOwnedAccount(userId, transitAccountId, method)"
+        },
+        {
+          "from": "S",
+          "to": "TR",
+          "text": "findById(transitAccountId)"
+        },
+        {
+          "from": "TR",
+          "to": "S",
+          "text": "return TransitAccount",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PR",
+          "text": "findById(paymentId)"
+        },
+        {
+          "from": "PR",
+          "to": "S",
+          "text": "return Payment",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "getStatus()"
+        },
+        {
+          "from": "PA",
+          "to": "PA",
+          "text": "Payment()"
+        },
+        {
+          "from": "PA",
+          "to": "S",
+          "text": "return trạng thái khoản thanh toán",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "refreshFromGateway(payment)"
+        },
+        {
+          "from": "S",
+          "to": "Z",
+          "text": "queryOrder(appTransId)"
+        },
+        {
+          "from": "Z",
+          "to": "W",
+          "text": "Hỏi trạng thái đơn"
+        },
+        {
+          "from": "W",
+          "to": "Z",
+          "text": "return trạng thái đơn",
+          "type": "return"
+        },
+        {
+          "from": "Z",
+          "to": "S",
+          "text": "return QueryResult",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TopUpRequestResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "F",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "F",
+          "to": "U",
+          "text": "return Hiển thị nạp thành công hoặc tiếp tục chờ",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-04-kich-hoat-the-ao",
+      "name": "Seq kich hoat the ao va lay ma QR thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "MyCardPanel",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "FareMediumController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "PassengerFareMediumServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "M",
+          "name": "FareMediumServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "PR",
+          "name": "PassengerRepository",
+          "kind": "control"
+        },
+        {
+          "id": "IR",
+          "name": "PassengerIdentityRepository",
+          "kind": "control"
+        },
+        {
+          "id": "FR",
+          "name": "FareMediumRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PS",
+          "name": "Passenger",
+          "kind": "entity"
+        },
+        {
+          "id": "FM",
+          "name": "FareMedium",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Bấm Kích hoạt thẻ ảo"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "onActivate()"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/fare-media/app-qr"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "activateAppQr(transitAccountId)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "requireOwner(userId, transitAccountId, method)"
+        },
+        {
+          "from": "S",
+          "to": "PR",
+          "text": "findByUserAccountId(userId)"
+        },
+        {
+          "from": "PR",
+          "to": "S",
+          "text": "return Passenger",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PS",
+          "text": "getPassengerId()"
+        },
+        {
+          "from": "PS",
+          "to": "PS",
+          "text": "Passenger()"
+        },
+        {
+          "from": "PS",
+          "to": "S",
+          "text": "return mã hành khách",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "IR",
+          "text": "existsByPassengerIdAndReviewStatus(passengerId, reviewStatus)"
+        },
+        {
+          "from": "IR",
+          "to": "S",
+          "text": "return căn cước đã được duyệt",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "M",
+          "text": "activateCard(transitAccountId, mediumType, cardUid)"
+        },
+        {
+          "from": "M",
+          "to": "FR",
+          "text": "findActiveCard(transitAccountId)"
+        },
+        {
+          "from": "FR",
+          "to": "M",
+          "text": "return rỗng vì chưa có thẻ đang dùng",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "FM",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "FM",
+          "to": "FM",
+          "text": "FareMedium()"
+        },
+        {
+          "from": "FM",
+          "to": "M",
+          "text": "return FareMedium mới ở trạng thái đang dùng",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "FR",
+          "text": "saveAndFlush(medium)"
+        },
+        {
+          "from": "FR",
+          "to": "M",
+          "text": "return FareMedium",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "S",
+          "text": "return FareMediumResponse",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return FareMediumResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "GET /api/v1/fare-media/{fareMediumId}/qr"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "currentQr(fareMediumId)"
+        },
+        {
+          "from": "S",
+          "to": "M",
+          "text": "issueQr(fareMediumId)"
+        },
+        {
+          "from": "M",
+          "to": "FR",
+          "text": "findById(fareMediumId)"
+        },
+        {
+          "from": "FR",
+          "to": "M",
+          "text": "return FareMedium",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "FM",
+          "text": "getMediumType()"
+        },
+        {
+          "from": "FM",
+          "to": "M",
+          "text": "return loại thẻ",
+          "type": "return"
+        },
+        {
+          "from": "M",
+          "to": "S",
+          "text": "return QrCodeResponse",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return QrCodeResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị mã QR, tự làm mới sau 30 giây",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-05-mua-ve-tao-don",
+      "name": "Seq mua ve tao don thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "BuyTicketFlow",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TicketOrderController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TicketOrderServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "P",
+          "name": "TicketPriceServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "TransitAccountRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PR",
+          "name": "TicketProductRepository",
+          "kind": "control"
+        },
+        {
+          "id": "OR",
+          "name": "TicketOrderRepository",
+          "kind": "control"
+        },
+        {
+          "id": "LR",
+          "name": "TicketOrderLineRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TA",
+          "name": "TransitAccount",
+          "kind": "entity"
+        },
+        {
+          "id": "TP",
+          "name": "TicketProduct",
+          "kind": "entity"
+        },
+        {
+          "id": "TO",
+          "name": "TicketOrder",
+          "kind": "entity"
+        },
+        {
+          "id": "TL",
+          "name": "TicketOrderLine",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Chọn loại vé và bấm Xem giá và tiếp tục"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "continueToOrder(transitAccountId, productCode, idempotencyKey)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/ticket-orders"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "createOrder(request, idempotencyKey)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "requireOwnedActiveAccount(userId, transitAccountId)"
+        },
+        {
+          "from": "S",
+          "to": "TR",
+          "text": "findById(transitAccountId)"
+        },
+        {
+          "from": "TR",
+          "to": "S",
+          "text": "return TransitAccount",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TA",
+          "text": "getStatus()"
+        },
+        {
+          "from": "TA",
+          "to": "TA",
+          "text": "TransitAccount()"
+        },
+        {
+          "from": "TA",
+          "to": "S",
+          "text": "return trạng thái ví",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "placeOrder(userId, account, request, clientKey)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "priceLine(account, line)"
+        },
+        {
+          "from": "S",
+          "to": "PR",
+          "text": "findByProductCode(productCode)"
+        },
+        {
+          "from": "PR",
+          "to": "S",
+          "text": "return TicketProduct",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TP",
+          "text": "getProductCode()"
+        },
+        {
+          "from": "TP",
+          "to": "TP",
+          "text": "TicketProduct()"
+        },
+        {
+          "from": "TP",
+          "to": "S",
+          "text": "return mã loại vé",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "P",
+          "text": "getTimePassPrice(productCode, passengerId, null, null)"
+        },
+        {
+          "from": "P",
+          "to": "S",
+          "text": "return TicketPriceQuote",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TO",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "TO",
+          "to": "TO",
+          "text": "TicketOrder()"
+        },
+        {
+          "from": "TO",
+          "to": "S",
+          "text": "return TicketOrder mới ở trạng thái chờ thanh toán",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "OR",
+          "text": "saveAndFlush(order)"
+        },
+        {
+          "from": "OR",
+          "to": "S",
+          "text": "return TicketOrder",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TL",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "TL",
+          "to": "TL",
+          "text": "TicketOrderLine()"
+        },
+        {
+          "from": "TL",
+          "to": "S",
+          "text": "return TicketOrderLine mới",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "LR",
+          "text": "saveAndFlush(line)"
+        },
+        {
+          "from": "LR",
+          "to": "S",
+          "text": "return TicketOrderLine",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return TicketOrderResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị Xác nhận đơn hàng và số tiền cần trả",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-06-mua-ve-thanh-toan",
+      "name": "Seq mua ve thanh toan bang vi thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "BuyTicketFlow",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "TicketOrderController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TicketOrderServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "W",
+          "name": "WalletPinServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "L",
+          "name": "LedgerServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "OR",
+          "name": "TicketOrderRepository",
+          "kind": "control"
+        },
+        {
+          "id": "YR",
+          "name": "PaymentRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "AccountBalanceJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "ER",
+          "name": "LedgerEntryJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "PassengerTicketRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TO",
+          "name": "TicketOrder",
+          "kind": "entity"
+        },
+        {
+          "id": "PA",
+          "name": "Payment",
+          "kind": "entity"
+        },
+        {
+          "id": "AB",
+          "name": "AccountBalance",
+          "kind": "entity"
+        },
+        {
+          "id": "LE",
+          "name": "LedgerEntry",
+          "kind": "entity"
+        },
+        {
+          "id": "PT",
+          "name": "PassengerTicket",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Nhập mã PIN và bấm Thanh toán bằng ví"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "pay()"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/ticket-orders/{ticketOrderId}/payments"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "payOrder(ticketOrderId, request, idempotencyKey)"
+        },
+        {
+          "from": "S",
+          "to": "OR",
+          "text": "findById(ticketOrderId)"
+        },
+        {
+          "from": "OR",
+          "to": "S",
+          "text": "return TicketOrder",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "W",
+          "text": "verifyPin(transitAccountId, pin)"
+        },
+        {
+          "from": "W",
+          "to": "S",
+          "text": "return xác nhận mã PIN",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "settleOrder(userId, ticketOrderId)"
+        },
+        {
+          "from": "S",
+          "to": "OR",
+          "text": "findByIdForUpdate(ticketOrderId)"
+        },
+        {
+          "from": "OR",
+          "to": "S",
+          "text": "return TicketOrder đã khóa dòng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TO",
+          "text": "getStatus()"
+        },
+        {
+          "from": "TO",
+          "to": "TO",
+          "text": "TicketOrder()"
+        },
+        {
+          "from": "TO",
+          "to": "S",
+          "text": "return trạng thái chờ thanh toán",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "PA",
+          "to": "PA",
+          "text": "Payment()"
+        },
+        {
+          "from": "PA",
+          "to": "S",
+          "text": "return Payment mới của lần mua vé",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "YR",
+          "text": "saveAndFlush(payment)"
+        },
+        {
+          "from": "YR",
+          "to": "S",
+          "text": "return Payment",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "L",
+          "text": "post(transitAccountId, type, direction, amountVnd, source)"
+        },
+        {
+          "from": "L",
+          "to": "AR",
+          "text": "debit(transitAccountId, amountVnd, now)"
+        },
+        {
+          "from": "AR",
+          "to": "AB",
+          "text": "UPDATE AccountBalance trừ giá vé"
+        },
+        {
+          "from": "AB",
+          "to": "AB",
+          "text": "AccountBalance()"
+        },
+        {
+          "from": "AB",
+          "to": "AR",
+          "text": "return số dư mới",
+          "type": "return"
+        },
+        {
+          "from": "AR",
+          "to": "L",
+          "text": "return số dư mới",
+          "type": "return"
+        },
+        {
+          "from": "L",
+          "to": "ER",
+          "text": "insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)"
+        },
+        {
+          "from": "ER",
+          "to": "LE",
+          "text": "INSERT LedgerEntry dòng mua vé"
+        },
+        {
+          "from": "LE",
+          "to": "LE",
+          "text": "LedgerEntry()"
+        },
+        {
+          "from": "LE",
+          "to": "ER",
+          "text": "return mã dòng sổ cái",
+          "type": "return"
+        },
+        {
+          "from": "ER",
+          "to": "L",
+          "text": "return ledgerEntryId",
+          "type": "return"
+        },
+        {
+          "from": "L",
+          "to": "S",
+          "text": "return LedgerEntryRecord",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "setLedgerEntryId(ledgerEntryId)"
+        },
+        {
+          "from": "S",
+          "to": "YR",
+          "text": "save(payment)"
+        },
+        {
+          "from": "S",
+          "to": "TO",
+          "text": "setStatus(status)"
+        },
+        {
+          "from": "S",
+          "to": "OR",
+          "text": "saveAndFlush(order)"
+        },
+        {
+          "from": "OR",
+          "to": "S",
+          "text": "return TicketOrder đã thanh toán",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "issueTickets(order, line, product, month, now, userId)"
+        },
+        {
+          "from": "S",
+          "to": "PT",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "PT",
+          "to": "PT",
+          "text": "PassengerTicket()"
+        },
+        {
+          "from": "PT",
+          "to": "S",
+          "text": "return PassengerTicket mới ở trạng thái chờ kích hoạt",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TR",
+          "text": "saveAllAndFlush(tickets)"
+        },
+        {
+          "from": "TR",
+          "to": "S",
+          "text": "return các vé đã lưu",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TO",
+          "text": "setStatus(status)"
+        },
+        {
+          "from": "S",
+          "to": "OR",
+          "text": "saveAndFlush(order)"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return PayTicketOrderResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Hiển thị Mua vé thành công",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-07-huy-ve",
+      "name": "Seq huy ve va hoan tien thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Hành khách",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "MyTicketsList",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "PassengerTicketController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "TicketOrderServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "A",
+          "name": "PassengerAccountServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "L",
+          "name": "LedgerServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "PassengerTicketRepository",
+          "kind": "control"
+        },
+        {
+          "id": "LR",
+          "name": "TicketOrderLineRepository",
+          "kind": "control"
+        },
+        {
+          "id": "YR",
+          "name": "PaymentRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "AccountBalanceJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "ER",
+          "name": "LedgerEntryJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "PT",
+          "name": "PassengerTicket",
+          "kind": "entity"
+        },
+        {
+          "id": "TL",
+          "name": "TicketOrderLine",
+          "kind": "entity"
+        },
+        {
+          "id": "PA",
+          "name": "Payment",
+          "kind": "entity"
+        },
+        {
+          "id": "AB",
+          "name": "AccountBalance",
+          "kind": "entity"
+        },
+        {
+          "id": "LE",
+          "name": "LedgerEntry",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Bấm Hủy vé rồi bấm Hủy vé trong hộp xác nhận"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "onCancel(passengerTicketId)"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/passenger-tickets/{passengerTicketId}/cancel"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "cancelTicket(passengerTicketId, idempotencyKey)"
+        },
+        {
+          "from": "S",
+          "to": "S",
+          "text": "doCancelTicket(userId, passengerTicketId)"
+        },
+        {
+          "from": "S",
+          "to": "A",
+          "text": "findMine()"
+        },
+        {
+          "from": "A",
+          "to": "S",
+          "text": "return TransitAccountResponse",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TR",
+          "text": "findById(passengerTicketId)"
+        },
+        {
+          "from": "TR",
+          "to": "S",
+          "text": "return PassengerTicket",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PT",
+          "text": "getStatus()"
+        },
+        {
+          "from": "PT",
+          "to": "PT",
+          "text": "PassengerTicket()"
+        },
+        {
+          "from": "PT",
+          "to": "S",
+          "text": "return trạng thái vé",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PT",
+          "text": "getAllocationStatus()"
+        },
+        {
+          "from": "PT",
+          "to": "S",
+          "text": "return trạng thái phân bổ của vé",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "LR",
+          "text": "findById(ticketOrderLineId)"
+        },
+        {
+          "from": "LR",
+          "to": "S",
+          "text": "return TicketOrderLine",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "TL",
+          "text": "getTicketOrderId()"
+        },
+        {
+          "from": "TL",
+          "to": "TL",
+          "text": "TicketOrderLine()"
+        },
+        {
+          "from": "TL",
+          "to": "S",
+          "text": "return mã đơn hàng",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "PA",
+          "to": "PA",
+          "text": "Payment()"
+        },
+        {
+          "from": "PA",
+          "to": "S",
+          "text": "return Payment mới của khoản hoàn tiền",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "L",
+          "text": "post(transitAccountId, type, direction, amountVnd, source)"
+        },
+        {
+          "from": "L",
+          "to": "AR",
+          "text": "credit(transitAccountId, amountVnd, now)"
+        },
+        {
+          "from": "AR",
+          "to": "AB",
+          "text": "UPDATE AccountBalance cộng tiền hoàn"
+        },
+        {
+          "from": "AB",
+          "to": "AB",
+          "text": "AccountBalance()"
+        },
+        {
+          "from": "AB",
+          "to": "AR",
+          "text": "return số dư mới",
+          "type": "return"
+        },
+        {
+          "from": "AR",
+          "to": "L",
+          "text": "return số dư mới",
+          "type": "return"
+        },
+        {
+          "from": "L",
+          "to": "ER",
+          "text": "insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)"
+        },
+        {
+          "from": "ER",
+          "to": "LE",
+          "text": "INSERT LedgerEntry dòng hoàn tiền"
+        },
+        {
+          "from": "LE",
+          "to": "LE",
+          "text": "LedgerEntry()"
+        },
+        {
+          "from": "LE",
+          "to": "ER",
+          "text": "return mã dòng sổ cái",
+          "type": "return"
+        },
+        {
+          "from": "ER",
+          "to": "L",
+          "text": "return ledgerEntryId",
+          "type": "return"
+        },
+        {
+          "from": "L",
+          "to": "S",
+          "text": "return LedgerEntryRecord",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PA",
+          "text": "setLedgerEntryId(ledgerEntryId)"
+        },
+        {
+          "from": "S",
+          "to": "YR",
+          "text": "saveAndFlush(payment)"
+        },
+        {
+          "from": "YR",
+          "to": "S",
+          "text": "return Payment",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "PT",
+          "text": "setStatus(status)"
+        },
+        {
+          "from": "S",
+          "to": "TR",
+          "text": "saveAndFlush(ticket)"
+        },
+        {
+          "from": "TR",
+          "to": "S",
+          "text": "return PassengerTicket đã hủy",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return PassengerTicketResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Cập nhật danh sách vé",
+          "type": "return"
+        }
+      ]
+    },
+    {
+      "id": "seq-thu-08-phan-bo-doanh-thu",
+      "name": "Seq phan bo doanh thu ve thoi gian thiet ke",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "U",
+          "name": "Nhân viên bù trừ",
+          "kind": "actor"
+        },
+        {
+          "id": "G",
+          "name": "CreateRunModal",
+          "kind": "boundary"
+        },
+        {
+          "id": "C",
+          "name": "SettlementRunController",
+          "kind": "control"
+        },
+        {
+          "id": "S",
+          "name": "SettlementRunServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "A",
+          "name": "PassAllocationServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "Q",
+          "name": "SalesQueryServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "RQ",
+          "name": "RideQueryImpl",
+          "kind": "control"
+        },
+        {
+          "id": "F",
+          "name": "FareServiceImpl",
+          "kind": "control"
+        },
+        {
+          "id": "K",
+          "name": "DtiAllocationCalculator",
+          "kind": "control"
+        },
+        {
+          "id": "SR",
+          "name": "SettlementRunRepository",
+          "kind": "control"
+        },
+        {
+          "id": "TR",
+          "name": "PassengerTicketRepository",
+          "kind": "control"
+        },
+        {
+          "id": "RR",
+          "name": "RideJdbcRepository",
+          "kind": "control"
+        },
+        {
+          "id": "FR",
+          "name": "FareRuleRepository",
+          "kind": "control"
+        },
+        {
+          "id": "AR",
+          "name": "PassAllocationRepository",
+          "kind": "control"
+        },
+        {
+          "id": "LR",
+          "name": "PassAllocationLineRepository",
+          "kind": "control"
+        },
+        {
+          "id": "SE",
+          "name": "SettlementRun",
+          "kind": "entity"
+        },
+        {
+          "id": "PT",
+          "name": "PassengerTicket",
+          "kind": "entity"
+        },
+        {
+          "id": "RD",
+          "name": "Ride",
+          "kind": "entity"
+        },
+        {
+          "id": "FU",
+          "name": "FareRule",
+          "kind": "entity"
+        },
+        {
+          "id": "PA",
+          "name": "PassAllocation",
+          "kind": "entity"
+        },
+        {
+          "id": "PL",
+          "name": "PassAllocationLine",
+          "kind": "entity"
+        }
+      ],
+      "steps": [
+        {
+          "from": "U",
+          "to": "G",
+          "text": "Chọn tháng đối soát và bấm Tạo kỳ mới"
+        },
+        {
+          "from": "G",
+          "to": "G",
+          "text": "handleSubmit()"
+        },
+        {
+          "from": "G",
+          "to": "C",
+          "text": "POST /api/v1/settlement-runs/{settlementRunId}/allocation-jobs"
+        },
+        {
+          "from": "C",
+          "to": "S",
+          "text": "runAllocationJob(settlementRunId)"
+        },
+        {
+          "from": "S",
+          "to": "SR",
+          "text": "findById(settlementRunId)"
+        },
+        {
+          "from": "SR",
+          "to": "S",
+          "text": "return SettlementRun",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "SE",
+          "text": "getPeriodEnd()"
+        },
+        {
+          "from": "SE",
+          "to": "SE",
+          "text": "SettlementRun()"
+        },
+        {
+          "from": "SE",
+          "to": "S",
+          "text": "return ngày cuối kỳ",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "A",
+          "text": "allocateDueWindows(asOf)"
+        },
+        {
+          "from": "A",
+          "to": "Q",
+          "text": "timePassesActivatedBy(asOf)"
+        },
+        {
+          "from": "Q",
+          "to": "TR",
+          "text": "findByActivatedAtIsNotNullAndActivatedAtLessThanEqualAndStatusIn(asOf, statuses)"
+        },
+        {
+          "from": "TR",
+          "to": "Q",
+          "text": "return List of PassengerTicket",
+          "type": "return"
+        },
+        {
+          "from": "Q",
+          "to": "PT",
+          "text": "getPricePaidVnd()"
+        },
+        {
+          "from": "PT",
+          "to": "PT",
+          "text": "PassengerTicket()"
+        },
+        {
+          "from": "PT",
+          "to": "Q",
+          "text": "return giá vé đã trả",
+          "type": "return"
+        },
+        {
+          "from": "Q",
+          "to": "A",
+          "text": "return List of TimePassForAllocation",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "K",
+          "text": "monthlyWindows(activatedAt, validityDays)"
+        },
+        {
+          "from": "K",
+          "to": "A",
+          "text": "return các cửa sổ tháng",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "K",
+          "text": "splitByDays(pricePaidVnd, windows)"
+        },
+        {
+          "from": "K",
+          "to": "A",
+          "text": "return phần giá của từng tháng",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "AR",
+          "text": "existsByPassengerTicketIdAndWindowStartAndWindowEndAndStatusNot(ticketId, windowStart, windowEnd, status)"
+        },
+        {
+          "from": "AR",
+          "to": "A",
+          "text": "return chưa phân bổ",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "A",
+          "text": "allocateWindow(passengerTicketId, share)"
+        },
+        {
+          "from": "A",
+          "to": "RQ",
+          "text": "ridesOfTicketInWindow(passengerTicketId, windowStart, windowEnd)"
+        },
+        {
+          "from": "RQ",
+          "to": "RR",
+          "text": "aggregateByTicket(passengerTicketId, windowStart, windowEnd)"
+        },
+        {
+          "from": "RR",
+          "to": "RD",
+          "text": "SELECT Ride các chuyến của vé trong cửa sổ, gộp theo tuyến"
+        },
+        {
+          "from": "RD",
+          "to": "RD",
+          "text": "Ride()"
+        },
+        {
+          "from": "RD",
+          "to": "RR",
+          "text": "return số lần lên và cự ly theo tuyến",
+          "type": "return"
+        },
+        {
+          "from": "RR",
+          "to": "RQ",
+          "text": "return List of RouteUsage",
+          "type": "return"
+        },
+        {
+          "from": "RQ",
+          "to": "A",
+          "text": "return List of RouteUsage",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "F",
+          "text": "getFareWeightRate(transportMode, onDate)"
+        },
+        {
+          "from": "F",
+          "to": "FR",
+          "text": "findActive(modeCode, paymentClass, onDate)"
+        },
+        {
+          "from": "FR",
+          "to": "F",
+          "text": "return FareRule",
+          "type": "return"
+        },
+        {
+          "from": "F",
+          "to": "FU",
+          "text": "getBaseFareVnd()"
+        },
+        {
+          "from": "FU",
+          "to": "FU",
+          "text": "FareRule()"
+        },
+        {
+          "from": "FU",
+          "to": "F",
+          "text": "return giá mở cửa",
+          "type": "return"
+        },
+        {
+          "from": "F",
+          "to": "A",
+          "text": "return FareWeightRateResponse",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "K",
+          "text": "weightMilli(boardingsCount, totalDistanceM, baseFareVnd, perKmVnd)"
+        },
+        {
+          "from": "K",
+          "to": "A",
+          "text": "return trọng số của tuyến",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "PA",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "PA",
+          "to": "PA",
+          "text": "PassAllocation()"
+        },
+        {
+          "from": "PA",
+          "to": "A",
+          "text": "return PassAllocation mới ở trạng thái đã tính",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "AR",
+          "text": "save(allocation)"
+        },
+        {
+          "from": "AR",
+          "to": "A",
+          "text": "return PassAllocation",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "K",
+          "text": "splitByWeight(priceVnd, routeWeights)"
+        },
+        {
+          "from": "K",
+          "to": "A",
+          "text": "return phần tiền của từng tuyến, tổng đúng bằng giá vé",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "PL",
+          "text": "builder(...).build()"
+        },
+        {
+          "from": "PL",
+          "to": "PL",
+          "text": "PassAllocationLine()"
+        },
+        {
+          "from": "PL",
+          "to": "A",
+          "text": "return PassAllocationLine mới của một tuyến",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "LR",
+          "text": "save(line)"
+        },
+        {
+          "from": "LR",
+          "to": "A",
+          "text": "return PassAllocationLine",
+          "type": "return"
+        },
+        {
+          "from": "A",
+          "to": "S",
+          "text": "return đã phân bổ",
+          "type": "return"
+        },
+        {
+          "from": "S",
+          "to": "C",
+          "text": "return SettlementRunDetailResponse",
+          "type": "return"
+        },
+        {
+          "from": "C",
+          "to": "G",
+          "text": "return ApiResponse",
+          "type": "return"
+        },
+        {
+          "from": "G",
+          "to": "U",
+          "text": "return Báo đã mở kỳ, chạy phân bổ và tính kỳ thành công",
+          "type": "return"
+        }
+      ]
+    }
+  ]
+}

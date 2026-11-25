@@ -1,0 +1,150 @@
+%% id: cls-07-quet-the-chuyen-di
+%% name: Lop thuc the Quẹt thẻ và chuyến đi
+classDiagram
+  class TapAttempt {
+    -tapAttemptId: Long
+    -businessDate: LocalDate
+    -attemptedAt: OffsetDateTime
+    -deviceId: Integer
+    -deviceSeq: Long
+    -tapType: String
+    -routeId: Integer
+    -stopId: Integer
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -resultCode: String
+    -denyReason: String
+  }
+  class TapEvent {
+    -tapEventId: Long
+    -businessDate: LocalDate
+    -deviceId: Integer
+    -deviceSeq: Long
+    -tappedAt: OffsetDateTime
+    -receivedAt: OffsetDateTime
+    -isOffline: Boolean
+    -tapType: String
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -presentedTicketId: UUID
+    -stopId: Integer
+    -routeVariantId: Integer
+    -vehicleId: Integer
+    -resultCode: String
+    -denyReason: String
+    -rawEventId: Long
+    -rawReceivedDate: LocalDate
+    -tripKey: String
+    -isRepeat: Boolean
+  }
+  class Ride {
+    -rideId: Long
+    -businessDate: LocalDate
+    -tapInId: Long
+    -tapInBusinessDate: LocalDate
+    -tapOutId: Long
+    -tapOutBusinessDate: LocalDate
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -passengerTicketId: UUID
+    -coverageType: String
+    -routeId: Integer
+    -routeVariantId: Integer
+    -organizationId: Integer
+    -modeId: Short
+    -originStopId: Integer
+    -destinationStopId: Integer
+    -boardedAt: OffsetDateTime
+    -alightedAt: OffsetDateTime
+    -distanceM: Integer
+    -distanceSource: String
+    -exitInferred: Boolean
+    -fareRuleId: Integer
+    -baseFareVnd: Integer
+    -perKmVnd: Integer
+    -paymentClass: String
+    -heldAmountVnd: Long
+    -releasedAmountVnd: Long
+    -fareAmountVnd: Long
+    -fareWeightMilli: Long
+    -status: String
+    -fareStatus: String
+    -ledgerEntryId: Long
+    -ledgerBusinessDate: LocalDate
+    -matchedAt: OffsetDateTime
+    -chargedAt: OffsetDateTime
+    -matchingVersion: Short
+    -tripKey: String
+  }
+  class AfcDevice {
+    -deviceId: Integer
+    -deviceSerial: String
+    -deviceType: String
+    -organizationId: Integer
+    -stopId: Integer
+    -vehicleId: Integer
+    -firmwareVersion: String
+    -clockOffsetSeconds: Integer
+    -lastHeartbeatAt: OffsetDateTime
+    -status: String
+    -doorRole: String
+  }
+  class FareMedium {
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -mediumType: String
+    -tokenHash: byte[]
+    -tokenLast4: String
+    -keyRef: String
+    -status: String
+    -issuedAt: OffsetDateTime
+    -expiresAt: OffsetDateTime
+    -issuedByOrganizationId: Integer
+    -blockedAt: OffsetDateTime
+    -blockReason: String
+  }
+  class Stop {
+    -stopId: Integer
+    -stopCode: String
+    -stopName: String
+    -stopKind: String
+    -parentStopId: Integer
+    -latitude: BigDecimal
+    -longitude: BigDecimal
+    -zoneCode: String
+    -status: String
+  }
+  class Route {
+    -routeId: Integer
+    -routeCode: String
+    -routeName: String
+    -modeId: Short
+    -routeKind: String
+    -isSubsidized: Boolean
+    -openedDate: LocalDate
+    -closedDate: LocalDate
+    -status: String
+  }
+  class RouteVariant {
+    -routeVariantId: Integer
+    -routeId: Integer
+    -directionCode: String
+    -variantName: String
+    -version: Short
+    -totalDistanceM: Integer
+    -validFrom: LocalDate
+    -validTo: LocalDate
+  }
+  TapEvent "0..*" --> "1" FareMedium : fareMediumId
+  TapEvent "0..*" --> "0..1" Stop : stopId
+  TapEvent "0..*" --> "0..1" RouteVariant : routeVariantId
+  Ride "0..*" --> "1" FareMedium : fareMediumId
+  Ride "0..*" --> "1" Route : routeId
+  Ride "0..*" --> "0..1" RouteVariant : routeVariantId
+  Ride "0..*" --> "0..1" Stop : originStopId
+  Ride "0..*" --> "0..1" Stop : destinationStopId
+  AfcDevice "0..*" --> "0..1" Stop : stopId
+  Stop "0..*" --> "0..1" Stop : parentStopId
+  Route "1" *-- "1..*" RouteVariant : routeId
+  Ride "1" o-- "1..2" TapEvent : tripKey

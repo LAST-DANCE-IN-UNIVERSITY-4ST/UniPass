@@ -1,0 +1,64 @@
+%% id: seq-thu-01-nap-vi-tao-yeu-cau
+%% name: Seq nap vi tao yeu cau thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as WalletTopUpForm
+  participant C@{ "type": "control" } as TopUpPaymentController
+  participant S@{ "type": "control" } as TopUpPaymentServiceImpl
+  participant P@{ "type": "control" } as WalletPinServiceImpl
+  participant Z@{ "type": "control" } as ZaloPayGatewayClient
+  participant TR@{ "type": "control" } as TransitAccountRepository
+  participant WR@{ "type": "control" } as WalletPinRepository
+  participant PR@{ "type": "control" } as PaymentRepository
+  participant TA@{ "type": "entity" } as TransitAccount
+  participant WP@{ "type": "entity" } as WalletPin
+  participant PA@{ "type": "entity" } as Payment
+  actor W as Cổng ZaloPay
+  U->>G: Nhập số tiền và bấm nạp
+  G->>G: onAmountFinish(values)
+  G-->>U: return Yêu cầu nhập mã PIN
+  U->>G: Nhập mã PIN và xác nhận
+  G->>G: confirmPin(values)
+  G->>C: POST /api/v1/wallets/{transitAccountId}/top-up-requests
+  C->>S: createTopUp(transitAccountId, request, idempotencyKey, clientIp)
+  S->>S: doCreate(userId, transitAccountId, amount, pin)
+  S->>S: requireOwnedAccount(userId, transitAccountId, method)
+  S->>TR: findById(transitAccountId)
+  TR-->>S: return TransitAccount
+  S->>TA: getStatus()
+  TA->>TA: TransitAccount()
+  TA-->>S: return trạng thái ví
+  S->>P: verifyPin(transitAccountId, pin)
+  P->>WR: findById(transitAccountId)
+  WR-->>P: return WalletPin
+  P->>WP: getPinHash()
+  WP->>WP: WalletPin()
+  WP-->>P: return mã PIN đã băm
+  alt mã PIN đúng
+    P-->>S: return xác nhận mã PIN
+    S->>PA: builder(...).build()
+    PA->>PA: Payment()
+    PA-->>S: return Payment mới ở trạng thái chờ
+    S->>PR: saveAndFlush(payment)
+    PR-->>S: return Payment
+    S->>Z: createOrder(fields)
+    Z->>W: Tạo đơn thanh toán
+    W-->>Z: return địa chỉ thanh toán
+    Z-->>S: return CreatedOrder
+    S->>PA: setProviderTxnId(appTransId)
+    S->>PR: save(payment)
+    PR-->>S: return Payment
+    S->>S: present(payment)
+  else
+    P->>P: recordFailedAttempt(transitAccountId, now)
+    P->>WR: findById(transitAccountId)
+    WR-->>P: return WalletPin
+    P->>WP: setFailedAttempts(attempts)
+    P->>WR: save(row)
+    WR-->>P: return WalletPin
+    P-->>S: return lỗi sai mã PIN
+  end
+  S-->>C: return TopUpRequestResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Hiển thị mã QR hoặc báo sai mã PIN

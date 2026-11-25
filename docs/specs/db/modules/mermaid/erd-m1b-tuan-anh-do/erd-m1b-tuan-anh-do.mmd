@@ -1,0 +1,400 @@
+%% id: erd-m1b-tuan-anh-do
+%% name: ERD module Đo của Tuấn Anh
+%% layout: ortho
+%% partial: tblFareMedium,tblTransitAccount,tblPassengerTicket,tblPassenger,tblFareRule,tblStaff
+erDiagram
+  tblOrganization {
+    integer OrganizationId PK
+    varchar(30) OrganizationCode UK
+    varchar(200) OrganizationName
+    varchar(25) OrganizationType
+    integer ParentOrganizationId FK "NULL"
+    varchar(20) TaxCode "NULL"
+    boolean IsSettlementParty
+    boolean IsActive
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRoute {
+    integer RouteId PK
+    varchar(20) RouteCode UK
+    varchar(200) RouteName
+    smallint ModeId
+    varchar(15) RouteKind
+    boolean IsSubsidized
+    date OpenedDate
+    date ClosedDate "NULL"
+    varchar(10) Status
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRouteOperator {
+    integer RouteId PK, FK
+    integer OrganizationId PK, FK
+    date ValidFrom PK
+    date ValidTo "NULL"
+    numeric(5,4) ShareRatio
+    varchar(15) OperatorRole
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRouteVariant {
+    integer RouteVariantId PK
+    integer RouteId FK
+    varchar(4) DirectionCode
+    varchar(150) VariantName "NULL"
+    smallint Version
+    integer TotalDistanceM
+    date ValidFrom
+    date ValidTo "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblStop {
+    integer StopId PK
+    varchar(30) StopCode UK
+    varchar(200) StopName
+    varchar(15) StopKind
+    integer ParentStopId FK "NULL"
+    numeric(9,6) Latitude
+    numeric(9,6) Longitude
+    varchar(12) ZoneCode
+    varchar(10) Status
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRouteVariantStop {
+    integer RouteVariantId PK, FK
+    smallint SeqNo PK
+    integer StopId FK
+    integer CumulativeDistanceM
+    boolean IsTerminal
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblAfcDevice {
+    integer DeviceId PK
+    varchar(50) DeviceSerial UK
+    varchar(15) DeviceType
+    integer OrganizationId FK
+    integer StopId FK "NULL"
+    integer VehicleId FK "NULL"
+    varchar(20) FirmwareVersion "NULL"
+    integer ClockOffsetSeconds
+    timestamptz LastHeartbeatAt "NULL"
+    varchar(12) Status
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+    varchar(10) DoorRole "NULL"
+  }
+  tblTapEvent {
+    bigint TapEventId PK
+    date BusinessDate PK
+    integer DeviceId
+    bigint DeviceSeq
+    timestamptz TappedAt
+    timestamptz ReceivedAt
+    boolean IsOffline
+    varchar(10) TapType
+    uuid FareMediumId FK
+    uuid TransitAccountId FK "NULL"
+    uuid PresentedTicketId FK "NULL"
+    integer StopId FK "NULL"
+    integer RouteVariantId FK "NULL"
+    integer VehicleId "NULL"
+    varchar(20) ResultCode
+    varchar(200) DenyReason "NULL"
+    bigint RawEventId "NULL"
+    date RawReceivedDate "NULL"
+    timestamptz CreatedAt
+    varchar(60) TripKey "NULL"
+    boolean IsRepeat
+  }
+  tblTapAttempt {
+    bigint TapAttemptId PK
+    date BusinessDate
+    timestamptz AttemptedAt
+    integer DeviceId
+    bigint DeviceSeq
+    varchar(10) TapType
+    integer RouteId "NULL"
+    integer StopId "NULL"
+    uuid FareMediumId "NULL"
+    uuid TransitAccountId "NULL"
+    varchar(40) ResultCode
+    varchar(200) DenyReason "NULL"
+    timestamptz CreatedAt
+  }
+  tblRide {
+    bigint RideId PK
+    date BusinessDate PK
+    bigint TapInId "NULL"
+    date TapInBusinessDate "NULL"
+    bigint TapOutId "NULL"
+    date TapOutBusinessDate "NULL"
+    uuid FareMediumId FK
+    uuid TransitAccountId FK "NULL"
+    uuid PassengerId FK "NULL"
+    uuid PassengerTicketId FK "NULL"
+    varchar(20) CoverageType
+    integer RouteId FK
+    integer RouteVariantId FK "NULL"
+    integer OrganizationId FK
+    smallint ModeId
+    integer OriginStopId FK "NULL"
+    integer DestinationStopId FK "NULL"
+    timestamptz BoardedAt
+    timestamptz AlightedAt "NULL"
+    integer DistanceM "NULL"
+    varchar(20) DistanceSource "NULL"
+    boolean ExitInferred
+    integer FareRuleId FK "NULL"
+    integer BaseFareVnd "NULL"
+    integer PerKmVnd "NULL"
+    varchar(10) PaymentClass "NULL"
+    bigint HeldAmountVnd "NULL"
+    bigint ReleasedAmountVnd "NULL"
+    bigint FareAmountVnd "NULL"
+    bigint FareWeightMilli "NULL"
+    varchar(20) Status
+    varchar(15) FareStatus
+    bigint LedgerEntryId "NULL"
+    date LedgerBusinessDate "NULL"
+    timestamptz MatchedAt "NULL"
+    timestamptz ChargedAt "NULL"
+    smallint MatchingVersion
+    timestamptz CreatedAt
+    varchar(60) TripKey "NULL"
+  }
+  tblVehicle {
+    integer VehicleId PK
+    varchar(15) PlateNo UK
+    integer OrganizationId FK
+    smallint ModeId
+    varchar(10) Status
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblVehicleAssignment {
+    bigint VehicleAssignmentId PK
+    integer VehicleId FK
+    integer RouteVariantId FK
+    uuid DriverStaffId FK "NULL"
+    time DepartTime
+    timestamptz StartAt
+    timestamptz EndAt "NULL"
+    varchar(12) EndReason "NULL"
+    varchar(15) Source
+    timestamptz CreatedAt
+  }
+  tblTransportMode {
+    smallint ModeId PK
+    varchar(10) ModeCode UK
+    varchar(50) ModeName
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblTimetableNotice {
+    integer TimetableNoticeId PK
+    varchar(40) NoticeCode UK
+    varchar(40) NoticeNumber
+    varchar(120) OperatorName
+    varchar(300) Title
+    varchar(500) SourceUrl
+    date PublishedOn
+    date EffectiveFrom
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRouteServiceWindow {
+    integer RouteServiceWindowId PK
+    integer TimetableNoticeId FK
+    varchar(20) RouteCode
+    varchar(200) RouteName
+    varchar(120) TerminalAName
+    varchar(120) TerminalBName
+    varchar(20) HeadwayMinutes "NULL"
+    time TerminalAFirst
+    time TerminalALast
+    time TerminalBFirst
+    time TerminalBLast
+    integer TripsPerDay
+    integer VehicleCount
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+    numeric(9,6) TerminalALatitude "NULL"
+    numeric(9,6) TerminalALongitude "NULL"
+    numeric(9,6) TerminalBLatitude "NULL"
+    numeric(9,6) TerminalBLongitude "NULL"
+  }
+  tblTerminalDeparture {
+    integer TerminalDepartureId PK
+    integer RouteServiceWindowId FK
+    varchar(1) DirectionCode
+    varchar(120) TerminalName
+    smallint VehicleNo
+    time DepartTime
+    smallint SortOrder
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblMetroLineSnapshot {
+    integer MetroLineSnapshotId PK
+    varchar(10) LineCode UK
+    varchar(200) LineName
+    varchar(40) OperatingHoursText "NULL"
+    varchar(20) Status
+    varchar(500) SourceUrl
+    date FetchedOn
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblMetroStationSnapshot {
+    integer MetroStationSnapshotId PK
+    integer MetroLineSnapshotId FK
+    varchar(80) StationSlug
+    varchar(120) StationName
+    smallint SortOrder
+    varchar(300) Address "NULL"
+    numeric(9,6) Latitude "NULL"
+    numeric(9,6) Longitude "NULL"
+    integer PublishedDistanceM "NULL"
+    varchar(20) StationType "NULL"
+    varchar(20) Status
+    time HoursStart "NULL"
+    time HoursEnd "NULL"
+    varchar(40) FrequencyText "NULL"
+    smallint FrequencyMin "NULL"
+    smallint FrequencyMax "NULL"
+    boolean HasParking
+    boolean HasElevator
+    boolean HasWc
+    boolean HasWifi
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblMetroStationDeparture {
+    integer MetroStationDepartureId PK
+    integer MetroStationSnapshotId FK
+    varchar(10) DayType
+    varchar(10) DirectionCode
+    time DepartTime
+    time ArriveTime "NULL"
+    integer DwellSeconds "NULL"
+    varchar(120) OriginName "NULL"
+    varchar(120) DestName "NULL"
+    integer SortOrder
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPublishedRouteStop {
+    integer PublishedRouteStopId PK
+    integer RouteServiceWindowId FK
+    varchar(1) DirectionCode
+    smallint SortOrder
+    varchar(200) StopName
+    numeric(9,6) Latitude
+    numeric(9,6) Longitude
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblFareMedium {
+    uuid FareMediumId PK
+  }
+  tblTransitAccount {
+    uuid TransitAccountId PK
+  }
+  tblPassengerTicket {
+    uuid PassengerTicketId PK
+  }
+  tblPassenger {
+    uuid PassengerId PK
+  }
+  tblFareRule {
+    integer FareRuleId PK
+  }
+  tblStaff {
+    uuid StaffId PK, FK
+  }
+  tblOrganization |o--o{ tblOrganization : ParentOrganizationId
+  tblRoute ||--o{ tblRouteOperator : RouteId
+  tblOrganization ||--o{ tblRouteOperator : OrganizationId
+  tblRoute ||--o{ tblRouteVariant : RouteId
+  tblStop |o--o{ tblStop : ParentStopId
+  tblRouteVariant ||--o{ tblRouteVariantStop : RouteVariantId
+  tblStop ||--o{ tblRouteVariantStop : StopId
+  tblOrganization ||--o{ tblAfcDevice : OrganizationId
+  tblStop |o--o{ tblAfcDevice : StopId
+  tblVehicle |o--o{ tblAfcDevice : VehicleId
+  tblFareMedium ||--o{ tblTapEvent : FareMediumId
+  tblTransitAccount |o--o{ tblTapEvent : TransitAccountId
+  tblPassengerTicket |o--o{ tblTapEvent : PresentedTicketId
+  tblStop |o--o{ tblTapEvent : StopId
+  tblRouteVariant |o--o{ tblTapEvent : RouteVariantId
+  tblFareMedium ||--o{ tblRide : FareMediumId
+  tblTransitAccount |o--o{ tblRide : TransitAccountId
+  tblPassenger |o--o{ tblRide : PassengerId
+  tblPassengerTicket |o--o{ tblRide : PassengerTicketId
+  tblRoute ||--o{ tblRide : RouteId
+  tblRouteVariant |o--o{ tblRide : RouteVariantId
+  tblOrganization ||--o{ tblRide : OrganizationId
+  tblStop |o--o{ tblRide : OriginStopId
+  tblStop |o--o{ tblRide : DestinationStopId
+  tblFareRule |o--o{ tblRide : FareRuleId
+  tblOrganization ||--o{ tblVehicle : OrganizationId
+  tblVehicle ||--o{ tblVehicleAssignment : VehicleId
+  tblRouteVariant ||--o{ tblVehicleAssignment : RouteVariantId
+  tblStaff |o--o{ tblVehicleAssignment : DriverStaffId
+  tblTimetableNotice ||--o{ tblRouteServiceWindow : TimetableNoticeId
+  tblRouteServiceWindow ||--o{ tblTerminalDeparture : RouteServiceWindowId
+  tblMetroLineSnapshot ||--o{ tblMetroStationSnapshot : MetroLineSnapshotId
+  tblMetroStationSnapshot ||--o{ tblMetroStationDeparture : MetroStationSnapshotId
+  tblRouteServiceWindow ||--o{ tblPublishedRouteStop : RouteServiceWindowId

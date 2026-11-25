@@ -1,0 +1,159 @@
+%% id: cls-06-gia-ve-ban-ve
+%% name: Lop thuc the Giá vé và bán vé thời gian
+classDiagram
+  class FareRule {
+    -fareRuleId: Integer
+    -fareRuleCode: String
+    -modeId: Short
+    -paymentClass: String
+    -baseFareVnd: Integer
+    -perKmVnd: Integer
+    -distanceBasis: String
+    -roundingMode: String
+    -roundingUnitVnd: Integer
+    -validDuring: String
+    -legalDocumentId: Integer
+    -status: String
+  }
+  class TransportMode {
+    -modeId: Short
+    -modeCode: String
+    -modeName: String
+  }
+  class LegalDocument {
+    -legalDocumentId: Integer
+    -documentCode: String
+    -documentNo: String
+    -title: String
+    -issuingBody: String
+    -signedDate: LocalDate
+    -effectiveDate: LocalDate
+    -documentStatus: String
+    -fileKey: String
+  }
+  class TicketProduct {
+    -ticketProductId: Integer
+    -productCode: String
+    -productGroup: String
+    -coverageScope: String
+    -durationUnit: String
+    -durationValue: Short
+    -validityDays: Short
+    -activationPolicy: String
+    -requiresScopeRoute: Boolean
+    -requiresIdentifiedHolder: Boolean
+    -allowsPriorityPrice: Boolean
+    -allocationMethod: String
+    -isActive: Boolean
+  }
+  class TicketPrice {
+    -ticketPriceId: Integer
+    -ticketProductId: Integer
+    -riderClass: String
+    -priceVnd: Long
+    -validDuring: String
+    -legalDocumentId: Integer
+  }
+  class TicketOrder {
+    -ticketOrderId: UUID
+    -orderNo: String
+    -channel: String
+    -buyerTransitAccountId: UUID
+    -holderPassengerId: UUID
+    -salesShiftId: UUID
+    -soldByStaffId: UUID
+    -status: String
+    -currencyCode: String
+    -subtotalVnd: Long
+    -discountVnd: Long
+    -totalAmountVnd: Long
+    -paidAmountVnd: Long
+    -placedAt: OffsetDateTime
+    -paidAt: OffsetDateTime
+    -issuedAt: OffsetDateTime
+    -cancelledAt: OffsetDateTime
+    -idempotencyKey: String
+    -note: String
+  }
+  class TicketOrderLine {
+    -ticketOrderLineId: Long
+    -ticketOrderId: UUID
+    -lineNo: Short
+    -ticketProductId: Integer
+    -ticketPriceId: Integer
+    -riderClassApplied: String
+    -quantity: Short
+    -unitPriceVnd: Long
+    -lineAmountVnd: Long
+    -scopeRouteId: Integer
+    -originStopId: Integer
+    -destinationStopId: Integer
+    -passengerEntitlementId: UUID
+    -supplementOfTicketId: UUID
+  }
+  class PassengerTicket {
+    -passengerTicketId: UUID
+    -ticketNo: String
+    -ticketOrderLineId: Long
+    -ticketProductId: Integer
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -fareMediumId: UUID
+    -riderClassApplied: String
+    -pricePaidVnd: Long
+    -scopeRouteId: Integer
+    -originStopId: Integer
+    -destinationStopId: Integer
+    -supplementOfTicketId: UUID
+    -status: String
+    -purchasedAt: OffsetDateTime
+    -activatedAt: OffsetDateTime
+    -validFrom: OffsetDateTime
+    -validTo: OffsetDateTime
+    -allocationStatus: String
+    -allocationWindowStart: LocalDate
+    -allocationWindowEnd: LocalDate
+    -legalDocumentId: Integer
+    -refundedVnd: Long
+    -refundEffectiveFrom: LocalDate
+  }
+  class ConcessionRefundReceipt {
+    -concessionRefundReceiptId: UUID
+    -receiptNo: String
+    -passengerId: UUID
+    -transitAccountId: UUID
+    -passengerEntitlementId: UUID
+    -totalRefundVnd: Long
+    -balanceAfterVnd: Long
+    -approvedAt: OffsetDateTime
+    -deletedAt: OffsetDateTime
+  }
+  class ConcessionRefundLine {
+    -concessionRefundLineId: Long
+    -concessionRefundReceiptId: UUID
+    -passengerEntitlementId: UUID
+    -passengerTicketId: UUID
+    -paymentId: UUID
+    -lineNo: Short
+    -standardPriceVnd: Long
+    -concessionPriceVnd: Long
+    -differenceVnd: Long
+    -validityDays: Short
+    -refundDays: Short
+    -effectiveFrom: LocalDate
+    -refundVnd: Long
+    -deletedAt: OffsetDateTime
+  }
+  FareRule "0..*" --> "1" TransportMode : modeId
+  FareRule "0..*" --> "1" LegalDocument : legalDocumentId
+  TicketProduct "1" *-- "1..*" TicketPrice : ticketProductId
+  TicketPrice "0..*" --> "1" LegalDocument : legalDocumentId
+  TicketOrder "1" -- "0..*" TicketOrderLine : ticketOrderId
+  TicketProduct "1" -- "0..*" TicketOrderLine : ticketProductId
+  TicketOrderLine "0..*" --> "0..1" TicketPrice : ticketPriceId
+  TicketOrderLine "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
+  PassengerTicket "0..*" --> "0..1" TicketOrderLine : ticketOrderLineId
+  PassengerTicket "0..*" --> "1" TicketProduct : ticketProductId
+  PassengerTicket "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
+  ConcessionRefundLine "0..*" --> "1" ConcessionRefundReceipt : concessionRefundReceiptId
+  ConcessionRefundLine "0..*" --> "1" PassengerTicket : passengerTicketId

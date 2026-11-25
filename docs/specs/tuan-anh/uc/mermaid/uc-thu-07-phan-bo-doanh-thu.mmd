@@ -1,0 +1,15 @@
+%% id: uc-thu-07-phan-bo-doanh-thu
+%% name: UC chi tiet phan bo doanh thu ve
+%% srs: phanbo=UP-CLR-03, chay=UP-CLR-03, ketqua=UP-CLR-04, quytac=UP-FARE-02, hoan=UP-CLR-05
+flowchart LR
+  bz((Nhân viên bù trừ))
+  phanbo([Chạy phân bổ doanh thu vé])
+  chay([Phân bổ doanh thu vé thời gian])
+  ketqua([Xem kết quả phân bổ doanh thu])
+  quytac([Chọn quy tắc giá theo ngày])
+  hoan([Trừ phần hoàn ưu đãi])
+  bz --> phanbo
+  chay -->|generalization| phanbo
+  ketqua -->|generalization| phanbo
+  phanbo -.->|include| quytac
+  hoan -.->|extend: Vé đã được hoàn ưu đãi| chay

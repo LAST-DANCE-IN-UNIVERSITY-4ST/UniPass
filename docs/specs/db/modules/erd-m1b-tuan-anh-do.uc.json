@@ -1,0 +1,691 @@
+{
+  "project": "erd-m1b-tuan-anh-do",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "erd-m1b-tuan-anh-do",
+      "name": "ERD module Đo của Tuấn Anh",
+      "layout": "ortho",
+      "type": "erd",
+      "tables": [
+        {
+          "id": "tblorganization",
+          "name": "tblOrganization",
+          "columns": [
+            "OrganizationId integer PK",
+            "OrganizationCode varchar(30) U",
+            "OrganizationName varchar(200)",
+            "OrganizationType varchar(25)",
+            "ParentOrganizationId integer FK NULL",
+            "TaxCode varchar(20) NULL",
+            "IsSettlementParty boolean",
+            "IsActive boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblroute",
+          "name": "tblRoute",
+          "columns": [
+            "RouteId integer PK",
+            "RouteCode varchar(20) U",
+            "RouteName varchar(200)",
+            "ModeId smallint",
+            "RouteKind varchar(15)",
+            "IsSubsidized boolean",
+            "OpenedDate date",
+            "ClosedDate date NULL",
+            "Status varchar(10)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblrouteoperator",
+          "name": "tblRouteOperator",
+          "columns": [
+            "RouteId integer PK FK",
+            "OrganizationId integer PK FK",
+            "ValidFrom date PK",
+            "ValidTo date NULL",
+            "ShareRatio numeric(5,4)",
+            "OperatorRole varchar(15)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblroutevariant",
+          "name": "tblRouteVariant",
+          "columns": [
+            "RouteVariantId integer PK",
+            "RouteId integer FK",
+            "DirectionCode varchar(4)",
+            "VariantName varchar(150) NULL",
+            "Version smallint",
+            "TotalDistanceM integer",
+            "ValidFrom date",
+            "ValidTo date NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblstop",
+          "name": "tblStop",
+          "columns": [
+            "StopId integer PK",
+            "StopCode varchar(30) U",
+            "StopName varchar(200)",
+            "StopKind varchar(15)",
+            "ParentStopId integer FK NULL",
+            "Latitude numeric(9,6)",
+            "Longitude numeric(9,6)",
+            "ZoneCode varchar(12)",
+            "Status varchar(10)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblroutevariantstop",
+          "name": "tblRouteVariantStop",
+          "columns": [
+            "RouteVariantId integer PK FK",
+            "SeqNo smallint PK",
+            "StopId integer FK",
+            "CumulativeDistanceM integer",
+            "IsTerminal boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblafcdevice",
+          "name": "tblAfcDevice",
+          "columns": [
+            "DeviceId integer PK",
+            "DeviceSerial varchar(50) U",
+            "DeviceType varchar(15)",
+            "OrganizationId integer FK",
+            "StopId integer FK NULL",
+            "VehicleId integer FK NULL",
+            "FirmwareVersion varchar(20) NULL",
+            "ClockOffsetSeconds integer",
+            "LastHeartbeatAt timestamptz NULL",
+            "Status varchar(12)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer",
+            "DoorRole varchar(10) NULL"
+          ]
+        },
+        {
+          "id": "tbltapevent",
+          "name": "tblTapEvent",
+          "columns": [
+            "TapEventId bigint PK",
+            "BusinessDate date PK",
+            "DeviceId integer",
+            "DeviceSeq bigint",
+            "TappedAt timestamptz",
+            "ReceivedAt timestamptz",
+            "IsOffline boolean",
+            "TapType varchar(10)",
+            "FareMediumId uuid FK",
+            "TransitAccountId uuid FK NULL",
+            "PresentedTicketId uuid FK NULL",
+            "StopId integer FK NULL",
+            "RouteVariantId integer FK NULL",
+            "VehicleId integer NULL",
+            "ResultCode varchar(20)",
+            "DenyReason varchar(200) NULL",
+            "RawEventId bigint NULL",
+            "RawReceivedDate date NULL",
+            "CreatedAt timestamptz",
+            "TripKey varchar(60) NULL",
+            "IsRepeat boolean"
+          ]
+        },
+        {
+          "id": "tbltapattempt",
+          "name": "tblTapAttempt",
+          "columns": [
+            "TapAttemptId bigint PK",
+            "BusinessDate date",
+            "AttemptedAt timestamptz",
+            "DeviceId integer",
+            "DeviceSeq bigint",
+            "TapType varchar(10)",
+            "RouteId integer NULL",
+            "StopId integer NULL",
+            "FareMediumId uuid NULL",
+            "TransitAccountId uuid NULL",
+            "ResultCode varchar(40)",
+            "DenyReason varchar(200) NULL",
+            "CreatedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tblride",
+          "name": "tblRide",
+          "columns": [
+            "RideId bigint PK",
+            "BusinessDate date PK",
+            "TapInId bigint NULL",
+            "TapInBusinessDate date NULL",
+            "TapOutId bigint NULL",
+            "TapOutBusinessDate date NULL",
+            "FareMediumId uuid FK",
+            "TransitAccountId uuid FK NULL",
+            "PassengerId uuid FK NULL",
+            "PassengerTicketId uuid FK NULL",
+            "CoverageType varchar(20)",
+            "RouteId integer FK",
+            "RouteVariantId integer FK NULL",
+            "OrganizationId integer FK",
+            "ModeId smallint",
+            "OriginStopId integer FK NULL",
+            "DestinationStopId integer FK NULL",
+            "BoardedAt timestamptz",
+            "AlightedAt timestamptz NULL",
+            "DistanceM integer NULL",
+            "DistanceSource varchar(20) NULL",
+            "ExitInferred boolean",
+            "FareRuleId integer FK NULL",
+            "BaseFareVnd integer NULL",
+            "PerKmVnd integer NULL",
+            "PaymentClass varchar(10) NULL",
+            "HeldAmountVnd bigint NULL",
+            "ReleasedAmountVnd bigint NULL",
+            "FareAmountVnd bigint NULL",
+            "FareWeightMilli bigint NULL",
+            "Status varchar(20)",
+            "FareStatus varchar(15)",
+            "LedgerEntryId bigint NULL",
+            "LedgerBusinessDate date NULL",
+            "MatchedAt timestamptz NULL",
+            "ChargedAt timestamptz NULL",
+            "MatchingVersion smallint",
+            "CreatedAt timestamptz",
+            "TripKey varchar(60) NULL"
+          ]
+        },
+        {
+          "id": "tblvehicle",
+          "name": "tblVehicle",
+          "columns": [
+            "VehicleId integer PK",
+            "PlateNo varchar(15) U",
+            "OrganizationId integer FK",
+            "ModeId smallint",
+            "Status varchar(10)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblvehicleassignment",
+          "name": "tblVehicleAssignment",
+          "columns": [
+            "VehicleAssignmentId bigint PK",
+            "VehicleId integer FK",
+            "RouteVariantId integer FK",
+            "DriverStaffId uuid FK NULL",
+            "DepartTime time",
+            "StartAt timestamptz",
+            "EndAt timestamptz NULL",
+            "EndReason varchar(12) NULL",
+            "Source varchar(15)",
+            "CreatedAt timestamptz"
+          ]
+        },
+        {
+          "id": "tbltransportmode",
+          "name": "tblTransportMode",
+          "columns": [
+            "ModeId smallint PK",
+            "ModeCode varchar(10) U",
+            "ModeName varchar(50)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tbltimetablenotice",
+          "name": "tblTimetableNotice",
+          "columns": [
+            "TimetableNoticeId integer PK",
+            "NoticeCode varchar(40) U",
+            "NoticeNumber varchar(40)",
+            "OperatorName varchar(120)",
+            "Title varchar(300)",
+            "SourceUrl varchar(500)",
+            "PublishedOn date",
+            "EffectiveFrom date",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblrouteservicewindow",
+          "name": "tblRouteServiceWindow",
+          "columns": [
+            "RouteServiceWindowId integer PK",
+            "TimetableNoticeId integer FK",
+            "RouteCode varchar(20)",
+            "RouteName varchar(200)",
+            "TerminalAName varchar(120)",
+            "TerminalBName varchar(120)",
+            "HeadwayMinutes varchar(20) NULL",
+            "TerminalAFirst time",
+            "TerminalALast time",
+            "TerminalBFirst time",
+            "TerminalBLast time",
+            "TripsPerDay integer",
+            "VehicleCount integer",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer",
+            "TerminalALatitude numeric(9,6) NULL",
+            "TerminalALongitude numeric(9,6) NULL",
+            "TerminalBLatitude numeric(9,6) NULL",
+            "TerminalBLongitude numeric(9,6) NULL"
+          ]
+        },
+        {
+          "id": "tblterminaldeparture",
+          "name": "tblTerminalDeparture",
+          "columns": [
+            "TerminalDepartureId integer PK",
+            "RouteServiceWindowId integer FK",
+            "DirectionCode varchar(1)",
+            "TerminalName varchar(120)",
+            "VehicleNo smallint",
+            "DepartTime time",
+            "SortOrder smallint",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblmetrolinesnapshot",
+          "name": "tblMetroLineSnapshot",
+          "columns": [
+            "MetroLineSnapshotId integer PK",
+            "LineCode varchar(10) U",
+            "LineName varchar(200)",
+            "OperatingHoursText varchar(40) NULL",
+            "Status varchar(20)",
+            "SourceUrl varchar(500)",
+            "FetchedOn date",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblmetrostationsnapshot",
+          "name": "tblMetroStationSnapshot",
+          "columns": [
+            "MetroStationSnapshotId integer PK",
+            "MetroLineSnapshotId integer FK",
+            "StationSlug varchar(80)",
+            "StationName varchar(120)",
+            "SortOrder smallint",
+            "Address varchar(300) NULL",
+            "Latitude numeric(9,6) NULL",
+            "Longitude numeric(9,6) NULL",
+            "PublishedDistanceM integer NULL",
+            "StationType varchar(20) NULL",
+            "Status varchar(20)",
+            "HoursStart time NULL",
+            "HoursEnd time NULL",
+            "FrequencyText varchar(40) NULL",
+            "FrequencyMin smallint NULL",
+            "FrequencyMax smallint NULL",
+            "HasParking boolean",
+            "HasElevator boolean",
+            "HasWc boolean",
+            "HasWifi boolean",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblmetrostationdeparture",
+          "name": "tblMetroStationDeparture",
+          "columns": [
+            "MetroStationDepartureId integer PK",
+            "MetroStationSnapshotId integer FK",
+            "DayType varchar(10)",
+            "DirectionCode varchar(10)",
+            "DepartTime time",
+            "ArriveTime time NULL",
+            "DwellSeconds integer NULL",
+            "OriginName varchar(120) NULL",
+            "DestName varchar(120) NULL",
+            "SortOrder integer",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblpublishedroutestop",
+          "name": "tblPublishedRouteStop",
+          "columns": [
+            "PublishedRouteStopId integer PK",
+            "RouteServiceWindowId integer FK",
+            "DirectionCode varchar(1)",
+            "SortOrder smallint",
+            "StopName varchar(200)",
+            "Latitude numeric(9,6)",
+            "Longitude numeric(9,6)",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblfaremedium",
+          "name": "tblFareMedium",
+          "columns": [
+            "FareMediumId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tbltransitaccount",
+          "name": "tblTransitAccount",
+          "columns": [
+            "TransitAccountId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblpassengerticket",
+          "name": "tblPassengerTicket",
+          "columns": [
+            "PassengerTicketId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblpassenger",
+          "name": "tblPassenger",
+          "columns": [
+            "PassengerId uuid PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblfarerule",
+          "name": "tblFareRule",
+          "columns": [
+            "FareRuleId integer PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tblstaff",
+          "name": "tblStaff",
+          "columns": [
+            "StaffId uuid PK FK"
+          ],
+          "partial": true
+        }
+      ],
+      "relations": [
+        {
+          "child": "tblorganization",
+          "parent": "tblorganization",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrouteoperator",
+          "parent": "tblroute",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrouteoperator",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariant",
+          "parent": "tblroute",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstop",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariantstop",
+          "parent": "tblroutevariant",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariantstop",
+          "parent": "tblstop",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblafcdevice",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblafcdevice",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblafcdevice",
+          "parent": "tblvehicle",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltapevent",
+          "parent": "tblfaremedium",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltapevent",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltapevent",
+          "parent": "tblpassengerticket",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltapevent",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltapevent",
+          "parent": "tblroutevariant",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblfaremedium",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblpassenger",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblpassengerticket",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblroute",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblroutevariant",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblstop",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblride",
+          "parent": "tblfarerule",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblvehicle",
+          "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblvehicleassignment",
+          "parent": "tblvehicle",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblvehicleassignment",
+          "parent": "tblroutevariant",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblvehicleassignment",
+          "parent": "tblstaff",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrouteservicewindow",
+          "parent": "tbltimetablenotice",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblterminaldeparture",
+          "parent": "tblrouteservicewindow",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrostationsnapshot",
+          "parent": "tblmetrolinesnapshot",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrostationdeparture",
+          "parent": "tblmetrostationsnapshot",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpublishedroutestop",
+          "parent": "tblrouteservicewindow",
+          "parentMult": "1",
+          "childMult": "0..*"
+        }
+      ]
+    }
+  ]
+}

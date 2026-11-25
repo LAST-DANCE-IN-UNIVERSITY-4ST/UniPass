@@ -1,0 +1,471 @@
+%% id: cls-m1a-tuan-anh-thu
+%% name: Lop thuc the module Thu và phân bổ của Tuấn Anh
+%% layout: ortho
+%% partial: TransportMode,Passenger,Organization,Staff,Route,Stop,PassengerEntitlement,UserAccount,SettlementRun
+classDiagram
+  class FareRule {
+    -fareRuleId: Integer
+    -fareRuleCode: String
+    -modeId: Short
+    -paymentClass: String
+    -baseFareVnd: Integer
+    -perKmVnd: Integer
+    -distanceBasis: String
+    -roundingMode: String
+    -roundingUnitVnd: Integer
+    -validDuring: String
+    -legalDocumentId: Integer
+    -status: String
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class TicketProduct {
+    -ticketProductId: Integer
+    -productCode: String
+    -productGroup: String
+    -coverageScope: String
+    -durationUnit: String
+    -durationValue: Short
+    -validityDays: Short
+    -activationPolicy: String
+    -requiresScopeRoute: Boolean
+    -requiresIdentifiedHolder: Boolean
+    -allowsPriorityPrice: Boolean
+    -allocationMethod: String
+    -isActive: Boolean
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class TicketPrice {
+    -ticketPriceId: Integer
+    -ticketProductId: Integer
+    -riderClass: String
+    -priceVnd: Long
+    -validDuring: String
+    -legalDocumentId: Integer
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class TransitAccount {
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -accountType: String
+    -status: String
+    -openedAt: OffsetDateTime
+    -closedAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class AccountBalance {
+    -transitAccountId: UUID
+    -balanceVnd: Long
+    -overdraftLimitVnd: Long
+    -lastLedgerEntryId: Long
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+  }
+  class FareMedium {
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -mediumType: String
+    -tokenHash: byte[]
+    -tokenLast4: String
+    -keyRef: String
+    -status: String
+    -issuedAt: OffsetDateTime
+    -expiresAt: OffsetDateTime
+    -issuedByOrganizationId: Integer
+    -blockedAt: OffsetDateTime
+    -blockReason: String
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class LedgerEntry {
+    -ledgerEntryId: Long
+    -businessDate: LocalDate
+    -postedAt: OffsetDateTime
+    -transitAccountId: UUID
+    -entryType: String
+    -direction: String
+    -amountVnd: Long
+    -balanceAfterVnd: Long
+    -rideId: Long
+    -rideBusinessDate: LocalDate
+    -ticketOrderId: UUID
+    -paymentId: UUID
+    -rideAdjustmentId: UUID
+    -reversalOfLedgerEntryId: Long
+    -reversalOfBusinessDate: LocalDate
+    -createdAt: OffsetDateTime
+  }
+  class TicketOrder {
+    -ticketOrderId: UUID
+    -orderNo: String
+    -channel: String
+    -buyerTransitAccountId: UUID
+    -holderPassengerId: UUID
+    -salesShiftId: UUID
+    -soldByStaffId: UUID
+    -status: String
+    -currencyCode: String
+    -subtotalVnd: Long
+    -discountVnd: Long
+    -totalAmountVnd: Long
+    -paidAmountVnd: Long
+    -placedAt: OffsetDateTime
+    -paidAt: OffsetDateTime
+    -issuedAt: OffsetDateTime
+    -cancelledAt: OffsetDateTime
+    -idempotencyKey: String
+    -note: String
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class TicketOrderLine {
+    -ticketOrderLineId: Long
+    -ticketOrderId: UUID
+    -lineNo: Short
+    -ticketProductId: Integer
+    -ticketPriceId: Integer
+    -riderClassApplied: String
+    -quantity: Short
+    -unitPriceVnd: Long
+    -lineAmountVnd: Long
+    -scopeRouteId: Integer
+    -originStopId: Integer
+    -destinationStopId: Integer
+    -passengerEntitlementId: UUID
+    -supplementOfTicketId: UUID
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class PassengerTicket {
+    -passengerTicketId: UUID
+    -ticketNo: String
+    -ticketOrderLineId: Long
+    -ticketProductId: Integer
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -fareMediumId: UUID
+    -riderClassApplied: String
+    -pricePaidVnd: Long
+    -scopeRouteId: Integer
+    -originStopId: Integer
+    -destinationStopId: Integer
+    -supplementOfTicketId: UUID
+    -status: String
+    -purchasedAt: OffsetDateTime
+    -activatedAt: OffsetDateTime
+    -validFrom: OffsetDateTime
+    -validTo: OffsetDateTime
+    -allocationStatus: String
+    -allocationWindowStart: LocalDate
+    -allocationWindowEnd: LocalDate
+    -legalDocumentId: Integer
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+    -refundedVnd: Long
+    -refundEffectiveFrom: LocalDate
+  }
+  class Payment {
+    -paymentId: UUID
+    -ticketOrderId: UUID
+    -transitAccountId: UUID
+    -purpose: String
+    -method: String
+    -direction: String
+    -amountVnd: Long
+    -status: String
+    -providerCode: String
+    -providerTxnId: String
+    -providerPayload: Map
+    -collectedByOrganizationId: Integer
+    -salesShiftId: UUID
+    -paidAt: OffsetDateTime
+    -failureCode: String
+    -failureMessage: String
+    -ledgerEntryId: Long
+    -ledgerBusinessDate: LocalDate
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class PhysicalCardRequest {
+    -physicalCardRequestId: UUID
+    -requestNo: String
+    -channel: String
+    -passengerId: UUID
+    -phoneNumber: String
+    -idNumberHash: byte[]
+    -photoFrontKey: String
+    -photoBackKey: String
+    -portraitKey: String
+    -requestedClass: String
+    -passengerEntitlementId: UUID
+    -deliveryMethod: String
+    -deliveryAddress: String
+    -ticketOrderId: UUID
+    -status: String
+    -fareMediumId: UUID
+    -submittedAt: OffsetDateTime
+    -activatedAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class IdempotencyKey {
+    -idempotencyKey: String
+    -userAccountId: UUID
+    -requestHash: String
+    -responseCode: Integer
+    -responseBody: Map
+    -status: String
+    -createdAt: OffsetDateTime
+    -expiresAt: OffsetDateTime
+  }
+  class TicketRecommendation {
+    -recommendationId: UUID
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -modelId: Integer
+    -observationStart: LocalDate
+    -observationEnd: LocalDate
+    -baselineCostVnd: Long
+    -candidateCosts: Map
+    -recommendedProductId: Integer
+    -recommendedRiderClass: String
+    -estimatedSavingVnd: Long
+    -explanation: Map
+    -status: String
+    -validUntil: OffsetDateTime
+    -generatedAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class PassAllocation {
+    -passAllocationId: UUID
+    -passengerTicketId: UUID
+    -windowStart: LocalDate
+    -windowEnd: LocalDate
+    -isProvisional: Boolean
+    -pricePaidVnd: Long
+    -totalWeightMilli: Long
+    -formulaVersion: String
+    -allocationBucket: String
+    -status: String
+    -calculatedAt: OffsetDateTime
+    -settlementRunId: UUID
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class PassAllocationLine {
+    -passAllocationLineId: Long
+    -passAllocationId: UUID
+    -routeId: Integer
+    -organizationId: Integer
+    -modeId: Short
+    -boardingsCount: Integer
+    -totalDistanceM: Long
+    -baseFareVndUsed: Integer
+    -perKmVndUsed: Integer
+    -weightMilli: Long
+    -allocatedAmountVnd: Long
+    -remainderRank: Short
+    -createdAt: OffsetDateTime
+  }
+  class WalletPin {
+    -transitAccountId: UUID
+    -pinHash: String
+    -pinSetAt: OffsetDateTime
+    -failedAttempts: Short
+    -lockedUntil: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+  }
+  class LegalDocument {
+    -legalDocumentId: Integer
+    -documentCode: String
+    -documentNo: String
+    -title: String
+    -issuingBody: String
+    -signedDate: LocalDate
+    -effectiveDate: LocalDate
+    -documentStatus: String
+    -fileKey: String
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class AiModelRegistry {
+    -modelId: Integer
+    -modelCode: String
+    -modelVersion: String
+    -modelPurpose: String
+    -algorithm: String
+    -artifactUri: String
+    -metrics: Map
+    -status: String
+    -activatedAt: OffsetDateTime
+    -retiredAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class ConcessionRefundReceipt {
+    -concessionRefundReceiptId: UUID
+    -receiptNo: String
+    -passengerId: UUID
+    -transitAccountId: UUID
+    -passengerEntitlementId: UUID
+    -totalRefundVnd: Long
+    -balanceAfterVnd: Long
+    -approvedAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
+  class ConcessionRefundLine {
+    -concessionRefundLineId: Long
+    -concessionRefundReceiptId: UUID
+    -passengerEntitlementId: UUID
+    -passengerTicketId: UUID
+    -paymentId: UUID
+    -lineNo: Short
+    -standardPriceVnd: Long
+    -concessionPriceVnd: Long
+    -differenceVnd: Long
+    -validityDays: Short
+    -refundDays: Short
+    -effectiveFrom: LocalDate
+    -refundVnd: Long
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
+  class TransportMode {
+    -modeId: Short
+  }
+  class Passenger {
+    -passengerId: UUID
+  }
+  class Organization {
+    -organizationId: Integer
+  }
+  class Staff {
+    -staffId: UUID
+  }
+  class Route {
+    -routeId: Integer
+  }
+  class Stop {
+    -stopId: Integer
+  }
+  class PassengerEntitlement {
+    -passengerEntitlementId: UUID
+  }
+  class UserAccount {
+    -userAccountId: UUID
+  }
+  class SettlementRun {
+    -settlementRunId: UUID
+  }
+  FareRule "0..*" --> "1" TransportMode : modeId
+  FareRule "0..*" --> "1" LegalDocument : legalDocumentId
+  TicketProduct "1" *-- "1..*" TicketPrice : ticketProductId
+  TicketPrice "0..*" --> "1" LegalDocument : legalDocumentId
+  Passenger "0..1" o-- "0..*" TransitAccount : passengerId
+  TransitAccount "1" *-- "1" AccountBalance : transitAccountId
+  TransitAccount "0..1" o-- "0..*" FareMedium : transitAccountId
+  FareMedium "0..*" --> "0..1" Organization : issuedByOrganizationId
+  TransitAccount "1" *-- "0..*" LedgerEntry : transitAccountId
+  LedgerEntry "0..*" --> "0..1" TicketOrder : ticketOrderId
+  LedgerEntry "0..*" --> "0..1" Payment : paymentId
+  TicketOrder "0..*" --> "0..1" TransitAccount : buyerTransitAccountId
+  TicketOrder "0..*" --> "0..1" Passenger : holderPassengerId
+  TicketOrder "0..*" --> "0..1" Staff : soldByStaffId
+  TicketOrder "1" -- "0..*" TicketOrderLine : ticketOrderId
+  TicketProduct "1" -- "0..*" TicketOrderLine : ticketProductId
+  TicketOrderLine "0..*" --> "0..1" TicketPrice : ticketPriceId
+  TicketOrderLine "0..*" --> "0..1" Route : scopeRouteId
+  TicketOrderLine "0..*" --> "0..1" Stop : originStopId
+  TicketOrderLine "0..*" --> "0..1" Stop : destinationStopId
+  TicketOrderLine "0..*" --> "0..1" PassengerEntitlement : passengerEntitlementId
+  TicketOrderLine "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
+  PassengerTicket "0..*" --> "0..1" TicketOrderLine : ticketOrderLineId
+  PassengerTicket "0..*" --> "1" TicketProduct : ticketProductId
+  PassengerTicket "0..*" --> "0..1" TransitAccount : transitAccountId
+  PassengerTicket "0..*" --> "0..1" Passenger : passengerId
+  PassengerTicket "0..*" --> "0..1" FareMedium : fareMediumId
+  PassengerTicket "0..*" --> "0..1" Route : scopeRouteId
+  PassengerTicket "0..*" --> "0..1" Stop : originStopId
+  PassengerTicket "0..*" --> "0..1" Stop : destinationStopId
+  PassengerTicket "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
+  Payment "0..*" --> "0..1" TicketOrder : ticketOrderId
+  Payment "0..*" --> "0..1" TransitAccount : transitAccountId
+  Payment "0..*" --> "0..1" Organization : collectedByOrganizationId
+  PhysicalCardRequest "0..*" --> "0..1" Passenger : passengerId
+  PhysicalCardRequest "0..*" --> "0..1" PassengerEntitlement : passengerEntitlementId
+  PhysicalCardRequest "0..*" --> "0..1" TicketOrder : ticketOrderId
+  PhysicalCardRequest "0..*" --> "0..1" FareMedium : fareMediumId
+  IdempotencyKey "0..*" --> "0..1" UserAccount : userAccountId
+  TicketRecommendation "0..*" --> "1" TransitAccount : transitAccountId
+  TicketRecommendation "0..*" --> "0..1" Passenger : passengerId
+  TicketRecommendation "0..*" --> "1" AiModelRegistry : modelId
+  TicketRecommendation "0..*" --> "1" TicketProduct : recommendedProductId
+  PassAllocation "0..*" --> "1" PassengerTicket : passengerTicketId
+  PassAllocation "0..*" --> "0..1" SettlementRun : settlementRunId
+  PassAllocation "1" *-- "0..*" PassAllocationLine : passAllocationId
+  PassAllocationLine "0..*" --> "1" Route : routeId
+  PassAllocationLine "0..*" --> "1" Organization : organizationId
+  WalletPin "0..*" --> "1" TransitAccount : transitAccountId
+  ConcessionRefundReceipt "0..*" --> "1" Passenger : passengerId
+  ConcessionRefundReceipt "0..*" --> "1" TransitAccount : transitAccountId
+  ConcessionRefundReceipt "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
+  ConcessionRefundLine "0..*" --> "1" ConcessionRefundReceipt : concessionRefundReceiptId
+  ConcessionRefundLine "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
+  ConcessionRefundLine "0..*" --> "1" PassengerTicket : passengerTicketId
+  ConcessionRefundLine "0..*" --> "0..1" Payment : paymentId

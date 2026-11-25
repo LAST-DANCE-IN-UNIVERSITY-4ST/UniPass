@@ -1,0 +1,262 @@
+{
+  "project": "cls-m3-bao",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "cls-m3-bao",
+      "name": "Lop thuc the module Xác minh và giám sát của Bảo",
+      "layout": "ortho",
+      "type": "class",
+      "classes": [
+        {
+          "id": "passenger",
+          "name": "Passenger",
+          "attributes": [
+            "-passengerId: UUID",
+            "-userAccountId: UUID",
+            "-fullName: String",
+            "-dateOfBirth: LocalDate",
+            "-gender: String",
+            "-phoneNumberEnc: byte[]",
+            "-phoneHash: byte[]",
+            "-email: String",
+            "-verificationLevel: String",
+            "-status: String",
+            "-preferredLanguage: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "passengeridentity",
+          "name": "PassengerIdentity",
+          "attributes": [
+            "-passengerIdentityId: Long",
+            "-passengerId: UUID",
+            "-identityType: String",
+            "-idNumberHash: byte[]",
+            "-idNumberEnc: byte[]",
+            "-idNumberLast4: String",
+            "-issuedDate: LocalDate",
+            "-expiryDate: LocalDate",
+            "-verifiedAt: OffsetDateTime",
+            "-verifiedMethod: String",
+            "-verifiedBy: UUID",
+            "-isPrimary: Boolean",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer",
+            "-photoStorageKey: String",
+            "-photoSha256: String",
+            "-reviewStatus: String",
+            "-rejectReason: String",
+            "-photoBackStorageKey: String",
+            "-photoBackSha256: String",
+            "-idFullName: String",
+            "-idDateOfBirth: LocalDate",
+            "-idPlaceOfOrigin: String"
+          ]
+        },
+        {
+          "id": "entitlementtype",
+          "name": "EntitlementType",
+          "attributes": [
+            "-entitlementTypeId: Short",
+            "-entitlementCode: String",
+            "-entitlementName: String",
+            "-entitlementClass: String",
+            "-autoDerivedFromDob: Boolean",
+            "-minAgeYears: Short",
+            "-maxAgeYears: Short",
+            "-requiresEvidence: Boolean",
+            "-defaultValidityMonths: Short",
+            "-legalDocumentId: Integer",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "passengerentitlement",
+          "name": "PassengerEntitlement",
+          "attributes": [
+            "-passengerEntitlementId: UUID",
+            "-passengerId: UUID",
+            "-entitlementTypeId: Short",
+            "-approvalStatus: String",
+            "-validFrom: LocalDate",
+            "-validTo: LocalDate",
+            "-sourceChannel: String",
+            "-issuerName: String",
+            "-issuerReference: String",
+            "-reviewedBy: UUID",
+            "-reviewedAt: OffsetDateTime",
+            "-rejectReason: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer",
+            "-documentExpiry: String",
+            "-matchNote: String"
+          ]
+        },
+        {
+          "id": "entitlementevidence",
+          "name": "EntitlementEvidence",
+          "attributes": [
+            "-evidenceId: Long",
+            "-passengerEntitlementId: UUID",
+            "-documentType: String",
+            "-storageKey: String",
+            "-sha256: String",
+            "-uploadedAt: OffsetDateTime",
+            "-retentionUntil: LocalDate",
+            "-createdAt: OffsetDateTime"
+          ]
+        },
+        {
+          "id": "fraudalert",
+          "name": "FraudAlert",
+          "attributes": [
+            "-fraudAlertId: UUID",
+            "-modelId: Integer",
+            "-alertType: String",
+            "-severity: String",
+            "-riskScore: BigDecimal",
+            "-fareMediumId: UUID",
+            "-transitAccountId: UUID",
+            "-passengerId: UUID",
+            "-explanation: Map",
+            "-status: String",
+            "-reviewedBy: UUID",
+            "-reviewedAt: OffsetDateTime",
+            "-resolutionAction: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "useraccount",
+          "name": "UserAccount",
+          "attributes": [
+            "-userAccountId: UUID"
+          ]
+        },
+        {
+          "id": "staff",
+          "name": "Staff",
+          "attributes": [
+            "-staffId: UUID"
+          ]
+        },
+        {
+          "id": "faremedium",
+          "name": "FareMedium",
+          "attributes": [
+            "-fareMediumId: UUID"
+          ]
+        },
+        {
+          "id": "transitaccount",
+          "name": "TransitAccount",
+          "attributes": [
+            "-transitAccountId: UUID"
+          ]
+        }
+      ],
+      "relations": [
+        {
+          "type": "aggregation",
+          "from": "useraccount",
+          "to": "passenger",
+          "fromMult": "0..1",
+          "toMult": "0..1",
+          "name": "userAccountId"
+        },
+        {
+          "type": "association",
+          "from": "passengeridentity",
+          "to": "passenger",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "passengeridentity",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "verifiedBy"
+        },
+        {
+          "type": "composition",
+          "from": "passenger",
+          "to": "passengerentitlement",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "passengerentitlement",
+          "to": "entitlementtype",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "entitlementTypeId"
+        },
+        {
+          "type": "association",
+          "from": "passengerentitlement",
+          "to": "staff",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "reviewedBy"
+        },
+        {
+          "type": "association",
+          "from": "entitlementevidence",
+          "to": "passengerentitlement",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerEntitlementId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "faremedium",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "fareMediumId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "reviewedBy"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,471 @@
+%% id: erd-m1a-tuan-anh-thu
+%% name: ERD module Thu và phân bổ của Tuấn Anh
+%% layout: ortho
+%% partial: tblTransportMode,tblPassenger,tblOrganization,tblStaff,tblRoute,tblStop,tblPassengerEntitlement,tblUserAccount,tblSettlementRun
+erDiagram
+  tblFareRule {
+    integer FareRuleId PK
+    varchar(40) FareRuleCode UK
+    smallint ModeId FK
+    varchar(10) PaymentClass
+    integer BaseFareVnd
+    integer PerKmVnd
+    varchar(20) DistanceBasis
+    varchar(10) RoundingMode
+    integer RoundingUnitVnd
+    daterange ValidDuring
+    integer LegalDocumentId FK
+    varchar(10) Status
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblTicketProduct {
+    integer TicketProductId PK
+    varchar(40) ProductCode UK
+    varchar(12) ProductGroup
+    varchar(20) CoverageScope
+    varchar(6) DurationUnit "NULL"
+    smallint DurationValue "NULL"
+    smallint ValidityDays "NULL"
+    varchar(12) ActivationPolicy
+    boolean RequiresScopeRoute
+    boolean RequiresIdentifiedHolder
+    boolean AllowsPriorityPrice
+    varchar(25) AllocationMethod
+    boolean IsActive
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblTicketPrice {
+    integer TicketPriceId PK
+    integer TicketProductId FK
+    varchar(10) RiderClass
+    bigint PriceVnd
+    daterange ValidDuring
+    integer LegalDocumentId FK
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblTransitAccount {
+    uuid TransitAccountId PK
+    uuid PassengerId FK "NULL"
+    varchar(15) AccountType
+    varchar(10) Status
+    timestamptz OpenedAt
+    timestamptz ClosedAt "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblAccountBalance {
+    uuid TransitAccountId PK, FK
+    bigint BalanceVnd
+    bigint OverdraftLimitVnd
+    bigint LastLedgerEntryId "NULL"
+    timestamptz UpdatedAt
+    integer RowVersion
+  }
+  tblFareMedium {
+    uuid FareMediumId PK
+    uuid TransitAccountId FK "NULL"
+    varchar(15) MediumType
+    bytea TokenHash
+    varchar(4) TokenLast4 "NULL"
+    varchar(80) KeyRef "NULL"
+    varchar(10) Status
+    timestamptz IssuedAt
+    timestamptz ExpiresAt "NULL"
+    integer IssuedByOrganizationId FK "NULL"
+    timestamptz BlockedAt "NULL"
+    varchar(200) BlockReason "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblLedgerEntry {
+    bigint LedgerEntryId PK
+    date BusinessDate PK
+    timestamptz PostedAt
+    uuid TransitAccountId FK
+    varchar(24) EntryType
+    char(2) Direction
+    bigint AmountVnd
+    bigint BalanceAfterVnd
+    bigint RideId "NULL"
+    date RideBusinessDate "NULL"
+    uuid TicketOrderId FK "NULL"
+    uuid PaymentId FK "NULL"
+    uuid RideAdjustmentId "NULL"
+    bigint ReversalOfLedgerEntryId "NULL"
+    date ReversalOfBusinessDate "NULL"
+    timestamptz CreatedAt
+  }
+  tblTicketOrder {
+    uuid TicketOrderId PK
+    varchar(30) OrderNo UK
+    varchar(15) Channel
+    uuid BuyerTransitAccountId FK "NULL"
+    uuid HolderPassengerId FK "NULL"
+    uuid SalesShiftId "NULL"
+    uuid SoldByStaffId FK "NULL"
+    varchar(20) Status
+    char(3) CurrencyCode
+    bigint SubtotalVnd
+    bigint DiscountVnd
+    bigint TotalAmountVnd
+    bigint PaidAmountVnd
+    timestamptz PlacedAt
+    timestamptz PaidAt "NULL"
+    timestamptz IssuedAt "NULL"
+    timestamptz CancelledAt "NULL"
+    varchar(80) IdempotencyKey UK
+    varchar(300) Note "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblTicketOrderLine {
+    bigint TicketOrderLineId PK
+    uuid TicketOrderId FK
+    smallint LineNo
+    integer TicketProductId FK
+    integer TicketPriceId FK "NULL"
+    varchar(10) RiderClassApplied
+    smallint Quantity
+    bigint UnitPriceVnd
+    bigint LineAmountVnd
+    integer ScopeRouteId FK "NULL"
+    integer OriginStopId FK "NULL"
+    integer DestinationStopId FK "NULL"
+    uuid PassengerEntitlementId FK "NULL"
+    uuid SupplementOfTicketId FK "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPassengerTicket {
+    uuid PassengerTicketId PK
+    varchar(30) TicketNo UK
+    bigint TicketOrderLineId FK "NULL"
+    integer TicketProductId FK
+    uuid TransitAccountId FK "NULL"
+    uuid PassengerId FK "NULL"
+    uuid FareMediumId FK "NULL"
+    varchar(10) RiderClassApplied
+    bigint PricePaidVnd
+    integer ScopeRouteId FK "NULL"
+    integer OriginStopId FK "NULL"
+    integer DestinationStopId FK "NULL"
+    uuid SupplementOfTicketId FK "NULL"
+    varchar(15) Status
+    timestamptz PurchasedAt
+    timestamptz ActivatedAt "NULL"
+    timestamptz ValidFrom "NULL"
+    timestamptz ValidTo "NULL"
+    varchar(20) AllocationStatus
+    date AllocationWindowStart "NULL"
+    date AllocationWindowEnd "NULL"
+    integer LegalDocumentId "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+    bigint RefundedVnd
+    date RefundEffectiveFrom "NULL"
+  }
+  tblPayment {
+    uuid PaymentId PK
+    uuid TicketOrderId FK "NULL"
+    uuid TransitAccountId FK "NULL"
+    varchar(20) Purpose
+    varchar(20) Method
+    varchar(3) Direction
+    bigint AmountVnd
+    varchar(15) Status
+    varchar(30) ProviderCode "NULL"
+    varchar(80) ProviderTxnId "NULL"
+    jsonb ProviderPayload "NULL"
+    integer CollectedByOrganizationId FK "NULL"
+    uuid SalesShiftId "NULL"
+    timestamptz PaidAt "NULL"
+    varchar FailureCode "NULL"
+    varchar FailureMessage "NULL"
+    bigint LedgerEntryId "NULL"
+    date LedgerBusinessDate "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPhysicalCardRequest {
+    uuid PhysicalCardRequestId PK
+    varchar(30) RequestNo UK
+    varchar(10) Channel
+    uuid PassengerId FK "NULL"
+    varchar(20) PhoneNumber
+    bytea IdNumberHash
+    varchar(300) PhotoFrontKey
+    varchar(300) PhotoBackKey
+    varchar(300) PortraitKey
+    varchar(10) RequestedClass
+    uuid PassengerEntitlementId FK "NULL"
+    varchar(15) DeliveryMethod
+    varchar(300) DeliveryAddress "NULL"
+    uuid TicketOrderId FK "NULL"
+    varchar(15) Status
+    uuid FareMediumId FK "NULL"
+    timestamptz SubmittedAt
+    timestamptz ActivatedAt "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblIdempotencyKey {
+    varchar(120) IdempotencyKey PK
+    uuid UserAccountId FK "NULL"
+    char(64) RequestHash
+    integer ResponseCode "NULL"
+    jsonb ResponseBody "NULL"
+    varchar(12) Status
+    timestamptz CreatedAt
+    timestamptz ExpiresAt
+  }
+  tblTicketRecommendation {
+    uuid RecommendationId PK
+    uuid TransitAccountId FK
+    uuid PassengerId FK "NULL"
+    integer ModelId FK
+    date ObservationStart
+    date ObservationEnd
+    bigint BaselineCostVnd
+    jsonb CandidateCosts
+    integer RecommendedProductId FK
+    varchar(10) RecommendedRiderClass
+    bigint EstimatedSavingVnd
+    jsonb Explanation
+    varchar(12) Status
+    timestamptz ValidUntil
+    timestamptz GeneratedAt
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPassAllocation {
+    uuid PassAllocationId PK
+    uuid PassengerTicketId FK
+    date WindowStart
+    date WindowEnd
+    boolean IsProvisional
+    bigint PricePaidVnd
+    bigint TotalWeightMilli
+    varchar(20) FormulaVersion
+    varchar(20) AllocationBucket
+    varchar(24) Status
+    timestamptz CalculatedAt "NULL"
+    uuid SettlementRunId FK "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPassAllocationLine {
+    bigint PassAllocationLineId PK
+    uuid PassAllocationId FK
+    integer RouteId FK
+    integer OrganizationId FK
+    smallint ModeId
+    integer BoardingsCount
+    bigint TotalDistanceM
+    integer BaseFareVndUsed
+    integer PerKmVndUsed
+    bigint WeightMilli
+    bigint AllocatedAmountVnd
+    smallint RemainderRank "NULL"
+    timestamptz CreatedAt
+  }
+  tblWalletPin {
+    uuid TransitAccountId PK, FK
+    varchar(100) PinHash
+    timestamptz PinSetAt
+    smallint FailedAttempts
+    timestamptz LockedUntil "NULL"
+    timestamptz UpdatedAt
+    integer RowVersion
+  }
+  tblLegalDocument {
+    integer LegalDocumentId PK
+    varchar(40) DocumentCode UK
+    varchar(60) DocumentNo "NULL"
+    varchar(300) Title
+    varchar(150) IssuingBody
+    date SignedDate "NULL"
+    date EffectiveDate "NULL"
+    varchar(12) DocumentStatus
+    varchar(300) FileKey "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblAiModelRegistry {
+    integer ModelId PK
+    varchar(40) ModelCode
+    varchar(20) ModelVersion
+    varchar(30) ModelPurpose
+    varchar(40) Algorithm
+    varchar(300) ArtifactUri "NULL"
+    jsonb Metrics "NULL"
+    varchar(12) Status
+    timestamptz ActivatedAt "NULL"
+    timestamptz RetiredAt "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblConcessionRefundReceipt {
+    uuid ConcessionRefundReceiptId PK
+    varchar(30) ReceiptNo UK
+    uuid PassengerId FK
+    uuid TransitAccountId FK
+    uuid PassengerEntitlementId FK, UK
+    bigint TotalRefundVnd
+    bigint BalanceAfterVnd
+    timestamptz ApprovedAt
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblConcessionRefundLine {
+    bigint ConcessionRefundLineId PK
+    uuid ConcessionRefundReceiptId FK
+    uuid PassengerEntitlementId FK
+    uuid PassengerTicketId FK
+    uuid PaymentId FK "NULL"
+    smallint LineNo
+    bigint StandardPriceVnd
+    bigint ConcessionPriceVnd
+    bigint DifferenceVnd
+    smallint ValidityDays
+    smallint RefundDays
+    date EffectiveFrom
+    bigint RefundVnd
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblTransportMode {
+    smallint ModeId PK
+  }
+  tblPassenger {
+    uuid PassengerId PK
+  }
+  tblOrganization {
+    integer OrganizationId PK
+  }
+  tblStaff {
+    uuid StaffId PK, FK
+  }
+  tblRoute {
+    integer RouteId PK
+  }
+  tblStop {
+    integer StopId PK
+  }
+  tblPassengerEntitlement {
+    uuid PassengerEntitlementId PK
+  }
+  tblUserAccount {
+    uuid UserAccountId PK
+  }
+  tblSettlementRun {
+    uuid SettlementRunId PK
+  }
+  tblTransportMode ||--o{ tblFareRule : ModeId
+  tblLegalDocument ||--o{ tblFareRule : LegalDocumentId
+  tblTicketProduct ||--o{ tblTicketPrice : TicketProductId
+  tblLegalDocument ||--o{ tblTicketPrice : LegalDocumentId
+  tblPassenger |o--o{ tblTransitAccount : PassengerId
+  tblTransitAccount ||--o{ tblAccountBalance : TransitAccountId
+  tblTransitAccount |o--o{ tblFareMedium : TransitAccountId
+  tblOrganization |o--o{ tblFareMedium : IssuedByOrganizationId
+  tblTransitAccount ||--o{ tblLedgerEntry : TransitAccountId
+  tblTicketOrder |o--o{ tblLedgerEntry : TicketOrderId
+  tblPayment |o--o{ tblLedgerEntry : PaymentId
+  tblTransitAccount |o--o{ tblTicketOrder : BuyerTransitAccountId
+  tblPassenger |o--o{ tblTicketOrder : HolderPassengerId
+  tblStaff |o--o{ tblTicketOrder : SoldByStaffId
+  tblTicketOrder ||--o{ tblTicketOrderLine : TicketOrderId
+  tblTicketProduct ||--o{ tblTicketOrderLine : TicketProductId
+  tblTicketPrice |o--o{ tblTicketOrderLine : TicketPriceId
+  tblRoute |o--o{ tblTicketOrderLine : ScopeRouteId
+  tblStop |o--o{ tblTicketOrderLine : OriginStopId
+  tblStop |o--o{ tblTicketOrderLine : DestinationStopId
+  tblPassengerEntitlement |o--o{ tblTicketOrderLine : PassengerEntitlementId
+  tblPassengerTicket |o--o{ tblTicketOrderLine : SupplementOfTicketId
+  tblTicketOrderLine |o--o{ tblPassengerTicket : TicketOrderLineId
+  tblTicketProduct ||--o{ tblPassengerTicket : TicketProductId
+  tblTransitAccount |o--o{ tblPassengerTicket : TransitAccountId
+  tblPassenger |o--o{ tblPassengerTicket : PassengerId
+  tblFareMedium |o--o{ tblPassengerTicket : FareMediumId
+  tblRoute |o--o{ tblPassengerTicket : ScopeRouteId
+  tblStop |o--o{ tblPassengerTicket : OriginStopId
+  tblStop |o--o{ tblPassengerTicket : DestinationStopId
+  tblPassengerTicket |o--o{ tblPassengerTicket : SupplementOfTicketId
+  tblTicketOrder |o--o{ tblPayment : TicketOrderId
+  tblTransitAccount |o--o{ tblPayment : TransitAccountId
+  tblOrganization |o--o{ tblPayment : CollectedByOrganizationId
+  tblPassenger |o--o{ tblPhysicalCardRequest : PassengerId
+  tblPassengerEntitlement |o--o{ tblPhysicalCardRequest : PassengerEntitlementId
+  tblTicketOrder |o--o{ tblPhysicalCardRequest : TicketOrderId
+  tblFareMedium |o--o{ tblPhysicalCardRequest : FareMediumId
+  tblUserAccount |o--o{ tblIdempotencyKey : UserAccountId
+  tblTransitAccount ||--o{ tblTicketRecommendation : TransitAccountId
+  tblPassenger |o--o{ tblTicketRecommendation : PassengerId
+  tblAiModelRegistry ||--o{ tblTicketRecommendation : ModelId
+  tblTicketProduct ||--o{ tblTicketRecommendation : RecommendedProductId
+  tblPassengerTicket ||--o{ tblPassAllocation : PassengerTicketId
+  tblSettlementRun |o--o{ tblPassAllocation : SettlementRunId
+  tblPassAllocation ||--o{ tblPassAllocationLine : PassAllocationId
+  tblRoute ||--o{ tblPassAllocationLine : RouteId
+  tblOrganization ||--o{ tblPassAllocationLine : OrganizationId
+  tblTransitAccount ||--o{ tblWalletPin : TransitAccountId
+  tblPassenger ||--o{ tblConcessionRefundReceipt : PassengerId
+  tblTransitAccount ||--o{ tblConcessionRefundReceipt : TransitAccountId
+  tblPassengerEntitlement ||--o{ tblConcessionRefundReceipt : PassengerEntitlementId
+  tblConcessionRefundReceipt ||--o{ tblConcessionRefundLine : ConcessionRefundReceiptId
+  tblPassengerEntitlement ||--o{ tblConcessionRefundLine : PassengerEntitlementId
+  tblPassengerTicket ||--o{ tblConcessionRefundLine : PassengerTicketId
+  tblPayment |o--o{ tblConcessionRefundLine : PaymentId
