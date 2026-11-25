@@ -8,7 +8,7 @@ interface DemoStaffEntry {
 }
 
 const SEED_STAFF_ENTRIES: readonly DemoStaffEntry[] = [
-  // { localPart: "fmc.sys-admin", role: "Quản trị hệ thống", org: "FMC", hidden: true },
+  { localPart: "fmc.sys-admin", role: "Quản trị hệ thống", org: "FMC", hidden: false },
   // { localPart: "fmc.org-admin", role: "Quản trị", org: "FMC", hidden: true },
   { localPart: "fmc.clearing-operator", role: "Vận hành quyết toán", org: "FMC" },
   { localPart: "fmc.clearing-approver", role: "Duyệt quyết toán", org: "FMC" },
@@ -43,7 +43,7 @@ export interface DemoStaffGroup {
  * Seeded staff accounts for the demo box on /login, grouped by organisation; an empty domain hides the box.
  * Passwords stay in the backend `.env` and are never listed (UNI-14 SPECS §1.2 mục 10, Q17).
  *
- * Hidden entries (sys-admin, org-admin, support-agent, auditor, finance-viewer) are commented out in the array above.
+ * Hidden entries (org-admin, auditor, finance-viewer) are commented out in the array above; sys-admin is shown again for the AI model screen (UNI-91 part 3).
  */
 export function demoStaffGroups(domain: string | undefined): DemoStaffGroup[] {
   const trimmed = domain?.trim() ?? ""

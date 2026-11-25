@@ -15,5 +15,5 @@ function withDefaults(journey: Journey): Journey {
 /** Asks the server for bus and metro journeys from a start to an end. The server prices them; nothing is computed here. UNI-91. */
 export async function recommendJourneys(request: JourneyRecommendRequest): Promise<JourneyRecommendResponse> {
   const response = await apiRequest<JourneyRecommendResponse>("/journeys/recommend", { method: "POST", body: request })
-  return { ...response, journeys: response.journeys.map(withDefaults) }
+  return { ...response, rankingModel: response.rankingModel ?? "FALLBACK_RULE", rankingModelVersion: response.rankingModelVersion ?? "", journeys: response.journeys.map(withDefaults) }
 }

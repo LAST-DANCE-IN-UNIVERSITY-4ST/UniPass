@@ -10,6 +10,8 @@ import { RouteChain } from "./RouteChain"
 
 type RouteSummaryCardProps = {
   journey: Journey
+  /** Why this journey was ranked first, from the AI score. Empty for the others and when the rule ranked. */
+  reason?: string
   onSelect: () => void
 }
 
@@ -17,7 +19,7 @@ type RouteSummaryCardProps = {
  * One result: its rank, the chain of legs, then the two figures a passenger reads first (time and fare) in large type, and the
  * distance, walk and number of routes in one quiet line. Numbers come from the server. UNI-91 SPECS 1.20.
  */
-export function RouteSummaryCard({ journey, onSelect }: RouteSummaryCardProps) {
+export function RouteSummaryCard({ journey, reason, onSelect }: RouteSummaryCardProps) {
   const { t, locale } = useTranslation()
   const rides = rideCount(journey)
 
@@ -49,6 +51,8 @@ export function RouteSummaryCard({ journey, onSelect }: RouteSummaryCardProps) {
       </div>
 
       <RouteChain items={chainOf(journey)} />
+
+      {reason ? <p className="m-0 text-sm text-text-muted">{reason}</p> : null}
 
       <div className="flex items-end justify-between gap-3">
         <p className="m-0 text-xl font-bold leading-tight text-text">

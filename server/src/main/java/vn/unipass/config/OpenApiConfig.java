@@ -134,7 +134,7 @@ public class OpenApiConfig {
                         base + "/metro-timetables/**", base + "/afc-devices/**", base + "/afc/**", base + "/journeys/**",
                         base + "/taps/**", base + "/fraud-alerts/**", base + "/passengers/**", base + "/rides/**",
                         base + "/entitlement-types/**", base + "/entitlements/**", base + "/identities/**",
-                        base + "/dashboard/**")
+                        base + "/dashboard/**", base + "/ai-models/**")
                 .build();
     }
 

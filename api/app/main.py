@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from .routers import recommendation
+from .routers import journey, recommendation
 
 app = FastAPI(
     title="UniPass AI recommendation",
@@ -8,3 +8,4 @@ app = FastAPI(
     "model. Never reads or writes money.",
 )
 app.include_router(recommendation.router, tags=["recommendation"])
+app.include_router(journey.router, tags=["journey"])

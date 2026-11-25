@@ -94,6 +94,7 @@ export function DirectionsScreen() {
         origin={result.origin}
         destination={result.destination}
         onBack={() => setView("results")}
+        showAiBreakdown={result.journeys.length >= 2}
       />
     )
   }

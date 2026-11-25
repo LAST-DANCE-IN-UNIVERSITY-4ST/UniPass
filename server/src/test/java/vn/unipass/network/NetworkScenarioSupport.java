@@ -36,7 +36,9 @@ import vn.unipass.wallet.TestQrKeys;
         "unipass.seed.wallet-demo.enabled=false",
         "unipass.seed.ticket-demo.enabled=false",
         "unipass.seed.clearing-demo.enabled=false",
-        "unipass.seed.entitlement-catalog.enabled=false"
+        "unipass.seed.entitlement-catalog.enabled=false",
+        // The journey ranking is the fixed rule unless a test class asks for the AI model; a developer's .env must not decide (UNI-91 SPECS 1.24).
+        "unipass.journey.ranking-mode=RULE"
 })
 public abstract class NetworkScenarioSupport {
 
@@ -74,6 +76,7 @@ public abstract class NetworkScenarioSupport {
         registry.add("unipass.ai-recommendation.service-url",
                 () -> envOr("AI_RECOMMENDATION_SERVICE_URL", "http://127.0.0.1:8000"));
         registry.add("unipass.ai-recommendation.timeout-ms", () -> envOr("AI_RECOMMENDATION_TIMEOUT_MS", "5000"));
+        registry.add("unipass.ai-recommendation.train-timeout-ms", () -> envOr("AI_TRAIN_TIMEOUT_MS", "60000"));
     }
 
     @BeforeEach

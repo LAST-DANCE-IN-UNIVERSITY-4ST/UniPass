@@ -42,7 +42,8 @@
     "trips": "Chuyến đi",
     "directions": "Tìm đường",
     "verifyIdentity": "Xác thực căn cước",
-    "refundReceipts": "Hóa đơn hoàn tiền"
+    "refundReceipts": "Hóa đơn hoàn tiền",
+    "aiModels": "Mô hình AI"
   },
   "dashboard": {
     "greeting": "Xin chào, {{name}}",
@@ -2374,6 +2375,14 @@
     "cmpMoreTransfers": "nhiều hơn {{n}} lần chuyển",
     "cmpSame": "Tương đương phương án kế tiếp.",
     "cmpPrefix": "So với phương án kế tiếp: {{parts}}.",
+    "aiRanked": "AI xếp hạng",
+    "ruleRanked": "Xếp hạng theo quy tắc",
+    "aiReasonPrefix": "Xếp đầu vì {{reason}}.",
+    "whyInVehicle": "thời gian trên xe ngắn hơn",
+    "whyWait": "chờ ít hơn",
+    "whyWalk": "đi bộ ít hơn",
+    "whyTransfer": "ít phải chuyển tuyến hơn",
+    "whyCost": "cước thấp hơn",
     "emptyOrigin": "Không có trạm nào gần điểm đi. Hãy chọn một trạm.",
     "emptyDestination": "Không có trạm nào gần điểm đến. Hãy chọn một trạm.",
     "emptyNotConnected": "Không tìm thấy tuyến xe buýt hoặc metro nối hai điểm này.",
@@ -2384,6 +2393,16 @@
       "TAP_OUT_REMINDER": "Nhớ quẹt xuống khi xuống xe tại {{to}} để được hoàn phần tiền đã giữ.",
       "TRANSFER_WALK": "Đi bộ {{distance}} m (khoảng {{minutes}} phút) sang {{to}} để đổi tuyến.",
       "WALK_TO_DESTINATION": "Đi bộ {{distance}} m (khoảng {{minutes}} phút) đến nơi bạn cần đến."
+    },
+    "aiBreakdownTitle": "AI chấm hành trình này",
+    "aiProbability": "Xác suất mô hình chọn hành trình này: {{p}}%",
+    "aiBreakdownHint": "Thanh càng dài, yếu tố đó càng làm hành trình này kém hấp dẫn.",
+    "factor": {
+      "in_vehicle": "Thời gian trên xe",
+      "wait": "Thời gian chờ",
+      "walk": "Đi bộ",
+      "transfer": "Chuyển tuyến",
+      "cost": "Cước"
     }
   },
   "notifications": {
@@ -2500,5 +2519,231 @@
     "notFound": "Không tìm thấy hóa đơn hoàn tiền này trong tài khoản của bạn.",
     "loadError": "Chưa tải được hóa đơn. Bạn thử lại sau ít phút.",
     "backToNotifications": "Quay lại thông báo"
+  },
+  "aiModels": {
+    "title": "Mô hình AI",
+    "subtitle": "Dữ liệu, huấn luyện và phiên bản của mô hình xếp hạng hành trình.",
+    "loadError": "Không tải được dữ liệu mô hình.",
+    "noActive": "Chưa có phiên bản nào đang phục vụ. Hãy huấn luyện một phiên bản ở tab Huấn luyện.",
+    "tab": {
+      "overview": "Tổng quan",
+      "datasets": "Tập dữ liệu",
+      "train": "Huấn luyện",
+      "versions": "Phiên bản"
+    },
+    "active": "Đang phục vụ",
+    "notActive": "Chưa phục vụ",
+    "version": "Phiên bản",
+    "trainedAt": "Huấn luyện lúc",
+    "datasetCol": "Dữ liệu",
+    "queries": "Số truy vấn",
+    "feature": {
+      "in_vehicle": "thời gian ngồi trên xe",
+      "wait": "thời gian chờ",
+      "walk": "thời gian đi bộ",
+      "transfer": "số lần chuyển tuyến",
+      "cost": "cước",
+      "extra_minutes": "tổng thời gian dài hơn phương án nhanh nhất",
+      "extra_cost": "cước cao hơn phương án rẻ nhất",
+      "extra_transfers": "nhiều lần chuyển tuyến hơn phương án ít chuyển nhất",
+      "priority_fastest": "ưu tiên đi nhanh",
+      "priority_saver": "ưu tiên tiết kiệm",
+      "has_period_ticket": "có vé thời gian",
+      "wallet_low": "ví còn ít tiền"
+    },
+    "technical": {
+      "title": "Chi tiết kỹ thuật (dành cho người làm thống kê)",
+      "groups": "Số truy vấn theo nhóm: {{line}}"
+    },
+    "glossary": {
+      "top1": "Top-1: tỉ lệ AI xếp đúng hành trình khách chọn lên vị trí số 1.",
+      "mrr": "MRR: trung bình của 1 chia vị trí của hành trình khách chọn; càng gần 1 càng tốt.",
+      "ndcg": "NDCG@3: điểm thưởng khi hành trình khách chọn nằm trong 3 vị trí đầu."
+    },
+    "factorCol": "Yếu tố",
+    "weightCol": "Hệ số",
+    "meaningCol": "Quy ra phút trên xe",
+    "meaning": "≈ {{n}} phút trên xe",
+    "importanceCol": "Mức quan trọng",
+    "factor": {
+      "in_vehicle": "Phút trên xe",
+      "wait": "Phút chờ",
+      "walk": "Phút đi bộ",
+      "transfer": "Mỗi lần chuyển tuyến",
+      "cost": "Mỗi 1.000 đ"
+    },
+    "metricsTitle": "So sánh bốn cách xếp hạng trên truy vấn kiểm tra",
+    "chartAria": "Biểu đồ Top-1, MRR và NDCG@3 của bốn cách xếp hạng",
+    "rankerCol": "Cách xếp hạng",
+    "noiseNote": "Top-1 của mô hình: {{top1}} ± {{se}} (sai số chuẩn trên {{n}} truy vấn). Chênh lệch nhỏ hơn mức này có thể chỉ là nhiễu.",
+    "sensitivityTitle": "Độ nhạy: hệ số ẩn lệch 30%",
+    "scenario": "Kịch bản",
+    "ranker": {
+      "alwaysFastest": "Luôn chọn nhanh nhất",
+      "alwaysCheapest": "Luôn chọn rẻ nhất",
+      "handWeights": "Trọng số đặt tay",
+      "learnedModel": "AI (mô hình học)"
+    },
+    "metric": {
+      "top1": "Top-1",
+      "mrr": "MRR",
+      "ndcg3": "NDCG@3"
+    },
+    "datasetsTitle": "Tập dữ liệu",
+    "datasetsEmpty": "Chưa có tập dữ liệu.",
+    "nameCol": "Tên",
+    "sourceCol": "Nguồn",
+    "createdCol": "Tạo lúc",
+    "groups": "Nhóm khách",
+    "view": "Xem",
+    "source": {
+      "BUILT_IN": "Gốc",
+      "SIMULATED": "Mô phỏng",
+      "UPLOADED": "Tải lên"
+    },
+    "group": {
+      "STUDENT": "Sinh viên",
+      "OFFICE": "Đi làm cần nhanh",
+      "PASS": "Có vé thời gian",
+      "SENIOR": "Người cao tuổi"
+    },
+    "datasetLoadError": "Không tải được tập dữ liệu.",
+    "datasetTitle": "Tập dữ liệu",
+    "col": {
+      "query": "Truy vấn",
+      "group": "Nhóm khách",
+      "inVehicle": "Phút trên xe",
+      "wait": "Phút chờ",
+      "walk": "Phút đi bộ",
+      "transfers": "Lần chuyển",
+      "fare": "Cước (đ)",
+      "chosen": "Được chọn"
+    },
+    "chosenYes": "Được chọn",
+    "createTitle": "Tạo tập dữ liệu mô phỏng",
+    "createHelp": "Chọn số truy vấn và tỉ lệ từng nhóm khách ảo.",
+    "create": "Tạo tập",
+    "createDone": "Đã tạo tập dữ liệu {{name}}.",
+    "createError": "Không tạo được tập dữ liệu.",
+    "nameLabel": "Tên tập",
+    "nQueriesLabel": "Số truy vấn (tối đa {{max}})",
+    "shareLabel": "{{group}} (%)",
+    "shareTotal": "Tổng các tỉ lệ: {{n}}% (phải bằng 100%).",
+    "seedLabel": "Hạt giống ngẫu nhiên",
+    "uploadTitle": "Tải tập dữ liệu CSV lên",
+    "uploadHelp": "Tệp .csv, tối đa 5 MB và 20.000 dòng.",
+    "upload": "Tải lên",
+    "uploadDone": "Đã tải lên tập dữ liệu {{name}}.",
+    "uploadError": "Không tải lên được tập dữ liệu.",
+    "uploadTooBig": "Tệp lớn hơn 5 MB.",
+    "uploadDrop": "Bấm hoặc kéo tệp .csv vào đây",
+    "trainTitle": "Huấn luyện phiên bản mới",
+    "trainStep1": "1. Dữ liệu",
+    "trainStep2": "2. Thuật toán",
+    "datasetOption": "{{name}} ({{n}})",
+    "noFactorSplit": "Trang tìm đường sẽ chỉ hiện xác suất, không hiện thanh từng yếu tố.",
+    "trainButton": "Huấn luyện",
+    "noManage": "Bạn chỉ có quyền xem.",
+    "trainDone": "Đã huấn luyện phiên bản {{v}}.",
+    "trainError": "Không huấn luyện được. Vui lòng thử lại.",
+    "trainResult": "Kết quả: {{v}} · {{algo}}",
+    "trainActive": "Đã đưa vào phục vụ (phiên bản đầu tiên).",
+    "trainNotActive": "Chưa phục vụ hành khách.",
+    "openVersions": "Đến tab Phiên bản",
+    "algo": {
+      "LOGIT": {
+        "name": "Mô hình lựa chọn",
+        "hint": "Giải thích được từng yếu tố"
+      },
+      "DECISION_TREE": {
+        "name": "Cây quyết định",
+        "hint": "Hỏi có hoặc không lần lượt"
+      },
+      "RANDOM_FOREST": {
+        "name": "Rừng ngẫu nhiên",
+        "hint": "Nhiều cây cùng bỏ phiếu"
+      },
+      "GRADIENT_BOOSTING": {
+        "name": "Tăng cường độ dốc",
+        "hint": "Cây sau sửa lỗi cây trước"
+      }
+    },
+    "versionsTitle": "Các phiên bản",
+    "versionsEmpty": "Chưa có phiên bản nào.",
+    "accuracyCol": "AI chọn đúng",
+    "statusCol": "Trạng thái",
+    "activate": "Đưa vào phục vụ",
+    "activated": "Phiên bản {{v}} đang phục vụ.",
+    "activateError": "Không đưa vào phục vụ được.",
+    "activateConfirmTitle": "Đưa {{v}} vào phục vụ?",
+    "uploadFormat": "Các cột: query_id, group, priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Mỗi truy vấn cần từ 2 hành trình và đúng một dòng chosen = 1.",
+    "createShort": "Tạo mô phỏng",
+    "uploadShort": "Tải CSV lên",
+    "rowsLabel": "Số dòng",
+    "rowRange": "{{from}}–{{to}} / {{total}}",
+    "outOf": "{{n}}/100",
+    "hitsTitle": "AI chọn đúng bao nhiêu lần trong 100?",
+    "hitsTip": "Mỗi lần là một lượt khách tìm đường. Thanh càng dài, cách sắp xếp càng hay đặt đúng hành trình khách chọn lên đầu.",
+    "careTitle": "AI coi trọng điều gì?",
+    "careTipLogit": "Mỗi thanh cho biết yếu tố đó nặng bằng khoảng bao nhiêu phút ngồi trên xe.",
+    "careTipTree": "Mỗi thanh là mức ảnh hưởng của yếu tố đến việc chọn hành trình.",
+    "careMinutes": "≈ {{n}} phút",
+    "carePercent": "{{n}}%",
+    "care": {
+      "transfer": "Chuyển tuyến",
+      "walk": "Đi bộ (mỗi phút)",
+      "wait": "Chờ xe (mỗi phút)",
+      "cost": "Cước (mỗi 1.000 đ)",
+      "in_vehicle": "Ngồi trên xe",
+      "extra_minutes": "Chậm hơn phương án nhanh nhất",
+      "extra_cost": "Đắt hơn phương án rẻ nhất",
+      "extra_transfers": "Chuyển nhiều hơn",
+      "priority_fastest": "Ưu tiên đi nhanh",
+      "priority_saver": "Ưu tiên tiết kiệm",
+      "has_period_ticket": "Có vé thời gian",
+      "wallet_low": "Ví còn ít tiền"
+    },
+    "verdict": {
+      "better": "Tốt hơn",
+      "same": "Tương đương",
+      "worse": "Kém hơn"
+    },
+    "kpi": {
+      "hits": "AI chọn đúng",
+      "hitsNote": "trên truy vấn kiểm tra",
+      "queries": "Số truy vấn",
+      "queriesNote": "học {{train}} · kiểm tra {{test}}",
+      "vsHand": "So với trọng số đặt tay",
+      "vsHandTip": "Tương đương nghĩa là chênh lệch nằm trong mức dao động ngẫu nhiên.",
+      "vsHandNote": "Đặt tay: {{n}}/100"
+    },
+    "dataSimulated": "Dữ liệu mô phỏng",
+    "dataUploaded": "Dữ liệu tải lên",
+    "simulatedTip": "Hành trình là thật, nhưng người chọn là khách ảo. Kết quả không nói lên cách người Hà Nội chọn.",
+    "uploadedTip": "Hệ thống không biết nhãn trong tập này là hành vi thật hay mô phỏng.",
+    "seedTip": "Con số quyết định cách bốc thăm khi tạo tập: chọn truy vấn nào và khách ảo chọn hành trình nào. Cùng con số cho ra đúng cùng một tập; đổi con số ra tập khác. Không cần đổi nếu không có lý do.",
+    "action": {
+      "view": "Xem chi tiết",
+      "edit": "Sửa",
+      "delete": "Xóa",
+      "activate": "Đưa vào phục vụ",
+      "deleteBlocked": "Không xóa được phiên bản đang phục vụ"
+    },
+    "editTitle": "Sửa phiên bản {{v}}",
+    "labelLabel": "Tên hiển thị",
+    "descriptionLabel": "Ghi chú",
+    "saved": "Đã lưu.",
+    "saveError": "Không lưu được.",
+    "deleted": "Đã xóa {{v}}.",
+    "deleteError": "Không xóa được.",
+    "deleteConfirmTitle": "Xóa {{v}}?",
+    "deleteConfirmBody": "Không thể hoàn tác.",
+    "nQueriesTip": "Hệ thống bốc ngẫu nhiên, không lặp lại, từ {{max}} lượt tìm đường thật đã thu thập (mỗi lượt có từ 2 hành trình để chọn). Vì vậy không thể lấy nhiều hơn {{max}}.",
+    "nQueriesRange": "Chỉ có {{max}} lượt tìm đường thật để lấy. Nhập số từ 2 đến {{max}}.",
+    "nameTaken": "Đã có tên này. Hãy đặt tên khác.",
+    "datasetDeleted": "Đã xóa tập {{name}}.",
+    "datasetDeleteBlocked": "Không xóa được tập gốc",
+    "datasetDeleteConfirmTitle": "Xóa tập {{name}}?",
+    "datasetDeleteConfirmBody": "Các phiên bản đã huấn luyện từ tập này vẫn giữ nguyên."
   }
 }

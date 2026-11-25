@@ -27,7 +27,7 @@ class HttpRecommendationScoringClientTest {
             }
         };
         HttpRecommendationScoringClient client = new HttpRecommendationScoringClient(new RestTemplate(),
-                new AiRecommendationProperties("http://127.0.0.1:1", 500), capturingLog);
+                new AiRecommendationProperties("http://127.0.0.1:1", 500, 500), capturingLog);
 
         double probability = client.predictAcceptanceProbability(439_000, 60);
 
