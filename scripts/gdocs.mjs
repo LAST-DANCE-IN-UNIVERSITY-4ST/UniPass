@@ -766,6 +766,64 @@ async function main() {
     console.log(`\nNext free numbers: ${[2, 3].map((c) => `Hình ${c}.${next("Hình", c)}, Bảng ${c}.${next("Bảng", c)}`).join(" | ")} (chapter 1: Hình 1.${next("Hình", 1)}, Bảng 1.${next("Bảng", 1)})`);
     return;
   }
+  if (cmd === "link-lists") {
+    // Makes each line of the DANH MỤC lists ("Hình x.y. ..." / "Bảng x.y. ...") a link to the heading of the section that holds
+    // that caption. The Docs API cannot create bookmarks, so a link to the caption line itself is not possible. Lines that already
+    // carry a link are skipped, so a second run adds nothing. Dry run unless --yes.
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const re = /^(Hình|Bảng) (\d+)\.(\d+)\. (.+)$/;
+    const holderOf = (el) => [...headings].reverse().find((x) => x.start <= el.startIndex);
+    const body = new Map();
+    const lines = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+      const m = re.exec(text);
+      if (!m) continue;
+      const h = holderOf(el);
+      const key = `${m[1]} ${m[2]}.${m[3]}`;
+      if (h && /^DANH/.test(h.text)) lines.push({ el, text, key });
+      else { const a = body.get(key) ?? []; a.push(h); body.set(key, a); }
+    }
+    const requests = [];
+    const problems = [];
+    let skipped = 0;
+    for (const l of lines) {
+      if ((l.el.paragraph.elements ?? []).some((e) => e.textRun?.textStyle?.link)) { skipped++; continue; }
+      const holders = body.get(l.key) ?? [];
+      if (holders.length !== 1 || !holders[0]?.id) { problems.push(`${l.key}: ${holders.length} caption(s) in the body`); continue; }
+      requests.push({ updateTextStyle: { range: { startIndex: l.el.startIndex, endIndex: l.el.startIndex + l.text.length }, textStyle: { link: { headingId: holders[0].id } }, fields: "link" } });
+    }
+    console.log(`List lines: ${lines.length}. To link: ${requests.length}. Already linked: ${skipped}. Not linkable: ${problems.length}.`);
+    for (const p of problems.slice(0, 20)) console.log(`  ${p}`);
+    if (!args.includes("--yes")) { console.log("Dry run. Nothing was written. Add --yes to write."); return; }
+    if (!requests.length) return;
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "unlink-lists") {
+    // Undo of link-lists: removes the heading link (and the underline and colour the link added) from every line of the DANH MỤC
+    // lists. Only lines whose link points to a heading are touched. Dry run unless --yes.
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const re = /^(Hình|Bảng) (\d+)\.(\d+)\. (.+)$/;
+    const requests = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      const h = [...headings].reverse().find((x) => x.start <= el.startIndex);
+      if (!h || !/^DANH/.test(h.text)) continue;
+      const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+      if (!re.test(text)) continue;
+      if (!(el.paragraph.elements ?? []).some((e) => e.textRun?.textStyle?.link?.headingId)) continue;
+      requests.push({ updateTextStyle: { range: { startIndex: el.startIndex, endIndex: el.startIndex + text.length }, textStyle: {}, fields: "link,underline,foregroundColor" } });
+    }
+    console.log(`List lines with a heading link: ${requests.length}.`);
+    if (!args.includes("--yes")) { console.log("Dry run. Nothing was written. Add --yes to write."); return; }
+    if (!requests.length) return;
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
   if (cmd === "edit-table-cell") {
     // Replaces the text of one cell of the table that follows a caption, e.g. --caption "Bảng 2.25." --row 19 --col 5 --text "...".
     // Row 1 is the header row. The caption must start a paragraph found exactly once; the table is the next one below it.
@@ -1342,6 +1400,133 @@ async function main() {
         try { await drive(`https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE" }); console.log("Removed the temporary Drive file."); }
         catch (e) { console.log(`Could not delete Drive file ${id}: ${e.message}. Delete it by hand (name unipass-report-replace.png).`); }
       }
+    }
+    return;
+  }
+  if (cmd === "clean-references") {
+    // In the TÀI LIỆU THAM KHẢO list: removes "Truy cập ngày dd/mm/yyyy, " and turns each URL into a clickable link.
+    // Dry run unless --yes. Safe to repeat: a paragraph with no phrase and an already linked URL adds nothing.
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const refs = pickHeading(headings, "TÀI LIỆU THAM KHẢO");
+    const next = headings.find((h) => h.start > refs.start);
+    const refsEnd = next ? next.start : Infinity;
+    const links = [];
+    const deletes = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      if (el.startIndex < refs.end || el.startIndex >= refsEnd) continue;
+      let offset = 0;
+      for (const e of el.paragraph.elements ?? []) {
+        const content = e.textRun?.content ?? "";
+        const base = e.startIndex;
+        const phrase = content.match(/Truy cập ngày \d{1,2}\/\d{1,2}\/\d{4},\s+/);
+        if (phrase) deletes.push({ startIndex: base + phrase.index, endIndex: base + phrase.index + phrase[0].length });
+        const url = content.match(/https?:\/\/[^\s)]+/);
+        if (url && !e.textRun.textStyle?.link) {
+          const clean = url[0].replace(/[.,;]+$/, "");
+          links.push({ startIndex: base + url.index, endIndex: base + url.index + clean.length, url: clean });
+        }
+        offset += content.length;
+      }
+    }
+    console.log(`Phrases to remove: ${deletes.length}. URLs to link: ${links.length}.`);
+    if (!args.includes("--yes")) { console.log("Dry run. Nothing was written. Add --yes to write."); return; }
+    const requests = [
+      ...links.map((l) => ({ updateTextStyle: { range: { startIndex: l.startIndex, endIndex: l.endIndex }, textStyle: { link: { url: l.url } }, fields: "link" } })),
+      ...deletes.sort((a, b) => b.startIndex - a.startIndex).map((range) => ({ deleteContentRange: { range } })),
+    ];
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "rewrite-references") {
+    // Rewrites the TÀI LIỆU THAM KHẢO list from --file (same paragraph count, same positions) and renumbers every body marker
+    // [n] with --map (JSON {old: new}), re-linking each marker. One atomic batch. Dry run unless --yes. A second run is refused
+    // because the list already equals the file.
+    const file = flag(args, "file");
+    const mapFile = flag(args, "map");
+    if (!file || !mapFile) throw new Error("Give --file <references.md> and --map <map.json>.");
+    const map = JSON.parse(readFileSync(mapFile, "utf8"));
+    const want = [];
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      const m = line.match(/^\[(\d+)\] (.*)$/);
+      const link = line.match(/\[(https?:\/\/[^\]]+)\]\((https?:\/\/[^)]+)\)/);
+      const text = link ? line.replace(link[0], link[2]) : line;
+      const at = link ? text.indexOf(link[2]) : -1;
+      want.push({ text, entry: m ? Number(m[1]) : 0, url: link ? link[2] : null, at });
+    }
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const refs = pickHeading(headings, "TÀI LIỆU THAM KHẢO");
+    const next = headings.find((h) => h.start > refs.start);
+    const refsEnd = next ? next.start : Infinity;
+    const paras = [];
+    for (const el of paragraphsOf(doc.body.content)) {
+      if (el.startIndex < refs.end || el.startIndex >= refsEnd) continue;
+      const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+      if (text.trim()) paras.push({ el, text: text.replace(/\n$/, "") });
+    }
+    if (paras.length !== want.length) throw new Error(`The Doc list has ${paras.length} paragraphs, the file ${want.length}. Nothing was changed.`);
+    if (paras.every((p, i) => p.text === want[i].text)) { console.log("The list already equals the file. Nothing to do."); return; }
+    const oldNums = paras.map((p) => p.text.match(/^\[(\d+)\] /)).filter(Boolean).map((m) => Number(m[1]));
+    if (oldNums.some((n, i) => n !== i + 1)) throw new Error("The Doc list is not numbered 1..N in order. Nothing was changed.");
+    const urlOf = new Map(want.filter((w) => w.entry).map((w) => [w.entry, w.url]));
+    const ops = [];
+    paras.forEach((p, i) => {
+      const w = want[i];
+      const start = p.el.startIndex;
+      const oldLen = p.text.length;
+      const range = { startIndex: start, endIndex: start + w.text.length };
+      const reqs = [
+        { insertText: { location: { index: start }, text: w.text } },
+        { deleteContentRange: { range: { startIndex: start + w.text.length, endIndex: start + w.text.length + oldLen } } },
+        { updateTextStyle: { range, textStyle: { bold: !w.entry, weightedFontFamily: { fontFamily: FORMAT.font }, fontSize: { magnitude: FORMAT.body, unit: "PT" } }, fields: "bold,link,underline,foregroundColor,weightedFontFamily,fontSize" } },
+        { updateParagraphStyle: { range, paragraphStyle: { indentFirstLine: { magnitude: w.entry ? FORMAT.firstLine : 0, unit: "PT" } }, fields: "indentFirstLine" } },
+      ];
+      if (w.url) reqs.push({ updateTextStyle: { range: { startIndex: start + w.at, endIndex: start + w.at + w.url.length }, textStyle: { link: { url: w.url } }, fields: "link" } });
+      ops.push({ pos: start, reqs });
+    });
+    let markers = 0;
+    for (const el of paragraphsOf(doc.body.content)) {
+      if (el.startIndex >= refs.start && el.startIndex < refsEnd) continue;
+      for (const e of el.paragraph.elements ?? []) {
+        const content = e.textRun?.content;
+        if (!content) continue;
+        for (const m of content.matchAll(/\[(\d+)\]/g)) {
+          const nn = map[m[1]];
+          if (!nn) continue;
+          const start = e.startIndex + m.index;
+          const newDigits = String(nn);
+          const link = urlOf.get(nn) ? { url: urlOf.get(nn) } : { headingId: refs.id };
+          ops.push({ pos: start, reqs: [
+            { insertText: { location: { index: start + 1 }, text: newDigits } },
+            { deleteContentRange: { range: { startIndex: start + 1 + newDigits.length, endIndex: start + 1 + newDigits.length + m[1].length } } },
+            { updateTextStyle: { range: { startIndex: start, endIndex: start + 2 + newDigits.length }, textStyle: { link }, fields: "link" } },
+          ] });
+          markers++;
+        }
+      }
+    }
+    console.log(`List paragraphs rewritten: ${paras.length}. Body markers renumbered and re-linked: ${markers}.`);
+    if (!args.includes("--yes")) { console.log("Dry run. Nothing was written. Add --yes to write."); return; }
+    const requests = ops.sort((a, b) => b.pos - a.pos).flatMap((o) => o.reqs);
+    await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }) });
+    console.log("\nWritten.");
+    return;
+  }
+  if (cmd === "dump-references") {
+    // Read-only: prints the style of each paragraph in the reference list (debug).
+    const doc = await getDoc();
+    const headings = findHeadings(doc);
+    const refs = pickHeading(headings, "TÀI LIỆU THAM KHẢO");
+    const next = headings.find((h) => h.start > refs.start);
+    const refsEnd = next ? next.start : Infinity;
+    for (const el of paragraphsOf(doc.body.content)) {
+      if (el.startIndex < refs.end || el.startIndex >= refsEnd) continue;
+      const t = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+      const first = el.paragraph.elements?.[0]?.textRun?.textStyle ?? {};
+      console.log(JSON.stringify({ i: el.startIndex, len: t.length, named: el.paragraph.paragraphStyle?.namedStyleType, ind: el.paragraph.paragraphStyle?.indentFirstLine?.magnitude, b: first.bold, it: first.italic, fs: first.fontSize?.magnitude, t: t.slice(0, 30) }));
     }
     return;
   }
