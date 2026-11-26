@@ -19,6 +19,8 @@ declare module "pdfmake/build/pdfmake" {
     colSpan?: number
     fillColor?: string
     color?: string
+    lineHeight?: number
+    noWrap?: boolean
     pageBreak?: "before" | "after"
     columns?: PdfContent[]
     stack?: PdfContent[]

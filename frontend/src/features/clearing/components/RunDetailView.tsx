@@ -21,6 +21,7 @@ import type { SettlementRunDetail, OperatorStatementSummary } from "../../../typ
 import { formatPeriodMonth } from "../lib/clearingFormat"
 import { RunStatusTag } from "./RunStatusTag"
 import { PrintReportButton } from "./PrintReportButton"
+import { loadStatementEvidence } from "../lib/loadStatementEvidence"
 import { buildRunReportDoc } from "../lib/runReportDocs"
 import { RunKpiCards } from "./RunKpiCards"
 import { RunProgressSteps } from "./RunProgressSteps"
@@ -335,7 +336,9 @@ export function RunDetailView({ run, onReload }: RunDetailViewProps) {
           <PrintReportButton
             label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
             fileName={`Bao_cao_ky_${run.runNo}_V${run.runVersion}`}
-            buildDefinition={(meta, tr) => buildRunReportDoc({ run, meta }, tr)}
+            buildDefinition={async (meta, tr) =>
+              buildRunReportDoc({ run, evidenceByStatement: await loadStatementEvidence(run.statements ?? []), meta }, tr)
+            }
           />
 
           {(isOperator || run.voidable) && actionMenuItems.length > 0 && (

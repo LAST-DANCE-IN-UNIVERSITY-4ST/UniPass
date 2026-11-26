@@ -30,9 +30,11 @@ public final class TopUpReceiptTemplate {
 
     public record ReceiptMail(String subject, String html, String text) {}
 
+    private final MailLayout layout;
     private final String html;
 
-    private TopUpReceiptTemplate(String html) {
+    private TopUpReceiptTemplate(MailLayout layout, String html) {
+        this.layout = layout;
         this.html = html;
     }
 
@@ -41,7 +43,7 @@ public final class TopUpReceiptTemplate {
             if (in == null) {
                 throw new IllegalStateException("Mail template not found on the classpath: " + RESOURCE);
             }
-            return new TopUpReceiptTemplate(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return new TopUpReceiptTemplate(MailLayout.fromClasspath(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read mail template " + RESOURCE, e);
         }
@@ -56,8 +58,7 @@ public final class TopUpReceiptTemplate {
         String code = blank(transactionCode) ? "—" : transactionCode.strip();
         String when = paidAt == null ? "—" : PAID_AT.format(paidAt.toInstant());
         String account = blank(accountId) ? "—" : accountId.strip();
-        String body = html
-                .replace("{{subject}}", escape(SUBJECT))
+        String content = html
                 .replace("{{amount}}", escape(amount))
                 .replace("{{paidAt}}", escape(when))
                 .replace("{{code}}", escape(code))
@@ -69,6 +70,7 @@ public final class TopUpReceiptTemplate {
                 .replace("{{channel}}", escape(CHANNEL))
                 .replace("{{balance}}", escape(balance))
                 .replace("{{openHold}}", escape(openHold));
+        String body = layout.wrap(new MailLayout.Page(SUBJECT, "Nạp " + amount + " vào ví UniPass thành công", content, null));
         return new ReceiptMail(SUBJECT, body, plain(payer, amount, balance, openHold, code, when, account));
     }
 
@@ -100,10 +102,6 @@ public final class TopUpReceiptTemplate {
     }
 
     private static String escape(String value) {
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
+        return MailHtml.escape(value);
     }
 }

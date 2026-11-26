@@ -37,7 +37,6 @@ export function notificationHref(notification: NotificationDto): string | null {
     case "SETTLEMENT_REJECTED":
       return runId ? `/settlement/${runId}` : "/settlement"
     case "SETTLEMENT_STATEMENT_READY":
-      return "/statements"
     case "SETTLEMENT_STATEMENT_CONFIRMED":
     case "SETTLEMENT_STATEMENT_DISPUTED":
       return statementId ? `/statements/${statementId}` : "/statements"

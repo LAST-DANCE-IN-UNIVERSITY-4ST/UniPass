@@ -28,6 +28,7 @@ import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.NotificationRecipientResolver;
 import vn.unipass.service.SettlementNotifier;
 import vn.unipass.service.calculator.NotificationFormats;
+import vn.unipass.service.calculator.NotificationMailDetails;
 import vn.unipass.service.calculator.NotificationRenderer;
 import vn.unipass.service.calculator.SettlementNumbers;
 import vn.unipass.service.calculator.StatementDeadlineCalculator;
@@ -60,6 +61,10 @@ public class SettlementNotifierImpl implements SettlementNotifier {
         String period = periodOf(run);
         String deadline = NotificationFormats.dateTime(
                 StatementDeadlineCalculator.deadline(run.getCalculatedAt(), clearingProperties.autoConfirmDays()));
+        Map<String, UUID> statementIds = new java.util.HashMap<>();
+        for (OperatorStatement saved : statementsOf(run)) {
+            statementIds.put(saved.getStatementNo(), saved.getOperatorStatementId());
+        }
         for (StatementFigures figure : statements) {
             String organizationName = organizationRepository.findById(figure.party().organizationId())
                     .map(Organization::getOrganizationName).orElse(figure.party().organizationCode());
@@ -69,7 +74,12 @@ public class SettlementNotifierImpl implements SettlementNotifier {
                         Map.of("runNo", run.getRunNo(), "period", period, "version", String.valueOf(run.getRunVersion()),
                                 "statementNo", statementNo, "organizationName", organizationName, "deadline", deadline),
                         Map.of("gross", figure.grossRevenueVnd(), "netPayable", figure.netPayableVnd()),
-                        payloadOf(run)));
+                        NotificationMailDetails.create().text("Mã sao kê", statementNo).text("Đơn vị", organizationName)
+                                .text("Mã kỳ", run.getRunNo()).text("Kỳ đối soát", period)
+                                .money("Doanh thu gộp", figure.grossRevenueVnd()).money("Trợ giá", figure.subsidyRevenueVnd())
+                                .money("Tiền mặt đã thu", figure.cashCollectedVnd()).money("Khấu trừ", figure.deductionVnd())
+                                .money("Phải trả ròng", figure.netPayableVnd()).text("Hạn xác nhận", deadline)
+                                .into(statementPayloadOf(run, statementIds.get(statementNo)))));
             }
         }
         log.info("[SettlementNotifier.calculated] run={} statements={}", run.getRunNo(), statements.size());
@@ -119,7 +129,8 @@ public class SettlementNotifierImpl implements SettlementNotifier {
                                 "approverName", actorName, "approverOrg", actorOrganization, "decidedAt", decidedAt,
                                 "commentLine", commentLine),
                         Map.of("gross", run.getTotalGrossRevenueVnd(), "netPayable", run.getTotalNetPayableVnd()),
-                        payloadOf(run)));
+                        runFigures(runLines(run), run).text("Người duyệt", actorName).text("Đơn vị", actorOrganization)
+                                .text("Thời điểm duyệt", decidedAt).text("Ghi chú", comment).into(payloadOf(run))));
             }
             log.info("[SettlementNotifier.approvalSigned] run={} final, told={}", run.getRunNo(), related.size());
             return;
@@ -135,7 +146,9 @@ public class SettlementNotifierImpl implements SettlementNotifier {
                     Map.of("runNo", run.getRunNo(), "period", periodOf(run), "version", String.valueOf(run.getRunVersion()),
                             "step", String.valueOf(step), "approverName", actorName, "approverOrg", actorOrganization,
                             "decidedAt", decidedAt, "commentLine", commentLine, "statusLine", statusLine),
-                    payloadOf(run)));
+                    runFigures(runLines(run).text("Cấp duyệt", String.valueOf(step)), run).text("Người ký", actorName)
+                            .text("Đơn vị", actorOrganization).text("Thời điểm", decidedAt).text("Ghi chú", comment)
+                            .into(payloadOf(run))));
         }
         log.info("[SettlementNotifier.approvalSigned] run={} step={} outcome={} told={}", run.getRunNo(), step, outcome, related.size());
     }
@@ -152,7 +165,8 @@ public class SettlementNotifierImpl implements SettlementNotifier {
             notificationPublisher.publish(NotificationEvent.forStaff(NotificationTemplateCode.SETTLEMENT_REJECTED, recipient,
                     Map.of("runNo", run.getRunNo(), "period", periodOf(run), "version", String.valueOf(run.getRunVersion()),
                             "rejectedBy", rejectedBy, "decidedAt", decidedAt, "reason", reason, "nextLine", nextLine),
-                    payloadOf(run)));
+                    runFigures(runLines(run), run).text("Người từ chối", rejectedBy).text("Thời điểm", decidedAt)
+                            .text("Lý do từ chối", reason).into(payloadOf(run))));
         }
         log.info("[SettlementNotifier.rejected] run={} told={}", run.getRunNo(), related.size());
     }
@@ -176,7 +190,8 @@ public class SettlementNotifierImpl implements SettlementNotifier {
                     Map.of("runNo", run.getRunNo(), "period", periodOf(run), "version", String.valueOf(run.getRunVersion()),
                             "step", String.valueOf(step), "makerName", maker, "subsidyLine", subsidyLine),
                     Map.of("gross", run.getTotalGrossRevenueVnd(), "netPayable", run.getTotalNetPayableVnd()),
-                    payloadOf(run)));
+                    runFigures(runLines(run).text("Cấp duyệt", String.valueOf(step)), run).text("Người lập kỳ", maker)
+                            .into(payloadOf(run))));
         }
         return approvers;
     }
@@ -186,7 +201,8 @@ public class SettlementNotifierImpl implements SettlementNotifier {
         notificationPublisher.publish(NotificationEvent.forStaff(NotificationTemplateCode.SETTLEMENT_SUBMITTED, recipient,
                 Map.of("runNo", run.getRunNo(), "period", period, "version", String.valueOf(run.getRunVersion()), "makerName", maker,
                         "submittedAt", submittedAt, "audienceLine", audienceLine),
-                money, payloadOf(run)));
+                money, runFigures(runLines(run), run).text("Người lập kỳ", maker).text("Thời điểm trình", submittedAt)
+                        .into(payloadOf(run))));
     }
 
     // Everyone involved in the run, once, without the actor: the maker, the operations center staff, the people who already decided
@@ -222,8 +238,27 @@ public class SettlementNotifierImpl implements SettlementNotifier {
         return staffRepository.findById(userAccountId).map(staff -> staff.getFullName()).orElse(fallback);
     }
 
+    // The first lines of every run mail: which run, which period, which version (UNI-98 Q13).
+    private static NotificationMailDetails runLines(SettlementRun run) {
+        return NotificationMailDetails.create().text("Mã kỳ", run.getRunNo()).text("Kỳ đối soát", periodOf(run))
+                .text("Phiên bản", String.valueOf(run.getRunVersion()));
+    }
+
+    // The stored totals of the run, written as money; nothing is calculated here (UNI-98 B9, Q13).
+    private static NotificationMailDetails runFigures(NotificationMailDetails lines, SettlementRun run) {
+        return lines.money("Tổng doanh thu", run.getTotalGrossRevenueVnd()).money("Trợ giá", run.getTotalSubsidyVnd())
+                .money("Phải trả ròng", run.getTotalNetPayableVnd());
+    }
+
     private static String periodOf(SettlementRun run) {
         return NotificationFormats.period(run.getPeriodStart(), run.getPeriodEnd());
+    }
+
+    // The run id plus the id of the statement the notification is about, so the mail and the bell open that statement (UNI-98 Q4 A).
+    private static Map<String, Object> statementPayloadOf(SettlementRun run, UUID operatorStatementId) {
+        return operatorStatementId == null
+                ? payloadOf(run)
+                : Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", operatorStatementId.toString());
     }
 
     private static Map<String, Object> payloadOf(SettlementRun run) {

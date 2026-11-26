@@ -33,6 +33,7 @@ import org.springframework.web.client.RestTemplate;
         ZaloPayProperties.class,
         PaymentProperties.class,
         NotificationProperties.class,
+        MailProperties.class,
         JourneyProperties.class
 })
 public class AppConfig {

@@ -12,7 +12,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.unipass.config.AuthProperties;
+import vn.unipass.config.MailProperties;
 import vn.unipass.config.NotificationProperties;
 import vn.unipass.domain.ledger.LedgerBusinessDate;
 import vn.unipass.domain.notification.NextAttempt;
@@ -24,6 +24,7 @@ import vn.unipass.enums.NotificationStatus;
 import vn.unipass.repository.NotificationRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
+import vn.unipass.security.NotificationMailTemplate;
 import vn.unipass.security.RefundReceiptMailTemplate;
 import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.NotificationDispatchService;
@@ -50,8 +51,9 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
     UserAccountRepository userAccountRepository;
     EmailNotificationSender emailSender;
     ConcessionRefundService concessionRefundService;
-    AuthProperties authProperties;
+    MailProperties mailProperties;
     RefundReceiptMailTemplate refundMailTemplate = RefundReceiptMailTemplate.fromClasspath();
+    NotificationMailTemplate notificationMailTemplate = NotificationMailTemplate.fromClasspath();
     SystemLogService systemLogService;
     NotificationProperties properties;
     Clock clock;
@@ -92,7 +94,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
             String to = emailOf(row).orElseThrow(() -> new IllegalStateException("Người nhận không có địa chỉ email"));
             String messageId = refundReceiptIdOf(row)
                     .map(receiptId -> sendRefundMail(to, receiptId))
-                    .orElseGet(() -> emailSender.send(to, row.getTitle(), row.getBody()));
+                    .orElseGet(() -> sendNotificationMail(to, row));
             row.setStatus(NotificationStatus.SENT);
             row.setSentAt(now);
             row.setProviderMsgId(truncate(messageId, 80));
@@ -127,11 +129,17 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         }
     }
 
-    // Sends the refund bill as an HTML mail with a button to the bill page on the web origin. Source: UNI-90 SPECS 4b R8.
+    // Sends the refund bill as an HTML mail with a button to the bill page on WEB_BASE_URL. Source: UNI-90 SPECS 4b R8, UNI-98 Q2 A.
     private String sendRefundMail(String to, UUID receiptId) {
         ConcessionRefundReceiptResponse receipt = concessionRefundService.getReceiptForMail(receiptId);
-        String origin = authProperties.corsAllowedOrigins().get(0).replaceAll("/+$", "");
-        RefundReceiptMailTemplate.RefundMail mail = refundMailTemplate.render(receipt, origin + "/receipts/" + receiptId);
+        RefundReceiptMailTemplate.RefundMail mail = refundMailTemplate.render(receipt, mailProperties.pageUrl("/receipts/" + receiptId));
+        return emailSender.sendHtml(to, mail.subject(), mail.html(), mail.text());
+    }
+
+    // Sends an ordinary notification as an HTML mail in the shared frame, with the button of its event when it has one. Source: UNI-98 B1–B4, Q1 A.
+    private String sendNotificationMail(String to, Notification row) {
+        NotificationMailTemplate.NotificationMail mail = notificationMailTemplate.render(row.getTitle(), row.getBody(), row.getPayload(),
+                mailProperties.webBaseUrl());
         return emailSender.sendHtml(to, mail.subject(), mail.html(), mail.text());
     }
 
