@@ -11,6 +11,8 @@ Quy ước trong file: câu có dẫn file `docs/...` hoặc mã nguồn là **s
 
 ---
 
+> Đọc thêm: `uni-97-huong-dan-tong-hop.md` (một file duy nhất: câu chuyện, kiến trúc, bảng cơ sở dữ liệu, ví dụ tính từng bước, nguồn số liệu, câu hỏi cần trả lời trước khi code UNI-97).
+
 ## Mục lục
 
 1. [Tóm tắt một trang](#1-tóm-tắt-một-trang)
@@ -34,7 +36,7 @@ Quy ước trong file: câu có dẫn file `docs/...` hoặc mã nguồn là **s
 
 ## 1. Tóm tắt một trang
 
-**Một câu:** UniPass Guard chấm điểm rủi ro gian lận cho từng thẻ (QR ảo hoặc thẻ NFC) dựa trên hành vi quẹt, giải thích vì sao điểm cao, để nhân viên xem xét, và **tự quản lý model** của nó: train, đo Precision, Recall, F1, chạy thử song song (shadow), chỉ thăng cấp khi đạt ngưỡng và có người duyệt, rồi học lại từ phán quyết của nhân viên.
+**Một câu:** UniPass Guard chấm điểm rủi ro gian lận cho từng thẻ (QR ảo hoặc thẻ NFC) dựa trên hành vi quẹt, giải thích vì sao điểm cao, để nhân viên xem xét, và **tự quản lý model** của nó: train, đo Precision, Recall, F1, chạy thử song song (shadow), chỉ thăng cấp khi đạt ngưỡng và có người duyệt, rồi **retrain** từ phán quyết của nhân viên.
 
 **Vì sao đây là tính năng đáng chọn nhất:**
 
@@ -72,6 +74,16 @@ Danh sách loại cảnh báo lấy từ cột `AlertType` của `tblFraudAlert`
 
 - Sau mỗi lần quẹt `ALLOW`, nếu lần quẹt `ALLOW` trước của cùng thẻ cách dưới `unipass.ride.fraud-min-travel-seconds` (mặc định **60 giây**) thì ghi một `tblFraudAlert`.
 - Loại `IMPOSSIBLE_TRAVEL`, độ nghiêm trọng `MEDIUM`, **điểm rủi ro luôn là `0.75000`**, model `IMPOSSIBLE_TRAVEL_RULE`.
+
+**Nguồn của các con số này (đã đối chiếu, không được nói nhiều hơn):**
+
+| Con số | Nguồn thật | Mức độ có căn cứ |
+|---|---|---|
+| 60 giây | Ô Answer Q1 của `.vibe/UNI-100/SPECS.md` ("a. `UNIPASS_FRAUD_MIN_TRAVEL_SECONDS = 60(s)`"). `docs/database/10-ai.md` mục 4.3 và srs-10b mục 5.1 **không có số** (`.vibe/UNI-58/SPECS.md` Q7 ghi "im số") | **Giá trị demo do người vận hành chọn**, không rút ra từ dữ liệu hay luật. Đổi được qua biến môi trường |
+| `0.75000` | **Không tìm thấy nguồn** trong `docs/` hay `.vibe/`. Chỉ có hằng số viết cứng ở `FraudTravelAlertServiceImpl.java` | **Chưa có căn cứ.** Không trình bày như kết quả đo hay hiệu chỉnh |
+| `MEDIUM` | Không tìm thấy nguồn tương tự | Chưa có căn cứ |
+
+Luật 60 giây cũng **không xét quãng đường**: hai lần quẹt cùng một điểm dừng cách nhau 30 giây cũng bị báo. Vì vậy tên "di chuyển bất khả thi" chỉ đúng khi có đặc trưng F4 (tốc độ suy ra từ Haversine, mục 4). Việc chốt ngưỡng tốc độ là **[Q6]**, và nguồn của điểm 0.75 là **[Q11]**.
 - `FraudAlertController` chỉ có `GET /fraud-alerts` (quyền `FRAUD:VIEW`), **chưa có thao tác duyệt** cảnh báo.
 
 ### 2.3 Khoảng trống
@@ -426,6 +438,7 @@ flowchart LR
     subgraph AI["FastAPI api/ - UniPass Guard"]
         SC["POST /fraud/score"]
         TR["POST /models/train"]
+        RT["POST /models/retrain"]
         EV["Đánh giá: P, R, F1, F2, PR-AUC, P@k"]
         DR["Drift: PSI"]
         ART[("Artifact store: file joblib + sha256")]
@@ -485,11 +498,13 @@ sequenceDiagram
 
 Phương án đơn giản hơn cho MVP: chấm điểm **theo lô** (mỗi đêm hoặc khi bấm nút), không chấm từng lần quẹt **[Q9]**.
 
-### 6.3 Pipeline train
+### 6.3 Pipeline train và retrain
+
+**Train** tạo version đầu tiên hoặc đổi thuật toán, cấu hình. **Retrain** học lại bằng đúng thuật toán và cấu hình của version `ACTIVE`, trên cửa sổ dữ liệu mới có thêm nhãn của nhân viên, và ghi lại version gốc (`parentVersion`). Cả hai cùng đi qua pipeline dưới đây, cùng cổng chất lượng, và đều ra version mới ở trạng thái `SHADOW`.
 
 ```mermaid
 flowchart TD
-    A["Admin bấm Train hoặc lịch hoặc PSI vượt ngưỡng"] --> B["Spring xuất ma trận đặc trưng + nhãn theo cửa sổ thời gian"]
+    A["Admin bấm Train hoặc Retrain, hoặc lịch, hoặc PSI vượt ngưỡng, hoặc đủ nhãn mới"] --> B["Spring xuất ma trận đặc trưng + nhãn theo cửa sổ thời gian"]
     B --> C["FastAPI: chia theo thời gian và theo thẻ"]
     C --> D1["Tầng 0: luật, làm baseline"]
     C --> D2["Tầng 1: Isolation Forest"]
@@ -508,10 +523,11 @@ flowchart TD
 |---|---|---|---|
 | POST | `/fraud/score` | `modelVersion`, danh sách `{fareMediumId, features}` | `{fareMediumId, score, reasons[], modelVersion}` |
 | POST | `/models/train` | `features[][]`, `labels[]`, `timestamps[]`, `groups[]`, cấu hình | `modelVersion`, `metrics`, `artifactSha256` |
+| POST | `/models/retrain` | `parentVersion`, `features[][]`, `labels[]`, `labelSources[]`, `timestamps[]`, `groups[]` (cấu hình lấy từ `parentVersion`) | `modelVersion`, `parentVersion`, `metrics`, `metricsVsParent`, `artifactSha256` |
 | GET | `/models/{version}/metrics` | | P, R, F1, F2, PR-AUC, P@k, ma trận nhầm lẫn, các điểm đường PR |
 | POST | `/drift` | Phân phối đặc trưng lúc train và hiện tại | PSI từng đặc trưng |
 
-Các thao tác thăng cấp, rollback, duyệt cảnh báo nằm ở **Spring**, vì cần phân quyền và ghi `tblSystemLog`. Quyền mới (ví dụ `AI_MODEL:TRAIN`, `AI_MODEL:PROMOTE`, `FRAUD:REVIEW`) thuộc phần RBAC của Kiên **[Q10]**.
+Các thao tác thăng cấp, rollback, duyệt cảnh báo nằm ở **Spring**, vì cần phân quyền và ghi `tblSystemLog`. Quyền mới (ví dụ `AI_MODEL:TRAIN`, `AI_MODEL:RETRAIN`, `AI_MODEL:PROMOTE`, `FRAUD:REVIEW`) thuộc phần RBAC của Kiên **[Q10]**.
 
 ### 6.5 Bảo mật
 
@@ -528,7 +544,7 @@ Trạng thái lấy đúng từ `tblAiModelRegistry.Status` (`docs/database/10-a
 
 ```mermaid
 stateDiagram-v2
-    [*] --> SHADOW: Train xong và đạt cổng offline
+    [*] --> SHADOW: Train hoặc Retrain xong và đạt cổng offline
     SHADOW --> ACTIVE: Đạt cổng shadow và người khác duyệt
     SHADOW --> RETIRED: Không đạt hoặc bị thay
     ACTIVE --> RETIRED: Version mới lên hoặc rollback
@@ -546,20 +562,28 @@ Một version **chỉ được thăng `ACTIVE`** khi đạt tất cả các đi�
 | QG3 | Precision@k ≥ P_min | Không làm ngập nhân viên bằng báo nhầm |
 | QG4 | Tỷ lệ cảnh báo giữa các nhóm `CoverageType` không chênh quá hệ số cho phép | Công bằng (mục 13.2) |
 | QG5 | Chạy shadow ít nhất N ngày, không lỗi | Ổn định trên dữ liệu thật |
-| QG6 | **Người duyệt khác người bấm Train** | Cùng tinh thần "người lập không tự duyệt" của bù trừ (`CLAUDE.md`) |
+| QG6 | **Người duyệt khác người bấm Train hoặc Retrain** | Cùng tinh thần "người lập không tự duyệt" của bù trừ (`CLAUDE.md`) |
 
 ### 7.3 Chế độ shadow
 
 Version `SHADOW` chấm điểm song song với version `ACTIVE` trên cùng dữ liệu, kết quả chỉ được lưu để so sánh, **không sinh cảnh báo**. Đây là cách các hệ thống production kiểm tra model mới mà không gây rủi ro. Nơi lưu điểm shadow là câu hỏi **[Q2]**.
 
-### 7.4 Khi nào retrain
+### 7.4 Train và retrain: khác nhau và khi nào retrain
+
+| | Train | Retrain |
+|---|---|---|
+| Dùng khi | Chưa có model, hoặc đổi thuật toán, đặc trưng, cấu hình | Model `ACTIVE` kém dần hoặc đã có thêm nhãn |
+| Cấu hình | Người train chọn | Kế thừa từ `parentVersion`, không đổi |
+| Dữ liệu | Cửa sổ thời gian do người train chọn | Cửa sổ trượt mới, gồm nhãn nhân viên, ghi nguồn nhãn |
+| Báo cáo thêm | Chỉ số so với baseline luật | Chỉ số so với `parentVersion` trên cùng tập test |
+| Kết quả | Version mới `SHADOW` | Version mới `SHADOW`, có `parentVersion` |
 
 | Kích hoạt | Điều kiện |
 |---|---|
 | Lịch | Mỗi tuần **[Q3]** |
 | Đủ nhãn mới | Có thêm ít nhất M nhãn từ nhân viên kể từ lần train trước |
 | Trôi dữ liệu | PSI của một đặc trưng quan trọng > 0,25 |
-| Thủ công | Admin bấm Train |
+| Thủ công | Admin bấm Retrain (hoặc Train khi đổi cấu hình) |
 
 Retrain **không tự động thăng cấp**. Version mới luôn đi qua `SHADOW` và cổng chất lượng.
 
@@ -584,12 +608,12 @@ Hai màn trên Next.js, theo `unipass-design-system`. Màn hình chỉ hiển th
 
 **Màn 2: AI Ops** (quản trị model)
 
-- Bảng version: mã, thuật toán, trạng thái, ngày train, người train, người duyệt.
+- Bảng version: mã, thuật toán, trạng thái, loại (train hay retrain), version gốc, ngày train, người train, người duyệt. Nơi lưu loại và version gốc là câu hỏi **[Q2]**.
 - Thẻ chỉ số so với baseline luật: P, R, F1, F2, PR-AUC, P@k.
 - Đường Precision-Recall, ma trận nhầm lẫn.
 - **Thanh trượt ngưỡng**: kéo τ thì P, R, chi phí, số cảnh báo mỗi ngày đổi theo (số do API tính sẵn tại các mốc τ).
 - Biểu đồ PSI từng đặc trưng theo thời gian.
-- Nút **Train**, **Thăng cấp** (bị khóa nếu chưa đạt cổng hoặc người duyệt trùng người train), **Rollback**.
+- Nút **Train**, **Retrain** (chọn version gốc, mặc định là `ACTIVE`), **Thăng cấp** (bị khóa nếu chưa đạt cổng hoặc người duyệt trùng người train), **Rollback**.
 
 ---
 
@@ -655,10 +679,12 @@ Theo `unipass-unit-test`: giá trị kỳ vọng lấy từ công thức có ngu
 |---|---|---|
 | T-B1 | Sau khi Guard ghi cảnh báo | Không có dòng sổ cái mới, chuyến không đổi (UP-AI-04) |
 | T-B2 | FastAPI tắt | Quẹt vẫn `ALLOW`, luật cũ vẫn ghi cảnh báo, có log lỗi |
-| T-B3 | Người train bấm thăng cấp model của chính mình | Bị từ chối |
+| T-B3 | Người train hoặc retrain bấm thăng cấp model của chính mình | Bị từ chối |
 | T-B4 | Version không đạt cổng | Không thăng cấp được |
 | T-B5 | sha256 file model không khớp registry | FastAPI từ chối nạp |
 | T-B6 | Train hai lần cùng dữ liệu, cùng seed | Cùng chỉ số |
+| T-B7 | Retrain từ một `parentVersion` | Version mới có `parentVersion` đúng, cấu hình giống version gốc, trạng thái `SHADOW`, không tự thành `ACTIVE` |
+| T-B8 | Retrain khi `parentVersion` không tồn tại hoặc sha256 không khớp | Bị từ chối |
 
 ### 10.3 Kiểm thử dữ liệu và model (chọn từ ML Test Score, Breck 2017)
 
@@ -685,7 +711,7 @@ Theo mẫu của Mitchell và cộng sự (2019). Phần trong ngoặc vuông đ
 | Đặc trưng | F1–F11 (mục 4). Không dùng tuổi, giới tính, loại ưu đãi làm đặc trưng |
 | Chỉ số | P, R, F1, F2, PR-AUC, P@k trên tập test theo thời gian [giá trị], so với baseline luật [giá trị] |
 | Đánh giá theo nhóm | Tỷ lệ cảnh báo theo `CoverageType` [giá trị] |
-| Giới hạn | Train chủ yếu trên dữ liệu mô phỏng, chưa kiểm chứng trên gian lận thật |
+| Giới hạn | Train và retrain chủ yếu trên dữ liệu mô phỏng, chưa kiểm chứng trên gian lận thật. Dữ liệu là mô phỏng, nhưng kiến trúc (feature builder một nguồn, registry, SHADOW, cổng chất lượng, người duyệt khác người train) dựng như production để chứng minh trước hội đồng |
 | Người chịu trách nhiệm | [người train], [người duyệt] |
 
 ---
@@ -752,7 +778,7 @@ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 (thông qua 26/6/2025)
 2. Giải thích vì sao không dùng Accuracy bằng ví dụ ULB 0,172%.
 3. Kéo thanh ngưỡng, cho thấy đánh đổi Precision và Recall.
 4. Chạy kịch bản mục 9: luật cũ bỏ sót, Guard bắt được, có lý do.
-5. Nhân viên bấm Xác nhận, bấm Train, version mới vào SHADOW.
+5. Nhân viên bấm Xác nhận, bấm Retrain (từ version `ACTIVE`), version mới vào SHADOW.
 6. Đăng nhập tài khoản khác để Thăng cấp. Thử thăng cấp bằng chính người train để thấy bị chặn.
 
 ### 14.2 Kịch bản demo trực tiếp: "tấn công trước hội đồng" (4 phút)
@@ -784,8 +810,8 @@ Cách chia này là gợi ý; nhóm tự điều chỉnh theo phần của từn
 | 1:45–2:30 | Người nói | Mở màn **AI Ops**, bảng so sánh đã chạy sẵn trên dữ liệu mô phỏng | Luật cũ vs Isolation Forest vs Random Forest theo P, R, F1, F2, PR-AUC | "Gian lận rất hiếm, nên model luôn nói 'bình thường' cũng đạt độ chính xác 99,8%. Vì vậy chúng em đo bằng Precision, Recall và F1." (ví dụ ULB, mục 3.5) |
 | 2:30–3:00 | Người nói | Kéo **thanh trượt ngưỡng** | P, R, số cảnh báo mỗi ngày đổi ngay | "Ngưỡng thấp bắt nhiều hơn nhưng báo nhầm nhiều hơn. Trung tâm điều hành chọn theo số nhân viên xem xét được mỗi ngày." |
 | 3:00–3:20 | Người nói | Mở cảnh báo của tấn công 2, bấm **Xác nhận gian lận** | Trạng thái `CONFIRMED` | "Phán quyết của nhân viên trở thành dữ liệu để model học lại." |
-| 3:20–3:40 | Người nói | Bấm **Train** | Version mới hiện trạng thái `SHADOW` kèm chỉ số | "Model mới chưa được phép sinh cảnh báo, nó chạy song song để so sánh trước." |
-| 3:40–4:00 | Người nói | Bấm **Thăng cấp** bằng chính tài khoản vừa train, rồi đăng nhập tài khoản quản trị khác để thăng cấp | Lần đầu **bị chặn**, lần sau thành công, version cũ thành `RETIRED` | "Người train không được tự duyệt model của mình, giống quy tắc hai người duyệt của bù trừ." |
+| 3:20–3:40 | Người nói | Bấm **Retrain** (version gốc là `ACTIVE`) | Version mới hiện trạng thái `SHADOW`, có `parentVersion`, kèm chỉ số so với version gốc | "Model mới học thêm nhãn của nhân viên, nhưng chưa được phép sinh cảnh báo. Nó chạy song song để so sánh trước." |
+| 3:40–4:00 | Người nói | Bấm **Thăng cấp** bằng chính tài khoản vừa retrain, rồi đăng nhập tài khoản quản trị khác để thăng cấp | Lần đầu **bị chặn**, lần sau thành công, version cũ thành `RETIRED` | "Người train hoặc retrain không được tự duyệt model của mình, giống quy tắc hai người duyệt của bù trừ." |
 
 #### Những gì phải được build để kịch bản chạy
 
@@ -796,7 +822,7 @@ Phần này là phụ thuộc kỹ thuật của demo, **không thay đổi lộ
 | Tấn công 1 | Đặc trưng F6 (`qr_expired_attempts_24h`), Guard chấm điểm sau lượt quẹt bị từ chối hoặc lượt `ALLOW` kế tiếp |
 | Tấn công 2 | Đặc trưng F4 (tốc độ theo Haversine), **chấm điểm ngay sau mỗi lần quẹt** (mục 6.2). Nếu chỉ chấm theo lô (**[Q9]**) thì phải có nút "Chấm điểm ngay" trên màn AI Ops để bấm trong lúc demo |
 | Màn cảnh báo | Danh sách cảnh báo tự làm mới (vài giây một lần) hoặc nút làm mới, hiển thị lý do |
-| AI Ops | Bảng chỉ số, thanh trượt ngưỡng, nút Train, nút Thăng cấp có kiểm tra người duyệt khác người train (QG6) |
+| AI Ops | Bảng chỉ số, thanh trượt ngưỡng, nút Train, nút Retrain, nút Thăng cấp có kiểm tra người duyệt khác người train (QG6) |
 | Xác nhận | Endpoint duyệt cảnh báo (hiện chưa có, mục 2.2) |
 
 #### Chuẩn bị trước buổi bảo vệ
@@ -856,7 +882,8 @@ Theo `CLAUDE.md`: im lặng là một câu hỏi. Các mục dưới đây phả
 | Q7 | Cách kết hợp điểm Isolation Forest và Random Forest, cách đổi về thang 0–1 | Lấy giá trị lớn hơn, hoặc trung bình có trọng số |
 | Q8 | Duyệt thư viện `shap` không? | Không duyệt thì dùng robust z-score |
 | Q9 | Chấm điểm theo từng lần quẹt hay theo lô | MVP theo lô |
-| Q10 | Quyền mới `AI_MODEL:TRAIN`, `AI_MODEL:PROMOTE`, `FRAUD:REVIEW` gán cho vai trò nào (RBAC của Kiên) | |
+| Q10 | Quyền mới `AI_MODEL:TRAIN`, `AI_MODEL:RETRAIN`, `AI_MODEL:PROMOTE`, `FRAUD:REVIEW` gán cho vai trò nào (RBAC của Kiên) | |
+| Q11 | Điểm rủi ro `0.75000` và độ nghiêm trọng `MEDIUM` của luật `IMPOSSIBLE_TRAVEL_RULE` lấy từ đâu? Hiện chỉ là hằng số trong `FraudTravelAlertServiceImpl.java`, không có trong `docs/` hay `.vibe/`. Tham số 60 giây có đủ làm ngưỡng demo không, hay chuyển sang tốc độ (F4)? | (a) Bảo (chủ luật gian lận) chốt số và ghi vào srs-10b; (b) tính điểm từ dữ liệu mô phỏng (ví dụ phân vị của tốc độ suy ra), ghi cách tính; (c) giữ hằng số nhưng ghi rõ là giá trị demo trong báo cáo | |
 
 ---
 
