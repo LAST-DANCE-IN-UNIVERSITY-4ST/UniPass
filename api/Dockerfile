@@ -8,6 +8,7 @@ COPY application ./application
 COPY domain ./domain
 COPY scripts ./scripts
 COPY models ./models
+COPY data ./data
 
 RUN pip install --no-cache-dir .
 

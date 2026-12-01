@@ -6,6 +6,305 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
+## AI model
+
+Admin screen of the journey-ranking model: datasets, training, versions and the model in service (UNI-91). Staff only.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/ai-models/journey-ranking` | Card of the version in service |
+| GET | `/api/v1/ai-models/journey-ranking/datasets` | List datasets |
+| POST | `/api/v1/ai-models/journey-ranking/datasets/simulate` | Create a simulated dataset |
+| POST | `/api/v1/ai-models/journey-ranking/datasets/upload` | Upload a dataset (CSV) |
+| DELETE | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}` | Delete a dataset |
+| GET | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/rows` | Rows of a dataset |
+| POST | `/api/v1/ai-models/journey-ranking/train` | Train a new version |
+| GET | `/api/v1/ai-models/journey-ranking/versions` | List versions |
+| PATCH | `/api/v1/ai-models/journey-ranking/versions/{versionId}` | Rename or annotate a version |
+| DELETE | `/api/v1/ai-models/journey-ranking/versions/{versionId}` | Delete a version |
+| POST | `/api/v1/ai-models/journey-ranking/versions/{versionId}/activate` | Put a version in service |
+
+### GET `/api/v1/ai-models/journey-ranking`
+
+**Card of the version in service**
+
+Returns the version that answers /journeys/rank now: algorithm, dataset, weights or feature importance, and the held-out Top-1, MRR and NDCG@3 of four rankers. Requires AI:READ. Read only; never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The model card. |
+| 403 | The caller lacks AI:READ. |
+| 503 | The AI service is down or no version has been trained. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | JourneyModelCardResponse |  | Card of one version of the journey-ranking model. The labels of simulated datasets are not observed behaviour |
+| `data.active` | boolean |  | True for the version that answers /journeys/rank now |
+| `data.algorithm` | string |  | LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING. example `"LOGIT"` |
+| `data.betaMeaning` | object |  | LOGIT only: each weight in minutes on the vehicle, e.g. transferInVehicleMin = one transfer costs that many minutes |
+| `data.betas` | object |  | LOGIT only: learned weight per minute on the vehicle, waiting, walking, per transfer and per 1,000 VND |
+| `data.contribAvailable` | boolean |  | True only for LOGIT: the other algorithms give no factor split on /journey |
+| `data.dataSource` | string |  | SIMULATED_ON_REAL_NETWORK: real candidates, simulated choices. UPLOADED: data sent by an administrator. example `"SIMULATED_ON_REAL_NETWORK"` |
+| `data.datasetId` | string |  | example `"builtin"` |
+| `data.datasetName` | string |  |  |
+| `data.description` | string |  | A note set by an administrator, empty when none |
+| `data.enoughData` | boolean |  | False when the dataset has fewer queries than the minimum (300) |
+| `data.groupCounts` | object |  | Queries per passenger group |
+| `data.importance` | object |  | Tree algorithms only: how much each feature matters, adding up to 1 |
+| `data.label` | string |  | Display name set by an administrator, empty when none |
+| `data.metrics` | object |  | Top-1, MRR and NDCG@3 of alwaysFastest, alwaysCheapest, handWeights and learnedModel on held-out queries |
+| `data.modelCode` | string |  | example `"JOURNEY_RANK_MNL"` |
+| `data.modelVersion` | string |  | example `"v1"` |
+| `data.nQueries` | integer int32 |  | Queries with two or more candidates in the dataset. example `792` |
+| `data.nTest` | integer int32 |  | Held-out queries used for the numbers below (20 percent). example `159` |
+| `data.nTrain` | integer int32 |  | Queries used to fit the model (80 percent). example `633` |
+| `data.note` | string |  | Plain statement of what the numbers do and do not show |
+| `data.sensitivity` | object |  | The same four rankers when the hidden weights of one factor group move by 30 percent. Empty for uploaded data |
+| `data.testMeanLogLikelihood` | number double |  | Mean log-probability the model gives to the chosen candidate on held-out queries |
+| `data.trainedAt` | string |  | When the version was trained, ISO-8601 |
+| `data.versionId` | string |  | Id of the version, e.g. v003-random-forest. example `"v001-logit"` |
+| `data.versionNo` | integer int32 |  | example `1` |
+| `data.warning` | string |  | A warning to show next to the numbers, empty when there is none |
+| `message` | string |  |  |
+
+### GET `/api/v1/ai-models/journey-ranking/datasets`
+
+**List datasets**
+
+The built-in dataset first, then the newest. Requires AI:READ.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:READ. |
+| 503 | The AI service is down. |
+
+### POST `/api/v1/ai-models/journey-ranking/datasets/simulate`
+
+**Create a simulated dataset**
+
+Draws the chosen number of queries from the real candidates and lets four simulated passenger groups with the chosen shares pick one. The same seed gives the same dataset. Requires AI:MANAGE. At most 20 extra datasets. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `nQueries` | integer int32 | yes | Queries to draw; at most the number of real candidate sets available. >= 2. example `200` |
+| `name` | string |  | Name shown in the list; may be empty. length >= 0. length <= 80. example `"Thử 200 truy vấn"` |
+| `seed` | integer int32 |  | Seed; the same seed gives the same dataset. example `42` |
+| `shares` | object | yes | Percent of STUDENT, OFFICE, PASS and SENIOR; they must add up to 100. example `{"STUDENT":40,"OFFICE":20,"PASS":20,"SENIOR":20}` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 409 | 20 extra datasets already exist. |
+| 422 | More queries than are available, or the shares do not add up to 100. |
+| 503 | The AI service is down. |
+
+### POST `/api/v1/ai-models/journey-ranking/datasets/upload`
+
+**Upload a dataset (CSV)**
+
+Sends a UTF-8 CSV (at most 5 MB and 20,000 rows) with the columns query_id, group, priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Every query needs two or more candidates and exactly one chosen row. The id is made by the system. Requires AI:MANAGE. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name (query)` | string |  |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `file` | string binary | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 409 | 20 extra datasets already exist. |
+| 422 | The file is empty, too big or not valid; the message names the first bad line. |
+| 503 | The AI service is down. |
+
+### DELETE `/api/v1/ai-models/journey-ranking/datasets/{datasetId}`
+
+**Delete a dataset**
+
+Deletes a dataset and its files. The built-in dataset cannot be deleted. Versions already trained from the dataset are not changed. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset. |
+| 409 | The dataset is the built-in one. |
+| 503 | The AI service is down. |
+
+### GET `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/rows`
+
+**Rows of a dataset**
+
+One page of the candidate rows of the dataset (minutes on the vehicle, waiting, walking, transfers, fare as the server computed it, and whether the passenger chose it), 20 per page by default, at most 100. Requires AI:READ.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+| `page (query)` | integer int32 |  | >= 0 |
+| `size (query)` | integer int32 |  | >= 1. <= 100 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:READ. |
+| 404 | No such dataset. |
+| 503 | The AI service is down. |
+
+### POST `/api/v1/ai-models/journey-ranking/train`
+
+**Train a new version**
+
+Trains the chosen algorithm (LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING) on the chosen dataset and saves a new version. The version in service does not change (the first version ever trained is put in service by itself). Requires AI:MANAGE. Writes a business-log row with who asked. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `algorithm` | string | yes | LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING. length >= 1. pattern `LOGIT\|DECISION_TREE\|RANDOM_FOREST\|GRADIENT_BOOSTING`. example `"RANDOM_FOREST"` |
+| `datasetId` | string | yes | Id of a dataset from the list. length >= 1. example `"builtin"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset. |
+| 409 | Another training or change is running, or 20 versions already exist. |
+| 422 | The dataset has too few queries. |
+| 503 | The AI service is down. |
+
+### GET `/api/v1/ai-models/journey-ranking/versions`
+
+**List versions**
+
+Every trained version, newest first, with `active` on the one in service. Requires AI:READ.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:READ. |
+| 503 | The AI service is down. |
+
+### PATCH `/api/v1/ai-models/journey-ranking/versions/{versionId}`
+
+**Rename or annotate a version**
+
+Changes only the display name (at most 80 characters) and the note (at most 300) of a version; the algorithm, dataset, weights and numbers do not change. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `versionId (path)` | string | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `description` | string |  | A note about the version; may be empty. length >= 0. length <= 300 |
+| `label` | string |  | Display name; may be empty. length >= 0. length <= 80. example `"Bản thử A"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such version. |
+| 503 | The AI service is down. |
+
+### DELETE `/api/v1/ai-models/journey-ranking/versions/{versionId}`
+
+**Delete a version**
+
+Deletes a version and its files. The version in service cannot be deleted: put another version in service first. A deleted version number is not given again. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `versionId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such version. |
+| 409 | The version is in service. |
+| 503 | The AI service is down. |
+
+### POST `/api/v1/ai-models/journey-ranking/versions/{versionId}/activate`
+
+**Put a version in service**
+
+Makes the version answer /journeys/rank from now on; choosing an older version goes back to it. Requires AI:MANAGE. Writes a business-log row with who did it. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `versionId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such version. |
+| 503 | The AI service is down. |
+
 ## Dashboard
 
 Đo (Measure): staff tap analytics for /dashboard (UNI-89).
@@ -1119,10 +1418,12 @@ Authentication: none (public)
 | `data.emptyReason` | enum (NONE, NO_NEARBY_ORIGIN_STOP, NO_NEARBY_DESTINATION_STOP, NOT_CONNECTED) |  | Why no journey was found, NONE when journeys is not empty. example `"NONE"` |
 | `data.hasPass` | boolean |  | True when the logged-in passenger's time pass covers the rides. False for a guest. example `false` |
 | `data.journeys` | JourneyResponse[] |  | Up to three journeys, best first. Empty when none was found; that is not an error |
+| `data.journeys[].choiceProbability` | number double |  | Probability the AI model gives to this journey among the suggested ones, between 0 and 1; they add up to 1. Absent when the rule ranked. Not money. example `0.55` |
 | `data.journeys[].comparison` | JourneyComparisonResponse |  | How the recommended journey differs from the next one; every number is the next journey minus the recommended one |
 | `data.journeys[].comparison.fareDifferenceVnd` | integer int64 |  | Fare difference in VND, an integer. Negative when the recommended journey costs more. example `-6000` |
 | `data.journeys[].comparison.minutesFaster` | integer int32 |  | Minutes the recommended journey saves. Negative when it is slower. example `15` |
 | `data.journeys[].comparison.transfersDifference` | integer int32 |  | Transfer difference. Negative when the recommended journey has more transfers. example `-1` |
+| `data.journeys[].contrib` | object |  | Share of each factor in the AI score (in_vehicle, wait, walk, transfer, cost), not positive; their sum is the score. Empty when the rule ranked. Not money |
 | `data.journeys[].farWalk` | boolean |  | True when any walk is longer than the far-walk limit (500 m). example `false` |
 | `data.journeys[].guide` | GuideStepResponse[] |  | Turn-by-turn steps in travel order |
 | `data.journeys[].guide[].code` | enum (WALK_TO_STOP, RIDE_BUS, RIDE_METRO, TAP_OUT_REMINDER, TRANSFER_WALK, WALK_TO_DESTINATION) |  | Kind of step. example `"WALK_TO_STOP"` |
@@ -1171,6 +1472,8 @@ Authentication: none (public)
 | `data.origin.latitude` | number double |  | Latitude the search used, in degrees. example `21.028511` |
 | `data.origin.longitude` | number double |  | Longitude the search used, in degrees. example `105.852` |
 | `data.priority` | enum (FASTEST, BALANCED, SAVER) |  | Priority the ranking used. example `"BALANCED"` |
+| `data.rankingModel` | string |  | Who ordered the journeys: the AI model code, or FALLBACK_RULE when the fixed rule did (service down or mode RULE). example `"JOURNEY_RANK_MNL"` |
+| `data.rankingModelVersion` | string |  | Version of the AI model, empty when the rule ranked. example `"1.0.0"` |
 | `message` | string |  |  |
 
 ## MetroTimetable

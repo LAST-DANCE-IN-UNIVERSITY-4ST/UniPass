@@ -8,6 +8,7 @@ import { formatVnd } from "../../gate/lib/formatVnd"
 import { comparisonText } from "../lib/journeyText"
 import { chainOf, formatKm } from "../lib/journeyView"
 import type { Journey, JourneyEndpoint, JourneyLeg } from "../types"
+import { AiBreakdown } from "./AiBreakdown"
 import { JourneyMap } from "./JourneyMap"
 import { RouteChain } from "./RouteChain"
 import { BusIcon, MetroIcon, WalkIcon } from "./TransitIcons"
@@ -17,6 +18,8 @@ type DirectionsDetailViewProps = {
   origin: JourneyEndpoint
   destination: JourneyEndpoint
   onBack: () => void
+  /** True when two or more journeys were suggested, so the AI breakdown has something to compare. UNI-91 SPECS 1.34. */
+  showAiBreakdown: boolean
 }
 
 /** One step of the list: a walk, or a ride; a walk remembers the ride it leads to, to name the stop kind. */
@@ -26,7 +29,7 @@ type Step = { leg: JourneyLeg; nextRide: JourneyLeg | undefined }
  * "Thông tin lộ trình": the map, the total in large type, then one timeline from A to B whose steps say where to board, which
  * vehicle, which way, and where to get off. No boxes inside boxes: the rail on the left carries the order. UNI-91 SPECS 1.20.
  */
-export function DirectionsDetailView({ journey, origin, destination, onBack }: DirectionsDetailViewProps) {
+export function DirectionsDetailView({ journey, origin, destination, onBack, showAiBreakdown }: DirectionsDetailViewProps) {
   const { t, locale } = useTranslation()
 
   // Walks of 0 m (a start or end that already is a stop) are not steps.
@@ -61,6 +64,8 @@ export function DirectionsDetailView({ journey, origin, destination, onBack }: D
         <RouteChain items={chainOf(journey)} />
         {journey.comparison ? <p className="m-0 text-sm text-text-muted">{comparisonText(journey.comparison, t)}</p> : null}
       </section>
+
+      {showAiBreakdown ? <AiBreakdown journey={journey} /> : null}
 
       {journey.insufficientBalance ? (
         <Alert

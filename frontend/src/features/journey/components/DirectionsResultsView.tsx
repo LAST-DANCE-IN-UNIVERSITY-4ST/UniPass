@@ -1,9 +1,9 @@
 "use client"
 
 import { ArrowLeftOutlined, SwapOutlined } from "@ant-design/icons"
-import { Alert, Button } from "antd"
+import { Alert, Button, Tag } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { emptyReasonText } from "../lib/journeyText"
+import { emptyReasonText, rankingReasonText } from "../lib/journeyText"
 import type { JourneyRecommendResponse } from "../types"
 import { RouteSummaryCard } from "./RouteSummaryCard"
 
@@ -63,13 +63,29 @@ export function DirectionsResultsView({ result, loading, onBack, onSwap, onSelec
         <Alert type="info" showIcon title={t("journey.hasPass", { fallback: "Vé thời gian của bạn bao gồm các chặng này." })} />
       ) : null}
 
+      {result.journeys.length > 0 ? (
+        <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-text-muted">
+          {result.rankingModel === "FALLBACK_RULE" ? (
+            <Tag className="m-0">{t("journey.ruleRanked", { fallback: "Xếp hạng theo quy tắc" })}</Tag>
+          ) : (
+            <Tag color="processing" className="m-0">
+              {t("journey.aiRanked", { fallback: "AI xếp hạng" })}
+            </Tag>
+          )}
+        </p>
+      ) : null}
+
       {result.journeys.length === 0 ? (
         <Alert type="warning" showIcon title={emptyReasonText(result.emptyReason, t)} />
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {result.journeys.map((journey) => (
             <li key={journey.rank}>
-              <RouteSummaryCard journey={journey} onSelect={() => onSelect(journey.rank)} />
+              <RouteSummaryCard
+                journey={journey}
+                reason={journey.recommended ? rankingReasonText(journey, result.journeys[1], t) : ""}
+                onSelect={() => onSelect(journey.rank)}
+              />
             </li>
           ))}
         </ul>

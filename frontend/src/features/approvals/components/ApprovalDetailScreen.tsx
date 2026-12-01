@@ -40,9 +40,9 @@ import { ApprovalsTab } from "../../clearing/components/tab/ApprovalsTab"
 import { VersionsTab } from "../../clearing/components/tab/VersionsTab"
 import { ApproveRunModal } from "./ApproveRunModal"
 import { PrintReportButton } from "../../clearing/components/PrintReportButton"
+import { loadStatementEvidence } from "../../clearing/lib/loadStatementEvidence"
 import { buildRunReportDoc } from "../../clearing/lib/runReportDocs"
 import { RejectRunModal } from "./RejectRunModal"
-import { DecisionEvidenceUpload } from "./DecisionEvidenceUpload"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
@@ -55,7 +55,6 @@ export function ApprovalDetailScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState("overview")
-
   const [approveModalVisible, setApproveModalVisible] = useState(false)
   const [rejectModalVisible, setRejectModalVisible] = useState(false)
 
@@ -144,9 +143,13 @@ export function ApprovalDetailScreen() {
       }
     }
 
+    // Only the decisions of the run's current version count: after a rejection the run is calculated again as the next
+    // version and every approver starts over. The server checks the same way (APPROVER_ALREADY_DECIDED by run version).
+    const currentApprovals = (run.approvals ?? []).filter((a) => !a.runVersion || a.runVersion === run.runVersion)
+
     if (run.status === "PENDING_APPROVAL") {
       if (isClearingApprover) {
-        const alreadyApproved = (run.approvals ?? []).some(
+        const alreadyApproved = currentApprovals.some(
           (a) => String(a.decidedBy) === String(user?.userAccountId)
         )
         if (alreadyApproved) {
@@ -175,7 +178,7 @@ export function ApprovalDetailScreen() {
     if (run.status === "LEVEL_1_APPROVED") {
       if (isRegulatorApprover || isFinanceApprover) {
         // Check if current user or their department already approved
-        const alreadyDecided = (run.approvals ?? []).some(
+        const alreadyDecided = currentApprovals.some(
           (a) =>
             String(a.decidedBy) === String(user?.userAccountId) ||
             (a.approvalLevel === "LEVEL_2" && String(a.decidedBy) === String(user?.userAccountId))
@@ -345,7 +348,9 @@ export function ApprovalDetailScreen() {
           <PrintReportButton
             label={t("report.printStatements", { fallback: "In báo cáo sao kê" })}
             fileName={`Bao_cao_ky_${run.runNo}_V${run.runVersion}`}
-            buildDefinition={(meta, tr) => buildRunReportDoc({ run, meta }, tr)}
+            buildDefinition={async (meta, tr) =>
+              buildRunReportDoc({ run, evidenceByStatement: await loadStatementEvidence(run.statements ?? []), meta }, tr)
+            }
           />
 
           {approvalDecisionInfo.canDecide && (
@@ -469,14 +474,6 @@ export function ApprovalDetailScreen() {
       {/* Progress Steps */}
       <RunProgressSteps run={run} approvals={run.approvals} />
 
-      {/* Decision Evidence Section (Văn bản tờ trình thẩm định) */}
-      <DecisionEvidenceUpload
-        runId={run.settlementRunId}
-        files={run.approvals?.flatMap((a) => a.evidenceFiles ?? []) ?? []}
-        canUpload={approvalDecisionInfo.canDecide}
-        onFilesChanged={refreshApprovals}
-      />
-
       {/* Audit Tabs */}
       <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-4 shadow-sm">
         <Tabs
@@ -497,6 +494,7 @@ export function ApprovalDetailScreen() {
           setApproveModalVisible(false)
           loadData()
         }}
+        onFilesChanged={refreshApprovals}
       />
 
       {/* Reject Modal */}

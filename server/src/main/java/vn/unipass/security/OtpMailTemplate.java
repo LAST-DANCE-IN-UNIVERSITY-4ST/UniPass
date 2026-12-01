@@ -21,9 +21,11 @@ public final class OtpMailTemplate {
 
     private record Wording(String subject, String intro, String notYou) {}
 
+    private final MailLayout layout;
     private final String html;
 
-    private OtpMailTemplate(String html) {
+    private OtpMailTemplate(MailLayout layout, String html) {
+        this.layout = layout;
         this.html = html;
     }
 
@@ -33,7 +35,7 @@ public final class OtpMailTemplate {
             if (in == null) {
                 throw new IllegalStateException("Mail template not found on the classpath: " + RESOURCE);
             }
-            return new OtpMailTemplate(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return new OtpMailTemplate(MailLayout.fromClasspath(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read mail template " + RESOURCE, e);
         }
@@ -43,12 +45,12 @@ public final class OtpMailTemplate {
     public OtpMail render(String code, OtpPurpose purpose, Duration ttl) {
         Wording wording = wordingOf(purpose);
         String minutes = String.valueOf(ttl.toMinutes());
-        String body = html
-                .replace("{{subject}}", escapeHtml(wording.subject()))
+        String content = html
                 .replace("{{intro}}", escapeHtml(wording.intro()))
                 .replace("{{code}}", escapeHtml(code))
                 .replace("{{ttlMinutes}}", escapeHtml(minutes))
                 .replace("{{notYou}}", escapeHtml(wording.notYou()));
+        String body = layout.wrap(new MailLayout.Page(wording.subject(), wording.intro(), content, null));
         return new OtpMail(wording.subject(), body, plainText(wording, code, minutes));
     }
 
@@ -85,10 +87,6 @@ public final class OtpMailTemplate {
 
     // Escapes the five HTML-special characters before a value enters the template (SPECS §1.7).
     private static String escapeHtml(String value) {
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
+        return MailHtml.escape(value);
     }
 }

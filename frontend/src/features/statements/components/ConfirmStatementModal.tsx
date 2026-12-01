@@ -1,33 +1,52 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Modal, Input, Button, Alert, App, message as staticMessage } from "antd"
 import { CheckCircleOutlined } from "@ant-design/icons"
 import { confirmOperatorStatement } from "../../../services/clearingService"
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
 import { formatMoneyVnd } from "../../clearing/lib/clearingFormat"
+import type { StatementEvidence } from "../../../types/clearing"
+import { StatementEvidencePicker } from "./StatementEvidencePicker"
 
 interface ConfirmStatementModalProps {
   visible: boolean
   statementId: string
   statementNo: string
   amountVnd: number
+  evidenceFiles?: StatementEvidence[]
   onClose: () => void
   onSuccess: () => void
+  onFilesChanged?: () => void
 }
+
+const EMPTY_EVIDENCE_FILES: StatementEvidence[] = []
 
 export function ConfirmStatementModal({
   visible,
   statementId,
   statementNo,
   amountVnd,
+  evidenceFiles = EMPTY_EVIDENCE_FILES,
   onClose,
   onSuccess,
+  onFilesChanged,
 }: ConfirmStatementModalProps) {
   const { message: appMessage } = App.useApp()
   const message = appMessage || staticMessage
   const [comment, setComment] = useState("")
   const [loading, setLoading] = useState(false)
+  const [files, setFiles] = useState<StatementEvidence[]>(evidenceFiles)
+  const [uploading, setUploading] = useState(false)
+
+  // Each time the pop-up opens it starts from the files the statement has now (UNI-98 Q21).
+  useEffect(() => {
+    if (visible) {
+      setFiles(evidenceFiles)
+      setComment("")
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible])
 
   const handleConfirm = async () => {
     try {
@@ -54,13 +73,14 @@ export function ConfirmStatementModal({
         </div>
       }
       footer={[
-        <Button key="cancel" onClick={onClose} disabled={loading}>
+        <Button key="cancel" onClick={onClose} disabled={loading || uploading}>
           Hủy
         </Button>,
         <Button
           key="submit"
           type="primary"
           loading={loading}
+          disabled={uploading}
           onClick={handleConfirm}
           className="!bg-primary hover:!bg-primary-dark"
         >
@@ -75,6 +95,14 @@ export function ConfirmStatementModal({
           description={`Tổng doanh thu phân bổ kỳ này: ${formatMoneyVnd(amountVnd)}. Sau khi xác nhận, bảng kê sẽ chuyển sang trạng thái ĐÃ XÁC NHẬN để Trung tâm QL&ĐH tiến hành trình duyệt thanh toán.`}
           type="info"
           showIcon
+        />
+
+        <StatementEvidencePicker
+          statementId={statementId}
+          files={files}
+          onFilesChange={setFiles}
+          onBusyChange={setUploading}
+          onFilesChanged={onFilesChanged}
         />
 
         <div>

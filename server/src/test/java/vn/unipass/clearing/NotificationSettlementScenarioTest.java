@@ -238,6 +238,43 @@ class NotificationSettlementScenarioTest extends AuthScenarioSupport {
         assertThat(body(afterRecalculation.get(1))).contains("phiên bản 2").contains(statement(runId, "TRANSERCO", 2).get("statementno").toString());
     }
 
+    // The stored payload of the newest notification of an account for one event code on the in-app channel, as text.
+    private String payloadOf(String loginLocalPart, String templateCode) {
+        return admin().queryForObject("select n.Payload::text from tblNotification n join tblNotificationTemplate t on t.NotificationTemplateId = n.NotificationTemplateId "
+                + "where n.UserAccountId = ? and t.TemplateCode = ? and n.Channel = 'IN_APP' order by n.NotificationId desc limit 1", String.class,
+                who(loginLocalPart), templateCode);
+    }
+
+    // ----------------------------------------------------------------------------------------------- T12, T23, T24 (data side)
+
+    @Test
+    @DisplayName("T12 T24 the notification of a new statement carries the id of the accountant's own statement and the detail lines of that statement (UNI-98 Q4 A, Q13)")
+    void t12_newStatementPayloadCarriesTheStatementIdAndTheLines() throws Exception {
+        UUID runId = calculatedRun();
+        Map<String, Object> transerco = statement(runId, "TRANSERCO", 1);
+        UUID statementId = statementId(runId, "TRANSERCO", 1);
+
+        String payload = payloadOf(TRANSERCO_ACCOUNTANT, "SETTLEMENT_STATEMENT_READY");
+
+        assertThat(payload).contains("\"settlementRunId\": \"" + runId + "\"").contains("\"operatorStatementId\": \"" + statementId + "\"");
+        assertThat(payload).contains("\"mailDetails\"").contains("Mã sao kê").contains(transerco.get("statementno").toString()).contains("Phải trả ròng")
+                .contains(vnd((Long) transerco.get("netpayablevnd"))).contains("Hạn xác nhận").contains("Tiền mặt đã thu");
+        assertThat(payload).doesNotContain(statement(runId, "METRO", 1).get("statementno").toString());
+    }
+
+    @Test
+    @DisplayName("T23 the notification that asks the step-1 approver carries the run detail lines with the stored totals (UNI-98 Q13)")
+    void t23_pendingApprovalPayloadCarriesTheRunLines() throws Exception {
+        UUID runId = submittedRun();
+        Map<String, Object> run = runRow(runId);
+
+        String payload = payloadOf(STEP_ONE_APPROVER, "SETTLEMENT_PENDING_APPROVAL");
+
+        assertThat(payload).contains("\"mailDetails\"").contains("Mã kỳ").contains(run.get("runno").toString()).contains("Tổng doanh thu")
+                .contains(vnd((Long) run.get("totalgrossrevenuevnd"))).contains("Phải trả ròng").contains(vnd((Long) run.get("totalnetpayablevnd")))
+                .contains("Cấp duyệt").contains("Người lập kỳ");
+    }
+
     // ----------------------------------------------------------------------------------------------- T30
 
     @Test

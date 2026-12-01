@@ -15,6 +15,7 @@ import {
   FileDoneOutlined,
   UserOutlined,
   SafetyCertificateOutlined,
+  RobotOutlined,
 } from "@ant-design/icons"
 import type { CurrentUser, UserType } from "../../types/auth"
 
@@ -83,6 +84,15 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     icon: TeamOutlined,
     permission: "STAFF:READ",
     roles: ["SYS_ADMIN", "ORG_ADMIN"],
+  },
+  {
+    key: "ai-models",
+    href: "/ai-models",
+    labelKey: "nav.aiModels",
+    fallbackLabel: "Mô hình AI",
+    icon: RobotOutlined,
+    permission: "AI:READ",
+    roles: ["SYS_ADMIN"],
   },
   {
     key: "gate",

@@ -22,6 +22,8 @@ export async function loadReportBranding(): Promise<ReportBranding> {
     primary: readToken("--color-primary") || "green",
     muted: readToken("--color-text-muted") || "gray",
     line: readToken("--color-border") || "lightgray",
+    soft: readToken("--color-primary-soft") || "whitesmoke",
+    zebra: readToken("--color-surface-muted") || "whitesmoke",
   }
 }
 

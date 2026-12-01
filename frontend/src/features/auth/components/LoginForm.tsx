@@ -13,7 +13,7 @@ import { PolicyLink } from "../../policy/components/PolicyLink"
 import type { CurrentUser } from "../../../types/auth"
 import { authErrorMessage, serverErrorCode } from "../lib/authErrorMessage"
 import { demoStaffGroups, type DemoStaffGroup } from "../lib/demoStaffEmails"
-import { destinationFor } from "../lib/destination"
+import { landingFor } from "../lib/destination"
 import { ForgotPasswordModal } from "./ForgotPasswordModal"
 import { StaffOtpModal } from "./StaffOtpModal"
 
@@ -51,7 +51,7 @@ export function LoginForm() {
     setOtpOpen(false)
     setPendingOtpEmail(null)
     useAuthStore.getState().signedIn(user)
-    router.replace(destinationFor(user))
+    router.replace(landingFor(user))
   }
 
   // Opens the code step for a staff email whose LOGIN code is waiting (SPECS §1.3 mục 11, 12a).

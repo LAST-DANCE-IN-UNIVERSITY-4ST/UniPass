@@ -33,6 +33,72 @@ Mỗi câu dẫn nguồn là tài liệu trong repo hoặc ô Answer đã có ch
 
 21. Ở màn chọn điểm, ô điểm đi (A) và điểm đến (B) là hai nút; bấm nút nào thì mở hộp thoại toàn màn hình cho điểm đó, có ba tab: **Địa chỉ** (gõ tay, kèm "Vị trí của tôi" ở điểm đi, và bên dưới là các điểm đã chọn gần đây; khi đã gõ mà địa chỉ không có trong danh sách gợi ý, có nút "Chọn vị trí chính xác trên bản đồ" chuyển sang tab Bản đồ, mở gần kết quả tìm được, điểm chọn mang tên địa chỉ đã gõ; người dùng hỏi 16/11/2026 "Trường hợp tôi nhập địa chỉ không có ở danh sách trên thì sao??"), **Bản đồ** (mở ở khu vực quanh vị trí của người dùng và vẽ chấm xanh tại đó, nếu xác định được, không thì mở ở Hà Nội; vị trí chỉ dùng để mở bản đồ, không tự chọn, không lưu; bấm lên bản đồ để chọn một điểm; người dùng yêu cầu 16/11/2026: "Tại tabs bản đồ nên hiện bản đồ ở khu vực xung quanh vị trí của tôi"), **Điểm dừng** (danh sách trạm và ga có ô lọc). Trên điện thoại hộp thoại phủ kín màn hình; từ 768 px trở lên nó là hộp thoại đặt giữa trên nền mờ, chia hai cột: danh sách ở trái (tab Địa chỉ và Điểm dừng), bản đồ xem trước ở phải, rê chuột hoặc lấy tiêu điểm vào một kết quả thì ghim hiện trên bản đồ (người dùng 16/11/2026: "trên máy tính giao diện nhìn rất trống và thô sơ"). Chọn xong thì hộp thoại đóng, ô hiện nhãn điểm đã chọn và ghim A hoặc B hiện trên bản đồ của trang. Điểm gần đây: tối đa 8, lưu trong trình duyệt, không lưu "Vị trí của tôi", có nút xóa (Q31).
 
+**Mở rộng AI (18/11/2026, Q34 đến Q37):**
+
+1.22. Thứ hạng của các hành trình sau lọc Pareto do mô hình lựa chọn rời rạc (multinomial logit) quyết định: độ hữu dụng U = −(β_xe·phút trên xe + β_chờ·phút chờ + β_bộ·phút đi bộ + β_chuyển·số lần chuyển + β_cước·cước nghìn đồng), xác suất chọn P = softmax(U), hành trình có P cao nhất xếp hạng 1. Các β do script huấn luyện ước lượng từ dữ liệu mô phỏng (hạt giống cố định), không đặt tay.
+
+1.23. Java gửi cho `POST /journeys/rank` (FastAPI) từng ứng viên gồm phút trên xe, phút chờ, phút đi bộ, số lần chuyển và cước hành khách phải trả là số nguyên đồng (`fareVnd`, chỉ là đặc trưng; Java không làm tròn, Python đổi sang nghìn đồng khi tính, khác tên `effectiveCostK` trong docs 04 §7.5 để không có bước làm tròn tiền ở Java), cùng hồ sơ (ưu tiên, có vé thời gian, ví thấp, dải tuổi). Service trả điểm, xác suất và phần đóng góp từng yếu tố, mã và phiên bản model. Service không tính cước và không trả số tiền.
+
+1.24. Nếu service không phản hồi (lỗi mạng, quá thời gian, 503, thân rỗng, thứ hạng thiếu ứng viên), Java xếp hạng bằng công thức hiện tại (`JourneyScoreCalculator`), ghi WARN vào `tblSystemLog`, trả 200 và `rankingModel = FALLBACK_RULE`. Cấu hình `JOURNEY_RANKING_MODE = RULE` ép dùng công thức hiện tại, `MODEL` dùng service.
+
+1.25. Cước từng hành trình, tổng cước, `insufficientBalance`, bộ lọc Pareto, số hành trình tối đa và thứ tự hướng dẫn không đổi so với 1.1 đến 1.21. Chỉ thứ tự xếp hạng, `recommended`, `rank`, `comparison` và các trường mới (`rankingModel`, `contrib`) thay đổi.
+
+1.26. Giải thích: câu "vì sao" lấy từ phần đóng góp bằng mẫu câu vi/en ở frontend, không dùng LLM. Hiện thêm nhãn "AI xếp hạng" khi `rankingModel` là mã model, nhãn "Xếp hạng theo quy tắc" khi là `FALLBACK_RULE`.
+
+1.27. Đánh giá offline (script, không phải đường chạy sản phẩm): trên cùng truy vấn kiểm tra, so bốn bộ xếp hạng (luôn nhanh nhất, luôn rẻ nhất, trọng số tay hiện tại, mô hình học) bằng Top-1, MRR, NDCG@3 và độ nhạy khi β lệch ±30%; số liệu lấy từ lần chạy thật.
+
+**Phần 3: AI trình bày được (23/11/2026; người dùng chọn: dữ liệu CSV mô phỏng trên mạng lưới thật, trang quản trị "Mô hình AI", nút "Huấn luyện lại"):**
+
+1.28. Bộ dữ liệu `api/data/journey_choices.csv` có ứng viên là hành trình thật do `JourneyPlanner` và `FareService` trả qua `POST /journeys/recommend` trên các cặp điểm (trạm thật và toạ độ trong Hà Nội), chỉ giữ truy vấn có từ 2 ứng viên. Nhãn "được chọn" do khách ảo thuộc 4 nhóm (sinh viên, nhân viên gấp, có vé thời gian, người cao tuổi) chọn theo mô hình logit có nhiễu với hệ số ẩn và hạt giống cố định. Thẻ dữ liệu ghi nguồn `SIMULATED_ON_REAL_NETWORK`, số truy vấn thật và số dòng mỗi nhóm; không bơm thêm dòng để đủ số.
+
+1.29. Huấn luyện đọc CSV, chia 80/20 theo truy vấn, ước lượng β, đo Top-1, MRR, NDCG@3 của bốn bộ xếp hạng (luôn nhanh nhất, luôn rẻ nhất, trọng số tay, mô hình học) và độ nhạy khi hệ số ẩn lệch ±30%; ghi file model và số liệu bằng cách ghi tạm rồi đổi tên, giữ bản trước `.prev`.
+
+1.30. `GET /journeys/model` trả thẻ mô hình: mã, phiên bản, ngày huấn luyện, nguồn dữ liệu, số truy vấn, số dòng theo nhóm, β và nghĩa quy đổi (một lần chuyển tuyến bằng bao nhiêu phút trên xe, 1.000 đ bằng bao nhiêu phút), số liệu bốn bộ xếp hạng và độ nhạy.
+
+1.31. `POST /journeys/train` huấn luyện lại từ CSV, mỗi lúc một lần chạy, rồi nạp lại model đang phục vụ; chỉ Spring Boot gọi.
+
+1.32. Spring Boot: `GET /ai-models/journey-ranking` cần quyền `AI:READ`; `POST /ai-models/journey-ranking/retrain` cần quyền `AI:MANAGE`; ghi `tblSystemLog` ai bấm huấn luyện lại; không đọc hay ghi tiền.
+
+1.33. Trang `/ai-models` ("Mô hình AI") hiển thị thẻ mô hình, bảng và biểu đồ số liệu, bảng β có nghĩa quy đổi, khung nêu rõ "dữ liệu mô phỏng, không phải hành vi thật" và nút "Huấn luyện lại" chỉ khi có `AI:MANAGE`.
+
+1.34. Trên `/journey`, khi có từ 2 hành trình, mỗi hành trình hiện xác suất mô hình (`choiceProbability`, tổng bằng 1) và thanh đóng góp từng yếu tố; chỉ để hiển thị, không là tiền.
+
+**Phần 4: trang quản trị dễ hiểu, nhiều tập dữ liệu, chọn thuật toán và phiên bản (23/11/2026; người dùng "chưa duyệt": số liệu khó hiểu, huấn luyện phải chọn được tập dữ liệu, xem được tập, chọn được mô hình; đã chọn: thuật toán và phiên bản phục vụ, nhiều tập (mô phỏng, tải CSV), diễn giải bằng lời):**
+
+1.35. Trang `/ai-models` trình bày bằng lời và ví dụ cho người không chuyên: ví dụ "Trong 100 truy vấn kiểm tra, AI xếp đúng hành trình khách chọn lên đầu N lần, cách luôn chọn nhanh nhất chỉ đúng M lần"; hệ số thành câu như "Một lần chuyển tuyến bị coi như mất khoảng X phút trên xe". Top-1, MRR, NDCG@3, sai số chuẩn, độ nhạy và hệ số thô nằm trong mục "Chi tiết kỹ thuật" gập sẵn; mọi thuật ngữ có giải thích ngắn. Số hiển thị lấy từ thẻ mô hình, không tính lại trên giao diện.
+
+1.36. Có nhiều tập dữ liệu. Mỗi tập có mã, tên, nguồn (`BUILT_IN` tập hiện có, `SIMULATED` tạo từ mô phỏng, `UPLOADED` tải lên), số truy vấn, số dòng, số truy vấn mỗi nhóm khách ảo và thời điểm tạo. `GET /journeys/datasets` liệt kê.
+
+1.37. Xem một tập: thẻ dữ liệu, thanh tỉ lệ theo nhóm và **toàn bộ dòng** dạng bảng đọc được (phút trên xe, chờ, đi bộ, số lần chuyển, cước, có được chọn không), phân trang 20 dòng một trang (người dùng 23/11/2026: "tập dữ liệu hiển thị hết có phân trang, mỗi trang 20 row"). `GET /journeys/datasets/{id}/rows?page=&size=` (trang đếm từ 0, mặc định 20 dòng, tối đa 100).
+
+1.37a. Giao diện `/ai-models` ít chữ (người dùng 23/11/2026: "đang rất nhiều text => không đúng kỹ thuật"): số lớn (AI chọn đúng N/100), thanh so sánh bốn cách xếp hạng, thanh "AI coi trọng điều gì", thẻ chọn thuật toán, bảng gọn; mọi giải thích dài nằm trong dấu hỏi (tooltip) hoặc mục "Chi tiết kỹ thuật" gập sẵn.
+
+1.38. Tạo tập mô phỏng từ các ứng viên thật trong `candidates.csv`: người dùng chọn số truy vấn (không quá số truy vấn có sẵn), tỉ lệ bốn nhóm khách (cộng đủ 100%) và hạt giống. `POST /journeys/datasets/simulate`.
+
+1.39. Tải CSV lên: kiểm tra đủ cột, giá trị nguyên không âm, mỗi truy vấn có từ 2 ứng viên và đúng một dòng được chọn, kích thước tối đa theo Q45; tên file do hệ thống đặt (không dùng đường dẫn người dùng gửi). Sai thì 422 kèm dòng lỗi đầu tiên. `POST /journeys/datasets/upload`.
+
+1.40. Huấn luyện chọn tập dữ liệu và thuật toán: `LOGIT` (mô hình lựa chọn hiện có), `DECISION_TREE`, `RANDOM_FOREST`, `GRADIENT_BOOSTING` (scikit-learn, đã có trong `pyproject.toml`, không thêm thư viện). Chia 80/20 theo truy vấn. Mỗi lần huấn luyện tạo một **phiên bản** mới có thẻ (thuật toán, tập dữ liệu, số liệu bốn cách xếp hạng) và **không** tự thay mô hình đang phục vụ (đổi so với Q42, xem Q47). `POST /journeys/train {datasetId, algorithm}`.
+
+1.41. Phiên bản: `GET /journeys/versions` liệt kê (mã, thuật toán, tập dữ liệu, ngày, số liệu chính, đang phục vụ hay không). `POST /journeys/versions/{id}/activate` đưa một phiên bản vào phục vụ cho `/journeys/rank`; chọn lại bản cũ là quay về bản cũ.
+
+1.42. Suy luận cho mọi thuật toán: điểm của ứng viên là xác suất mô hình cho là được chọn. `LOGIT` giữ softmax và phần đóng góp từng yếu tố như cũ; ba thuật toán còn lại dùng bộ phân loại nhị phân trên đặc trưng ứng viên và hồ sơ (ưu tiên, vé thời gian, ví thấp), xác suất chuẩn hóa trong từng truy vấn, và không có phần đóng góp (giao diện ẩn thanh đóng góp). Cước vẫn chỉ là đặc trưng.
+
+1.43. Spring Boot đưa các thao tác trên qua `/ai-models/journey-ranking/...`: quyền `AI:READ` để xem tập, xem phiên bản và thẻ; quyền `AI:MANAGE` để tạo tập, tải lên, huấn luyện và đưa vào phục vụ; mỗi thao tác ghi vào `tblSystemLog` ai làm gì. Tệp tải lên đi qua Spring Boot tới dịch vụ AI, không mở cổng dịch vụ AI ra ngoài.
+
+1.44. Phiên bản có ba hành động trên bảng, mỗi hành động là một biểu tượng có tooltip (người dùng 23/11/2026: "xem chi tiết, edit, xóa (dùng icon thể hiện thay vì button text)"): xem chi tiết (cửa sổ giống tab Tổng quan nhưng của phiên bản đó), sửa, xóa; thêm biểu tượng "đưa vào phục vụ" thay cho nút chữ.
+
+1.45. Sửa phiên bản chỉ đổi **tên hiển thị** (tối đa 80 ký tự) và **ghi chú** (tối đa 300 ký tự); không đổi thuật toán, dữ liệu, hệ số hay số liệu. Cần quyền `AI:MANAGE`, ghi `tblSystemLog`. Dịch vụ AI `PUT /journeys/versions/{id}`; Spring `PATCH /ai-models/journey-ranking/versions/{id}`.
+
+1.46. Xóa phiên bản: bị từ chối (409) khi phiên bản đang phục vụ; với phiên bản khác thì xóa hẳn thư mục của nó, giải phóng một chỗ trong giới hạn 20 (Q46), và số phiên bản đã dùng không được cấp lại. Có hộp xác nhận ở giao diện. Cần quyền `AI:MANAGE`, ghi `tblSystemLog`. Dịch vụ AI `DELETE /journeys/versions/{id}`; Spring `DELETE /ai-models/journey-ranking/versions/{id}`.
+
+
+
+1.47. Tên không trùng (người dùng 23/11/2026: "đặt cùng 1 tên vẫn được"): tên của tập dữ liệu không trùng tên tập khác, và tên hiển thị của phiên bản không trùng tên hiển thị phiên bản khác; so sánh không phân biệt hoa thường và bỏ khoảng trắng thừa. Tên trùng bị từ chối (409) và giao diện báo ngay khi gõ. Tên để trống thì hệ thống tự đặt, và thêm (2), (3)... nếu trùng. Tên hiển thị phiên bản để trống thì không tính là trùng.
+
+
+
+1.48. Xóa tập dữ liệu (người dùng 23/11/2026: "Chưa cho xóa tập dữ liệu => thêm"): mỗi tập có biểu tượng xem và biểu tượng xóa có tooltip và hộp xác nhận. Tập gốc `BUILT_IN` không xóa được (409, biểu tượng bị khóa). Xóa một tập xóa cả thư mục của nó và giải phóng một chỗ trong giới hạn 20 tập (Q46); các phiên bản đã huấn luyện từ tập đó giữ nguyên (thẻ vẫn ghi tên tập). Cần quyền `AI:MANAGE`, ghi `tblSystemLog`. Dịch vụ AI `DELETE /journeys/datasets/{id}`; Spring `DELETE /ai-models/journey-ranking/datasets/{id}`.
+
 ## 2. Out of scope
 
 - FastAPI `/journeys/rank`, `tblAiModelRegistry` thêm dòng mới, trang quản trị mô hình AI, quyền `AI:READ` và `AI:MANAGE`, trạng thái chạy (Q2): ghi "designed, not built".
@@ -43,6 +109,7 @@ Mỗi câu dẫn nguồn là tài liệu trong repo hoặc ô Answer đã có ch
 - Danh sách địa danh (Hồ Gươm, trường học...) và API `/places/search`: bỏ theo lời người dùng 16/11/2026 (Q10). Passenger chọn trạm theo tên hoặc "Vị trí của tôi".
 - Lưu lịch sử gợi ý hoặc lựa chọn của khách (Q14).
 - Đổi giá, công thức cước, phân bổ DTi, ví, vé (UP-AI-04).
+- Phương án chỉ đi bộ thẳng cho hai điểm gần nhau (người dùng 23/11/2026: "Tạm thời bỏ edge case đi bộ"): hệ thống vẫn chỉ gợi ý hành trình có xe, nên hai điểm cách vài trăm mét có thể nhận hành trình lên tàu. Đã biết, designed, not built (Q38).
 
 ## 3. Data
 
@@ -104,6 +171,21 @@ Dòng Q25 bên dưới thuộc cùng bảng (được thêm sau Q23).
 | Q32 | Ảnh người dùng 16/11/2026 (iPhone, `http://192.168.1.78:3000`, "page is not a secure context"); W3C Geolocation (ngữ cảnh không an toàn bị từ chối); `node_modules/next/dist/docs/.../next.md` (`next dev --experimental-https`) | Trên điện thoại: (1) mở hộp chọn điểm thì bị zoom vào ô nhập; (2) "Vị trí của tôi" không dùng được. Sửa thế nào? | Người dùng: "fix khi dùng trên điện thoại: 1. Tại sao khi click nhập điểm đi hoặc điểm đến trang chọn điểm mở ra lại và zoom vào ô nhập 2. fix lỗi dùng vị trí của tôi trên điện thoại có thể sử dụng được". (1) Ô nhập dưới 16 px làm iOS tự zoom và ô tự lấy tiêu điểm bật bàn phím: ô nhập nay 16 px, và trên thiết bị cảm ứng không tự lấy tiêu điểm. (2) Nguyên nhân là trang mở bằng HTTP qua địa chỉ IP mạng nội bộ nên không phải ngữ cảnh an toàn: trình duyệt luôn chặn định vị, mọi mã đều vô ích. Cách sửa duy nhất là mở trang qua HTTPS. Thêm script `npm run dev:https` (`next dev --experimental-https`, tính năng có sẵn của Next dùng `mkcert`, không thêm thư viện), thư mục `certificates/` được bỏ qua khi commit; thông báo lỗi nêu đúng cách xử lý trên điện thoại. Chưa kiểm chứng trên điện thoại thật. **Cập nhật 16/11/2026 (log người dùng gửi):** `next dev --experimental-https` chạy `mkcert -install` và thất bại trên Windows (không cài được chứng chỉ gốc vào máy), Next quay về HTTP; chứng chỉ của Next cũng chỉ ghi `localhost`. Thay bằng script `frontend/scripts/dev-https.cjs` (`npm run dev:https`): tìm `mkcert` Next đã tải, tạo chứng chỉ **không `-install`** cho `localhost` và mọi địa chỉ IPv4 mạng nội bộ của máy (đã thử tạo thành công với `192.168.1.78`, mkcert chỉ báo chưa cài vào kho Java), chạy `next dev --experimental-https` với chứng chỉ đó trên mọi giao diện, và phát đúng một file chứng chỉ gốc công khai (`/rootCA.crt`, cổng 3999, không bao giờ gửi khoá) để iPhone tải bằng Safari rồi cài và bật tin cậy. README của mkcert không nói rõ hành vi khi không có `-install`; hành vi trên đã chạy thử trên máy này. Chưa thử trên điện thoại |
 
 | Q33 | SPECS 1.14, 1.15, Q13, Q16, Q18 | Người có vé thời gian thấy ít gợi ý hơn người chưa có vé (cước mọi hành trình bằng 0 nên lọc Pareto loại các hành trình chậm hơn hoặc nhiều chuyển hơn). Giữ hay đổi? | Người dùng 16/11/2026: "Oke giữ nguyên như hiện tại". Giữ lọc Pareto theo thời gian, cước, số lần chuyển cho mọi người dùng, kể cả người có vé |
+| Q34 | docs/specs/architecture/04-huong-dan-ai-goi-y-hanh-trinh.md §5.2, §7.5, §10.3, §12 (Q6); ADR-0003 | Mở rộng UNI-91 thành AI thật: mô hình lựa chọn rời rạc (multinomial logit) có β học được, service FastAPI `POST /journeys/rank`, Java gọi và dự phòng bằng công thức hiện tại. FastAPI nhận cước quy đổi nghìn đồng làm đặc trưng và chỉ trả điểm và phần đóng góp, không trả số tiền. Được phép không? | Người dùng 18/11/2026: "lên /plan để phát triển theo hướng đề xuất bên trên làm cho chức năng gợi ý hành trình là 1 chức năng AI hoàn chỉnh" và duyệt kế hoạch. Chưa có câu trả lời cho Q6 của docs 04 (ngoại lệ ADR-0003). Nếu không: phương án B, Python chỉ chạy offline, β đưa vào `JOURNEY_*` của Java. **Trả lời (người dùng 18/11/2026: "đồng ý đề xuất + approve 1"):** Đồng ý. FastAPI phục vụ `POST /journeys/rank`, nhận cước quy đổi nghìn đồng làm đặc trưng, chỉ trả điểm và phần đóng góp, không trả số tiền. Ghi vào ADR-0003 phần Sửa đổi. Java dự phòng bằng công thức hiện tại khi service lỗi |
+| Q35 | docs 04 §5.2, §5.5 (tự nhận chưa đọc toàn văn); Q13 | Giá trị β khởi tạo lấy từ nguồn nào? | Docs 04 nêu Wardman (đi bộ, chờ nặng hơn trên xe), Jara-Díaz và cộng sự 2022 (chuyển tuyến khoảng 14 đến 18 phút), nghiên cứu Hà Nội 2017 (khoảng 257,4 VND mỗi phút, đã dùng ở Q13). Chưa mở bài gốc. Đề xuất: mở bài gốc và ghi trang trước khi chốt, nếu không được thì ghi "giá trị khởi tạo, chưa kiểm chứng". **Trả lời (đồng ý đề xuất):** Mở bài gốc và ghi trang trước khi chốt; nếu không đọc được toàn văn thì ghi "giá trị khởi tạo, chưa kiểm chứng" |
+| Q36 | docs/database/10-ai.md (`tblAiModelRegistry`, V21); quy tắc đổi lược đồ | Đăng ký model `JOURNEY_RANK_MNL` trong `tblAiModelRegistry` bằng migration mới, hay chỉ ghi mã và phiên bản trong response? | Docs 04 §7.5 đề xuất migration mới (không sửa V21). Đề xuất: bỏ migration, chỉ ghi `modelCode` và `modelVersion` trong response và log, để không đổi lược đồ trước 20/11. **Trả lời (đồng ý đề xuất):** Không thêm migration. Chỉ ghi `modelCode` và `modelVersion` trong response và log; không đổi `tblAiModelRegistry` |
+| Q37 | docs 04 §5.3, §10.3; Q34 | Dữ liệu huấn luyện là mô phỏng, hành khách ảo chọn theo β ẩn. Có chấp nhận ghi rõ trong báo cáo rằng kết quả chỉ chứng minh phương pháp ước lượng và lợi thế so với baseline dưới giả định hành vi, không chứng minh hành vi người Hà Nội? | Chưa có dữ liệu chọn thật; ghi lại lựa chọn của khách cần bảng mới và đồng ý `AI_PERSONALIZATION`, để sang giai đoạn sau. **Trả lời (đồng ý đề xuất):** Chấp nhận. Báo cáo ghi rõ dữ liệu huấn luyện là mô phỏng; kết quả chỉ chứng minh phương pháp ước lượng và lợi thế so với baseline dưới giả định hành vi |
+| Q38 | Ảnh người dùng 23/11/2026 (A và B gần nhau, vẫn được gợi ý lên tàu); `JourneyPlanner` chỉ tạo chuỗi đi bộ, xe, đi bộ | Hai điểm gần nhau: có đưa phương án chỉ đi bộ vào không? | Người dùng 23/11/2026: "Tạm thời bỏ edge case đi bộ". Không làm trong UNI-91. Ghi rõ là hạn chế đã biết; đề xuất để sau: thêm ứng viên chỉ đi bộ (mét ÷ 80, không cước) khi khoảng cách ngắn, để Pareto loại hành trình có xe không nhanh hơn đi bộ; cần một hằng số cấu hình ngưỡng khoảng cách. **Trả lời:** Bỏ qua lần này |
+| Q41 | docs/database/10-ai.md §6 (quyền `AI:READ`, `AI:MANAGE` chưa có trong docs hay migration); V17, V41, V42 (mẫu seed quyền) | Vai trò nào được `AI:READ` và `AI:MANAGE`? Thêm hai quyền bằng migration V51 (dữ liệu, không đổi bảng) có được không? | Đề xuất: SYS_ADMIN có cả hai; migration V51 chỉ thêm dòng `tblPermission` và gán vai trò. **Trả lời (người dùng 23/11/2026: "đồng ý các đề xuất trên"):** SYS_ADMIN có cả `AI:READ` và `AI:MANAGE`. Migration V51 chỉ thêm hai dòng `tblPermission` và gán vai trò, không đổi bảng |
+| Q42 | SPECS 1.31 | Huấn luyện lại có ghi đè model đang phục vụ ngay không? | Đề xuất: có, giữ bản `.prev`, không có bước chờ duyệt. Model này không đụng tiền. **Trả lời (đồng ý đề xuất):** Có. Huấn luyện lại ghi đè model đang phục vụ ngay, giữ bản `.prev`, không có bước chờ duyệt |
+| Q43 | SPECS 1.28 | Bao nhiêu truy vấn có từ 2 ứng viên thì đủ để huấn luyện? | Đề xuất: 300; dưới đó trang báo "dữ liệu chưa đủ" và vẫn cho xem kết quả kèm cảnh báo. **Trả lời (đồng ý đề xuất):** 300 truy vấn có từ 2 ứng viên. Dưới ngưỡng, trang báo "dữ liệu chưa đủ" và vẫn cho xem kết quả kèm cảnh báo |
+| Q44 | docs 04 §5.2 (bậc độ lớn của hệ số); SPECS Q37 | Bốn nhóm khách ảo và hệ số ẩn của từng nhóm? | Đề xuất: sinh viên (nhạy cước, ví thấp), nhân viên gấp (nhạy thời gian, ưu tiên nhanh), có vé thời gian (cước 0), người cao tuổi (ngại chuyển tuyến và đi bộ hơn); hệ số cụ thể ghi vào thẻ dữ liệu và gọi rõ là giả định của thí nghiệm. **Trả lời (đồng ý đề xuất):** Bốn nhóm: sinh viên (nhạy cước, ví thấp), nhân viên gấp (nhạy thời gian, ưu tiên nhanh), có vé thời gian (cước 0), người cao tuổi (ngại chuyển tuyến và đi bộ hơn). Hệ số cụ thể ghi vào thẻ dữ liệu, gọi rõ là giả định của thí nghiệm |
+| Q45 | SPECS 1.39 | Giới hạn tệp CSV tải lên? | Đề xuất: tối đa 5 MB và 20.000 dòng, chỉ nhận `.csv`, mã hóa UTF-8. **Trả lời (người dùng 23/11/2026: "Q45 tùy ý"; chọn theo đề xuất):** Tối đa 5 MB và 20.000 dòng, chỉ `.csv` UTF-8; sai thì báo dòng lỗi đầu tiên |
+| Q46 | SPECS 1.36, 1.41 | Giữ tối đa bao nhiêu tập dữ liệu và phiên bản? | Đề xuất: tối đa 20 phiên bản và 20 tập tạo thêm (không tính tập `BUILT_IN`); vượt thì từ chối tạo mới và báo rõ, không tự xóa. Phiên bản đang phục vụ không bị xóa. **Trả lời (người dùng 23/11/2026: "Q46: duyệt"):** Tối đa 20 phiên bản và 20 tập tạo thêm (không tính tập `BUILT_IN`); vượt thì từ chối tạo mới và báo rõ, không tự xóa; bản đang phục vụ không bị xóa |
+| Q47 | SPECS 1.40, Q42 | Q42 (huấn luyện lại ghi đè mô hình đang phục vụ ngay) đổi thế nào khi đã có phiên bản? | Đề xuất: huấn luyện chỉ tạo phiên bản mới; mô hình phục vụ chỉ đổi khi bấm "Đưa vào phục vụ" (có hộp xác nhận). Nút "Huấn luyện lại" cũ thành "Huấn luyện phiên bản mới". **Trả lời (người dùng 23/11/2026: "Q47: đồng ý"):** Huấn luyện chỉ tạo phiên bản mới; mô hình phục vụ chỉ đổi khi bấm "Đưa vào phục vụ" (có hộp xác nhận). Nút "Huấn luyện lại" cũ thành "Huấn luyện phiên bản mới". Thay cho Q42 |
+| Q48 | SPECS 1.45 | "Edit" một phiên bản sửa những gì? | Đề xuất (người dùng chỉ nói "edit"): chỉ sửa tên hiển thị và ghi chú; không huấn luyện lại, không đổi dữ liệu hay thuật toán (muốn đổi thì huấn luyện phiên bản mới). **Trả lời:** chờ xác nhận |
+| Q49 | SPECS 1.46, Q46, Q47 | Xóa phiên bản đang phục vụ thì sao? Có xóa tập dữ liệu không? | Đề xuất: không xóa được phiên bản đang phục vụ (phải đưa phiên bản khác vào phục vụ trước); xóa tập dữ liệu: ban đầu chưa có, người dùng yêu cầu thêm ngày 23/11/2026, xem SPECS 1.48. Thay cho mục "xóa từ giao diện: designed, not built" của PLAN 11.5. **Trả lời:** chờ xác nhận |
+| Q50 | SPECS 1.47 | Quy tắc trùng tên? | Đề xuất (người dùng chỉ nói "đặt cùng 1 tên vẫn được"): không trùng, không phân biệt hoa thường, bỏ khoảng trắng thừa, áp dụng cho tập dữ liệu và tên hiển thị phiên bản. **Trả lời:** chờ xác nhận |
 
 ## 5. References
 
@@ -119,9 +201,9 @@ Không thêm thư viện hay công cụ mới.
 
 ## 6. Đối chiếu spec
 
-Skill: `unipass-review`. Rà soát tĩnh bước 3 ngày 16/11/2026 sau `approve ui`.
+Skill: `unipass-review`. Rà soát tĩnh bước 3 ngày 16/11/2026 và 23/11/2026 sau `approve ui`. Hai bước review của chuỗi bước 4 (`auto-review` và `auto-review-round2`) được **bỏ qua theo yêu cầu của người dùng 23/11/2026**, nên không có `REVIEW.md` và `REVIEW-2.md`.
 
-Kết luận: `KHÔNG KHỚP` (chưa đủ bằng chứng bước 4; không phải lỗi mã đã phát hiện)
+Kết luận: `KHÔNG KHỚP`
 
 | Spec | Mã | Ca test | Kết quả bước 3 | Kết quả bước 4 |
 |---|---|---|---|---|
@@ -143,11 +225,11 @@ Kết luận: `KHÔNG KHỚP` (chưa đủ bằng chứng bước 4; không ph�
 | Hạng mục | Bước 3 | Bước 4 |
 |---|---|---|
 | Quy ước | Đạt: lớp, MapStruct (`JourneyMapper`), `ApiResponse`, log, cấu hình qua `.env`; eslint 0 lỗi, `tsc` sạch, `check-i18n` OK, `check-design-tokens` không vi phạm ở file của task | |
-| Logic | Khớp spec khi đọc, còn lệch ở 1.18 (R1) | |
-| Ca trong TEST.md | Chưa chạy | |
-| Unit test | Chưa chạy (chưa có file test, viết ở bước 4) | |
+| Logic | Khớp spec khi đọc, còn lệch ở 1.18 (R1) | Khớp ở phần lõi và phần AI (1.22 đến 1.48); còn hai phát hiện Major của UNI-95 trên mã lõi chưa sửa (6.2) |
+| Ca trong TEST.md | Chưa chạy | 113 đạt, 5 chờ người chạy trên thiết bị thật (T53, T54, T55, T68, T69), 0 không đạt, 0 chưa test |
+| Unit test | Chưa chạy (chưa có file test, viết ở bước 4) | Java 68 đạt trong các lớp của task, Python 61 đạt, Vitest 40 đạt; toàn bộ Java 1.385 test có 7 lỗi ở ba lớp `Uni95*` (phát hiện F1 đến F4 của UNI-95) |
 
-Ghi chú: đã chạy và đạt 29 test đơn vị bộ tính, 6 test kịch bản (T1 8.595, T2 18.625, T5, T7, T16, T17, T20, T22) và hồi quy FareCalculatorTest 8, DtiAllocationCalculatorTest 9 (216.585 + 83.415). CHƯA LÀM theo lệnh approve 4 của người dùng 16/11/2026: test dịch vụ vé tháng, Ring 1, ví thấp, thiếu số dư (T11-T15, T27); Vitest frontend; cột Kết quả của TEST.md; docs/overview, docs/api, dòng P0 và nhật ký thiết kế; chuỗi review (REVIEW.md, REVIEW-2.md). Câu hỏi R1 đã trả lời A, lỗi F1 đã sửa.
+Ghi chú: bước 4 đã chạy ngày 23/11/2026 (bảng kết quả ở `TEST.md`). Số đã khóa không đổi: 8.595, 18.625 (ca T1, T2, T75) và 216.585 + 83.415 = 300.000 (hồi quy). Không thể ghi `KHỚP SPEC` vì: (1) hai phát hiện Major F1 và F2 của UNI-95 trên mã lõi (bộ lập hành trình bỏ nhầm hành trình tốt hơn; Pareto theo cước gần như không tác dụng) chưa sửa, và ba lớp test `Uni95*` của đồng nghiệp đang đỏ vì chúng; (2) năm ca kiểm trên thiết bị thật chưa có người xác nhận; (3) hai bước review bị bỏ qua theo yêu cầu; (4) ba điểm Q48, Q49, Q50 là đề xuất của người thiết kế, chờ xác nhận.
 
 ### 6.1 Câu hỏi cần xác nhận
 
@@ -162,12 +244,22 @@ Ghi chú: đã chạy và đạt 29 test đơn vị bộ tính, 6 test kịch b�
 | F1 | Major | Xác nhận, **đã sửa** | `frontend/src/app/api/geocode/route.ts` (bản cũ chỉ kiểm tra chuỗi `SESSION=`) | Q26 ("chỉ khi có phiên đăng nhập") | Người ngoài gửi `Cookie: SESSION=x` giả vẫn dùng server làm trung gian gọi Photon (lạm dụng dịch vụ ngoài) | Route hỏi backend `GET /auth/me` bằng cookie đó, nhớ kết quả 60 s; cookie giả bị 401. `tsc` sạch, eslint 0 lỗi |
 | F2 | Minor | Xác nhận | `OrderSummary.tsx:78` | `docs/agent/orchestrator.md` (lint) | Cảnh báo `react-hooks/set-state-in-effect` (không phải lỗi) ở đoạn nạp trạng thái PIN | Cùng mẫu với `ProfilePinCard.tsx`; để nguyên, xử lý khi chốt R1 |
 
+Phát hiện còn mở từ task UNI-95 (`.vibe/UNI-95/REVIEW.md`, người review AnhNT9, 17/11/2026), chưa sửa trong UNI-91:
+
+| # | Mức | Trạng thái | Vị trí | Tình huống | Cách sửa |
+|---|---|---|---|---|---|
+| U95-F1 | Major | Xác nhận, chưa sửa | `JourneyPlanner.plan` | Hai điểm đến khác nhau cho cùng chữ ký, bộ lập giữ cái gặp trước chứ không phải cái nhanh nhất: 23 lượt lệch trên 300 mạng thử, ví dụ trả 12 phút thay vì 10 phút | Giữ hành trình có `totalMinutes` nhỏ nhất cho cùng chữ ký (UNI-95 mục F1) |
+| U95-F2 | Major | Xác nhận, hạn chế thiết kế | `JourneyPlanner` | Chỉ giữ một nhãn "đến sớm nhất" mỗi trạm nên Pareto theo cước gần như không tác dụng, thiếu phương án rẻ hơn ở 19 trên 141 mạng thử | Cần quyết định thiết kế (UNI-95 mục F2) |
+| U95-F3 | Medium | Chờ người duyệt | `JourneyScoreCalculator` (hệ số) | Mức "Nhanh nhất" và người có vé thời gian chưa ưu tiên thời gian; bài E3 của docs chọn A, mã chọn B chậm hơn 17 phút | Quyết định hệ số (UNI-95 mục F3); liên quan Q13 |
+| U95-F4 | Low | Tài liệu | docs 06 | Docs 06 làm tròn khác Q23 (A2, A3, A4: 1.420 so với 1.421) và C2 vượt bán kính 200 m | Sửa docs |
+| U95-F5 | (đã xử lý) | Đã làm ở phần 2 đến 4 | `api/`, trang `/ai-models` | Docs hứa softmax, đóng góp từng yếu tố, giải thích và số đo Top-1, MRR, NDCG | Đã xây dựng (SPECS 1.22 đến 1.27) |
+
 ### 6.3 Đề xuất bổ sung
 
 | # | Thiếu gì | Spec im lặng ở | Đề xuất | Cỡ | Vừa P0 và 20/11 |
 |---|---|---|---|---|---|
 | G1 | Cảnh báo số dư với chặng xe buýt so với tiền tạm giữ | Q18 (1) so với số dư với "cước hành trình"; `CLAUDE.md` (tạm giữ đến cuối tuyến) | Xe buýt điện tử giữ cước đến cuối tuyến, lớn hơn cước đến điểm xuống; khách có 10.000 đ vẫn có thể bị từ chối lên xe dù cước thực đi nhỏ hơn. So `insufficientBalance` với tiền giữ của chặng bus (cần `distanceToTerminalMetres`) | M | Vừa |
-| G2 | Hành trình chỉ đi bộ | docs 05 | Điểm đi sát điểm đến (ví dụ 300 m) hiện "không có hành trình" thay vì gợi ý đi bộ | S | Vừa |
+| G2 | Hành trình chỉ đi bộ | docs 05 | Điểm đi sát điểm đến (ví dụ 300 m) hiện hành trình có lên xe, hoặc "không có hành trình", thay vì gợi ý đi bộ. Người dùng 23/11/2026 tạm bỏ (Q38) | S | Vừa |
 | G3 | Chặn tải | docs 04 | Endpoint công khai nạp cả mạng lưới mỗi lần gọi (4 truy vấn, dựng liên kết O(n²)); thêm bộ nhớ đệm mạng lưới theo ngày và giới hạn tần suất | M | Vừa |
-| G4 | Hệ số xếp hạng tự đặt, chưa có thành phần học máy | docs 04 §10.3 | Câu hỏi mở của người dùng về "AI ở đâu"; nếu cần, hướng 1 (ước lượng hệ số, dịch vụ `/journeys/rank`, số đo) | L | Cần quyết |
+| G4 | Hệ số xếp hạng tự đặt, chưa có thành phần học máy | docs 04 §10.3 | **Đã làm** ở phần 2 đến 4 (mô hình lựa chọn, bốn thuật toán, tập dữ liệu, phiên bản, trang quản trị). Còn lại: học từ lựa chọn thật của khách (cần bảng ghi lựa chọn và đồng ý cá nhân hóa), chưa xây | L | Cần quyết |
 | G5 | Mạng demo chỉ có METRO_2A, METRO_3A, BRT_01 | UNI-90 `RealNetworkSeeder` | Các tuyến xe buýt thường chưa nằm trong cơ sở dữ liệu nên ít hành trình chuyển tuyến | M | Hỏi |

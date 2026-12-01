@@ -1,4 +1,5 @@
 import type { CurrentUser } from "../../../types/auth"
+import { nextFromLocation } from "./nextPath"
 
 /**
  * Where a logged-in user lands. Password change comes first. On the log viewer host
@@ -9,4 +10,12 @@ export function destinationFor(user: Pick<CurrentUser, "userType" | "mustChangeP
   if (user.mustChangePassword) return "/change-password"
   if (process.env.NEXT_PUBLIC_APP_MODE === "logview") return "/logs"
   return user.userType === "STAFF" ? "/dashboard" : "/home"
+}
+
+/**
+ * Where a user goes right after login: the page the link wanted (`?next=`) when the address carries a safe one, otherwise the
+ * landing page. A user who must change the password goes there first, whatever `next` says. Source: UNI-98 SPECS Q5 B.
+ */
+export function landingFor(user: Pick<CurrentUser, "userType" | "mustChangePassword">): string {
+  return (user.mustChangePassword ? null : nextFromLocation()) ?? destinationFor(user)
 }
