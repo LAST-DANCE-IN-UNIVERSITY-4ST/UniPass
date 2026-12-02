@@ -1,4 +1,4 @@
-/** Local parts of the 16 seeded staff accounts, in the order of `StaffSeeder.java` (srs-01 §3.3; UNI-13 Q78). */
+/** Local parts of the 18 seeded staff accounts, in the order of `StaffSeeder.java` (srs-01 §3.3; UNI-13 Q78). */
 interface DemoStaffEntry {
   localPart: string
   role: string
@@ -13,6 +13,8 @@ const SEED_STAFF_ENTRIES: readonly DemoStaffEntry[] = [
   { localPart: "fmc.clearing-operator", role: "Vận hành quyết toán", org: "FMC" },
   { localPart: "fmc.clearing-approver", role: "Duyệt quyết toán", org: "FMC" },
   { localPart: "fmc.support-agent", role: "Hỗ trợ viên", org: "FMC", hidden: false },
+  { localPart: "fmc.ai-trainer", role: "Người huấn luyện AI", org: "FMC" },
+  { localPart: "fmc.ai-approver", role: "Người duyệt model AI", org: "FMC" },
   // { localPart: "fmc.auditor", role: "Kiểm toán viên", org: "FMC", hidden: true },
   // { localPart: "sgtvt.org-admin", role: "Quản trị", org: "Sở GTVT", hidden: true },
   { localPart: "sgtvt.regulator-approver", role: "Duyệt quyết toán", org: "Sở GTVT" },

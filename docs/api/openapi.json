@@ -114,10 +114,6 @@
       "name": "SettlementRun"
     },
     {
-      "description": "Đo (Measure): fraud alerts from tap rules (UNI-100 Q2 a). Staff FRAUD:VIEW only.",
-      "name": "Fraud"
-    },
-    {
       "description": "Đo (Measure): the logged-in passenger's own ride history",
       "name": "Ride"
     },
@@ -154,6 +150,10 @@
       "name": "Passenger"
     },
     {
+      "description": "Fraud alerts of the AI Guard and the tap rules: list, detail and the staff decision (UNI-100, UNI-97). Staff only; a decision never blocks a card and never touches money.",
+      "name": "Fraud"
+    },
+    {
       "description": "Đo (Measure): seeded routes, stops and AFC devices for the demo",
       "name": "Network"
     },
@@ -168,6 +168,10 @@
     {
       "description": "Đo (Measure): published Hanoi Metro station departure times",
       "name": "MetroTimetable"
+    },
+    {
+      "description": "UniPass Guard (UNI-97): batch scoring, simulated data, labels and the life of the model versions (train, retrain, promote, rollback). Staff only. The Guard raises alerts only; it never touches money or blocks a card.",
+      "name": "AiGuard"
     },
     {
       "description": "Read-only staff view of tblSystemLog. No delete.",
@@ -545,6 +549,900 @@
         "summary": "Portrait of an approved concession rider, for the gate screen",
         "tags": [
           "Passenger"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/data-summary": {
+      "get": {
+        "description": "Simulated normal and fraud cards and staff labels. Requires AI:READ.",
+        "operationId": "dataSummary",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDataSummaryResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Labelled cards available",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models": {
+      "get": {
+        "description": "Every version, newest first, with status, trainer, approver and metrics. Requires AI:READ.",
+        "operationId": "models",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List AI Guard versions",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/train": {
+      "post": {
+        "description": "Trains a new version with the chosen algorithm. It is saved as SHADOW and records the caller as the trainer. Requires AI:MODEL_TRAIN.",
+        "operationId": "train_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainGuardModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MODEL_TRAIN."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_GUARD_NO_TRAINING_DATA: not enough labelled cards."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_SCORER_UNAVAILABLE: the AI service is down."
+          }
+        },
+        "summary": "Train a version",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/train-progress": {
+      "get": {
+        "description": "Stage code and percent of the Train or Retrain that is running now; IDLE when none. Requires AI:READ.",
+        "operationId": "trainProgress",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            },
+            "description": "AI_SCORER_UNAVAILABLE: the AI service is down."
+          }
+        },
+        "summary": "Progress of the running training",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/{modelId}": {
+      "get": {
+        "description": "The version with its metrics card. Requires AI:READ.",
+        "operationId": "model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "modelId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_FOUND."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "One AI Guard version",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/{modelId}/gates": {
+      "get": {
+        "description": "The six gates QG1 to QG6 as the caller would face them now. A preview only. Requires AI:READ.",
+        "operationId": "gates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "modelId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListGateCheckResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListGateCheckResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_FOUND."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Quality gates of a version",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/{modelId}/promote": {
+      "post": {
+        "description": "Makes a SHADOW version ACTIVE and retires the old ACTIVE one. The caller must not be the trainer and every quality gate QG1 to QG6 must pass. Requires AI:MODEL_PROMOTE.",
+        "operationId": "promote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "modelId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_SAME_PERSON: the caller trained this version, or lacks AI:MODEL_PROMOTE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_FOUND."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_SHADOW, or AI_MODEL_GATE_FAILED with the failed gates in data."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Promote a version",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/{modelId}/retrain": {
+      "post": {
+        "description": "Learns again with the algorithm and config of the parent version on the labels that exist now. Saved as SHADOW. Requires AI:MODEL_TRAIN.",
+        "operationId": "retrain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "modelId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MODEL_TRAIN."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_FOUND: no such parent version."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_GUARD_NO_TRAINING_DATA or AI_MODEL_ARTIFACT_MISMATCH."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Retrain a version",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/models/{modelId}/rollback": {
+      "post": {
+        "description": "Puts a RETIRED version back as ACTIVE and retires the current ACTIVE one. Requires AI:MODEL_PROMOTE.",
+        "operationId": "rollback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "modelId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MODEL_PROMOTE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_FOUND."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
+                }
+              }
+            },
+            "description": "AI_MODEL_NOT_RETIRED."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Roll back to a retired version",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/random-samples": {
+      "get": {
+        "description": "Random cards below the threshold that wait for a staff label. Requires AI:FRAUD_REVIEW.",
+        "operationId": "samples",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRandomSampleResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:FRAUD_REVIEW."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Random samples to label",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/random-samples/{labelId}": {
+      "put": {
+        "description": "Sets 1 (fraud) or 0 (normal) on one pending sample. Requires AI:FRAUD_REVIEW.",
+        "operationId": "labelSample",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "labelId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRandomSampleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The caller lacks AI:FRAUD_REVIEW."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "AI_LABEL_NOT_FOUND: no such pending sample."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Label a random sample",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/retrain-suggestion": {
+      "get": {
+        "description": "True when enough new staff labels exist since the last version. A suggestion only. Requires AI:READ.",
+        "operationId": "retrainSuggestion",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRetrainSuggestionResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Whether a Retrain is suggested",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/scoring-runs": {
+      "post": {
+        "description": "Scores the cards active in the last 24 hours with the ACTIVE model, raises up to k alerts and picks random cards for labelling. Requires AI:MODEL_TRAIN. Never changes a ride, a wallet or the ledger.",
+        "operationId": "scoreNow",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseScoringRunResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MODEL_TRAIN."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseScoringRunResponse"
+                }
+              }
+            },
+            "description": "AI_GUARD_NO_ACTIVE_MODEL: promote a version first."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseScoringRunResponse"
+                }
+              }
+            },
+            "description": "AI_SCORER_UNAVAILABLE: the AI service is down."
+          }
+        },
+        "summary": "Score now",
+        "tags": [
+          "AiGuard"
+        ]
+      }
+    },
+    "/api/v1/ai-guard/simulation": {
+      "post": {
+        "description": "Creates the simulated cards of the demo (counts and seed from the environment), once. Requires AI:MODEL_TRAIN.",
+        "operationId": "simulate_1",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSimulationResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MODEL_TRAIN."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSimulationResponse"
+                }
+              }
+            },
+            "description": "AI_GUARD_NO_NETWORK: there is no seeded network."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Create simulated data",
+        "tags": [
+          "AiGuard"
         ]
       }
     },
@@ -3937,9 +4835,18 @@
     },
     "/api/v1/fraud-alerts": {
       "get": {
-        "description": "Newest first, paged. Requires FRAUD:VIEW.",
+        "description": "Newest first, paged, optionally one status. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.",
         "operationId": "list_2",
         "parameters": [
+          {
+            "description": "NEW, UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED; omit for all.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -3970,7 +4877,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "A page of alerts."
           },
           "400": {
             "content": {
@@ -3996,11 +4903,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponsePageResponseFraudAlertResponse"
                 }
               }
             },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+            "description": "The caller holds neither permission."
           },
           "500": {
             "content": {
@@ -4014,6 +4921,254 @@
           }
         },
         "summary": "List fraud alerts",
+        "tags": [
+          "Fraud"
+        ]
+      }
+    },
+    "/api/v1/fraud-alerts/dismiss": {
+      "post": {
+        "description": "Closes the chosen alerts as DISMISSED in one step, all or none. DISMISSED makes no training label. Requires AI:FRAUD_REVIEW.",
+        "operationId": "dismiss",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissFraudAlertsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListFraudAlertResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:FRAUD_REVIEW."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListFraudAlertResponse"
+                }
+              }
+            },
+            "description": "One of the alerts does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListFraudAlertResponse"
+                }
+              }
+            },
+            "description": "One of the alerts is already in a final status."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Dismiss many alerts",
+        "tags": [
+          "Fraud"
+        ]
+      }
+    },
+    "/api/v1/fraud-alerts/{alertId}": {
+      "get": {
+        "description": "The alert with its reasons and the rides that are its evidence. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alertId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFraudAlertDetailResponse"
+                }
+              }
+            },
+            "description": "The caller holds neither permission."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFraudAlertDetailResponse"
+                }
+              }
+            },
+            "description": "No alert with this id."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "One fraud alert",
+        "tags": [
+          "Fraud"
+        ]
+      }
+    },
+    "/api/v1/fraud-alerts/{alertId}/review": {
+      "put": {
+        "description": "Moves the alert to UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED. A final status never changes again. CONFIRMED and FALSE_POSITIVE also make a training label (1 and 0). No card is blocked. Requires AI:FRAUD_REVIEW.",
+        "operationId": "review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alertId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewFraudAlertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFraudAlertResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:FRAUD_REVIEW."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFraudAlertResponse"
+                }
+              }
+            },
+            "description": "No alert with this id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseFraudAlertResponse"
+                }
+              }
+            },
+            "description": "FRAUD_ALERT_STATUS_INVALID: the move is not allowed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Decide on an alert",
         "tags": [
           "Fraud"
         ]
@@ -11152,6 +12307,97 @@
           }
         }
       },
+      "AiGuardModelResponse": {
+        "type": "object",
+        "properties": {
+          "activatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "algorithm": {
+            "type": "string",
+            "description": "ISOLATION_FOREST or RANDOM_FOREST."
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account that approved (promoted) it."
+          },
+          "artifactSha256": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metrics": {
+            "type": "string",
+            "description": "Metrics card JSON of the version (test-part numbers, baselines, importance)."
+          },
+          "modelCode": {
+            "type": "string",
+            "description": "Model code, FRAUD_GUARD for the AI Guard."
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Registry id."
+          },
+          "modelVersion": {
+            "type": "string",
+            "description": "Version id on the AI service, for example g001-iforest."
+          },
+          "parentModelId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Registry id of the parent version of a RETRAIN."
+          },
+          "retiredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scoreType": {
+            "type": "string",
+            "description": "PERCENTILE (a rank among reference cards) or PROBABILITY (not calibrated)."
+          },
+          "status": {
+            "type": "string",
+            "description": "SHADOW, ACTIVE or RETIRED."
+          },
+          "threshold": {
+            "type": "number",
+            "description": "Score threshold for a PROBABILITY model; null for a PERCENTILE model (computed per run as 1 - k / N)."
+          },
+          "trainType": {
+            "type": "string",
+            "description": "TRAIN or RETRAIN."
+          },
+          "trainedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account that trained it."
+          }
+        }
+      },
+      "ApiResponseAiGuardModelResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AiGuardModelResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseCccdOcrResponse": {
         "type": "object",
         "properties": {
@@ -11206,6 +12452,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/CurrentUserResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseDataSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DataSummaryResponse"
           },
           "message": {
             "type": "string"
@@ -11296,6 +12557,36 @@
           },
           "data": {
             "$ref": "#/components/schemas/FareQuoteResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseFraudAlertDetailResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FraudAlertDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseFraudAlertResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FraudAlertResponse"
           },
           "message": {
             "type": "string"
@@ -11396,6 +12687,24 @@
           }
         }
       },
+      "ApiResponseListAiGuardModelResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiGuardModelResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListEntitlementApplicationResponse": {
         "type": "object",
         "properties": {
@@ -11443,6 +12752,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareMediumResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListFraudAlertResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FraudAlertResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListGateCheckResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GateCheckResponse"
             }
           },
           "message": {
@@ -11569,6 +12914,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PassengerIdentityApplicationResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListRandomSampleResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RandomSampleResponse"
             }
           },
           "message": {
@@ -11711,6 +13074,22 @@
           },
           "data": {
             "$ref": "#/components/schemas/LoginResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseMapStringObject": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {}
           },
           "message": {
             "type": "string"
@@ -12002,6 +13381,21 @@
           }
         }
       },
+      "ApiResponseRetrainSuggestionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RetrainSuggestionResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseRouteStopSequenceResponse": {
         "type": "object",
         "properties": {
@@ -12011,6 +13405,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/RouteStopSequenceResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseScoringRunResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ScoringRunResponse"
           },
           "message": {
             "type": "string"
@@ -12041,6 +13450,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/SettlementRunDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseSimulationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SimulationResponse"
           },
           "message": {
             "type": "string"
@@ -12656,6 +14080,23 @@
           }
         }
       },
+      "DataSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "simulatedFraud": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "simulatedNormal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "staffLabels": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Detail": {
         "type": "object",
         "properties": {
@@ -12684,6 +14125,24 @@
             }
           }
         }
+      },
+      "DismissFraudAlertsRequest": {
+        "type": "object",
+        "properties": {
+          "alertIds": {
+            "type": "array",
+            "description": "Ids of the alerts to dismiss, at most 200.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 200,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "alertIds"
+        ]
       },
       "DisputeStatementRequest": {
         "type": "object",
@@ -12933,6 +14392,22 @@
           }
         }
       },
+      "EvidenceRide": {
+        "type": "object",
+        "properties": {
+          "rideBusinessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "rideId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roleInAlert": {
+            "type": "string"
+          }
+        }
+      },
       "EvidenceUrlResponse": {
         "type": "object",
         "properties": {
@@ -13120,6 +14595,69 @@
           }
         }
       },
+      "FraudAlertDetailResponse": {
+        "type": "object",
+        "properties": {
+          "alertType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "explanation": {
+            "type": "string",
+            "description": "JSON explanation: reasons, features, threshold, model version."
+          },
+          "fareMediumId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fraudAlertId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passengerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resolutionAction": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rides": {
+            "type": "array",
+            "description": "Evidence rides of this alert.",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRide"
+            }
+          },
+          "riskScore": {
+            "type": "number"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "transitAccountId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "FraudAlertResponse": {
         "type": "object",
         "properties": {
@@ -13153,6 +14691,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "resolutionAction": {
+            "type": "string",
+            "description": "What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5)."
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
           "riskScore": {
             "type": "number",
             "description": "Risk score 0–1."
@@ -13168,6 +14718,26 @@
           "transitAccountId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "GateCheckResponse": {
+        "type": "object",
+        "properties": {
+          "actual": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -13931,6 +15501,19 @@
             "format": "int32",
             "description": "Total metres walked, an integer.",
             "example": 0
+          }
+        }
+      },
+      "LabelRandomSampleRequest": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 = fraud, 0 = normal.",
+            "example": 0,
+            "maximum": 1,
+            "minimum": 0
           }
         }
       },
@@ -15536,6 +17119,26 @@
           }
         }
       },
+      "RandomSampleResponse": {
+        "type": "object",
+        "properties": {
+          "fareMediumId": {
+            "type": "string"
+          },
+          "features": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "labelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RankerMetrics": {
         "type": "object",
         "properties": {
@@ -15612,6 +17215,37 @@
           "code",
           "email",
           "newPassword"
+        ]
+      },
+      "RetrainSuggestionResponse": {
+        "type": "object",
+        "properties": {
+          "minNewLabels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newLabels": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggested": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReviewFraudAlertRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "New status: UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED.",
+            "example": "CONFIRMED",
+            "minLength": 1,
+            "pattern": "UNDER_REVIEW|CONFIRMED|FALSE_POSITIVE|DISMISSED"
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "RideHistoryResponse": {
@@ -15985,6 +17619,32 @@
           "walkMin": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ScoringRunResponse": {
+        "type": "object",
+        "properties": {
+          "alertsRaised": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "randomSamples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scoredCards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shadowScored": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "type": "number"
           }
         }
       },
@@ -16538,6 +18198,26 @@
           "nQueries",
           "shares"
         ]
+      },
+      "SimulationResponse": {
+        "type": "object",
+        "properties": {
+          "alreadyExisted": {
+            "type": "boolean"
+          },
+          "fraudCards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "normalCards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "SpendingSummaryResponse": {
         "type": "object",
@@ -17366,9 +19046,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "closedMissedFareVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "closedMissedMode": {
+            "type": "string"
+          },
           "closedMissedRouteId": {
             "type": "integer",
             "format": "int32"
+          },
+          "closedMissedRouteName": {
+            "type": "string"
           },
           "coverageType": {
             "type": "string"
@@ -18125,6 +19815,21 @@
             "description": "busVnd + metroVnd + ticketVnd. Refunds are not subtracted (UNI-89 Q15 a)."
           }
         }
+      },
+      "TrainGuardModelRequest": {
+        "type": "object",
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "description": "ISOLATION_FOREST (no labels needed) or RANDOM_FOREST (learns from labelled cards).",
+            "example": "ISOLATION_FOREST",
+            "minLength": 1,
+            "pattern": "ISOLATION_FOREST|RANDOM_FOREST"
+          }
+        },
+        "required": [
+          "algorithm"
+        ]
       },
       "TrainModelRequest": {
         "type": "object",

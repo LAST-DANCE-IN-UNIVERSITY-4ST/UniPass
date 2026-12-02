@@ -72,7 +72,6 @@ import vn.unipass.repository.TicketProductRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.FareMediumService;
 import vn.unipass.service.FareService;
-import vn.unipass.service.FraudTravelAlertService;
 import vn.unipass.service.NetworkQuery;
 import vn.unipass.service.RideWalletService;
 import vn.unipass.domain.notification.NotificationEvent;
@@ -110,7 +109,6 @@ public class TapServiceImpl implements TapService {
     RideWalletService rideWalletService;
     FareService fareService;
     NetworkQuery networkQuery;
-    FraudTravelAlertService fraudTravelAlertService;
     TapEventJdbcRepository tapEventJdbcRepository;
     RideJdbcRepository rideJdbcRepository;
     RouteRepository routeRepository;
@@ -208,7 +206,6 @@ public class TapServiceImpl implements TapService {
         }
 
         FareMediumLookup medium = fareMediumService.findByQr(request.getQrCode().strip());
-        Optional<TapRecord> priorAllow = tapEventJdbcRepository.findLastAllowByMedium(medium.fareMediumId());
 
         TapType tapType = "ALIGHT".equalsIgnoreCase(request.getDirection()) ? TapType.OUT : TapType.IN;
         TapResponse response = tapType == TapType.IN
@@ -220,7 +217,6 @@ public class TapServiceImpl implements TapService {
                         + " result=" + response.resultCode()
                         + (response.rideId() == null ? "" : " ride=" + response.rideId()));
         if (response.allowed() && !response.repeatTap()) {
-            fraudTravelAlertService.checkAfterTap(medium, tappedAt, priorAllow);
             signalRideChangedAfterCommit(medium.transitAccountId());
         }
         return response.allowed() ? withGatePortrait(response, medium, businessDate) : response;

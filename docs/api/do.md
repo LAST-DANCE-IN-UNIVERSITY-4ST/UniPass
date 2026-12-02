@@ -1123,17 +1123,20 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ## Fraud
 
-Đo (Measure): fraud alerts from tap rules
+Fraud alerts of the AI Guard and the tap rules: list, detail and the staff decision (UNI-100, UNI-97). Staff only; a decision never blocks a card and never touches money.
 
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/fraud-alerts` | List fraud alerts |
+| POST | `/api/v1/fraud-alerts/dismiss` | Dismiss many alerts |
+| GET | `/api/v1/fraud-alerts/{alertId}` | One fraud alert |
+| PUT | `/api/v1/fraud-alerts/{alertId}/review` | Decide on an alert |
 
 ### GET `/api/v1/fraud-alerts`
 
 **List fraud alerts**
 
-Newest first, paged. Requires FRAUD:VIEW.
+Newest first, paged, optionally one status. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -1141,6 +1144,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
+| `status (query)` | string |  | NEW, UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED; omit for all |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -1148,7 +1152,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Status | Meaning |
 |---|---|
-| 200 | OK |
+| 200 | A page of alerts. |
+| 403 | The caller holds neither permission. |
 
 **Response data (200)**
 
@@ -1164,6 +1169,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].fraudAlertId` | string uuid |  | Alert id |
 | `data.items[].modelId` | integer int32 |  | Model that raised the alert |
 | `data.items[].passengerId` | string uuid |  |  |
+| `data.items[].resolutionAction` | string |  | What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5) |
+| `data.items[].reviewedAt` | string date-time |  |  |
+| `data.items[].reviewedBy` | string uuid |  |  |
 | `data.items[].riskScore` | number |  | Risk score 0–1 |
 | `data.items[].severity` | string |  | Severity band |
 | `data.items[].status` | string |  | Workflow status |
@@ -1173,6 +1181,77 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.totalElements` | integer int64 |  |  |
 | `data.totalPages` | integer int32 |  |  |
 | `message` | string |  |  |
+
+### POST `/api/v1/fraud-alerts/dismiss`
+
+**Dismiss many alerts**
+
+Closes the chosen alerts as DISMISSED in one step, all or none. DISMISSED makes no training label. Requires AI:FRAUD_REVIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `alertIds` | string uuid[] | yes | Ids of the alerts to dismiss, at most 200 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:FRAUD_REVIEW. |
+| 404 | One of the alerts does not exist. |
+| 422 | One of the alerts is already in a final status. |
+
+### GET `/api/v1/fraud-alerts/{alertId}`
+
+**One fraud alert**
+
+The alert with its reasons and the rides that are its evidence. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `alertId (path)` | string uuid | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller holds neither permission. |
+| 404 | No alert with this id. |
+
+### PUT `/api/v1/fraud-alerts/{alertId}/review`
+
+**Decide on an alert**
+
+Moves the alert to UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED. A final status never changes again. CONFIRMED and FALSE_POSITIVE also make a training label (1 and 0). No card is blocked. Requires AI:FRAUD_REVIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `alertId (path)` | string uuid | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | string | yes | New status: UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED. length >= 1. pattern `UNDER_REVIEW\|CONFIRMED\|FALSE_POSITIVE\|DISMISSED`. example `"CONFIRMED"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:FRAUD_REVIEW. |
+| 404 | No alert with this id. |
+| 422 | FRAUD_ALERT_STATUS_INVALID: the move is not allowed. |
 
 ## Identity
 
@@ -1999,7 +2078,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | TapResponse |  |  |
 | `data.allowed` | boolean |  |  |
 | `data.balanceVnd` | integer int64 |  |  |
+| `data.closedMissedFareVnd` | integer int64 |  |  |
+| `data.closedMissedMode` | string |  |  |
 | `data.closedMissedRouteId` | integer int32 |  |  |
+| `data.closedMissedRouteName` | string |  |  |
 | `data.coverageType` | string |  |  |
 | `data.denyReason` | string |  |  |
 | `data.destinationStopName` | string |  |  |

@@ -427,7 +427,15 @@
             "-createdBy: UUID",
             "-updatedAt: OffsetDateTime",
             "-updatedBy: UUID",
-            "-rowVersion: Integer"
+            "-rowVersion: Integer",
+            "-trainType: String",
+            "-parentModelId: Integer",
+            "-trainedBy: UUID",
+            "-approvedBy: UUID",
+            "-approvedAt: OffsetDateTime",
+            "-artifactSha256: String",
+            "-scoreType: String",
+            "-threshold: BigDecimal"
           ]
         },
         {
@@ -899,6 +907,91 @@
           ]
         },
         {
+          "id": "fraudalert",
+          "name": "FraudAlert",
+          "attributes": [
+            "-fraudAlertId: UUID",
+            "-modelId: Integer",
+            "-alertType: String",
+            "-severity: String",
+            "-riskScore: BigDecimal",
+            "-fareMediumId: UUID",
+            "-transitAccountId: UUID",
+            "-passengerId: UUID",
+            "-explanation: Map",
+            "-status: String",
+            "-reviewedBy: UUID",
+            "-reviewedAt: OffsetDateTime",
+            "-resolutionAction: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "fraudalertride",
+          "name": "FraudAlertRide",
+          "attributes": [
+            "-fraudAlertId: UUID",
+            "-rideId: Long",
+            "-rideBusinessDate: LocalDate",
+            "-roleInAlert: String",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "aifeaturesnapshot",
+          "name": "AiFeatureSnapshot",
+          "attributes": [
+            "-featureSnapshotId: Long",
+            "-businessDate: LocalDate",
+            "-subjectType: String",
+            "-subjectId: String",
+            "-featureVector: Map",
+            "-modelId: Integer",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "ailabel",
+          "name": "AiLabel",
+          "attributes": [
+            "-labelId: Long",
+            "-subjectType: String",
+            "-subjectId: String",
+            "-label: Short",
+            "-labelSource: String",
+            "-fraudAlertId: UUID",
+            "-labeledBy: UUID",
+            "-labeledAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "useraccount",
+          "name": "UserAccount",
+          "attributes": [
+            "-userAccountId: UUID"
+          ]
+        },
+        {
           "id": "passenger",
           "name": "Passenger",
           "attributes": [
@@ -917,13 +1010,6 @@
           "name": "PassengerEntitlement",
           "attributes": [
             "-passengerEntitlementId: UUID"
-          ]
-        },
-        {
-          "id": "useraccount",
-          "name": "UserAccount",
-          "attributes": [
-            "-userAccountId: UUID"
           ]
         },
         {
@@ -952,6 +1038,38 @@
           "name": "legalDocumentId"
         },
         {
+          "type": "association",
+          "from": "farerule",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "farerule",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "ticketproduct",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "ticketproduct",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
           "type": "composition",
           "from": "ticketproduct",
           "to": "ticketprice",
@@ -968,12 +1086,44 @@
           "name": "legalDocumentId"
         },
         {
+          "type": "association",
+          "from": "ticketprice",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "ticketprice",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
           "type": "aggregation",
           "from": "passenger",
           "to": "transitaccount",
           "fromMult": "0..1",
           "toMult": "0..*",
           "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "transitaccount",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "transitaccount",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "composition",
@@ -998,6 +1148,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "issuedByOrganizationId"
+        },
+        {
+          "type": "association",
+          "from": "faremedium",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "faremedium",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "composition",
@@ -1046,6 +1212,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "soldByStaffId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1110,6 +1292,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "supplementOfTicketId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1185,6 +1383,22 @@
         },
         {
           "type": "association",
+          "from": "passengerticket",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "payment",
           "to": "ticketorder",
           "fromMult": "0..*",
@@ -1206,6 +1420,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "collectedByOrganizationId"
+        },
+        {
+          "type": "association",
+          "from": "payment",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "payment",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1238,6 +1468,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "fareMediumId"
+        },
+        {
+          "type": "association",
+          "from": "physicalcardrequest",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "physicalcardrequest",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1281,6 +1527,22 @@
         },
         {
           "type": "association",
+          "from": "ticketrecommendation",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "ticketrecommendation",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "passallocation",
           "to": "passengerticket",
           "fromMult": "0..*",
@@ -1294,6 +1556,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "settlementRunId"
+        },
+        {
+          "type": "association",
+          "from": "passallocation",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "passallocation",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "composition",
@@ -1329,6 +1607,62 @@
         },
         {
           "type": "association",
+          "from": "legaldocument",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "legaldocument",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "aimodelregistry",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "aimodelregistry",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "aimodelregistry",
+          "to": "aimodelregistry",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "parentModelId"
+        },
+        {
+          "type": "association",
+          "from": "aimodelregistry",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "trainedBy"
+        },
+        {
+          "type": "association",
+          "from": "aimodelregistry",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "approvedBy"
+        },
+        {
+          "type": "association",
           "from": "concessionrefundreceipt",
           "to": "passenger",
           "fromMult": "0..*",
@@ -1350,6 +1684,22 @@
           "fromMult": "0..*",
           "toMult": "1",
           "name": "passengerEntitlementId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundreceipt",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundreceipt",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1385,11 +1735,59 @@
         },
         {
           "type": "association",
+          "from": "concessionrefundline",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundline",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "organization",
           "to": "organization",
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "parentOrganizationId"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "organization",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "route",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "route",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1408,6 +1806,22 @@
           "name": "organizationId"
         },
         {
+          "type": "association",
+          "from": "routeoperator",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "routeoperator",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
           "type": "composition",
           "from": "route",
           "to": "routevariant",
@@ -1417,11 +1831,43 @@
         },
         {
           "type": "association",
+          "from": "routevariant",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "routevariant",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "stop",
           "to": "stop",
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "parentStopId"
+        },
+        {
+          "type": "association",
+          "from": "stop",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "stop",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1438,6 +1884,22 @@
           "fromMult": "1",
           "toMult": "0..*",
           "name": "stopId"
+        },
+        {
+          "type": "association",
+          "from": "routevariantstop",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "routevariantstop",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1462,6 +1924,22 @@
           "fromMult": "0..*",
           "toMult": "0..1",
           "name": "vehicleId"
+        },
+        {
+          "type": "association",
+          "from": "afcdevice",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "afcdevice",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1593,6 +2071,22 @@
         },
         {
           "type": "association",
+          "from": "vehicle",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "vehicle",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "vehicleassignment",
           "to": "vehicle",
           "fromMult": "0..*",
@@ -1617,11 +2111,59 @@
         },
         {
           "type": "association",
+          "from": "transportmode",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "transportmode",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "timetablenotice",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "timetablenotice",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "routeservicewindow",
           "to": "timetablenotice",
           "fromMult": "0..*",
           "toMult": "1",
           "name": "timetableNoticeId"
+        },
+        {
+          "type": "association",
+          "from": "routeservicewindow",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "routeservicewindow",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1633,11 +2175,59 @@
         },
         {
           "type": "association",
+          "from": "terminaldeparture",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "terminaldeparture",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "metrolinesnapshot",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "metrolinesnapshot",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "metrostationsnapshot",
           "to": "metrolinesnapshot",
           "fromMult": "0..*",
           "toMult": "1",
           "name": "metroLineSnapshotId"
+        },
+        {
+          "type": "association",
+          "from": "metrostationsnapshot",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "metrostationsnapshot",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "association",
@@ -1649,11 +2239,179 @@
         },
         {
           "type": "association",
+          "from": "metrostationdeparture",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "metrostationdeparture",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
           "from": "publishedroutestop",
           "to": "routeservicewindow",
           "fromMult": "0..*",
           "toMult": "1",
           "name": "routeServiceWindowId"
+        },
+        {
+          "type": "association",
+          "from": "publishedroutestop",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "publishedroutestop",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "faremedium",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "fareMediumId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "reviewedBy"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "fraudalert",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "fraudalertride",
+          "to": "fraudalert",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "fraudAlertId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalertride",
+          "to": "ride",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "rideId"
+        },
+        {
+          "type": "association",
+          "from": "fraudalertride",
+          "to": "ride",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "rideBusinessDate"
+        },
+        {
+          "type": "association",
+          "from": "fraudalertride",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "fraudalertride",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "aifeaturesnapshot",
+          "to": "aimodelregistry",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "modelId"
+        },
+        {
+          "type": "association",
+          "from": "aifeaturesnapshot",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "aifeaturesnapshot",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
+        },
+        {
+          "type": "association",
+          "from": "ailabel",
+          "to": "fraudalert",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "fraudAlertId"
+        },
+        {
+          "type": "association",
+          "from": "ailabel",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "labeledBy"
+        },
+        {
+          "type": "association",
+          "from": "ailabel",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "createdBy"
+        },
+        {
+          "type": "association",
+          "from": "ailabel",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "updatedBy"
         },
         {
           "type": "aggregation",

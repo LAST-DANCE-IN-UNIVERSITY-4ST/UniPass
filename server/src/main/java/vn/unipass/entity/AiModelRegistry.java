@@ -1,12 +1,19 @@
 package vn.unipass.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
-/** One registered AI model or rule, read only (seeded by migration). Source: V21, docs/database/10-ai.md §4.1. */
+/**
+ * One registered AI model or rule. UNI-37 seeded it read only; UNI-97 writes AI Guard versions here (train, retrain, shadow, promote).
+ * Source: V21, V52, docs/database/10-ai.md §4.1; .vibe/UNI-97/SPECS.md Q33 (a).
+ */
 @Getter
 @Setter
 @SuperBuilder
@@ -44,4 +51,34 @@ public class AiModelRegistry extends BaseEntity {
 
     @Column(name = "RetiredAt")
     OffsetDateTime retiredAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "Metrics", columnDefinition = "jsonb")
+    String metrics;
+
+    @Column(name = "TrainType", length = 10)
+    String trainType;
+
+    @Column(name = "ParentModelId")
+    Integer parentModelId;
+
+    @Column(name = "TrainedBy")
+    UUID trainedBy;
+
+    @Column(name = "ApprovedBy")
+    UUID approvedBy;
+
+    @Column(name = "ApprovedAt")
+    OffsetDateTime approvedAt;
+
+    // char(64) in V52: the CHAR type code keeps schema validation (ddl-auto=validate) satisfied.
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "ArtifactSha256", length = 64)
+    String artifactSha256;
+
+    @Column(name = "ScoreType", length = 20)
+    String scoreType;
+
+    @Column(name = "Threshold", precision = 7, scale = 6)
+    BigDecimal threshold;
 }

@@ -31,5 +31,9 @@ public class FraudAlertResponse {
     String explanation;
     @Schema(description = "Workflow status.")
     String status;
+    UUID reviewedBy;
+    OffsetDateTime reviewedAt;
+    @Schema(description = "What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5).")
+    String resolutionAction;
     OffsetDateTime createdAt;
 }

@@ -1,7 +1,7 @@
 %% id: erd-m3-bao
 %% name: ERD module Xác minh và giám sát của Bảo
 %% layout: ortho
-%% partial: tblUserAccount,tblStaff,tblFareMedium,tblTransitAccount
+%% partial: tblUserAccount,tblStaff
 erDiagram
   tblPassenger {
     uuid PassengerId PK
@@ -97,45 +97,24 @@ erDiagram
     date RetentionUntil "NULL"
     timestamptz CreatedAt
   }
-  tblFraudAlert {
-    uuid FraudAlertId PK
-    integer ModelId
-    varchar(30) AlertType
-    varchar(10) Severity
-    numeric(6,5) RiskScore
-    uuid FareMediumId FK "NULL"
-    uuid TransitAccountId FK "NULL"
-    uuid PassengerId "NULL"
-    jsonb Explanation
-    varchar(15) Status
-    uuid ReviewedBy FK "NULL"
-    timestamptz ReviewedAt "NULL"
-    varchar(30) ResolutionAction "NULL"
-    timestamptz CreatedAt
-    uuid CreatedBy FK
-    timestamptz UpdatedAt
-    uuid UpdatedBy FK
-    integer RowVersion
-  }
   tblUserAccount {
     uuid UserAccountId PK
   }
   tblStaff {
     uuid StaffId PK, FK
   }
-  tblFareMedium {
-    uuid FareMediumId PK
-  }
-  tblTransitAccount {
-    uuid TransitAccountId PK
-  }
   tblUserAccount |o--o{ tblPassenger : UserAccountId
+  tblUserAccount ||--o{ tblPassenger : CreatedBy
+  tblUserAccount ||--o{ tblPassenger : UpdatedBy
   tblPassenger ||--o{ tblPassengerIdentity : PassengerId
   tblUserAccount |o--o{ tblPassengerIdentity : VerifiedBy
+  tblUserAccount ||--o{ tblPassengerIdentity : CreatedBy
+  tblUserAccount ||--o{ tblPassengerIdentity : UpdatedBy
+  tblUserAccount ||--o{ tblEntitlementType : CreatedBy
+  tblUserAccount ||--o{ tblEntitlementType : UpdatedBy
   tblPassenger ||--o{ tblPassengerEntitlement : PassengerId
   tblEntitlementType ||--o{ tblPassengerEntitlement : EntitlementTypeId
   tblStaff |o--o{ tblPassengerEntitlement : ReviewedBy
+  tblUserAccount ||--o{ tblPassengerEntitlement : CreatedBy
+  tblUserAccount ||--o{ tblPassengerEntitlement : UpdatedBy
   tblPassengerEntitlement ||--o{ tblEntitlementEvidence : PassengerEntitlementId
-  tblFareMedium |o--o{ tblFraudAlert : FareMediumId
-  tblTransitAccount |o--o{ tblFraudAlert : TransitAccountId
-  tblUserAccount |o--o{ tblFraudAlert : ReviewedBy

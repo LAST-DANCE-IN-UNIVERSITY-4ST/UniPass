@@ -1,5 +1,5 @@
 {
-  "_about": "Which module owns each of the 66 tables in the Flyway migrations, for the three module diagrams of 3.3.1 (class) and 3.3.2 (ER). Sources: P0 table lists in docs/specs/<owner>/00-module-*.md (Thu 16 tables, Chia và Duyệt 15, Đo/xác minh 14), Đo moved to Tuan Anh on 16/11/2026 (docs/report/00-phan-cong.md). Tables that no P0 list names are put with the module whose tables they reference most; those are marked in `assumed`.",
+  "_about": "Which module owns each of the 69 tables in the Flyway migrations, for the three module diagrams of 3.3.1 (class) and 3.3.2 (ER). Sources: P0 table lists in docs/specs/<owner>/00-module-*.md (Thu 16 tables, Chia và Duyệt 15, Đo/xác minh 14), Đo moved to Tuan Anh on 16/11/2026 (docs/report/00-phan-cong.md). Tables that no P0 list names are put with the module whose tables they reference most; those are marked in `assumed`. Ngày 02/12/2026 (UNI-97 Q3, CLAUDE.md): cảnh báo gian lận và UniPass Guard chuyển sang Tuấn Anh; tblFraudAlert chuyển từ m3 sang m1/m1b, thêm tblFraudAlertRide, tblAiFeatureSnapshot, tblAiLabel (V52).",
   "modules": [
     {
       "id": "m1",
@@ -47,7 +47,11 @@
         "tblMetroLineSnapshot",
         "tblMetroStationSnapshot",
         "tblMetroStationDeparture",
-        "tblPublishedRouteStop"
+        "tblPublishedRouteStop",
+        "tblFraudAlert",
+        "tblFraudAlertRide",
+        "tblAiFeatureSnapshot",
+        "tblAiLabel"
       ],
       "assumed": [
         "tblWalletPin",
@@ -111,8 +115,7 @@
         "tblPassengerIdentity",
         "tblEntitlementType",
         "tblPassengerEntitlement",
-        "tblEntitlementEvidence",
-        "tblFraudAlert"
+        "tblEntitlementEvidence"
       ],
       "assumed": [
         "tblEntitlementEvidence"
@@ -175,7 +178,11 @@
         "tblMetroLineSnapshot",
         "tblMetroStationSnapshot",
         "tblMetroStationDeparture",
-        "tblPublishedRouteStop"
+        "tblPublishedRouteStop",
+        "tblFraudAlert",
+        "tblFraudAlertRide",
+        "tblAiFeatureSnapshot",
+        "tblAiLabel"
       ],
       "assumed": []
     }

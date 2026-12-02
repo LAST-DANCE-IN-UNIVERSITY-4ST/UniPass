@@ -1,0 +1,41 @@
+{
+  "edition": "ce",
+  "vpHome": "/home/anhnt9/Visual_Paradigm_CE_18.1",
+  "diagrams": {
+    "uc-do-00-tong-quan": {
+      "name": "UC tong quan phan he Do",
+      "type": "usecase",
+      "specSha256": "cf70c17ba29325a2ed8ab2b94d6787e5993dbd9db94f4f36dc4a7a166a096171",
+      "pngSha256": "0fc5a7d38240a8d93e0042d72adee99b4907483821b8d62e2e93066c0fb68874",
+      "renderedAt": "2026-11-19T09:28:28.455Z"
+    },
+    "uc-do-01-mang-luoi-lich-chay": {
+      "name": "UC chi tiet xem mang luoi va lich chay",
+      "type": "usecase",
+      "specSha256": "031c1554f24eb4de24cdd0c39dbd18df65d674d35399f54fd2575c6138e341c6",
+      "pngSha256": "4332de98b78be1c32218efb97a12f648a23b712964dcdf2ad009b2ac2a74d990",
+      "renderedAt": "2026-11-19T09:28:28.463Z"
+    },
+    "uc-do-02-quet-the-chuyen-di": {
+      "name": "UC chi tiet quet the len va xuong",
+      "type": "usecase",
+      "specSha256": "88c49d2f0ef1bcb94fe30e0b7264faad34a0512c9a454977222b1af2ae046e44",
+      "pngSha256": "41aa3a0c0f17d3525716e56b206e392e85dba7f1149acea850263353c2a4c6fc",
+      "renderedAt": "2026-11-19T09:28:28.468Z"
+    },
+    "uc-do-03-ca-xe": {
+      "name": "UC chi tiet quan ly ca xe",
+      "type": "usecase",
+      "specSha256": "2498bc906d3e2d69ce866c680ced6c39fff47b45c4bfa3394aecc11f9ebb9d25",
+      "pngSha256": "b309ce4df54040804c6ff1ee7b7b01d3c7a4ffd0ac77f44b7f94267aeeabc7ee",
+      "renderedAt": "2026-11-19T09:28:28.470Z"
+    },
+    "uc-do-04-lich-su-chuyen-di": {
+      "name": "UC chi tiet xem lich su chuyen di",
+      "type": "usecase",
+      "specSha256": "75711244c9f40a1a5b1713807ee00ce65b8ca1505adbcb122f51f1d480b3c70f",
+      "pngSha256": "4eff46fe1dec33e4c869b5f59effdb6a0062676b9b776a0b2b9cb2d08de0bd92",
+      "renderedAt": "2026-11-19T09:28:28.472Z"
+    }
+  }
+}

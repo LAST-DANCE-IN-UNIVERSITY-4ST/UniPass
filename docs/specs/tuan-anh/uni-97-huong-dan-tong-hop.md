@@ -16,7 +16,8 @@ Người phụ trách: Tuấn Anh. Tài liệu đề xuất gốc (chi tiết h�
 9. Số liệu có nguồn: 60 giây, 80 km/h, 0,75 lấy từ đâu
 10. Hiện trạng repo, phạm vi demo và bảng câu hỏi QA
 11. Sổ công thức đầy đủ (đọc hết rồi mới chọn)
-12. Phụ lục: mã chạy lại các số trong ví dụ
+12. Phản biện đề xuất ngoài (bản dán ngày 30/11/2026)
+13. Phụ lục: mã chạy lại các số trong ví dụ
 
 ## Cách đọc
 
@@ -855,7 +856,7 @@ Luật 60 giây còn **không xét quãng đường**, nên tên "di chuyển b�
 | Cần | Kết quả tra cứu |
 |---|---|
 | **Tốc độ vận hành tối đa của xe buýt Hà Nội** | **Không có nguồn chính thức.** Ba báo cáo JICA (tôi tìm theo từ khóa km/h, chưa đọc từng trang) chỉ có tốc độ trung bình toàn mạng đường bộ 26 km/h (HAIDEP, Bảng 8.2.11, dữ liệu 2005) và giả định BRT 15 km/h (khảo sát BRT). Báo chí ghi buýt 14 đến 15 km/h, BRT 20 đến 22 km/h. Đều là **tốc độ trung bình**, không dùng làm ngưỡng |
-| **Giới hạn tốc độ đường bộ** (Thông tư 38/2024/TT-BGTVT) | **Chưa đọc được.** vbpl.vn trả 404, thuvienphapluat.vn trả 403. Không xác nhận được mức 50 km/h. QCVN 41:2024/BGTVT chỉ là quy chuẩn biển báo, không quy định tốc độ |
+| **Giới hạn tốc độ đường bộ** (Thông tư 38/2024/TT-BGTVT, Điều 6) | **Đã có**, từ ảnh Điều 6 bạn gửi (`.vibe/UNI-97/image.png`, xem mục 12.8): xe buýt tối đa **60 km/h** (đường đôi, từ hai làn) hoặc **50 km/h** (đường hai chiều, một làn) trong khu đông dân cư; **70 km/h** hoặc **60 km/h** ngoài khu đông dân cư. Đây là tốc độ **khai thác tối đa cho phép**, không phải tốc độ chạy thực tế. QCVN 41:2024/BGTVT chỉ là quy chuẩn biển báo, không quy định tốc độ |
 | **Điểm 0,75 và mức `MEDIUM`** | Tài liệu [Microsoft Entra ID Protection](https://learn.microsoft.com/en-us/entra/id-protection/concept-identity-protection-risks) chỉ chia ba mức chữ Low, Medium, High, **không có điểm số cố định**. Không có nguồn nào cho 0,75 |
 | **Ngưỡng giây cho quẹt lặp (`DUPLICATE_TAP`)** | Chưa thấy nguồn nào |
 
@@ -863,9 +864,9 @@ Luật 60 giây còn **không xét quãng đường**, nên tên "di chuyển b�
 
 | Có thể nói | **Không** được nói |
 |---|---|
-| "Trần 80 km/h lấy từ tốc độ vận hành tối đa của tàu metro 2A, theo bài báo Tạp chí Công nghiệp Mỏ số 4/2024, mục 3.3.1." | "Xe buýt Hà Nội chạy tối đa X km/h" (chưa có nguồn) |
+| "Trần 80 km/h lấy từ tốc độ vận hành tối đa của tàu metro 2A, theo bài báo Tạp chí Công nghiệp Mỏ số 4/2024, mục 3.3.1." | "Xe buýt Hà Nội chạy thực tế X km/h" (chưa có nguồn đo thực tế; chỉ có giới hạn pháp lý tối đa, xem mục 9.3) |
 | "Khoảng cách tính bằng đường chim bay nên ngưỡng không báo nhầm vì đo thiếu quãng đường." | "0,75 là điểm đã hiệu chỉnh" (không có nguồn) |
-| "Chúng em đã tìm Thông tư 38/2024 nhưng chưa đọc được bản gốc, nên chưa dùng." | "Giới hạn tốc độ đô thị là 50 km/h" (chưa xác minh) |
+| "Giới hạn pháp lý tối đa của xe buýt lấy từ Điều 6 Thông tư 38/2024/TT-BGTVT, Bảng 1 và Bảng 2 (60/50 trong khu đông dân cư, 70/60 ngoài khu đông dân cư)." | "Xe buýt chạy 60 km/h" (đó là mức **cho phép tối đa**, không phải tốc độ thực tế) |
 
 **Giới hạn phải nói thẳng:** một người có thể quẹt ở A, đổi sang phương tiện khác (taxi, xe máy) rồi quẹt ở B. Trần 80 km/h chỉ nói "đi bằng chính mạng lưới này thì không kịp". Vì vậy cảnh báo chỉ để **nhân viên xem xét**, không tự khóa thẻ.
 
@@ -1731,7 +1732,280 @@ Nguồn: Gama và cộng sự, ACM Computing Surveys, 2014. Các ngưỡng 0,10 
 
 ---
 
-## 12. Phụ lục: mã chạy lại các số trong ví dụ
+## 12. Phản biện đề xuất ngoài (bản dán ngày 30/11/2026)
+
+Bạn dán một đề xuất chốt AI Guard do một nguồn khác viết. Mục này đọc từng ý, đối chiếu với **repo, cơ sở dữ liệu và các lần tính ở trên**, rồi kết luận: đồng ý, đồng ý một phần, không đồng ý, hoặc chưa kiểm chứng được. Đây là phản biện của tôi, **không phải quyết định**. Quyết định nằm ở các câu Q trong `SPECS.md` (cột Answer).
+
+Một lưu ý chung: bản đề xuất ngoài có một số câu dẫn nguồn kiểu "Vanban Chinh Phu", "Springer Link", "byteboon.com" gắn vào các ý rất chung, và có câu "mình đã kiểm tra văn bản chính thức". Tôi **không kiểm chứng được** các dẫn nguồn đó, nên ở dưới tôi chỉ tin những gì đối chiếu được với file trong repo hoặc tính lại được.
+
+### 12.1 Tóm tắt một bảng
+
+| # | Ý của đề xuất ngoài | Kết luận | Lý do ngắn |
+|---|---|---|---|
+| 1 | Nguyên tắc: AI phát hiện, nhân viên xác minh, hệ thống không tự kết luận | **Đồng ý** | Khớp srs-10b §1.5, UP-AI-04 |
+| 2 | Phân biệt phát hiện bất thường và phát hiện gian lận | **Đồng ý** | Đúng, và nên nói với hội đồng |
+| 3 | Isolation Forest không trả xác suất, dùng xếp hạng phân vị, đừng nói "99,8% gian lận" | **Đồng ý** | Đúng. Tôi bổ sung hai hạn chế ở 12.2 |
+| 4 | Bỏ τ = 0,7, chuyển τ = 0,99 | **Đồng ý một phần** | Đúng khi điểm là phân vị. Nhưng 0,99 gây quá tải ở quy mô 10.000 thẻ (12.3) |
+| 5 | Bảng mức NORMAL, LOW, MEDIUM, HIGH, CRITICAL | **Đồng ý một phần** | Mâu thuẫn với ngưỡng 0,99 và với ràng buộc cơ sở dữ liệu (12.4) |
+| 6 | Bộ tham số k = 20, R_min = 0,80, P_min = 0,60... | **Đồng ý một phần** | Recall@20 không thể đạt 0,80 trong chính dữ liệu demo (12.5) |
+| 7 | Dữ liệu mô phỏng 3.090 thẻ, có ca khó | **Đồng ý một phần, rồi đồng ý hẳn (Q46 a)** | Với 3.090 thẻ, chia 70/15/15 làm tập test chỉ khoảng 13 ca gian lận (12.6). Đã tăng lên 7.000 thẻ (6.800 + 200) để mỗi tập validation và test có khoảng 30 ca |
+| 8 | **(Thay bởi Q44 a)** Q4: giữ 60 giây làm luật `DUPLICATE_TAP`, giới hạn cùng thẻ, cùng cổng, cùng thao tác | **Đồng ý một phần** | Quẹt lặp vào lúc đang có chuyến mở đã bị từ chối ở cổng, nên không nằm trong cặp `ALLOW` (12.7) |
+| 9 | Q5: tách tốc độ buýt và metro, bỏ trần 80 chung | **Đồng ý, số liệu đã đối chiếu được** | Số 60/50/70/60 đúng với ảnh Điều 6 bạn gửi. Tôi đã sửa nhận định sai trước đó (12.8) |
+| 10 | Tính "thời gian tối thiểu hợp lý theo lịch trình" | **Hay về nguyên tắc, thiếu dữ liệu** | P0 không có bảng lịch trình (12.8) |
+| 11 | Đề xuất sự kiện `IMPOSSIBLE_TRANSFER` | **Phải hỏi trước** | Không có trong CHECK của `tblFraudAlert`, thêm là đổi schema (12.4) |
+| 12 | Q13: Isolation Forest trước, Random Forest sau, không trộn điểm | **Đồng ý** | Trùng gợi ý (c) của tôi |
+| 13 | Random Forest học từ nhãn nhân viên, cần 30 gian lận và 100 bình thường | **Đồng ý một phần** | Thiếu vấn đề lệch chọn mẫu (12.9) |
+| 14 | Q14 Retrain thủ công, Shadow, Rollback | **Đồng ý** | Trùng gợi ý của tôi |
+| 15 | Q16 chấm theo lô và bấm nút | **Đồng ý** | Trùng gợi ý của tôi |
+| 16 | Q17 chỉ dùng numpy, scikit-learn, joblib, không SHAP | **Đồng ý** | Khớp `api/pyproject.toml`. Chú ý tham chiếu tài liệu bản 1.9.1 trong khi repo ghim 1.6.0 (12.10) |
+| 17 | Q19 ma trận 4 vai trò AI Reviewer, Trainer, Approver, System Admin | **Đồng ý một phần** | Các vai trò này **chưa có** trong RBAC (12.10) |
+| 18 | Danh sách 9 đặc trưng, lưu cả giao dịch bị từ chối | **Đồng ý một phần** | Giao dịch bị từ chối **đã được lưu** (`tblTapAttempt`). Vài đặc trưng thiếu dữ liệu nguồn (12.10) |
+| 19 | Model card với trạng thái ACTIVE, SHADOW, ARCHIVED | **Sai một chỗ** | Cơ sở dữ liệu dùng `RETIRED`, không có `ARCHIVED` (12.4) |
+| 20 | Đoạn trả lời hội đồng | **Dùng được, sửa hai câu** | Câu "giảm công việc, cải thiện khả năng phát hiện" là mục tiêu, chưa phải kết quả (12.11) |
+
+### 12.2 Điểm 3: xếp hạng phân vị, và hai hạn chế đề xuất ngoài không nhắc
+
+Đề xuất ngoài đúng ở ba ý: (1) điểm thô của Isolation Forest không phải xác suất (trong `scikit-learn`, `decision_function` càng thấp càng bất thường), (2) có thể đổi sang xếp hạng phân vị trong nhóm tham chiếu, (3) không được nói "99,8% xác suất gian lận". Cách này cũng nằm trong số các phương án tôi đã trình bày ở Q7.
+
+Hai hạn chế cần nói thật:
+
+**Hạn chế 1: luôn có một tỷ lệ cố định bị gắn cờ, dù không có gian lận.** Phân vị 0,99 nghĩa là 1% thẻ **của nhóm tham chiếu** nằm trên ngưỡng *theo định nghĩa*. Nếu hôm nay không có gian lận nào, hệ thống vẫn báo khoảng 1% thẻ bình thường. Khi nói với hội đồng, đây là "ưu tiên xem xét", không phải "phát hiện gian lận".
+
+**Hạn chế 2: ý nghĩa của điểm đổi khi đổi model.** Giai đoạn 1 (Isolation Forest) điểm là phân vị. Giai đoạn 3 (Random Forest) điểm là xác suất dự đoán của cây, chưa hiệu chỉnh. Hai thứ này **không so sánh trực tiếp được**, nên một ngưỡng τ chung cho cả hai giai đoạn là sai. Cần lưu **loại điểm và ngưỡng τ theo từng version model** (vào `tblAiModelRegistry.Metrics` hoặc cột mới, tùy Q18). Điều kiện QG1 (F2 mới ≥ F2 cũ) cũng phải đo bằng cùng một thước trên cùng tập test.
+
+Ngoài ra nhóm tham chiếu phải **cố định lúc train và lưu cùng file model**. Nếu tính phân vị lại trên từng đợt dữ liệu mới thì ngưỡng 0,99 luôn bắt đúng 1% đợt đó.
+
+### 12.3 Điểm 4: τ = 0,99 gây quá tải ở quy mô 10.000 thẻ
+
+Đề xuất ngoài đúng khi chỉ ra τ = 0,7 sai với điểm phân vị (sẽ gắn cờ khoảng 30%). Tôi nhận phần sai này: trong bản hướng dẫn, ví dụ Nam có điểm thô 0,674 đem so với τ = 0,7 là **lẫn hai loại điểm**.
+
+Nhưng τ = 0,99 cũng chưa ổn khi đặt cạnh k = 20:
+
+```
+Số thẻ chấm mỗi lượt       N = 10.000   (ví dụ của chính đề xuất ngoài)
+Tỷ lệ vượt ngưỡng          1 − τ = 1 − 0,99 = 0,01
+Số cảnh báo mỗi lượt       10.000 × 0,01 = 100
+Sức xem mỗi ngày           k = 20
+Ca không ai xem            100 − 20 = 80   (80%)
+```
+
+Muốn số cảnh báo khớp sức xem, chọn τ theo k:
+
+```
+τ = 1 − ( k ÷ N ) = 1 − ( 20 ÷ 10.000 ) = 1 − 0,002 = 0,998
+```
+
+Nên nói với hội đồng: "τ không tự đặt mà suy ra từ năng lực xem xét k và số thẻ N", thay vì "τ = 0,99". Đây là một ý hay hơn bản đề xuất ngoài, và có đủ nguồn từ chính các tham số đã nêu. Đã ghi thành câu **Q27**.
+
+### 12.4 Điểm 5, 11, 19: ba chỗ mâu thuẫn với cơ sở dữ liệu thật
+
+Tôi đối chiếu với các migration đã có:
+
+| Đề xuất ngoài viết | Cơ sở dữ liệu thật | Nguồn |
+|---|---|---|
+| Mức `NORMAL` | `Severity` chỉ được `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`. `NORMAL` không có (điểm dưới ngưỡng thì **không tạo hàng** cảnh báo) | `V12__ai_idempotency.sql` (`CK_tblFraudAlert_Severity`) |
+| Sự kiện `IMPOSSIBLE_TRANSFER` | `AlertType` chỉ được 6 giá trị: `PASS_SHARING`, `IMPOSSIBLE_TRAVEL`, `DUPLICATE_TAP`, `EXCESSIVE_INFERRED_EXIT`, `BALANCE_MISMATCH`, `VELOCITY`. Thêm giá trị mới là **sửa ràng buộc CHECK bằng migration, tức đổi schema** | `V12`, `10-ai.md` §4.3 |
+| Trạng thái model `ARCHIVED` | `Status` chỉ được `SHADOW`, `ACTIVE`, `RETIRED` | `V21__ai_model_registry.sql` (`CK_tblAiModelRegistry_Status`) |
+
+Hệ quả cho bảng mức độ của đề xuất ngoài: với τ = 0,99, dải **LOW (0,95 đến dưới 0,99) nằm dưới ngưỡng**, nên **không bao giờ sinh cảnh báo**. Bảng tự mâu thuẫn. Hai cách sửa:
+
+- (a) Hạ τ xuống 0,95 để LOW có cảnh báo, nhưng khi đó quá tải gấp 5 lần (12.3).
+- (b) Bỏ LOW và NORMAL, chỉ dùng `MEDIUM` (từ τ) và `HIGH`. Đúng với ràng buộc hiện có và với năng lực xem xét.
+
+Khuyên (b). `CRITICAL` giữ làm mức người xác lập, như đề xuất ngoài nói (AI không tự gán). Đã ghi thành câu **Q29**.
+
+### 12.5 Điểm 6: Recall tối thiểu 0,80 và k = 20 mâu thuẫn nhau
+
+Bộ tham số của đề xuất ngoài có R_min = 0,80 và k = 20. Hai thứ này xung đột nếu Recall đo trên 20 ca đầu:
+
+```
+Recall@k tối đa = k ÷ (số gian lận thật)
+```
+
+Với tập test của lần chạy mô phỏng ở mục 6 (27 ca gian lận trong 927 thẻ):
+
+```
+Recall@20 tối đa = 20 ÷ 27 = 0,74    nhỏ hơn R_min = 0,80
+```
+
+> Cập nhật 01/12/2026 (Q46 a): demo dùng 7.000 thẻ (6.800 + 200), tập test 15% có khoảng 30 ca gian lận, nên Recall@20 tối đa = 20 ÷ 30 = **0,67**, vẫn nhỏ hơn R_min = 0,80. Số 20 ÷ 27 ở trên là của lần chạy thử cũ.
+
+Với ví dụ 10.000 thẻ và 2,91% gian lận (khoảng 291 ca): Recall@20 tối đa = 20 ÷ 291 = 0,069.
+
+Phải định nghĩa rõ: **R_min đo trên mọi ca vượt τ, không phải trên 20 ca đầu**. Còn **P_min đo trên 20 ca đầu** (Precision@20). Đã ghi thành câu **Q28**.
+
+Một chi tiết nhỏ: ví dụ chi phí của đề xuất ngoài đúng số học (A: 5×5 + 10 = 35; B: 2×5 + 20 = 30).
+
+### 12.5.1 Nguồn của D9 (hai ngưỡng) và một lỗi tôi tìm ra khi đọc nguồn
+
+Đã mở và đọc ngày 01/12/2026. Câu trích ngắn, giữ nguyên tiếng Anh.
+
+**Nguồn 1. scikit-learn 1.6, mục "Tuning the decision threshold for class prediction"** (https://scikit-learn.org/1.6/modules/classification_threshold.html).
+
+- "...they are most certainly not ideal for most use cases." (nói về ngưỡng mặc định 0,5). Lý do: bỏ sót một ca ung thư tốn hơn nhiều so với xét nghiệm thêm, nên nên chọn ngưỡng thấp hơn 0,5.
+- "The optimum threshold is chosen to maximize a given metric." và "...a utility metric defined by the business".
+- **"You should never use the same data for training the classifier and tuning the decision threshold due to the risk of overfitting."**
+
+**Nguồn 2. scikit-learn 1.6, ví dụ cost-sensitive** (https://scikit-learn.org/1.6/auto_examples/model_selection/plot_cost_sensitive_learning.html). Ví dụ German credit: "misclassifying a 'bad' credit as 'good' is five times more costly on average than misclassifying a 'good' credit as 'bad'". Ma trận lợi ích là -1 cho báo nhầm và -5 cho bỏ sót, ngưỡng được chọn bằng `TunedThresholdClassifierCV` trên **dữ liệu train** (kiểm chéo 5 phần), rồi đánh giá trên tập kiểm. Đây là nguồn cho **cách làm** (chọn ngưỡng theo chi phí). Tỷ lệ 5:1 của ví dụ là của bài tín dụng, **không chứng minh c_FN = 5 đúng cho UniPass**.
+
+**Nguồn 3. Fraud Detection Handbook** (ULB Machine Learning Group; https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_4_PerformanceMetrics/TopKBased.html và .../Summary.html).
+
+- P@k(d) = |A_d^Fraud| / k, trong đó k là "the number of alerts that investigators can process during a day". Lý do: "The process of contacting cardholders is time-consuming, and the number of fraud investigators is limited."
+- Ví dụ của sách dùng k = 100, không giải thích vì sao 100. Sách cũng nêu: ngày có 55 giao dịch gian lận thì "the maximum P@100(129) which can be achieved is 55/100=0.55", tức độ chính xác tối đa bị chặn bởi k so với số gian lận. Phép chặn **Recall@k ≤ k ÷ số gian lận** ở mục 12.5 cùng bản chất, nhưng sách **không** nói câu đó về Recall.
+- Phần Summary: "The cost structure of a fraud detection system is however complex, if not impossible, to determine." Sách khuyên đánh giá bằng ba thước: AUC ROC, Average Precision và CP@k. Câu này nghĩa là c_FN = 5 phải được ghi rõ là **giả định demo**, đúng như Q9.
+- Sách trích Dal Pozzolo (2015, luận án ULB) và Dal Pozzolo và cộng sự (2017, IEEE TNNLS 29(8):3784-3797) cho P@k. Hai bài này tôi chưa mở.
+
+**Kết luận về nguồn.** Hai nửa của D9 đều có nguồn: chọn ngưỡng theo chi phí (nguồn 1, 2) và giới hạn cảnh báo theo sức người duyệt (nguồn 3). **Không có nguồn nào nêu tên "hai ngưỡng"**, và phép tính 20 ÷ 36 = 0,56 là toán của dự án trên dữ liệu mô phỏng. Khi trình bày, nói "thiết kế của dự án, dựa trên hai thực hành có nguồn".
+
+**Lỗi tìm được (D9b).** Hiện `api/application/guard_train.py` chọn τ\* **trên tập kiểm** rồi đo Precision, Recall, F1, F2 và QG2 **cũng trên tập kiểm đó**. Điều này đúng thứ nguồn 1 cấm: dùng cùng dữ liệu để chọn ngưỡng và để đánh giá, nên số đo bị lạc quan. Đề xuất sửa: chọn τ\* bằng **điểm ngoài-phần (out-of-fold)** trên phần train (code đã có 5 phần kiểm chéo), rồi áp **ngưỡng đã cố định** đó lên tập kiểm. Tập kiểm chỉ để đo. Đã sửa. Q43 (a) dùng điểm ngoài-phần, sau đó Q46 (a) ngày 01/12/2026 thay bằng **tập validation riêng**: dữ liệu mô phỏng tăng lên 6.800 + 200 thẻ, chia 70/15/15 (mỗi tập validation và test có khoảng 30 ca gian lận). τ\* chọn trên validation, tập kiểm chỉ đo; model card ghi `thresholdSource = VALIDATION`. Khi Retrain, version cha và version mới cùng được chọn ngưỡng trên validation mới. Kiểm chéo 5 phần trên train vẫn giữ để báo độ ổn định.
+
+### 12.5.2 Nguồn cho danh sách đặc trưng F2 đến F12 (tra ngày 01/12/2026, chưa đủ)
+
+Câu hỏi: đặc trưng nào UniPass nên dùng, theo nguồn chính thức và dataset đã được chứng minh. **Kết quả thẳng thắn: chưa có nguồn nào xác nhận danh sách F2 đến F12.** Cụ thể:
+
+| Điều tìm được | Nguồn | Giá trị với UniPass |
+|---|---|---|
+| Đặc trưng "gộp theo cửa sổ thời gian" để đặt một giao dịch vào bối cảnh các giao dịch trước và hồ sơ chủ thẻ. Ví dụ đặc trưng rủi ro theo cửa sổ 1, 7, 30 ngày | Fraud Detection Handbook, chương Baseline feature transformation và chương FDS (https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/BaselineFeatureTransformation.html) | Nguồn cho **cách làm** (gộp đếm theo cửa sổ: F2, F6, F7, F12). Không nói đặc trưng cụ thể của giao thông |
+| RFM (gần đây, tần suất, giá trị) là khung được nhiều nghiên cứu thẻ tín dụng dùng; chưa có đồng thuận về chọn cửa sổ thời gian | Khảo sát "Credit card fraud detection using machine learning: A survey" (https://arxiv.org/pdf/2010.06479) | Cho thấy độ dài cửa sổ (10 phút, 24 giờ của ta) **không có chuẩn**, phải ghi là giả định |
+| Chấm điểm bất thường trên dữ liệu thẻ giao thông, dùng học sâu, độ lệch dạng z-score | "Mobility Irregularity Detection with Smart Transit Card Data" (https://pmc.ncbi.nlm.nih.gov/articles/PMC7206176/) | Liên quan nhất về chủ đề. **Chưa đọc được nội dung** (trang bị chặn bằng reCAPTCHA), nên chưa trích đặc trưng nào |
+| Một thẻ quẹt ở hai nơi quá xa nhau thì nghi dùng chung (tap velocity) | Trang hướng dẫn thực hành transit-fare.org | Cùng ý với F4. **Không phải bài báo thẩm định**, chỉ là bài viết thực hành |
+| Phát hiện gian lận quẹt thẻ bằng camera CCTV và âm thanh, độ chính xác 89,5%, precision 87,2%, recall 84,0% | arXiv 2510.02165 (Wauyo và cộng sự, Carnegie Mellon University Africa, bản tiền ấn phẩm, 10/2025). Đã đọc phần tóm tắt và phần dữ liệu | Hỗ trợ ý **hướng phát triển** (camera, quét mặt, đưa máy cho người sau quẹt). Dữ liệu là bộ tự thu 820 cặp video-âm thanh, **không phải dataset công khai**, và không dùng đặc trưng quẹt thẻ |
+| Dataset công khai: ULB Credit Card Fraud (đặc trưng đã PCA, ẩn nghĩa) và IEEE-CIS (Vesta, khoảng 590 nghìn giao dịch, 3,5% gian lận) | Fraud Dataset Benchmark (https://arxiv.org/pdf/2208.14417) | **Không dùng được** để chứng minh đặc trưng của UniPass: đều là thẻ tín dụng, không có quãng đường, tốc độ, chuyến đi. Chỉ dùng làm tham chiếu cho quy trình đánh giá |
+
+**Kết luận.** Tôi không tìm thấy dataset công khai nào về dùng chung vé hay gian lận thẻ giao thông có nhãn thật. Nên các đặc trưng F2 đến F12 là **giả thuyết của dự án**, có nguồn cho cách gộp theo cửa sổ nhưng không có nguồn cho từng đặc trưng. Dữ liệu mô phỏng do ta tự viết nên cũng không chứng minh được gì ngoài việc model học lại quy tắc đó (mục 6.3). Việc còn lại để có nguồn tốt hơn: đọc PMC7206176 (cần bạn mở và dán nội dung), và hỏi đơn vị vận hành xem họ có dữ liệu gian lận thật không.
+
+### 12.6 Điểm 7: chia 70/15/15 làm tập test quá nhỏ
+
+Với 90 ca gian lận, tập test 15% chỉ có khoảng 13 đến 14 ca (90 × 0,15 = 13,5). Bỏ sót thêm một ca là Recall tụt khoảng 7 điểm phần trăm. Chỉ số trên tập này **rất nhiễu**. Đề xuất ngoài đã thừa nhận điều này và khuyên báo TP, FP, FN, TN. Tôi đồng ý, và thêm hai cách giảm nhiễu:
+
+- Tăng số ca gian lận mô phỏng (ví dụ 300 thay vì 90).
+- Hoặc dùng kiểm tra chéo nhiều lần và báo khoảng dao động, thay vì một con số.
+
+Hai điểm tôi **không đồng ý**:
+
+- Bản mô phỏng của tôi mỗi thẻ chỉ một hàng, nên câu "cùng một thẻ không xuất hiện ở cả train và test" không có tác dụng trong lần chạy thử. Nó chỉ có nghĩa khi mỗi thẻ có nhiều cửa sổ thời gian.
+- Chia **ngẫu nhiên** (phân tầng) dễ làm tương lai lọt vào quá khứ. Đề xuất gốc (mục 5.3) chia **theo thời gian** (3 tuần đầu để train, tuần cuối để test). Với dữ liệu thật hoặc dữ liệu nhiều ngày nên giữ cách chia theo thời gian.
+
+Các "ca khó" mà đề xuất ngoài liệt kê (đổi điện thoại mới, nhiều lần QR hết hạn do lỗi thao tác, chuyển tuyến hợp lệ) **thực tế hơn** các ca khó trong lần chạy thử của tôi. Nên dùng. Nhưng nhớ rằng nhãn mô phỏng do **quy tắc người viết ra**, nên model chỉ chứng minh học được quy tắc đó (xem mục 6.3).
+
+### 12.7 Điểm 8: quẹt lặp không nằm trong cặp `ALLOW`
+
+Đề xuất ngoài đặt `DUPLICATE_TAP` cho "cùng thẻ, cùng cổng, cùng loại thao tác, trong 60 giây". Tôi kiểm tra cổng quẹt:
+
+- `TapServiceImpl.java` dòng 402 ném `TAP_ALREADY_IN` khi hành khách đang có chuyến chưa quẹt ra. Mã lỗi này có trong `ErrorCode.java` dòng 120.
+- Một lượt bị từ chối **được ghi vào `tblTapAttempt`**, không vào `tblTapEvent` (`07-afc-events-rides.md` mục 4.2b).
+
+Vậy quẹt vào lần hai ngay sau lần một (cùng cổng) thường bị **từ chối** chứ không phải hai lượt `ALLOW`. Luật `DUPLICATE_TAP` phải đọc **`tblTapAttempt`**, không chỉ cặp `ALLOW` như luật 60 giây hiện tại (`FraudTravelAlertServiceImpl`). Tôi chưa đọc hết ngữ cảnh dòng 402, nên cần kiểm tra khi lập kế hoạch.
+
+Hai điểm khác: "cổng" cần định nghĩa bằng `DeviceId` hay `StopId` (hai cột khác nhau), và ngưỡng 60 giây vẫn chỉ là **giá trị demo** chưa có nguồn. Đã ghi thành câu **Q30**.
+
+> **Cập nhật 01/12/2026 (Q44 a):** quẹt lặp trên cùng thiết bị là thao tác bình thường (hành khách bấm hai lần), nên hệ thống **không tạo cảnh báo** từ luật `DUPLICATE_TAP` nữa. Quẹt lặp chỉ còn là đặc trưng F12 (số lần trong 24 giờ) đưa vào model. Việc đưa máy cho người đi sau quẹt thuộc **hướng phát triển** (camera, quét mặt), nằm ngoài phạm vi. Các câu Q4 (b), Q30, Q42 và D11 không còn áp dụng; Q44 thay thế.
+
+### 12.8 Điểm 9, 10: tốc độ buýt và metro
+
+**Hướng đi đúng.** Tôi đồng ý không dùng một ngưỡng 80 km/h cho mọi trường hợp, và đồng ý ý "tách buýt và metro". Đề xuất ngoài cũng đúng khi nói tốc độ thiết kế không phải tốc độ vận hành thực tế.
+
+**Số liệu pháp lý: đã đối chiếu được với ảnh bạn gửi.** Ban đầu tôi ghi "chưa kiểm chứng và có dấu hiệu gắn sai điều" và đoán xe buýt có thể thuộc Điều 7. **Nhận định đó sai.** Đoạn bạn dán ở Q31 cho thấy Điều 7 là xe máy chuyên dùng và xe gắn máy (40 km/h), Điều 8 là xe bốn bánh có gắn động cơ. Ảnh Điều 6 (`.vibe/UNI-97/image.png`) cho thấy:
+
+| Bảng trong Điều 6 | Loại xe | Đường đôi hoặc một chiều từ hai làn | Đường hai chiều hoặc một chiều một làn |
+|---|---|---|---|
+| Bảng 1, **trong** khu đông dân cư | "Các loại xe cơ giới, trừ các xe được quy định tại Điều 7 và Điều 8" (**gồm xe buýt**) | **60 km/h** | **50 km/h** |
+| Bảng 2, **ngoài** khu đông dân cư | Dòng riêng: "Xe buýt; ô tô đầu kéo sơ mi rơ moóc (trừ xi téc); xe mô tô; ô tô chuyên dụng (trừ ô tô trộn vữa, trộn bê tông lưu động)" | **70 km/h** | **60 km/h** |
+
+Vậy 60/50/70/60 cho xe buýt **đúng**. Ba lưu ý:
+
+- Ảnh chỉ cắt phần Điều 6, không có tiêu đề văn bản. Tôi ghi nhận là "ảnh do người dùng cung cấp, thuộc Thông tư 38/2024/TT-BGTVT theo lời người dùng". Nên giữ ảnh này và ghi số hiệu văn bản đầy đủ trong báo cáo.
+- Đây là **tốc độ khai thác tối đa cho phép**, không phải tốc độ buýt chạy thực tế (buýt Hà Nội chạy thực tế chậm hơn nhiều, mục 9.3). Dùng làm **trần để gọi là bất khả thi** thì hợp lý, vì chạy nhanh hơn mức luật cho phép là bất thường.
+- Đường cao tốc **không** nằm trong Điều 6 ("trừ đường cao tốc"). Nếu có tuyến buýt đi đường cao tốc thì cần quy định khác.
+
+Nguồn đã thấy trong kết quả tìm kiếm (chưa đọc nội dung): [Hoa Tiêu](https://hoatieu.vn/phap-luat/thong-tu-38-2024-tt-bgtvt-227183), [LuatVietnam](https://luatvietnam.vn/tin-van-ban-moi/da-co-thong-tu-38-2024-tt-bgtvt-quy-dinh-toc-do-va-khoang-cach-an-toan-cua-xe-co-gioi-xe-may-chuyen-dung-186-100059-article.html), [bản văn bản vbpl.vn](https://vbpl.vn/TW/Lists/vbpq/Attachments/173068/Th%C3%B4ng%20t%C6%B0%20s%E1%BB%91%2038.2024.TT-BGTVT.docx).
+
+**Chọn trần nào cho xe buýt (câu Q32).** Có ba cách:
+
+```
+(a) 60 km/h : trần trong khu đông dân cư, đường đôi. Bắt chặt hơn, nhưng một chuyến buýt có thể đi qua đoạn ngoài khu dân cư (trần 70)
+(b) 70 km/h : trần cao nhất của xe buýt ngoài cao tốc. Thận trọng hơn: ít báo nhầm, có thể bỏ sót ca chỉ bất khả thi ở 60 đến 70
+(c) Theo từng đoạn: cần biết đoạn nào là "khu đông dân cư", mà P0 không có cột này
+```
+
+Lưu ý `tblStop.ZoneCode` chỉ có `RING1` hoặc `OUTSIDE`. RING1 là khái niệm miễn cước theo NQ 68/2026 và **không đồng nghĩa** với "khu vực đông dân cư" của Thông tư 38, nên không được dùng thay.
+
+**Tốc độ tối đa của metro cũng ghi không thống nhất.** Bài báo Tạp chí Công nghiệp Mỏ số 4/2024 ghi 90 km/h là **tốc độ thiết kế tối đa** và 80 km/h là **tốc độ vận hành tối đa**. Báo chí (PLO) ghi 80 km/h là "tốc độ thiết kế". Cần ghi theo bài báo khoa học, có trích mục 3.3.1 b.
+
+**"Thời gian tối thiểu theo lịch trình" cần dữ liệu P0 chưa có.** Ý tưởng so sánh thời gian thực giữa hai lần quẹt với thời gian di chuyển tối thiểu là **đúng hướng và có thể chính xác hơn** công thức khoảng cách chia thời gian. Nhưng tôi tìm trong `docs/database/` và **không thấy bảng lịch trình, biểu đồ chạy hay thời gian chuyển tuyến**. Cái P0 có là `tblRouteVariantStop.CumulativeDistanceM` (cự ly cộng dồn dọc tuyến) và `tblStop` (tọa độ). Từ hai nguồn này làm được:
+
+```
+Cùng một tuyến      :  d_mạng = |CumulativeDistanceM(B) − CumulativeDistanceM(A)|
+Khác tuyến          :  d = khoảng cách Haversine (đường chim bay, luôn ngắn hơn đường thật)
+Thời gian tối thiểu :  Δt_min = d ÷ v_max(theo loại phương tiện)
+```
+
+Chờ lịch trình thì thêm dữ liệu, tức đổi schema và ngoài P0. Đã ghi thành câu **Q31**.
+
+**Giới hạn cần nói thật.** Một người có thể quẹt ở A, đổi sang taxi hoặc xe máy rồi quẹt ở B. Trần tốc độ của mạng lưới chỉ nói "đi bằng chính mạng này thì không kịp". Vì vậy kết quả luôn là "hành trình không hợp lý theo dữ liệu", chưa phải gian lận, và chỉ để nhân viên xem.
+
+### 12.9 Điểm 13: nhãn của nhân viên bị lệch chọn mẫu
+
+Đề xuất ngoài nói Random Forest học từ nhãn nhân viên xác nhận, tối thiểu 30 ca gian lận và 100 ca bình thường. Cái bị thiếu là **lệch chọn mẫu**:
+
+- Nhân viên chỉ xem các ca **model đã báo** (vượt τ).
+- Thẻ dưới ngưỡng **không bao giờ được gắn nhãn**, kể cả khi đó là gian lận bị bỏ sót.
+- Nên tập nhãn chỉ chứa ca "đáng ngờ theo model". Random Forest học trên đó sẽ giỏi phân biệt trong vùng đáng ngờ, nhưng **không học được những gì model cũ bỏ sót**, và điểm của nó khi áp lên toàn bộ thẻ bị lệch.
+
+Cách chữa (đã có trong gợi ý Q20 và mục 7): **mỗi ngày lấy một số thẻ ngẫu nhiên dưới ngưỡng để nhân viên gắn nhãn**, và ghi nguồn nhãn (từ cảnh báo hay từ mẫu ngẫu nhiên). Dal Pozzolo và cộng sự (IEEE TNNLS, 2017) phân biệt nhãn phản hồi và nhãn đến chậm vì lý do này. Cần chốt **số mẫu ngẫu nhiên mỗi ngày** (câu Q28).
+
+Thêm một chi tiết: với τ rất cao thì phần lớn ca xem là báo nhầm, nên nhãn "bình thường" tích lũy nhanh hơn nhãn "gian lận" nhiều. Điều kiện "30 gian lận và 100 bình thường" có thể mất rất lâu mới đủ gian lận. Điều này đã được đề xuất ngoài nói gián tiếp ("đừng nhầm 30 nhãn với đủ dữ liệu").
+
+### 12.10 Điểm 16, 17, 18: ba kiểm tra nhỏ
+
+**Thư viện (Q17).** Đề xuất ngoài dẫn tài liệu `scikit-learn 1.9.1`, còn repo ghim `scikit-learn==1.6.0` (`api/pyproject.toml`). Khi viết tài liệu đồ án phải trích tài liệu **bản 1.6**. Hành vi của `IsolationForest.decision_function` mô tả đúng ở cả hai bản, nhưng không nên để hội đồng thấy hai số phiên bản lệch nhau.
+
+**Phân quyền (Q19).** Các vai trò AI Reviewer, AI Trainer, AI Approver **chưa có**. Vai trò hiện có trong `docs/database/01-iam-rbac.md` dòng 360 đến 369 gồm `OPERATOR_STAFF`, `REGULATOR_APPROVER`, `AUDITOR`... và quyền hiện có là `FRAUD:VIEW`. Việc thêm vai trò hay quyền là phần của Kiên. Ma trận của đề xuất ngoài dùng được làm **bản nháp để đưa cho Kiên**, với nguyên tắc người Train không được tự duyệt (khớp QG6).
+
+**Đặc trưng và dữ liệu nguồn (mục "Những Feature nên có").** Câu "phải lưu cả giao dịch bị từ chối" đã được **đáp ứng**: `tblTapAttempt` (`V43__tap_attempt.sql`) ghi mọi lượt từ chối. Chín đặc trưng đề xuất ngoài đưa ra:
+
+| Đặc trưng | Có dữ liệu nguồn trong P0 không |
+|---|---|
+| `tap_count_1h`, `tap_count_24h`, `distinct_device_count`, `expired_qr_count_24h`, `failed_tap_count_24h`, `duplicate_tap_count` | Có: `tblTapEvent`, `tblTapAttempt` |
+| `concurrent_usage_flag` | Có thể: chuyến mở chồng nhau (`tblRide.Status = OPEN`) và nhiều thiết bị |
+| `impossible_transfer_count` | Cần quy tắc thời gian di chuyển tối thiểu (xem 12.8, Q31) |
+| `route_deviation_count` | **Chưa định nghĩa**: "khác biệt so với thông thường" cần một thước thường ngày của từng thẻ, và thẻ mới chưa có lịch sử (vấn đề khởi đầu nguội) |
+
+Hai nhận xét của đề xuất ngoài **tôi đồng ý**: đổi điện thoại không đồng nghĩa gian lận (cần phân biệt thiết bị mới và dùng đồng thời), và QR hết hạn chỉ là tín hiệu phụ, tự nó không nên tạo cảnh báo.
+
+### 12.11 Điểm 20: đoạn trả lời hội đồng
+
+Đoạn văn dùng được, vì nó giữ đúng các nguyên tắc: AI chỉ xếp hạng, nhân viên quyết định, mô hình mới qua đánh giá, shadow và người duyệt độc lập. Cần sửa hai câu:
+
+- "**giảm công việc kiểm tra thủ công và cải thiện khả năng phát hiện**": đây là **mục tiêu**, chưa có số đo nào trên dữ liệu thật. Nên viết "nhằm hỗ trợ" thay vì khẳng định kết quả.
+- "**được chuẩn hóa bằng xếp hạng phân vị... tạo Risk Score**": thêm câu "điểm này chỉ đúng với giai đoạn Isolation Forest; khi chuyển sang Random Forest, loại điểm và ngưỡng thay đổi và được ghi cùng phiên bản model" (xem 12.2).
+
+### 12.12 Tôi đề xuất cập nhật các câu trả lời như sau (bạn chọn)
+
+| Câu | Đề xuất cập nhật | Lý do |
+|---|---|---|
+| Q7 | Chọn (b) với **điểm = phân vị theo nhóm tham chiếu cố định lúc train** và lưu cùng model | 12.2 |
+| Q8 | Chỉ `MEDIUM` (từ τ) và `HIGH` (từ ngưỡng cao hơn), `CRITICAL` do người xác lập. **Bỏ `NORMAL` và `LOW`** | 12.4 |
+| Q9 | Giữ k = 20, c_FN = 5, c_FP = 1, M = 30, N = 3, ρ = 2. **Đổi τ theo công thức τ = 1 − k ÷ N**. Đo R_min trên mọi ca vượt τ, P_min trên 20 ca đầu | 12.3, 12.5 |
+| Q12 | Giữ ca khó (dùng các ca khó của đề xuất ngoài), **tăng số ca gian lận mô phỏng** hoặc báo khoảng dao động, chia theo thời gian | 12.6 |
+| Q4 | Giữ `DUPLICATE_TAP` nhưng đọc từ `tblTapAttempt` | 12.7 |
+| Q5, Q32 | Tách theo loại phương tiện. Buýt dùng trần pháp lý của Điều 6 (đề xuất 70 km/h, câu Q32). Metro 80 km/h | 12.8 |
+| Q19 | Dùng ma trận của đề xuất ngoài làm bản nháp gửi Kiên | 12.10 |
+
+### 12.13 Câu hỏi mới phát sinh (đã ghi vào `SPECS.md` mục 4.6)
+
+| # | Câu hỏi | Lựa chọn |
+|---|---|---|
+| Q27 | Ngưỡng τ có tính từ năng lực xem xét k không | (a) Cố định 0,99. (b) τ = 1 − k ÷ N. (c) Giữ 0,7 trên điểm thô |
+| Q28 | R_min và P_min đo trên tập nào, và số thẻ ngẫu nhiên gắn nhãn mỗi ngày | Bạn nêu |
+| Q29 | `NORMAL`, `LOW`, `IMPOSSIBLE_TRANSFER` không có trong CHECK của cơ sở dữ liệu. Thêm hay bỏ | (a) Bỏ `NORMAL`, `LOW`, dùng `IMPOSSIBLE_TRAVEL`. (b) Sửa CHECK bằng migration |
+| Q30 | `DUPLICATE_TAP`: đọc `tblTapAttempt`, "cổng" là `DeviceId` hay `StopId`, ngưỡng giây | Bạn nêu |
+| Q31 | Thời gian di chuyển tối thiểu: dùng `CumulativeDistanceM` và Haversine với trần theo loại phương tiện, hay chờ dữ liệu lịch trình | (a) Dùng dữ liệu P0. (b) Thêm dữ liệu lịch trình (đổi schema, ngoài P0) |
+| Q32 | Trần tốc độ pháp lý cho xe buýt (Điều 6 Thông tư 38/2024, ảnh bạn gửi) | (a) 60 km/h. (b) 70 km/h. (c) Theo từng đoạn (cần dữ liệu khu đông dân cư, P0 không có) |
+
+---
+
+## 13. Phụ lục: mã chạy lại các số trong ví dụ
 
 Chạy trong môi trường có `scikit-learn==1.6.0` và `numpy==2.2.1`. Đây là mã minh họa, **không phải mã của UNI-97** và không nằm trong repo. Haversine ở bước 3 dùng R = 6.371.000 m và công thức mục 4.1 của `de-xuat-ai-unipass-guard.md`: d = 6.656,14 m, tốc độ 99,84 km/h.
 

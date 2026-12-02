@@ -1,7 +1,7 @@
 %% id: cls-m1a-tuan-anh-thu
 %% name: Lop thuc the module Thu và phân bổ của Tuấn Anh
 %% layout: ortho
-%% partial: TransportMode,Passenger,Organization,Staff,Route,Stop,PassengerEntitlement,UserAccount,SettlementRun
+%% partial: TransportMode,UserAccount,Passenger,Organization,Staff,Route,Stop,PassengerEntitlement,SettlementRun
 classDiagram
   class FareRule {
     -fareRuleId: Integer
@@ -348,6 +348,14 @@ classDiagram
     -updatedAt: OffsetDateTime
     -updatedBy: UUID
     -rowVersion: Integer
+    -trainType: String
+    -parentModelId: Integer
+    -trainedBy: UUID
+    -approvedBy: UUID
+    -approvedAt: OffsetDateTime
+    -artifactSha256: String
+    -scoreType: String
+    -threshold: BigDecimal
   }
   class ConcessionRefundReceipt {
     -concessionRefundReceiptId: UUID
@@ -389,6 +397,9 @@ classDiagram
   class TransportMode {
     -modeId: Short
   }
+  class UserAccount {
+    -userAccountId: UUID
+  }
   class Passenger {
     -passengerId: UUID
   }
@@ -407,26 +418,35 @@ classDiagram
   class PassengerEntitlement {
     -passengerEntitlementId: UUID
   }
-  class UserAccount {
-    -userAccountId: UUID
-  }
   class SettlementRun {
     -settlementRunId: UUID
   }
   FareRule "0..*" --> "1" TransportMode : modeId
   FareRule "0..*" --> "1" LegalDocument : legalDocumentId
+  FareRule "0..*" --> "1" UserAccount : createdBy
+  FareRule "0..*" --> "1" UserAccount : updatedBy
+  TicketProduct "0..*" --> "1" UserAccount : createdBy
+  TicketProduct "0..*" --> "1" UserAccount : updatedBy
   TicketProduct "1" *-- "1..*" TicketPrice : ticketProductId
   TicketPrice "0..*" --> "1" LegalDocument : legalDocumentId
+  TicketPrice "0..*" --> "1" UserAccount : createdBy
+  TicketPrice "0..*" --> "1" UserAccount : updatedBy
   Passenger "0..1" o-- "0..*" TransitAccount : passengerId
+  TransitAccount "0..*" --> "1" UserAccount : createdBy
+  TransitAccount "0..*" --> "1" UserAccount : updatedBy
   TransitAccount "1" *-- "1" AccountBalance : transitAccountId
   TransitAccount "0..1" o-- "0..*" FareMedium : transitAccountId
   FareMedium "0..*" --> "0..1" Organization : issuedByOrganizationId
+  FareMedium "0..*" --> "1" UserAccount : createdBy
+  FareMedium "0..*" --> "1" UserAccount : updatedBy
   TransitAccount "1" *-- "0..*" LedgerEntry : transitAccountId
   LedgerEntry "0..*" --> "0..1" TicketOrder : ticketOrderId
   LedgerEntry "0..*" --> "0..1" Payment : paymentId
   TicketOrder "0..*" --> "0..1" TransitAccount : buyerTransitAccountId
   TicketOrder "0..*" --> "0..1" Passenger : holderPassengerId
   TicketOrder "0..*" --> "0..1" Staff : soldByStaffId
+  TicketOrder "0..*" --> "1" UserAccount : createdBy
+  TicketOrder "0..*" --> "1" UserAccount : updatedBy
   TicketOrder "1" -- "0..*" TicketOrderLine : ticketOrderId
   TicketProduct "1" -- "0..*" TicketOrderLine : ticketProductId
   TicketOrderLine "0..*" --> "0..1" TicketPrice : ticketPriceId
@@ -435,6 +455,8 @@ classDiagram
   TicketOrderLine "0..*" --> "0..1" Stop : destinationStopId
   TicketOrderLine "0..*" --> "0..1" PassengerEntitlement : passengerEntitlementId
   TicketOrderLine "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
+  TicketOrderLine "0..*" --> "1" UserAccount : createdBy
+  TicketOrderLine "0..*" --> "1" UserAccount : updatedBy
   PassengerTicket "0..*" --> "0..1" TicketOrderLine : ticketOrderLineId
   PassengerTicket "0..*" --> "1" TicketProduct : ticketProductId
   PassengerTicket "0..*" --> "0..1" TransitAccount : transitAccountId
@@ -444,28 +466,49 @@ classDiagram
   PassengerTicket "0..*" --> "0..1" Stop : originStopId
   PassengerTicket "0..*" --> "0..1" Stop : destinationStopId
   PassengerTicket "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
+  PassengerTicket "0..*" --> "1" UserAccount : createdBy
+  PassengerTicket "0..*" --> "1" UserAccount : updatedBy
   Payment "0..*" --> "0..1" TicketOrder : ticketOrderId
   Payment "0..*" --> "0..1" TransitAccount : transitAccountId
   Payment "0..*" --> "0..1" Organization : collectedByOrganizationId
+  Payment "0..*" --> "1" UserAccount : createdBy
+  Payment "0..*" --> "1" UserAccount : updatedBy
   PhysicalCardRequest "0..*" --> "0..1" Passenger : passengerId
   PhysicalCardRequest "0..*" --> "0..1" PassengerEntitlement : passengerEntitlementId
   PhysicalCardRequest "0..*" --> "0..1" TicketOrder : ticketOrderId
   PhysicalCardRequest "0..*" --> "0..1" FareMedium : fareMediumId
+  PhysicalCardRequest "0..*" --> "1" UserAccount : createdBy
+  PhysicalCardRequest "0..*" --> "1" UserAccount : updatedBy
   IdempotencyKey "0..*" --> "0..1" UserAccount : userAccountId
   TicketRecommendation "0..*" --> "1" TransitAccount : transitAccountId
   TicketRecommendation "0..*" --> "0..1" Passenger : passengerId
   TicketRecommendation "0..*" --> "1" AiModelRegistry : modelId
   TicketRecommendation "0..*" --> "1" TicketProduct : recommendedProductId
+  TicketRecommendation "0..*" --> "1" UserAccount : createdBy
+  TicketRecommendation "0..*" --> "1" UserAccount : updatedBy
   PassAllocation "0..*" --> "1" PassengerTicket : passengerTicketId
   PassAllocation "0..*" --> "0..1" SettlementRun : settlementRunId
+  PassAllocation "0..*" --> "1" UserAccount : createdBy
+  PassAllocation "0..*" --> "1" UserAccount : updatedBy
   PassAllocation "1" *-- "0..*" PassAllocationLine : passAllocationId
   PassAllocationLine "0..*" --> "1" Route : routeId
   PassAllocationLine "0..*" --> "1" Organization : organizationId
   WalletPin "0..*" --> "1" TransitAccount : transitAccountId
+  LegalDocument "0..*" --> "1" UserAccount : createdBy
+  LegalDocument "0..*" --> "1" UserAccount : updatedBy
+  AiModelRegistry "0..*" --> "1" UserAccount : createdBy
+  AiModelRegistry "0..*" --> "1" UserAccount : updatedBy
+  AiModelRegistry "0..*" --> "0..1" AiModelRegistry : parentModelId
+  AiModelRegistry "0..*" --> "0..1" UserAccount : trainedBy
+  AiModelRegistry "0..*" --> "0..1" UserAccount : approvedBy
   ConcessionRefundReceipt "0..*" --> "1" Passenger : passengerId
   ConcessionRefundReceipt "0..*" --> "1" TransitAccount : transitAccountId
   ConcessionRefundReceipt "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
+  ConcessionRefundReceipt "0..*" --> "1" UserAccount : createdBy
+  ConcessionRefundReceipt "0..*" --> "1" UserAccount : updatedBy
   ConcessionRefundLine "0..*" --> "1" ConcessionRefundReceipt : concessionRefundReceiptId
   ConcessionRefundLine "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
   ConcessionRefundLine "0..*" --> "1" PassengerTicket : passengerTicketId
   ConcessionRefundLine "0..*" --> "0..1" Payment : paymentId
+  ConcessionRefundLine "0..*" --> "1" UserAccount : createdBy
+  ConcessionRefundLine "0..*" --> "1" UserAccount : updatedBy

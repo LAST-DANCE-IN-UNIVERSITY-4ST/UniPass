@@ -20,7 +20,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiRequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE"
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   body?: unknown
   /** Extra headers, e.g. `Idempotency-Key` for a `POST` the caller may safely retry (UNI-38 Q4). */
   headers?: Record<string, string>

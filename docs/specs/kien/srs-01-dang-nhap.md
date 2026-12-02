@@ -153,6 +153,8 @@ Theo câu trả lời ngày 17/10/2026 (Q27) và 22/10/2026 (Q36, Q37). Vai trò
 | | | Người duyệt bước 1 (người khác người lập, UP-IAM-08) | `CLEARING_APPROVER` |
 | | | Chăm sóc khách hàng (Q30, Q36) | `SUPPORT_AGENT` |
 | | | Kiểm toán (Q30, Q36) | `AUDITOR` |
+| | | Người huấn luyện AI (`FMC-007`, `fmc.ai-trainer`, thêm 01/12/2026, UNI-97 Q33) | `AI_TRAINER` |
+| | | Người duyệt model AI (`FMC-008`, `fmc.ai-approver`, thêm 01/12/2026, UNI-97 Q33) | `AI_APPROVER` |
 | Sở Giao thông Vận tải (trước đây Sở Giao thông vận tải trong QĐ 3680) | `REGULATOR` | Quản trị tổ chức | `ORG_ADMIN` |
 | | | Người duyệt bước 2 | `REGULATOR_APPROVER` |
 | Sở Tài chính | `FINANCE_AUTHORITY` | Quản trị tổ chức | `ORG_ADMIN` |

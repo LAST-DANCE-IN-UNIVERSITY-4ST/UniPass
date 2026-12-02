@@ -18,8 +18,8 @@ A behavior sentence must cite a `docs/database/` file or an Answer cell the huma
 
 | Person | Module | Owns | SRS folder |
 |---|---|---|---|
-| Tuấn Anh | Thu (Collect) and, from 16/11/2026 (UNI-90 Q25), Đo (Measure) | Fare, wallet, ticket sale, physical card, idempotency key, ticket suggestion, DTi allocation (period tickets split by route and by month), Docker Compose; routes, stops, tap and ride | `docs/specs/tuan-anh/` |
-| Bảo | Verification (from 16/11/2026, UNI-90 Q25, Q26) | Passenger and concession (identity and concession verification), fraud rule, staff tap statistics screen, ride search, route and stop search for riders. Pen for `01-mo-dau` and `06-ket-luan` | `docs/specs/bao/` |
+| Tuấn Anh | Thu (Collect) and, from 16/11/2026 (UNI-90 Q25), Đo (Measure) | Fraud alerts and UniPass Guard AI (from 02/12/2026, UNI-97 Q3), fare, wallet, ticket sale, physical card, idempotency key, ticket suggestion, DTi allocation (period tickets split by route and by month), Docker Compose; routes, stops, tap and ride | `docs/specs/tuan-anh/` |
+| Bảo | Verification (from 16/11/2026, UNI-90 Q25, Q26) | Passenger and concession (identity and concession verification), staff tap statistics screen, ride search, route and stop search for riders. Pen for `01-mo-dau` and `06-ket-luan` | `docs/specs/bao/` |
 | Kiên | Chia & Duyệt (Clearing) | Login and RBAC, settlement period, single-ride and cash lines, operator statement, two-level approval | `docs/specs/kien/` |
 
 Do not move one person's tables to another unless the user says so. Full split: `docs/report/00-phan-cong.md`. Cross-module calls: `docs/specs/architecture/03-giao-dien-module.md`.

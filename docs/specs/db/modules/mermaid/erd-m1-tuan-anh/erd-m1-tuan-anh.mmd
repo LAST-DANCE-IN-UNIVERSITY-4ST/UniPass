@@ -1,7 +1,7 @@
 %% id: erd-m1-tuan-anh
 %% name: ERD module Thu, Đo và phân bổ của Tuấn Anh
 %% layout: ortho
-%% partial: tblPassenger,tblStaff,tblPassengerEntitlement,tblUserAccount,tblSettlementRun
+%% partial: tblUserAccount,tblPassenger,tblStaff,tblPassengerEntitlement,tblSettlementRun
 erDiagram
   tblFareRule {
     integer FareRuleId PK
@@ -348,6 +348,14 @@ erDiagram
     timestamptz UpdatedAt
     uuid UpdatedBy FK
     integer RowVersion
+    varchar(10) TrainType "NULL"
+    integer ParentModelId FK "NULL"
+    uuid TrainedBy FK "NULL"
+    uuid ApprovedBy FK "NULL"
+    timestamptz ApprovedAt "NULL"
+    char(64) ArtifactSha256 "NULL"
+    varchar(20) ScoreType "NULL"
+    numeric(7,6) Threshold "NULL"
   }
   tblConcessionRefundReceipt {
     uuid ConcessionRefundReceiptId PK
@@ -729,6 +737,71 @@ erDiagram
     uuid UpdatedBy FK
     integer RowVersion
   }
+  tblFraudAlert {
+    uuid FraudAlertId PK
+    integer ModelId
+    varchar(30) AlertType
+    varchar(10) Severity
+    numeric(6,5) RiskScore
+    uuid FareMediumId FK "NULL"
+    uuid TransitAccountId FK "NULL"
+    uuid PassengerId "NULL"
+    jsonb Explanation
+    varchar(15) Status
+    uuid ReviewedBy FK "NULL"
+    timestamptz ReviewedAt "NULL"
+    varchar(30) ResolutionAction "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblFraudAlertRide {
+    uuid FraudAlertId PK, FK
+    bigint RideId PK, FK
+    date RideBusinessDate PK, FK
+    varchar(20) RoleInAlert
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblAiFeatureSnapshot {
+    bigint FeatureSnapshotId PK
+    date BusinessDate PK
+    varchar(20) SubjectType
+    varchar(40) SubjectId
+    jsonb FeatureVector
+    integer ModelId FK
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblAiLabel {
+    bigint LabelId PK
+    varchar(20) SubjectType
+    varchar(40) SubjectId
+    smallint Label "NULL"
+    varchar(20) LabelSource
+    uuid FraudAlertId FK "NULL"
+    uuid LabeledBy FK "NULL"
+    timestamptz LabeledAt "NULL"
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblUserAccount {
+    uuid UserAccountId PK
+  }
   tblPassenger {
     uuid PassengerId PK
   }
@@ -738,26 +811,35 @@ erDiagram
   tblPassengerEntitlement {
     uuid PassengerEntitlementId PK
   }
-  tblUserAccount {
-    uuid UserAccountId PK
-  }
   tblSettlementRun {
     uuid SettlementRunId PK
   }
   tblTransportMode ||--o{ tblFareRule : ModeId
   tblLegalDocument ||--o{ tblFareRule : LegalDocumentId
+  tblUserAccount ||--o{ tblFareRule : CreatedBy
+  tblUserAccount ||--o{ tblFareRule : UpdatedBy
+  tblUserAccount ||--o{ tblTicketProduct : CreatedBy
+  tblUserAccount ||--o{ tblTicketProduct : UpdatedBy
   tblTicketProduct ||--o{ tblTicketPrice : TicketProductId
   tblLegalDocument ||--o{ tblTicketPrice : LegalDocumentId
+  tblUserAccount ||--o{ tblTicketPrice : CreatedBy
+  tblUserAccount ||--o{ tblTicketPrice : UpdatedBy
   tblPassenger |o--o{ tblTransitAccount : PassengerId
+  tblUserAccount ||--o{ tblTransitAccount : CreatedBy
+  tblUserAccount ||--o{ tblTransitAccount : UpdatedBy
   tblTransitAccount ||--o{ tblAccountBalance : TransitAccountId
   tblTransitAccount |o--o{ tblFareMedium : TransitAccountId
   tblOrganization |o--o{ tblFareMedium : IssuedByOrganizationId
+  tblUserAccount ||--o{ tblFareMedium : CreatedBy
+  tblUserAccount ||--o{ tblFareMedium : UpdatedBy
   tblTransitAccount ||--o{ tblLedgerEntry : TransitAccountId
   tblTicketOrder |o--o{ tblLedgerEntry : TicketOrderId
   tblPayment |o--o{ tblLedgerEntry : PaymentId
   tblTransitAccount |o--o{ tblTicketOrder : BuyerTransitAccountId
   tblPassenger |o--o{ tblTicketOrder : HolderPassengerId
   tblStaff |o--o{ tblTicketOrder : SoldByStaffId
+  tblUserAccount ||--o{ tblTicketOrder : CreatedBy
+  tblUserAccount ||--o{ tblTicketOrder : UpdatedBy
   tblTicketOrder ||--o{ tblTicketOrderLine : TicketOrderId
   tblTicketProduct ||--o{ tblTicketOrderLine : TicketProductId
   tblTicketPrice |o--o{ tblTicketOrderLine : TicketPriceId
@@ -766,6 +848,8 @@ erDiagram
   tblStop |o--o{ tblTicketOrderLine : DestinationStopId
   tblPassengerEntitlement |o--o{ tblTicketOrderLine : PassengerEntitlementId
   tblPassengerTicket |o--o{ tblTicketOrderLine : SupplementOfTicketId
+  tblUserAccount ||--o{ tblTicketOrderLine : CreatedBy
+  tblUserAccount ||--o{ tblTicketOrderLine : UpdatedBy
   tblTicketOrderLine |o--o{ tblPassengerTicket : TicketOrderLineId
   tblTicketProduct ||--o{ tblPassengerTicket : TicketProductId
   tblTransitAccount |o--o{ tblPassengerTicket : TransitAccountId
@@ -775,41 +859,76 @@ erDiagram
   tblStop |o--o{ tblPassengerTicket : OriginStopId
   tblStop |o--o{ tblPassengerTicket : DestinationStopId
   tblPassengerTicket |o--o{ tblPassengerTicket : SupplementOfTicketId
+  tblUserAccount ||--o{ tblPassengerTicket : CreatedBy
+  tblUserAccount ||--o{ tblPassengerTicket : UpdatedBy
   tblTicketOrder |o--o{ tblPayment : TicketOrderId
   tblTransitAccount |o--o{ tblPayment : TransitAccountId
   tblOrganization |o--o{ tblPayment : CollectedByOrganizationId
+  tblUserAccount ||--o{ tblPayment : CreatedBy
+  tblUserAccount ||--o{ tblPayment : UpdatedBy
   tblPassenger |o--o{ tblPhysicalCardRequest : PassengerId
   tblPassengerEntitlement |o--o{ tblPhysicalCardRequest : PassengerEntitlementId
   tblTicketOrder |o--o{ tblPhysicalCardRequest : TicketOrderId
   tblFareMedium |o--o{ tblPhysicalCardRequest : FareMediumId
+  tblUserAccount ||--o{ tblPhysicalCardRequest : CreatedBy
+  tblUserAccount ||--o{ tblPhysicalCardRequest : UpdatedBy
   tblUserAccount |o--o{ tblIdempotencyKey : UserAccountId
   tblTransitAccount ||--o{ tblTicketRecommendation : TransitAccountId
   tblPassenger |o--o{ tblTicketRecommendation : PassengerId
   tblAiModelRegistry ||--o{ tblTicketRecommendation : ModelId
   tblTicketProduct ||--o{ tblTicketRecommendation : RecommendedProductId
+  tblUserAccount ||--o{ tblTicketRecommendation : CreatedBy
+  tblUserAccount ||--o{ tblTicketRecommendation : UpdatedBy
   tblPassengerTicket ||--o{ tblPassAllocation : PassengerTicketId
   tblSettlementRun |o--o{ tblPassAllocation : SettlementRunId
+  tblUserAccount ||--o{ tblPassAllocation : CreatedBy
+  tblUserAccount ||--o{ tblPassAllocation : UpdatedBy
   tblPassAllocation ||--o{ tblPassAllocationLine : PassAllocationId
   tblRoute ||--o{ tblPassAllocationLine : RouteId
   tblOrganization ||--o{ tblPassAllocationLine : OrganizationId
   tblTransitAccount ||--o{ tblWalletPin : TransitAccountId
+  tblUserAccount ||--o{ tblLegalDocument : CreatedBy
+  tblUserAccount ||--o{ tblLegalDocument : UpdatedBy
+  tblUserAccount ||--o{ tblAiModelRegistry : CreatedBy
+  tblUserAccount ||--o{ tblAiModelRegistry : UpdatedBy
+  tblAiModelRegistry |o--o{ tblAiModelRegistry : ParentModelId
+  tblUserAccount |o--o{ tblAiModelRegistry : TrainedBy
+  tblUserAccount |o--o{ tblAiModelRegistry : ApprovedBy
   tblPassenger ||--o{ tblConcessionRefundReceipt : PassengerId
   tblTransitAccount ||--o{ tblConcessionRefundReceipt : TransitAccountId
   tblPassengerEntitlement ||--o{ tblConcessionRefundReceipt : PassengerEntitlementId
+  tblUserAccount ||--o{ tblConcessionRefundReceipt : CreatedBy
+  tblUserAccount ||--o{ tblConcessionRefundReceipt : UpdatedBy
   tblConcessionRefundReceipt ||--o{ tblConcessionRefundLine : ConcessionRefundReceiptId
   tblPassengerEntitlement ||--o{ tblConcessionRefundLine : PassengerEntitlementId
   tblPassengerTicket ||--o{ tblConcessionRefundLine : PassengerTicketId
   tblPayment |o--o{ tblConcessionRefundLine : PaymentId
+  tblUserAccount ||--o{ tblConcessionRefundLine : CreatedBy
+  tblUserAccount ||--o{ tblConcessionRefundLine : UpdatedBy
   tblOrganization |o--o{ tblOrganization : ParentOrganizationId
+  tblUserAccount ||--o{ tblOrganization : CreatedBy
+  tblUserAccount ||--o{ tblOrganization : UpdatedBy
+  tblUserAccount ||--o{ tblRoute : CreatedBy
+  tblUserAccount ||--o{ tblRoute : UpdatedBy
   tblRoute ||--o{ tblRouteOperator : RouteId
   tblOrganization ||--o{ tblRouteOperator : OrganizationId
+  tblUserAccount ||--o{ tblRouteOperator : CreatedBy
+  tblUserAccount ||--o{ tblRouteOperator : UpdatedBy
   tblRoute ||--o{ tblRouteVariant : RouteId
+  tblUserAccount ||--o{ tblRouteVariant : CreatedBy
+  tblUserAccount ||--o{ tblRouteVariant : UpdatedBy
   tblStop |o--o{ tblStop : ParentStopId
+  tblUserAccount ||--o{ tblStop : CreatedBy
+  tblUserAccount ||--o{ tblStop : UpdatedBy
   tblRouteVariant ||--o{ tblRouteVariantStop : RouteVariantId
   tblStop ||--o{ tblRouteVariantStop : StopId
+  tblUserAccount ||--o{ tblRouteVariantStop : CreatedBy
+  tblUserAccount ||--o{ tblRouteVariantStop : UpdatedBy
   tblOrganization ||--o{ tblAfcDevice : OrganizationId
   tblStop |o--o{ tblAfcDevice : StopId
   tblVehicle |o--o{ tblAfcDevice : VehicleId
+  tblUserAccount ||--o{ tblAfcDevice : CreatedBy
+  tblUserAccount ||--o{ tblAfcDevice : UpdatedBy
   tblFareMedium ||--o{ tblTapEvent : FareMediumId
   tblTransitAccount |o--o{ tblTapEvent : TransitAccountId
   tblPassengerTicket |o--o{ tblTapEvent : PresentedTicketId
@@ -826,11 +945,46 @@ erDiagram
   tblStop |o--o{ tblRide : DestinationStopId
   tblFareRule |o--o{ tblRide : FareRuleId
   tblOrganization ||--o{ tblVehicle : OrganizationId
+  tblUserAccount ||--o{ tblVehicle : CreatedBy
+  tblUserAccount ||--o{ tblVehicle : UpdatedBy
   tblVehicle ||--o{ tblVehicleAssignment : VehicleId
   tblRouteVariant ||--o{ tblVehicleAssignment : RouteVariantId
   tblStaff |o--o{ tblVehicleAssignment : DriverStaffId
+  tblUserAccount ||--o{ tblTransportMode : CreatedBy
+  tblUserAccount ||--o{ tblTransportMode : UpdatedBy
+  tblUserAccount ||--o{ tblTimetableNotice : CreatedBy
+  tblUserAccount ||--o{ tblTimetableNotice : UpdatedBy
   tblTimetableNotice ||--o{ tblRouteServiceWindow : TimetableNoticeId
+  tblUserAccount ||--o{ tblRouteServiceWindow : CreatedBy
+  tblUserAccount ||--o{ tblRouteServiceWindow : UpdatedBy
   tblRouteServiceWindow ||--o{ tblTerminalDeparture : RouteServiceWindowId
+  tblUserAccount ||--o{ tblTerminalDeparture : CreatedBy
+  tblUserAccount ||--o{ tblTerminalDeparture : UpdatedBy
+  tblUserAccount ||--o{ tblMetroLineSnapshot : CreatedBy
+  tblUserAccount ||--o{ tblMetroLineSnapshot : UpdatedBy
   tblMetroLineSnapshot ||--o{ tblMetroStationSnapshot : MetroLineSnapshotId
+  tblUserAccount ||--o{ tblMetroStationSnapshot : CreatedBy
+  tblUserAccount ||--o{ tblMetroStationSnapshot : UpdatedBy
   tblMetroStationSnapshot ||--o{ tblMetroStationDeparture : MetroStationSnapshotId
+  tblUserAccount ||--o{ tblMetroStationDeparture : CreatedBy
+  tblUserAccount ||--o{ tblMetroStationDeparture : UpdatedBy
   tblRouteServiceWindow ||--o{ tblPublishedRouteStop : RouteServiceWindowId
+  tblUserAccount ||--o{ tblPublishedRouteStop : CreatedBy
+  tblUserAccount ||--o{ tblPublishedRouteStop : UpdatedBy
+  tblFareMedium |o--o{ tblFraudAlert : FareMediumId
+  tblTransitAccount |o--o{ tblFraudAlert : TransitAccountId
+  tblUserAccount |o--o{ tblFraudAlert : ReviewedBy
+  tblUserAccount ||--o{ tblFraudAlert : CreatedBy
+  tblUserAccount ||--o{ tblFraudAlert : UpdatedBy
+  tblFraudAlert ||--o{ tblFraudAlertRide : FraudAlertId
+  tblRide ||--o{ tblFraudAlertRide : RideId
+  tblRide ||--o{ tblFraudAlertRide : RideBusinessDate
+  tblUserAccount ||--o{ tblFraudAlertRide : CreatedBy
+  tblUserAccount ||--o{ tblFraudAlertRide : UpdatedBy
+  tblAiModelRegistry ||--o{ tblAiFeatureSnapshot : ModelId
+  tblUserAccount ||--o{ tblAiFeatureSnapshot : CreatedBy
+  tblUserAccount ||--o{ tblAiFeatureSnapshot : UpdatedBy
+  tblFraudAlert |o--o{ tblAiLabel : FraudAlertId
+  tblUserAccount |o--o{ tblAiLabel : LabeledBy
+  tblUserAccount ||--o{ tblAiLabel : CreatedBy
+  tblUserAccount ||--o{ tblAiLabel : UpdatedBy

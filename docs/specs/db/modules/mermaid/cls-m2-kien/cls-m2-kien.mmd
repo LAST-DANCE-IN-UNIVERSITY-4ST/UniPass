@@ -276,18 +276,32 @@ classDiagram
   class Passenger {
     -passengerId: UUID
   }
+  UserAccount "0..*" --> "1" UserAccount : createdBy
+  UserAccount "0..*" --> "1" UserAccount : updatedBy
   UserAccount "1" *-- "0..1" Staff : staffId
   Organization "1" o-- "0..*" Staff : organizationId
+  Staff "0..*" --> "1" UserAccount : createdBy
+  Staff "0..*" --> "1" UserAccount : updatedBy
+  Role "0..*" --> "1" UserAccount : createdBy
+  Role "0..*" --> "1" UserAccount : updatedBy
+  Permission "0..*" --> "1" UserAccount : createdBy
+  Permission "0..*" --> "1" UserAccount : updatedBy
   Role "1" -- "0..*" RolePermission : roleId
   Permission "1" -- "0..*" RolePermission : permissionId
   UserAccount "1" -- "0..*" UserRole : userAccountId
   Role "1" -- "0..*" UserRole : roleId
   Organization "0..1" -- "0..*" UserRole : organizationId
   UserRole "0..*" --> "1" UserAccount : grantedBy
+  UserRole "0..*" --> "1" UserAccount : createdBy
+  UserRole "0..*" --> "1" UserAccount : updatedBy
   MfaFactor "0..*" --> "1" UserAccount : userAccountId
+  MfaFactor "0..*" --> "1" UserAccount : createdBy
+  MfaFactor "0..*" --> "1" UserAccount : updatedBy
   UserSessionATTRIBUTES "0..*" --> "1" UserSession : sESSION_PRIMARY_ID
   SettlementRun "0..*" --> "0..1" SettlementRun : adjustsRunId
   SettlementRun "0..*" --> "1" UserAccount : calculatedBy
+  SettlementRun "0..*" --> "1" UserAccount : createdBy
+  SettlementRun "0..*" --> "1" UserAccount : updatedBy
   SettlementRun "1" *-- "0..*" SettlementLine : settlementRunId
   SettlementLine "0..*" --> "0..1" OperatorStatement : operatorStatementId
   SettlementLine "0..*" --> "1" Organization : organizationId
@@ -295,11 +309,15 @@ classDiagram
   SettlementLine "0..*" --> "0..1" PassAllocation : sourcePassAllocationId
   SettlementRun "1" *-- "0..*" OperatorStatement : settlementRunId
   OperatorStatement "0..*" --> "1" Organization : organizationId
+  OperatorStatement "0..*" --> "1" UserAccount : createdBy
+  OperatorStatement "0..*" --> "1" UserAccount : updatedBy
   OperatorStatement "0..*" --> "0..1" UserAccount : confirmedBy
   SettlementRun "1" *-- "0..*" SettlementApproval : settlementRunId
   SettlementApproval "0..*" --> "1" ApprovalPolicy : stepNo
   SettlementApproval "0..*" --> "1" UserAccount : decidedBy
   SettlementApproval "0..*" --> "1" ApprovalPolicy : approvalPolicyId
+  ApprovalPolicy "0..*" --> "1" UserAccount : createdBy
+  ApprovalPolicy "0..*" --> "1" UserAccount : updatedBy
   StatementEvidence "0..*" --> "0..1" OperatorStatement : operatorStatementId
   StatementEvidence "0..*" --> "1" UserAccount : uploadedBy
   StatementEvidence "0..*" --> "0..1" SettlementRun : settlementRunId

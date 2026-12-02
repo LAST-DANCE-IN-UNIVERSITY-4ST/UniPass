@@ -126,6 +126,21 @@ public enum ErrorCode {
     DATE_OF_BIRTH_LOCKED(HttpStatus.CONFLICT, "Ngày sinh đã khóa; sửa qua quầy hoặc eKYC sau khi xác minh"),
     DATE_OF_BIRTH_INVALID(HttpStatus.BAD_REQUEST, "Ngày sinh không hợp lệ"),
 
+    // --- AI GUARD (UNI-97) ---
+    FRAUD_ALERT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy cảnh báo gian lận"),
+    FRAUD_ALERT_STATUS_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Cảnh báo không thể chuyển sang trạng thái này"),
+    AI_MODEL_NOT_SHADOW(HttpStatus.UNPROCESSABLE_ENTITY, "Chỉ phiên bản đang chạy thử song song (SHADOW) mới được thăng cấp"),
+    AI_MODEL_NOT_RETIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Chỉ phiên bản đã ngừng (RETIRED) mới quay lui (rollback) được"),
+    AI_MODEL_SAME_PERSON(HttpStatus.FORBIDDEN, "Người huấn luyện không được tự duyệt model của chính mình"),
+    AI_MODEL_GATE_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Phiên bản chưa đạt cổng chất lượng để thăng cấp"),
+    AI_MODEL_ARTIFACT_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY, "Tệp model không khớp mã băm đã ghi, từ chối nạp"),
+    AI_GUARD_NO_ACTIVE_MODEL(HttpStatus.CONFLICT, "Chưa có model AI Guard nào đang hoạt động"),
+    AI_GUARD_NO_TRAINING_DATA(HttpStatus.UNPROCESSABLE_ENTITY, "Chưa có dữ liệu có nhãn để huấn luyện, hãy tạo dữ liệu mô phỏng hoặc gắn nhãn trước"),
+    AI_GUARD_INVALID_BATCH(HttpStatus.BAD_REQUEST, "Số thẻ chấm điểm phải lớn hơn 0"),
+    AI_SCORER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ chấm điểm AI hiện không phản hồi"),
+    AI_GUARD_NO_NETWORK(HttpStatus.CONFLICT, "Chưa có mạng lưới tuyến và điểm dừng để tạo dữ liệu mô phỏng"),
+    AI_LABEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy mẫu cần gắn nhãn"),
+
     // --- CLEARING & SETTLEMENT ---
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),
     MAKER_CANNOT_APPROVE(HttpStatus.UNPROCESSABLE_ENTITY, "Người tạo đợt quyết toán không được tự phê duyệt"),

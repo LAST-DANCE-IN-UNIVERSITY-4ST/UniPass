@@ -31,9 +31,9 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.validator.password.PasswordValidator;
 
 /**
- * Creates the 17 staff accounts of srs-01 §3.3 at startup. Email domain and the shared password come from .env;
+ * Creates the 19 staff accounts (the 17 of srs-01 §3.3 plus the AI trainer and the AI approver of UNI-97 Q33) at startup. Email domain and the shared password come from .env;
  * no password or hash is written in migrations or code. Existing accounts are skipped, never overwritten.
- * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1; UNI-64 B17 (STC-003, Q93e); UNI-73 Q1 (SGTVT replaces SXD).
+ * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1; UNI-64 B17 (STC-003, Q93e); UNI-73 Q1 (SGTVT replaces SXD); UNI-97 Q33, Q39 (a) (FMC-007 AI_TRAINER, FMC-008 AI_APPROVER).
  */
 @Slf4j
 @Component
@@ -47,6 +47,8 @@ public class StaffSeeder implements CommandLineRunner {
             new SeedStaff("FMC-004", "FMC", "Người duyệt bước 1", "CLEARING_APPROVER", "fmc.clearing-approver"),
             new SeedStaff("FMC-005", "FMC", "Chăm sóc khách hàng", "SUPPORT_AGENT", "fmc.support-agent"),
             new SeedStaff("FMC-006", "FMC", "Kiểm toán", "AUDITOR", "fmc.auditor"),
+            new SeedStaff("FMC-007", "FMC", "Người huấn luyện AI", "AI_TRAINER", "fmc.ai-trainer"),
+            new SeedStaff("FMC-008", "FMC", "Người duyệt model AI", "AI_APPROVER", "fmc.ai-approver"),
             new SeedStaff("SGTVT-001", "SGTVT", "Quản trị tổ chức", "ORG_ADMIN", "sgtvt.org-admin"),
             new SeedStaff("SGTVT-002", "SGTVT", "Người duyệt bước 2", "REGULATOR_APPROVER", "sgtvt.regulator-approver"),
             new SeedStaff("STC-001", "STC", "Quản trị tổ chức", "ORG_ADMIN", "stc.org-admin"),

@@ -40,11 +40,39 @@ function nativeType(type) {
   return { type: base, length: match[2] ? Number(match[2]) : null, scale: match[3] ? Number(match[3]) : null }
 }
 
-function columnXml(id, column, native) {
-  const typeXml = native
-    ? `<StringProperty name="type" value="${native.type}"/>${native.length ? `<IntegerProperty name="length" value="${native.length}"/>` : ""}${native.scale !== null ? `<IntegerProperty name="scale" value="${native.scale}"/>` : ""}`
-    : ""
-  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.label)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.label)}"/>${typeXml}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="foreignKey" value="${Boolean(column.fk)}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
+/**
+ * PostgreSQL types that Visual Paradigm 18.1 does not know. VP keeps a fixed list of generic types in `type` (anything else
+ * silently becomes "integer"), so each one gets the closest generic type to draw. The exact PostgreSQL name is always kept in
+ * the `typeName` property and in the column description, so it survives every edit in VP and nothing is lost.
+ */
+const GENERIC_FOR = {
+  uuid: { type: "char", length: 36 },
+  text: { type: "clob" },
+  boolean: { type: "bit" },
+  bool: { type: "bit" },
+  timestamptz: { type: "timestamp" },
+  jsonb: { type: "clob" },
+  json: { type: "clob" },
+  bytea: { type: "blob" },
+  inet: { type: "varchar", length: 45 },
+}
+
+/** The generic type to store for a column: its own when native, else the closest one from GENERIC_FOR (or varchar). */
+function storedType(column) {
+  const native = nativeType(column.type)
+  if (native) return native
+  const base = column.type.toLowerCase().replace(/\(.*$/, "")
+  const g = GENERIC_FOR[base] ?? { type: "varchar" }
+  return { type: g.type, length: g.length ?? null, scale: null }
+}
+
+function columnXml(id, column) {
+  const t = storedType(column)
+  const exact = nativeType(column.type) ? "" : `<StringProperty name="typeName" value="${escapeXml(column.type)}"/>`
+  const note = `PostgreSQL: ${column.type}`
+  const doc = `<HTMLProperty name="documentation" plainTextValue="${escapeXml(note)}" value="${escapeXml(note)}"/>`
+  const typeXml = `<StringProperty name="type" value="${t.type}"/>${t.length ? `<IntegerProperty name="length" value="${t.length}"/>` : ""}${t.scale !== null ? `<IntegerProperty name="scale" value="${t.scale}"/>` : ""}${exact}`
+  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.name)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.name)}"/>${typeXml}${doc}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="foreignKey" value="${Boolean(column.fk)}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
 }
 
 function layout(tables) {
@@ -73,9 +101,9 @@ export function buildErDiagram(diagram, prefix, shared) {
     columns: (t.columns ?? []).map((c) => parseColumn(c, `${where} table "${t.id}"`)),
   }))
   // One type Visual Paradigm cannot draw switches the whole diagram to "Name : type" labels, so no column shows a wrong type.
-  const typesInName = tables.some((t) => t.columns.some((c) => !nativeType(c.type)))
+  const typesInName = false
   for (const table of tables) {
-    for (const column of table.columns) column.label = typesInName ? `${column.name} : ${column.type}` : column.name
+    for (const column of table.columns) column.label = column.name
     const nameW = Math.max(textWidth(table.name) + 20, ...table.columns.map((c) => textWidth(c.label)))
     const typeW = typesInName ? 0 : Math.max(0, ...table.columns.map((c) => textWidth(c.type))) + 20
     table.w = round(nameW + typeW + 80)
@@ -95,7 +123,7 @@ export function buildErDiagram(diagram, prefix, shared) {
   for (const table of tables) {
     const signature = JSON.stringify({ table: specTables.find((t) => t.id === table.id), typesInName })
     shared.add(modelId(table.id), signature, () => {
-      const columns = table.columns.map((c, i) => columnXml(`${modelId(table.id)}_c${i}`, c, typesInName ? null : nativeType(c.type))).join("")
+      const columns = table.columns.map((c, i) => columnXml(`${modelId(table.id)}_c${i}`, c)).join("")
       return `\t\t<Model id="${modelId(table.id)}" modelType="DBTable" name="${escapeXml(table.name)}">\n\t\t\t<ModelProperties><StringProperty name="name" value="${escapeXml(table.name)}"/></ModelProperties>\n${columns ? `\t\t\t<ChildModels>\n${columns}\t\t\t</ChildModels>\n` : ""}\t\t</Model>\n`
     })
   }
