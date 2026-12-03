@@ -50,15 +50,16 @@ public class StaffAnalyticsJdbcRepository {
             sql.append(" and r.RouteId in (").append(placeholders(f.routeIds().size())).append(")");
             args.addAll(f.routeIds());
         }
-        if (f.stopId() != null) {
-            sql.append(" and (r.OriginStopId = ? or r.DestinationStopId = ?)");
-            args.add(f.stopId());
-            args.add(f.stopId());
+        if (!f.stopIds().isEmpty()) {
+            sql.append(" and (r.OriginStopId in (").append(placeholders(f.stopIds().size())).append(")")
+                    .append(" or r.DestinationStopId in (").append(placeholders(f.stopIds().size())).append("))");
+            args.addAll(f.stopIds());
+            args.addAll(f.stopIds());
         }
         return new Where(sql.toString(), args);
     }
 
-    // Taps: the period, then the mode and routes through the route variant, then one stop.
+    // Taps: the period, then the mode and routes through the route variant, then stops / devices.
     private static Where tapWhere(StaffAnalyticsFilter f) {
         List<Object> args = new ArrayList<>(List.of(f.from(), f.to()));
         StringBuilder sql = new StringBuilder("t.BusinessDate between ? and ?");
@@ -75,14 +76,18 @@ public class StaffAnalyticsJdbcRepository {
             }
             sql.append(")");
         }
-        if (f.stopId() != null) {
-            sql.append(" and t.StopId = ?");
-            args.add(f.stopId());
+        if (!f.stopIds().isEmpty()) {
+            sql.append(" and t.StopId in (").append(placeholders(f.stopIds().size())).append(")");
+            args.addAll(f.stopIds());
+        }
+        if (!f.deviceIds().isEmpty()) {
+            sql.append(" and t.DeviceId in (").append(placeholders(f.deviceIds().size())).append(")");
+            args.addAll(f.deviceIds());
         }
         return new Where(sql.toString(), args);
     }
 
-    // Refused taps: the period, then the mode and routes on the route itself, then one stop.
+    // Refused taps: the period, then the mode and routes on the route itself, then stops / devices.
     private static Where attemptWhere(StaffAnalyticsFilter f) {
         List<Object> args = new ArrayList<>(List.of(f.from(), f.to()));
         StringBuilder sql = new StringBuilder("a.BusinessDate between ? and ?");
@@ -94,9 +99,13 @@ public class StaffAnalyticsJdbcRepository {
             sql.append(" and a.RouteId in (").append(placeholders(f.routeIds().size())).append(")");
             args.addAll(f.routeIds());
         }
-        if (f.stopId() != null) {
-            sql.append(" and a.StopId = ?");
-            args.add(f.stopId());
+        if (!f.stopIds().isEmpty()) {
+            sql.append(" and a.StopId in (").append(placeholders(f.stopIds().size())).append(")");
+            args.addAll(f.stopIds());
+        }
+        if (!f.deviceIds().isEmpty()) {
+            sql.append(" and a.DeviceId in (").append(placeholders(f.deviceIds().size())).append(")");
+            args.addAll(f.deviceIds());
         }
         return new Where(sql.toString(), args);
     }
@@ -309,15 +318,19 @@ public class StaffAnalyticsJdbcRepository {
                 rs.getString("StopName"), rs.getString("DeviceSerial"));
     }
 
-    // The tap type and result filters: type IN or OUT; result ALLOW or DENIED (every refusal).
-    private static String tapExtraSql(String type, String result) {
+    // The tap type and result filters: types IN/OUT; results ALLOW/DENIED (every refusal). Empty list = no filter.
+    private static String tapExtraSql(List<String> types, List<String> results) {
         StringBuilder sql = new StringBuilder(" and t.TapType in ('IN', 'OUT')");
-        if ("IN".equals(type) || "OUT".equals(type)) {
-            sql.append(" and t.TapType = '").append(type).append("'");
+        List<String> typeFilter = normalizeTapTypes(types);
+        if (typeFilter.size() == 1) {
+            sql.append(" and t.TapType = '").append(typeFilter.getFirst()).append("'");
+        } else if (typeFilter.size() > 1) {
+            sql.append(" and t.TapType in ('").append(String.join("','", typeFilter)).append("')");
         }
-        if ("ALLOW".equals(result)) {
+        List<String> resultFilter = normalizeTapResults(results);
+        if (resultFilter.size() == 1 && "ALLOW".equals(resultFilter.getFirst())) {
             sql.append(" and t.ResultCode = 'ALLOW'");
-        } else if ("DENIED".equals(result)) {
+        } else if (resultFilter.size() == 1 && "DENIED".equals(resultFilter.getFirst())) {
             sql.append(" and t.ResultCode <> 'ALLOW'");
         }
         return sql.toString();
@@ -329,21 +342,47 @@ public class StaffAnalyticsJdbcRepository {
             + "left join tblRoute rt on rt.RouteId = a.RouteId left join tblStop s on s.StopId = a.StopId "
             + "left join tblAfcDevice d on d.DeviceId = a.DeviceId ";
 
-    private static String attemptTypeSql(String type) {
-        return "IN".equals(type) || "OUT".equals(type) ? " and a.TapType = '" + type + "'" : "";
+    private static String attemptTypeSql(List<String> types) {
+        List<String> typeFilter = normalizeTapTypes(types);
+        if (typeFilter.size() == 1) {
+            return " and a.TapType = '" + typeFilter.getFirst() + "'";
+        }
+        if (typeFilter.size() > 1) {
+            return " and a.TapType in ('" + String.join("','", typeFilter) + "')";
+        }
+        return "";
+    }
+
+    private static boolean includeAttempts(List<String> results) {
+        List<String> resultFilter = normalizeTapResults(results);
+        return resultFilter.isEmpty() || resultFilter.contains("DENIED");
+    }
+
+    private static List<String> normalizeTapTypes(List<String> types) {
+        if (types == null || types.isEmpty()) {
+            return List.of();
+        }
+        return types.stream().filter(v -> "IN".equals(v) || "OUT".equals(v)).distinct().toList();
+    }
+
+    private static List<String> normalizeTapResults(List<String> results) {
+        if (results == null || results.isEmpty()) {
+            return List.of();
+        }
+        return results.stream().filter(v -> "ALLOW".equals(v) || "DENIED".equals(v)).distinct().toList();
     }
 
     /**
      * Taps of the period and filter, newest first: the accepted ones from tblTapEvent and the refused ones from tblTapAttempt (and
-     * any refusal stored in tblTapEvent). {@code type} is IN or OUT and {@code result} ALLOW or DENIED; null keeps all.
+     * any refusal stored in tblTapEvent). Empty {@code types}/{@code results} keep all.
      */
-    public List<TapRow> taps(StaffAnalyticsFilter f, String type, String result, int limit, int offset) {
+    public List<TapRow> taps(StaffAnalyticsFilter f, List<String> types, List<String> results, int limit, int offset) {
         Where tap = tapWhere(f);
         List<Object> args = new ArrayList<>(tap.args());
-        StringBuilder sql = new StringBuilder("select * from (" + TAP_SELECT + "where " + tap.sql() + tapExtraSql(type, result));
-        if (!"ALLOW".equals(result)) {
+        StringBuilder sql = new StringBuilder("select * from (" + TAP_SELECT + "where " + tap.sql() + tapExtraSql(types, results));
+        if (includeAttempts(results)) {
             Where attempt = attemptWhere(f);
-            sql.append(" union all ").append(ATTEMPT_SELECT).append("where ").append(attempt.sql()).append(attemptTypeSql(type));
+            sql.append(" union all ").append(ATTEMPT_SELECT).append("where ").append(attempt.sql()).append(attemptTypeSql(types));
             args.addAll(attempt.args());
         }
         sql.append(") x order by x.TappedAt desc, x.src, x.TapEventId desc limit ? offset ?");
@@ -353,13 +392,13 @@ public class StaffAnalyticsJdbcRepository {
     }
 
     /** How many taps match the same filter, accepted and refused together. */
-    public long countTaps(StaffAnalyticsFilter f, String type, String result) {
+    public long countTaps(StaffAnalyticsFilter f, List<String> types, List<String> results) {
         Where tap = tapWhere(f);
         List<Object> args = new ArrayList<>(tap.args());
-        StringBuilder sql = new StringBuilder("select (select count(*) from tblTapEvent t where " + tap.sql() + tapExtraSql(type, result) + ")");
-        if (!"ALLOW".equals(result)) {
+        StringBuilder sql = new StringBuilder("select (select count(*) from tblTapEvent t where " + tap.sql() + tapExtraSql(types, results) + ")");
+        if (includeAttempts(results)) {
             Where attempt = attemptWhere(f);
-            sql.append(" + (select count(*) from tblTapAttempt a where ").append(attempt.sql()).append(attemptTypeSql(type)).append(")");
+            sql.append(" + (select count(*) from tblTapAttempt a where ").append(attempt.sql()).append(attemptTypeSql(types)).append(")");
             args.addAll(attempt.args());
         }
         Long count = jdbcTemplate.queryForObject(sql.toString(), Long.class, args.toArray());

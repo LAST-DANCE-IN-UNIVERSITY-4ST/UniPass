@@ -82,7 +82,8 @@ public class StaffAnalyticsController {
     }
 
     @Operation(summary = "Staff tap list",
-            description = "Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED." + SCOPE_NOTE)
+            description = "Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds."
+                    + SCOPE_NOTE)
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
     @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/tap-events")
@@ -91,13 +92,14 @@ public class StaffAnalyticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String mode,
             @RequestParam(required = false) List<Integer> routeIds,
-            @RequestParam(required = false) Integer stopId,
-            @Parameter(description = "IN or OUT; omit for both.") @RequestParam(required = false) String type,
-            @Parameter(description = "ALLOW or DENIED; omit for both.") @RequestParam(required = false) String result,
+            @Parameter(description = "Only taps at these stops.") @RequestParam(required = false) List<Integer> stopIds,
+            @Parameter(description = "Only taps on these AFC devices.") @RequestParam(required = false) List<Integer> deviceIds,
+            @Parameter(description = "IN and/or OUT; omit for both.") @RequestParam(required = false) List<String> type,
+            @Parameter(description = "ALLOW and/or DENIED; omit for both.") @RequestParam(required = false) List<String> result,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(ResponseMessage.STAFF_TAP_EVENTS_SUCCESS,
-                staffAnalyticsService.taps(from, to, mode, routeIds, stopId, type, result, page, size));
+                staffAnalyticsService.taps(from, to, mode, routeIds, stopIds, deviceIds, type, result, page, size));
     }
 
     @Operation(summary = "Staff items to check",

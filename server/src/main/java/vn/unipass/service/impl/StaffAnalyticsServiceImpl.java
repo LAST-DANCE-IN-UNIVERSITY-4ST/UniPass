@@ -79,8 +79,8 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
         LocalDate[] before = SpendingPeriodCalculator.previousWindow(filter.from(), filter.to());
         OffsetDateTime cutoff = overdueCutoff();
         boolean byHour = filter.from().equals(filter.to());
-        log.info("[StaffAnalyticsService.overview] from={} to={} scope={} routes={} stop={}", filter.from(), filter.to(), scope.code(),
-                filter.routeIds(), filter.stopId());
+        log.info("[StaffAnalyticsService.overview] from={} to={} scope={} routes={} stops={}", filter.from(), filter.to(), scope.code(),
+                filter.routeIds(), filter.stopIds());
         systemLogService.log("StaffAnalyticsService", "overview", "INFO", "from=" + filter.from() + " to=" + filter.to() + " scope=" + scope.code());
         return new StaffAnalyticsResponse(scope.code(), scope.label(), scope.modeFilterAllowed(), filter.from(), filter.to(), before[0],
                 before[1], byHour ? "HOUR" : "DAY", HANOI.getId(), OffsetDateTime.now(clock), rideProperties.maxOpenHours(),
@@ -126,14 +126,14 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<StaffTapEventResponse> taps(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
-            String type, String result, int page, int size) {
+    public PageResponse<StaffTapEventResponse> taps(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, List<Integer> stopIds,
+            List<Integer> deviceIds, List<String> types, List<String> results, int page, int size) {
         Scope scope = scope(mode);
-        StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
+        StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopIds, deviceIds, scope);
         int safePage = Math.min(Math.max(page, 0), MAX_PAGE);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_PAGE_SIZE);
-        String typeFilter = oneOf(type, TAP_TYPES);
-        String resultFilter = oneOf(result, TAP_RESULTS);
+        List<String> typeFilter = manyOf(types, TAP_TYPES);
+        List<String> resultFilter = manyOf(results, TAP_RESULTS);
         long total = repository.countTaps(filter, typeFilter, resultFilter);
         List<StaffTapEventResponse> items = repository.taps(filter, typeFilter, resultFilter, safeSize, safePage * safeSize).stream()
                 .map(StaffAnalyticsServiceImpl::tapResponse)
@@ -149,7 +149,7 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
         StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
         OffsetDateTime cutoff = overdueCutoff();
         List<StaffExceptionResponse> all = new ArrayList<>();
-        for (TapRow tap : repository.taps(filter, null, "DENIED", EXCEPTION_PART, 0)) {
+        for (TapRow tap : repository.taps(filter, List.of(), List.of("DENIED"), EXCEPTION_PART, 0)) {
             all.add(new StaffExceptionResponse("TAP_DENIED", tap.tappedAt(), null, tap.routeCode(), tap.stopName(), tap.deviceSerial(),
                     tap.denyReason() == null || tap.denyReason().isBlank() ? tap.resultCode() : tap.denyReason()));
         }
@@ -160,7 +160,7 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
             all.add(new StaffExceptionResponse("RIDE_EXIT_INFERRED", ride.boardedAt(), ride.rideId(), ride.routeCode(), ride.originStopName(), null, null));
         }
         // Fraud alerts carry no route, so only staff of the whole network read them, and only when no route or stop filter narrows the page.
-        if (scope.lockedModeId() == null && filter.routeIds().isEmpty() && filter.stopId() == null && filter.modeId() == null) {
+        if (scope.lockedModeId() == null && filter.routeIds().isEmpty() && filter.stopIds().isEmpty() && filter.modeId() == null) {
             for (AlertRow alert : repository.fraudAlerts(filter.from(), filter.to(), EXCEPTION_PART)) {
                 all.add(new StaffExceptionResponse("FRAUD_ALERT", alert.createdAt(), null, null, null, null, alert.alertType() + " · " + alert.severity()));
             }
@@ -175,6 +175,11 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
 
     // Normalises the period and the mode: default today, at most 90 days, no future day; an operator's own mode wins over the request.
     private StaffAnalyticsFilter filter(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId, Scope scope) {
+        return filter(from, to, mode, routeIds, stopId == null ? List.of() : List.of(stopId), List.of(), scope);
+    }
+
+    private StaffAnalyticsFilter filter(
+            LocalDate from, LocalDate to, String mode, List<Integer> routeIds, List<Integer> stopIds, List<Integer> deviceIds, Scope scope) {
         LocalDate today = LocalDate.now(clock.withZone(HANOI));
         LocalDate end = to == null ? today : (to.isAfter(today) ? today : to);
         LocalDate start = from == null ? end : from;
@@ -186,7 +191,13 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
             start = end.minusDays(MAX_DAYS - 1L);
         }
         Short modeId = scope.lockedModeId() != null ? scope.lockedModeId() : modeIdOf(mode);
-        return new StaffAnalyticsFilter(start, end, modeId, routeIds == null ? List.of() : List.copyOf(routeIds), stopId);
+        return new StaffAnalyticsFilter(
+                start,
+                end,
+                modeId,
+                routeIds == null ? List.of() : List.copyOf(routeIds),
+                stopIds == null ? List.of() : List.copyOf(stopIds),
+                deviceIds == null ? List.of() : List.copyOf(deviceIds));
     }
 
     // A filter value must be one of the known values; a blank one means no filter, anything else is 400 INVALID_KEY.
@@ -199,6 +210,27 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
         return normal;
+    }
+
+    // Each value must be one of the known values; blank entries are skipped; anything else is 400 INVALID_KEY.
+    private static List<String> manyOf(List<String> values, java.util.Set<String> allowed) {
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String value : values) {
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            String normal = value.strip().toUpperCase(Locale.ROOT);
+            if (!allowed.contains(normal)) {
+                throw new AppException(ErrorCode.INVALID_KEY);
+            }
+            if (!out.contains(normal)) {
+                out.add(normal);
+            }
+        }
+        return List.copyOf(out);
     }
 
     private OffsetDateTime overdueCutoff() {

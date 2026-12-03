@@ -25,9 +25,9 @@ public interface StaffAnalyticsService {
     /** One ride with its fare in three numbers and its taps. 404 when the ride does not exist or is outside the staff member's mode. */
     StaffJourneyResponse.Detail journey(long rideId);
 
-    /** Taps of the period and filter, newest first, paged. {@code type} is IN or OUT; {@code result} is ALLOW or DENIED. */
-    PageResponse<StaffTapEventResponse> taps(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
-            String type, String result, int page, int size);
+    /** Taps of the period and filter, newest first, paged. {@code types} are IN/OUT; {@code results} are ALLOW/DENIED. */
+    PageResponse<StaffTapEventResponse> taps(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, List<Integer> stopIds,
+            List<Integer> deviceIds, List<String> types, List<String> results, int page, int size);
 
     /** Refused taps, overdue rides, rides closed without tap-out and (whole network only) fraud alerts, newest first, at most 100. */
     List<StaffExceptionResponse> exceptions(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId);

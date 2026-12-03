@@ -2,6 +2,7 @@
   "common": {
     "save": "Lưu",
     "cancel": "Hủy",
+    "apply": "Áp dụng",
     "close": "Đóng",
     "delete": "Xóa",
     "edit": "Chỉnh sửa",
@@ -197,6 +198,7 @@
       "heatmap": "Giờ cao điểm",
       "heatmapHint": "Lượt quẹt theo thứ trong tuần và giờ, giờ Việt Nam. Dùng để bố trí nhân sự và thiết bị.",
       "heatCell": "{{day}} {{hour}}h: {{count}} lượt",
+      "heatHover": "Đang xem: {{day}}, {{hour}}h — {{count}} lượt quẹt.",
       "peak": "Cao điểm: {{day}}, {{hour}}h với {{count}} lượt quẹt.",
       "topIn": "Top 10 ga lên nhiều nhất",
       "topOut": "Top 10 ga xuống nhiều nhất",

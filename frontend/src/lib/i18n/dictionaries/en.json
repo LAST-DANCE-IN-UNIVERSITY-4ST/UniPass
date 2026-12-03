@@ -2,6 +2,7 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
+    "apply": "Apply",
     "close": "Close",
     "delete": "Delete",
     "edit": "Edit",
@@ -197,6 +198,7 @@
       "heatmap": "Peak hours",
       "heatmapHint": "Taps by weekday and hour, Vietnam time. Use it to plan staff and devices.",
       "heatCell": "{{day}} {{hour}}h: {{count}} taps",
+      "heatHover": "Viewing: {{day}}, {{hour}}h — {{count}} taps.",
       "peak": "Peak: {{day}}, {{hour}}h with {{count}} taps.",
       "topIn": "Top 10 boarding stations",
       "topOut": "Top 10 alighting stations",

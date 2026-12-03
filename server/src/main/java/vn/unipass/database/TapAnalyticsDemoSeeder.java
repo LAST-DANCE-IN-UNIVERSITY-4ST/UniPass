@@ -1,6 +1,7 @@
 package vn.unipass.database;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -25,9 +26,9 @@ import vn.unipass.entity.UserAccount;
 import vn.unipass.service.SystemLogService;
 
 /**
- * Bulk taps and completed rides on the real demo network so the staff analytics dashboard has charts to exercise. Runs only when
- * {@code SEED_ANALYTICS_DEMO=true}. Needs {@link WalletDemoSeeder} passengers and {@link RealNetworkSeeder} routes. Idempotent:
- * rows carry {@code TripKey = ANALYTICS_DEMO} on taps; a second run does nothing.
+ * Bulk taps and rides on the demo network so staff analytics / ride history look busy. Runs when
+ * {@code SEED_ANALYTICS_DEMO=true}. Needs {@link WalletDemoSeeder} and network seed. Idempotent via
+ * {@code TripKey = ANALYTICS_DEMO_V2} on taps (V2 = day-of-week OD patterns + missed alight).
  */
 @Slf4j
 @Component
@@ -36,7 +37,7 @@ import vn.unipass.service.SystemLogService;
 @ConditionalOnProperty(name = "unipass.seed.analytics-demo.enabled", havingValue = "true")
 public class TapAnalyticsDemoSeeder implements ApplicationRunner {
 
-    private static final String TRIP_KEY = "ANALYTICS_DEMO";
+    private static final String TRIP_KEY = "ANALYTICS_DEMO_V2";
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final UUID SYSTEM = UserAccount.SYSTEM_ACCOUNT_ID;
     private static final String FARE_MEDIUM = "8005";
@@ -45,18 +46,18 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
     private final SystemLogService systemLogService;
     private final Clock clock;
 
-    @Value("${unipass.seed.analytics-demo.days:30}")
+    @Value("${unipass.seed.analytics-demo.days:45}")
     private int days;
 
-    @Value("${unipass.seed.analytics-demo.pairs-per-day:25}")
+    @Value("${unipass.seed.analytics-demo.pairs-per-day:40}")
     private int pairsPerDay;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        log.info("[TapAnalyticsDemoSeeder.run] days={} pairsPerDay={}", days, pairsPerDay);
+        log.info("[TapAnalyticsDemoSeeder.run] days={} pairsPerDay={} key={}", days, pairsPerDay, TRIP_KEY);
         if (alreadySeeded()) {
-            log.info("[TapAnalyticsDemoSeeder.run] ANALYTICS_DEMO data already present, skip");
+            log.info("[TapAnalyticsDemoSeeder.run] {} already present, skip", TRIP_KEY);
             return;
         }
         if (queryPassengerExists(1) == null) {
@@ -71,40 +72,56 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
         int deviceId = resolveDeviceId();
         ensureFareMediums();
         LocalDate today = LocalDate.now(clock.withZone(VN));
-        Random rng = new Random(20251202L);
+        Random rng = new Random(20251203L);
         long tapSeq = 1;
-        int trips = 0;
-        for (int dayOffset = 0; dayOffset < days; dayOffset++) {
+        int completed = 0;
+        int openOnly = 0;
+        int denied = 0;
+        // ux_tblride_oneopenpermedium: at most one OPEN ride per fare medium — keep three open demos on "today".
+        boolean[] openUsed = new boolean[4];
+        for (int dayOffset = days - 1; dayOffset >= 0; dayOffset--) {
             LocalDate businessDate = today.minusDays(dayOffset);
-            for (int pair = 0; pair < pairsPerDay; pair++) {
-                RouteBundle route = routes.get(rng.nextInt(routes.size()));
-                UUID medium = fareMediumId(1 + rng.nextInt(3));
-                UUID transitAccount = WalletDemoSeeder.transitAccountId(1 + rng.nextInt(3));
-                int hour = pickHour(rng);
+            int dayPairs = pairsForDay(businessDate, rng);
+            for (int pair = 0; pair < dayPairs; pair++) {
+                RouteBundle route = pickRoute(routes, businessDate, rng);
+                int pax = 1 + rng.nextInt(3);
+                UUID medium = fareMediumId(pax);
+                UUID transitAccount = WalletDemoSeeder.transitAccountId(pax);
+                int hour = pickHour(businessDate, rng);
                 int minute = rng.nextInt(60);
                 OffsetDateTime boarded = businessDate.atTime(LocalTime.of(hour, minute)).atZone(VN).toOffsetDateTime();
-                int originIdx = rng.nextInt(Math.max(1, route.stops().size() - 1));
-                int destIdx = originIdx + 1 + rng.nextInt(Math.max(1, route.stops().size() - originIdx - 1));
-                StopPoint origin = route.stops().get(originIdx);
-                StopPoint dest = route.stops().get(destIdx);
-                boolean denied = rng.nextInt(100) < 4;
-                if (denied) {
-                    insertAttempt(businessDate, deviceId, tapSeq++, boarded, route, origin, medium, transitAccount);
+                OdPair od = pickOd(route, businessDate, hour, rng);
+                if (rng.nextInt(100) < 4) {
+                    insertAttempt(businessDate, deviceId, tapSeq++, boarded, route, od.origin(), medium, transitAccount);
+                    denied++;
                     continue;
                 }
-                insertTap(businessDate, deviceId, tapSeq++, boarded, "IN", route, origin, medium, transitAccount);
-                OffsetDateTime alighted = boarded.plusMinutes(12 + rng.nextInt(35));
-                insertTap(businessDate, deviceId, tapSeq++, alighted, "OUT", route, dest, medium, transitAccount);
-                long fare = route.modeId() == 2
-                        ? (destIdx - originIdx <= 1 ? 8_595L : 18_625L)
-                        : 5_700L;
-                insertRide(businessDate, medium, transitAccount, route, origin, dest, boarded, alighted, "COMPLETED", fare);
-                trips++;
+                insertTap(businessDate, deviceId, tapSeq++, boarded, "IN", route, od.origin(), medium, transitAccount);
+                // One OPEN (tap-in, no tap-out) per passenger on the latest day — easy to spot in UI.
+                if (dayOffset == 0 && !openUsed[pax] && rng.nextInt(100) < 70) {
+                    insertRide(businessDate, medium, transitAccount, route, od.origin(), null, boarded, null, "OPEN", null);
+                    openUsed[pax] = true;
+                    openOnly++;
+                    continue;
+                }
+                OffsetDateTime alighted = boarded.plusMinutes(8 + rng.nextInt(42));
+                insertTap(businessDate, deviceId, tapSeq++, alighted, "OUT", route, od.dest(), medium, transitAccount);
+                long fare = fareOf(route, od.originIdx(), od.destIdx());
+                insertRide(businessDate, medium, transitAccount, route, od.origin(), od.dest(), boarded, alighted, "COMPLETED", fare);
+                completed++;
             }
         }
-        systemLogService.log("TapAnalyticsDemoSeeder", "run", "INFO",
-                "Seeded " + trips + " rides over " + days + " days (" + TRIP_KEY + ")");
-        log.info("[TapAnalyticsDemoSeeder.run] Done: {} ride rows, {} days", trips, days);
+        systemLogService.log(
+                "TapAnalyticsDemoSeeder",
+                "run",
+                "INFO",
+                "Seeded " + completed + " completed + " + openOnly + " open rides, " + denied + " denies (" + TRIP_KEY + ")");
+        log.info(
+                "[TapAnalyticsDemoSeeder.run] Done: completed={} open={} denied={} days={}",
+                completed,
+                openOnly,
+                denied,
+                days);
     }
 
     private boolean alreadySeeded() {
@@ -188,15 +205,106 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
         return out;
     }
 
-    private static int pickHour(Random rng) {
+    /** Weekdays denser; weekend lighter but longer hops later. */
+    private int pairsForDay(LocalDate date, Random rng) {
+        DayOfWeek dow = date.getDayOfWeek();
+        boolean weekend = dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY;
+        int base = weekend ? Math.max(12, pairsPerDay / 2) : pairsPerDay;
+        // Mon/Fri busier for charts
+        if (dow == DayOfWeek.MONDAY || dow == DayOfWeek.FRIDAY) {
+            base = (int) (base * 1.25);
+        }
+        return base + rng.nextInt(Math.max(1, base / 5));
+    }
+
+    private static RouteBundle pickRoute(List<RouteBundle> routes, LocalDate date, Random rng) {
+        if (routes.size() == 1) {
+            return routes.getFirst();
+        }
+        // Weekday mornings prefer metro; weekends prefer bus a bit more — visible mode mix by day
+        DayOfWeek dow = date.getDayOfWeek();
+        boolean weekend = dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY;
+        List<RouteBundle> metro = routes.stream().filter(r -> r.modeId() == 2).toList();
+        List<RouteBundle> bus = routes.stream().filter(r -> r.modeId() != 2).toList();
+        int roll = rng.nextInt(100);
+        if (!weekend && roll < 60 && !metro.isEmpty()) {
+            return metro.get(rng.nextInt(metro.size()));
+        }
+        if (weekend && roll < 55 && !bus.isEmpty()) {
+            return bus.get(rng.nextInt(bus.size()));
+        }
+        return routes.get(rng.nextInt(routes.size()));
+    }
+
+    /**
+     * Origin ≠ destination always. Weekday+hour patterns so lists/maps differ by day:
+     * morning early→late, evening mid→end (or late→mid), weekend long hops, midday short hops.
+     * Stops stay in route order (destIdx &gt; originIdx) for distance demo.
+     */
+    private static OdPair pickOd(RouteBundle route, LocalDate date, int hour, Random rng) {
+        int n = route.stops().size();
+        DayOfWeek dow = date.getDayOfWeek();
+        boolean weekend = dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY;
+        int originIdx;
+        int destIdx;
+        if (!weekend && hour >= 6 && hour <= 9) {
+            originIdx = rng.nextInt(Math.max(1, n / 3));
+            int from = Math.max(originIdx + 1, n / 2);
+            destIdx = from + rng.nextInt(Math.max(1, n - from));
+        } else if (!weekend && hour >= 16 && hour <= 20) {
+            // Evening: different OD band than morning (mid → end) so charts shift by daypart
+            originIdx = Math.max(0, n / 3 + rng.nextInt(Math.max(1, n / 3)));
+            destIdx = Math.min(n - 1, originIdx + 1 + rng.nextInt(Math.max(1, n - originIdx - 1)));
+        } else if (weekend) {
+            originIdx = rng.nextInt(Math.max(1, n / 2));
+            int minSpan = Math.max(2, n / 4);
+            destIdx = Math.min(n - 1, originIdx + minSpan + rng.nextInt(Math.max(1, n - originIdx - minSpan)));
+        } else if (dow == DayOfWeek.WEDNESDAY || dow == DayOfWeek.THURSDAY) {
+            // Mid-week: prefer middle-of-line pairs (different from Mon/Fri peaks)
+            originIdx = Math.max(0, n / 4 + rng.nextInt(Math.max(1, n / 4)));
+            destIdx = Math.min(n - 1, originIdx + 1 + rng.nextInt(Math.max(1, n / 3)));
+        } else {
+            originIdx = rng.nextInt(Math.max(1, n - 1));
+            destIdx = originIdx + 1 + rng.nextInt(Math.max(1, n - originIdx - 1));
+        }
+        if (destIdx <= originIdx) {
+            destIdx = Math.min(n - 1, originIdx + 1);
+        }
+        if (originIdx >= n - 1) {
+            originIdx = n - 2;
+            destIdx = n - 1;
+        }
+        return new OdPair(originIdx, destIdx, route.stops().get(originIdx), route.stops().get(destIdx));
+    }
+
+    private static int pickHour(LocalDate date, Random rng) {
+        DayOfWeek dow = date.getDayOfWeek();
+        boolean weekend = dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY;
         int bucket = rng.nextInt(100);
-        if (bucket < 30) {
-            return 7 + rng.nextInt(3);
+        if (!weekend) {
+            if (bucket < 32) {
+                return 6 + rng.nextInt(4);
+            }
+            if (bucket < 58) {
+                return 16 + rng.nextInt(5);
+            }
+            return 9 + rng.nextInt(7);
         }
-        if (bucket < 55) {
-            return 17 + rng.nextInt(3);
+        if (bucket < 40) {
+            return 9 + rng.nextInt(4);
         }
-        return 6 + rng.nextInt(16);
+        if (bucket < 75) {
+            return 14 + rng.nextInt(5);
+        }
+        return 8 + rng.nextInt(12);
+    }
+
+    private static long fareOf(RouteBundle route, int originIdx, int destIdx) {
+        int span = Math.abs(destIdx - originIdx);
+        if (route.modeId() == 2) {
+            return span <= 1 ? 8_595L : (span <= 4 ? 12_000L : 18_625L);
+        }
+        return span <= 2 ? 4_000L : 5_700L;
     }
 
     private long insertTap(
@@ -266,6 +374,7 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
             OffsetDateTime alighted,
             String status,
             Long fare) {
+        int distanceM = dest == null ? 0 : Math.max(1000, Math.abs(dest.sequenceNo() - origin.sequenceNo()) * 900);
         jdbcTemplate.update(
                 """
                         insert into tblRide (BusinessDate, FareMediumId, TransitAccountId, CoverageType, RouteId, RouteVariantId,
@@ -284,7 +393,7 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
                 dest == null ? null : dest.stopId(),
                 boarded,
                 alighted,
-                dest == null ? 3000 : 6000,
+                distanceM,
                 fare,
                 status,
                 fare == null ? "PENDING" : "CHARGED");
@@ -293,10 +402,7 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
     private record StopPoint(int stopId, String stopName, int sequenceNo) {}
 
     private record RouteBundle(
-            int routeId,
-            short modeId,
-            String routeCode,
-            int variantId,
-            int organizationId,
-            List<StopPoint> stops) {}
+            int routeId, short modeId, String routeCode, int variantId, int organizationId, List<StopPoint> stops) {}
+
+    private record OdPair(int originIdx, int destIdx, StopPoint origin, StopPoint dest) {}
 }

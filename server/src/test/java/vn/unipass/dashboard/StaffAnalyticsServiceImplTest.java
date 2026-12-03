@@ -156,7 +156,7 @@ class StaffAnalyticsServiceImplTest {
 
         assertThatThrownBy(() -> service.journeys(null, null, null, null, null, "DONE", 0, 10))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
-        assertThatThrownBy(() -> service.taps(null, null, null, null, null, "SIDEWAYS", null, 0, 10))
+        assertThatThrownBy(() -> service.taps(null, null, null, null, null, null, java.util.List.of("SIDEWAYS"), null, 0, 10))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
         assertThat(service.journeys(null, null, null, null, null, " ", 0, 10).getItems()).isEmpty();
     }
