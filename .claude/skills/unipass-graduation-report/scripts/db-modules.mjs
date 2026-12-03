@@ -58,6 +58,10 @@ for (const m of modules) {
     }
   }
   const drawn = fks.filter((f) => f.drawn)
+  // a "...By" key to a user or staff row (createdBy, decidedBy, grantedBy, ...) says who acted, not what the row is part of
+  const actedBy = (f) => f.audit || (/by$/i.test(f.column) && /^tbl(useraccount|staff)$/i.test(f.parent.name))
+  const clsDrawn = drawn.filter((f) => !actedBy(f))
+  const clsStubs = [...new Set(clsDrawn.filter((f) => !names.has(f.parent.name.toLowerCase())).map((f) => f.parent.name))].map(tableOf)
   const stubs = [...new Set(drawn.filter((f) => !names.has(f.parent.name.toLowerCase())).map((f) => f.parent.name))].map(tableOf)
   const base = `${m.id}-${m.slug}`
   const colCount = tables.reduce((n, t) => n + t.columns.size, 0)
@@ -92,7 +96,7 @@ for (const m of modules) {
 
   // ---------- class diagram (every column is an attribute)
   const cls = [`%% id: cls-${base}`, `%% name: Lop thuc the ${m.title}`, "%% layout: ortho"]
-  if (stubs.length) cls.push(`%% partial: ${stubs.map((t) => className(t.name)).join(",")}`)
+  if (clsStubs.length) cls.push(`%% partial: ${clsStubs.map((t) => className(t.name)).join(",")}`)
   cls.push("classDiagram")
   const klass = (t, onlyPk) => {
     cls.push(`  class ${className(t.name)} {`)
@@ -103,14 +107,15 @@ for (const m of modules) {
     cls.push("  }")
   }
   for (const t of tables) klass(t, false)
-  for (const t of stubs) klass(t, true)
-  cls.push(...classRelationLines(drawn, clsRelations, className, camel))
+  for (const t of clsStubs) klass(t, true)
+  // CreatedBy, UpdatedBy and the other "...By" keys stay attributes in the class diagram: "who edited the row" is not a whole-part link (the ER diagram draws them).
+  cls.push(...classRelationLines(clsDrawn, clsRelations, className, camel))
   mkdirSync(join(out, `cls-${base}`), { recursive: true })
   writeFileSync(join(out, `cls-${base}`, `cls-${base}.mmd`), cls.join("\n") + "\n")
 
   // ---------- relation table and column list
   const rel = ["| Bảng cha | Bảng con | Khóa ngoại ở bảng con | Quan hệ | Vẽ trên sơ đồ |", "|---|---|---|---|---|"]
-  for (const f of fks) rel.push(`| ${f.parent.name} | ${f.child.name} | ${f.column} | 1 - ${f.nullable ? "0..*, khóa ngoại có thể trống" : "0..*"} | ${f.drawn ? "có" : "không (cột kiểm toán, giải thích trong văn bản)"} |`)
+  for (const f of fks) rel.push(`| ${f.parent.name} | ${f.child.name} | ${f.column} | 1 - ${f.nullable ? "0..*, khóa ngoại có thể trống" : "0..*"} | ${f.audit || (/by$/i.test(f.column) && /^tbl(useraccount|staff)$/i.test(f.parent.name)) ? "ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính)" : "có"} |`)
   writeFileSync(join(out, `rel-${base}.md`), rel.join("\n") + "\n")
   const list = tables.map((t) => {
     const cols = [...t.columns.values()].map((c) => {

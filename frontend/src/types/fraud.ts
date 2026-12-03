@@ -28,14 +28,13 @@ export type FraudAlertDetailDto = Omit<FraudAlertDto, never> & {
   rides: FraudEvidenceRide[]
 }
 
-/** One reason in the explanation JSON written by the AI service (`kind` z or p99). */
+/** One reason in the explanation JSON written by the AI service (`kind` z or p99). The service sorts by strength and drops it before it answers (api/domain/guard_explain.py), so the screen never receives it. */
 export type FraudReason = {
   feature: string
   kind: "z" | "p99"
   value: number
   z?: number
   p99?: number
-  strength: number
 }
 
 /** The explanation JSON of a model alert, as far as the screen reads it. */

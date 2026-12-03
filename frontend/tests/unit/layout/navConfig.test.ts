@@ -9,17 +9,20 @@ import {
 } from "../../../src/components/layout/navConfig"
 
 describe("navConfig unit tests", () => {
-  it("U1 getNavItemsForUserType returns 7 items for STAFF with correct routes", () => {
+  it("U1 getNavItemsForUserType returns all 10 STAFF entries with correct routes (two share /fraud-alerts: hidden FRAUD:VIEW and the OPERATOR_STAFF review, UNI-97 Q19)", () => {
     const items = getNavItemsForUserType("STAFF")
-    expect(items).toHaveLength(7)
+    expect(items).toHaveLength(10)
     expect(items.map((i) => i.href)).toEqual([
       "/dashboard",
       "/settlement",
       "/statements",
       "/approvals",
       "/staff",
+      "/ai-models",
       "/gate",
       "/fraud-alerts",
+      "/fraud-alerts",
+      "/entitlements/review",
     ])
   })
 

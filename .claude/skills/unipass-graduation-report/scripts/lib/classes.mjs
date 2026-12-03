@@ -7,7 +7,7 @@ const RELATION_TYPES = new Set([...Object.keys(AGGREGATION_KIND), "generalizatio
 
 /** Same connector, but Visual Paradigm keeps the route given (no rebuild). */
 const ORTHO_ASSOCIATION_PROPS =
-  '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="false"/><BooleanProperty name="requestResetCaption" value="false"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties>'
+  '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="true"/><BooleanProperty name="requestResetCaption" value="false"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties>'
 
 const ROW_H = 18
 const NAME_H = 26

@@ -1,7 +1,7 @@
 %% id: cls-m3-bao
 %% name: Lop thuc the module Xác minh và giám sát của Bảo
 %% layout: ortho
-%% partial: UserAccount,Staff
+%% partial: UserAccount
 classDiagram
   class Passenger {
     -passengerId: UUID
@@ -100,21 +100,8 @@ classDiagram
   class UserAccount {
     -userAccountId: UUID
   }
-  class Staff {
-    -staffId: UUID
-  }
   UserAccount "0..1" o-- "0..1" Passenger : userAccountId
-  Passenger "0..*" --> "1" UserAccount : createdBy
-  Passenger "0..*" --> "1" UserAccount : updatedBy
-  PassengerIdentity "0..*" --> "1" Passenger : passengerId
-  PassengerIdentity "0..*" --> "0..1" UserAccount : verifiedBy
-  PassengerIdentity "0..*" --> "1" UserAccount : createdBy
-  PassengerIdentity "0..*" --> "1" UserAccount : updatedBy
-  EntitlementType "0..*" --> "1" UserAccount : createdBy
-  EntitlementType "0..*" --> "1" UserAccount : updatedBy
+  Passenger "1" *-- "0..*" PassengerIdentity : passengerId
   Passenger "1" *-- "0..*" PassengerEntitlement : passengerId
-  PassengerEntitlement "0..*" --> "1" EntitlementType : entitlementTypeId
-  PassengerEntitlement "0..*" --> "0..1" Staff : reviewedBy
-  PassengerEntitlement "0..*" --> "1" UserAccount : createdBy
-  PassengerEntitlement "0..*" --> "1" UserAccount : updatedBy
-  EntitlementEvidence "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
+  EntitlementType "1" *-- "0..*" PassengerEntitlement : entitlementTypeId
+  PassengerEntitlement "1" *-- "0..*" EntitlementEvidence : passengerEntitlementId

@@ -432,44 +432,28 @@
           "name": "organizationId"
         },
         {
-          "type": "association",
-          "from": "userrole",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "1",
-          "name": "grantedBy"
-        },
-        {
-          "type": "association",
-          "from": "mfafactor",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "useraccount",
+          "to": "mfafactor",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "userAccountId"
         },
         {
-          "type": "association",
-          "from": "usersessionattributes",
-          "to": "usersession",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "usersession",
+          "to": "usersessionattributes",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "sESSION_PRIMARY_ID"
         },
         {
-          "type": "association",
+          "type": "aggregation",
           "from": "settlementrun",
           "to": "settlementrun",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "adjustsRunId"
-        },
-        {
-          "type": "association",
-          "from": "settlementrun",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "1",
-          "name": "calculatedBy"
         },
         {
           "type": "composition",
@@ -480,35 +464,35 @@
           "name": "settlementRunId"
         },
         {
-          "type": "association",
-          "from": "settlementline",
-          "to": "operatorstatement",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "operatorstatement",
+          "to": "settlementline",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "operatorStatementId"
         },
         {
-          "type": "association",
-          "from": "settlementline",
-          "to": "organization",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "organization",
+          "to": "settlementline",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "organizationId"
         },
         {
-          "type": "association",
-          "from": "settlementline",
-          "to": "route",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "route",
+          "to": "settlementline",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "routeId"
         },
         {
-          "type": "association",
-          "from": "settlementline",
-          "to": "passallocation",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "passallocation",
+          "to": "settlementline",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "sourcePassAllocationId"
         },
         {
@@ -520,20 +504,12 @@
           "name": "settlementRunId"
         },
         {
-          "type": "association",
-          "from": "operatorstatement",
-          "to": "organization",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "organization",
+          "to": "operatorstatement",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "organizationId"
-        },
-        {
-          "type": "association",
-          "from": "operatorstatement",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
-          "name": "confirmedBy"
         },
         {
           "type": "composition",
@@ -544,91 +520,75 @@
           "name": "settlementRunId"
         },
         {
-          "type": "association",
-          "from": "settlementapproval",
-          "to": "approvalpolicy",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "approvalpolicy",
+          "to": "settlementapproval",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "stepNo"
         },
         {
-          "type": "association",
-          "from": "settlementapproval",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "1",
-          "name": "decidedBy"
-        },
-        {
-          "type": "association",
-          "from": "settlementapproval",
-          "to": "approvalpolicy",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "approvalpolicy",
+          "to": "settlementapproval",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "approvalPolicyId"
         },
         {
-          "type": "association",
-          "from": "statementevidence",
-          "to": "operatorstatement",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "operatorstatement",
+          "to": "statementevidence",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "operatorStatementId"
         },
         {
-          "type": "association",
-          "from": "statementevidence",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "1",
-          "name": "uploadedBy"
-        },
-        {
-          "type": "association",
-          "from": "statementevidence",
-          "to": "settlementrun",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "settlementrun",
+          "to": "statementevidence",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "settlementRunId"
         },
         {
-          "type": "association",
-          "from": "statementevidence",
-          "to": "settlementapproval",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "settlementapproval",
+          "to": "statementevidence",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "settlementApprovalId"
         },
         {
-          "type": "association",
-          "from": "notification",
-          "to": "notificationtemplate",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "notificationtemplate",
+          "to": "notification",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "notificationTemplateId"
         },
         {
-          "type": "association",
-          "from": "notification",
-          "to": "passenger",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "passenger",
+          "to": "notification",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "passengerId"
         },
         {
-          "type": "association",
-          "from": "notification",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "useraccount",
+          "to": "notification",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "userAccountId"
         },
         {
-          "type": "association",
-          "from": "notificationpreference",
-          "to": "passenger",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "passenger",
+          "to": "notificationpreference",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "passengerId"
         }
       ]
