@@ -10,11 +10,20 @@ import { listMyEntitlements } from "../../../services/entitlementService"
 import { getMyIdentityStatus } from "../../../services/identityService"
 import { EntitlementApplyForm } from "../../entitlement/components/EntitlementApplyForm"
 import { IdentityVerifySection } from "../../identity/components/IdentityVerifySection"
+import { AutoElderlyConcessionPanel } from "./AutoElderlyConcessionPanel"
 import { PassengerVerifyHistory } from "./PassengerVerifyHistory"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import type { PassengerIdentityStatusDto } from "../../../types/identity"
 
 type StepStatus = "wait" | "process" | "finish" | "error"
+
+function isAutoElderlyRow(row: EntitlementApplicationDto): boolean {
+  return (
+    row.entitlementCode === "FREE_ELDERLY" &&
+    row.approvalStatus === "APPROVED" &&
+    row.sourceChannel === "AUTO_DOB"
+  )
+}
 
 /** 0 nộp danh tính · 1 duyệt danh tính · 2 nộp miễn giảm · 3 duyệt miễn giảm */
 function deriveStep(opts: {
@@ -22,12 +31,13 @@ function deriveStep(opts: {
   identityPending: boolean
   entitlementDone: boolean
   entitlementPending: boolean
+  autoElderlyDone: boolean
 }): number {
   if (!opts.identityDone) {
     if (opts.identityPending) return 1
     return 0
   }
-  if (opts.entitlementDone || opts.entitlementPending) return 3
+  if (opts.entitlementDone || opts.entitlementPending || opts.autoElderlyDone) return 3
   return 2
 }
 
@@ -38,6 +48,8 @@ export function PassengerVerifyWizard() {
   const [entitlementPending, setEntitlementPending] = useState(false)
   const [entitlementDone, setEntitlementDone] = useState(false)
   const [entitlementRejected, setEntitlementRejected] = useState(false)
+  const [autoElderlyActive, setAutoElderlyActive] = useState(false)
+  const [showManualEntitlementForm, setShowManualEntitlementForm] = useState(false)
   const [activeStep, setActiveStep] = useState(0)
   /** After full completion: user chose to re-submit identity; bar resets visually to step 1. */
   const [restartMode, setRestartMode] = useState(false)
@@ -60,19 +72,21 @@ export function PassengerVerifyWizard() {
   const allDone = identityDone && entitlementDone
 
   const syncEntitlements = useCallback((rows: EntitlementApplicationDto[]) => {
+    const autoElderly = rows.some(isAutoElderlyRow)
+    setAutoElderlyActive(autoElderly)
     const pending = rows.some((r) => r.approvalStatus === "PENDING")
     const done = rows.some((r) => r.approvalStatus === "APPROVED")
     const rejected = !done && !pending && rows.some((r) => r.approvalStatus === "REJECTED")
     setEntitlementPending(pending)
     setEntitlementDone(done)
     setEntitlementRejected(rejected)
-    return { pending, done, rejected }
+    return { pending, done, rejected, autoElderly }
   }, [])
 
   const applyDerived = useCallback(
     (
       identity: PassengerIdentityStatusDto,
-      entitlement: { pending: boolean; done: boolean },
+      entitlement: { pending: boolean; done: boolean; autoElderly: boolean },
       mode: "seed" | "forward",
     ) => {
       const inRestart = restartModeRef.current
@@ -87,6 +101,7 @@ export function PassengerVerifyWizard() {
         identityPending: identity.reviewStatus === "PENDING",
         entitlementDone: entitlement.done,
         entitlementPending: entitlement.pending,
+        autoElderlyDone: entitlement.autoElderly,
       })
 
       setActiveStep((prev) => {
@@ -168,7 +183,7 @@ export function PassengerVerifyWizard() {
           applyDerived(next, entitlement, seeded.current ? "forward" : "seed")
         })
         .catch(() => {
-          applyDerived(next, { pending: false, done: false }, seeded.current ? "forward" : "seed")
+          applyDerived(next, { pending: false, done: false, autoElderly: false }, seeded.current ? "forward" : "seed")
         })
     },
     [syncEntitlements, applyDerived, toast, t],
@@ -195,6 +210,23 @@ export function PassengerVerifyWizard() {
       cancelled = true
     }
   }, [liveTick])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const rows = await listMyEntitlements()
+        if (!cancelled) {
+          syncEntitlements(rows)
+        }
+      } catch {
+        // Entitlement list is optional until identity is done.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [syncEntitlements])
 
   /** Toast when clicking staff steps 2 or 4 (indexes 1 / 3). */
   const toastStaffStep = (staffIndex: 1 | 3) => {
@@ -225,6 +257,14 @@ export function PassengerVerifyWizard() {
     }
 
     // Bước 4 — duyệt miễn giảm; bước trước = nộp miễn giảm
+    if (autoElderlyActive && !restartMode) {
+      toast.success(
+        t("profile.autoElderly.step4Toast", {
+          fallback: "Đối tượng miễn phí người cao tuổi đã được áp dụng tự động.",
+        }),
+      )
+      return
+    }
     if (entitlementDone && !restartMode) {
       toast.success(
         t("profile.verifyToastApproved", {
@@ -287,6 +327,7 @@ export function PassengerVerifyWizard() {
       cancelText: t("common.cancel", { fallback: "Hủy" }),
       onOk: () => {
         setRestartMode(false)
+        setShowManualEntitlementForm(true)
         setActiveStep(2)
         setEntitlementUpdateKey((k) => k + 1)
       },
@@ -365,7 +406,7 @@ export function PassengerVerifyWizard() {
       ? "wait"
       : !identityDone
         ? "wait"
-        : entitlementDone || entitlementPending
+        : entitlementDone || entitlementPending || autoElderlyActive
           ? "finish"
           : entitlementRejected
             ? "error"
@@ -375,7 +416,7 @@ export function PassengerVerifyWizard() {
 
     const s3: StepStatus = visualRestart
       ? "wait"
-      : entitlementDone
+      : entitlementDone || autoElderlyActive
         ? "finish"
         : entitlementPending
           ? "process"
@@ -402,22 +443,31 @@ export function PassengerVerifyWizard() {
         status: s1,
       },
       {
-        title: t("profile.verifyStep3", { fallback: "Nộp miễn giảm" }),
-        description: identityDone && !restartMode
-          ? t("profile.verifyStep3Desc", { fallback: "Ưu tiên / miễn phí" })
-          : t("profile.verifyStepLocked", { fallback: "Cần xác thực danh tính trước" }),
+        title: autoElderlyActive
+          ? t("profile.verifyStep3AutoElderly", { fallback: "Đối tượng miễn phí" })
+          : t("profile.verifyStep3", { fallback: "Nộp miễn giảm" }),
+        description:
+          identityDone && !restartMode
+            ? autoElderlyActive
+              ? t("profile.verifyStep3AutoElderlyDesc", { fallback: "Người cao tuổi (từ CCCD)" })
+              : t("profile.verifyStep3Desc", { fallback: "Ưu tiên / miễn phí" })
+            : t("profile.verifyStepLocked", { fallback: "Cần xác thực danh tính trước" }),
         status: s2,
         disabled: !identityDone || restartMode,
       },
       {
-        title: t("profile.verifyStep4", { fallback: "Duyệt miễn giảm" }),
-        description: entitlementDone
-          ? t("profile.verifyStatusApproved", { fallback: "Đã duyệt" })
-          : entitlementPending
-            ? t("profile.verifyStatusPending", { fallback: "Đang chờ duyệt" })
-            : entitlementRejected
-              ? t("profile.verifyStatusRejected", { fallback: "Bị từ chối" })
-              : t("profile.verifyStatusWaiting", { fallback: "Chưa nộp" }),
+        title: autoElderlyActive
+          ? t("profile.verifyStep4AutoElderly", { fallback: "Áp dụng miễn phí" })
+          : t("profile.verifyStep4", { fallback: "Duyệt miễn giảm" }),
+        description: autoElderlyActive
+          ? t("profile.verifyStep4AutoElderlyDesc", { fallback: "Miễn 100% giá vé — tự động" })
+          : entitlementDone
+            ? t("profile.verifyStatusApproved", { fallback: "Đã duyệt" })
+            : entitlementPending
+              ? t("profile.verifyStatusPending", { fallback: "Đang chờ duyệt" })
+              : entitlementRejected
+                ? t("profile.verifyStatusRejected", { fallback: "Bị từ chối" })
+                : t("profile.verifyStatusWaiting", { fallback: "Chưa nộp" }),
         status: s3,
       },
     ]
@@ -432,6 +482,7 @@ export function PassengerVerifyWizard() {
     entitlementDone,
     entitlementPending,
     entitlementRejected,
+    autoElderlyActive,
   ])
 
   const showIdentityPanel = activeStep <= 1 || restartMode
@@ -494,9 +545,15 @@ export function PassengerVerifyWizard() {
             <Alert
               type="success"
               showIcon
-              message={t("profile.verifyAllDoneHint", {
-                fallback: "Đã hoàn tất danh tính và miễn giảm.",
-              })}
+              message={
+                autoElderlyActive
+                  ? t("profile.verifyAllDoneAutoElderlyHint", {
+                      fallback: "Đã xác thực danh tính và áp dụng miễn phí người cao tuổi.",
+                    })
+                  : t("profile.verifyAllDoneHint", {
+                      fallback: "Đã hoàn tất danh tính và miễn giảm.",
+                    })
+              }
             />
           ) : null}
 
@@ -562,6 +619,14 @@ export function PassengerVerifyWizard() {
             </Typography.Paragraph>
           ) : null}
         </Card>
+      ) : autoElderlyActive && !showManualEntitlementForm && !restartMode ? (
+        <AutoElderlyConcessionPanel
+          onRequestOtherBenefit={() => {
+            setShowManualEntitlementForm(true)
+            setActiveStep(2)
+            setEntitlementUpdateKey((k) => k + 1)
+          }}
+        />
       ) : (
         <EntitlementApplyForm
           verificationUnlocked={identityDone && !restartMode}

@@ -13,9 +13,9 @@ import {
 } from "@ant-design/icons"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { ProfileBenefitsCard } from "../../../features/profile/components/ProfileBenefitsCard"
 import { ProfileEditor } from "../../../features/profile/components/ProfileEditor"
 import { ProfilePinCard } from "../../../features/profile/components/ProfilePinCard"
+import { PassengerVerifyHistory } from "../../../features/profile/components/PassengerVerifyHistory"
 import { permissionLabel, roleLabel } from "../../../features/profile/lib/accessLabel"
 
 export default function ProfilePage() {
@@ -156,7 +156,7 @@ export default function ProfilePage() {
 
       {!isStaff ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <ProfileBenefitsCard />
+          <PassengerVerifyHistory alwaysShow className="h-full" />
           <ProfilePinCard />
         </div>
       ) : null}

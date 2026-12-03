@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react"
 import type { UploadFile } from "antd/es/upload/interface"
-import { Button } from "antd"
+import { App, Button } from "antd"
 import { CheckCircleFilled, DeleteOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { CCCD_PHOTO_TYPES, previewFromFile, revokePreviews } from "../lib/photoPreview"
+import { isCccdPhotoFile, previewFromFile, revokePreviews } from "../lib/photoPreview"
+
+const CCCD_ACCEPT = "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
 
 type Props = {
   step: 1 | 2
@@ -47,13 +49,21 @@ function CardSketch({ side }: { side: "front" | "back" }) {
  */
 export function CccdPhotoCard({ step, side, label, hint, fileList, disabled = false, onChange }: Props) {
   const { t } = useTranslation()
+  const { message: toast } = App.useApp()
   const inputRef = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const preview = fileList[0]?.preview || fileList[0]?.thumbUrl
 
-  // Keeps one JPEG or PNG photo; any other file is ignored.
   const take = async (file: File | undefined) => {
-    if (!file || !(CCCD_PHOTO_TYPES as readonly string[]).includes(file.type)) return
+    if (!file) return
+    if (!isCccdPhotoFile(file)) {
+      toast.warning(
+        t("identity.photoUnsupported", {
+          fallback: "Chỉ hỗ trợ ảnh JPG, JPEG hoặc PNG (tối đa 5 MB). HEIC, WebP và PDF không dùng được.",
+        }),
+      )
+      return
+    }
     revokePreviews(fileList)
     onChange(await previewFromFile(file))
   }
@@ -67,7 +77,7 @@ export function CccdPhotoCard({ step, side, label, hint, fileList, disabled = fa
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png"
+        accept={CCCD_ACCEPT}
         className="hidden"
         disabled={disabled}
         onChange={(event) => {

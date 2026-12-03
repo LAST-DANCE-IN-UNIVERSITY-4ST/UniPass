@@ -1,8 +1,17 @@
 import type { UploadFile } from "antd/es/upload/interface"
 import { compressImageForUpload } from "../../../lib/images/compressImage"
 
-/** Types the citizen ID photos may have. */
-export const CCCD_PHOTO_TYPES = ["image/jpeg", "image/png"] as const
+/** Types the citizen ID photos may have (browser MIME + empty type with extension). */
+export const CCCD_PHOTO_TYPES = ["image/jpeg", "image/jpg", "image/png"] as const
+
+const CCCD_EXT_RE = /\.(jpe?g|png)$/i
+
+export function isCccdPhotoFile(file: File): boolean {
+  const type = file.type.toLowerCase()
+  if ((CCCD_PHOTO_TYPES as readonly string[]).includes(type)) return true
+  if (!type) return CCCD_EXT_RE.test(file.name)
+  return false
+}
 
 /** Shrinks a chosen photo under the upload limit and gives it a blob preview URL, as the one-item list the form keeps. */
 export async function previewFromFile(file: File): Promise<UploadFile[]> {
