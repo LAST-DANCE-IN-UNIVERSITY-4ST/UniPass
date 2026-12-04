@@ -5,6 +5,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.util.ArrayList;
@@ -49,7 +50,7 @@ class HttpJourneyRankingClientTest {
     void setUp() {
         rest = new RestTemplate();
         server = MockRestServiceServer.bindTo(rest).build();
-        client = new HttpJourneyRankingClient(rest, new AiRecommendationProperties("http://ai", 500, 500), log);
+        client = new HttpJourneyRankingClient(rest, new AiRecommendationProperties("http://ai", 500, 500), log, mock(ActiveJourneyModel.class));
     }
 
     @Test
@@ -77,6 +78,18 @@ class HttpJourneyRankingClientTest {
     }
 
     @Test
+    @DisplayName("the request carries the entitlement codes of the rider (SPECS 1.49)")
+    void sendsEntitlements() {
+        RankProfile poor = new RankProfile(JourneyPriority.BALANCED, false, false, List.of("FREE_POOR"));
+        server.expect(requestTo("http://ai/journeys/rank")).andExpect(jsonPath("$.profile.entitlements[0]").value("FREE_POOR"))
+                .andRespond(withSuccess("{\"ranking\":[],\"modelCode\":\"JOURNEY_RANK_MNL\",\"modelVersion\":\"v001-logit\"}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.rank(CANDIDATES, poor)).isPresent();
+        server.verify();
+    }
+
+    @Test
     @DisplayName("T73: a 503 from the AI service gives an empty answer and one WARN row")
     void serviceUnavailableGivesEmptyAndWarns() {
         server.expect(requestTo("http://ai/journeys/rank")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
@@ -98,7 +111,7 @@ class HttpJourneyRankingClientTest {
     @DisplayName("T72: nobody listening gives an empty answer and a WARN, not an exception")
     void unreachableGivesEmpty() {
         HttpJourneyRankingClient unreachable = new HttpJourneyRankingClient(new RestTemplate(),
-                new AiRecommendationProperties("http://127.0.0.1:1", 500, 500), log);
+                new AiRecommendationProperties("http://127.0.0.1:1", 500, 500), log, mock(ActiveJourneyModel.class));
 
         assertThat(unreachable.rank(CANDIDATES, SAVER)).isEmpty();
         assertThat(warnLogs).isNotEmpty();

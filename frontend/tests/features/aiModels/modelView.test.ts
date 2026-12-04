@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { factorRows, hitRows, isNameTaken, outOf100, top1StdError, verdictVsHand } from "../../../src/features/aiModels/lib/modelView"
+import { factorRows, groupRows, hitRows, isNameTaken, outOf100, top1StdError, verdictVsHand } from "../../../src/features/aiModels/lib/modelView"
 import type { JourneyModelCard, RankerKey, RankerMetrics } from "../../../src/types/aiModel"
 
 const metrics = (top1: number): RankerMetrics => ({ top1, mrr: 0, ndcg3: 0 })
@@ -64,21 +64,25 @@ describe("modelView", () => {
     expect(rows[0].value).toBe(18.87)
   })
 
-  it("factorRows (tree): the five most important features as percent, the biggest first", () => {
-    const rows = factorRows(
-      card(RUN, {
-        contribAvailable: false,
-        importance: { extra_transfers: 0.5, walk: 0.1, extra_cost: 0.15, wait: 0.05, cost: 0.08, in_vehicle: 0.07, extra_minutes: 0.05 },
-      }),
-    )
-
-    expect(rows.map((row) => row.key)).toEqual(["extra_transfers", "extra_cost", "walk", "cost", "in_vehicle"])
-    expect(rows[0]).toEqual({ key: "extra_transfers", value: 50, unit: "percent" })
-  })
-
   it("T114 isNameTaken: the same name ignoring case and extra spaces is taken; an empty name never is", () => {
     expect(isNameTaken(" thử   a ", ["Thử A", "Thử B"])).toBe(true)
     expect(isNameTaken("Thử C", ["Thử A", "Thử B"])).toBe(false)
     expect(isNameTaken("   ", ["", "Thử B"])).toBe(false)
+  })
+
+  it("U72 groupRows: a group without its own weights shows exactly the common weights; one with them shows common plus its extra", () => {
+    const card = {
+      betas: { wait: 0.153, walk: 0.132, transfer: 0.693 },
+      entitlementCounts: { NONE: 380, FREE_POOR: 53 },
+      deltas: { FREE_POOR: { wait: 0.5, walk: 0.1, transfer: 0.2 } },
+    } as unknown as JourneyModelCard
+
+    const rows = groupRows(card)
+
+    expect(rows.map((r) => r.code)).toEqual(["NONE", "FREE_POOR"])
+    expect(rows[0]).toMatchObject({ count: 380, wait: 0.153, walk: 0.132, transfer: 0.693 })
+    expect(rows[1].wait).toBeCloseTo(0.653, 9)
+    expect(rows[1].walk).toBeCloseTo(0.232, 9)
+    expect(rows[1].transfer).toBeCloseTo(0.893, 9)
   })
 })

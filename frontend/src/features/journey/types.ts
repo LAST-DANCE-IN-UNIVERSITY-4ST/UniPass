@@ -105,6 +105,9 @@ export type JourneyRecommendResponse = {
   /** The AI model code that ordered the journeys, or FALLBACK_RULE when the fixed rule did. */
   rankingModel: string
   rankingModelVersion: string
+  /** Id and signed proof of this search; present only for a logged-in passenger when journeys were found (SPECS 1.49, 1.52). */
+  queryId?: string | null
+  resultToken?: string | null
 }
 
 /**

@@ -86,7 +86,7 @@ const KEYS = [
   ["JOURNEY_METRO_HEADWAY_MIN", "6", "Estimated metro headway (min); the wait is half of it (demo value)"],
   ["JOURNEY_MAX_TRANSFERS", "2", "Most transfers in a journey"],
   ["JOURNEY_MAX_CANDIDATES", "5", "Candidates kept after the Pareto filter"],
-  ["JOURNEY_MAX_RESULTS", "3", "Journeys returned to the passenger"],
+  ["JOURNEY_MAX_RESULTS", "5", "Journeys returned to the passenger"],
   ["JOURNEY_LOW_WALLET_VND", "20000", "Wallet balance (VND) below which the cost weight is raised"],
   ["JOURNEY_W_IN_VEHICLE", "1000000", "Ranking weight per in-vehicle minute (micro-minutes)"],
   ["JOURNEY_W_WAIT", "2000000", "Ranking weight per waiting minute (micro-minutes)"],
@@ -98,6 +98,8 @@ const KEYS = [
   ["JOURNEY_PRIORITY_SAVER_PCT", "200", "Cost weight factor in percent for the saver priority"],
   ["JOURNEY_LOW_WALLET_COST_PCT", "150", "Cost weight factor in percent when the wallet is low"],
   ["JOURNEY_RANKING_MODE", "MODEL", "MODEL asks the AI ranking service, RULE uses the fixed weights"],
+  ["JOURNEY_RESULT_SIGNING_KEY", 32, "Secret that keys the HMAC-SHA256 signature of a journey search result (UNI-91 Q70)"],
+  ["JOURNEY_REAL_RETENTION_MONTHS", "12", "Calendar months real journey queries are kept before the background job deletes them (UNI-91 Q60)"],
   // Notification (UNI-81): Redis only carries a "new notification for user X" signal; Postgres keeps every notification.
   ["REDIS_HOST", "localhost", "Redis host for the notification signal. Docker compose overrides it with the service name"],
   ["REDIS_PORT", "6379", "Redis port"],
