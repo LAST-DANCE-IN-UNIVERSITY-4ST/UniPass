@@ -1,6 +1,7 @@
 "use client"
 
-import { Empty, Table, Tag } from "antd"
+import { useState } from "react"
+import { Empty, Table, Tag, Tooltip as AntTooltip } from "antd"
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { formatVnd } from "../../gate/lib/formatVnd"
@@ -20,9 +21,11 @@ function Panel({ title, hint, children }: { title: string; hint?: string; childr
 
 const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 
-// Taps by weekday and hour as a grid; the darker the cell, the busier. The busiest cell is marked in the grid and named below it.
+// Taps by weekday and hour as a grid; the darker the cell, the busier. Hover shows Ant Design tooltip
+// (native title is too slow / often invisible on dense cells).
 function Heatmap({ cells }: { cells: StaffAnalytics["heatmap"] }) {
   const { t } = useTranslation()
+  const [hover, setHover] = useState<{ day: string; hour: number; taps: number } | null>(null)
   const max = cells.reduce((best, cell) => Math.max(best, cell.taps), 0)
   if (max === 0) return <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
   const byKey = new Map(cells.map((cell) => [`${cell.weekday}-${cell.hour}`, cell.taps]))
@@ -43,13 +46,23 @@ function Heatmap({ cells }: { cells: StaffAnalytics["heatmap"] }) {
                 <span className="pr-1 text-right text-[11px] text-text-muted">{day}</span>
                 {Array.from({ length: 24 }, (_, hour) => {
                   const taps = byKey.get(`${index + 1}-${hour}`) ?? 0
+                  const label = t("dashboard.stats.heatCell", {
+                    day,
+                    hour,
+                    count: taps.toLocaleString("vi-VN"),
+                    fallback: "{{day}} {{hour}}h: {{count}} lượt",
+                  })
                   return (
-                    <span
-                      key={hour}
-                      title={t("dashboard.stats.heatCell", { day, hour, count: taps, fallback: "{{day}} {{hour}}h: {{count}} lượt" })}
-                      className="h-5 rounded-sm bg-primary"
-                      style={{ opacity: taps === 0 ? 0.06 : 0.2 + (0.8 * taps) / max }}
-                    />
+                    <AntTooltip key={hour} title={label} mouseEnterDelay={0.05} destroyOnHidden>
+                      <span
+                        role="img"
+                        aria-label={label}
+                        onMouseEnter={() => setHover({ day, hour, taps })}
+                        onMouseLeave={() => setHover(null)}
+                        className="block h-5 cursor-pointer rounded-sm bg-primary"
+                        style={{ opacity: taps === 0 ? 0.06 : 0.2 + (0.8 * taps) / max }}
+                      />
+                    </AntTooltip>
                   )
                 })}
               </div>
@@ -57,13 +70,20 @@ function Heatmap({ cells }: { cells: StaffAnalytics["heatmap"] }) {
           </div>
         </div>
       </div>
-      <p className="m-0 mt-2 text-xs text-text-muted">
-        {t("dashboard.stats.peak", {
-          day: WEEKDAYS[peak.weekday - 1],
-          hour: peak.hour,
-          count: peak.taps.toLocaleString("vi-VN"),
-          fallback: "Cao điểm: {{day}}, {{hour}}h với {{count}} lượt quẹt.",
-        })}
+      <p className="m-0 mt-2 text-xs text-text-muted" aria-live="polite">
+        {hover
+          ? t("dashboard.stats.heatHover", {
+              day: hover.day,
+              hour: hover.hour,
+              count: hover.taps.toLocaleString("vi-VN"),
+              fallback: "Đang xem: {{day}}, {{hour}}h — {{count}} lượt quẹt.",
+            })
+          : t("dashboard.stats.peak", {
+              day: WEEKDAYS[peak.weekday - 1] ?? "?",
+              hour: peak.hour,
+              count: peak.taps.toLocaleString("vi-VN"),
+              fallback: "Cao điểm: {{day}}, {{hour}}h với {{count}} lượt quẹt.",
+            })}
       </p>
     </div>
   )
@@ -95,8 +115,8 @@ function StopBars({ rows }: { rows: StaffStopCount[] }) {
 }
 
 /**
- * The overview tab: traffic trend, weekday-by-hour heat map, the busiest stops, mode and route split, and the most used
- * origin-destination pairs (UNI-89 SPECS 4.11). Every figure is a number the server counted.
+ * The overview tab: traffic trend, weekday-by-hour heat map, the busiest stops, and busiest routes (UNI-89 SPECS 4.11).
+ * Every figure is a number the server counted.
  */
 export function OverviewTab({ data }: { data: StaffAnalytics }) {
   const { t } = useTranslation()
@@ -149,63 +169,27 @@ export function OverviewTab({ data }: { data: StaffAnalytics }) {
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {data.scopeCode === "ALL" ? (
-          <Panel title={t("dashboard.stats.byMode", { fallback: "Bus và Metro" })} hint={t("dashboard.stats.byModeHint", { fallback: "Số chuyến và cước ghi nhận theo phương tiện" })}>
-            <Table
-              size="small"
-              rowKey="modeCode"
-              pagination={false}
-              dataSource={data.byMode}
-              locale={{ emptyText: t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" }) }}
-              columns={[
-                { title: t("dashboard.stats.col.mode", { fallback: "Phương tiện" }), dataIndex: "modeName" },
-                { title: t("dashboard.stats.col.rides", { fallback: "Số chuyến" }), dataIndex: "rides", align: "right", render: (value: number) => value.toLocaleString("vi-VN") },
-                { title: t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" }), dataIndex: "fareVnd", align: "right", render: (value: number) => formatVnd(value) },
-              ]}
-            />
-          </Panel>
-        ) : null}
-        <Panel title={t("dashboard.stats.byRoute", { fallback: "Tuyến đông khách nhất" })} hint={t("dashboard.stats.byRouteHint", { fallback: "Số chuyến và cước ghi nhận theo tuyến" })}>
-          <Table
-            size="small"
-            rowKey="routeId"
-            pagination={false}
-            dataSource={data.topRoutes}
-            locale={{ emptyText: t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" }) }}
-            columns={[
-              {
-                title: t("dashboard.stats.col.route", { fallback: "Tuyến" }),
-                render: (_, row) => (
-                  <span>
-                    <Tag color={row.modeCode === "METRO" ? "green" : "gold"} className="mr-1">
-                      {row.modeCode}
-                    </Tag>
-                    {row.routeCode}
-                  </span>
-                ),
-              },
-              { title: t("dashboard.stats.col.rides", { fallback: "Số chuyến" }), dataIndex: "rides", align: "right", render: (value: number) => value.toLocaleString("vi-VN") },
-              { title: t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" }), dataIndex: "fareVnd", align: "right", render: (value: number) => formatVnd(value) },
-            ]}
-          />
-        </Panel>
-      </div>
-
-      <Panel
-        title={t("dashboard.stats.pairs", { fallback: "Cặp ga đi - đến phổ biến" })}
-        hint={t("dashboard.stats.pairsHint", { fallback: "Chuyến hoàn tất theo điểm lên và điểm xuống. Dùng để thấy nhu cầu đi lại giữa hai ga." })}
-      >
+      <Panel title={t("dashboard.stats.byRoute", { fallback: "Tuyến đông khách nhất" })} hint={t("dashboard.stats.byRouteHint", { fallback: "Số chuyến và cước ghi nhận theo tuyến" })}>
         <Table
           size="small"
-          rowKey={(row) => `${row.originName}→${row.destinationName}`}
+          rowKey="routeId"
           pagination={false}
-          dataSource={data.topPairs}
+          dataSource={data.topRoutes}
           locale={{ emptyText: t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" }) }}
           columns={[
-            { title: t("dashboard.stats.col.origin", { fallback: "Điểm lên" }), dataIndex: "originName" },
-            { title: t("dashboard.stats.col.destination", { fallback: "Điểm xuống" }), dataIndex: "destinationName" },
+            {
+              title: t("dashboard.stats.col.route", { fallback: "Tuyến" }),
+              render: (_, row) => (
+                <span>
+                  <Tag color={row.modeCode === "METRO" ? "green" : "gold"} className="mr-1">
+                    {row.modeCode}
+                  </Tag>
+                  {row.routeCode}
+                </span>
+              ),
+            },
             { title: t("dashboard.stats.col.rides", { fallback: "Số chuyến" }), dataIndex: "rides", align: "right", render: (value: number) => value.toLocaleString("vi-VN") },
+            { title: t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" }), dataIndex: "fareVnd", align: "right", render: (value: number) => formatVnd(value) },
           ]}
         />
       </Panel>

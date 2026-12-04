@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Alert, Button, Empty, Segmented, Skeleton, Table, Tag } from "antd"
+import { Alert, Button, Empty, Skeleton, Table, Tag } from "antd"
+import type { TablePaginationConfig, TableProps } from "antd"
 import { DownloadOutlined } from "@ant-design/icons"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -205,7 +206,9 @@ export function JourneyDrawer({ rideId, onClose }: { rideId: number | null; onCl
   )
 }
 
-/** The journey list: a status filter, a table with a detail drawer, and CSV export of the whole filter (UNI-89 SPECS 4.11, Q24). */
+const JOURNEY_STATUSES = ["COMPLETED", "IN_PROGRESS", "OVERDUE", "INFERRED", "OTHER"] as const
+
+/** The journey list: status filter on the column, detail drawer, CSV export (UNI-89 SPECS 4.11, Q24). */
 export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnalyticsQuery; initialStatus: JourneyStatus | null; onOpen: (rideId: number) => void }) {
   const { t } = useTranslation()
   const queryKey = JSON.stringify(query)
@@ -269,26 +272,22 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
     }
   }
 
+  const onTableChange: TableProps<StaffJourney>["onChange"] = (pagination: TablePaginationConfig, filters) => {
+    const nextStatus = (filters.journeyStatus?.[0] as JourneyStatus | undefined) ?? "ALL"
+    setStatus(nextStatus)
+    setPage((pagination.current ?? 1) - 1)
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented
-          value={status}
-          onChange={(next) => setStatus(next as JourneyStatus | "ALL")}
-          options={[
-            { value: "ALL", label: t("dashboard.stats.status.ALL", { fallback: "Tất cả" }) },
-            ...(["COMPLETED", "IN_PROGRESS", "OVERDUE", "INFERRED", "OTHER"] as const).map((value) => ({ value, label: journeyStatusLabel(t, value) })),
-          ]}
-        />
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-text-muted">{t("dashboard.stats.count", { count: total.toLocaleString("vi-VN"), fallback: "{{count}} kết quả" })}</span>
-          {total > EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES ? (
-            <span className="text-xs text-text-muted">{t("dashboard.stats.exportCap", { count: (EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES).toLocaleString("vi-VN"), fallback: "CSV lấy tối đa {{count}} dòng mới nhất" })}</span>
-          ) : null}
-          <Button size="small" icon={<DownloadOutlined aria-hidden />} loading={exporting} disabled={total === 0} onClick={() => void exportCsv()}>
-            {t("dashboard.stats.exportCsv", { fallback: "Xuất CSV" })}
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="text-sm text-text-muted">{t("dashboard.stats.count", { count: total.toLocaleString("vi-VN"), fallback: "{{count}} kết quả" })}</span>
+        {total > EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES ? (
+          <span className="text-xs text-text-muted">{t("dashboard.stats.exportCap", { count: (EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES).toLocaleString("vi-VN"), fallback: "CSV lấy tối đa {{count}} dòng mới nhất" })}</span>
+        ) : null}
+        <Button size="small" icon={<DownloadOutlined aria-hidden />} loading={exporting} disabled={total === 0} onClick={() => void exportCsv()}>
+          {t("dashboard.stats.exportCsv", { fallback: "Xuất CSV" })}
+        </Button>
       </div>
       {error ? <Alert type="error" showIcon title={error} /> : null}
       <Table<StaffJourney>
@@ -298,7 +297,8 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
         dataSource={rows}
         scroll={{ x: true }}
         locale={{ emptyText: <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} /> }}
-        pagination={{ current: page + 1, pageSize: PAGE_SIZE, total, showSizeChanger: false, onChange: (next) => setPage(next - 1) }}
+        pagination={{ current: page + 1, pageSize: PAGE_SIZE, total, showSizeChanger: false }}
+        onChange={onTableChange}
         columns={[
           { title: t("dashboard.stats.col.passenger", { fallback: "Hành khách" }), dataIndex: "passengerMask", render: (value: string | null) => value ?? "—" },
           { title: t("dashboard.stats.ticket", { fallback: "Loại vé" }), dataIndex: "coverageType", render: (value: string) => ticketLabel(t, value) },
@@ -313,6 +313,10 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
           {
             title: t("dashboard.stats.col.status", { fallback: "Trạng thái" }),
             dataIndex: "journeyStatus",
+            key: "journeyStatus",
+            filteredValue: status === "ALL" ? null : [status],
+            filterMultiple: false,
+            filters: JOURNEY_STATUSES.map((value) => ({ text: journeyStatusLabel(t, value), value })),
             render: (value: JourneyStatus) => <Tag color={STATUS_COLOR[value]}>{journeyStatusLabel(t, value)}</Tag>,
           },
           {

@@ -7,9 +7,10 @@ import { DeleteOutlined, IdcardOutlined, PhoneOutlined, SaveOutlined } from "@an
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { getMyIdentityStatus } from "../../../services/identityService"
+import { getMyIdentityStatus, listMyIdentities } from "../../../services/identityService"
+import { ProfileIdentityDetailModal } from "./ProfileIdentityDetailModal"
 import { getMyProfile, updateMyProfile } from "../../../services/passengerProfileService"
-import type { PassengerIdentityStatusDto } from "../../../types/identity"
+import type { PassengerIdentityApplicationDto, PassengerIdentityStatusDto } from "../../../types/identity"
 import type { PassengerProfileDto, UpdateProfileBody } from "../../../types/passengerProfile"
 
 type Translate = (key: string, options?: { fallback?: string; [name: string]: unknown }) => string
@@ -44,6 +45,8 @@ export function ProfileEditor() {
   const [dob, setDob] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [identityDetail, setIdentityDetail] = useState<PassengerIdentityApplicationDto | null>(null)
+  const [openingDetail, setOpeningDetail] = useState(false)
 
   const load = useCallback(async () => {
     setError(null)
@@ -171,6 +174,43 @@ export function ProfileEditor() {
         <p className="m-0 mt-2 text-xs text-text-muted">
           {t("profile.edit.lockedNote", { fallback: "Họ tên, ngày sinh và số căn cước lấy từ căn cước, không sửa ở đây." })}
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            loading={openingDetail}
+            onClick={() => {
+              setOpeningDetail(true)
+              void listMyIdentities()
+                .then((rows) => {
+                  const latest =
+                    rows.find((r) => r.reviewStatus === "APPROVED") ??
+                    rows[0] ??
+                    null
+                  if (latest) {
+                    setIdentityDetail(latest)
+                    return
+                  }
+                  void message.info(
+                    t("profile.verifyHistoryIdentityEmpty", { fallback: "Chưa có hồ sơ danh tính." }),
+                  )
+                })
+                .catch(() => {
+                  void message.error(
+                    t("profile.verifyHistoryLoadError", { fallback: "Không tải được lịch sử hồ sơ." }),
+                  )
+                })
+                .finally(() => setOpeningDetail(false))
+            }}
+          >
+            {t("profile.viewIdentityDetail", { fallback: "Xem ảnh & chi tiết CCCD" })}
+          </Button>
+          <Button
+            type="link"
+            className="!px-0"
+            onClick={() => document.getElementById("profile-documents")?.scrollIntoView({ behavior: "smooth" })}
+          >
+            {t("profile.scrollToDocuments", { fallback: "Xem tất cả hồ sơ đã nộp" })}
+          </Button>
+        </div>
       </Card>
 
       <Card
@@ -230,6 +270,7 @@ export function ProfileEditor() {
           </Space>
         </Form>
       </Card>
+      <ProfileIdentityDetailModal detail={identityDetail} onClose={() => setIdentityDetail(null)} />
     </div>
   )
 }

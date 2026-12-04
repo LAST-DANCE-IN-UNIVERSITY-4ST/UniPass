@@ -19,13 +19,26 @@ export type StaffAnalyticsQuery = {
   mode?: StaffTapModeFilter
   routeIds?: number[]
   stopId?: number
+  /** Tap list: one or many stops. Overrides stopId when set. */
+  stopIds?: number[]
+  /** Tap list only: filter by AFC devices. */
+  deviceIds?: number[]
 }
 
 function filterParams(query: StaffAnalyticsQuery): URLSearchParams {
   const params = new URLSearchParams({ from: query.from, to: query.to })
   if (query.mode && query.mode !== "ALL") params.set("mode", query.mode)
-  if (query.routeIds && query.routeIds.length > 0) params.set("routeIds", query.routeIds.join(","))
-  if (query.stopId != null) params.set("stopId", String(query.stopId))
+  if (query.routeIds && query.routeIds.length > 0) {
+    for (const id of query.routeIds) params.append("routeIds", String(id))
+  }
+  if (query.stopIds && query.stopIds.length > 0) {
+    for (const id of query.stopIds) params.append("stopIds", String(id))
+  } else if (query.stopId != null) {
+    params.set("stopId", String(query.stopId))
+  }
+  if (query.deviceIds && query.deviceIds.length > 0) {
+    for (const id of query.deviceIds) params.append("deviceIds", String(id))
+  }
   return params
 }
 
@@ -51,14 +64,18 @@ export function getStaffJourney(rideId: number): Promise<StaffJourneyDetail> {
 /** Taps of the filter, newest first, paged. Source: GET /dashboard/tap-events. */
 export function listStaffTapEvents(
   query: StaffAnalyticsQuery,
-  type: "IN" | "OUT" | undefined,
-  result: "ALLOW" | "DENIED" | undefined,
+  types: Array<"IN" | "OUT"> | undefined,
+  results: Array<"ALLOW" | "DENIED"> | undefined,
   page: number,
   size: number,
 ): Promise<PageResponse<StaffTapEvent>> {
   const params = filterParams(query)
-  if (type) params.set("type", type)
-  if (result) params.set("result", result)
+  if (types) {
+    for (const type of types) params.append("type", type)
+  }
+  if (results) {
+    for (const result of results) params.append("result", result)
+  }
   params.set("page", String(page))
   params.set("size", String(size))
   return apiRequest<PageResponse<StaffTapEvent>>(`/dashboard/tap-events?${params.toString()}`)

@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.OffsetDateTime;
 import java.time.LocalDate;
 import java.time.Clock;
+import java.time.Period;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -71,6 +72,7 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     SystemLogService systemLogService;
     NotificationPublisher notificationPublisher;
     CccdOcrService cccdOcrService;
+    EntitlementDerivationServiceImpl entitlementDerivationService;
     Clock clock;
 
     @Override
@@ -261,10 +263,16 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         }
         passenger.setUpdatedBy(userAccountId);
         passengerRepository.saveAndFlush(passenger);
+        LocalDate today = LocalDate.now(clock);
+        entitlementDerivationService.deriveForPassengerId(passenger.getPassengerId(), today);
+        int ageYears = passenger.getDateOfBirth() == null ? -1 : Period.between(passenger.getDateOfBirth(), today).getYears();
+        String nextStep = ageYears >= 60
+                ? "Bạn thuộc đối tượng miễn 100% giá vé (người cao tuổi). Có thể mua vé tháng với giá 0 đồng."
+                : "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm.";
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
                 Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
                         "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
-                        "nextStep", "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm."),
+                        "nextStep", nextStep),
                 Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
         systemLogService.log("PassengerIdentityApplicationService", "approveByEkyc", "INFO",
                 "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());

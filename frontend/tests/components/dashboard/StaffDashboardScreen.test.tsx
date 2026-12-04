@@ -22,6 +22,8 @@ vi.mock("../../../src/services/networkCatalogService", () => ({
     { routeId: 1, routeCode: "BUS_01", routeName: "Tuyến 01", modeId: 1, routeKind: "BUS_CITY", isSubsidized: false, status: "ACTIVE" },
     { routeId: 2, routeCode: "METRO_2A", routeName: "Metro 2A", modeId: 2, routeKind: "METRO_LINE", isSubsidized: false, status: "ACTIVE" },
   ],
+  listStops: async () => [],
+  listDevices: async () => [],
   fetchRouteStopSequence: async () => ({ routeId: 1, routeCode: "BUS_01", routeName: "Tuyến 01", routeVariantId: 1, directionCode: "OUT", stops: [] }),
 }))
 

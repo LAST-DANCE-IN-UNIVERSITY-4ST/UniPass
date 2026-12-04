@@ -14,13 +14,22 @@ import {
   ocrEntitlementEvidence,
   submitEntitlementApplication,
 } from "../../../services/entitlementService"
+import { getMyProfile } from "../../../services/passengerProfileService"
 import type { EntitlementApplicationDto, EntitlementTypeDto } from "../../../types/entitlement"
+import type { PassengerProfileDto } from "../../../types/passengerProfile"
 import { majorSuggestions } from "../data/vnMajors"
 
 const IMAGE_ACCEPT = "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
 
 /** VN mobile: 0xxxxxxxxx or +84xxxxxxxxx / 84xxxxxxxxx (9 digits after 0/+84). */
 const VN_PHONE_RE = /^(?:\+?84|0)(?:3|5|7|8|9)\d{8}$/
+
+/** Backend keeps an existing phone; multipart still requires a non-blank value. */
+const PHONE_SENTINEL_WHEN_MASKED = "0900000000"
+
+function hasText(value: unknown): boolean {
+  return Boolean(String(value ?? "").trim())
+}
 
 type FormValues = {
   entitlementCode: string
@@ -51,6 +60,8 @@ type Props = {
   openUpdateRequestKey?: number
   /** Bump to reload my entitlement history (e.g. after FMC approve via live notification). */
   refreshKey?: number
+  /** Purchase flow: called once after a successful submit (parent routes to face photos when required). */
+  onSubmitted?: (created: EntitlementApplicationDto) => void
 }
 
 async function withPreview(files: UploadFile[]): Promise<UploadFile[]> {
@@ -210,6 +221,7 @@ export function EntitlementApplyForm({
   onApplicationsChange,
   openUpdateRequestKey = 0,
   refreshKey = 0,
+  onSubmitted,
 }: Props) {
   const { t } = useTranslation()
   const { message: toast, modal } = App.useApp()
@@ -221,11 +233,11 @@ export function EntitlementApplyForm({
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
   const [evidenceList, setEvidenceList] = useState<UploadFile[]>([])
-  const [extraList, setExtraList] = useState<UploadFile[]>([])
   const [updateOpen, setUpdateOpen] = useState(false)
   const [majorOptions, setMajorOptions] = useState<{ value: string }[]>(() =>
     majorSuggestions("").map((m) => ({ value: m })),
   )
+  const [profile, setProfile] = useState<PassengerProfileDto | null>(null)
   const ocrKeyRef = useRef("")
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -273,6 +285,10 @@ export function EntitlementApplyForm({
   }, [openUpdateRequestKey])
 
   const entitlementCode = Form.useWatch("entitlementCode", form)
+  /** Chỉ ẩn ngày sinh — đã có trên CCCD đã duyệt; các trường minh chứng vẫn hiển thị đầy đủ. */
+  const hideDobFromCccd =
+    verificationUnlocked && profile != null && hasText(profile.dateOfBirth)
+  const phoneOnFile = Boolean(profile?.phoneMasked?.trim())
   const isStudent = entitlementCode === "PRIORITY_STUDENT"
   const isPoor = entitlementCode === "FREE_POOR"
   const isDisabled = entitlementCode === "FREE_DISABLED"
@@ -280,6 +296,27 @@ export function EntitlementApplyForm({
   const isWorker = entitlementCode === "PRIORITY_IZ_WORKER"
   const evidenceMeta = evidenceLabelKey(entitlementCode)
   const formLocked = loading || saving || ocrLoading
+
+  useEffect(() => {
+    if (!verificationUnlocked) return
+    let cancelled = false
+    void getMyProfile()
+      .then((loaded) => {
+        if (cancelled) return
+        setProfile(loaded)
+        form.setFieldsValue({
+          fullName: loaded.fullName,
+          dateOfBirth: loaded.dateOfBirth ?? undefined,
+          phoneNumber: loaded.phoneMasked ? PHONE_SENTINEL_WHEN_MASKED : undefined,
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setProfile(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [form, verificationUnlocked])
 
   useEffect(() => {
     let cancelled = false
@@ -306,7 +343,6 @@ export function EntitlementApplyForm({
       cancelled = true
       if (progressTimerRef.current) clearInterval(progressTimerRef.current)
       revokePreviews(evidenceList)
-      revokePreviews(extraList)
     }
     // Only on unmount / dependency showError+t — lists cleaned in their own setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -348,7 +384,7 @@ export function EntitlementApplyForm({
         })
         form.setFieldsValue({
           fullName: data.fullName ?? undefined,
-          dateOfBirth: toHtmlDate(data.dateOfBirth),
+          ...(hideDobFromCccd ? {} : { dateOfBirth: toHtmlDate(data.dateOfBirth) }),
           issuerName: data.issuerName ?? data.issuingAuthority ?? data.companyOrZoneName ?? undefined,
           issuerReference: data.issuerReference ?? data.certificateNumber ?? data.employeeCode ?? undefined,
           facultyOrMajor: data.facultyOrMajor ?? undefined,
@@ -388,7 +424,7 @@ export function EntitlementApplyForm({
         setTimeout(() => setOcrProgress(0), 600)
       }
     },
-    [form, showError, t, toast],
+    [form, hideDobFromCccd, showError, t, toast],
   )
 
   // Fire OCR only when the proof file / type changes — never when ocrLoading flips
@@ -397,9 +433,8 @@ export function EntitlementApplyForm({
     if (!showForm || !entitlementCode) return
     const primary = evidenceList[0]?.originFileObj as File | undefined
     if (!primary) return
-    const extra = isPoor ? (extraList[0]?.originFileObj as File | undefined) : undefined
-    void runOcr(entitlementCode, primary, extra)
-  }, [evidenceList, extraList, entitlementCode, showForm, isPoor, runOcr])
+    void runOcr(entitlementCode, primary)
+  }, [evidenceList, entitlementCode, showForm, runOcr])
 
   const onFinish = async (values: FormValues) => {
     const photoEvidence = evidenceList[0]?.originFileObj
@@ -411,15 +446,6 @@ export function EntitlementApplyForm({
       )
       return
     }
-    if (isPoor && !extraList[0]?.originFileObj) {
-      showError(
-        t("entitlement.extraRequired", {
-          fallback: "Cần chọn ảnh minh chứng thêm.",
-        }),
-      )
-      return
-    }
-
     let issuerName = values.issuerName?.trim()
     if (isPoor || isDisabled || isMerit) issuerName = values.issuingAuthority?.trim() || issuerName
     if (isWorker) issuerName = values.companyOrZoneName?.trim() || issuerName
@@ -443,21 +469,25 @@ export function EntitlementApplyForm({
       return
     }
 
+    const phoneForSubmit = phoneOnFile
+      ? PHONE_SENTINEL_WHEN_MASKED
+      : normalizeVnPhone(values.phoneNumber ?? "")
+
     setSaving(true)
     try {
       const created = await submitEntitlementApplication({
         entitlementCode: values.entitlementCode,
         fullName: values.fullName.trim(),
         dateOfBirth: values.dateOfBirth,
-        phoneNumber: normalizeVnPhone(values.phoneNumber),
+        phoneNumber: phoneForSubmit,
         issuerName,
         issuerReference,
         documentExpiry,
         photoEvidence: photoEvidence as File,
-        photoExtra: isPoor ? (extraList[0]?.originFileObj as File | undefined) : undefined,
       })
       setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
       setUpdateOpen(false)
+      onSubmitted?.(created)
       toast.success(
         t("entitlement.submitSuccess", {
           fallback: "Đã nộp hồ sơ. Trạng thái chờ duyệt.",
@@ -480,9 +510,13 @@ export function EntitlementApplyForm({
 
   const replaceLabel = t("entitlement.replacePhoto", { fallback: "Đổi ảnh" })
   const removeLabel = t("common.delete", { fallback: "Xóa" })
-  const evidenceHint = t("entitlement.evidenceHint", {
-    fallback: "JPG / JPEG / PNG, tối đa 5 MB. AI đọc thông tin sau khi chọn ảnh.",
-  })
+  const evidenceHint = isPoor
+    ? t("entitlement.evidencePoorSingleHint", {
+        fallback: "Chỉ cần 1 ảnh (giấy chứng nhận hoặc sổ hộ nghèo). JPG / JPEG / PNG, tối đa 5 MB.",
+      })
+    : t("entitlement.evidenceHint", {
+        fallback: "JPG / JPEG / PNG, tối đa 5 MB. AI đọc thông tin sau khi chọn ảnh.",
+      })
 
   return (
     <Card className="rounded-lg border-border bg-surface w-full">
@@ -544,6 +578,20 @@ export function EntitlementApplyForm({
             aria-busy={ocrLoading}
             className="max-w-xl"
           >
+            {hideDobFromCccd ? (
+              <Alert
+                type="info"
+                showIcon
+                className="mb-4"
+                message={t("entitlement.dobFromCccdTitle", {
+                  fallback: "Ngày sinh lấy từ CCCD đã duyệt",
+                })}
+                description={t("entitlement.dobFromCccdHint", {
+                  fallback: "Không cần nhập lại ngày sinh. Kiểm tra các trường đọc từ ảnh minh chứng rồi nộp.",
+                })}
+              />
+            ) : null}
+
             <Form.Item
               name="entitlementCode"
               label={t("entitlement.type", { fallback: "Đối tượng" })}
@@ -560,9 +608,7 @@ export function EntitlementApplyForm({
                 onChange={() => {
                   ocrKeyRef.current = ""
                   revokePreviews(evidenceList)
-                  revokePreviews(extraList)
                   setEvidenceList([])
-                  setExtraList([])
                   form.setFieldsValue({
                     issuerName: undefined,
                     issuerReference: undefined,
@@ -597,23 +643,6 @@ export function EntitlementApplyForm({
                     setEvidenceList(next)
                   }}
                 />
-                {isPoor ? (
-                  <EvidencePhotoField
-                    label={t("entitlement.evidenceExtra", { fallback: "Ảnh minh chứng thêm" })}
-                    hint={t("entitlement.evidenceExtraHint", {
-                      fallback: "JPG / JPEG / PNG, tối đa 5 MB — trang / mặt bổ sung.",
-                    })}
-                    fileList={extraList}
-                    disabled={formLocked}
-                    required
-                    replaceLabel={replaceLabel}
-                    removeLabel={removeLabel}
-                    onChange={(next) => {
-                      ocrKeyRef.current = ""
-                      setExtraList(next)
-                    }}
-                  />
-                ) : null}
               </>
             ) : null}
 
@@ -624,49 +653,73 @@ export function EntitlementApplyForm({
             >
               <Input maxLength={150} />
             </Form.Item>
-            <Form.Item
-              name="dateOfBirth"
-              label={t("entitlement.dateOfBirth", { fallback: "Ngày sinh" })}
-              rules={requiredRule("Chọn ngày sinh.")}
-              extra={t("entitlement.dobHint", {
-                fallback: "Dùng để cấp miễn giảm theo tuổi (≥60, dưới 6). Định dạng yyyy-MM-dd.",
-              })}
-            >
-              <Input type="date" />
-            </Form.Item>
-            <Form.Item
-              name="phoneNumber"
-              label={t("entitlement.phone", { fallback: "Số điện thoại liên hệ" })}
-              rules={[
-                {
-                  required: true,
-                  whitespace: true,
-                  message: t("entitlement.phoneRequired", { fallback: "Nhập số điện thoại." }),
-                },
-                {
-                  validator: (_, value) => {
-                    const normalized = normalizeVnPhone(String(value ?? ""))
-                    if (!normalized) return Promise.resolve()
-                    if (!VN_PHONE_RE.test(normalized)) {
-                      return Promise.reject(
-                        new Error(
-                          t("entitlement.phoneInvalid", {
-                            fallback:
-                              "Số điện thoại Việt Nam không hợp lệ (vd: 0912345678 hoặc +84912345678).",
-                          }),
-                        ),
-                      )
-                    }
-                    return Promise.resolve()
+            {hideDobFromCccd ? (
+              <Form.Item name="dateOfBirth" hidden rules={requiredRule("Chọn ngày sinh.")}>
+                <Input type="date" />
+              </Form.Item>
+            ) : (
+              <Form.Item
+                name="dateOfBirth"
+                label={t("entitlement.dateOfBirth", { fallback: "Ngày sinh" })}
+                rules={requiredRule("Chọn ngày sinh.")}
+                extra={t("entitlement.dobHint", {
+                  fallback: "Dùng để cấp miễn giảm theo tuổi (≥60, dưới 6). Định dạng yyyy-MM-dd.",
+                })}
+              >
+                <Input type="date" />
+              </Form.Item>
+            )}
+
+            {phoneOnFile ? (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  className="mb-2"
+                  message={t("entitlement.phoneOnFile", {
+                    phone: profile?.phoneMasked ?? "",
+                    fallback: "Liên hệ: {{phone}} (đã lưu trong tài khoản).",
+                  })}
+                />
+                <Form.Item name="phoneNumber" hidden initialValue={PHONE_SENTINEL_WHEN_MASKED}>
+                  <Input />
+                </Form.Item>
+              </>
+            ) : (
+              <Form.Item
+                name="phoneNumber"
+                label={t("entitlement.phone", { fallback: "Số điện thoại liên hệ" })}
+                rules={[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: t("entitlement.phoneRequired", { fallback: "Nhập số điện thoại." }),
                   },
-                },
-              ]}
-              extra={t("entitlement.phoneHint", {
-                fallback: "10 số bắt đầu bằng 0, hoặc +84…",
-              })}
-            >
-              <Input maxLength={16} inputMode="tel" placeholder="0912345678" />
-            </Form.Item>
+                  {
+                    validator: (_, value) => {
+                      const normalized = normalizeVnPhone(String(value ?? ""))
+                      if (!normalized) return Promise.resolve()
+                      if (!VN_PHONE_RE.test(normalized)) {
+                        return Promise.reject(
+                          new Error(
+                            t("entitlement.phoneInvalid", {
+                              fallback:
+                                "Số điện thoại Việt Nam không hợp lệ (vd: 0912345678 hoặc +84912345678).",
+                            }),
+                          ),
+                        )
+                      }
+                      return Promise.resolve()
+                    },
+                  },
+                ]}
+                extra={t("entitlement.phoneHint", {
+                  fallback: "10 số bắt đầu bằng 0, hoặc +84…",
+                })}
+              >
+                <Input maxLength={16} inputMode="tel" placeholder="0912345678" />
+              </Form.Item>
+            )}
 
             {isStudent ? (
               <>
@@ -849,9 +902,7 @@ export function EntitlementApplyForm({
                     setUpdateOpen(false)
                     form.resetFields()
                     revokePreviews(evidenceList)
-                    revokePreviews(extraList)
                     setEvidenceList([])
-                    setExtraList([])
                     ocrKeyRef.current = ""
                   }}
                 >

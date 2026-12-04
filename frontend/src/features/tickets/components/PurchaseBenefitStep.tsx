@@ -1,10 +1,12 @@
 "use client"
 
-import { useState } from "react"
-import { Button, Segmented } from "antd"
+import { useEffect, useState } from "react"
+import { Alert, Button, Segmented } from "antd"
 import { PercentageOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { listMyEntitlements } from "../../../services/entitlementService"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
+import { purchaseEntitlementGate } from "../lib/purchaseEntitlementGate"
 import { ConcessionRefundPolicyNote } from "./ConcessionRefundPolicyNote"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 import { EntitlementApplyForm } from "../../entitlement/components/EntitlementApplyForm"
@@ -12,8 +14,8 @@ import { EntitlementApplyForm } from "../../entitlement/components/EntitlementAp
 type Props = {
   /** True when the citizen ID is approved: the benefit form unlocks only then (UNI-103 Q10 a). */
   identityApproved: boolean
-  /** Gets the id of the application the buyer just filed (pending), or null when there is none: only then the face photos follow. */
-  onContinue: (pendingApplicationId: string | null) => void
+  /** After submit, pass the new application id so face opens even before list API catches up. */
+  onContinue: (justSubmittedEntitlementId?: string) => void
 }
 
 /** Step 3 of buying a ticket: "Có" opens the benefit form (pick the group, upload the proof), "Không" goes straight on. UNI-90 Q11. */
@@ -21,11 +23,91 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
   const { t } = useTranslation()
   const [wants, setWants] = useState<"NO" | "YES">("NO")
   const [applications, setApplications] = useState<EntitlementApplicationDto[]>([])
+  const [skipToConfirm, setSkipToConfirm] = useState<"approved" | "pendingWithFace" | null>(null)
 
-  // Face photos are evidence of an application, so they are asked only when the buyer filed one that still waits for review.
+  useEffect(() => {
+    let cancelled = false
+    void listMyEntitlements().then((rows) => {
+      if (cancelled) return
+      setApplications(rows)
+      const gate = purchaseEntitlementGate(rows)
+      if (gate.action === "face") {
+        setSkipToConfirm(null)
+        return
+      }
+      if (gate.action !== "confirm") return
+      const now = Date.now()
+      const hasApproved = rows.some(
+        (row) =>
+          row.approvalStatus === "APPROVED" && (row.validTo == null || new Date(row.validTo).getTime() > now),
+      )
+      setSkipToConfirm(hasApproved ? "approved" : "pendingWithFace")
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const continueOn = () => {
-    const pending = wants === "YES" ? applications.find((row) => row.approvalStatus === "PENDING") : undefined
-    onContinue(pending ? pending.passengerEntitlementId : null)
+    onContinue()
+  }
+
+  const handleSubmitted = (created: EntitlementApplicationDto) => {
+    setApplications((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
+    if (created.approvalStatus === "PENDING") {
+      queueMicrotask(() => onContinue(created.passengerEntitlementId))
+    }
+  }
+
+  if (skipToConfirm === "approved") {
+    return (
+      <PurchaseStepShell
+        icon={PercentageOutlined}
+        title={t("ticket.purchase.benefitTitle", { fallback: "Bạn có thuộc đối tượng được miễn, giảm giá vé không?" })}
+        footer={
+          <Button type="primary" size="large" onClick={continueOn} className="h-12 min-w-56 rounded-full font-semibold">
+            {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}
+          </Button>
+        }
+      >
+        <Alert
+          type="success"
+          showIcon
+          message={t("ticket.purchase.benefitAlreadyApproved", {
+            fallback: "Hồ sơ miễn giảm của bạn đã được duyệt.",
+          })}
+          description={t("ticket.purchase.benefitAlreadyApprovedHint", {
+            fallback: "Bấm Tiếp tục để xem giá vé đã áp dụng ưu đãi.",
+          })}
+        />
+      </PurchaseStepShell>
+    )
+  }
+
+  if (skipToConfirm === "pendingWithFace") {
+    return (
+      <PurchaseStepShell
+        icon={PercentageOutlined}
+        title={t("ticket.purchase.benefitTitle", { fallback: "Bạn có thuộc đối tượng được miễn, giảm giá vé không?" })}
+        footer={
+          <Button type="primary" size="large" onClick={continueOn} className="h-12 min-w-56 rounded-full font-semibold">
+            {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}
+          </Button>
+        }
+      >
+        <Alert
+          type="info"
+          showIcon
+          message={t("ticket.purchase.benefitPendingReview", {
+            fallback: "Hồ sơ miễn giảm đang chờ nhân viên duyệt.",
+          })}
+          description={t("ticket.purchase.benefitPendingReviewHint", {
+            fallback:
+              "Ảnh khuôn mặt đã nộp. Bạn có thể tiếp tục mua với giá phổ thông; giá ưu đãi áp dụng sau khi được duyệt.",
+          })}
+        />
+      </PurchaseStepShell>
+    )
   }
 
   return (
@@ -53,7 +135,13 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
         ]}
       />
       {wants === "YES" ? <ConcessionRefundPolicyNote /> : null}
-      {wants === "YES" ? <EntitlementApplyForm verificationUnlocked={identityApproved} onApplicationsChange={setApplications} /> : null}
+      {wants === "YES" ? (
+        <EntitlementApplyForm
+          verificationUnlocked={identityApproved}
+          onApplicationsChange={setApplications}
+          onSubmitted={handleSubmitted}
+        />
+      ) : null}
     </PurchaseStepShell>
   )
 }

@@ -4,6 +4,16 @@ import { EntitlementApplyForm } from "../../../src/features/entitlement/componen
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
 
+const profileOk = ok({
+  fullName: "Nguyễn Văn A",
+  dateOfBirth: "1990-05-15",
+  gender: "MALE",
+  email: "passenger@unipass.local",
+  phoneMasked: "09****5678",
+  preferredLanguage: "vi",
+  verificationLevel: "EKYC_ID",
+})
+
 function renderForm(verificationUnlocked = true) {
   return render(
     <I18nProvider>
@@ -42,11 +52,14 @@ describe("EntitlementApplyForm", () => {
         },
       ]),
       "GET /api/v1/passengers/me/entitlements": ok([]),
+      "GET /api/v1/passengers/me/profile": profileOk,
     })
     renderForm(true)
     expect(await screen.findByText("Đối tượng")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Nộp hồ sơ" })).toBeTruthy()
-    expect(screen.getByText("Ngày sinh")).toBeTruthy()
+    expect(screen.queryByText("Ngày sinh")).toBeNull()
+    expect(screen.getByText("Họ và tên")).toBeTruthy()
+    expect(screen.getByText(/Ngày sinh lấy từ CCCD/i)).toBeTruthy()
     expect(screen.getByText(/minh chứng/i)).toBeTruthy()
   })
 
@@ -72,10 +85,11 @@ describe("EntitlementApplyForm", () => {
           sourceChannel: "APP",
         },
       ]),
+      "GET /api/v1/passengers/me/profile": profileOk,
     })
     renderForm(true)
     await waitFor(() => {
-      expect(screen.getByText(/PENDING/)).toBeTruthy()
+      expect(screen.getByText("Chờ duyệt")).toBeTruthy()
     })
     expect(screen.getByText("Đang chờ duyệt hồ sơ")).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
@@ -103,6 +117,7 @@ describe("EntitlementApplyForm", () => {
           sourceChannel: "APP",
         },
       ]),
+      "GET /api/v1/passengers/me/profile": profileOk,
     })
     renderForm(true)
     await waitFor(() => {
