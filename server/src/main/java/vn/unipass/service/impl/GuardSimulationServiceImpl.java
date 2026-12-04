@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.config.AiGuardProperties;
+import vn.unipass.domain.guard.GuardMode;
 import vn.unipass.domain.guard.SimAttempt;
 import vn.unipass.domain.guard.SimCard;
 import vn.unipass.domain.guard.SimRide;
@@ -52,6 +53,7 @@ public class GuardSimulationServiceImpl implements GuardSimulationService {
     private static final long CLOSE_AFTER_SECONDS = 600;
     private static final int MAX_FAR_PAIRS = 60;
     private static final int FAR_MIN_METRES = 5_000;
+    private static final long MODE_SEQ_STEP = 1_000_000_000L;
 
     JdbcTemplate jdbcTemplate;
     AiLabelRepository aiLabelRepository;
@@ -68,18 +70,27 @@ public class GuardSimulationServiceImpl implements GuardSimulationService {
     private record Leg(StopRow from, StopRow to) {
     }
 
-    // Creates the cards once; a second call finds the SIMULATED labels and does nothing. Source: SPECS Q12, Q36 (a).
+    // Creates the cards of each mode once; a second call finds the SIMULATED labels of that mode and leaves it alone. Source: SPECS Q12, Q36 (a), Q57.
     @Override
     @Transactional
-    public SimulationResponse generate() {
+    public List<SimulationResponse> generate() {
         UUID actor = currentUserService.currentUserId();
-        if (aiLabelRepository.countByLabelSource("SIMULATED") > 0) {
-            log.info("[GuardSimulationService.generate] simulated cards already exist");
-            return new SimulationResponse(properties.simNormalCards(), properties.simFraudCards(), properties.simSeed(), true);
+        List<SimulationResponse> results = new ArrayList<>();
+        for (GuardMode mode : GuardMode.values()) {
+            results.add(generateMode(mode, actor));
+        }
+        return results;
+    }
+
+    // One mode: its own legs and far pairs, cards named by mode, labels carrying the ModeId (Q68). No refused tap without a route (Q62).
+    private SimulationResponse generateMode(GuardMode mode, UUID actor) {
+        if (aiLabelRepository.countByLabelSourceAndModeId("SIMULATED", mode.modeId()) > 0) {
+            log.info("[GuardSimulationService.generate] simulated {} cards already exist", mode);
+            return new SimulationResponse(mode.name(), properties.simNormalCards(), properties.simFraudCards(), properties.simSeed(), true);
         }
         List<Leg> legs = new ArrayList<>();
         List<Leg> farPairs = new ArrayList<>();
-        loadNetwork(legs, farPairs);
+        loadNetwork(mode, legs, farPairs);
         if (legs.isEmpty() || farPairs.isEmpty()) {
             throw new AppException(ErrorCode.AI_GUARD_NO_NETWORK);
         }
@@ -94,10 +105,10 @@ public class GuardSimulationServiceImpl implements GuardSimulationService {
         List<Object[]> attempts = new ArrayList<>();
         List<Object[]> rides = new ArrayList<>();
         List<AiLabel> labels = new ArrayList<>();
-        long seq = DEVICE_SEQ_BASE;
+        long seq = DEVICE_SEQ_BASE + mode.modeId() * MODE_SEQ_STEP;
         for (SimCard card : cards) {
-            UUID medium = UUID.nameUUIDFromBytes(("SIM-" + seed + "-" + card.index()).getBytes(StandardCharsets.UTF_8));
-            media.add(new Object[] {medium, hash("SIM-" + seed + "-" + card.index()), String.format("%04d", card.index() % 10000),
+            UUID medium = UUID.nameUUIDFromBytes(("SIM-" + mode + "-" + seed + "-" + card.index()).getBytes(StandardCharsets.UTF_8));
+            media.add(new Object[] {medium, hash("SIM-" + mode + "-" + seed + "-" + card.index()), String.format("%04d", card.index() % 10000),
                     Timestamp.from(start.toInstant()), actor, actor});
             StopRow firstStop = null;
             for (SimTap tap : card.taps()) {
@@ -131,7 +142,7 @@ public class GuardSimulationServiceImpl implements GuardSimulationService {
                         destination == null ? "OPEN" : "COMPLETED"});
             }
             labels.add(AiLabel.builder().subjectType("FARE_MEDIUM").subjectId(medium.toString()).label((short) (card.fraud() ? 1 : 0))
-                    .labelSource("SIMULATED").labeledAt(OffsetDateTime.now(clock)).createdBy(actor).updatedBy(actor).build());
+                    .labelSource("SIMULATED").modeId(mode.modeId()).labeledAt(OffsetDateTime.now(clock)).createdBy(actor).updatedBy(actor).build());
         }
         jdbcTemplate.batchUpdate("insert into tblFareMedium (FareMediumId, MediumType, TokenHash, TokenLast4, Status, IssuedAt, CreatedBy, UpdatedBy) "
                 + "values (?, 'PAPER_QR_TICKET', ?, ?, 'ACTIVE', ?, ?, ?)", media);
@@ -144,17 +155,21 @@ public class GuardSimulationServiceImpl implements GuardSimulationService {
                 + "values (?, ?, 'UNPAID', ?, ?, ?, ?, ?, ?, ?, ?, false, ?, 'PENDING', 1)", rides);
         aiLabelRepository.saveAll(labels);
         systemLogService.log("GuardSimulationService", "generate", "INFO", "created " + properties.simNormalCards() + " normal and "
-                + properties.simFraudCards() + " fraud simulated cards, seed " + seed + ", by " + actor);
-        return new SimulationResponse(properties.simNormalCards(), properties.simFraudCards(), seed, false);
+                + properties.simFraudCards() + " fraud simulated " + mode + " cards, seed " + seed + ", by " + actor);
+        return new SimulationResponse(mode.name(), properties.simNormalCards(), properties.simFraudCards(), seed, false);
     }
 
     // Ride legs on one variant and far pairs of stops on two variants, read from the seeded network. Source: docs/database/02 §4.8.
-    private void loadNetwork(List<Leg> legs, List<Leg> farPairs) {
+    // Only the stops of routes of the given mode; with no far pair across two variants (one metro line) the two ends of a variant serve.
+    private void loadNetwork(GuardMode mode, List<Leg> legs, List<Leg> farPairs) {
         Map<Integer, List<StopRow>> byVariant = new HashMap<>();
         jdbcTemplate.query("select rvs.RouteVariantId, rv.RouteId, r.ModeId, s.StopId, s.Latitude, s.Longitude, rvs.CumulativeDistanceM "
                 + "from tblRouteVariantStop rvs join tblRouteVariant rv on rv.RouteVariantId = rvs.RouteVariantId "
                 + "join tblRoute r on r.RouteId = rv.RouteId join tblStop s on s.StopId = rvs.StopId order by rvs.RouteVariantId, rvs.SeqNo",
                 rs -> {
+                    if (rs.getShort("ModeId") != mode.modeId()) {
+                        return;
+                    }
                     byVariant.computeIfAbsent(rs.getInt("RouteVariantId"), k -> new ArrayList<>()).add(new StopRow(rs.getInt("StopId"),
                             rs.getInt("RouteVariantId"), rs.getInt("RouteId"), rs.getShort("ModeId"), rs.getDouble("Latitude"),
                             rs.getDouble("Longitude"), rs.getInt("CumulativeDistanceM")));
@@ -175,6 +190,15 @@ public class GuardSimulationServiceImpl implements GuardSimulationService {
                     farPairs.add(new Leg(a, b));
                 }
             }
+        }
+        for (int i = 0; i < variants.size() && farPairs.isEmpty(); i++) {
+            addFarPairWithinVariant(farPairs, variants.get(i).get(0), variants.get(i).get(variants.get(i).size() - 1));
+        }
+    }
+
+    private static void addFarPairWithinVariant(List<Leg> farPairs, StopRow first, StopRow last) {
+        if (first.stopId() != last.stopId() && Math.abs(last.cumulativeM() - first.cumulativeM()) >= FAR_MIN_METRES) {
+            farPairs.add(new Leg(first, last));
         }
     }
 

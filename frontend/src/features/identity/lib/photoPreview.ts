@@ -1,16 +1,22 @@
 import type { UploadFile } from "antd/es/upload/interface"
 import { compressImageForUpload } from "../../../lib/images/compressImage"
+import { PHOTO_MAX_BYTES } from "../../../lib/policy/privacyPolicy"
 
 /** Types the citizen ID photos may have (browser MIME + empty type with extension). */
-export const CCCD_PHOTO_TYPES = ["image/jpeg", "image/jpg", "image/png"] as const
+export const CCCD_PHOTO_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"] as const
 
-const CCCD_EXT_RE = /\.(jpe?g|png)$/i
+const CCCD_EXT_RE = /\.(jpe?g|png|webp)$/i
 
 export function isCccdPhotoFile(file: File): boolean {
   const type = file.type.toLowerCase()
   if ((CCCD_PHOTO_TYPES as readonly string[]).includes(type)) return true
   if (!type) return CCCD_EXT_RE.test(file.name)
   return false
+}
+
+/** True when a photo is within the 5 MB limit (WEBP is not shrunk in the browser, so its size is checked here). */
+export function isPhotoWithinLimit(file: File): boolean {
+  return file.size <= PHOTO_MAX_BYTES
 }
 
 /** Shrinks a chosen photo under the upload limit and gives it a blob preview URL, as the one-item list the form keeps. */

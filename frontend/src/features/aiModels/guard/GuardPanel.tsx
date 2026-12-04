@@ -14,7 +14,7 @@ import {
   trainGuardModel,
 } from "../../../services/aiGuardService"
 import { useAuthStore } from "../../../stores/authStore"
-import type { AiGuardModel, GuardDataSummary, GuardRetrainSuggestion } from "../../../types/aiGuard"
+import type { AiGuardModel, GuardDataSummary, GuardMode, GuardRetrainSuggestion } from "../../../types/aiGuard"
 import { GuardFlow } from "./GuardFlow"
 import { useGuardTraining } from "./useGuardTraining"
 import { algorithmName, APPROVER_NAME, parseMetricsCard, percent, stageLabel } from "./guardView"
@@ -24,9 +24,10 @@ const STAGE_COLOR: Record<AiGuardModel["status"], string> = { ACTIVE: "green", S
 /**
  * AI Guard as a model registry (the way MLflow and SageMaker list versions): the pipeline in four steps with only the action that is next,
  * the version in service, and every version with its stage. A click on a version opens its own page with the gates and the stage actions.
- * The person who trains is not the person who promotes (UNI-97 SPECS Q13, Q39; QG6).
+ * The person who trains is not the person who promotes (UNI-97 SPECS Q13, Q39; QG6). One panel per transport mode: BUS and METRO have their
+ * own versions, data, labels and k (UNI-97 SPECS Q57, Q70).
  */
-export function GuardPanel() {
+export function GuardPanel({ mode }: { mode: GuardMode }) {
   const { t } = useTranslation()
   const { message } = App.useApp()
   const router = useRouter()
@@ -45,7 +46,7 @@ export function GuardPanel() {
 
   const reload = useCallback(async () => {
     try {
-      const [list, data, hint] = await Promise.all([listGuardModels(), getGuardDataSummary(), getRetrainSuggestion().catch(() => null)])
+      const [list, data, hint] = await Promise.all([listGuardModels(mode), getGuardDataSummary(mode), getRetrainSuggestion(mode).catch(() => null)])
       setModels(list)
       setSummary(data)
       setSuggestion(hint)
@@ -55,7 +56,7 @@ export function GuardPanel() {
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [t, mode])
 
   useEffect(() => {
     void reload()
@@ -114,7 +115,7 @@ export function GuardPanel() {
           <Typography.Text type="secondary">
             {algorithm === "ISOLATION_FOREST" ? t("guard.noLabel", { fallback: "không cần nhãn" }) : t("guard.needLabel", { fallback: "học từ nhãn" })}
           </Typography.Text>
-          <Button type={hasModel ? "default" : "primary"} loading={busy} onClick={() => void withProgress(() => trainGuardModel(algorithm), t("guard.trained", { fallback: "Đã huấn luyện. Phiên bản mới đang chạy song song." }))}>
+          <Button type={hasModel ? "default" : "primary"} loading={busy} onClick={() => void withProgress(() => trainGuardModel(mode, algorithm), t("guard.trained", { fallback: "Đã huấn luyện. Phiên bản mới đang chạy song song." }))}>
             {t("guard.train", { fallback: "Huấn luyện" })}
           </Button>
         </Space>
@@ -135,7 +136,7 @@ export function GuardPanel() {
     {
       title: t("guard.step.score", { fallback: "4. Chấm điểm" }),
       content: !active ? null : canTrain ? (
-        <Button type="primary" loading={busy} onClick={() => void act(async () => { const r = await runGuardScoring(); message.info(`${r.scoredCards} thẻ, ${r.alertsRaised} cảnh báo`) }, t("guard.scoringDone", { fallback: "Đã chấm điểm." }))}>
+        <Button type="primary" loading={busy} onClick={() => void act(async () => { const parts = await runGuardScoring(); message.info(parts.map((r) => `${r.part}: ${r.scoredCards} thẻ, ${r.alertsRaised} cảnh báo`).join(" · ")) }, t("guard.scoringDone", { fallback: "Đã chấm điểm." }))}>
           {t("guard.scoreNow", { fallback: "Chấm điểm ngay" })}
         </Button>
       ) : noPermission,

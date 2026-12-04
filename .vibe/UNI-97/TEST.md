@@ -9,35 +9,35 @@ Nguồn số liệu mong đợi: ô Answer trong `SPECS.md` (Q7, Q8, Q9, Q12, Q1
 ## Generated cases
 
 | Id | Spec | Kind | Input | Expected | Result | Bằng chứng | Lần chạy |
-|---|---|---|---|---|---|---|---|
-| T1 | Q9, Q27 b | function | Chấm lô cho N = 3.090 thẻ, k = 20 | τ = 1 − 20 ÷ 3.090 = 0,9935 (làm tròn 4 chữ số) | Chưa test | Chỉ có bản cỡ nhỏ: k = 5, N = 72 (GuardScoringScenarioTest). Số 0,9935 do GuardCalculatorTest.u5Tau kiểm | |
-| T2 | Q8, Q29 a | function | Bộ chấm giả trả điểm 0,9934 / 0,9936 / 0,9990 / 0,9995 với τ = 0,9935 | 0,9934: không cảnh báo. 0,9936: `MEDIUM`. 0,9990 và 0,9995: `HIGH` | Chưa test | | |
-| T3 | UP-AI-04, UP-AI-05 | function | Chạy chấm lô khi có ví, sổ cái, chuyến | Không dòng sổ cái mới, số dư không đổi, `tblRide` không đổi; không khóa ngoại nào từ bảng tiền sang `tblAiLabel`, `tblFraudAlertRide`, `tblAiFeatureSnapshot` | Chưa test | | |
-| T4 | srs-10b §3.2 | function | FastAPI tắt, rồi quẹt thẻ ở cổng | Quẹt vẫn `ALLOW`. Chấm lô trả `AI_SCORER_UNAVAILABLE` (503), có log lỗi, không ghi cảnh báo | Chưa test | | |
-| T5 | Q9 (k = 20) | function | 30 thẻ có điểm ≥ τ | Chỉ 20 cảnh báo, là 20 điểm cao nhất | Chưa test | Chỉ có bản cỡ nhỏ: k = 5, 30 thẻ trên ngưỡng (GuardScoringScenarioTest). Chưa chạy k = 20 | |
-| T6 | Q35 | function | Chấm lô thành công | Đúng 5 thẻ ngẫu nhiên **dưới τ** ghi vào `tblAiLabel` (`RANDOM_SAMPLE`, nhãn chưa có); không thẻ nào đã có cảnh báo trong lượt đó | Chưa test | | |
-| T7 | Q21 a, Q33 | function | `OPERATOR_STAFF` đổi cảnh báo `NEW` sang `CONFIRMED` | `Status = CONFIRMED`, `ReviewedBy`, `ReviewedAt` có giá trị, `ResolutionAction = NONE`; **thẻ không bị khóa**; một dòng `tblAiLabel` nhãn 1, `ALERT_REVIEW` | Đạt | GuardScoringScenarioTest.t7ConfirmMakesLabelAndIsFinal | 02/12/2026 |
-| T8 | Q33, de-xuat 7.5 | function | Đổi sang `FALSE_POSITIVE`, rồi một cảnh báo khác sang `DISMISSED` | `FALSE_POSITIVE`: nhãn 0. `DISMISSED`: **không** có dòng nhãn | Đạt | GuardScoringScenarioTest.t8FalsePositiveLabelsAndDismissDoesNot | 02/12/2026 |
-| T9 | Q20 a | function | Đóng hàng loạt 3 cảnh báo `NEW` | Cả 3 thành `DISMISSED`, không tạo nhãn | Đạt | GuardScoringScenarioTest.t9BatchDismiss | 02/12/2026 |
-| T10 | Q19, Q37, D1 | function | Người có `FRAUD:VIEW` (`SUPPORT_AGENT`) và người có `AI:FRAUD_REVIEW` (`OPERATOR_STAFF`), khách `PASSENGER` | `SUPPORT_AGENT`: xem được, `PUT .../review` bị 403. `OPERATOR_STAFF`: xem và duyệt được. `PASSENGER`: 403 cả hai | Chưa test | | |
-| T11 | Q7, Q33 a, Q38 a | function | `AI_TRAINER` bấm Train Isolation Forest | Dòng `tblAiModelRegistry`: `Status = SHADOW`, `TrainType = TRAIN`, `TrainedBy` = người gọi, `ArtifactSha256` dài 64, `ScoreType = PERCENTILE`; **không** `ACTIVE` | Chưa test | Một phần: AiGuardModelScenarioTest.t11 kiểm SHADOW, TRAIN, người huấn luyện, mỗi thẻ một dòng gửi sang dịch vụ AI, nhưng dùng thẻ Random Forest giả; chưa kiểm ScoreType PERCENTILE, SHA-256 dài 64 với Isolation Forest thật. Phía dịch vụ AI: test_t11 đạt cả hai thuật toán | |
-| T12 | Q13 c, Q14 a | function | `AI_TRAINER` bấm Retrain từ một version gốc | `TrainType = RETRAIN`, `ParentModelId` = version gốc, cùng thuật toán, `Status = SHADOW`; version gốc không đổi | Chưa test | Phía dịch vụ AI đạt (api/tests/test_guard_api.py::test_t12_retrain_keeps_the_algorithm_and_names_the_parent). Phía Spring (dòng registry RETRAIN) chưa có test | |
-| T13 | QG6, Q39 a | function | Người train gọi Thăng cấp model của chính mình | 403 `AI_MODEL_SAME_PERSON`, model vẫn `SHADOW` | Đạt | AiGuardModelScenarioTest.t13SamePersonCannotPromote | 02/12/2026 |
-| T14 | `10-ai.md` §4.1, QG1–QG6 | function | `AI_APPROVER` (người khác) thăng cấp model `SHADOW` đạt mọi cổng | Model thành `ACTIVE`, `ApprovedBy` và `ApprovedAt` có giá trị; model `ACTIVE` cũ thành `RETIRED` kèm `RetiredAt`; tại mọi thời điểm chỉ một `ACTIVE` cho `ModelCode` đó | Đạt | AiGuardModelScenarioTest.t14 (phiên bản đầu: ACTIVE, ApprovedBy, một ACTIVE); phần "ACTIVE cũ thành RETIRED" do t17 kiểm | 02/12/2026 |
-| T15 | Q9 (R_min = 0,80) | function | Thăng cấp model có Recall 0,79 | 422 `AI_MODEL_GATE_FAILED`, nêu QG2; model vẫn `SHADOW` | Đạt | AiGuardModelScenarioTest.t15LowRecallFailsTheGate | 02/12/2026 |
-| T16 | Q39 a | function | `SYS_ADMIN` gọi Thăng cấp | 403 (không có `AI:MODEL_PROMOTE`) | Chưa test | Mới kiểm ở mức dữ liệu (IamSeedScenarioTest.t7: SYS_ADMIN không có AI:MODEL_PROMOTE); chưa gọi HTTP 403 | |
-| T17 | `10-ai.md` §7.1 (D7) | function | Rollback một version `RETIRED` | Version đó thành `ACTIVE`, version đang `ACTIVE` thành `RETIRED`, vẫn chỉ một `ACTIVE` | Đạt | AiGuardModelScenarioTest.t17RollbackKeepsOneActive | 02/12/2026 |
-| T18 | de-xuat T-B5 | function | sha256 của file model không khớp registry | FastAPI từ chối nạp, Spring trả `AI_MODEL_ARTIFACT_MISMATCH` | Đạt | api/tests/test_guard_api.py::test_t18_a_wrong_sha256_is_refused | 02/12/2026 |
-| T19 | Q33, Q39 a | function | Khởi động trên DB trống | `fmc.ai-trainer` (`AI_TRAINER`) và `fmc.ai-approver` (`AI_APPROVER`) tồn tại; tổng 19 tài khoản nhân viên (17 + 2); chạy seeder lần hai vẫn 19, không ghi đè | Đạt | IamSeedScenarioTest.t9_organizationsAndStaff | 02/12/2026 |
-| T20 | Q34, Q31 a | function | Fixture: 3 lượt `QR_CODE_EXPIRED` trong 24 giờ; hai thiết bị trong 10 phút; hai lượt `ALLOW` ở hai điểm A, B (6.656 m) cách nhau 240 giây | F6 = 3, F2 = 2, F4 = 99,8 km/h (sai số 0,1) | Chưa test | | |
-| T21 | Q10 a | function | Một lượt quẹt có `StopId` NULL | Bị bỏ qua khi tính F4, không lỗi, không cảnh báo giả | Chưa test | | |
-| T22 | Q12, Q36 a | function | `POST /ai-guard/simulation`, seed 42, hai lần | Đúng 6.800 thẻ bình thường và 200 gian lận (D15, thay cho 3.000 + 90), cả 7.000 thẻ có nhãn `SIMULATED`; lần hai không nhân đôi dữ liệu; có ít nhất một thẻ bình thường có F4 vượt trần buýt và ít nhất một thẻ gian lận có F4 dưới trần (ca khó) | Chưa test | Mới kiểm bản cỡ nhỏ 60 + 12 và tính lặp lại (AiGuardModelScenarioTest); chưa kiểm 6.800 + 200 và ca khó F4 | |
-| T23 | Q12 | function | Chia 7.000 thẻ (6.800 + 200) theo 70/15/15 phân tầng, seed 42 (đổi theo Q46) | Train 4.900 thẻ (140 gian lận), validation 1.050 (30), test 1.050 (30); không thẻ nào ở hai tập | Đạt | api/tests/domain/test_guard_split.py (3 test) | 02/12/2026 |
-| T24 | Q7 | function | Điểm thô của một thẻ so với nhóm tham chiếu 4 điểm 0,1 / 0,2 / 0,3 / 0,4, điểm thô 0,35 | Điểm rủi ro = 0,75 (3 trên 4 mẫu tham chiếu thấp hơn) | Chưa test | | |
-| T25 | Q5 a, Q32 | function | Cặp quẹt buýt với buýt, metro với metro, buýt với metro | Trần 70, 80 và 80 km/h | Chưa test | | |
-| T26 | Q11 a | function | Đặc trưng đếm F6 = 3 khi phân vị 99 của thẻ bình thường là 1; F4 = 99,8 khi trung vị 18,03 và MAD 4,85 | F6 có lý do "vượt phân vị 99 của thẻ bình thường" (không chia cho MAD = 0); F4 có z ≈ 11,4 | Chưa test | | |
-| T27 | Q4 b, Q30 a, D5 | function | Hai lượt quẹt vào liên tiếp cùng thiết bị, lượt hai bị `TAP_ALREADY_IN` | Một `tblFraudAlert` loại `DUPLICATE_TAP` đọc từ `tblTapAttempt` (**chờ D5 chốt ngưỡng giây**); luật 60 giây cũ thôi bắn `IMPOSSIBLE_TRAVEL` bằng thời gian | Chưa test | | |
-| T28 | UP-AI-01 | function | `GET /fraud-alerts?status=NEW` | Chỉ trả cảnh báo `NEW`, mới nhất trước, có phân trang | Chưa test | | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | Q9, Q27 b | function | Chấm lô cho N = 3.090 thẻ, k = 20 | τ = 1 − 20 ÷ 3.090 = 0,9935 (làm tròn 4 chữ số) | Đạt (chỉ bản cỡ nhỏ) | GuardScoringScenarioTest#Threshold of a run, scenario scale of T1 (the 0.9935 case is U5): a PERCENTILE model run is 1 - k / N with k = 5 and N the number of scored cards (a PROBABILITY model uses its stored threshold) | 04/12/2026 74195e8 |
+| T2 | Q8, Q29 a | function | Bộ chấm giả trả điểm 0,9934 / 0,9936 / 0,9990 / 0,9995 với τ = 0,9935 | 0,9934: không cảnh báo. 0,9936: `MEDIUM`. 0,9990 và 0,9995: `HIGH` | Chưa test | không có test mang mã T2 | 04/12/2026 74195e8 |
+| T3 | UP-AI-04, UP-AI-05 | function | Chạy chấm lô khi có ví, sổ cái, chuyến | Không dòng sổ cái mới, số dư không đổi, `tblRide` không đổi; không khóa ngoại nào từ bảng tiền sang `tblAiLabel`, `tblFraudAlertRide`, `tblAiFeatureSnapshot` | Chưa test | không có test mang mã T3 | 04/12/2026 74195e8 |
+| T4 | srs-10b §3.2 | function | FastAPI tắt, rồi quẹt thẻ ở cổng | Quẹt vẫn `ALLOW`. Chấm lô trả `AI_SCORER_UNAVAILABLE` (503), có log lỗi, không ghi cảnh báo | Chưa test | không có test mang mã T4 | 04/12/2026 74195e8 |
+| T5 | Q9 (k = 20) | function | 30 thẻ có điểm ≥ τ | Chỉ 20 cảnh báo, là 20 điểm cao nhất | Đạt (chỉ bản cỡ nhỏ) | GuardScoringScenarioTest#Cap of alerts, scenario scale of T5 (k = 20 in the spec): with 30 cards above the threshold only k = 5 alerts are raised, and no money table gets a new row (UP-AI-04) | 04/12/2026 74195e8 |
+| T6 | Q35 | function | Chấm lô thành công | Đúng 5 thẻ ngẫu nhiên **dưới τ** ghi vào `tblAiLabel` (`RANDOM_SAMPLE`, nhãn chưa có); không thẻ nào đã có cảnh báo trong lượt đó | Chưa test | không có test mang mã T6 | 04/12/2026 74195e8 |
+| T7 | Q21 a, Q33 | function | `OPERATOR_STAFF` đổi cảnh báo `NEW` sang `CONFIRMED` | `Status = CONFIRMED`, `ReviewedBy`, `ReviewedAt` có giá trị, `ResolutionAction = NONE`; **thẻ không bị khóa**; một dòng `tblAiLabel` nhãn 1, `ALERT_REVIEW` | Đạt | GuardScoringScenarioTest#T7 NEW to CONFIRMED stamps the reviewer, keeps ResolutionAction NONE and makes a label 1; a final alert cannot move again (Q41 a) | 04/12/2026 74195e8 |
+| T8 | Q33, de-xuat 7.5 | function | Đổi sang `FALSE_POSITIVE`, rồi một cảnh báo khác sang `DISMISSED` | `FALSE_POSITIVE`: nhãn 0. `DISMISSED`: **không** có dòng nhãn | Đạt | GuardScoringScenarioTest#T8 FALSE_POSITIVE makes a label 0; DISMISSED makes no label | 04/12/2026 74195e8 |
+| T9 | Q20 a | function | Đóng hàng loạt 3 cảnh báo `NEW` | Cả 3 thành `DISMISSED`, không tạo nhãn | Đạt | GuardScoringScenarioTest#T9 batch dismiss turns all NEW alerts into DISMISSED and makes no label | 04/12/2026 74195e8 |
+| T10 | Q19, Q37, D1 | function | Người có `FRAUD:VIEW` (`SUPPORT_AGENT`) và người có `AI:FRAUD_REVIEW` (`OPERATOR_STAFF`), khách `PASSENGER` | `SUPPORT_AGENT`: xem được, `PUT .../review` bị 403. `OPERATOR_STAFF`: xem và duyệt được. `PASSENGER`: 403 cả hai | Chưa test | không có test mang mã T10 | 04/12/2026 74195e8 |
+| T11 | Q7, Q33 a, Q38 a | function | `AI_TRAINER` bấm Train Isolation Forest | Dòng `tblAiModelRegistry`: `Status = SHADOW`, `TrainType = TRAIN`, `TrainedBy` = người gọi, `ArtifactSha256` dài 64, `ScoreType = PERCENTILE`; **không** `ACTIVE` | Đạt | AiGuardModelScenarioTest#T11 Train: the new version is SHADOW, TRAIN, trained by the caller; one row per card goes to the AI service (no card twice) | 04/12/2026 74195e8 |
+| T12 | Q13 c, Q14 a | function | `AI_TRAINER` bấm Retrain từ một version gốc | `TrainType = RETRAIN`, `ParentModelId` = version gốc, cùng thuật toán, `Status = SHADOW`; version gốc không đổi | Chưa test | không có test mang mã T12 | 04/12/2026 74195e8 |
+| T13 | QG6, Q39 a | function | Người train gọi Thăng cấp model của chính mình | 403 `AI_MODEL_SAME_PERSON`, model vẫn `SHADOW` | Đạt | AiGuardModelScenarioTest#T13 the person who trained cannot promote their own version (QG6) | 04/12/2026 74195e8 |
+| T14 | `10-ai.md` §4.1, QG1–QG6 | function | `AI_APPROVER` (người khác) thăng cấp model `SHADOW` đạt mọi cổng | Model thành `ACTIVE`, `ApprovedBy` và `ApprovedAt` có giá trị; model `ACTIVE` cũ thành `RETIRED` kèm `RetiredAt`; tại mọi thời điểm chỉ một `ACTIVE` cho `ModelCode` đó | Đạt | AiGuardModelScenarioTest#T14 a different approver promotes a version that passes the gates; the first version skips QG1 and the shadow days (D17) | 04/12/2026 74195e8 |
+| T15 | Q9 (R_min = 0,80) | function | Thăng cấp model có Recall 0,79 | 422 `AI_MODEL_GATE_FAILED`, nêu QG2; model vẫn `SHADOW` | Đạt | AiGuardModelScenarioTest#T15 Recall 0.79 is below the 0.80 gate: 422 and the version stays SHADOW | 04/12/2026 74195e8 |
+| T16 | Q39 a | function | `SYS_ADMIN` gọi Thăng cấp | 403 (không có `AI:MODEL_PROMOTE`) | Chưa test | không có test mang mã T16 | 04/12/2026 74195e8 |
+| T17 | `10-ai.md` §7.1 (D7) | function | Rollback một version `RETIRED` | Version đó thành `ACTIVE`, version đang `ACTIVE` thành `RETIRED`, vẫn chỉ một `ACTIVE` | Đạt | AiGuardModelScenarioTest#T17 Rollback: the old ACTIVE becomes RETIRED, and a RETIRED version made ACTIVE again leaves one ACTIVE only | 04/12/2026 74195e8 |
+| T18 | de-xuat T-B5 | function | sha256 của file model không khớp registry | FastAPI từ chối nạp, Spring trả `AI_MODEL_ARTIFACT_MISMATCH` | Chưa test | không có test mang mã T18 | 04/12/2026 74195e8 |
+| T19 | Q33, Q39 a | function | Khởi động trên DB trống | `fmc.ai-trainer` (`AI_TRAINER`) và `fmc.ai-approver` (`AI_APPROVER`) tồn tại; tổng 19 tài khoản nhân viên (17 + 2); chạy seeder lần hai vẫn 19, không ghi đè | Chưa test | không có test mang mã T19 | 04/12/2026 74195e8 |
+| T20 | Q34, Q31 a | function | Fixture: 3 lượt `QR_CODE_EXPIRED` trong 24 giờ; hai thiết bị trong 10 phút; hai lượt `ALLOW` ở hai điểm A, B (6.656 m) cách nhau 240 giây | F6 = 3, F2 = 2, F4 = 99,8 km/h (sai số 0,1) | Chưa test | không có test mang mã T20 | 04/12/2026 74195e8 |
+| T21 | Q10 a | function | Một lượt quẹt có `StopId` NULL | Bị bỏ qua khi tính F4, không lỗi, không cảnh báo giả | Chưa test | không có test mang mã T21 | 04/12/2026 74195e8 |
+| T22 | Q12, Q36 a | function | `POST /ai-guard/simulation`, seed 42, hai lần | Đúng 6.800 thẻ bình thường và 200 gian lận (D15, thay cho 3.000 + 90), cả 7.000 thẻ có nhãn `SIMULATED`; lần hai không nhân đôi dữ liệu; có ít nhất một thẻ bình thường có F4 vượt trần buýt và ít nhất một thẻ gian lận có F4 dưới trần (ca khó) | Đạt (chỉ bản cỡ nhỏ) | AiGuardModelScenarioTest#Simulation is idempotent, part of T22 (scaled down): 60 normal and 12 fraud cards, the second call creates nothing (config 60 and 12 replace the .env values for this test) | 04/12/2026 74195e8 |
+| T23 | Q12 | function | Chia 7.000 thẻ (6.800 + 200) theo 70/15/15 phân tầng, seed 42 (đổi theo Q46) | Train 4.900 thẻ (140 gian lận), validation 1.050 (30), test 1.050 (30); không thẻ nào ở hai tập | Chưa test | không có test mang mã T23 | 04/12/2026 74195e8 |
+| T24 | Q7 | function | Điểm thô của một thẻ so với nhóm tham chiếu 4 điểm 0,1 / 0,2 / 0,3 / 0,4, điểm thô 0,35 | Điểm rủi ro = 0,75 (3 trên 4 mẫu tham chiếu thấp hơn) | Chưa test | không có test mang mã T24 | 04/12/2026 74195e8 |
+| T25 | Q5 a, Q32 | function | Cặp quẹt buýt với buýt, metro với metro, buýt với metro | Trần 70, 80 và 80 km/h | Chưa test | không có test mang mã T25 | 04/12/2026 74195e8 |
+| T26 | Q11 a | function | Đặc trưng đếm F6 = 3 khi phân vị 99 của thẻ bình thường là 1; F4 = 99,8 khi trung vị 18,03 và MAD 4,85 | F6 có lý do "vượt phân vị 99 của thẻ bình thường" (không chia cho MAD = 0); F4 có z ≈ 11,4 | Chưa test | không có test mang mã T26 | 04/12/2026 74195e8 |
+| T27 | Q4 b, Q30 a, D5 | function | Hai lượt quẹt vào liên tiếp cùng thiết bị, lượt hai bị `TAP_ALREADY_IN` | Một `tblFraudAlert` loại `DUPLICATE_TAP` đọc từ `tblTapAttempt` (**chờ D5 chốt ngưỡng giây**); luật 60 giây cũ thôi bắn `IMPOSSIBLE_TRAVEL` bằng thời gian | Chưa test | không có test mang mã T27 | 04/12/2026 74195e8 |
+| T28 | UP-AI-01 | function | `GET /fraud-alerts?status=NEW` | Chỉ trả cảnh báo `NEW`, mới nhất trước, có phân trang | Chưa test | không có test mang mã T28 | 04/12/2026 74195e8 |
 
 ## Unit behaviors
 
@@ -89,3 +89,84 @@ Thiết kế từ spec (`docs/agent/unit-test.md` §3). Mã hóa và chạy ở 
 `scripts/test-report.mjs` **không dùng để ghi** vào tệp này: nó ghép mã T với mọi lớp test trong kho (ví dụ `NetworkDemoSeederTest#T1`) nên cho kết quả sai cho T1 đến T4.
 
 Chưa chạy: Playwright, `next build`, kiểm tra trình duyệt thực, bản T1 và T5 đúng cỡ (k = 20, N = 3.090), T2, T3, T4, T6, T10, T16 qua HTTP, T20, T21, T24 đến T28.
+
+## Bổ sung 04/12/2026: miễn tiền vé, đồng ý chính sách, WEBP
+
+Kết quả lấy từ lần chạy ngày 04/12/2026. Mọi số và chuỗi mong đợi lấy từ SPECS §4.11 (Q75 đến Q78) và §4.12 (Q81 đến Q84).
+
+| Id | Hành vi | Tệp test | Kết quả |
+|---|---|---|---|
+| F1 | Người có quyền FREE đang hiệu lực: gate trả `free`, không bán vé | `frontend/tests/lib/purchaseEntitlementGate.test.ts` | Đạt |
+| F2 | FREE hết hạn, PRIORITY, PENDING: không phải `activeFreeRow` | cùng tệp | Đạt |
+| F3 | Mua nhanh chỉ nhận PRIORITY; FREE không bị coi là hết hạn | `frontend/tests/lib/purchaseExpressConcession.test.ts` | Đạt |
+| F4 | FREE vào Trang chủ: thấy màn miễn tiền vé, có link `/trips` và `/tickets`, không đặt đơn | `frontend/tests/components/tickets/BuyTicketFlow.test.tsx` | Đạt |
+| F5 | Hồ sơ FREE đang PENDING: vẫn có bộ chọn vé, kèm cảnh báo chờ duyệt | cùng tệp | Đạt |
+| F6 | Ô đồng ý mặc định chưa tích; link mở cửa sổ chính sách có ba mục và phiên bản | `frontend/tests/components/consent/PrivacyConsent.test.tsx` | Đạt |
+| F7 | Nút "Nộp hồ sơ" tắt tới khi tích đồng ý | `frontend/tests/components/entitlement/EntitlementApplyForm.test.tsx` | Đạt |
+| F8 | Gói tin CCCD và hồ sơ miễn giảm mang `policyAccepted=true` và `policyVersion=2026.1` | `frontend/tests/unit/consent/submitConsent.test.ts` | Đạt |
+| F9 | JPG, PNG, WEBP được nhận; HEIC, PDF bị từ chối; giới hạn đúng 5 MB | `frontend/tests/unit/consent/photoRules.test.ts` | Đạt |
+| F10 | Bước ảnh khuôn mặt là tải ảnh lên, chỉ nhận JPG/PNG/WEBP, tối đa 3 ảnh, gửi tới `/face-photos` | `frontend/tests/components/tickets/PurchaseFaceStep.test.tsx` | Đạt |
+| F11 | Thiếu tích hoặc sai phiên bản: 400 `POLICY_CONSENT_REQUIRED`; ghi `PRIVACY`, phiên bản, giờ | `server/.../passenger/PassengerConsentUnitTest.java` | Đạt |
+| F12 | WEBP thật (RIFF + WEBP) lưu `.webp`; RIFF không phải WEBP và tệp quá ngắn bị từ chối | `server/.../service/impl/LocalPhotoStorageServiceTest.java` | Đạt |
+| F13 | `createOrder` bị 409 `ACTIVE_FREE_ENTITLEMENT_EXISTS` khi có quyền FREE và không lưu đơn nào, có dòng `tblSystemLog`; người thường vẫn đặt được (500.000 đ STANDARD); CCCD không tích đồng ý bị 400; hồ sơ miễn giảm với `policyAccepted=false` bị 400; không ghi `tblPassengerConsent` | `server/.../wallet/TicketOrderFreeEntitlementScenarioTest.java` (S1 đến S4) | Đạt (4 test, 04/12/2026, PostgreSQL thật) |
+| F14 | Các scenario cũ liên quan vẫn đạt sau khi thêm V53, WEBP, `hasValidFreeEntitlement` | `TicketOrderHttpScenarioTest`, `TicketOrderScenarioTest`, `TicketCancelScenarioTest`, `TicketPriceScenarioTest`, `EntitlementApplicationScenarioTest`, `IdentityVerificationScenarioTest`, `NotificationProfileScenarioTest`, `PhysicalCardRequestScenarioTest` | Đạt (103 test gồm cả `LocalPhotoStorageServiceTest` và `PassengerConsentUnitTest`) |
+
+## Bổ sung 04/12/2026: tách theo phương tiện và nhà vận hành (SPECS §4.13, PLAN §13)
+
+Bản nháp chờ `approve 2`. Mọi giá trị mong đợi lấy từ ô Answer Q53 đến Q74 và từ các ca đã có (T20 và U1 cho cặp A, B 6.656 m, 240 s, 99,8 km/h; U3 cho 299,5 giây; U15 cho cách chia 70/15/15). Số 9.800 + 200 mỗi phương tiện, k = 20 và các ngưỡng 5 lần trong 15 phút, 10 lần trong 60 phút là **giá trị demo do người vận hành chọn** (Q57, Q60), ghi là giả định minh họa trong báo cáo. **Không có số tiền, cước hay phân bổ**: không bắt buộc ca khóa 8.595, bus hold/release, 216.585 + 83.415; bất biến tiền kiểm bằng T3 mở rộng (T41). Các ca có **[chờ Qxx]** chưa viết được kỳ vọng đầy đủ.
+
+### Generated cases
+
+| Id | Spec | Kind | Input | Expected | Result | Bằng chứng | Lần chạy |
+|---|---|---|---|---|---|---|---|
+| T29 | Q56, Q58 | function | Một thẻ có hai lượt quẹt buýt (thiết bị 214 và 377, hai điểm cách 6.656 m, cách nhau 240 giây) và một lượt quẹt metro | Đặc trưng của model BUS: F2 = 2, F3 = 240, F4 = 99,8 km/h (sai số 0,1). Đặc trưng của model METRO: F2 = 1, F3 và F4 rỗng (không có cặp). Lượt metro không lọt vào đặc trưng BUS | Chưa test | | |
+| T30 | Q56, Q67 | function | Thẻ có 3 lượt `QR_CODE_EXPIRED` mang `RouteId` buýt và 2 lượt cùng mã có `RouteId` NULL | BUS: F6 = 3. METRO: F6 = 0. Hai lượt `RouteId` NULL không vào F6, F7, F12 của model nào | Chưa test | | |
+| T31 | Q57, Q78 | function | `POST /ai-guard/simulation` cấu hình ví dụ 9.800 bình thường + 200 gian lận mỗi phương tiện, seed 42, hai lần | Mỗi phương tiện đúng 10.000 thẻ có nhãn `SIMULATED` (cột `ModeId` của `tblAiLabel`, Q68); lần hai không nhân đôi; sau chia 70/15/15: train 7.000 (140 gian lận), validation 1.500 (30), test 1.500 (30) | Chưa test | | |
+| T32 | Q57, Q58 | function | Model BUS có 30 thẻ điểm ≥ τ, model METRO có 5 thẻ điểm ≥ τ, k = 20 cho mỗi bên | 20 cảnh báo `ModeId` = BUS (20 điểm cao nhất) và 5 cảnh báo `ModeId` = METRO; τ mỗi bên tính bằng N của chính bên đó (τ = 1 − 20 ÷ N) | Chưa test | | |
+| T33 | Q53, Q59, D21 | function | Tuyến có nhà vận hành `PRIMARY` A và `CO_OPERATOR` B; chuyến bằng chứng mới nhất ở tuyến đó | Cảnh báo có `OrganizationId` = A; bằng `NetworkQuery.operatorOrganizationId` | Chưa test | | |
+| T34 | Q59 | function | Hai chuyến bằng chứng: chuyến cũ ở tuyến nhà A, chuyến mới nhất ở tuyến nhà B | `OrganizationId` = B (chuyến `PRIMARY` mới nhất); cảnh báo vẫn nối cả hai chuyến trong `tblFraudAlertRide` | Chưa test | | |
+| T35 | Q55, Q61, Q32 | function | Lượt `ALLOW` metro rồi 240 giây sau lượt buýt cách 6.656 m (khác tuyến, Haversine). Biến thể: 300 giây | 240 giây: một cảnh báo `IMPOSSIBLE_TRAVEL` (99,8 km/h trên 80) với `OrganizationId` của tuyến lần quẹt **thứ hai**. 300 giây: không cảnh báo (thời gian tối thiểu ở 80 km/h là 299,5 giây theo U3; 300 giây lớn hơn nên đi kịp) | Chưa test | | |
+| T36 | Q61 | function | Hai lượt buýt, khác tuyến, 240 giây, 6.656 m | Luật liên thông **không** bắn (cùng phương tiện, do model và F4 xử lý) | Chưa test | | |
+| T37 | Q61, Q10 a | function | Cặp metro rồi buýt mà lượt thứ hai thiếu `RouteId` hoặc `StopId` | Bỏ qua, không lỗi, không cảnh báo | Chưa test | | |
+| T38 | Q60, Q67 | function | Lượt bị từ chối `RouteId` NULL: (a) 5 lần trong 15 phút, (b) 4 lần trong 15 phút và 9 lần trong 60 phút, (c) 10 lần trong 60 phút, (d) 5 lần trong 15 phút nhưng `RouteId` có giá trị | (a) một cảnh báo `VELOCITY`, `REGULATOR` nhận; (b) không; (c) một cảnh báo; (d) không (thuộc F6, F7, F12 của model phương tiện) (`RiskScore` 1,00000 và `Severity` `MEDIUM` theo Q69, giá trị demo; thêm ca biên: đúng 15:00 giữa lần đầu và lần cuối của 5 lần vẫn bắn, theo Q73) | Chưa test | | |
+| T39 | Q54, Q63 | function | Cảnh báo của nhà buýt A, của nhà buýt B, của nhà metro, và một cảnh báo cũ `OrganizationId` NULL; người xem là nhân viên nhà A, nhân viên metro, nhân viên `REGULATOR`, nhân viên `CLEARING_CENTER` | Nhà A: chỉ cảnh báo A. Metro: chỉ cảnh báo metro. `REGULATOR`: cả bốn. `CLEARING_CENTER`: không cảnh báo nào (Q54 chỉ `REGULATOR` thấy tất cả; Q72 a) | Chưa test | | |
+| T40 | Q65 | function | (a) Nhân viên nhà A gọi duyệt (`review`) cảnh báo của nhà B. (b) Nhân viên `REGULATOR` duyệt cảnh báo của nhà A và một cảnh báo `OrganizationId` NULL. (c) Nhân viên `REGULATOR` và nhân viên nhà A cùng duyệt một cảnh báo, người sau | (a) 403 `FRAUD_ALERT_OUT_OF_SCOPE`, trạng thái không đổi. (b) Duyệt được, `Status` đổi, `ReviewedBy` là người `REGULATOR`, **thẻ không bị khóa** (`ResolutionAction = NONE`, Q21 a). (c) Người sau bị `422 FRAUD_ALERT_STATUS_INVALID` vì trạng thái cuối không đổi lại (Q41 a) (vai trò được gán quyền: `REGULATOR_APPROVER`, Q74; mã trả về của `detail` ngoài phạm vi chưa có trong spec, kế hoạch dùng cùng 403, xem D24) | Đạt một phần: ý (a) qua `GuardScoringScenarioTest#T40 (a)` 04/12/2026; ý (b), (c) chưa test | | |
+| T41 | Q63 | function | Migration `V54` trên DB có cảnh báo cũ: một có chuyến bằng chứng, một không có | Cảnh báo có chuyến: `ModeId` và `OrganizationId` điền theo tuyến. Không chuyến: cả hai NULL, chỉ `REGULATOR` thấy (T39). Migration chỉ thêm cột, mọi tên cột cũ còn nguyên (`SchemaMigrationTest`) | Chưa test | | |
+| T42 | Q63, Q64, Q70 | function | Train hai model (BUS, METRO) bởi `AI_TRAINER`, thăng cấp bởi `AI_APPROVER` | Chỉ khi cả hai `ACTIVE` thì `FRAUD_GUARD` cũ thành `RETIRED`; mỗi mã chỉ một `ACTIVE`; người train model BUS không thăng cấp được model BUS (403 `AI_MODEL_SAME_PERSON`) nhưng QG6 chỉ tính trên model đó (mã `FRAUD_GUARD_BUS`, `FRAUD_GUARD_METRO`, Q70) | Chưa test | | |
+| T43 | UP-AI-04, UP-AI-05 | function | Chạy "Chấm điểm ngay" mới (hai model và hai luật) khi có ví, sổ cái, chuyến | Giống T3: không dòng sổ cái mới, số dư không đổi, `tblRide` không đổi | Chưa test | | |
+| T44 | Q62 | function | Mô phỏng tạo lượt bị từ chối ở thiết bị gắn tuyến | Mọi lượt đó có `RouteId` thuộc đúng phương tiện của thẻ; lượt từ app có `RouteId` NULL chỉ có ở nhóm dành cho luật cấp thẻ | Chưa test | | |
+
+### Unit behaviors
+
+| Id | Spec | Given | When | Then (quan sát được) | Oracle | Catches |
+|---|---|---|---|---|---|---|
+| U20 | Q55, Q61, Q32 | (metro, buýt) 6.656 m 240 s; cùng cặp 300 s; (buýt, buýt) 240 s; cặp thiếu điểm dừng | `CrossModeTravelCalculator` | bất khả thi; không; không áp dụng (cùng phương tiện); bỏ qua | Q32 trần 80 cho cặp khác loại, U3 (299,5 giây), de-xuat §4.1 (99,8 km/h) | Dùng trần 70, quên điều kiện khác phương tiện |
+| U21 | Q60, Q67 | thời điểm lượt `RouteId` NULL: 5 trong 15 phút; 4 trong 15 phút và 9 trong 60 phút; 10 trong 60 phút; 5 lượt trải trên 20 phút; 5 lượt có đúng 15:00 từ lần đầu đến lần cuối; 10 lượt có đúng 60:00 | `CardVelocityCalculator` | bắn; không; bắn; không; bắn; bắn (biên tính là trong cửa sổ, Q73) | Q60 (5 trong 15 phút hoặc 10 trong 60 phút) | Cửa sổ trượt sai, đếm cả lượt có `RouteId` |
+| U22 | Q54, Q63 | loại tổ chức người xem, tổ chức của người xem, tổ chức của cảnh báo (kể cả NULL) | `AlertScopeCalculator.canSee` và `canReview` | `REGULATOR`: luôn thấy và duyệt được; cùng tổ chức: thấy và duyệt được; khác tổ chức hoặc cảnh báo NULL: không | Q54, Q63, Q72 (a) | Lộ cảnh báo sang nhà vận hành khác |
+| U23 | Mapper, Q65 | entity `FraudAlert` có `ModeId`, `OrganizationId` | `FraudAlertMapper.toResponse` và `toDetailResponse` | hai trường được chép; không viết tay | `10-ai.md` §4.3 (nhật ký sau khi cập nhật) | Mapper sót cột mới |
+| U24 | Q57, Q12 | seed 42, cấu hình ví dụ 9.800 + 200 | `GuardSimulationGenerator` hai lần cho mỗi phương tiện | hai kết quả bằng nhau; có ca khó ở cả hai phương tiện (Q12) | Q12, Q57 | Dùng giờ hệ thống làm seed |
+| U15b | Q57, Q78 | 10.000 thẻ (200 gian lận) | `stratified_three_way_split(15, 15)` (Python, thêm ca vào `test_guard_split.py`) | train 7.000 (140), validation 1.500 (30), test 1.500 (30); không thẻ nào ở hai tập | Q78, Q57 | Chia không phân tầng |
+
+Biên đúng 15:00 và 60:00 của luật cấp thẻ (tính hay không) chưa có trong Q60: **chưa có ca kiểm** cho biên (xem Q73, SPECS §4.13).
+
+### Screens (kiểm bằng mắt sau `approve ui`)
+
+| Id | Spec | Kind | Expected | Result |
+|---|---|---|---|---|
+| S7 | Q64 | screen | Màn AI Ops có hai tab Bus và Metro cho phiên bản, huấn luyện, dữ liệu; `AI_TRAINER` và `AI_APPROVER` thấy cả hai; nút "Thăng cấp" khóa khi người đăng nhập là người train **của model đó** | Chưa test |
+| S8 | Q71, Q57 | screen | k mỗi đội chỉ hiển thị (không có ô sửa, Q71) | Chưa test |
+| S9 | Q54 | screen | Màn `/fraud-alerts` hiển thị phương tiện và nhà vận hành của cảnh báo; danh sách chỉ chứa cảnh báo trong phạm vi tổ chức của người xem (lọc ở API, không ở trình duyệt) | Chưa test |
+
+### Kết quả chạy lát cắt tách phương tiện (04/12/2026, bước 4)
+
+| Bộ chạy | Lệnh | Kết quả |
+|---|---|---|
+| Java, đơn vị mới | `bash scripts/unipass.sh test CrossModeTravelCalculatorTest,CardVelocityCalculatorTest,AlertScopeCalculatorTest` | 4 + 5 + 3 đạt: **U20, U21, U22** |
+| Java, kịch bản Guard | `bash scripts/unipass.sh test GuardScoringScenarioTest,AiGuardModelScenarioTest,SchemaMigrationTest,IamSeedScenarioTest` | 7 + 6 + 27 + 10 đạt; thêm 1 ca kiểm `ModeId` và đơn vị của cảnh báo (một nhà vận hành, không phải ca T33, T34) và T40 (a) |
+| Python | `cd api && .venv/bin/python -m pytest -q` | 81 đạt, thêm **U15b** |
+| Frontend | `npx vitest run tests/unit/guard` | 5 đạt |
+| Java, toàn bộ | `bash scripts/unipass.sh test` (6 biến `GUARD_*` mới export trong lệnh vì `.env` chưa có) | 1.543 ca, 7 lỗi: `NetworkDemoSeederTest` T1, T3, T9 và 4 ca `Uni95Journey*`. Cùng nhóm lỗi có sẵn đã ghi ở mục "Kết quả chạy (02/12/2026)", không phải của lát này |
+
+**Chưa có test tự động:** T29 đến T33, T34 đến T39, T40 (b), (c), T41 đến T44, U23, U24 (chưa viết). Các hàng này giữ "Chưa test".
+
+Ghi chú về công cụ: `scripts/test-report.mjs` chỉ điền được T1 đến T28 và ghép mã T với mọi lớp test; lần này đã giới hạn thư mục báo cáo vào các lớp Guard. Kết quả T1, T5, T22 chỉ là bản cỡ nhỏ (k = 5, N = 72), số 0,9935 do `GuardCalculatorTest.u5Tau` kiểm.

@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import vn.unipass.auth.AuthScenarioSupport;
+import vn.unipass.domain.guard.GuardMode;
 import vn.unipass.dto.request.guard.GuardRowRequest;
 import vn.unipass.dto.response.guard.AiGuardModelResponse;
 import vn.unipass.dto.response.guard.GateCheckResponse;
@@ -83,17 +84,17 @@ class AiGuardModelScenarioTest extends AuthScenarioSupport {
     private AiGuardModelResponse trainWithRecall(double recall) {
         when(currentUserService.currentUserId()).thenReturn(trainer);
         when(scoringClient.train(eq("RANDOM_FOREST"), any(), any(), anyLong())).thenReturn(card(recall));
-        return modelService.train("RANDOM_FOREST");
+        return modelService.train(GuardMode.BUS, "RANDOM_FOREST");
     }
 
     @Test
     @DisplayName("Simulation is idempotent, part of T22 (scaled down): 60 normal and 12 fraud cards, the second call creates nothing (config 60 and 12 replace the .env values for this test)")
     void t22SimulationIsIdempotent() {
-        SimulationResponse again = simulationService.generate();
+        List<SimulationResponse> again = simulationService.generate();
 
-        assertThat(again.alreadyExisted()).isTrue();
-        assertThat(admin().queryForObject("select count(*) from tblAiLabel where LabelSource = 'SIMULATED' and Label = 1", Integer.class)).isEqualTo(12);
-        assertThat(admin().queryForObject("select count(*) from tblAiLabel where LabelSource = 'SIMULATED' and Label = 0", Integer.class)).isEqualTo(60);
+        assertThat(again).hasSize(2).allSatisfy(r -> assertThat(r.alreadyExisted()).isTrue());
+        assertThat(admin().queryForObject("select count(*) from tblAiLabel where LabelSource = 'SIMULATED' and Label = 1 and ModeId = 1", Integer.class)).isEqualTo(12);
+        assertThat(admin().queryForObject("select count(*) from tblAiLabel where LabelSource = 'SIMULATED' and Label = 0 and ModeId = 1", Integer.class)).isEqualTo(60);
     }
 
     @Test
@@ -177,7 +178,7 @@ class AiGuardModelScenarioTest extends AuthScenarioSupport {
 
     // Starts each test with no ACTIVE or SHADOW Guard version, so "first version" rules apply.
     private void retireEverything() {
-        admin().update("update tblAiModelRegistry set Status = 'RETIRED', RetiredAt = now() where ModelCode = 'FRAUD_GUARD' and Status <> 'RETIRED'");
+        admin().update("update tblAiModelRegistry set Status = 'RETIRED', RetiredAt = now() where ModelCode like 'FRAUD_GUARD%' and Status <> 'RETIRED'");
     }
 
     private void giveShadowDays(int modelId, int days) {

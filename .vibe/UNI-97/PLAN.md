@@ -218,3 +218,135 @@ Các mục dưới đây **không có trong mục 5 đến 7** ở trên; ghi l�
 | D15 | Dữ liệu mô phỏng đổi từ 3.000 + 90 (D8) lên **6.800 thẻ bình thường + 200 gian lận**, chia 70/15/15; `GUARD_SIM_NORMAL_CARDS` = 6800, `GUARD_SIM_FRAUD_CARDS` = 200 trong `init-env.mjs` | Q46 (a): mỗi tập validation và test có khoảng 30 ca gian lận |
 | D16 | Đã xóa `FraudTravelAlertService` và `FraudTravelAlertServiceImpl`; `TapServiceImpl` không còn gọi cảnh báo quẹt lặp. D11 không còn áp dụng | Q44 (a), Q48. Quẹt lặp chỉ còn là đặc trưng F12 |
 | D17 | **Chờ bạn xác nhận (Q49).** Phiên bản đầu tiên (chưa có model ACTIVE) được bỏ phần "số ngày shadow" của cổng QG5; lỗi shadow vẫn chặn. Các cổng QG2, QG3, QG4, QG6 vẫn áp dụng | Chấm điểm cần model ACTIVE, nên khi chưa có ACTIVE thì không thể chạy shadow: nếu bắt buộc 3 ngày shadow thì phiên bản đầu không bao giờ lên được ACTIVE (bế tắc phát hiện ngày 02/12/2026 khi chạy demo) |
+
+## 13. Tách theo phương tiện và nhà vận hành (SPECS §4.13, Q53 đến Q72; lập 04/12/2026)
+
+Bản nháp chờ `approve 2`. Mục này **thêm** vào kế hoạch ở trên, không thay các mục 1 đến 12 (đã làm). Những chỗ ghi **[chờ Qxx]** phụ thuộc câu hỏi chưa có Answer (Q68 đến Q72, SPECS §4.13): không code phần đó cho tới khi có Answer.
+
+Framework: Spring Boot (đặc trưng, registry, luật, phân quyền) + FastAPI (chỉ chấm điểm, huấn luyện: **không đổi code**, chỉ nhận thêm ma trận của từng phương tiện) + Next.js (hiển thị). Số tiền không bị chạm, nên không có ca khóa 8.595, bus hold/release, 216.585 + 83.415 (xem TEST.md).
+
+### 13.1 Ba lát (Q66: một Jira key tổng, ba sub-task)
+
+| Lát | Nội dung | Phụ thuộc |
+|---|---|---|
+| L1 | Đặc trưng, model, mô phỏng và cột cảnh báo theo phương tiện; hai tab AI Ops | Q68, Q70, Q71 |
+| L2 | Lọc xem cảnh báo theo tổ chức; `REGULATOR` xem và duyệt tất cả | Q72, Q74; **báo Kiên trước khi merge (Q65)** |
+| L3 | Luật liên thông và luật cấp thẻ | Q69 |
+
+### 13.2 Migration `V54__ai_guard_by_mode.sql` (`V53` đã có; chỉ **thêm**, Q65)
+
+| Thay đổi | Chi tiết | Spec |
+|---|---|---|
+| `tblFraudAlert` thêm | `ModeId smallint` (NULL được), `OrganizationId integer` (NULL được, khóa ngoại `tblOrganization`, có chỉ mục) | Q53, Q63, Q65 |
+| Backfill cảnh báo cũ | `ModeId` và `OrganizationId` từ dòng `PRIMARY` của `tblFraudAlertRide`, qua `tblRide` (`RouteId`, `OrganizationId` đã có trong `tblRide`) và `tblRoute.ModeId`. Không có chuyến bằng chứng thì giữ NULL | Q63 |
+| `tblAiLabel` thêm `ModeId smallint` NULL được (Q68) | nhãn theo phương tiện | Q68 |
+| Dòng registry `CARD_VELOCITY_RULE` (Q69) | chỉ thêm dữ liệu | Q69 |
+| Gán quyền `AI:FRAUD_REVIEW` (và `FRAUD:VIEW` nếu thiếu) cho vai trò của `REGULATOR` (Q74: `REGULATOR_APPROVER`) | chỉ thêm dòng vào `tblRolePermission`; ghi vào `docs/database/01-iam-rbac.md` (mục 8) và báo Kiên | Q72 (a), Q74 |
+
+Tài liệu bắt buộc theo quy tắc đổi lược đồ: `docs/database/10-ai.md` (Nhật ký thay đổi thiết kế), phần Guard của `docs/overview/…/uni-97-ai-guard.md`, `SPECS.md` §6, `DELIVERY.md`; báo Kiên (RBAC).
+
+### 13.3 Biến môi trường mới (cùng thay đổi: `.env.example`, `scripts/init-env.mjs` `KEYS`, `docker-compose.yml`)
+
+| Biến | Ý nghĩa | Nguồn giá trị |
+|---|---|---|
+| `GUARD_ALERTS_PER_RUN_BUS`, `GUARD_ALERTS_PER_RUN_METRO` (Q71) | k mỗi đội, thay `GUARD_ALERTS_PER_RUN` | Q57 (ví dụ 20, giá trị demo) |
+| `GUARD_CARD_RULE_FAIL_SHORT`, `GUARD_CARD_RULE_SHORT_MINUTES`, `GUARD_CARD_RULE_FAIL_LONG`, `GUARD_CARD_RULE_LONG_MINUTES` | 5 lần trong 15 phút, 10 lần trong 60 phút | Q60 (giá trị demo do người vận hành chọn) |
+| `GUARD_SIM_NORMAL_CARDS`, `GUARD_SIM_FRAUD_CARDS` | đổi nghĩa thành **mỗi phương tiện** (ví dụ 9.800 và 200) | Q57 (ví dụ, giả định minh họa) |
+
+Trần tốc độ dùng lại `busCeilingKmh` 70 và `metroCeilingKmh` 80 (Q5, Q32). `.env.example` bị chặn quyền đọc ở lần trước (C11): vẫn để người vận hành thêm dòng.
+
+### 13.4 Hàm backend
+
+| Hàm | Vào → ra | Spec |
+|---|---|---|
+| `FraudFeatureBuilder.build(asOf, mode, onlyCards)` (**sửa chữ ký**) | thời điểm, phương tiện → đặc trưng của từng thẻ **chỉ từ lượt quẹt, chuyến, lượt từ chối của phương tiện đó**; lượt từ chối quy về phương tiện bằng `tblTapAttempt.RouteId` rồi `tblRoute.ModeId`; `RouteId IS NULL` bị loại | Q56, Q58, Q62, Q67 |
+| `GuardFeatureCalculator` (thuần) | **không đổi công thức** F2 đến F5; chỉ nhận danh sách đã lọc theo phương tiện | Q56 |
+| `GuardScoringService.run()` (**sửa**) | chạy lần lượt model `BUS` và `METRO`, mỗi model có k và τ riêng (τ = 1 − k ÷ N với N là số thẻ của phương tiện đó); trả kết quả **theo từng phương tiện** | Q57, Q58 |
+| `FraudAlertOrganizationResolver` (đã bỏ, xem §12a C7; logic nằm trong `FraudAlertWriter`) | danh sách chuyến bằng chứng → `OrganizationId` của chuyến `PRIMARY` mới nhất (`tblRide.OrganizationId`); tuyến có `CO_OPERATOR` thì nhà `PRIMARY` (`NetworkQuery.operatorOrganizationId`) | Q53, Q59 |
+| `AiGuardModelService.train / retrain / promote / rollback / list` (**sửa**) | thêm tham số `mode`; `ModelCode` theo phương tiện (Q70); QG1 đến QG6 **độc lập** cho từng mã; khi cả hai model mới `ACTIVE` thì `FRAUD_GUARD` cũ thành `RETIRED` | Q63, Q64, Q70 |
+| `GuardSimulationService.generate` (**sửa**) | sinh dữ liệu **riêng cho từng phương tiện** (thẻ, lượt quẹt, lượt từ chối **có `RouteId` hợp lệ**, chuyến, nhãn), tỷ lệ gian lận thấp | Q57, Q62, (Q68) |
+| `CrossModeTravelCalculator` (mới, thuần) | hai lượt quẹt liên tiếp (phương tiện, điểm dừng, giờ) → có bất khả thi không; chỉ khi `ModeId` khác nhau; thiếu `RouteId` hoặc `StopId` thì bỏ qua; trần = `SpeedCeilingCalculator.ceilingKmh` (cặp khác loại lấy trần lớn hơn, tức 80) | Q55, Q61, Q32 |
+| `CrossModeTravelService.run(asOf)` (mới) | quét lượt `ALLOW` 24 giờ, ghi cảnh báo `IMPOSSIBLE_TRAVEL` với `OrganizationId` của **lần quẹt thứ hai** (Q69) | Q55 |
+| `CardVelocityCalculator` (mới, thuần) | các lượt bị từ chối **có `RouteId IS NULL`** của một thẻ → vượt ngưỡng (≥ 5 trong 15 phút hoặc ≥ 10 trong 60 phút) hay không | Q60, Q67 |
+| `CardVelocityService.run(asOf)` (mới) | ghi cảnh báo loại `VELOCITY`, đơn vị nhận `REGULATOR` (Q69) | Q60 |
+| `AlertScopeCalculator.canSee(orgType, staffOrgId, alertOrgId)` (mới, thuần, `service/calculator`) | loại và mã tổ chức của người xem, `OrganizationId` của cảnh báo (có thể NULL) → thấy hay không: `REGULATOR` luôn thấy; cùng tổ chức thì thấy; khác tổ chức hoặc cảnh báo NULL thì không. `canReview` dùng **cùng quy tắc** (`REGULATOR` duyệt được mọi cảnh báo) | Q53, Q54, Q63, Q72 (a) |
+| `FraudAlertQueryService.list / detail` (**sửa**) | lọc theo `CurrentUserService.currentOrganizationId()`: tổ chức loại `REGULATOR` thấy tất cả; loại khác chỉ thấy `OrganizationId` của mình; cảnh báo `OrganizationId IS NULL` chỉ `REGULATOR` thấy | Q53, Q54, Q63, Q72 (a) |
+| `FraudAlertReviewService.review / dismissBatch` (**sửa**) | chỉ cảnh báo trong phạm vi tổ chức của người gọi (`REGULATOR`: mọi cảnh báo); ngoài phạm vi thì `403`. Hai bên cùng duyệt: người duyệt trước thắng (trạng thái cuối không đổi, Q41 a) | Q53, Q72 (a), Q74 |
+
+Lỗi mới: `AI_GUARD_MODE_INVALID` 400 (phương tiện không phải `BUS` hay `METRO`), `FRAUD_ALERT_OUT_OF_SCOPE` 403. Dùng lại `NetworkQuery.operatorOrganizationId` và `SpeedCeilingCalculator` (đã có, chưa có nơi gọi).
+
+### 13.5 File (production) cho mục 13
+
+**Migration:** `db/migration/V54__ai_guard_by_mode.sql`. **Config:** `AiGuardProperties` (**sửa**), `application.properties`, `scripts/init-env.mjs`, `docker-compose.yml`, `.env.example` (người vận hành thêm).
+**Domain:** `domain/guard/GuardMode` (**sửa** nếu cần), `GuardModel` (**sửa**: mã theo phương tiện (Q70)).
+**Entity:** `FraudAlert` (thêm `modeId`, `organizationId`), `AiLabel` ((Q68)).
+**Repository:** `FraudAlertRepository` (truy vấn có điều kiện tổ chức), `AiModelRegistryRepository` (**sửa**), `AiLabelRepository` (**sửa**).
+**Calculator (thuần):** `CrossModeTravelCalculator`, `CardVelocityCalculator`.
+**Service:** `FraudFeatureBuilderImpl`, `GuardScoringServiceImpl`, `AiGuardModelServiceImpl`, `GuardSimulationServiceImpl`, `GuardSimulationGenerator`, `FraudAlertQueryServiceImpl`, `FraudAlertReviewServiceImpl` (**sửa**); `FraudAlertWriter`, `FraudAlertScope`, `CrossModeTravelServiceImpl`, `CardVelocityServiceImpl` (mới).
+**DTO, mapper:** `FraudAlertResponse`, `FraudAlertDetailResponse` (**sửa**: thêm `modeId`, `organizationId`); `FraudAlertMapper` (**sửa**, MapStruct, không viết tay); `AiGuardModelResponse` (**sửa**: thêm phương tiện).
+**Controller:** `AiGuardController` (**sửa**: `mode` ở các endpoint theo model; thêm kết quả theo phương tiện); `FraudAlertController` (không đổi đường dẫn).
+**Mã lỗi:** `ErrorCode`, `ResponseMessage`.
+
+### 13.6 API docs (`unipass-api-docs`)
+
+| Endpoint | Thay đổi | Quyền |
+|---|---|---|
+| GET `/fraud-alerts`, `/fraud-alerts/{id}` | kết quả có `modeId`, `organizationId`; **lọc ngầm theo tổ chức** của người gọi (không thêm tham số) | `FRAUD:VIEW` hoặc `AI:FRAUD_REVIEW` |
+| PUT `/fraud-alerts/{id}/review`, POST `/fraud-alerts/dismiss` | 403 `FRAUD_ALERT_OUT_OF_SCOPE` khi ngoài phạm vi | `AI:FRAUD_REVIEW` |
+| GET `/ai-guard/models` | tham số `mode` bắt buộc | `AI:READ` |
+| POST `/ai-guard/models/train`, `/ai-guard/models/{id}/retrain`, `/promote`, `/rollback` | `mode` trong thân (train) hoặc suy ra từ model | `AI:MODEL_TRAIN` / `AI:MODEL_PROMOTE` |
+| POST `/ai-guard/simulation` | sinh theo từng phương tiện | `AI:MODEL_TRAIN` |
+| POST `/ai-guard/scoring-runs` | chạy cả hai model và hai luật; trả danh sách kết quả theo phương tiện và theo luật | `AI:MODEL_TRAIN` |
+
+Xuất `docs/api/` bằng `bash scripts/unipass.sh docs`. Hai điểm trên (`scoring-runs` chạy tất cả, `mode` là tham số) là quyết định của kế hoạch, xem D18.
+
+### 13.7 Frontend
+
+| File | Việc |
+|---|---|
+| `features/aiModels/guard/*` (**sửa**) | hai tab "Bus" và "Metro" cho phiên bản, huấn luyện, dữ liệu mô phỏng; k mỗi đội chỉ hiển thị (Q71); QG6 áp dụng theo từng tab |
+| `features/fraud/components/FraudAlertList.tsx`, `FraudAlertDrawer.tsx` (**sửa**) | hiển thị phương tiện và nhà vận hành; không tự lọc ở trình duyệt (lọc ở API) |
+| `services/aiGuardService.ts`, `types/aiGuard.ts`, `types/fraud.ts` (**sửa**) | `mode`, `organizationId`; không `any` |
+| `lib/i18n/dictionaries/vi.json`, `en.json` | khóa mới |
+
+Giao diện **không** tính điểm, τ hay lọc quyền. Bước 3a: chỉ `npx tsc --noEmit`, rồi chờ `approve ui`.
+
+### 13.8 Tệp test (bước 4 mới thêm, chưa tạo)
+
+Java: `GuardByModeCalculatorTest` (thuần: U20 đến U24), `GuardByModeScenarioTest` (T29 đến T38, T41 đến T44, cần Postgres), `FraudAlertScopeScenarioTest` (T39, T40). Python: **không đổi code production**; thêm một ca (U15b) vào `api/tests/domain/test_guard_split.py` cho cỡ 10.000 thẻ. Frontend: `tests/features/aiModels/guardModeTabs.test.ts`.
+
+Lệnh: `bash scripts/unipass.sh test GuardByModeCalculatorTest,GuardByModeScenarioTest,FraudAlertScopeScenarioTest,GuardCalculatorTest,AiGuardModelScenarioTest,GuardScoringScenarioTest,IamSeedScenarioTest,SchemaMigrationTest`; frontend `cd frontend && npx tsc --noEmit`, `npm run lint`, `npx vitest run tests/features/aiModels/guardModeTabs.test.ts`; docs `bash scripts/unipass.sh docs`; bộ quy tắc `node scripts/sync-claude-rules.mjs --check`.
+
+### 13.9 Tài liệu overview (chưa tạo thêm, bước 4)
+
+Cập nhật ba trang overview đã nêu ở mục 10 (Q24) và `docs/report/03-tuan-anh.md`; ghi nhật ký thiết kế vào `docs/database/10-ai.md`; cập nhật `docs/specs/bao/srs-10b-canh-bao-gian-lan.md` nếu phạm vi đổi.
+
+### 13.10 File của người khác bị chạm thêm (báo trước)
+
+| File | Chủ | Thay đổi | Lý do |
+|---|---|---|---|
+| `FraudAlertQueryServiceImpl`, `FraudAlertReviewServiceImpl`, `FraudAlertController` | UNI-100 (Bảo), phần RBAC của Kiên | lọc theo tổ chức | Q53, Q54, Q65 (**báo Kiên trước khi merge lát 2**) |
+| `StaffSeeder.java` | Kiên | **không sửa**: `FMC-007` và `FMC-008` giữ ở `FMC` | Q64, Q72 (b) |
+| `AiModelScreen.tsx` | Kiên (UNI-91) | tab Bus và Metro | Q64 |
+
+### 13.11 Quyết định thiết kế cần người dùng kiểm tra
+
+| # | Quyết định | Lý do |
+|---|---|---|
+| D18 | `POST /ai-guard/scoring-runs` chạy **tất cả** (model Bus, model Metro, luật liên thông, luật cấp thẻ) trong một lần bấm "Chấm điểm ngay"; `mode` là tham số của các endpoint theo model | Spec Q16 chỉ nói "chấm theo lô, có nút"; không nêu chạy riêng từng phần |
+| D19 | Luật không tạo cảnh báo thứ hai cho thẻ đã có cảnh báo `NEW` hoặc `UNDER_REVIEW` cùng loại (như D12) | Q12 không nói; tránh trùng khi chạy lại |
+| D20 | Cửa sổ của hai luật là 24 giờ (như đặc trưng, Q34); luật cấp thẻ dùng hai cửa sổ 15 và 60 phút bên trong đó (Q60) | Q60 nêu số lần và phút, không nêu mốc bắt đầu cửa sổ |
+| D21 | `OrganizationId` của cảnh báo model lấy từ `tblRide.OrganizationId` của chuyến `PRIMARY`; chỉ dùng `NetworkQuery.operatorOrganizationId` khi chuyến không có giá trị này | `tblRide` đã có cột `OrganizationId` (`V10`); Q53 nói suy từ `tblRouteOperator` `PRIMARY`, hai nguồn cần cho cùng kết quả: kiểm bằng test T33 |
+| D22 | "Model cũ `FRAUD_GUARD` thành `RETIRED` khi cả hai model mới `ACTIVE`" thực hiện trong `promote` của model thứ hai | Q63 không nêu nơi thực hiện |
+| D23 | Lượt bị từ chối **không có** `RouteId` không được tính vào F6, F7, F12 của bất kỳ model nào (Q56, Q67); nếu phần lớn là NULL thì các đặc trưng này gần như 0 (Q62 đã chấp nhận) | Ghi lại để báo cáo nêu rõ giới hạn |
+| D24 | `GET /fraud-alerts/{id}` của cảnh báo ngoài phạm vi tổ chức trả `403 FRAUD_ALERT_OUT_OF_SCOPE` (như `review`) | Spec chưa nói mã trả về của `detail`; chờ bạn xác nhận hoặc đổi |
+| D25 | Dòng registry `CARD_VELOCITY_RULE` được seed trong `V54` với `ModelPurpose = FRAUD` và loại `RULE` | Q69 nói "dòng registry mới" nhưng không nêu các cột; theo mẫu dòng `IMPOSSIBLE_TRAVEL_RULE` (ModelId 2), kiểm lại cột `ModelPurpose` ở bước 3 |
+
+### 12a. Thay đổi lát tách phương tiện (04/12/2026, bước 3)
+
+| # | Thay đổi | Lý do |
+|---|---|---|
+| C7 | Bỏ `FraudAlertOrganizationResolver`; tổ chức của cảnh báo model lấy trong `FraudAlertWriter` (chuyến `PRIMARY` cùng phương tiện mới nhất, D21) | Một nơi ghi cảnh báo cho cả model và hai luật |
+| C8 | Thêm `FraudAlertWriter`, `FraudAlertScope` (`service/impl`), `CrossModeHit`, `CardVelocityHit` (`domain/guard`) | Dùng chung cho `CrossModeTravelServiceImpl` và `CardVelocityServiceImpl` |
+| C9 | Mô phỏng không tạo lượt bị từ chối thiếu `RouteId` | Luật thẻ (Q56, Q67) kiểm bằng test riêng, D23 |
+| C10 | Hai quyết định chờ xác nhận: D24 (403 cho chi tiết ngoài phạm vi), D25 (cột registry của `CARD_VELOCITY_RULE`) | Spec im lặng |

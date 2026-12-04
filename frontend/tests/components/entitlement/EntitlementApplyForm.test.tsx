@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EntitlementApplyForm } from "../../../src/features/entitlement/components/EntitlementApplyForm"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
@@ -57,6 +57,11 @@ describe("EntitlementApplyForm", () => {
     renderForm(true)
     expect(await screen.findByText("Đối tượng")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Nộp hồ sơ" })).toBeTruthy()
+    // UNI-97 Q81: the policy box starts unticked and the submit button waits for the tick.
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByRole("button", { name: "Nộp hồ sơ" }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("checkbox"))
+    expect((screen.getByRole("button", { name: "Nộp hồ sơ" }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByText("Ngày sinh")).toBeNull()
     expect(screen.getByText("Họ và tên")).toBeTruthy()
     expect(screen.getByText(/Ngày sinh lấy từ CCCD/i)).toBeTruthy()

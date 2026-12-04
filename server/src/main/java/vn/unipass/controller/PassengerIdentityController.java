@@ -24,6 +24,7 @@ import vn.unipass.dto.response.identity.PassengerIdentityApplicationResponse;
 import vn.unipass.dto.response.identity.PassengerIdentityStatusResponse;
 import vn.unipass.service.CccdOcrService;
 import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.PassengerConsentService;
 import vn.unipass.service.PassengerIdentityApplicationService;
 
 @Tag(name = "Identity", description = "Đo (Measure): passenger counter identity verification via ID photo (UNI-103).")
@@ -36,6 +37,7 @@ public class PassengerIdentityController {
     PassengerIdentityApplicationService passengerIdentityApplicationService;
     CccdOcrService cccdOcrService;
     CurrentUserService currentUserService;
+    PassengerConsentService passengerConsentService;
     FileCacheProperties fileCacheProperties;
 
     @Operation(summary = "Get my identity verification status",
@@ -98,11 +100,17 @@ public class PassengerIdentityController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<PassengerIdentityStatusResponse> submit(
             @Parameter(description = "CCCD number, 9 or 12 digits.") @RequestParam("idNumber") String idNumber,
-            @Parameter(description = "CCCD front (JPEG/PNG, max 5 MB).") @RequestPart("photoFront") MultipartFile photoFront,
-            @Parameter(description = "CCCD back (JPEG/PNG, max 5 MB).") @RequestPart("photoBack") MultipartFile photoBack) {
-        return ApiResponse.success(ResponseMessage.IDENTITY_SUBMIT_SUCCESS,
-                passengerIdentityApplicationService.submit(
-                        currentUserService.currentUserId(), idNumber, photoFront, photoBack));
+            @Parameter(description = "CCCD front (JPEG/PNG/WEBP, max 5 MB).") @RequestPart("photoFront") MultipartFile photoFront,
+            @Parameter(description = "CCCD back (JPEG/PNG/WEBP, max 5 MB).") @RequestPart("photoBack") MultipartFile photoBack,
+            @Parameter(description = "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).")
+                    @RequestParam(value = "policyAccepted", required = false) Boolean policyAccepted,
+            @Parameter(description = "Version of the policy that was shown, like 2026.1. Required.")
+                    @RequestParam(value = "policyVersion", required = false) String policyVersion) {
+        passengerConsentService.requirePrivacyConsent(policyAccepted, policyVersion);
+        PassengerIdentityStatusResponse status = passengerIdentityApplicationService.submit(
+                currentUserService.currentUserId(), idNumber, photoFront, photoBack);
+        passengerConsentService.recordPrivacyConsent(currentUserService.currentUserId(), policyVersion);
+        return ApiResponse.success(ResponseMessage.IDENTITY_SUBMIT_SUCCESS, status);
     }
 
     @Operation(summary = "OCR CCCD front and back photos",

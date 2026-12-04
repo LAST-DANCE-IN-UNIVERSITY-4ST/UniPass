@@ -35,3 +35,13 @@ def test_folds_are_disjoint_cover_all_and_spread_the_rare_label():
     flat = [i for fold in folds for i in fold]
     assert sorted(flat) == list(range(120))
     assert all(sum(labels[i] for i in fold) == 5 for fold in folds)
+
+
+def test_u15b_three_way_split_of_10000_cards_with_200_fraud():
+    """UNI-97 TEST.md U15b (SPECS Q57, Q78): 10,000 cards with 200 fraud split 70/15/15 by label; no card is in two parts."""
+    labels = [1] * 200 + [0] * 9800
+    train, validation, test = guard_split.stratified_three_way_split(labels, 15, 15, 42)
+
+    assert (len(train), len(validation), len(test)) == (7000, 1500, 1500)
+    assert (sum(labels[i] for i in train), sum(labels[i] for i in validation), sum(labels[i] for i in test)) == (140, 30, 30)
+    assert len(set(train) | set(validation) | set(test)) == 10000

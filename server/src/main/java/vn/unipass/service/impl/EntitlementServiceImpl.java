@@ -37,4 +37,19 @@ public class EntitlementServiceImpl implements EntitlementService {
                 "passenger=" + passengerId + " entitled=" + entitled);
         return entitled;
     }
+
+    // A FREE rider rides without a ticket; asked before a ticket order is placed (UNI-97, direction a).
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
+        log.info("[EntitlementService.hasValidFreeEntitlement] passenger {} on {}", passengerId, onDate);
+        if (passengerId == null) {
+            return false;
+        }
+        boolean entitled = !passengerEntitlementRepository.findActiveByPassengerAndClass(passengerId, "FREE", onDate).isEmpty();
+        log.info("[EntitlementService.hasValidFreeEntitlement] result={}", entitled);
+        systemLogService.log("EntitlementService", "hasValidFreeEntitlement", "INFO",
+                "passenger=" + passengerId + " entitled=" + entitled);
+        return entitled;
+    }
 }

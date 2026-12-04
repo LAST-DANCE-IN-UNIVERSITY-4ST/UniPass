@@ -36,4 +36,8 @@ public class FraudAlertResponse {
     @Schema(description = "What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5).")
     String resolutionAction;
     OffsetDateTime createdAt;
+    @Schema(description = "Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride.")
+    Short modeId;
+    @Schema(description = "Operator organization that handles the alert; null means only the REGULATOR sees it.")
+    Integer organizationId;
 }

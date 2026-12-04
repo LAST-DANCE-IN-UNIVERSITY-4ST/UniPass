@@ -63,7 +63,7 @@ import vn.unipass.service.calculator.EvidenceValidator;
 public class PassengerEntitlementApplicationServiceImpl implements PassengerEntitlementApplicationService {
 
     private static final int MAX_AGE_YEARS = 120;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
 
     EntitlementTypeRepository entitlementTypeRepository;
@@ -417,6 +417,9 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         String ext = extensionOf(storageKey);
         if (".png".equals(ext)) {
             return "image/png";
+        }
+        if (".webp".equals(ext)) {
+            return "image/webp";
         }
         return "image/jpeg";
     }

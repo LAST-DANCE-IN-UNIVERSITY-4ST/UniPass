@@ -43,7 +43,7 @@ import vn.unipass.service.EvidenceStorage;
 public class CloudinaryEvidenceStorage implements EvidenceStorage {
 
     private static final String AUTHENTICATED = "authenticated";
-    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png");
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
 
     Cloudinary cloudinary;
     CloudinaryProperties properties;

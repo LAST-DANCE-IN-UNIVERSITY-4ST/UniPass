@@ -22,6 +22,8 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { getMyIdentityStatus, ocrCccdPhotos, submitIdentityVerification } from "../../../services/identityService"
 import type { PassengerIdentityStatusDto } from "../../../types/identity"
 import { revokePreviews } from "../lib/photoPreview"
+import { PRIVACY_POLICY_VERSION } from "../../../lib/policy/privacyPolicy"
+import { PhotoPrivacyNote, PrivacyConsent } from "../../consent/components/PrivacyConsent"
 import { CccdPhotoCard } from "./CccdPhotoCard"
 import { VerifyStepper, type VerifyStepItem } from "./VerifyStepper"
 
@@ -55,6 +57,8 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  // The privacy-policy box starts unticked and must be ticked to send (UNI-97 Q81).
+  const [consent, setConsent] = useState(false)
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
   const [frontList, setFrontList] = useState<UploadFile[]>([])
@@ -184,7 +188,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
     if (!photoFront || !photoBack) {
       showError(
         t("identity.photoRequired", {
-          fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPEG/PNG).",
+          fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPG, PNG hoặc WEBP).",
         }),
       )
       return
@@ -195,6 +199,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
         idNumber: values.idNumber,
         photoFront,
         photoBack,
+        policyVersion: PRIVACY_POLICY_VERSION,
       })
       applyStatus(next)
       // Keep photos + form values so the passenger can still review what was submitted.
@@ -339,7 +344,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
                 step={1}
                 side="front"
                 label={t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" })}
-                hint={t("identity.photoFrontHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt trước." })}
+                hint={t("identity.photoFrontHint", { fallback: "Mặt trước, JPG, PNG hoặc WEBP, tối đa 5 MB." })}
                 fileList={frontList}
                 disabled={uploadLocked}
                 onChange={(next) => {
@@ -351,7 +356,7 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
                 step={2}
                 side="back"
                 label={t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" })}
-                hint={t("identity.photoBackHint", { fallback: "JPEG hoặc PNG, tối đa 5 MB — mặt sau." })}
+                hint={t("identity.photoBackHint", { fallback: "Mặt sau, JPG, PNG hoặc WEBP, tối đa 5 MB." })}
                 fileList={backList}
                 disabled={uploadLocked}
                 onChange={(next) => {
@@ -359,6 +364,9 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
                   setBackList(next)
                 }}
               />
+            </div>
+            <div className="mt-4">
+              <PhotoPrivacyNote />
             </div>
             <ul className="m-0 mt-5 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-3">
               {[
@@ -435,14 +443,17 @@ export function IdentityVerifySection({ onStatusChange, forceResubmit = false, r
             </div>
           </Card>
 
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-full max-w-sm">
+              <PrivacyConsent checked={consent} onChange={setConsent} disabled={pending || saving} />
+            </div>
             <Button
               type="primary"
               size="large"
               htmlType="submit"
               icon={<SendOutlined aria-hidden />}
               loading={saving}
-              disabled={pending || ocrLoading || !hasPhotos}
+              disabled={pending || ocrLoading || !hasPhotos || !consent}
               className="h-12 w-full max-w-sm rounded-full font-semibold"
             >
               {t("identity.submit", { fallback: "Gửi xác thực" })}

@@ -15,4 +15,12 @@ public interface EntitlementService {
      * ValidFrom not after the day, and ValidTo empty or not before the day (the ValidTo day itself still counts).
      */
     boolean hasValidPriorityEntitlement(UUID passengerId, LocalDate onDate);
+
+    /**
+     * True when the passenger has a FREE entitlement in force on the day (same window rule as the priority one, class FREE).
+     * A FREE rider needs no ticket, so a ticket order is refused (UNI-97, UNI-90 Q16/Q17 follow-up).
+     */
+    default boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
+        return false;
+    }
 }

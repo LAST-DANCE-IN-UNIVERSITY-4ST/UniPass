@@ -36,8 +36,22 @@ Giá trị mong đợi lấy từ bảng câu hỏi và đề xuất, không l�
 
 Bảng 3.2. Kết quả. Điểm đáng nêu: các cổng thăng cấp đúng chính xác tại ngưỡng (Recall 0,80 đạt và 0,79 rớt; Precision@k 0,60 đạt và 0,59 rớt); người huấn luyện không tự thăng cấp được; một mã model chỉ có một phiên bản đang chạy sau khi thăng cấp và quay lại.
 
+## 3.3a. Kết quả lát cắt tách theo phương tiện (04/12/2026)
+
+| Bộ chạy | Kết quả |
+|---|---|
+| Java, ba lớp tính thuần mới | 12 đạt: luật liên thông (U20), luật cấp thẻ gồm biên 15:00 và 60:00 (U21), phạm vi xem và duyệt cảnh báo (U22) [1] |
+| Java, kịch bản Guard và lược đồ | Đạt (7/7 ca chấm điểm sau khi sửa lọc cảnh báo trùng theo model hoặc luật) sau khi đổi sang model theo phương tiện: chấm điểm theo từng phần, mô phỏng theo từng phương tiện, V54, ca duyệt của đơn vị khác bị 403 (T40 ý a) [1] |
+| Python | 81 đạt, thêm ca chia 10.000 thẻ (U15b) [1] |
+| Java, toàn bộ | 1.543 ca; 7 lỗi ở `NetworkDemoSeederTest` và `Uni95Journey*`, cùng nhóm đã ghi ở mục 3.3, không thuộc lát này [1] |
+
+Bảng 3.2a. Kết quả lát tách phương tiện. Lát này đã tạo phiên bản đầu của mỗi phương tiện trong test bằng dịch vụ AI giả, chưa thử với dịch vụ AI thật.
+
+Kết luận rà soát vòng một: không khớp spec. Chưa có test tự động cho T29 đến T39, T40 ý (b) và (c), T41 đến T44, U23, U24; các hàng này giữ trạng thái "Chưa test" trong bảng ca kiểm thử [1].
+
 ## 3.4. Chưa chạy hoặc chưa đầy đủ
 
+- Lát tách phương tiện: hai câu hỏi phân quyền mức nghiêm trọng chưa có trả lời (mã trả về khi xem cảnh báo ngoài phạm vi; ba vai trò thuộc trung tâm bù trừ mất quyền xem) cùng ba câu khác (nhãn từ cảnh báo luật, cảnh báo thiếu đơn vị, duyệt đồng thời) [1].
 - Chưa chạy trên trình duyệt thật, Playwright và `next build`.
 - Các ca T1 và T5 chỉ chạy bản cỡ nhỏ (k = 5, N = 72); bản k = 20 chưa chạy. Số 0,9935 được kiểm ở mức máy tính thuần.
 - Chưa có test cho T2, T3, T4, T6, T10, T16 qua HTTP, T20, T21, T24 đến T28.

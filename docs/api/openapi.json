@@ -556,7 +556,28 @@
       "get": {
         "description": "Simulated normal and fraud cards and staff labels. Requires AI:READ.",
         "operationId": "dataSummary",
+        "parameters": [
+          {
+            "description": "BUS or METRO.",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -596,9 +617,30 @@
     },
     "/api/v1/ai-guard/models": {
       "get": {
-        "description": "Every version, newest first, with status, trainer, approver and metrics. Requires AI:READ.",
+        "description": "Every version of one mode (or of both), newest first, with status, trainer, approver and metrics. Requires AI:READ.",
         "operationId": "models",
+        "parameters": [
+          {
+            "description": "BUS or METRO; every version, old FRAUD_GUARD included, when omitted.",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -638,7 +680,7 @@
     },
     "/api/v1/ai-guard/models/train": {
       "post": {
-        "description": "Trains a new version with the chosen algorithm. It is saved as SHADOW and records the caller as the trainer. Requires AI:MODEL_TRAIN.",
+        "description": "Trains a new version of one mode (BUS or METRO) with the chosen algorithm, on that mode's labels. It is saved as SHADOW and records the caller as the trainer. Requires AI:MODEL_TRAIN.",
         "operationId": "train_1",
         "requestBody": {
           "content": {
@@ -1169,7 +1211,28 @@
       "get": {
         "description": "Random cards below the threshold that wait for a staff label. Requires AI:FRAUD_REVIEW.",
         "operationId": "samples",
+        "parameters": [
+          {
+            "description": "BUS or METRO; both when omitted.",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -1294,7 +1357,28 @@
       "get": {
         "description": "True when enough new staff labels exist since the last version. A suggestion only. Requires AI:READ.",
         "operationId": "retrainSuggestion",
+        "parameters": [
+          {
+            "description": "BUS or METRO.",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -1334,7 +1418,7 @@
     },
     "/api/v1/ai-guard/scoring-runs": {
       "post": {
-        "description": "Scores the cards active in the last 24 hours with the ACTIVE model, raises up to k alerts and picks random cards for labelling. Requires AI:MODEL_TRAIN. Never changes a ride, a wallet or the ledger.",
+        "description": "Scores the cards active in the last 24 hours once per mode (BUS, METRO) with that mode's ACTIVE model, raises up to k alerts per mode, picks random cards for labelling, then runs the cross-mode and card rules. Returns one result per part. Requires AI:MODEL_TRAIN. Never changes a ride, a wallet or the ledger.",
         "operationId": "scoreNow",
         "responses": {
           "401": {
@@ -1351,7 +1435,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseScoringRunResponse"
+                  "$ref": "#/components/schemas/ApiResponseListScoringRunResponse"
                 }
               }
             },
@@ -1361,7 +1445,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseScoringRunResponse"
+                  "$ref": "#/components/schemas/ApiResponseListScoringRunResponse"
                 }
               }
             },
@@ -1381,7 +1465,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseScoringRunResponse"
+                  "$ref": "#/components/schemas/ApiResponseListScoringRunResponse"
                 }
               }
             },
@@ -1396,7 +1480,7 @@
     },
     "/api/v1/ai-guard/simulation": {
       "post": {
-        "description": "Creates the simulated cards of the demo (counts and seed from the environment), once. Requires AI:MODEL_TRAIN.",
+        "description": "Creates the simulated cards of the demo for each mode, BUS and METRO, on that mode's own stops (counts per mode and seed from the environment); a mode that already has them is left alone. Requires AI:MODEL_TRAIN.",
         "operationId": "simulate_1",
         "responses": {
           "401": {
@@ -1413,7 +1497,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseSimulationResponse"
+                  "$ref": "#/components/schemas/ApiResponseListSimulationResponse"
                 }
               }
             },
@@ -1423,7 +1507,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseSimulationResponse"
+                  "$ref": "#/components/schemas/ApiResponseListSimulationResponse"
                 }
               }
             },
@@ -3466,7 +3550,7 @@
     },
     "/api/v1/dashboard/tap-events": {
       "get": {
-        "description": "Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "description": "Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
         "operationId": "tapEvents",
         "parameters": [
           {
@@ -3508,30 +3592,53 @@
             }
           },
           {
+            "description": "Only taps at these stops.",
             "in": "query",
-            "name": "stopId",
+            "name": "stopIds",
             "required": false,
             "schema": {
-              "type": "integer",
-              "format": "int32"
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
             }
           },
           {
-            "description": "IN or OUT; omit for both.",
+            "description": "Only taps on these AFC devices.",
+            "in": "query",
+            "name": "deviceIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "description": "IN and/or OUT; omit for both.",
             "in": "query",
             "name": "type",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
-            "description": "ALLOW or DENIED; omit for both.",
+            "description": "ALLOW and/or DENIED; omit for both.",
             "in": "query",
             "name": "result",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
@@ -6870,6 +6977,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).",
+            "in": "query",
+            "name": "policyAccepted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Version of the policy that was shown, like 2026.1. Required.",
+            "in": "query",
+            "name": "policyVersion",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -6881,7 +7006,7 @@
                   "photoEvidence": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Primary proof JPEG/PNG."
+                    "description": "Primary proof JPEG/PNG/WEBP."
                   },
                   "photoExtra": {
                     "type": "string",
@@ -7008,7 +7133,7 @@
                   "photoEvidence": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Primary proof JPEG/PNG."
+                    "description": "Primary proof JPEG/PNG/WEBP."
                   },
                   "photoExtra": {
                     "type": "string",
@@ -7485,6 +7610,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).",
+            "in": "query",
+            "name": "policyAccepted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Version of the policy that was shown, like 2026.1. Required.",
+            "in": "query",
+            "name": "policyVersion",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -7496,12 +7639,12 @@
                   "photoBack": {
                     "type": "string",
                     "format": "binary",
-                    "description": "CCCD back (JPEG/PNG, max 5 MB)."
+                    "description": "CCCD back (JPEG/PNG/WEBP, max 5 MB)."
                   },
                   "photoFront": {
                     "type": "string",
                     "format": "binary",
-                    "description": "CCCD front (JPEG/PNG, max 5 MB)."
+                    "description": "CCCD front (JPEG/PNG/WEBP, max 5 MB)."
                   }
                 },
                 "required": [
@@ -12338,9 +12481,13 @@
             "type": "string",
             "description": "Metrics card JSON of the version (test-part numbers, baselines, importance)."
           },
+          "mode": {
+            "type": "string",
+            "description": "BUS or METRO; null for the old FRAUD_GUARD."
+          },
           "modelCode": {
             "type": "string",
-            "description": "Model code, FRAUD_GUARD for the AI Guard."
+            "description": "Model code: FRAUD_GUARD_BUS or FRAUD_GUARD_METRO (the old FRAUD_GUARD before the split by mode)."
           },
           "modelId": {
             "type": "integer",
@@ -12957,6 +13104,24 @@
           }
         }
       },
+      "ApiResponseListScoringRunResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoringRunResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListSettlementApprovalResponse": {
         "type": "object",
         "properties": {
@@ -12986,6 +13151,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SettlementTaskResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListSimulationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimulationResponse"
             }
           },
           "message": {
@@ -13411,21 +13594,6 @@
           }
         }
       },
-      "ApiResponseScoringRunResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/ScoringRunResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseSettlementRunComparisonResponse": {
         "type": "object",
         "properties": {
@@ -13450,21 +13618,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/SettlementRunDetailResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseSimulationResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/SimulationResponse"
           },
           "message": {
             "type": "string"
@@ -14617,9 +14770,19 @@
             "type": "string",
             "format": "uuid"
           },
+          "modeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride."
+          },
           "modelId": {
             "type": "integer",
             "format": "int32"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Operator organization that handles the alert; null means only the REGULATOR sees it."
           },
           "passengerId": {
             "type": "string",
@@ -14682,10 +14845,20 @@
             "format": "uuid",
             "description": "Alert id."
           },
+          "modeId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride."
+          },
           "modelId": {
             "type": "integer",
             "format": "int32",
             "description": "Model that raised the alert."
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Operator organization that handles the alert; null means only the REGULATOR sees it."
           },
           "passengerId": {
             "type": "string",
@@ -17632,6 +17805,9 @@
           "modelVersion": {
             "type": "string"
           },
+          "part": {
+            "type": "string"
+          },
           "randomSamples": {
             "type": "integer",
             "format": "int32"
@@ -18208,6 +18384,9 @@
           "fraudCards": {
             "type": "integer",
             "format": "int32"
+          },
+          "mode": {
+            "type": "string"
           },
           "normalCards": {
             "type": "integer",
@@ -19825,10 +20004,18 @@
             "example": "ISOLATION_FOREST",
             "minLength": 1,
             "pattern": "ISOLATION_FOREST|RANDOM_FOREST"
+          },
+          "mode": {
+            "type": "string",
+            "description": "BUS or METRO: the transport mode whose model is trained, on that mode's data only.",
+            "example": "BUS",
+            "minLength": 1,
+            "pattern": "BUS|METRO"
           }
         },
         "required": [
-          "algorithm"
+          "algorithm",
+          "mode"
         ]
       },
       "TrainModelRequest": {

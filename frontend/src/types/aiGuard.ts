@@ -1,7 +1,12 @@
-/** One version of the AI Guard model in the registry. UNI-97 SPECS Q13, Q33, Q39. */
+/** Transport mode of a Guard model: one model and one team per mode. UNI-97 SPECS Q57, Q70. */
+export type GuardMode = "BUS" | "METRO"
+
+/** One version of the AI Guard model in the registry. UNI-97 SPECS Q13, Q33, Q39, Q70. */
 export type AiGuardModel = {
   modelId: number
   modelCode: string
+  /** BUS or METRO; null for the old single FRAUD_GUARD. */
+  mode?: GuardMode | null
   modelVersion: string
   algorithm: "ISOLATION_FOREST" | "RANDOM_FOREST"
   status: "SHADOW" | "ACTIVE" | "RETIRED"
@@ -19,7 +24,9 @@ export type AiGuardModel = {
   createdAt: string
 }
 
+/** One part of a scoring run: the BUS model, the METRO model, or one of the two rules (cross-mode, card). UNI-97 SPECS Q55, Q57, Q60. */
 export type GuardScoringRun = {
+  part: string
   modelVersion: string
   scoredCards: number
   threshold: number
@@ -29,6 +36,7 @@ export type GuardScoringRun = {
 }
 
 export type GuardSimulation = {
+  mode: GuardMode
   normalCards: number
   fraudCards: number
   seed: number

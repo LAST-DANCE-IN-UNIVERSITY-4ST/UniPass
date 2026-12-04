@@ -17,8 +17,10 @@ public class AiGuardModelResponse {
 
     @Schema(description = "Registry id.")
     Integer modelId;
-    @Schema(description = "Model code, FRAUD_GUARD for the AI Guard.")
+    @Schema(description = "Model code: FRAUD_GUARD_BUS or FRAUD_GUARD_METRO (the old FRAUD_GUARD before the split by mode).")
     String modelCode;
+    @Schema(description = "BUS or METRO; null for the old FRAUD_GUARD.")
+    String mode;
     @Schema(description = "Version id on the AI service, for example g001-iforest.")
     String modelVersion;
     @Schema(description = "ISOLATION_FOREST or RANDOM_FOREST.")

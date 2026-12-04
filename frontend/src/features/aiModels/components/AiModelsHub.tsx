@@ -30,7 +30,13 @@ export function AiModelsHub() {
         title={t("aiModels.kind.guard", { fallback: "AI Guard (cảnh báo gian lận)" })}
         subtitle={t("guard.subtitle", { fallback: "Mô hình chấm điểm rủi ro gian lận: huấn luyện, chạy song song, duyệt và đưa vào chạy." })}
       />
-      <GuardPanel />
+      <Tabs
+        items={(["BUS", "METRO"] as const).map((mode) => ({
+          key: mode,
+          label: mode === "BUS" ? t("guard.mode.bus", { fallback: "Xe buýt" }) : t("guard.mode.metro", { fallback: "Metro" }),
+          children: <GuardPanel mode={mode} />,
+        }))}
+      />
     </div>
   )
 

@@ -491,7 +491,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Staff tap list**
 
-Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -503,9 +503,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `to (query)` | string date |  |  |
 | `mode (query)` | string |  |  |
 | `routeIds (query)` | integer int32[] |  |  |
-| `stopId (query)` | integer int32 |  |  |
-| `type (query)` | string |  | IN or OUT; omit for both |
-| `result (query)` | string |  | ALLOW or DENIED; omit for both |
+| `stopIds (query)` | integer int32[] |  | Only taps at these stops |
+| `deviceIds (query)` | integer int32[] |  | Only taps on these AFC devices |
+| `type (query)` | string[] |  | IN and/or OUT; omit for both |
+| `result (query)` | string[] |  | ALLOW and/or DENIED; omit for both |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -960,12 +961,14 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `issuerName (query)` | string |  | School / UBND / company name |
 | `issuerReference (query)` | string |  | Student id, certificate number, or employee code |
 | `documentExpiry (query)` | string |  | Expiry printed on the proof (student card / worker confirm / …) |
+| `policyAccepted (query)` | boolean |  | True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED) |
+| `policyVersion (query)` | string |  | Version of the policy that was shown, like 2026.1. Required |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG/WEBP |
 | `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
@@ -1024,7 +1027,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG/WEBP |
 | `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
@@ -1167,7 +1170,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].explanation` | string |  | JSON explanation from the model |
 | `data.items[].fareMediumId` | string uuid |  |  |
 | `data.items[].fraudAlertId` | string uuid |  | Alert id |
+| `data.items[].modeId` | integer int32 |  | Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride |
 | `data.items[].modelId` | integer int32 |  | Model that raised the alert |
+| `data.items[].organizationId` | integer int32 |  | Operator organization that handles the alert; null means only the REGULATOR sees it |
 | `data.items[].passengerId` | string uuid |  |  |
 | `data.items[].resolutionAction` | string |  | What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5) |
 | `data.items[].reviewedAt` | string date-time |  |  |
@@ -1308,13 +1313,15 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `idNumber (query)` | string | yes | CCCD number, 9 or 12 digits |
+| `policyAccepted (query)` | boolean |  | True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED) |
+| `policyVersion (query)` | string |  | Version of the policy that was shown, like 2026.1. Required |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoBack` | string binary | yes | CCCD back (JPEG/PNG, max 5 MB) |
-| `photoFront` | string binary | yes | CCCD front (JPEG/PNG, max 5 MB) |
+| `photoBack` | string binary | yes | CCCD back (JPEG/PNG/WEBP, max 5 MB) |
+| `photoFront` | string binary | yes | CCCD front (JPEG/PNG/WEBP, max 5 MB) |
 
 **Responses**
 

@@ -1,5 +1,6 @@
 package vn.unipass.service;
 
+import java.util.List;
 import vn.unipass.dto.response.guard.ScoringRunResponse;
 
 /**
@@ -9,6 +10,9 @@ import vn.unipass.dto.response.guard.ScoringRunResponse;
  */
 public interface GuardScoringService {
 
-    /** Scores the cards active in the last 24 hours with the ACTIVE model, raises up to k alerts and picks random samples for labelling. */
-    ScoringRunResponse run();
+    /**
+     * Scores the cards active in the last 24 hours once per transport mode with that mode's ACTIVE model (up to k alerts each, random samples
+     * for labelling), then runs the cross-mode and card rules. One response per part (SPECS Q55, Q57, Q60).
+     */
+    List<ScoringRunResponse> run();
 }

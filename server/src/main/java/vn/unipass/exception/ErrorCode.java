@@ -59,6 +59,7 @@ public enum ErrorCode {
     INVALID_MONEY_AMOUNT(HttpStatus.BAD_REQUEST, "Số tiền không hợp lệ (phải là số nguyên VND)"),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Giao dịch đang được xử lý hoặc bị trùng lặp idempotency key"),
     IDEMPOTENCY_KEY_INVALID(HttpStatus.BAD_REQUEST, "Khóa idempotency là bắt buộc và tối đa 70 ký tự"),
+    ACTIVE_FREE_ENTITLEMENT_EXISTS(HttpStatus.CONFLICT, "Bạn đang được miễn tiền vé nên không cần mua vé. Chỉ cần quẹt thẻ"),
     TICKET_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đơn mua vé"),
     TICKET_ORDER_NOT_PAYABLE(HttpStatus.CONFLICT, "Đơn mua vé không còn ở trạng thái chờ thanh toán"),
     PAYMENT_METHOD_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "Cách thanh toán này chưa được hỗ trợ, chỉ thanh toán bằng ví"),
@@ -72,7 +73,7 @@ public enum ErrorCode {
     PASSENGER_TICKET_NOT_USABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Không có vé thời gian dùng được để kích hoạt"),
     CONCURRENT_UPDATE_CONFLICT(HttpStatus.CONFLICT, "Vé đang được một lần quẹt khác xử lý, thử lại"),
     DELIVERY_ADDRESS_REQUIRED(HttpStatus.BAD_REQUEST, "Giao tận nơi phải có địa chỉ"),
-    INVALID_PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "Ảnh phải là JPEG hoặc PNG"),
+    INVALID_PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "Ảnh phải là JPEG, PNG hoặc WEBP"),
 
     // --- UNI-75: HỦY VÉ & PIN VÍ ---
     PASSENGER_TICKET_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy vé"),
@@ -140,6 +141,8 @@ public enum ErrorCode {
     AI_SCORER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ chấm điểm AI hiện không phản hồi"),
     AI_GUARD_NO_NETWORK(HttpStatus.CONFLICT, "Chưa có mạng lưới tuyến và điểm dừng để tạo dữ liệu mô phỏng"),
     AI_LABEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy mẫu cần gắn nhãn"),
+    AI_GUARD_MODE_INVALID(HttpStatus.BAD_REQUEST, "Phương tiện phải là BUS hoặc METRO"),
+    FRAUD_ALERT_OUT_OF_SCOPE(HttpStatus.FORBIDDEN, "Cảnh báo này thuộc đơn vị khác, bạn không có quyền xem hoặc xử lý"),
 
     // --- CLEARING & SETTLEMENT ---
     SETTLEMENT_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đợt quyết toán"),
@@ -204,7 +207,8 @@ public enum ErrorCode {
     ENTITLEMENT_NOT_PENDING(HttpStatus.CONFLICT, "Hồ sơ không còn ở trạng thái chờ duyệt"),
     ENTITLEMENT_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối là bắt buộc (tối đa 300 ký tự)"),
     ENTITLEMENT_ISSUER_REQUIRED(HttpStatus.BAD_REQUEST, "Cần nhập nơi cấp / trường / đơn vị cấp minh chứng"),
-    ENTITLEMENT_EVIDENCE_IMAGE_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Minh chứng chỉ chấp nhận ảnh JPEG hoặc PNG"),
+    ENTITLEMENT_EVIDENCE_IMAGE_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Minh chứng chỉ chấp nhận ảnh JPEG, PNG hoặc WEBP"),
+    POLICY_CONSENT_REQUIRED(HttpStatus.BAD_REQUEST, "Bạn cần đồng ý chính sách bảo mật dữ liệu cá nhân trước khi gửi hồ sơ"),
     PROFILE_NOTHING_TO_UPDATE(HttpStatus.BAD_REQUEST, "Chưa có thông tin nào để cập nhật"),
     PHONE_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số điện thoại liên hệ là bắt buộc"),
 
@@ -215,7 +219,7 @@ public enum ErrorCode {
     IDENTITY_ALREADY_VERIFIED(HttpStatus.CONFLICT, "Danh tính đã được xác thực (eKYC hoặc quầy)"),
     IDENTITY_NOT_PENDING(HttpStatus.CONFLICT, "Hồ sơ xác thực không còn ở trạng thái chờ duyệt"),
     IDENTITY_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do từ chối là bắt buộc (tối đa 300 ký tự)"),
-    IDENTITY_PHOTO_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Ảnh giấy tờ phải là JPEG hoặc PNG, tối đa 5 MB"),
+    IDENTITY_PHOTO_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Ảnh giấy tờ phải là JPEG, PNG hoặc WEBP, tối đa 5 MB"),
     IDENTITY_ID_NUMBER_REQUIRED(HttpStatus.BAD_REQUEST, "Số CCCD/CMND là bắt buộc"),
     IDENTITY_ID_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "Số CCCD phải gồm 9 hoặc 12 chữ số"),
     IDENTITY_TYPE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, "Demo chỉ chấp nhận loại giấy tờ CCCD"),

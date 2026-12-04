@@ -24,6 +24,8 @@ export type SubmitEntitlementInput = {
   documentExpiry?: string
   photoEvidence: File
   photoExtra?: File
+  /** Version of the privacy policy the passenger agreed to (UNI-97 Q81). */
+  policyVersion: string
 }
 
 /** The proof photos are shrunk at the same time before they are sent (UNI-86 Q6). */
@@ -34,6 +36,8 @@ export async function submitEntitlementApplication(input: SubmitEntitlementInput
   ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
+  form.append("policyAccepted", "true")
+  form.append("policyVersion", input.policyVersion)
   form.append("fullName", input.fullName)
   form.append("dateOfBirth", input.dateOfBirth)
   form.append("phoneNumber", input.phoneNumber)

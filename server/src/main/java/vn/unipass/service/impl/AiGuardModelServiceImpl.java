@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.config.AiGuardProperties;
+import vn.unipass.domain.guard.GuardMode;
 import vn.unipass.domain.guard.GuardModel;
 import vn.unipass.domain.guard.QualityGateInput;
 import vn.unipass.domain.guard.QualityGateResult;
@@ -77,9 +78,11 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     // Newest first. Source: docs/database/10-ai.md §4.1.
     @Override
     @Transactional(readOnly = true)
-    public List<AiGuardModelResponse> listModels() {
-        log.info("[AiGuardModelService.listModels] listing versions");
-        return registryRepository.findByModelCodeOrderByModelIdDesc(GuardModel.CODE).stream().map(modelMapper::toResponse).toList();
+    public List<AiGuardModelResponse> listModels(GuardMode mode) {
+        log.info("[AiGuardModelService.listModels] listing versions of {}", mode);
+        List<String> codes = mode == null ? List.of(GuardModel.BUS_CODE, GuardModel.METRO_CODE, GuardModel.CODE) : List.of(GuardModel.codeOf(mode));
+        return codes.stream().flatMap(code -> registryRepository.findByModelCodeOrderByModelIdDesc(code).stream())
+                .sorted(Comparator.comparing(AiModelRegistry::getModelId).reversed()).map(modelMapper::toResponse).toList();
     }
 
     @Override
@@ -91,14 +94,14 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     // Trains with the labels that exist, saves the new version as SHADOW and records who trained it. Source: SPECS Q13 (c), Q14 (a), Q33 (a).
     @Override
     @Transactional
-    public AiGuardModelResponse train(String algorithm) {
+    public AiGuardModelResponse train(GuardMode mode, String algorithm) {
         UUID trainer = currentUserService.currentUserId();
-        log.info("[AiGuardModelService.train] algorithm={} by={}", algorithm, trainer);
-        List<GuardRowRequest> rows = trainingRows();
-        Map<String, Object> card = scoringClient.train(algorithm, rows, config(), SEED);
-        AiModelRegistry saved = saveShadow(card, "TRAIN", null, trainer);
+        log.info("[AiGuardModelService.train] mode={} algorithm={} by={}", mode, algorithm, trainer);
+        List<GuardRowRequest> rows = trainingRows(mode);
+        Map<String, Object> card = scoringClient.train(algorithm, rows, config(mode), SEED);
+        AiModelRegistry saved = saveShadow(GuardModel.codeOf(mode), card, "TRAIN", null, trainer);
         systemLogService.log("AiGuardModelService", "train", "INFO",
-                "trained " + saved.getModelVersion() + " (" + algorithm + ") on " + rows.size() + " labelled cards by " + trainer);
+                "trained " + saved.getModelVersion() + " (" + mode + ", " + algorithm + ") on " + rows.size() + " labelled cards by " + trainer);
         return modelMapper.toResponse(saved);
     }
 
@@ -108,10 +111,11 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     public AiGuardModelResponse retrain(int parentModelId) {
         UUID trainer = currentUserService.currentUserId();
         AiModelRegistry parent = find(parentModelId);
-        log.info("[AiGuardModelService.retrain] parent={} by={}", parent.getModelVersion(), trainer);
-        List<GuardRowRequest> rows = trainingRows();
+        GuardMode mode = modeOf(parent);
+        log.info("[AiGuardModelService.retrain] parent={} mode={} by={}", parent.getModelVersion(), mode, trainer);
+        List<GuardRowRequest> rows = trainingRows(mode);
         Map<String, Object> card = scoringClient.retrain(parent.getModelVersion(), rows, SEED);
-        AiModelRegistry saved = saveShadow(card, "RETRAIN", parent.getModelId(), trainer);
+        AiModelRegistry saved = saveShadow(parent.getModelCode(), card, "RETRAIN", parent.getModelId(), trainer);
         systemLogService.log("AiGuardModelService", "retrain", "INFO",
                 "retrained " + saved.getModelVersion() + " from " + parent.getModelVersion() + " by " + trainer);
         return modelMapper.toResponse(saved);
@@ -131,7 +135,7 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
             systemLogService.log("AiGuardModelService", "promote", "WARN", approver + " tried to promote the version they trained: " + model.getModelVersion());
             throw new AppException(ErrorCode.AI_MODEL_SAME_PERSON);
         }
-        AiModelRegistry current = registryRepository.findByModelCodeAndStatus(GuardModel.CODE, GuardModel.ACTIVE).orElse(null);
+        AiModelRegistry current = registryRepository.findByModelCodeAndStatus(model.getModelCode(), GuardModel.ACTIVE).orElse(null);
         QualityGateResult gates = QualityGateCalculator.evaluate(gateInput(model, current, approver), properties.recallMin(),
                 properties.precisionAtKMin(), properties.groupRatioMax(), properties.shadowMinDays());
         if (!gates.passed()) {
@@ -144,6 +148,7 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
             retire(current, now, approver);
         }
         activate(model, now, approver);
+        retireLegacyWhenBothModesActive(now, approver);
         systemLogService.log("AiGuardModelService", "promote", "INFO", model.getModelVersion() + " is ACTIVE, approved by " + approver
                 + (current == null ? "" : ", " + current.getModelVersion() + " retired"));
         return modelMapper.toResponse(model);
@@ -161,7 +166,7 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     public List<GateCheckResponse> gates(int modelId) {
         UUID viewer = currentUserService.currentUserId();
         AiModelRegistry model = find(modelId);
-        AiModelRegistry current = registryRepository.findByModelCodeAndStatus(GuardModel.CODE, GuardModel.ACTIVE).orElse(null);
+        AiModelRegistry current = registryRepository.findByModelCodeAndStatus(model.getModelCode(), GuardModel.ACTIVE).orElse(null);
         QualityGateInput input = gateInput(model, current, viewer);
         List<String> failed = QualityGateCalculator.evaluate(input, properties.recallMin(), properties.precisionAtKMin(),
                 properties.groupRatioMax(), properties.shadowMinDays()).failedGates();
@@ -185,13 +190,14 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     // Counts of the labelled cards the next Train would learn from. Source: SPECS Q33 (a).
     @Override
     @Transactional(readOnly = true)
-    public DataSummaryResponse dataSummary() {
-        long fraud = aiLabelRepository.countByLabelSourceAndLabel("SIMULATED", (short) 1);
-        long normal = aiLabelRepository.countByLabelSourceAndLabel("SIMULATED", (short) 0);
-        long staff = aiLabelRepository.countByLabelSourceAndLabel("ALERT_REVIEW", (short) 0)
-                + aiLabelRepository.countByLabelSourceAndLabel("ALERT_REVIEW", (short) 1)
-                + aiLabelRepository.countByLabelSourceAndLabel("RANDOM_SAMPLE", (short) 0)
-                + aiLabelRepository.countByLabelSourceAndLabel("RANDOM_SAMPLE", (short) 1);
+    public DataSummaryResponse dataSummary(GuardMode mode) {
+        short modeId = mode.modeId();
+        long fraud = aiLabelRepository.countByLabelSourceAndModeIdAndLabel("SIMULATED", modeId, (short) 1);
+        long normal = aiLabelRepository.countByLabelSourceAndModeIdAndLabel("SIMULATED", modeId, (short) 0);
+        long staff = aiLabelRepository.countByLabelSourceAndModeIdAndLabel("ALERT_REVIEW", modeId, (short) 0)
+                + aiLabelRepository.countByLabelSourceAndModeIdAndLabel("ALERT_REVIEW", modeId, (short) 1)
+                + aiLabelRepository.countByLabelSourceAndModeIdAndLabel("RANDOM_SAMPLE", modeId, (short) 0)
+                + aiLabelRepository.countByLabelSourceAndModeIdAndLabel("RANDOM_SAMPLE", modeId, (short) 1);
         return new DataSummaryResponse(normal, fraud, staff);
     }
 
@@ -210,7 +216,7 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
             throw new AppException(ErrorCode.AI_MODEL_NOT_RETIRED);
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
-        registryRepository.findByModelCodeAndStatus(GuardModel.CODE, GuardModel.ACTIVE).ifPresent(current -> retire(current, now, approver));
+        registryRepository.findByModelCodeAndStatus(model.getModelCode(), GuardModel.ACTIVE).ifPresent(current -> retire(current, now, approver));
         model.setRetiredAt(null);
         activate(model, now, approver);
         systemLogService.log("AiGuardModelService", "rollback", "INFO", model.getModelVersion() + " is ACTIVE again, by " + approver);
@@ -220,25 +226,46 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     // At least M staff labels since the newest version was trained; a suggestion for the screen. Source: SPECS Q9 (M), Q14 (a).
     @Override
     @Transactional(readOnly = true)
-    public RetrainSuggestionResponse retrainSuggestion() {
-        OffsetDateTime since = registryRepository.findByModelCodeOrderByModelIdDesc(GuardModel.CODE).stream().findFirst()
+    public RetrainSuggestionResponse retrainSuggestion(GuardMode mode) {
+        OffsetDateTime since = registryRepository.findByModelCodeOrderByModelIdDesc(GuardModel.codeOf(mode)).stream().findFirst()
                 .map(AiModelRegistry::getCreatedAt).orElse(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC));
-        long labels = aiLabelService.countStaffLabelsSince(since);
+        long labels = aiLabelService.countStaffLabelsSince(mode, since);
         return new RetrainSuggestionResponse(labels, properties.minNewLabels(), labels >= properties.minNewLabels());
     }
 
+    // A version of a Guard model code (BUS, METRO, or the old FRAUD_GUARD); the two rule rows are not versions to train or promote.
     private AiModelRegistry find(int modelId) {
-        return registryRepository.findById(modelId).filter(m -> GuardModel.CODE.equals(m.getModelCode()))
+        return registryRepository.findById(modelId)
+                .filter(m -> GuardModel.CODE.equals(m.getModelCode()) || GuardModel.modeOfCode(m.getModelCode()).isPresent())
                 .orElseThrow(() -> new AppException(ErrorCode.AI_MODEL_NOT_FOUND));
     }
 
-    private GuardConfigRequest config() {
-        return new GuardConfigRequest(properties.alertsPerRun(), properties.costFn(), properties.costFp(), properties.busCeilingKmh(),
+    // The mode of a version; the old FRAUD_GUARD has none and cannot be retrained (SPECS Q63, Q70).
+    private static GuardMode modeOf(AiModelRegistry model) {
+        return GuardModel.modeOfCode(model.getModelCode()).orElseThrow(() -> new AppException(ErrorCode.AI_GUARD_MODE_INVALID));
+    }
+
+    // k and speed ceiling of the mode, so each model is judged against its own team's numbers. Source: SPECS Q57, Q71, Q32.
+    private GuardConfigRequest config(GuardMode mode) {
+        int ceiling = mode == GuardMode.METRO ? properties.metroCeilingKmh() : properties.busCeilingKmh();
+        return new GuardConfigRequest(properties.alertsPerRun(mode), properties.costFn(), properties.costFp(), ceiling,
                 properties.duplicateTapSeconds());
     }
 
+    // The old FRAUD_GUARD becomes RETIRED once both mode models are ACTIVE (done in promote, PLAN D22). Source: SPECS Q63.
+    private void retireLegacyWhenBothModesActive(OffsetDateTime now, UUID approver) {
+        boolean both = registryRepository.findByModelCodeAndStatus(GuardModel.BUS_CODE, GuardModel.ACTIVE).isPresent()
+                && registryRepository.findByModelCodeAndStatus(GuardModel.METRO_CODE, GuardModel.ACTIVE).isPresent();
+        if (both) {
+            registryRepository.findByModelCodeAndStatus(GuardModel.CODE, GuardModel.ACTIVE).ifPresent(legacy -> {
+                retire(legacy, now, approver);
+                systemLogService.log("AiGuardModelService", "promote", "INFO", "old FRAUD_GUARD " + legacy.getModelVersion() + " retired");
+            });
+        }
+    }
+
     // Writes the version as SHADOW with its trainer, hash, score type and, for a probability score, the cheapest threshold. Source: SPECS Q33 (a).
-    private AiModelRegistry saveShadow(Map<String, Object> card, String trainType, Integer parentModelId, UUID trainer) {
+    private AiModelRegistry saveShadow(String modelCode, Map<String, Object> card, String trainType, Integer parentModelId, UUID trainer) {
         String versionId = String.valueOf(card.get("versionId"));
         String algorithm = String.valueOf(card.get("algorithm"));
         String scoreType = String.valueOf(card.get("scoreType"));
@@ -249,7 +276,7 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
         }
         return registryRepository.save(AiModelRegistry.builder()
                 .modelId((int) registryRepository.nextModelId())
-                .modelCode(GuardModel.CODE)
+                .modelCode(modelCode)
                 .modelVersion(versionId)
                 .modelPurpose(GuardModel.PURPOSE)
                 .algorithm(algorithm)
@@ -297,14 +324,14 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
     }
 
     // Labelled cards as rows: simulated cards get features from the one feature builder, staff-labelled cards use the features stored when they were scored.
-    private List<GuardRowRequest> trainingRows() {
-        List<AiLabel> labels = aiLabelRepository.findByLabelIsNotNullOrderByLabelIdAsc();
+    private List<GuardRowRequest> trainingRows(GuardMode mode) {
+        List<AiLabel> labels = aiLabelRepository.findByModeIdAndLabelIsNotNullOrderByLabelIdAsc(mode.modeId());
         List<AiLabel> simulated = labels.stream().filter(l -> "SIMULATED".equals(l.getLabelSource())).toList();
         Map<String, GuardRowRequest> byCard = new LinkedHashMap<>();
         if (!simulated.isEmpty()) {
             OffsetDateTime asOf = simulated.stream().map(AiLabel::getCreatedAt).max(Comparator.naturalOrder()).orElseThrow();
             List<UUID> cards = simulated.stream().map(l -> UUID.fromString(l.getSubjectId())).toList();
-            Map<UUID, Map<String, Double>> features = featureBuilder.build(asOf, cards);
+            Map<UUID, Map<String, Double>> features = featureBuilder.build(asOf, mode, cards);
             Map<UUID, String> groups = groupsOf(cards);
             for (AiLabel label : simulated) {
                 Map<String, Double> vector = features.get(UUID.fromString(label.getSubjectId()));
@@ -318,7 +345,7 @@ public class AiGuardModelServiceImpl implements AiGuardModelService {
             if ("SIMULATED".equals(label.getLabelSource())) {
                 continue;
             }
-            snapshotRepository.latestFeatureVector(label.getSubjectId()).ifPresent(vectorJson -> {
+            snapshotRepository.latestFeatureVector(label.getSubjectId(), GuardModel.codeOf(mode)).ifPresent(vectorJson -> {
                 Map<String, Double> vector = featuresFrom(vectorJson);
                 if (!vector.isEmpty()) {
                     byCard.put(label.getSubjectId(), new GuardRowRequest(label.getSubjectId(), vector, (int) label.getLabel(),

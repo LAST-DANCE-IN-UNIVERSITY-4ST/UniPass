@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Alert, Button, Card, Space, Typography } from "antd"
-import { CheckCircleOutlined, SafetyCertificateOutlined, ShoppingCartOutlined } from "@ant-design/icons"
+import { CheckCircleOutlined, SafetyCertificateOutlined, HistoryOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
 type Props = {
@@ -22,7 +22,7 @@ export function AutoElderlyConcessionPanel({ onRequestOtherBenefit }: Props) {
         <Space size={8}>
           <SafetyCertificateOutlined className="text-primary text-base" />
           <span className="font-semibold text-text">
-            {t("profile.autoElderly.title", { fallback: "Đối tượng miễn phí — người cao tuổi" })}
+            {t("profile.autoElderly.title", { fallback: "Đối tượng miễn phí: người cao tuổi" })}
           </span>
         </Space>
       }
@@ -44,13 +44,13 @@ export function AutoElderlyConcessionPanel({ onRequestOtherBenefit }: Props) {
         <Typography.Paragraph className="!mb-0 text-sm text-text">
           {t("profile.autoElderly.paymentHint", {
             fallback:
-              "Khi mua vé tháng đa phương thức, bước thanh toán hiển thị 0 đồng nếu bạn chọn gói áp dụng cho đối tượng miễn phí.",
+              "Bạn không cần mua vé. Chỉ cần quẹt thẻ hoặc mã QR khi lên và xuống xe, chuyến đi không bị trừ tiền.",
           })}
         </Typography.Paragraph>
         <div className="flex flex-wrap gap-3">
-          <Link href="/">
-            <Button type="primary" icon={<ShoppingCartOutlined />}>
-              {t("profile.autoElderly.buyTicket", { fallback: "Đến Trang chủ để mua vé" })}
+          <Link href="/trips">
+            <Button type="primary" icon={<HistoryOutlined />}>
+              {t("profile.autoElderly.buyTicket", { fallback: "Xem chuyến đi của tôi" })}
             </Button>
           </Link>
           {onRequestOtherBenefit ? (

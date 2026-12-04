@@ -221,6 +221,9 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         if (lower.endsWith(".png")) {
             return "image/png";
         }
+        if (lower.endsWith(".webp")) {
+            return "image/webp";
+        }
         return "image/jpeg";
     }
 }

@@ -26,6 +26,7 @@ import vn.unipass.dto.response.entitlement.EntitlementOcrResponse;
 import vn.unipass.dto.response.entitlement.EntitlementTypeResponse;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EntitlementOcrService;
+import vn.unipass.service.PassengerConsentService;
 import vn.unipass.service.PassengerEntitlementApplicationService;
 
 @Tag(name = "Entitlement", description = "Đo (Measure): passenger entitlement applications and catalog (UNI-102).")
@@ -37,6 +38,7 @@ public class PassengerEntitlementController {
     PassengerEntitlementApplicationService passengerEntitlementApplicationService;
     EntitlementOcrService entitlementOcrService;
     CurrentUserService currentUserService;
+    PassengerConsentService passengerConsentService;
 
     @Operation(summary = "List entitlement types that need evidence",
             description = "Returns catalog rows with RequiresEvidence and not AutoDerivedFromDob. Source: docs/database/03 §4.4; UNI-102 Q1 a.")
@@ -107,7 +109,7 @@ public class PassengerEntitlementController {
     @PostMapping(value = "/passengers/me/entitlements/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<EntitlementOcrResponse> ocr(
             @Parameter(description = "EntitlementCode from the catalog.") @RequestParam String entitlementCode,
-            @Parameter(description = "Primary proof JPEG/PNG.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
+            @Parameter(description = "Primary proof JPEG/PNG/WEBP.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
             @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
                     MultipartFile photoExtra) {
         return ApiResponse.success(
@@ -137,9 +139,14 @@ public class PassengerEntitlementController {
                     String issuerReference,
             @Parameter(description = "Expiry printed on the proof (student card / worker confirm / …).")
                     @RequestParam(required = false) String documentExpiry,
-            @Parameter(description = "Primary proof JPEG/PNG.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
+            @Parameter(description = "Primary proof JPEG/PNG/WEBP.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
             @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
-                    MultipartFile photoExtra) {
+                    MultipartFile photoExtra,
+            @Parameter(description = "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).")
+                    @RequestParam(value = "policyAccepted", required = false) Boolean policyAccepted,
+            @Parameter(description = "Version of the policy that was shown, like 2026.1. Required.")
+                    @RequestParam(value = "policyVersion", required = false) String policyVersion) {
+        passengerConsentService.requirePrivacyConsent(policyAccepted, policyVersion);
         EntitlementApplicationResponse data = passengerEntitlementApplicationService.submitApplication(
                 currentUserService.currentUserId(),
                 entitlementCode,
@@ -151,6 +158,7 @@ public class PassengerEntitlementController {
                 documentExpiry,
                 photoEvidence,
                 photoExtra);
+        passengerConsentService.recordPrivacyConsent(currentUserService.currentUserId(), policyVersion);
         return ApiResponse.<EntitlementApplicationResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message(ResponseMessage.ENTITLEMENT_SUBMIT_SUCCESS.getMessage())

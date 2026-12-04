@@ -265,6 +265,9 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         if (".png".equals(ext)) {
             return "image/png";
         }
+        if (".webp".equals(ext)) {
+            return "image/webp";
+        }
         return "image/jpeg";
     }
 }

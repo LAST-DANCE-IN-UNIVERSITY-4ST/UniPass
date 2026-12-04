@@ -28,6 +28,8 @@ export async function submitIdentityVerification(input: {
   idNumber: string
   photoFront: File
   photoBack: File
+  /** Version of the privacy policy the passenger agreed to (UNI-97 Q81). */
+  policyVersion: string
 }) {
   const [photoFront, photoBack] = await Promise.all([
     compressImageForUpload(input.photoFront),
@@ -35,6 +37,8 @@ export async function submitIdentityVerification(input: {
   ])
   const form = new FormData()
   form.append("idNumber", input.idNumber)
+  form.append("policyAccepted", "true")
+  form.append("policyVersion", input.policyVersion)
   form.append("photoFront", photoFront)
   form.append("photoBack", photoBack)
   return apiFormRequest<PassengerIdentityStatusDto>("/passengers/me/identity", form)

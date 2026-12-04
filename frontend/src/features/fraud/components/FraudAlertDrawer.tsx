@@ -6,7 +6,7 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { getFraudAlert, reviewFraudAlert } from "../../../services/fraudAlertService"
 import type { FraudAlertDetailDto } from "../../../types/fraud"
-import { alertTypeLabel, describeReason, nextStatuses, parseExplanation, rideRoleLabel, severityLabel, statusLabel } from "../lib/fraudView"
+import { alertTypeLabel, describeReason, modeLabel, nextStatuses, parseExplanation, rideRoleLabel, severityLabel, statusLabel } from "../lib/fraudView"
 
 type Props = {
   alertId: string | null
@@ -86,6 +86,7 @@ export function FraudAlertDrawer({ alertId, canReview, onClose, onChanged }: Pro
             />
             <Descriptions column={1} size="small" bordered>
               <Descriptions.Item label={t("fraud.type", { fallback: "Loại" })}><Tag>{alertTypeLabel(detail.alertType)}</Tag></Descriptions.Item>
+              <Descriptions.Item label={t("fraud.mode", { fallback: "Phương tiện" })}>{modeLabel(detail.modeId)}</Descriptions.Item>
               <Descriptions.Item label={t("fraud.severity", { fallback: "Mức" })}>{severityLabel(detail.severity)}</Descriptions.Item>
               <Descriptions.Item label={t("fraud.status", { fallback: "Trạng thái" })}>{statusLabel(detail.status)}</Descriptions.Item>
               <Descriptions.Item label={t("fraud.score", { fallback: "Điểm rủi ro" })}>

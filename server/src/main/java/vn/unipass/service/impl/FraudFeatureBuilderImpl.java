@@ -45,19 +45,20 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
     JdbcTemplate jdbcTemplate;
     AiGuardProperties properties;
 
-    // Reads the last 24 hours of taps, refused taps and rides, then applies the pure formulas card by card. Source: SPECS Q34 (a).
+    // Reads the last 24 hours of taps, refused taps and rides of one mode, then applies the pure formulas card by card. Source: SPECS Q34 (a), Q53, Q56.
     @Override
     @Transactional(readOnly = true)
-    public Map<UUID, Map<String, Double>> build(OffsetDateTime asOf, Collection<UUID> onlyCards) {
+    public Map<UUID, Map<String, Double>> build(OffsetDateTime asOf, GuardMode mode, Collection<UUID> onlyCards) {
         OffsetDateTime from = asOf.minusHours(WINDOW_HOURS);
-        log.info("[FraudFeatureBuilder.build] asOf={} from={} restricted={}", asOf, from, onlyCards != null);
+        log.info("[FraudFeatureBuilder.build] asOf={} from={} mode={} restricted={}", asOf, from, mode, onlyCards != null);
         Set<UUID> restrict = onlyCards == null ? null : Set.copyOf(onlyCards);
+        short modeId = mode.modeId();
 
-        Map<UUID, List<GuardTapPoint>> taps = loadTaps(from, asOf, restrict);
-        Map<UUID, Integer> qrExpired = countAttempts(from, asOf, "and a.ResultCode = 'QR_CODE_EXPIRED'", restrict);
-        Map<UUID, Integer> denied = countAttempts(from, asOf, "", restrict);
-        Map<UUID, Integer> duplicates = countDuplicateTapAttempts(from, asOf, restrict);
-        Map<UUID, List<GuardRideInterval>> rides = loadRides(from, asOf, restrict);
+        Map<UUID, List<GuardTapPoint>> taps = loadTaps(from, asOf, modeId, restrict);
+        Map<UUID, Integer> qrExpired = countAttempts(from, asOf, modeId, "and a.ResultCode = 'QR_CODE_EXPIRED'", restrict);
+        Map<UUID, Integer> denied = countAttempts(from, asOf, modeId, "", restrict);
+        Map<UUID, Integer> duplicates = countDuplicateTapAttempts(from, asOf, modeId, restrict);
+        Map<UUID, List<GuardRideInterval>> rides = loadRides(from, asOf, modeId, restrict);
 
         Set<UUID> cards = new LinkedHashSet<>(taps.keySet());
         cards.addAll(qrExpired.keySet());
@@ -85,7 +86,7 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
     }
 
     // ALLOW taps with the stop, its coordinates, the cumulative distance on the route variant and the mode. Source: docs 07 §4.2, 02 §4.7, §4.8.
-    private Map<UUID, List<GuardTapPoint>> loadTaps(OffsetDateTime from, OffsetDateTime to, Set<UUID> restrict) {
+    private Map<UUID, List<GuardTapPoint>> loadTaps(OffsetDateTime from, OffsetDateTime to, short modeId, Set<UUID> restrict) {
         String sql = "select t.FareMediumId, t.TappedAt, t.DeviceId, t.RouteVariantId, s.StopId, s.Latitude, s.Longitude, rvs.CumulativeDistanceM, m.ModeCode "
                 + "from tblTapEvent t "
                 + "left join tblStop s on s.StopId = t.StopId "
@@ -94,7 +95,7 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
                 + "left join tblRouteVariant rv on rv.RouteVariantId = t.RouteVariantId "
                 + "left join tblRoute r on r.RouteId = rv.RouteId "
                 + "left join tblTransportMode m on m.ModeId = r.ModeId "
-                + "where t.ResultCode = 'ALLOW' and t.TappedAt >= ? and t.TappedAt <= ? "
+                + "where t.ResultCode = 'ALLOW' and r.ModeId = ? and t.TappedAt >= ? and t.TappedAt <= ? "
                 + "order by t.FareMediumId, t.TappedAt";
         Map<UUID, List<GuardTapPoint>> result = new HashMap<>();
         jdbcTemplate.query(sql, rs -> {
@@ -104,7 +105,7 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
             }
             result.computeIfAbsent(card, key -> new ArrayList<>()).add(new GuardTapPoint(
                     rs.getObject("TappedAt", OffsetDateTime.class), rs.getInt("DeviceId"), stopOf(rs)));
-        }, from, to);
+        }, modeId, from, to);
         return result;
     }
 
@@ -121,16 +122,18 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
     }
 
     // Refused taps per card in the window (all, or only the kind in the extra condition). Source: docs 07 §4.2b.
-    private Map<UUID, Integer> countAttempts(OffsetDateTime from, OffsetDateTime to, String extra, Set<UUID> restrict) {
-        String sql = "select a.FareMediumId, count(*) as n from tblTapAttempt a "
-                + "where a.FareMediumId is not null and a.AttemptedAt >= ? and a.AttemptedAt <= ? " + extra + " group by a.FareMediumId";
-        return collectCounts(sql, restrict, from, to);
+    // The mode of a refused tap is the mode of its route; a refused tap with RouteId NULL is not counted here (SPECS Q56, Q67).
+    private Map<UUID, Integer> countAttempts(OffsetDateTime from, OffsetDateTime to, short modeId, String extra, Set<UUID> restrict) {
+        String sql = "select a.FareMediumId, count(*) as n from tblTapAttempt a join tblRoute r on r.RouteId = a.RouteId "
+                + "where a.FareMediumId is not null and r.ModeId = ? and a.AttemptedAt >= ? and a.AttemptedAt <= ? " + extra
+                + " group by a.FareMediumId";
+        return collectCounts(sql, restrict, modeId, from, to);
     }
 
     // A second tap-in refused with TAP_ALREADY_IN on the same device within the duplicate seconds of an ALLOW tap-in. Source: SPECS Q30 (a), Q42 (a).
-    private Map<UUID, Integer> countDuplicateTapAttempts(OffsetDateTime from, OffsetDateTime to, Set<UUID> restrict) {
-        String sql = "select a.FareMediumId, count(*) as n from tblTapAttempt a "
-                + "where a.FareMediumId is not null and a.ResultCode = 'TAP_ALREADY_IN' and a.AttemptedAt >= ? and a.AttemptedAt <= ? "
+    private Map<UUID, Integer> countDuplicateTapAttempts(OffsetDateTime from, OffsetDateTime to, short modeId, Set<UUID> restrict) {
+        String sql = "select a.FareMediumId, count(*) as n from tblTapAttempt a join tblRoute r on r.RouteId = a.RouteId "
+                + "where a.FareMediumId is not null and r.ModeId = ? and a.ResultCode = 'TAP_ALREADY_IN' and a.AttemptedAt >= ? and a.AttemptedAt <= ? "
                 + "and exists (select 1 from tblTapEvent t where t.FareMediumId = a.FareMediumId and t.DeviceId = a.DeviceId "
                 + "  and t.TapType = 'IN' and t.ResultCode = 'ALLOW' and t.TappedAt <= a.AttemptedAt "
                 + "  and t.TappedAt >= a.AttemptedAt - make_interval(secs => ?)) "
@@ -141,7 +144,7 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
             if (restrict == null || restrict.contains(card)) {
                 result.put(card, rs.getInt("n"));
             }
-        }, from, to, properties.duplicateTapSeconds());
+        }, modeId, from, to, properties.duplicateTapSeconds());
         return result;
     }
 
@@ -157,9 +160,9 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
     }
 
     // Rides that were open at some time in the window; a ride still open is open until asOf. Source: docs 07 §4.3.
-    private Map<UUID, List<GuardRideInterval>> loadRides(OffsetDateTime from, OffsetDateTime to, Set<UUID> restrict) {
+    private Map<UUID, List<GuardRideInterval>> loadRides(OffsetDateTime from, OffsetDateTime to, short modeId, Set<UUID> restrict) {
         String sql = "select r.FareMediumId, r.BoardedAt, r.AlightedAt from tblRide r "
-                + "where r.BoardedAt <= ? and coalesce(r.AlightedAt, ?) >= ? order by r.FareMediumId, r.BoardedAt";
+                + "where r.ModeId = ? and r.BoardedAt <= ? and coalesce(r.AlightedAt, ?) >= ? order by r.FareMediumId, r.BoardedAt";
         Map<UUID, List<GuardRideInterval>> result = new HashMap<>();
         jdbcTemplate.query(sql, rs -> {
             UUID card = rs.getObject("FareMediumId", UUID.class);
@@ -169,7 +172,7 @@ public class FraudFeatureBuilderImpl implements FraudFeatureBuilder {
             OffsetDateTime end = rs.getObject("AlightedAt", OffsetDateTime.class);
             result.computeIfAbsent(card, key -> new ArrayList<>())
                     .add(new GuardRideInterval(rs.getObject("BoardedAt", OffsetDateTime.class), end == null ? to : end));
-        }, to, to, from);
+        }, modeId, to, to, from);
         return result;
     }
 }

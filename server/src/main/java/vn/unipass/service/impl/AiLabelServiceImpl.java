@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import vn.unipass.dto.response.guard.RandomSampleResponse;
+import vn.unipass.domain.guard.GuardMode;
+import vn.unipass.domain.guard.GuardModel;
 import vn.unipass.entity.AiLabel;
 import vn.unipass.entity.FraudAlert;
 import vn.unipass.exception.AppException;
@@ -53,6 +55,7 @@ public class AiLabelServiceImpl implements AiLabelService {
                 .label((short) label)
                 .labelSource("ALERT_REVIEW")
                 .fraudAlertId(alert.getFraudAlertId())
+                .modeId(alert.getModeId())
                 .labeledBy(reviewer)
                 .labeledAt(OffsetDateTime.now(clock))
                 .createdBy(reviewer)
@@ -65,8 +68,8 @@ public class AiLabelServiceImpl implements AiLabelService {
     // A random card below the threshold waits for staff with no label value. Source: SPECS Q35.
     @Override
     @Transactional
-    public int createPendingSamples(Collection<UUID> fareMediumIds, UUID createdBy) {
-        Collection<String> pending = aiLabelRepository.findByLabelSourceAndLabelIsNullOrderByCreatedAtAsc("RANDOM_SAMPLE").stream()
+    public int createPendingSamples(GuardMode mode, Collection<UUID> fareMediumIds, UUID createdBy) {
+        Collection<String> pending = aiLabelRepository.findByLabelSourceAndModeIdAndLabelIsNullOrderByCreatedAtAsc("RANDOM_SAMPLE", mode.modeId()).stream()
                 .map(AiLabel::getSubjectId).toList();
         int created = 0;
         for (UUID card : fareMediumIds) {
@@ -77,6 +80,7 @@ public class AiLabelServiceImpl implements AiLabelService {
                     .subjectType(SUBJECT)
                     .subjectId(card.toString())
                     .labelSource("RANDOM_SAMPLE")
+                    .modeId(mode.modeId())
                     .createdBy(createdBy)
                     .updatedBy(createdBy)
                     .build());
@@ -89,10 +93,13 @@ public class AiLabelServiceImpl implements AiLabelService {
     // Pending samples with the features they were scored on, from the snapshot written by the scoring run. Source: SPECS Q35.
     @Override
     @Transactional(readOnly = true)
-    public List<RandomSampleResponse> listPendingSamples() {
-        return aiLabelRepository.findByLabelSourceAndLabelIsNullOrderByCreatedAtAsc("RANDOM_SAMPLE").stream()
+    public List<RandomSampleResponse> listPendingSamples(GuardMode mode) {
+        List<GuardMode> modes = mode == null ? List.of(GuardMode.values()) : List.of(mode);
+        return modes.stream()
+                .flatMap(m -> aiLabelRepository.findByLabelSourceAndModeIdAndLabelIsNullOrderByCreatedAtAsc("RANDOM_SAMPLE", m.modeId()).stream())
+                .sorted(java.util.Comparator.comparing(AiLabel::getCreatedAt))
                 .map(label -> new RandomSampleResponse(label.getLabelId(), label.getSubjectId(), label.getCreatedAt(),
-                        featuresOf(label.getSubjectId())))
+                        featuresOf(label.getSubjectId(), label.getModeId())))
                 .toList();
     }
 
@@ -113,12 +120,13 @@ public class AiLabelServiceImpl implements AiLabelService {
 
     @Override
     @Transactional(readOnly = true)
-    public long countStaffLabelsSince(OffsetDateTime since) {
-        return aiLabelRepository.countStaffLabelsSince(since);
+    public long countStaffLabelsSince(GuardMode mode, OffsetDateTime since) {
+        return aiLabelRepository.countStaffLabelsSince(mode.modeId(), since);
     }
 
-    private Map<String, Object> featuresOf(String subjectId) {
-        return snapshotRepository.latestFeatureVector(subjectId).map(json -> {
+    private Map<String, Object> featuresOf(String subjectId, Short modeId) {
+        String modelCode = GuardModel.codeOf(GuardMode.fromModeId(modeId));
+        return snapshotRepository.latestFeatureVector(subjectId, modelCode).map(json -> {
             try {
                 return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() { });
             } catch (com.fasterxml.jackson.core.JsonProcessingException e) {

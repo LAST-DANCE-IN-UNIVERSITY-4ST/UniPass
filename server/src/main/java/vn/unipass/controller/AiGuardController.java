@@ -15,8 +15,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.unipass.constant.ResponseMessage;
+import vn.unipass.domain.guard.GuardMode;
 import vn.unipass.dto.request.guard.LabelRandomSampleRequest;
 import vn.unipass.dto.request.guard.TrainGuardModelRequest;
 import vn.unipass.dto.response.ApiResponse;
@@ -46,26 +48,26 @@ public class AiGuardController {
     CurrentUserService currentUserService;
 
     @Operation(summary = "Score now",
-            description = "Scores the cards active in the last 24 hours with the ACTIVE model, raises up to k alerts and picks random cards for "
-                    + "labelling. Requires AI:MODEL_TRAIN. Never changes a ride, a wallet or the ledger.")
+            description = "Scores the cards active in the last 24 hours once per mode (BUS, METRO) with that mode's ACTIVE model, raises up to k alerts per mode, "
+                    + "picks random cards for labelling, then runs the cross-mode and card rules. Returns one result per part. Requires AI:MODEL_TRAIN. Never changes a ride, a wallet or the ledger.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:MODEL_TRAIN."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "AI_GUARD_NO_ACTIVE_MODEL: promote a version first."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "AI_SCORER_UNAVAILABLE: the AI service is down.")})
     @PreAuthorize("hasAuthority('AI:MODEL_TRAIN')")
     @PostMapping("/scoring-runs")
-    public ApiResponse<ScoringRunResponse> scoreNow() {
+    public ApiResponse<java.util.List<ScoringRunResponse>> scoreNow() {
         return ApiResponse.success(ResponseMessage.AI_GUARD_SCORING_RUN_SUCCESS, guardScoringService.run());
     }
 
     @Operation(summary = "Create simulated data",
-            description = "Creates the simulated cards of the demo (counts and seed from the environment), once. Requires AI:MODEL_TRAIN.")
+            description = "Creates the simulated cards of the demo for each mode, BUS and METRO, on that mode's own stops (counts per mode and seed from the environment); a mode that already has them is left alone. Requires AI:MODEL_TRAIN.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:MODEL_TRAIN."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "AI_GUARD_NO_NETWORK: there is no seeded network.")})
     @PreAuthorize("hasAuthority('AI:MODEL_TRAIN')")
     @PostMapping("/simulation")
-    public ApiResponse<SimulationResponse> simulate() {
+    public ApiResponse<List<SimulationResponse>> simulate() {
         return ApiResponse.success(ResponseMessage.AI_GUARD_SIMULATION_SUCCESS, guardSimulationService.generate());
     }
 
@@ -73,8 +75,10 @@ public class AiGuardController {
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:FRAUD_REVIEW."))
     @PreAuthorize("hasAuthority('AI:FRAUD_REVIEW')")
     @GetMapping("/random-samples")
-    public ApiResponse<List<RandomSampleResponse>> samples() {
-        return ApiResponse.success(ResponseMessage.AI_GUARD_SAMPLE_LIST_SUCCESS, aiLabelService.listPendingSamples());
+    public ApiResponse<List<RandomSampleResponse>> samples(
+            @io.swagger.v3.oas.annotations.Parameter(description = "BUS or METRO; both when omitted.") @RequestParam(required = false) String mode) {
+        return ApiResponse.success(ResponseMessage.AI_GUARD_SAMPLE_LIST_SUCCESS,
+                aiLabelService.listPendingSamples(mode == null || mode.isBlank() ? null : GuardMode.parse(mode)));
     }
 
     @Operation(summary = "Label a random sample", description = "Sets 1 (fraud) or 0 (normal) on one pending sample. Requires AI:FRAUD_REVIEW.")
@@ -88,12 +92,15 @@ public class AiGuardController {
         return ApiResponse.success(ResponseMessage.AI_GUARD_SAMPLE_LABELED, null);
     }
 
-    @Operation(summary = "List AI Guard versions", description = "Every version, newest first, with status, trainer, approver and metrics. Requires AI:READ.")
+    @Operation(summary = "List AI Guard versions", description = "Every version of one mode (or of both), newest first, with status, trainer, approver and metrics. Requires AI:READ.")
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:READ."))
     @PreAuthorize("hasAuthority('AI:READ')")
     @GetMapping("/models")
-    public ApiResponse<List<AiGuardModelResponse>> models() {
-        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_LIST_SUCCESS, aiGuardModelService.listModels());
+    public ApiResponse<List<AiGuardModelResponse>> models(
+            @io.swagger.v3.oas.annotations.Parameter(description = "BUS or METRO; every version, old FRAUD_GUARD included, when omitted.")
+            @RequestParam(required = false) String mode) {
+        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_LIST_SUCCESS,
+                aiGuardModelService.listModels(mode == null || mode.isBlank() ? null : GuardMode.parse(mode)));
     }
 
     @Operation(summary = "One AI Guard version", description = "The version with its metrics card. Requires AI:READ.")
@@ -130,20 +137,22 @@ public class AiGuardController {
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:READ."))
     @PreAuthorize("hasAuthority('AI:READ')")
     @GetMapping("/data-summary")
-    public ApiResponse<vn.unipass.dto.response.guard.DataSummaryResponse> dataSummary() {
-        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_DETAIL_SUCCESS, aiGuardModelService.dataSummary());
+    public ApiResponse<vn.unipass.dto.response.guard.DataSummaryResponse> dataSummary(
+            @io.swagger.v3.oas.annotations.Parameter(description = "BUS or METRO.") @RequestParam String mode) {
+        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_DETAIL_SUCCESS, aiGuardModelService.dataSummary(GuardMode.parse(mode)));
     }
 
     @Operation(summary = "Whether a Retrain is suggested", description = "True when enough new staff labels exist since the last version. A suggestion only. Requires AI:READ.")
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:READ."))
     @PreAuthorize("hasAuthority('AI:READ')")
     @GetMapping("/retrain-suggestion")
-    public ApiResponse<RetrainSuggestionResponse> retrainSuggestion() {
-        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_DETAIL_SUCCESS, aiGuardModelService.retrainSuggestion());
+    public ApiResponse<RetrainSuggestionResponse> retrainSuggestion(
+            @io.swagger.v3.oas.annotations.Parameter(description = "BUS or METRO.") @RequestParam String mode) {
+        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_DETAIL_SUCCESS, aiGuardModelService.retrainSuggestion(GuardMode.parse(mode)));
     }
 
     @Operation(summary = "Train a version",
-            description = "Trains a new version with the chosen algorithm. It is saved as SHADOW and records the caller as the trainer. Requires AI:MODEL_TRAIN.")
+            description = "Trains a new version of one mode (BUS or METRO) with the chosen algorithm, on that mode's labels. It is saved as SHADOW and records the caller as the trainer. Requires AI:MODEL_TRAIN.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks AI:MODEL_TRAIN."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "AI_GUARD_NO_TRAINING_DATA: not enough labelled cards."),
@@ -151,7 +160,7 @@ public class AiGuardController {
     @PreAuthorize("hasAuthority('AI:MODEL_TRAIN')")
     @PostMapping("/models/train")
     public ApiResponse<AiGuardModelResponse> train(@Valid @RequestBody TrainGuardModelRequest request) {
-        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_TRAINED, aiGuardModelService.train(request.getAlgorithm()));
+        return ApiResponse.success(ResponseMessage.AI_GUARD_MODEL_TRAINED, aiGuardModelService.train(GuardMode.parse(request.getMode()), request.getAlgorithm()));
     }
 
     @Operation(summary = "Retrain a version",

@@ -1,5 +1,6 @@
 package vn.unipass.service;
 
+import java.util.List;
 import vn.unipass.dto.response.guard.SimulationResponse;
 
 /**
@@ -8,6 +9,9 @@ import vn.unipass.dto.response.guard.SimulationResponse;
  */
 public interface GuardSimulationService {
 
-    /** Creates the configured number of normal and fraud cards (seed from .env); does nothing and says so if they already exist. */
-    SimulationResponse generate();
+    /**
+     * Creates the configured number of normal and fraud cards for each transport mode (seed from .env), on that mode's own stops; a mode whose
+     * cards already exist is left alone and says so (SPECS Q57, Q62). One response per mode.
+     */
+    List<SimulationResponse> generate();
 }

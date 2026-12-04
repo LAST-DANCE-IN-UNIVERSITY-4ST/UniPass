@@ -35,7 +35,7 @@ Money is integer VND. Distance is integer metres. A float fare is a defect: buil
 - Metro PAYG wallet (`STORED_VALUE` without an active pass): entry checks active wallet + minimum balance (8,000 VND flag fall) and opens an `OPEN` ride with no `FARE_HOLD`. Exit charges once via `FARE_CHARGE` for the exact station pair.
 - One account has at most one `APP_QR` or `NFC_CARD` in `ACTIVE`.
 - Subsidised bus trip entirely inside Ring 1 (boarding and alighting stop both `tblStop.ZoneCode = RING1`; Ring 1 = the 9 wards of NQ 57/2025 Điều 3 khoản 6) rides free from 01/07/2026 to 30/06/2027, per NQ 68/2026/NQ-HĐND Điều 8 khoản 1 (changed 16/11/2026, UNI-90 R1 b). Tourist buses excluded.
-- `FREE_POOR` concession: age 60 and above (from 60, not above). The virtual-card QR changes every 30 seconds.
+- `FREE_ELDERLY` concession (people aged 60 and above, from 60 not above) is granted automatically from the verified CCCD birth date; holders of any `FREE` entitlement (`FREE_ELDERLY`, `FREE_CHILD_UNDER6`, `FREE_POOR`, `FREE_DISABLED`, `FREE_MERIT`) buy no ticket and just tap; `createOrder` is refused with 409 `ACTIVE_FREE_ENTITLEMENT_EXISTS` (UNI-97, 04/12/2026). The virtual-card QR changes every 30 seconds.
 - Clearing has two approvers: the operations center, then the department of transport (Sở Giao thông Vận tải, renamed from Sở Xây dựng on 04/11/2026, UNI-73). The maker cannot approve their own run.
 - AI may suggest a ticket and raise a fraud alert. AI never writes an amount.
 

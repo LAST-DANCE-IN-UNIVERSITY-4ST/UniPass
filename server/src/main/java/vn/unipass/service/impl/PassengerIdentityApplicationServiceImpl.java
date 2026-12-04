@@ -61,7 +61,7 @@ import vn.unipass.service.SystemLogService;
 public class PassengerIdentityApplicationServiceImpl implements PassengerIdentityApplicationService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
     PassengerRepository passengerRepository;
     PassengerIdentityRepository passengerIdentityRepository;
@@ -267,7 +267,7 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         entitlementDerivationService.deriveForPassengerId(passenger.getPassengerId(), today);
         int ageYears = passenger.getDateOfBirth() == null ? -1 : Period.between(passenger.getDateOfBirth(), today).getYears();
         String nextStep = ageYears >= 60
-                ? "Bạn thuộc đối tượng miễn 100% giá vé (người cao tuổi). Có thể mua vé tháng với giá 0 đồng."
+                ? "Bạn thuộc đối tượng miễn 100% giá vé (người cao tuổi). Bạn không cần mua vé, chỉ cần quẹt thẻ khi đi xe."
                 : "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm.";
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
                 Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
@@ -362,6 +362,9 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         String lower = storageKey.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".png")) {
             return "image/png";
+        }
+        if (lower.endsWith(".webp")) {
+            return "image/webp";
         }
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
             return "image/jpeg";

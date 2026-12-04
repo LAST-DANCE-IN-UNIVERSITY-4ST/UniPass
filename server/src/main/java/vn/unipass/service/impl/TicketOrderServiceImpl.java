@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
+import vn.unipass.service.EntitlementService;
+import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -108,6 +111,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     TicketOrderMapper ticketOrderMapper;
     Clock clock;
     NotificationPublisher notificationPublisher;
+    ObjectProvider<EntitlementService> entitlementServices;
 
     /** A requested line after its price has been fixed. */
     private record PricedLine(TicketProduct product, TicketPriceQuote quote, int quantity, long lineAmountVnd) {}
@@ -118,6 +122,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         UUID userId = currentUserService.currentUserId();
         log.info("[TicketOrderService.createOrder] user={}, account={}, lines={}", userId, request.getTransitAccountId(), request.getLines().size());
         TransitAccount account = requireOwnedActiveAccount(userId, request.getTransitAccountId());
+        refuseWhenFreeEntitled(userId, account);
 
         List<TicketOrderCalculator.Line> lines = request.getLines().stream()
                 .map(line -> new TicketOrderCalculator.Line(line.getProductCode(), line.getQuantity()))
@@ -125,6 +130,17 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.TICKET_ORDER, userId, idempotencyKey,
                 TicketOrderCalculator.createFingerprint(account.getTransitAccountId(), lines), HttpStatus.CREATED.value());
         return idempotencyService.execute(idempotency, TicketOrderResponse.class, () -> placeOrder(userId, account, request, idempotencyKey));
+    }
+
+    // A rider with a FREE entitlement in force needs no ticket, so no order is placed (UNI-97, UNI-90 Q16/Q17 follow-up).
+    private void refuseWhenFreeEntitled(UUID userId, TransitAccount account) {
+        LocalDate today = LocalDate.now(clock.withZone(VIETNAM));
+        EntitlementService entitlement = entitlementServices.getIfAvailable(DenyAllEntitlementService::new);
+        if (entitlement.hasValidFreeEntitlement(account.getPassengerId(), today)) {
+            log.warn("[TicketOrderService.createOrder] user {} holds an active FREE entitlement, order refused", userId);
+            systemLogService.log("TicketOrderService", "createOrder", "WARN", "Order refused, user " + userId + " holds an active FREE entitlement");
+            throw new AppException(ErrorCode.ACTIVE_FREE_ENTITLEMENT_EXISTS);
+        }
     }
 
     // Pays an order from the wallet and issues its tickets. Source: srs-06 UP-SALE-05; 06 §3, §4.2, §4.4, §4.5; UNI-30 Q1, Q8.

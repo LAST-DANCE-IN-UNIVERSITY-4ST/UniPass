@@ -93,6 +93,43 @@ describe("BuyTicketFlow", () => {
     await waitFor(() => expect(screen.getAllByText(price(250_000)).length).toBeGreaterThan(0))
   }, 15_000)
 
+  it("FREE holder sees the no-ticket screen with links to the QR code and trips, and no order is placed", async () => {
+    setCsrfCookie()
+    const freeElderly: EntitlementApplicationDto = {
+      ...approvedStudent,
+      passengerEntitlementId: "e-free",
+      entitlementCode: "FREE_ELDERLY",
+      entitlementClass: "FREE",
+      validTo: "2099-12-31",
+    }
+    const calls = installFakeApi(
+      basePurchaseRoutes({ "GET /api/v1/passengers/me/entitlements": ok([freeElderly]) }),
+    )
+    render(<BuyTicketFlow />)
+
+    await screen.findByText("Bạn được miễn tiền vé", undefined, { timeout: 5000 })
+    expect(screen.queryByRole("button", { name: "Xem giá và tiếp tục" })).toBeNull()
+    expect(screen.getByRole("link", { name: /Xem chuyến đi của tôi/ }).getAttribute("href")).toBe("/trips")
+    expect(screen.getByRole("link", { name: /Mở mã QR đi xe/ }).getAttribute("href")).toBe("/tickets")
+    expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/ticket-orders"))).toBe(false)
+  }, 15_000)
+
+  it("PENDING FREE application keeps the ticket picker and shows the waiting warning", async () => {
+    setCsrfCookie()
+    const pendingFree: EntitlementApplicationDto = {
+      ...approvedStudent,
+      passengerEntitlementId: "e-pending",
+      entitlementCode: "FREE_POOR",
+      entitlementClass: "FREE",
+      approvalStatus: "PENDING",
+    }
+    installFakeApi(basePurchaseRoutes({ "GET /api/v1/passengers/me/entitlements": ok([pendingFree]) }))
+    render(<BuyTicketFlow />)
+
+    await screen.findByText("Hồ sơ miễn phí của bạn đang chờ duyệt", undefined, { timeout: 5000 })
+    expect(screen.getByRole("button", { name: "Xem giá và tiếp tục" })).toBeTruthy()
+  }, 15_000)
+
   it("T8 the order summary shows the server-fixed price, not a client computation", async () => {
     setCsrfCookie()
     installFakeApi({

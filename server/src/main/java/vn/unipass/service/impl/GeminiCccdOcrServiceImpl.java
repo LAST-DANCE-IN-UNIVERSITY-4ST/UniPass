@@ -41,7 +41,7 @@ import vn.unipass.service.SystemLogService;
 public class GeminiCccdOcrServiceImpl implements CccdOcrService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
     private static final String PROMPT = """
             You classify and read a Vietnamese citizen ID card (CCCD / Căn cước công dân / Căn cước).
             Image 1 is the FRONT slot. Image 2 is the BACK slot.

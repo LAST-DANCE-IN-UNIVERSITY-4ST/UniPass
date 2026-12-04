@@ -62,4 +62,12 @@ public class FraudAlert extends BaseEntity {
 
     @Column(name = "ResolutionAction", length = 30)
     String resolutionAction;
+
+    // tblTransportMode.ModeId of the model that raised the alert; null for an old alert with no evidence ride (V54, Q63).
+    @Column(name = "ModeId")
+    Short modeId;
+
+    // Operator that handles the alert, from its newest PRIMARY evidence ride; null means only the REGULATOR sees it (V54, Q53, Q63).
+    @Column(name = "OrganizationId")
+    Integer organizationId;
 }

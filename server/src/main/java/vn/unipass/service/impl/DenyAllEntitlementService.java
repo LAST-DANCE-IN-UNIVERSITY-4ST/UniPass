@@ -14,4 +14,9 @@ public class DenyAllEntitlementService implements EntitlementService {
     public boolean hasValidPriorityEntitlement(UUID passengerId, LocalDate onDate) {
         return false;
     }
+
+    @Override
+    public boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
+        return false;
+    }
 }

@@ -102,7 +102,7 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
                 .filter(e -> FACE_PHOTO.equals(e.getDocumentType()))
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
         String key = photo.getStorageKey();
-        String type = key.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+        String type = imageTypeOf(key);
         return served(evidenceStorage.loadAsResource(key), "portrait-" + evidenceId, type);
     }
 
@@ -116,7 +116,7 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
         }
         String lower = key.toLowerCase();
-        String type = lower.endsWith(".png") ? "image/png" : "image/jpeg";
+        String type = imageTypeOf(lower);
         return served(photoStorageService.loadAsResource(key), "id-" + ("back".equalsIgnoreCase(side) ? "back" : "front"), type);
     }
 
@@ -130,6 +130,15 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
                 .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.APPROVED).findFirst();
     }
 
+    // The content type a stored photo is served with, from its key extension: PNG, WEBP, otherwise JPEG.
+    private static String imageTypeOf(String key) {
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".png")) {
+            return "image/png";
+        }
+        return lower.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    }
+
     private static DownloadedEvidence served(Resource resource, String name, String contentType) {
         long size = 0L;
         try {
@@ -137,7 +146,7 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
         } catch (Exception ignored) {
             // the length is optional for a stream
         }
-        String extension = "image/png".equals(contentType) ? ".png" : ".jpg";
+        String extension = "image/png".equals(contentType) ? ".png" : "image/webp".equals(contentType) ? ".webp" : ".jpg";
         return new DownloadedEvidence(resource, name + extension, contentType, size);
     }
 }

@@ -30,4 +30,10 @@ describe("purchaseExpressConcession", () => {
     expect(pickExpressConcession([base({ validTo: "2026-01-01" })], now)).toBeNull()
     expect(hasExpiredConcession([base({ validTo: "2026-01-01" })], now)).toBe(true)
   })
+
+  it("FREE holder gets no express purchase and is not flagged expired", () => {
+    const free = base({ entitlementCode: "FREE_ELDERLY", entitlementClass: "FREE" })
+    expect(pickExpressConcession([free], now)).toBeNull()
+    expect(hasExpiredConcession([free], now)).toBe(false)
+  })
 })

@@ -67,6 +67,13 @@ export function alertTypeLabel(code: string): string {
   return ALERT_TYPES[code] ?? code
 }
 
+/** Plain Vietnamese for the transport mode of an alert (1 bus, 2 metro); a dash when the alert has no mode (card rule, old alert). UNI-97 SPECS Q53, Q60. */
+export function modeLabel(modeId: number | null | undefined): string {
+  if (modeId === 1) return "Xe buýt"
+  if (modeId === 2) return "Metro"
+  return "—"
+}
+
 /** Plain Vietnamese for a severity code. */
 export function severityLabel(code: string): string {
   return SEVERITIES[code] ?? code

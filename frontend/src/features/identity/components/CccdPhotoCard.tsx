@@ -5,9 +5,9 @@ import type { UploadFile } from "antd/es/upload/interface"
 import { App, Button } from "antd"
 import { CheckCircleFilled, DeleteOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { isCccdPhotoFile, previewFromFile, revokePreviews } from "../lib/photoPreview"
+import { isCccdPhotoFile, isPhotoWithinLimit, previewFromFile, revokePreviews } from "../lib/photoPreview"
 
-const CCCD_ACCEPT = "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
+const CCCD_ACCEPT = "image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
 
 type Props = {
   step: 1 | 2
@@ -59,13 +59,20 @@ export function CccdPhotoCard({ step, side, label, hint, fileList, disabled = fa
     if (!isCccdPhotoFile(file)) {
       toast.warning(
         t("identity.photoUnsupported", {
-          fallback: "Chỉ hỗ trợ ảnh JPG, JPEG hoặc PNG (tối đa 5 MB). HEIC, WebP và PDF không dùng được.",
+          fallback: "Chỉ hỗ trợ ảnh JPG, JPEG, PNG hoặc WEBP (tối đa 5 MB). HEIC và PDF không dùng được.",
         }),
       )
       return
     }
+    const next = await previewFromFile(file)
+    const kept = next[0]?.originFileObj as File | undefined
+    if (kept && !isPhotoWithinLimit(kept)) {
+      revokePreviews(next)
+      toast.warning(t("privacy.photoTooBig", { fallback: "Ảnh lớn hơn 5 MB. Hãy chọn ảnh nhỏ hơn." }))
+      return
+    }
     revokePreviews(fileList)
-    onChange(await previewFromFile(file))
+    onChange(next)
   }
 
   return (

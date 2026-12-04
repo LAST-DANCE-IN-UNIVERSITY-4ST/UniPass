@@ -15,6 +15,10 @@ export type FraudAlertDto = {
   reviewedAt: string | null
   resolutionAction: string | null
   createdAt: string
+  /** 1 BUS, 2 METRO; null for an old alert or a card-rule alert with no mode. UNI-97 SPECS Q53, Q60. */
+  modeId: number | null
+  /** Operator organization that handles the alert; null means only the REGULATOR sees it. */
+  organizationId: number | null
 }
 
 /** One evidence ride of an alert. UNI-97 SPECS Q19, Q26. */
@@ -39,6 +43,8 @@ export type FraudReason = {
 
 /** The explanation JSON of a model alert, as far as the screen reads it. */
 export type FraudExplanation = {
+  mode?: string
+  rule?: string
   modelVersion?: string
   scoreType?: string
   score?: number

@@ -42,6 +42,7 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
     protected static final long CHANGED_MONTHLY_PRICE = 600_000;
 
     private static final Set<UUID> PRIORITY_PASSENGERS = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> FREE_PASSENGERS = ConcurrentHashMap.newKeySet();
 
     @TestConfiguration
     static class SalesBeans {
@@ -51,7 +52,18 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
         @Bean
         @Primary
         EntitlementService fakeEntitlementService() {
-            return (passengerId, onDate) -> PRIORITY_PASSENGERS.contains(passengerId);
+            return new EntitlementService() {
+                @Override
+                public boolean hasValidPriorityEntitlement(UUID passengerId, LocalDate onDate) {
+                    return PRIORITY_PASSENGERS.contains(passengerId);
+                }
+
+                // A rider with a FREE entitlement in force buys no ticket (UNI-97).
+                @Override
+                public boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
+                    return FREE_PASSENGERS.contains(passengerId);
+                }
+            };
         }
     }
 
@@ -78,6 +90,13 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
         if (balanceVnd > 0) {
             topUpThroughLedger(wallet.transitAccountId(), balanceVnd);
         }
+        return wallet;
+    }
+
+    // A passenger with an active account whom the stand-in confirms as holding a FREE entitlement (UNI-97).
+    protected Wallet freeRider(long balanceVnd) {
+        Wallet wallet = rider(false, balanceVnd);
+        FREE_PASSENGERS.add(wallet.passengerId());
         return wallet;
     }
 

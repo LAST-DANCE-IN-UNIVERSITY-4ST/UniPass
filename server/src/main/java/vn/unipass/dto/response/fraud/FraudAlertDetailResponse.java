@@ -31,6 +31,10 @@ public class FraudAlertDetailResponse {
     OffsetDateTime reviewedAt;
     String resolutionAction;
     OffsetDateTime createdAt;
+    @Schema(description = "Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride.")
+    Short modeId;
+    @Schema(description = "Operator organization that handles the alert; null means only the REGULATOR sees it.")
+    Integer organizationId;
     @Schema(description = "Evidence rides of this alert.")
     List<EvidenceRide> rides;
 

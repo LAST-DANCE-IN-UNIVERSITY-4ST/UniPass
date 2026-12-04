@@ -26,12 +26,13 @@ public class AiFeatureSnapshotJdbcRepository {
                 businessDate, subjectType, subjectId, featureVectorJson, modelId, createdBy, createdBy);
     }
 
-    /** The newest feature vector stored for a card, whichever model scored it. */
-    public Optional<String> latestFeatureVector(String subjectId) {
+    /** The newest feature vector stored for a card by any version of one model code (FRAUD_GUARD_BUS or FRAUD_GUARD_METRO). */
+    public Optional<String> latestFeatureVector(String subjectId, String modelCode) {
         List<String> rows = jdbcTemplate.query(
-                "select FeatureVector::text from tblAiFeatureSnapshot where SubjectType = 'FARE_MEDIUM' and SubjectId = ? "
-                        + "order by CreatedAt desc limit 1",
-                (rs, n) -> rs.getString(1), subjectId);
+                "select s.FeatureVector::text from tblAiFeatureSnapshot s join tblAiModelRegistry m on m.ModelId = s.ModelId "
+                        + "where s.SubjectType = 'FARE_MEDIUM' and s.SubjectId = ? and m.ModelCode = ? "
+                        + "order by s.CreatedAt desc limit 1",
+                (rs, n) -> rs.getString(1), subjectId, modelCode);
         return rows.stream().findFirst();
     }
 

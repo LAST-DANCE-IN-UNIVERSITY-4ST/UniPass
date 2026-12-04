@@ -46,4 +46,8 @@ public class AiLabel extends BaseEntity {
 
     @Column(name = "LabeledAt")
     OffsetDateTime labeledAt;
+
+    // tblTransportMode.ModeId the label trains; null for a label before V54, which trains no new model (Q68).
+    @Column(name = "ModeId")
+    Short modeId;
 }

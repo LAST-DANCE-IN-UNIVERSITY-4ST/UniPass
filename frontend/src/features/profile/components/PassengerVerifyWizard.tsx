@@ -61,7 +61,9 @@ export function PassengerVerifyWizard() {
   const prevIdentityReviewRef = useRef<string | null | undefined>(undefined)
   const prevEntitlementDoneRef = useRef<boolean | undefined>(undefined)
   const prevEntitlementRejectedRef = useRef<boolean | undefined>(undefined)
-  restartModeRef.current = restartMode
+  useEffect(() => {
+    restartModeRef.current = restartMode
+  }, [restartMode])
 
   /** Live tick from notification SSE (FMC approve/reject → Redis → EventSource). */
   const liveTick = useNotificationStore((s) => s.liveTick)
@@ -190,7 +192,9 @@ export function PassengerVerifyWizard() {
   )
 
   const onIdentityStatusRef = useRef(onIdentityStatus)
-  onIdentityStatusRef.current = onIdentityStatus
+  useEffect(() => {
+    onIdentityStatusRef.current = onIdentityStatus
+  }, [onIdentityStatus])
 
   // When FMC reviews, the notification stream bumps liveTick — refetch without page reload.
   useEffect(() => {

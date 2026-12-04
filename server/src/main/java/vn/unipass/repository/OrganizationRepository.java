@@ -11,6 +11,9 @@ public interface OrganizationRepository extends JpaRepository<Organization, Inte
 
     Optional<Organization> findByOrganizationCode(String organizationCode);
 
+    // The regulator that receives the card-rule alerts (SPECS Q60).
+    Optional<Organization> findFirstByOrganizationTypeOrderByOrganizationId(String organizationType);
+
     // Organizations that get a statement in every run version (srs-08 UP-CLR-25, Q87).
     List<Organization> findByIsSettlementPartyTrueOrderByOrganizationCode();
 }

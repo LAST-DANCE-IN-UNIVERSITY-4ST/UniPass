@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Alert, Button, Card, Upload } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
-import { CameraOutlined, InboxOutlined } from "@ant-design/icons"
+import { InboxOutlined, UserOutlined } from "@ant-design/icons"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { compressImageForUpload } from "../../../lib/images/compressImage"
@@ -51,7 +51,7 @@ export function PurchaseFaceStep({ passengerEntitlementId, onContinue }: Props) 
 
   return (
     <PurchaseStepShell
-      icon={CameraOutlined}
+      icon={UserOutlined}
       title={t("ticket.purchase.faceTitle", { fallback: "Ảnh khuôn mặt" })}
       subtitle={t("ticket.purchase.faceSubtitle", { fallback: "Tải ảnh chân dung rõ mặt, nhìn thẳng, đủ sáng." })}
       footer={
@@ -63,7 +63,7 @@ export function PurchaseFaceStep({ passengerEntitlementId, onContinue }: Props) 
       <Card size="small" className="rounded-2xl border-border shadow-card">
         <Upload.Dragger
           multiple
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
           listType="picture"
           fileList={files}
           maxCount={MAX_FILES}

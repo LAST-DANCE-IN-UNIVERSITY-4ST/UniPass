@@ -77,6 +77,19 @@ Sáu cổng khi thăng cấp [2]:
 
 Bảng 2.3. Sáu cổng. Phần "số ngày chạy song song" của QG5 đang được bỏ qua cho phiên bản đầu tiên vì chưa có model đang chạy để chạy song song cùng; **việc bỏ này đang chờ người phụ trách xác nhận (câu Q49)**.
 
+## 2.6a. Tách theo phương tiện và nhà vận hành (04/12/2026)
+
+Xe buýt và metro khác nhau về tốc độ và thời gian di chuyển, và mỗi phương tiện do một đội vận hành riêng, nên Guard chạy riêng cho từng phương tiện [2][8]:
+
+- **Dữ liệu và model riêng.** Mỗi phương tiện có bộ dữ liệu mô phỏng, nhãn, model (một cho xe buýt, một cho metro), số ca tối đa k và trần tốc độ riêng. Công thức bảy đặc trưng không đổi, đầu vào được lọc theo phương tiện; lượt bị từ chối không có `RouteId` không tính vào F6, F7, F12.
+- **Cảnh báo theo đơn vị.** Cảnh báo ghi `ModeId` và `OrganizationId` (nhà vận hành của chuyến `PRIMARY` mới nhất). Nhân viên một nhà vận hành chỉ thấy và duyệt cảnh báo của nhà mình; `REGULATOR` thấy và duyệt tất cả; hiện mở cảnh báo của nhà khác bị từ chối bằng mã 403, người phụ trách chưa chốt dùng 403 hay 404 [8].
+- **Hai luật ngoài model.** Liên thông: hai lượt quẹt liền kề ở hai phương tiện khác nhau với tốc độ suy ra trên 80 km/h, gửi cho đơn vị của lượt thứ hai. Cấp thẻ: từ 5 lượt bị từ chối không có `RouteId` trong 15 phút hoặc 10 lượt trong 60 phút (tính cả biên), gửi cho `REGULATOR`. Điểm rủi ro 1,00000 và mức `MEDIUM` của hai luật là giá trị demo [2]. Một thẻ đang có cảnh báo mở cùng nguồn (cùng model hoặc cùng luật) không bị báo thêm, nhưng cảnh báo của nguồn khác vẫn được ghi [8].
+- **Màn hình.** Trang Mô hình AI có hai thẻ Xe buýt và Metro; danh sách và chi tiết cảnh báo có dòng phương tiện.
+
+Điểm chưa chốt của lát này, chờ người phụ trách trả lời [8]: (1) mã trả về khi xem cảnh báo ngoài phạm vi; (2) các vai trò kiểm toán, chăm sóc khách hàng và duyệt bước một đang có quyền xem cảnh báo nhưng thuộc trung tâm bù trừ, nên thấy danh sách rỗng; (3) cảnh báo do luật có được dùng làm nhãn huấn luyện không; (4) cảnh báo model không tìm được chuyến cùng phương tiện trong 24 giờ chỉ `REGULATOR` thấy; (5) mã trả về khi hai đơn vị cùng duyệt một cảnh báo cùng lúc.
+
+Số ví dụ từng bước tính (bộ 20 thẻ chạy thật) nằm ở `docs/specs/tuan-anh/uni-97-huong-dan-cong-thuc-den-train.md`.
+
 ## 2.7. Màn hình
 
 | Màn | Đường dẫn | Việc |
@@ -104,3 +117,5 @@ Bảng 2.4. Màn hình. Trang chi tiết chia nhóm thông tin gần với trang
 [6] Hướng dẫn tổng hợp UniPass Guard, mục 12.5 và 12.5.1. (docs/specs/tuan-anh/uni-97-huong-dan-tong-hop.md)
 
 [7] Tài liệu chính thức: SageMaker Model Registry (model-registry-details), MLflow Model Registry, Vertex AI Model Registry (introduction, versioning), đọc ngày 02/12/2026. (.vibe/UNI-97/SESSION.md, mục Source search)
+
+[8] Tách model và cảnh báo theo phương tiện, Q53 đến Q74; migration V54. (.vibe/UNI-97/SPECS.md mục 4.13; server/src/main/resources/db/migration/V54__ai_guard_by_mode.sql)

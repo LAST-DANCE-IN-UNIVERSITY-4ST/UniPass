@@ -34,6 +34,7 @@ public class FraudAlertReviewServiceImpl implements FraudAlertReviewService {
     FraudAlertRepository fraudAlertRepository;
     FraudAlertMapper fraudAlertMapper;
     AiLabelService aiLabelService;
+    FraudAlertScope fraudAlertScope;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     Clock clock;
@@ -45,6 +46,7 @@ public class FraudAlertReviewServiceImpl implements FraudAlertReviewService {
         UUID reviewer = currentUserService.currentUserId();
         log.info("[FraudAlertReviewService.review] alert={} to={} by={}", alertId, newStatus, reviewer);
         FraudAlert alert = fraudAlertRepository.findById(alertId).orElseThrow(() -> new AppException(ErrorCode.FRAUD_ALERT_NOT_FOUND));
+        fraudAlertScope.requireCanReview(alert, fraudAlertScope.viewer());
         FraudAlertResponse response = apply(alert, newStatus, reviewer);
         systemLogService.log("FraudAlertReviewService", "review", "INFO", "alert " + alertId + " now " + newStatus + " by " + reviewer);
         return response;
@@ -61,6 +63,8 @@ public class FraudAlertReviewServiceImpl implements FraudAlertReviewService {
         if (alerts.size() != ids.size()) {
             throw new AppException(ErrorCode.FRAUD_ALERT_NOT_FOUND);
         }
+        FraudAlertScope.Viewer viewer = fraudAlertScope.viewer();
+        alerts.forEach(alert -> fraudAlertScope.requireCanReview(alert, viewer));
         List<FraudAlertResponse> responses = new ArrayList<>();
         for (FraudAlert alert : alerts) {
             responses.add(apply(alert, "DISMISSED", reviewer));

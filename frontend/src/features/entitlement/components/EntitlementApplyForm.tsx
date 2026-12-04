@@ -18,8 +18,11 @@ import { getMyProfile } from "../../../services/passengerProfileService"
 import type { EntitlementApplicationDto, EntitlementTypeDto } from "../../../types/entitlement"
 import type { PassengerProfileDto } from "../../../types/passengerProfile"
 import { majorSuggestions } from "../data/vnMajors"
+import { PRIVACY_POLICY_VERSION } from "../../../lib/policy/privacyPolicy"
+import { PhotoPrivacyNote, PrivacyConsent } from "../../consent/components/PrivacyConsent"
+import { isCccdPhotoFile, isPhotoWithinLimit } from "../../identity/lib/photoPreview"
 
-const IMAGE_ACCEPT = "image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
+const IMAGE_ACCEPT = "image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
 
 /** VN mobile: 0xxxxxxxxx or +84xxxxxxxxx / 84xxxxxxxxx (9 digits after 0/+84). */
 const VN_PHONE_RE = /^(?:\+?84|0)(?:3|5|7|8|9)\d{8}$/
@@ -230,6 +233,8 @@ export function EntitlementApplyForm({
   const [history, setHistory] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  // The privacy-policy box starts unticked and must be ticked to send (UNI-97 Q81).
+  const [consent, setConsent] = useState(false)
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
   const [evidenceList, setEvidenceList] = useState<UploadFile[]>([])
@@ -402,7 +407,7 @@ export function EntitlementApplyForm({
         setOcrProgress(100)
         toast.success(
           t("entitlement.ocrSuccess", {
-            fallback: "Đã đọc minh chứng — kiểm tra và sửa nếu cần rồi nộp hồ sơ.",
+            fallback: "Đã đọc minh chứng. Bạn kiểm tra, sửa nếu cần rồi nộp hồ sơ.",
           }),
         )
       } catch (err) {
@@ -441,9 +446,13 @@ export function EntitlementApplyForm({
     if (!photoEvidence) {
       showError(
         t("entitlement.fileRequired", {
-          fallback: "Cần chọn ảnh minh chứng (JPG/JPEG/PNG).",
+          fallback: "Cần chọn ảnh minh chứng (JPG, PNG hoặc WEBP, tối đa 5 MB).",
         }),
       )
+      return
+    }
+    if (!isCccdPhotoFile(photoEvidence as File) || !isPhotoWithinLimit(photoEvidence as File)) {
+      showError(t("privacy.photoTooBig", { fallback: "Ảnh lớn hơn 5 MB. Hãy chọn ảnh nhỏ hơn." }))
       return
     }
     let issuerName = values.issuerName?.trim()
@@ -484,6 +493,7 @@ export function EntitlementApplyForm({
         issuerReference,
         documentExpiry,
         photoEvidence: photoEvidence as File,
+        policyVersion: PRIVACY_POLICY_VERSION,
       })
       setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
       setUpdateOpen(false)
@@ -552,7 +562,7 @@ export function EntitlementApplyForm({
                     fallback: pendingRow.entitlementCode,
                   }),
                   fallback:
-                    "Đối tượng: {{code}}. Form đã khóa — không nộp thêm cho đến khi được duyệt hoặc từ chối.",
+                    "Đối tượng: {{code}}. Biểu mẫu đã khóa, chưa nộp thêm được cho đến khi hồ sơ được duyệt hoặc từ chối.",
                 })}
               </div>
             </div>
@@ -889,8 +899,12 @@ export function EntitlementApplyForm({
               </>
             ) : null}
 
+            <div className="mb-3 flex flex-col gap-2">
+              <PhotoPrivacyNote />
+              <PrivacyConsent checked={consent} onChange={setConsent} disabled={saving} />
+            </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="primary" htmlType="submit" loading={saving} disabled={ocrLoading}>
+              <Button type="primary" htmlType="submit" loading={saving} disabled={ocrLoading || !consent}>
                 {approvedRow
                   ? t("entitlement.submitUpdate", { fallback: "Gửi cập nhật" })
                   : t("entitlement.submit", { fallback: "Nộp hồ sơ" })}

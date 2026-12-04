@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.fraud.FraudAlertDetailResponse;
 import vn.unipass.dto.response.fraud.FraudAlertResponse;
+import vn.unipass.entity.FraudAlert;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.FraudAlertMapper;
@@ -32,6 +33,7 @@ public class FraudAlertQueryServiceImpl implements FraudAlertQueryService {
     FraudAlertRepository fraudAlertRepository;
     FraudAlertRideRepository fraudAlertRideRepository;
     FraudAlertMapper fraudAlertMapper;
+    FraudAlertScope fraudAlertScope;
     SystemLogService systemLogService;
 
     // Newest first, no filter: the original UNI-100 list. Source: UNI-100 Q2 a.
@@ -49,10 +51,19 @@ public class FraudAlertQueryServiceImpl implements FraudAlertQueryService {
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_PAGE_SIZE);
         log.info("[FraudAlertQueryService.list] status={} page={} size={}", status, safePage, safeSize);
         PageRequest pageRequest = PageRequest.of(safePage, safeSize);
-        Page<FraudAlertResponse> result = (status == null || status.isBlank()
-                ? fraudAlertRepository.findAllByOrderByCreatedAtDesc(pageRequest)
-                : fraudAlertRepository.findByStatusOrderByCreatedAtDesc(status, pageRequest))
-                .map(fraudAlertMapper::toResponse);
+        FraudAlertScope.Viewer viewer = fraudAlertScope.viewer();
+        boolean noStatus = status == null || status.isBlank();
+        Page<FraudAlert> found;
+        if (viewer.seesAll()) {
+            found = noStatus ? fraudAlertRepository.findAllByOrderByCreatedAtDesc(pageRequest)
+                    : fraudAlertRepository.findByStatusOrderByCreatedAtDesc(status, pageRequest);
+        } else if (viewer.organizationId() == null) {
+            found = Page.empty(pageRequest);
+        } else {
+            found = noStatus ? fraudAlertRepository.findByOrganizationIdOrderByCreatedAtDesc(viewer.organizationId(), pageRequest)
+                    : fraudAlertRepository.findByOrganizationIdAndStatusOrderByCreatedAtDesc(viewer.organizationId(), status, pageRequest);
+        }
+        Page<FraudAlertResponse> result = found.map(fraudAlertMapper::toResponse);
         systemLogService.log("FraudAlertQueryService", "list", "INFO",
                 "status=" + status + " page=" + safePage + " size=" + safeSize + " total=" + result.getTotalElements());
         return PageResponse.<FraudAlertResponse>builder()
@@ -69,8 +80,10 @@ public class FraudAlertQueryServiceImpl implements FraudAlertQueryService {
     @Transactional(readOnly = true)
     public FraudAlertDetailResponse detail(UUID alertId) {
         log.info("[FraudAlertQueryService.detail] alert={}", alertId);
-        FraudAlertDetailResponse response = fraudAlertMapper.toDetailResponse(fraudAlertRepository.findById(alertId)
-                .orElseThrow(() -> new AppException(ErrorCode.FRAUD_ALERT_NOT_FOUND)));
+        FraudAlert alert = fraudAlertRepository.findById(alertId)
+                .orElseThrow(() -> new AppException(ErrorCode.FRAUD_ALERT_NOT_FOUND));
+        fraudAlertScope.requireCanSee(alert, fraudAlertScope.viewer());
+        FraudAlertDetailResponse response = fraudAlertMapper.toDetailResponse(alert);
         response.setRides(fraudAlertRideRepository.findByFraudAlertId(alertId).stream().map(fraudAlertMapper::toEvidence).toList());
         return response;
     }

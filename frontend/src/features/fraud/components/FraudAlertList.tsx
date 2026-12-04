@@ -11,7 +11,7 @@ import { dismissFraudAlerts, listFraudAlerts } from "../../../services/fraudAler
 import { useAuthStore } from "../../../stores/authStore"
 import type { FraudAlertDto, FraudAlertStatus } from "../../../types/fraud"
 import { FraudAlertDrawer } from "./FraudAlertDrawer"
-import { alertTypeLabel, severityLabel, statusLabel } from "../lib/fraudView"
+import { alertTypeLabel, modeLabel, severityLabel, statusLabel } from "../lib/fraudView"
 import { RandomSamplesCard } from "./RandomSamplesCard"
 
 export function FraudAlertList() {
@@ -141,6 +141,11 @@ export function FraudAlertList() {
                 title: t("fraud.type", { fallback: "Loại" }),
                 dataIndex: "alertType",
                 render: (value: string) => <Tag>{alertTypeLabel(value)}</Tag>,
+              },
+              {
+                title: t("fraud.mode", { fallback: "Phương tiện" }),
+                dataIndex: "modeId",
+                render: (value: number | null) => modeLabel(value),
               },
               {
                 title: t("fraud.severity", { fallback: "Mức" }),
