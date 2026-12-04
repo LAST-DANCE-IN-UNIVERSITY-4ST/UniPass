@@ -24,6 +24,18 @@ public interface PassengerEntitlementRepository extends JpaRepository<PassengerE
             @Param("entitlementClass") String entitlementClass,
             @Param("onDate") LocalDate onDate);
 
+    /** EntitlementCode of every APPROVED entitlement in force on a date, in code order (UNI-91 SPECS 1.50). */
+    @Query(
+            value = """
+                    select distinct et.EntitlementCode from tblPassengerEntitlement pe
+                    join tblEntitlementType et on pe.EntitlementTypeId = et.EntitlementTypeId
+                    where pe.PassengerId = :passengerId and pe.ApprovalStatus = 'APPROVED'
+                    and pe.ValidFrom <= :onDate and (pe.ValidTo is null or pe.ValidTo >= :onDate)
+                    order by et.EntitlementCode
+                    """,
+            nativeQuery = true)
+    List<String> findActiveEntitlementCodes(@Param("passengerId") UUID passengerId, @Param("onDate") LocalDate onDate);
+
     List<PassengerEntitlement> findByPassengerIdAndApprovalStatus(UUID passengerId, String approvalStatus);
 
     List<PassengerEntitlement> findByPassengerIdOrderByCreatedAtDesc(UUID passengerId);

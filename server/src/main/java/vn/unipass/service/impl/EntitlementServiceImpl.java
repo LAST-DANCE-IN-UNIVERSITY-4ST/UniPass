@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerRepository;
 import vn.unipass.service.EntitlementService;
 import vn.unipass.service.SystemLogService;
 
@@ -21,6 +22,7 @@ import vn.unipass.service.SystemLogService;
 public class EntitlementServiceImpl implements EntitlementService {
 
     PassengerEntitlementRepository passengerEntitlementRepository;
+    PassengerRepository passengerRepository;
     SystemLogService systemLogService;
 
     @Override
@@ -51,5 +53,17 @@ public class EntitlementServiceImpl implements EntitlementService {
         systemLogService.log("EntitlementService", "hasValidFreeEntitlement", "INFO",
                 "passenger=" + passengerId + " entitled=" + entitled);
         return entitled;
+    }
+
+    // The entitlement codes in force for the passenger behind a login; empty when the user is not a passenger. Source: UNI-91 SPECS 1.50.
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> activeEntitlementCodes(UUID userAccountId, LocalDate onDate) {
+        log.info("[EntitlementService.activeEntitlementCodes] user {} on {}", userAccountId, onDate);
+        List<String> codes = passengerRepository.findByUserAccountId(userAccountId)
+                .map(passenger -> passengerEntitlementRepository.findActiveEntitlementCodes(passenger.getPassengerId(), onDate))
+                .orElse(List.of());
+        log.info("[EntitlementService.activeEntitlementCodes] codes={}", codes.size());
+        return codes;
     }
 }

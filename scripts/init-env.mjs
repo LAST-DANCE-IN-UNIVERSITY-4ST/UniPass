@@ -86,7 +86,7 @@ const KEYS = [
   ["JOURNEY_METRO_HEADWAY_MIN", "6", "Estimated metro headway (min); the wait is half of it (demo value)"],
   ["JOURNEY_MAX_TRANSFERS", "2", "Most transfers in a journey"],
   ["JOURNEY_MAX_CANDIDATES", "5", "Candidates kept after the Pareto filter"],
-  ["JOURNEY_MAX_RESULTS", "3", "Journeys returned to the passenger"],
+  ["JOURNEY_MAX_RESULTS", "5", "Journeys returned to the passenger"],
   ["JOURNEY_LOW_WALLET_VND", "20000", "Wallet balance (VND) below which the cost weight is raised"],
   ["JOURNEY_W_IN_VEHICLE", "1000000", "Ranking weight per in-vehicle minute (micro-minutes)"],
   ["JOURNEY_W_WAIT", "2000000", "Ranking weight per waiting minute (micro-minutes)"],
@@ -120,6 +120,8 @@ const KEYS = [
   ["GUARD_SIM_NORMAL_CARDS", "9800", "Simulated normal cards per transport mode created by the Guard simulation, example of Q57 (UNI-97 Q12, Q57)"],
   ["GUARD_SIM_FRAUD_CARDS", "200", "Simulated fraud cards per transport mode created by the Guard simulation, example of Q57 (UNI-97 Q12, Q57)"],
   ["GUARD_SIM_SEED", "42", "Random seed of the Guard simulation (UNI-97 Q12)"],
+  ["JOURNEY_RESULT_SIGNING_KEY", 32, "Secret that keys the HMAC-SHA256 signature of a journey search result (UNI-91 Q70)"],
+  ["JOURNEY_REAL_RETENTION_MONTHS", "12", "Calendar months real journey queries are kept before the background job deletes them (UNI-91 Q60)"],
   // Notification (UNI-81): Redis only carries a "new notification for user X" signal; Postgres keeps every notification.
   ["REDIS_HOST", "localhost", "Redis host for the notification signal. Docker compose overrides it with the service name"],
   ["REDIS_PORT", "6379", "Redis port"],

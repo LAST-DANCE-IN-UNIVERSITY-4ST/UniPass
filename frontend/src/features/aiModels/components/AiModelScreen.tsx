@@ -10,7 +10,7 @@ import { getActiveCard, listDatasets, listVersions } from "../../../services/aiM
 import { useAuthStore } from "../../../stores/authStore"
 import type { DatasetCard, JourneyModelCard } from "../../../types/aiModel"
 import { DatasetsTab } from "./DatasetsTab"
-import { OverviewTab } from "./OverviewTab"
+import { VersionReport } from "./VersionReport"
 import { TrainTab } from "./TrainTab"
 import { VersionsTab } from "./VersionsTab"
 
@@ -80,7 +80,7 @@ export function AiModelScreen() {
                 key: "overview",
                 label: t("aiModels.tab.overview", { fallback: "Tổng quan" }),
                 children: active ? (
-                  <OverviewTab card={active} />
+                  <VersionReport card={active} />
                 ) : (
                   <Alert type="warning" showIcon title={t("aiModels.noActive", { fallback: "Chưa có phiên bản nào đang phục vụ. Hãy huấn luyện một phiên bản ở tab Huấn luyện." })} />
                 ),
@@ -96,9 +96,9 @@ export function AiModelScreen() {
                 children: (
                   <TrainTab
                     datasets={datasets}
+                    versionNames={versions.map((v) => v.label ?? "")}
                     canManage={canManage}
                     onTrained={() => reload()}
-                    onOpenVersions={() => setTab("versions")}
                   />
                 ),
               },

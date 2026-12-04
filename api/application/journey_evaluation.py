@@ -3,7 +3,7 @@
 Rankers: always the fastest, always the cheapest, the hand-set weights of SPECS Q13, and the trained model, whatever its
 algorithm. A trained model is passed as a `scorer`: a function from a sample to the probability of each candidate.
 Metrics against the candidate the passenger chose: Top-1 hit rate, MRR, NDCG@3. Sensitivity: the hidden weights of one group
-of factors move by 30 percent and the same trained model is scored again (only for samples whose group is a simulated one).
+of factors move by 30 percent and the same trained model is scored again (only for samples whose persona is a simulated one).
 Source: docs/specs/architecture/04-huong-dan-ai-goi-y-hanh-trinh.md §10.3.
 """
 
@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from application.journey_dataset import GROUPS, Sample, rechoose
+from application.journey_dataset import PERSONAS, Sample, persona_of, rechoose
 from domain.journey_ranking import Betas, rank
 
 Scorer = Callable[[Sample], list[float]]
@@ -89,16 +89,16 @@ def _scaled(betas: Betas, group: str, factor: float) -> Betas:
     return replace(betas, **{group: getattr(betas, group) * factor})
 
 
-def sensitivity(samples: list[Sample], learned: Scorer) -> dict:
+def sensitivity(samples: list[Sample], learned: Scorer, simulated: bool = True) -> dict:
     """The trained model against the baselines when the hidden weights of one factor group move by 30 percent.
 
-    Only meaningful when every sample belongs to a simulated group; an uploaded dataset has no hidden weights, so it gets none.
+    Only meaningful for a simulated dataset whose every sample matches a persona; real and uploaded data have no hidden weights, so they get none.
     """
-    if any(s.group not in GROUPS for s in samples):
+    if not simulated or any(persona_of(s) is None for s in samples):
         return {}
     result = {}
     for group in SENSITIVITY_GROUPS:
         for factor in SENSITIVITY_FACTORS:
-            shifted = {name: _scaled(g.betas, group, factor) for name, g in GROUPS.items()}
+            shifted = {name: _scaled(p.betas, group, factor) for name, p in PERSONAS.items()}
             result[f"{group} x{factor}"] = compare(rechoose(samples, SENSITIVITY_SEED, shifted), learned)
     return result

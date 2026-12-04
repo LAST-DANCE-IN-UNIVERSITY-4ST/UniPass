@@ -21,7 +21,7 @@ export function HitBars({ card }: HitBarsProps) {
       fallback: { learnedModel: "AI (mô hình học)", handWeights: "Trọng số đặt tay", alwaysFastest: "Luôn chọn nhanh nhất", alwaysCheapest: "Luôn chọn rẻ nhất" }[key],
     })
   return (
-    <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t("aiModels.hitsTitle", { fallback: "AI chọn đúng bao nhiêu lần trong 100?" })}>
+    <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t("aiModels.hitsTitle", { fallback: "AI chọn đúng bao nhiêu phần trăm?" })}>
       {hitRows(card).map(({ key, value }) => (
         <li key={key} className="grid grid-cols-[minmax(7rem,10rem)_1fr_3.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_4rem]">
           <span className={key === "learnedModel" ? "font-semibold text-text" : "text-text-muted"}>{label(key)}</span>
@@ -29,7 +29,7 @@ export function HitBars({ card }: HitBarsProps) {
             <span className={`block h-full rounded-full ${BAR_COLOR[key]}`} style={{ width: `${value}%` }} />
           </span>
           <span className={`text-right tabular-nums ${key === "learnedModel" ? "font-semibold text-text" : "text-text-muted"}`}>
-            {t("aiModels.outOf", { fallback: "{{n}}/100", n: value })}
+            {t("aiModels.outOf", { fallback: "{{n}}%", n: value })}
           </span>
         </li>
       ))}

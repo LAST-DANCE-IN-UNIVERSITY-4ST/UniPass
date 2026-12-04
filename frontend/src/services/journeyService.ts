@@ -17,3 +17,14 @@ export async function recommendJourneys(request: JourneyRecommendRequest): Promi
   const response = await apiRequest<JourneyRecommendResponse>("/journeys/recommend", { method: "POST", body: request })
   return { ...response, rankingModel: response.rankingModel ?? "FALLBACK_RULE", rankingModelVersion: response.rankingModelVersion ?? "", journeys: response.journeys.map(withDefaults) }
 }
+
+/**
+ * Tells the server which journey a logged-in passenger opened, so the whole search is saved to the real dataset. The server checks the
+ * signed result; nothing about the search is stored until this call. A failure is not shown to the passenger. UNI-91 SPECS 1.49, 1.52.
+ */
+export async function chooseJourney(queryId: string, resultToken: string, candidateNo: number): Promise<void> {
+  await apiRequest<void>(`/journeys/queries/${encodeURIComponent(queryId)}/choice`, {
+    method: "POST",
+    body: { resultToken, candidateNo },
+  })
+}

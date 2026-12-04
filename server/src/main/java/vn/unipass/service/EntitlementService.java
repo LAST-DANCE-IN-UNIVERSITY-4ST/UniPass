@@ -1,6 +1,7 @@
 package vn.unipass.service;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -22,5 +23,13 @@ public interface EntitlementService {
      */
     default boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
         return false;
+    }
+
+    /**
+     * EntitlementCode of every APPROVED entitlement in force on the day for the passenger behind a login (a PRIORITY or FREE type),
+     * in code order. Empty for a user who is not a passenger. Read only. Source: .vibe/UNI-91 SPECS 1.50, 1.56.
+     */
+    default List<String> activeEntitlementCodes(UUID userAccountId, LocalDate onDate) {
+        return List.of();
     }
 }
