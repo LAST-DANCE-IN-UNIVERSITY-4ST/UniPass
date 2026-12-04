@@ -1,4 +1,58 @@
-# UNI-91 Gợi ý hành trình: bàn giao
+# UNI-91 Gợi ý hành trình: bàn giao lần 2 (mở lại 03/12/2026)
+
+Ngày 04/12/2026. Trạng thái: `approve ui` và `approve 4` đã nhận ngày 04/12/2026. Chưa commit: người dùng commit rồi gửi `approve 5`. Chỉ chạy `auto-review` (theo yêu cầu người dùng), **không** chạy `auto-review-docs` và `auto-review-round2`, nên không có `REVIEW-2.md` và không có điểm vòng 2.
+
+## Làm gì
+- **Lưu dữ liệu thật:** khi khách đăng nhập bấm một hành trình, server ghi mọi hành trình đã hiện (tối đa 5) vào `tblJourneyChoiceRecord` của tập `real`, hành trình được bấm có `Chosen = true`; bấm hành trình khác thì thay lần trước; không bấm thì không ghi. Kết quả tìm được ký HMAC-SHA256 nên khách không sửa được dòng dữ liệu. Không lưu mã khách, không toạ độ. Loại đối tượng lấy từ `tblEntitlementType` còn hiệu lực. Tiến trình nền xóa dòng `real` quá 12 tháng.
+- **Dữ liệu và phiên bản ở PostgreSQL:** ba bảng mới (`V52`): `tblJourneyDataset`, `tblJourneyChoiceRecord`, `tblJourneyModelVersion`. Dịch vụ AI không còn giữ tệp hay trạng thái; mỗi yêu cầu xếp hạng mang hệ số của phiên bản đang dùng. Quyền `AI:READ` và `AI:MANAGE`.
+- **Màn "Mô hình AI":** huấn luyện với thanh chia tập 50 đến 95 (mặc định 80), mô hình LOGIT, xem trước tập dữ liệu có phân trang, β₀ chỉnh được, tên phiên bản không bắt buộc, tiến trình ba bước; tập dữ liệu có bộ lọc, sửa tên, tải lên có xem trước, popup chi tiết có lọc; phiên bản có bộ lọc. Trang Tổng quan và trang chi tiết phiên bản dùng chung một báo cáo (kết luận bằng phần trăm, so với các cách xếp hạng khác, mỗi yếu tố tương đương bao nhiêu phút ngồi xe, cách huấn luyện, đánh giá chi tiết).
+- **Bỏ:** tạo tập mô phỏng (Q79), "Tập mô phỏng gốc" trong danh sách (Q80), khoảng ngày khi huấn luyện (Q78), số vòng tối đa và hai sức kéo trên giao diện (Q83, API vẫn nhận tùy chọn), độ nhạy trên giao diện (Q85).
+- AI không tính hay ghi số tiền; cước chỉ là đặc trưng sao chép từ máy chủ.
+
+## Kết quả kiểm thử (04/12/2026, chi tiết ở `TEST.md`)
+| Lớp | Kết quả |
+|---|---|
+| `TEST.md` (`test-report --write`) | 106 ca đạt, 57 ca chưa test; 61 "gate blocker" |
+| Java mới của task | `JourneyResultSignerTest`, `JourneyDatasetConverterTest`, `JourneyChoiceServiceImplTest`, `JourneyRecordRetentionJobTest` (20 đạt); `JourneyChoiceScenarioTest` (5 đạt); `SchemaMigrationTest` (30 đạt); `AiModelServiceImplTest` (13), `AiModelScenarioTest` (6), `HttpAiModelClientTest` (6) đạt |
+| Toàn bộ Java | 1457 test, 7 lỗi ở ba lớp `Uni95*` của UNI-95 (đã có từ trước) và 1 lỗi `TapRuleAScenarioTest` (module tap, chạy riêng thì đạt 2/2) |
+| pytest `api/` | 54 đạt trước khi thêm U73; `test_journey_training.py` 22 đạt sau khi thêm; chưa chạy lại toàn bộ `api/tests` sau sửa F10 |
+| Vitest `tests/features/journey` và `aiModels` | 47 đạt (trước các sửa sau rà soát; chưa chạy lại) |
+| Toàn bộ Vitest | 14 file lỗi ở auth, gate, thông báo, điều hướng; chưa đối chiếu với HEAD sạch |
+| `tsc`, ESLint, `check-i18n` | sạch trên mã của task (`tsc` còn 2 lỗi cũ trong `.next/types`) |
+| `check-design-tokens` | 484 lỗi toàn kho, không có lỗi ở `aiModels` |
+| Hồi quy số đã khóa | nằm trong lần chạy toàn bộ Java; 8.595; 18.625; 216.585 + 83.415 = 300.000 không đổi |
+| `docs/api` | tạo lại bằng `mvnw spring-boot:run` chạy tay (`unipass.sh docs` lỗi vì Git Bash thiếu `setsid`); `export-openapi --check`: up to date |
+
+## Kết luận đối chiếu
+`KHÔNG KHỚP` (`REVIEW.md`). Còn mở 4 Major (F1, F2, F3 đã sửa phần nhật ký thiết kế, F4), 4 câu hỏi CRITICAL chưa có Answer (H1 đến H4) và 57 ca TEST.md chưa test.
+
+## Việc còn mở
+1. **H1 token kết quả tìm:** không hết hạn, không gắn với tài khoản; bấm lại với token cũ hồi sinh truy vấn admin đã xóa.
+2. **H2:** mọi tài khoản đăng nhập (kể cả nhân viên) ghi được vào tập `real`; spec nói passenger.
+3. **H3:** không giới hạn số truy vấn một tài khoản được ghi.
+4. **H4:** kích hoạt được phiên bản có hệ số phút trên xe hoặc cước ≤ 0.
+5. **F1:** xóa phiên bản số cao nhất rồi huấn luyện lại dùng lại số và mã cũ (trái spec 1.46); sửa bằng sequence là đổi lược đồ, chờ người quyết định.
+6. **F2:** `RouteIds` và `RankingSource` được tính và ký nhưng không ghi (hai cột luôn rỗng, Q71).
+7. **F4:** `TEST.md` còn các hàng T82, T86, T92, T94 đến T96, T100, T103 đến T107 mô tả tính năng đã bỏ; mục "Unit-test run" chưa cập nhật; 57 ca chưa test (nhiều ca màn hình).
+8. `docs/overview` UNI-91 (ba chương) chưa cập nhật cho vòng này; SPECS mục 6 chưa đối chiếu lại.
+9. Lỗi Minor còn lại trong `REVIEW.md`: F6, F8, F9, F11, F14.
+
+## Thay đổi cần báo chủ module
+- **Bảo:** ba bảng mới và dịch vụ AI không giữ tệp (ghi ở `docs/database/10-ai.md`, Nhật ký thay đổi thiết kế); migration `V52` đã sửa tại chỗ nên DB dev đã chạy `V52` cũ cần tạo lại.
+- **Kiên:** quyền `AI:READ` và `AI:MANAGE` (V51) không đổi.
+
+## Môi trường
+Biến mới (tên, không giá trị): `JOURNEY_RESULT_SIGNING_KEY` (bí mật, bắt buộc), `JOURNEY_REAL_RETENTION_MONTHS`; `JOURNEY_MAX_RESULTS` đổi từ 3 thành 5. Chạy `node scripts/init-env.mjs` để bổ sung vào `.env`, rồi dựng lại container: `docker compose up -d --build --wait server ai`.
+
+## Lệnh đã dùng
+`bash scripts/unipass.sh test <lớp>` và toàn bộ; `cd api; python -m pytest`; `cd frontend; npx tsc --noEmit`, `npx eslint`, `node ../.cursor/skills/unipass-frontend/scripts/check-i18n.mjs`; Vitest từ PowerShell ổ `D:` hoa; `node scripts/test-report.mjs UNI-91 --write`; `node scripts/export-openapi.mjs http://localhost:8090` (máy chủ tạm chạy tay).
+
+## Thông điệp commit đề xuất
+`UNI-91: save real journey choices to the database, versions and datasets in PostgreSQL, rebuilt model report screens`
+
+---
+
+## Giao lần 1 (23/11/2026, đã commit): xếp hạng bằng AI, dữ liệu, phiên bản
 
 Ngày 23/11/2026. Trạng thái: `approve 4` đã nhận ngày 23/11/2026; 118 file đã stage (không gồm `.env`, `node_modules`, `frontend/test-results`). Chưa commit: người dùng commit rồi gửi `approve 5`.
 

@@ -137,6 +137,7 @@ public enum ResponseMessage {
 
     // --- UNI-91: JOURNEY ---
     JOURNEY_RECOMMEND_SUCCESS("Gợi ý hành trình thành công"),
+    JOURNEY_CHOICE_RECORDED("Đã ghi lựa chọn hành trình"),
 
     // --- UNI-91 part 3: AI MODEL ---
     AI_MODEL_CARD_SUCCESS("Lấy thẻ mô hình AI thành công"),
@@ -145,10 +146,13 @@ public enum ResponseMessage {
     AI_MODEL_VERSION_UPDATED("Đã cập nhật phiên bản mô hình AI"),
     AI_MODEL_VERSION_DELETED("Đã xóa phiên bản mô hình AI"),
     AI_MODEL_TRAIN_SUCCESS("Huấn luyện phiên bản mới thành công"),
+    AI_MODEL_TRAIN_STATUS_SUCCESS("Lấy trạng thái huấn luyện thành công"),
     AI_MODEL_DATASET_LIST_SUCCESS("Lấy danh sách tập dữ liệu thành công"),
     AI_MODEL_DATASET_SUCCESS("Lấy tập dữ liệu thành công"),
     AI_MODEL_DATASET_CREATED("Đã tạo tập dữ liệu mới"),
-    AI_MODEL_DATASET_DELETED("Đã xóa tập dữ liệu");
+    AI_MODEL_DATASET_DELETED("Đã xóa tập dữ liệu"),
+    AI_MODEL_DATASET_UPDATED("Đã đổi tên tập dữ liệu"),
+    AI_MODEL_QUERY_DELETED("Đã xóa truy vấn khỏi tập dữ liệu");
 
     private final String message;
 

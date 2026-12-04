@@ -2,15 +2,17 @@
 
 import { useState } from "react"
 import { InboxOutlined, QuestionCircleOutlined } from "@ant-design/icons"
-import { App, Input, Modal, Tooltip, Upload } from "antd"
+import { Alert, App, Input, Modal, Table, Tooltip, Upload } from "antd"
 import type { UploadFile } from "antd"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { uploadDataset } from "../../../services/aiModelService"
 import type { DatasetCard } from "../../../types/aiModel"
+import { previewCsv, type CsvPreview } from "../lib/csvPreview"
 import { isNameTaken } from "../lib/modelView"
 
 const MAX_BYTES = 5 * 1024 * 1024
+const PREVIEW_PAGE_SIZE = 10
 
 type UploadDatasetModalProps = {
   open: boolean
@@ -28,12 +30,16 @@ export function UploadDatasetModal({ open, existingNames, onClose, onUploaded }:
   const [name, setName] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<CsvPreview | null>(null)
+  const [previewPage, setPreviewPage] = useState(1)
   const nameTaken = isNameTaken(name, existingNames)
 
   const close = () => {
     setFiles([])
     setName("")
     setError(null)
+    setPreview(null)
+    setPreviewPage(1)
     onClose()
   }
 
@@ -65,14 +71,14 @@ export function UploadDatasetModal({ open, existingNames, onClose, onUploaded }:
       cancelText={t("common.cancel", { fallback: "Hủy" })}
       okButtonProps={{ disabled: files.length === 0 || nameTaken, loading: busy }}
       onOk={submit}
-      width="min(560px, calc(100vw - 24px))"
+      width="min(860px, calc(100vw - 24px))"
     >
       <p className="mt-0 text-sm text-text-muted">
         {t("aiModels.uploadHelp", { fallback: "Tệp .csv, tối đa 5 MB và 20.000 dòng." })}
         <Tooltip
           title={t("aiModels.uploadFormat", {
             fallback:
-              "Các cột: query_id, group, priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Mỗi truy vấn cần từ 2 hành trình và đúng một dòng chosen = 1.",
+              "Các cột: query_id, searched_at (có thể trống), entitlements (mã loại đối tượng nối bằng dấu |, có thể trống), priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Mỗi truy vấn cần từ 2 hành trình và đúng một dòng chosen = 1.",
           })}
         >
           <QuestionCircleOutlined className="ml-2" />
@@ -98,8 +104,16 @@ export function UploadDatasetModal({ open, existingNames, onClose, onUploaded }:
             return Upload.LIST_IGNORE
           }
           setError(null)
+          file
+            .text()
+            .then((text) => {
+              setPreview(previewCsv(text))
+              setPreviewPage(1)
+            })
+            .catch(() => setPreview(null))
           return false
         }}
+        onRemove={() => setPreview(null)}
         onChange={({ fileList }) => setFiles(fileList.slice(-1))}
       >
         <p className="m-0 text-3xl text-primary">
@@ -107,6 +121,34 @@ export function UploadDatasetModal({ open, existingNames, onClose, onUploaded }:
         </p>
         <p className="m-0 text-sm text-text">{t("aiModels.uploadDrop", { fallback: "Bấm hoặc kéo tệp .csv vào đây" })}</p>
       </Upload.Dragger>
+      {files.length > 0 && preview ? (
+        <div className="mt-3 flex flex-col gap-2">
+          <span className="text-sm font-semibold text-text">{t("aiModels.uploadPreview", { fallback: "Xem trước tệp" })}</span>
+          {preview.header.length === 0 ? (
+            <Alert type="warning" showIcon title={t("aiModels.uploadEmpty", { fallback: "Tệp trống." })} />
+          ) : (
+            <>
+              <Table<Record<string, string>>
+                size="small"
+                pagination={{
+                  current: previewPage,
+                  pageSize: PREVIEW_PAGE_SIZE,
+                  showSizeChanger: false,
+                  onChange: setPreviewPage,
+                  showTotal: (total, range) => t("aiModels.rowRange", { fallback: "{{from}}–{{to}} / {{total}}", from: range[0], to: range[1], total }),
+                }}
+                scroll={{ x: true }}
+                rowKey="_row"
+                dataSource={preview.rows.map((cells, index) => ({ _row: String(index), ...Object.fromEntries(preview.header.map((name, i) => [name, cells[i] ?? ""])) }))}
+                columns={preview.header.map((name) => ({ title: name, dataIndex: name }))}
+              />
+              <span className="text-xs text-text-muted">
+                {t("aiModels.uploadPreviewNote", { fallback: "Chỉ để xem. Máy chủ vẫn kiểm tra cả tệp khi tải lên." })}
+              </span>
+            </>
+          )}
+        </div>
+      ) : null}
       {error ? <p className="mb-0 mt-3 text-sm text-danger">{error}</p> : null}
     </Modal>
   )

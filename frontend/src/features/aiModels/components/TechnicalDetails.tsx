@@ -1,71 +1,57 @@
 "use client"
 
-import { Collapse, Table } from "antd"
+import { Card, Table } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { JourneyModelCard } from "../../../types/aiModel"
-import { groupLine } from "../lib/labels"
-import { betaRows } from "../lib/modelView"
+import { entitlementName } from "../lib/labels"
+import { betaRows, groupRows } from "../lib/modelView"
 import { ModelMetrics } from "./ModelMetrics"
 
 type TechnicalDetailsProps = { card: JourneyModelCard }
 
-/** The statistics behind a version (weights or feature importance, Top-1, MRR, NDCG@3, noise, sensitivity), folded away by default. UNI-91 SPECS 1.35. */
+/** The statistics behind a version (weights per group, Top-1, MRR, NDCG@3, noise), always shown. UNI-91 SPECS 1.35. */
 export function TechnicalDetails({ card }: TechnicalDetailsProps) {
   const { t } = useTranslation()
-  const featureRows = Object.entries(card.importance)
-    .sort((a, b) => b[1] - a[1])
-    .map(([key, share]) => ({ key, share }))
 
   return (
-    <Collapse
-      items={[
-        {
-          key: "technical",
-          label: t("aiModels.technical.title", { fallback: "Chi tiết kỹ thuật (dành cho người làm thống kê)" }),
-          children: (
-            <div className="flex flex-col gap-4">
-              <ul className="m-0 list-disc pl-5 text-sm text-text-muted">
-                <li>{t("aiModels.glossary.top1", { fallback: "Top-1: tỉ lệ AI xếp đúng hành trình khách chọn lên vị trí số 1." })}</li>
-                <li>{t("aiModels.glossary.mrr", { fallback: "MRR: trung bình của 1 chia vị trí của hành trình khách chọn; càng gần 1 càng tốt." })}</li>
-                <li>{t("aiModels.glossary.ndcg", { fallback: "NDCG@3: điểm thưởng khi hành trình khách chọn nằm trong 3 vị trí đầu." })}</li>
-              </ul>
-              <p className="m-0 text-sm text-text-muted">
-                {t("aiModels.technical.groups", { fallback: "Số truy vấn theo nhóm: {{line}}", line: groupLine(card.groupCounts, t) })}
-              </p>
-              {card.contribAvailable ? (
-                <Table<{ key: string; weight: number; inVehicleMin: number }>
-                  size="small"
-                  pagination={false}
-                  rowKey="key"
-                  scroll={{ x: true }}
-                  dataSource={betaRows(card)}
-                  columns={[
-                    { title: t("aiModels.factorCol", { fallback: "Yếu tố" }), render: (_: unknown, row) => t(`aiModels.factor.${row.key}`, { fallback: row.key }) },
-                    { title: t("aiModels.weightCol", { fallback: "Hệ số" }), render: (_: unknown, row) => row.weight.toFixed(3) },
-                    {
-                      title: t("aiModels.meaningCol", { fallback: "Quy ra phút trên xe" }),
-                      render: (_: unknown, row) => t("aiModels.meaning", { fallback: "≈ {{n}} phút trên xe", n: row.inVehicleMin.toFixed(1) }),
-                    },
-                  ]}
-                />
-              ) : (
-                <Table<{ key: string; share: number }>
-                  size="small"
-                  pagination={false}
-                  rowKey="key"
-                  scroll={{ x: true }}
-                  dataSource={featureRows}
-                  columns={[
-                    { title: t("aiModels.factorCol", { fallback: "Yếu tố" }), render: (_: unknown, row) => t(`aiModels.feature.${row.key}`, { fallback: row.key }) },
-                    { title: t("aiModels.importanceCol", { fallback: "Mức quan trọng" }), render: (_: unknown, row) => `${(row.share * 100).toFixed(1)}%` },
-                  ]}
-                />
-              )}
-              <ModelMetrics card={card} />
-            </div>
-          ),
-        },
-      ]}
-    />
+    <Card className="border-border shadow-card" title={t("aiModels.technical.title", { fallback: "Đánh giá chi tiết" })}>
+      <div className="flex flex-col gap-4">
+        <>
+          <Table<{ key: string; weight: number; inVehicleMin: number }>
+            size="small"
+            pagination={false}
+            rowKey="key"
+            scroll={{ x: true }}
+            dataSource={betaRows(card)}
+            columns={[
+              { title: t("aiModels.factorCol", { fallback: "Yếu tố" }), render: (_: unknown, row) => t(`aiModels.factor.${row.key}`, { fallback: row.key }) },
+              { title: t("aiModels.weightCol", { fallback: "Hệ số" }), render: (_: unknown, row) => row.weight.toFixed(3) },
+              {
+                title: t("aiModels.meaningCol", { fallback: "Quy ra phút trên xe" }),
+                render: (_: unknown, row) => t("aiModels.meaning", { fallback: "≈ {{n}} phút trên xe", n: row.inVehicleMin.toFixed(1) }),
+              },
+            ]}
+          />
+          <p className="m-0 text-sm text-text-muted">
+            {t("aiModels.technical.deltaHelp", { fallback: "Hệ số chờ, đi bộ và chuyển tuyến mà từng loại đối tượng được chấm điểm. Loại có từ 30 truy vấn có hệ số riêng; loại còn lại dùng đúng hệ số chung ở bảng trên." })}
+          </p>
+          <Table<{ code: string; count: number; wait: number; walk: number; transfer: number }>
+            size="small"
+            pagination={false}
+            rowKey="code"
+            scroll={{ x: true }}
+            dataSource={groupRows(card)}
+            columns={[
+              { title: t("aiModels.technical.entitlementCol", { fallback: "Loại đối tượng" }), render: (_: unknown, row) => entitlementName(row.code, t) },
+              { title: t("aiModels.groupQueries", { fallback: "Số truy vấn" }), dataIndex: "count" },
+              { title: t("aiModels.factor.wait", { fallback: "Chờ" }), render: (_: unknown, row) => row.wait.toFixed(3) },
+              { title: t("aiModels.factor.walk", { fallback: "Đi bộ" }), render: (_: unknown, row) => row.walk.toFixed(3) },
+              { title: t("aiModels.factor.transfer", { fallback: "Chuyển tuyến" }), render: (_: unknown, row) => row.transfer.toFixed(3) },
+            ]}
+          />
+        </>
+        <ModelMetrics card={card} />
+      </div>
+    </Card>
   )
 }

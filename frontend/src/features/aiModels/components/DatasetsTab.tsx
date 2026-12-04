@@ -1,15 +1,17 @@
 "use client"
 
-import { useState } from "react"
-import { DeleteOutlined, EyeOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons"
-import { App, Button, Card, Popconfirm, Table, Tag, Tooltip } from "antd"
+import { useMemo, useState } from "react"
+import { DeleteOutlined, EditOutlined, EyeOutlined, UploadOutlined } from "@ant-design/icons"
+import { App, Button, Card, Popconfirm, Select, Table, Tag, Tooltip } from "antd"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { deleteDataset } from "../../../services/aiModelService"
 import type { DatasetCard } from "../../../types/aiModel"
+import { EMPTY_DATASET_FILTER, filterDatasets, type DatasetFilter } from "../lib/filters"
 import { formatDateTime, sourceName } from "../lib/labels"
-import { CreateDatasetModal } from "./CreateDatasetModal"
 import { DatasetDetailModal } from "./DatasetDetailModal"
+import { ListFilterBar } from "./ListFilterBar"
+import { EditDatasetModal } from "./EditDatasetModal"
 import { UploadDatasetModal } from "./UploadDatasetModal"
 
 type DatasetsTabProps = {
@@ -18,14 +20,17 @@ type DatasetsTabProps = {
   onChanged: () => void
 }
 
-/** "Tập dữ liệu": every dataset in one table; "Xem" opens all its rows, and (for AI:MANAGE) two buttons make or upload one. UNI-91 SPECS 1.36 to 1.39. */
+/** "Tập dữ liệu": every dataset in one table; "Xem" opens all its rows, and (for AI:MANAGE) a button uploads one. UNI-91 SPECS 1.36, 1.39. */
 export function DatasetsTab({ datasets, canManage, onChanged }: DatasetsTabProps) {
   const { t } = useTranslation()
   const { message } = App.useApp()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [viewing, setViewing] = useState<DatasetCard | null>(null)
-  const [creating, setCreating] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [editing, setEditing] = useState<DatasetCard | null>(null)
+  const [filter, setFilter] = useState<DatasetFilter>(EMPTY_DATASET_FILTER)
+  const shown = useMemo(() => filterDatasets(datasets, filter), [datasets, filter])
+  const filtered = filter.text !== "" || filter.source !== "" || filter.from !== "" || filter.to !== ""
   const remove = async (row: DatasetCard) => {
     setBusyId(row.datasetId)
     try {
@@ -38,7 +43,6 @@ export function DatasetsTab({ datasets, canManage, onChanged }: DatasetsTabProps
       setBusyId(null)
     }
   }
-  const maxQueries = datasets.find((d) => d.source === "BUILT_IN")?.nQueries ?? 2
 
   return (
     <Card
@@ -47,9 +51,6 @@ export function DatasetsTab({ datasets, canManage, onChanged }: DatasetsTabProps
       extra={
         canManage ? (
           <div className="flex flex-wrap gap-2">
-            <Button icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-              {t("aiModels.createShort", { fallback: "Tạo mô phỏng" })}
-            </Button>
             <Button icon={<UploadOutlined />} onClick={() => setUploading(true)}>
               {t("aiModels.uploadShort", { fallback: "Tải CSV lên" })}
             </Button>
@@ -57,32 +58,66 @@ export function DatasetsTab({ datasets, canManage, onChanged }: DatasetsTabProps
         ) : null
       }
     >
+      <ListFilterBar
+        text={filter.text}
+        onText={(text) => setFilter({ ...filter, text })}
+        searchPlaceholder={t("aiModels.filterDatasetSearch", { fallback: "Tìm theo tên tập" })}
+        from={filter.from}
+        to={filter.to}
+        onRange={(from, to) => setFilter({ ...filter, from, to })}
+        rangeLabel={t("aiModels.createdCol", { fallback: "Tạo lúc" })}
+        shown={shown.length}
+        total={datasets.length}
+        filtered={filtered}
+        onClear={() => setFilter(EMPTY_DATASET_FILTER)}
+      >
+        <Select
+          value={filter.source}
+          onChange={(source) => setFilter({ ...filter, source })}
+          aria-label={t("aiModels.sourceCol", { fallback: "Nguồn" })}
+          className="w-40"
+          options={[
+            { value: "", label: t("aiModels.filterAllSources", { fallback: "Mọi nguồn" }) },
+            ...(["REAL", "UPLOADED"] as const).map((source) => ({ value: source, label: sourceName(source, t) })),
+          ]}
+        />
+      </ListFilterBar>
       <Table<DatasetCard>
         size="middle"
         rowKey="datasetId"
         pagination={false}
         scroll={{ x: true }}
-        dataSource={datasets}
-        locale={{ emptyText: t("aiModels.datasetsEmpty", { fallback: "Chưa có tập dữ liệu." }) }}
+        dataSource={shown}
+        locale={{ emptyText: filtered ? t("aiModels.filterNoMatch", { fallback: "Không có mục nào khớp bộ lọc." }) : t("aiModels.datasetsEmpty", { fallback: "Chưa có tập dữ liệu." }) }}
         columns={[
           { title: t("aiModels.nameCol", { fallback: "Tên" }), dataIndex: "name" },
           {
             title: t("aiModels.sourceCol", { fallback: "Nguồn" }),
-            render: (_: unknown, row) => <Tag color={row.source === "UPLOADED" ? "processing" : "default"}>{sourceName(row.source, t)}</Tag>,
+            render: (_: unknown, row) => (
+              <span className="flex items-center gap-2">
+                <Tag color={row.source === "UPLOADED" ? "processing" : row.source === "REAL" ? "success" : "default"}>{sourceName(row.source, t)}</Tag>
+                {row.builtIn ? <Tag className="m-0">{t("aiModels.builtIn", { fallback: "Gốc" })}</Tag> : null}
+              </span>
+            ),
           },
           { title: t("aiModels.queries", { fallback: "Số truy vấn" }), dataIndex: "nQueries" },
           { title: t("aiModels.createdCol", { fallback: "Tạo lúc" }), render: (_: unknown, row) => formatDateTime(row.createdAt) },
           {
             title: "",
-            width: 110,
+            width: 150,
             render: (_: unknown, row) => (
               <span className="flex items-center gap-1">
                 <Tooltip title={t("aiModels.action.view", { fallback: "Xem chi tiết" })}>
                   <Button type="text" shape="circle" aria-label={t("aiModels.action.view", { fallback: "Xem chi tiết" })} icon={<EyeOutlined />} onClick={() => setViewing(row)} />
                 </Tooltip>
+                {canManage && !row.builtIn && row.source !== "REAL" ? (
+                  <Tooltip title={t("aiModels.action.edit", { fallback: "Sửa" })}>
+                    <Button type="text" shape="circle" aria-label={t("aiModels.action.edit", { fallback: "Sửa" })} icon={<EditOutlined />} onClick={() => setEditing(row)} />
+                  </Tooltip>
+                ) : null}
                 {canManage ? (
-                  row.source === "BUILT_IN" ? (
-                    <Tooltip title={t("aiModels.datasetDeleteBlocked", { fallback: "Không xóa được tập gốc" })}>
+                  row.builtIn || row.source === "REAL" ? (
+                    <Tooltip title={t("aiModels.datasetDeleteBlocked", { fallback: "Không xóa được tập gốc hoặc tập dữ liệu thật" })}>
                       <span>
                         <Button type="text" shape="circle" danger disabled aria-label={t("aiModels.action.delete", { fallback: "Xóa" })} icon={<DeleteOutlined />} />
                       </span>
@@ -107,14 +142,13 @@ export function DatasetsTab({ datasets, canManage, onChanged }: DatasetsTabProps
           },
         ]}
       />
-      <DatasetDetailModal key={viewing?.datasetId ?? "none"} dataset={viewing} onClose={() => setViewing(null)} />
-      <CreateDatasetModal
-        open={creating}
-        maxQueries={maxQueries}
-        existingNames={datasets.map((d) => d.name)}
-        onClose={() => setCreating(false)}
-        onCreated={() => {
-          setCreating(false)
+      <DatasetDetailModal key={viewing?.datasetId ?? "none"} dataset={viewing} canManage={canManage} onClose={() => setViewing(null)} onChanged={onChanged} />
+      <EditDatasetModal
+        dataset={editing}
+        otherNames={datasets.filter((d) => d.datasetId !== editing?.datasetId).map((d) => d.name)}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null)
           onChanged()
         }}
       />

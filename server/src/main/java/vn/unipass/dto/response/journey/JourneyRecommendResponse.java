@@ -44,10 +44,16 @@ public class JourneyRecommendResponse {
     @Schema(description = "Why no journey was found, NONE when journeys is not empty.", example = "NONE")
     JourneyEmptyReason emptyReason;
 
-    @Schema(description = "Up to three journeys, best first. Empty when none was found; that is not an error.")
+    @Schema(description = "Up to five journeys, best first. Empty when none was found; that is not an error.")
     List<JourneyResponse> journeys;
     @Schema(description = "Who ordered the journeys: the AI model code, or FALLBACK_RULE when the fixed rule did (service down or mode RULE).", example = "JOURNEY_RANK_MNL")
     String rankingModel;
     @Schema(description = "Version of the AI model, empty when the rule ranked.", example = "1.0.0")
     String rankingModelVersion;
+
+    @Schema(description = "Id of this search; null for a guest or when no journey was found.")
+    String queryId;
+
+    @Schema(description = "Signed proof of this search, sent back when the passenger opens a journey (POST /journeys/queries/{queryId}/choice). Null for a guest or when no journey was found.")
+    String resultToken;
 }

@@ -32,15 +32,18 @@ public class HttpJourneyRankingClient implements JourneyRankingClient {
     RestTemplate aiRecommendationRestTemplate;
     AiRecommendationProperties aiRecommendationProperties;
     SystemLogService systemLogService;
+    ActiveJourneyModel activeJourneyModel;
 
-    // Sends the candidates' features and the rider profile; maps a valid answer, otherwise empty. Source: SPECS 1.23, 1.24.
+    // Sends the candidates' features, the rider profile and the weights of the version in service; maps a valid answer, otherwise empty. Source: SPECS 1.23, 1.24.
     @Override
     public Optional<RankOutcome> rank(List<RankCandidate> candidates, RankProfile profile) {
         String url = aiRecommendationProperties.serviceUrl() + "/journeys/rank";
         JourneyRankRequest body = new JourneyRankRequest(
                 candidates.stream().map(c -> new JourneyRankRequest.Candidate(c.id(), c.inVehicleMin(), c.waitMin(), c.walkMin(),
                         c.transfers(), c.fareVnd())).toList(),
-                new JourneyRankRequest.Profile(profile.priority().name(), profile.hasPeriodTicket(), profile.walletLow()));
+                new JourneyRankRequest.Profile(profile.priority().name(), profile.hasPeriodTicket(), profile.walletLow(),
+                        profile.entitlements()),
+                activeJourneyModel.current().orElse(null));
         log.info("[JourneyRankingClient.rank] POST {} candidates={}", url, candidates.size());
         try {
             JourneyRankResponse response = aiRecommendationRestTemplate.postForObject(url, body, JourneyRankResponse.class);
