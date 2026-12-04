@@ -1,35 +1,26 @@
 package vn.unipass.service;
 
 import java.util.List;
-import vn.unipass.dto.request.aimodel.SimulateDatasetRequest;
-import vn.unipass.dto.request.aimodel.TrainModelRequest;
-import vn.unipass.dto.request.aimodel.UpdateVersionRequest;
-import vn.unipass.dto.response.aimodel.JourneyDatasetResponse;
-import vn.unipass.dto.response.aimodel.JourneyDatasetRowsResponse;
-import vn.unipass.dto.response.aimodel.JourneyModelCardResponse;
+import vn.unipass.domain.journey.DatasetPayload;
+import vn.unipass.domain.journey.QueryRecord;
+import vn.unipass.domain.journey.TrainOptions;
+import vn.unipass.domain.journey.TrainResult;
 
-/** Datasets, training and versions of the journey-ranking model on the AI service. Failures surface as AppException (SPECS 1.30 to 1.41). */
+/**
+ * The stateless AI service for the journey-ranking model: it draws, parses and trains and keeps nothing; the server keeps every dataset
+ * and model version in its database. Failures surface as AppException. Source: .vibe/UNI-91 SPECS 1.53 to 1.57, Q65 to Q68.
+ */
 public interface AiModelClient {
 
-    JourneyModelCardResponse fetchActiveCard();
+    /** The built-in dataset that ships in the AI image, every query, read only. */
+    DatasetPayload builtinDataset();
 
-    List<JourneyModelCardResponse> listVersions();
+    /** The base model that ships in the AI image: card and weights as JSON, read only. */
+    TrainResult builtinModel();
 
-    JourneyModelCardResponse activateVersion(String versionId);
+    /** Reads and checks an uploaded CSV and returns its queries. */
+    DatasetPayload parseCsv(byte[] csv);
 
-    JourneyModelCardResponse updateVersion(String versionId, UpdateVersionRequest request);
-
-    void deleteVersion(String versionId);
-
-    JourneyModelCardResponse train(TrainModelRequest request);
-
-    List<JourneyDatasetResponse> listDatasets();
-
-    void deleteDataset(String datasetId);
-
-    JourneyDatasetRowsResponse getDatasetRows(String datasetId, int page, int size);
-
-    JourneyDatasetResponse simulateDataset(SimulateDatasetRequest request);
-
-    JourneyDatasetResponse uploadDataset(String name, byte[] csv);
+    /** Trains LOGIT on the queries and returns the card and the weights; the options give the split, the step limit, the start and the pull of the common weights; nothing is kept by the service. */
+    TrainResult train(List<QueryRecord> queries, String dataSource, TrainOptions options);
 }

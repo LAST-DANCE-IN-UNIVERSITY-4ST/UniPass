@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import csv
 import os
 
-from application.journey_dataset import build_samples, read_candidates
-from application.journey_datasets import BUILTIN_ID, SOURCE_BUILTIN, save_dataset
+from application.journey_dataset import build_samples, read_choices, samples_to_queries
 from domain.journey_ranking import Candidate
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUILTIN_CSV = os.path.join(BASE_DIR, "data", "datasets", "builtin", "journey_choices.csv")
+BASE_MODEL_JSON = os.path.join(BASE_DIR, "models", "journey", "versions", "v001-logit", "model.json")
 
 
 def make_candidate_sets(n: int) -> list[list[Candidate]]:
@@ -25,19 +27,11 @@ def make_candidate_sets(n: int) -> list[list[Candidate]]:
     return sets
 
 
-def write_candidates(data_dir: str, candidate_sets: list[list[Candidate]]) -> None:
-    """data/candidates.csv as scripts/collect_journey_candidates.py writes it."""
-    os.makedirs(data_dir, exist_ok=True)
-    with open(os.path.join(data_dir, "candidates.csv"), "w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["query_id", "candidate_id", "in_vehicle_min", "wait_min", "walk_min", "transfers", "fare_vnd"])
-        for q, candidates in enumerate(candidate_sets, start=1):
-            for c in candidates:
-                writer.writerow([f"Q{q:05d}", c.id, c.in_vehicle_min, c.wait_min, c.walk_min, c.transfers, c.fare_vnd])
+def make_queries(n: int) -> list[dict]:
+    """n queries as the server sends them to POST /journeys/train."""
+    return samples_to_queries(build_samples(make_candidate_sets(n), 1))
 
 
-def seed_builtin(data_dir: str, n_queries: int = 320) -> dict:
-    """candidates.csv and the built-in dataset made from it, like scripts/simulate_journey_choices.py."""
-    write_candidates(data_dir, make_candidate_sets(n_queries))
-    samples = build_samples(read_candidates(os.path.join(data_dir, "candidates.csv")), 42)
-    return save_dataset(data_dir, BUILTIN_ID, "Tập gốc thử", SOURCE_BUILTIN, samples, 42, "test")
+def builtin_queries() -> list[dict]:
+    """The queries of the base dataset shipped in the image."""
+    return samples_to_queries(read_choices(BUILTIN_CSV))

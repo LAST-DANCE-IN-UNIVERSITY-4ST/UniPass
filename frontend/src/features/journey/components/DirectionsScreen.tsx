@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { PageHero } from "../../../components/layout/PageHero"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { recommendJourneys } from "../../../services/journeyService"
+import { chooseJourney, recommendJourneys } from "../../../services/journeyService"
 import { listStops } from "../../../services/networkCatalogService"
 import type { StopDto } from "../../../types/network"
 import { labelledPointOf, toRequestPoint } from "../lib/points"
@@ -94,7 +94,6 @@ export function DirectionsScreen() {
         origin={result.origin}
         destination={result.destination}
         onBack={() => setView("results")}
-        showAiBreakdown={result.journeys.length >= 2}
       />
     )
   }
@@ -107,6 +106,10 @@ export function DirectionsScreen() {
         onBack={() => setView("search")}
         onSwap={swap}
         onSelect={(rank) => {
+          // The click is what the dataset learns from; a failed save never blocks the passenger (SPECS 1.49).
+          if (result.queryId && result.resultToken) {
+            chooseJourney(result.queryId, result.resultToken, rank).catch(() => undefined)
+          }
           setSelectedRank(rank)
           setView("detail")
         }}

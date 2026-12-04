@@ -221,3 +221,52 @@ Chỉnh tham số huấn luyện (độ sâu cây, số vòng lặp), xóa tập
 - Python: `application/journey_errors.py` (`VersionInUseError`), `application/journey_model_store.py` (`update_version`, `delete_version`, bộ đếm số phiên bản không cấp lại), `app/schemas/journey.py` (`UpdateVersionRequest`, `label`, `description` trong thẻ), `app/routers/journey.py` (`PUT` và `DELETE /journeys/versions/{id}`).
 - Java: `dto/request/aimodel/UpdateVersionRequest.java`, `JourneyModelCardResponse` thêm `label`, `description`; `AiModelClient`, `HttpAiModelClient`, `AiModelService`, `AiModelServiceImpl`, `AiModelController` (`PATCH` và `DELETE .../versions/{id}`, `AI:MANAGE`), `ResponseMessage`.
 - Frontend: `VersionsTab.tsx` (cột hành động bằng biểu tượng có tooltip), `VersionDetailModal.tsx`, `EditVersionModal.tsx`, `services/aiModelService.ts`, `types/aiModel.ts`, `lib/i18n/dictionaries/{vi,en}.json`.
+
+## 12. Phần 5: dữ liệu thật, tập và model ở DB, chỉ LOGIT (03/12/2026, SPECS 1.49 đến 1.59, Q16, Q51 đến Q70)
+
+Không thêm thư viện: `numpy` đã có; chữ ký dùng `javax.crypto.Mac` HmacSHA256 của JDK. Giá và cước không đổi: tác vụ này **không đụng công thức cước, số đã khóa (8.595; 18.625; 216.585 + 83.415)**; cước chỉ được sao chép làm đặc trưng. Bảng và lược đồ đổi: ghi nhật ký thiết kế ở bước 4 (Q51).
+
+### 12.1 Cơ sở dữ liệu (`server/src/main/resources/db/migration/V52__journey_dataset_and_model.sql`)
+- `tblJourneyDataset` (DatasetId varchar(40) PK, DatasetName, Source, CardJson jsonb, CreatedAt…); `tblJourneyChoiceRecord` (RecordId bigint identity PK, DatasetId FK ON DELETE CASCADE, QueryId uuid, SearchedAt, Priority, HasPeriodTicket, WalletLow, Entitlements varchar(200), CandidateNo, DisplayRank, InVehicleMin, WaitMin, WalkMin, Transfers, FareVnd, Probability, RouteIds, ModelCode, ModelVersion, RankingSource, Chosen); `tblJourneyModelVersion` (VersionId varchar(40) PK, VersionNo, Algorithm, DisplayName, Note, DatasetId FK ON DELETE SET NULL, DatasetName, FromDate, ToDate, CardJson jsonb, ModelJson jsonb, TrainedAt, TrainedBy, IsActive). Chỉ mục: `QueryId`, `(DatasetId, SearchedAt)`, duy nhất một dòng `IsActive = true`, tên không trùng (không phân biệt hoa thường) cho tập và cho DisplayName.
+- Cột kiểm toán theo quy ước V48 của mọi bảng (`CreatedBy`, `UpdatedBy`, `RowVersion`, `DeletedAt`); dòng ghi do khách bấm dùng tài khoản hệ thống `00000000-0000-7000-8000-000000000001` làm `CreatedBy` (không có mã passenger).
+- Migration cũng chèn dòng tập `real` ("Dữ liệu thật", nguồn `REAL`). `SchemaMigrationTest` kiểm ba bảng.
+
+### 12.2 Python (`api/`, không giữ trạng thái)
+- `domain/journey_ranking.py`: `Profile.entitlements`; `Betas.deltas` (mã loại, ba yếu tố wait/walk/transfer); `contributions` thêm số hạng tương tác; xóa mã phân loại cây, rừng, boosting. `application/journey_simulation.py`: `fit_betas` có tương tác, phạt L2, loại dưới 30 truy vấn thì hệ số 0.
+- `application/journey_dataset.py`: `Sample.entitlements`; cột CSV `entitlements` (mã cách nhau bằng dấu gạch đứng) thay `group`; sinh mô phỏng theo bảy loại (Q69); kiểm mã hợp lệ khi đọc CSV.
+- `application/journey_datasets.py`: chỉ còn các hàm không chạm đĩa: sinh tập mô phỏng ra dòng, phân tích và kiểm CSV tải lên ra dòng, đọc tập gốc `builtin` trong ảnh. `application/journey_training.py`: `train_from_rows(rows, seed)` chỉ LOGIT, trả thẻ và hệ số. `application/journey_model_store.py`: chỉ đọc bản gốc `v001-logit`; xóa kích hoạt, sửa, xóa, bộ đếm. `application/rank_journeys.py`: nhận hệ số trong yêu cầu hoặc dùng bản gốc.
+- `app/routers/journey.py`, `app/schemas/journey.py`: `POST /journeys/rank` nhận thêm `model` tùy chọn; `POST /journeys/train` nhận dòng và trả thẻ + hệ số; `POST /journeys/datasets/simulate`, `POST /journeys/datasets/parse` (text/csv), `GET /journeys/builtin/dataset`, `GET /journeys/builtin/model`; xóa các route đọc ghi tệp. `scripts/simulate_journey_choices.py` và `scripts/fit_journey_utility.py`: sinh lại `builtin` và huấn luyện lại `v001-logit`.
+- Test: `tests/domain/test_journey_ranking.py`, `tests/test_journey_datasets.py`, `tests/test_journey_training.py`, `tests/test_journey_model_api.py` (viết lại cho dịch vụ không trạng thái).
+
+### 12.3 Java (`server/`)
+- Entity `JourneyDataset`, `JourneyChoiceRecord`, `JourneyModelVersion`; repository tương ứng; `JourneyChoiceRecordService`/`Impl` (ghi lô khi bấm, xóa theo truy vấn, lọc theo khoảng ngày, xuất CSV), `JourneyDatasetService`/`Impl`, `JourneyModelService`/`Impl` (huấn luyện qua `AiModelClient`, kích hoạt, sửa, xóa, bản gốc), `JourneyResultSigner` (`service/impl`, HMAC-SHA256), `JourneyRecordRetentionJob` (xóa nền dòng `REAL` quá 12 tháng), mapper MapStruct trong `mapper/`.
+- `JourneyRecommendationServiceImpl`: lấy loại đối tượng `APPROVED` còn hiệu lực của khách đăng nhập; đưa vào `RankProfile`; trả `resultToken` (chữ ký) và `queryId` trong `JourneyRecommendResponse`; lượt không ghi DB. `JourneyController`: `POST /journeys/queries/{queryId}/choice` (chỉ khách đăng nhập). `JourneyProperties`/`.env.example`: `JOURNEY_MAX_RESULTS=5`.
+- `HttpJourneyRankingClient`/`JourneyRankRequest`: gửi kèm hệ số của phiên bản `IsActive`, bộ đệm ngắn xóa khi kích hoạt; không có phiên bản thì không gửi (dịch vụ dùng bản gốc). `AiModelService`/`AiModelServiceImpl`/`AiModelController`: chuyển sang repository; thêm lọc thời gian ở danh sách dòng, `GET .../datasets/{id}/download`, `GET .../queries`, `DELETE .../queries/{queryId}`; train nhận `fromDate`, `toDate`; bỏ chọn thuật toán. `AiModelClient`/`HttpAiModelClient`: các lời gọi không trạng thái ở 12.2.
+- DTO mới trong `dto/request/aimodel`, `dto/response/aimodel`, `dto/request/journey`; `ErrorCode`, `ResponseMessage`; `AiModelClient` giả trong test cập nhật.
+- Test: `JourneyResultSignerTest`, `JourneyChoiceRecordServiceImplTest`, `JourneyModelServiceImplTest`, `JourneyRecordRetentionJobTest`, `JourneyChoiceScenarioTest`, `AiModelScenarioTest` mở rộng, `SchemaMigrationTest`.
+
+### 12.4 Cấu hình
+Biến mới (tên, không giá trị): `JOURNEY_RESULT_SIGNING_KEY` (bí mật, để trống trong `.env.example`), `JOURNEY_REAL_RETENTION_MONTHS` (12). Thêm vào `.env.example`, `KEYS` của `scripts/init-env.mjs`, `docker-compose.yml` (server). Không thêm volume cho dịch vụ AI (Q65). Không sửa `.env`.
+
+### 12.5 Frontend
+- `features/journey/components/DirectionsResultsView.tsx`, `RouteSummaryCard.tsx`: bấm thẻ hành trình thì gọi `journeyService.chooseJourney(queryId, candidateNo, resultToken, journeys)` (chỉ khi đã đăng nhập); hiển thị tối đa 5 thẻ. `services/journeyService.ts`, `features/journey/types.ts`.
+- `features/aiModels/components/DatasetsTab.tsx`, `DatasetDetailModal.tsx` (bộ lọc khoảng ngày, biểu tượng tải xuống, danh sách truy vấn có biểu tượng xóa), `TrainTab.tsx` (bỏ chọn thuật toán, thêm khoảng ngày), `VersionDetailModal.tsx`, `VersionsTab.tsx`, `TechnicalDetails.tsx` (tập và khoảng ngày; bỏ độ quan trọng đặc trưng), `CreateDatasetModal.tsx`, `UploadDatasetModal.tsx` (đổi cột), `lib/labels.ts`, `lib/modelView.ts`, `services/aiModelService.ts`, `types/aiModel.ts`, `lib/i18n/dictionaries/{vi,en}.json`. Dừng chờ `approve ui` sau khi mã xong.
+
+### 12.6 Tài liệu (bước 4)
+`docs/overview/` (chương 1 đến 3 của UNI-91), `docs/api/` bằng `scripts/unipass.sh docs`, `docs/database/10-ai.md` (nhật ký thiết kế: thay Q14, ba bảng mới, bỏ đồng ý), `DELIVERY.md`, SPECS mục 6.
+
+### 12.7 Thứ tự làm
+(1) migration và entity, (2) Python không trạng thái và mô phỏng mới, (3) Java ghi lượt và chữ ký, (4) Java quản trị mô hình, (5) frontend, (6) sinh lại `builtin` và `v001-logit`.
+
+### 12.8 Giả định kỹ thuật (SPECS im lặng, báo người dùng ở báo cáo cuối bước 1 và bước 4)
+Bộ lọc khoảng ngày tính theo ngày giờ Việt Nam, gồm cả ngày đầu và ngày cuối; hệ số phạt L2 và ngưỡng 30 truy vấn mỗi loại là hằng số cấu hình của dịch vụ AI; bản gốc `v001-logit` hiện trong danh sách với nhãn "gốc"; thời hạn 12 tháng tính theo tháng lịch từ `SearchedAt`.
+
+### 12.10 Phần 5b: quy trình, cấu hình và trang đánh giá (03/12/2026, SPECS 1.60 đến 1.62, Q72 đến Q76)
+
+- **Python:** `journey_simulation.fit_betas` nhận `trace` và `test_samples` để ghi đường hội tụ (không đổi hệ số); `journey_training.split_by_query(train_percent)`, `train_from_rows(train_percent, max_iterations)`; thẻ có `config`, `convergence`, `iterations`, `converged`, `fitMillis`. `TrainRequest` thêm `trainPercent`, `maxIterations`.
+- **Java:** `TrainModelRequest` thêm hai trường; `AiModelClient.train` nhận hai tham số; `TrainingProgressTracker` (trạng thái trong bộ nhớ, ba bước) và `TrainingProgressResponse`; `AiModelService.getTrainingProgress`; `GET /train/status` (AI:READ); `ModelCardBody` và `JourneyModelCardResponse` thêm cấu hình và đường hội tụ. Không thêm bảng hay cột: dữ liệu nằm trong `CardJson`.
+- **Frontend:** `TrainTab` (radio chia tập, số vòng, bảng quy trình hỏi lại 400 ms), `TrainingProgressPanel`, `TrainingSummary` (đường hội tụ recharts), `VersionEvaluationScreen` và route `app/(dashboard)/ai-models/versions/[versionId]/page.tsx`, nút mở trang ở `VersionsTab`; khóa i18n vi/en. Màn hình qua `approve ui` lần nữa.
+- **Tài liệu bước 4:** `docs/overview/`, `docs/api/` (endpoint mới và trường mới), thêm dòng nhật ký ở `docs/database/10-ai.md` (thẻ phiên bản có thêm trường, không đổi bảng).
+
+### 12.9 Không làm (designed, not built)
+Học từ chuyến đi thật (tap-in/out), màn hình lịch sử gợi ý cho khách, hiệu chỉnh thiên lệch vị trí, tương tác của loại đối tượng với cước, nạp tập gốc vào DB.

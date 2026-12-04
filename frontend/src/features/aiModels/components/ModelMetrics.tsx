@@ -15,7 +15,7 @@ const RANKER_COLORS: Record<RankerKey, string> = {
 
 type ModelMetricsProps = { card: JourneyModelCard }
 
-/** Held-out Top-1, MRR and NDCG@3 of the four rankers as a chart and a table, the noise of the hit rate, and the sensitivity run. UNI-91 SPECS 1.33. */
+/** Held-out Top-1, MRR and NDCG@3 of the four rankers as a chart and a table and the noise of the hit rate. UNI-91 SPECS 1.33. */
 export function ModelMetrics({ card }: ModelMetricsProps) {
   const { t } = useTranslation()
   const rankerName = (key: RankerKey): string =>
@@ -44,6 +44,11 @@ export function ModelMetrics({ card }: ModelMetricsProps) {
             </BarChart>
           </ResponsiveContainer>
         </div>
+        <ul className="m-0 mt-3 list-disc pl-5 text-sm text-text-muted">
+          <li>{t("aiModels.glossary.top1", { fallback: "Top-1: tỉ lệ AI xếp đúng hành trình khách chọn lên vị trí số 1." })}</li>
+          <li>{t("aiModels.glossary.mrr", { fallback: "MRR: trung bình của 1 chia vị trí của hành trình khách chọn; càng gần 1 càng tốt." })}</li>
+          <li>{t("aiModels.glossary.ndcg", { fallback: "NDCG@3: điểm thưởng khi hành trình khách chọn nằm trong 3 vị trí đầu." })}</li>
+        </ul>
         <Table<{ key: RankerKey; metrics: RankerMetrics }>
           className="mt-3"
           size="small"
@@ -67,26 +72,6 @@ export function ModelMetrics({ card }: ModelMetricsProps) {
         </p>
       </Card>
 
-      {Object.keys(card.sensitivity).length > 0 ? (
-      <Card className="border-border shadow-card" title={t("aiModels.sensitivityTitle", { fallback: "Độ nhạy: hệ số ẩn lệch 30%" })}>
-        <Table<{ scenario: string; hand: number; learned: number }>
-          size="small"
-          pagination={false}
-          rowKey="scenario"
-          scroll={{ x: true }}
-          dataSource={Object.entries(card.sensitivity).map(([scenario, result]) => ({
-            scenario,
-            hand: result.handWeights.top1,
-            learned: result.learnedModel.top1,
-          }))}
-          columns={[
-            { title: t("aiModels.scenario", { fallback: "Kịch bản" }), dataIndex: "scenario" },
-            { title: `${rankerName("handWeights")} (Top-1)`, render: (_: unknown, row) => row.hand.toFixed(3) },
-            { title: `${rankerName("learnedModel")} (Top-1)`, render: (_: unknown, row) => row.learned.toFixed(3) },
-          ]}
-        />
-      </Card>
-      ) : null}
     </div>
   )
 }

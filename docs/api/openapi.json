@@ -550,7 +550,7 @@
     },
     "/api/v1/ai-models/journey-ranking": {
       "get": {
-        "description": "Returns the version that answers /journeys/rank now: algorithm, dataset, weights or feature importance, and the held-out Top-1, MRR and NDCG@3 of four rankers. Requires AI:READ. Read only; never touches money.",
+        "description": "Returns the version that ranks journeys now (a trained one, or the base version of the AI image): dataset and date range trained on, weights (common and per entitlement) and the held-out Top-1, MRR and NDCG@3 of four rankers. Requires AI:READ. Read only; never touches money.",
         "operationId": "card",
         "responses": {
           "200": {
@@ -601,7 +601,7 @@
                 }
               }
             },
-            "description": "The AI service is down or no version has been trained."
+            "description": "The AI service is down."
           }
         },
         "summary": "Card of the version in service",
@@ -612,7 +612,7 @@
     },
     "/api/v1/ai-models/journey-ranking/datasets": {
       "get": {
-        "description": "The built-in dataset first, then the newest. Requires AI:READ.",
+        "description": "The real data, then the others newest first. The base set of the AI image is not listed. Requires AI:READ.",
         "operationId": "datasets",
         "responses": {
           "401": {
@@ -644,16 +644,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "List datasets",
@@ -662,101 +652,9 @@
         ]
       }
     },
-    "/api/v1/ai-models/journey-ranking/datasets/simulate": {
-      "post": {
-        "description": "Draws the chosen number of queries from the real candidates and lets four simulated passenger groups with the chosen shares pick one. The same seed gives the same dataset. Requires AI:MANAGE. At most 20 extra datasets. Never touches money.",
-        "operationId": "simulate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SimulateDatasetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MANAGE."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "20 extra datasets already exist."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "More queries than are available, or the shares do not add up to 100."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
-          }
-        },
-        "summary": "Create a simulated dataset",
-        "tags": [
-          "AI model"
-        ]
-      }
-    },
     "/api/v1/ai-models/journey-ranking/datasets/upload": {
       "post": {
-        "description": "Sends a UTF-8 CSV (at most 5 MB and 20,000 rows) with the columns query_id, group, priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Every query needs two or more candidates and exactly one chosen row. The id is made by the system. Requires AI:MANAGE. Never touches money.",
+        "description": "Sends a UTF-8 CSV (at most 5 MB and 20,000 rows) with the columns query_id, searched_at (may be empty), entitlements (codes joined by |, may be empty), priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Every query needs two or more journeys and exactly one chosen row. The id is made by the system. Requires AI:MANAGE. Never touches money.",
         "operationId": "upload_1",
         "parameters": [
           {
@@ -826,7 +724,7 @@
                 }
               }
             },
-            "description": "20 extra datasets already exist."
+            "description": "20 datasets already exist, or the name is taken."
           },
           "422": {
             "content": {
@@ -867,7 +765,7 @@
     },
     "/api/v1/ai-models/journey-ranking/datasets/{datasetId}": {
       "delete": {
-        "description": "Deletes a dataset and its files. The built-in dataset cannot be deleted. Versions already trained from the dataset are not changed. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "description": "Deletes a dataset and its rows. The base set and the real data cannot be deleted. Versions already trained from the dataset stay. Requires AI:MANAGE. Writes a business-log row with who did it.",
         "operationId": "deleteDataset",
         "parameters": [
           {
@@ -928,7 +826,7 @@
                 }
               }
             },
-            "description": "The dataset is the built-in one."
+            "description": "The dataset is the base set or the real data."
           },
           "500": {
             "content": {
@@ -939,8 +837,240 @@
               }
             },
             "description": "Unexpected server error"
+          }
+        },
+        "summary": "Delete a dataset",
+        "tags": [
+          "AI model"
+        ]
+      },
+      "patch": {
+        "description": "Changes only the name (at most 80 characters, unique) of a dataset; its rows do not change. The base set and the real data cannot be renamed. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "operationId": "renameDataset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "datasetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameDatasetRequest"
+              }
+            }
           },
-          "503": {
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MANAGE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
+                }
+              }
+            },
+            "description": "No such dataset."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
+                }
+              }
+            },
+            "description": "The name is taken, or the dataset is the base set or the real data."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Rename a dataset",
+        "tags": [
+          "AI model"
+        ]
+      }
+    },
+    "/api/v1/ai-models/journey-ranking/datasets/{datasetId}/download": {
+      "get": {
+        "description": "The dataset, optionally only the queries searched between fromDate and toDate (Vietnam time, both days included), as a UTF-8 CSV that the upload accepts again. Requires AI:MANAGE.",
+        "operationId": "download_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "datasetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MANAGE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            },
+            "description": "No such dataset."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download a dataset (CSV)",
+        "tags": [
+          "AI model"
+        ]
+      }
+    },
+    "/api/v1/ai-models/journey-ranking/datasets/{datasetId}/queries/{queryId}": {
+      "delete": {
+        "description": "Deletes every journey row of one query (all rows with that QueryId) from a dataset, for example a wrong query of the real data. The base set cannot be changed. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "operationId": "deleteQuery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "datasetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "queryId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -948,10 +1078,40 @@
                 }
               }
             },
-            "description": "The AI service is down."
+            "description": "The caller lacks AI:MANAGE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "No such dataset or query."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The dataset is the base set."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
           }
         },
-        "summary": "Delete a dataset",
+        "summary": "Delete one query of a dataset",
         "tags": [
           "AI model"
         ]
@@ -959,7 +1119,7 @@
     },
     "/api/v1/ai-models/journey-ranking/datasets/{datasetId}/rows": {
       "get": {
-        "description": "One page of the candidate rows of the dataset (minutes on the vehicle, waiting, walking, transfers, fare as the server computed it, and whether the passenger chose it), 20 per page by default, at most 100. Requires AI:READ.",
+        "description": "One page of the journey rows of the dataset (searched time, entitlement codes, minutes, transfers, fare as the server computed it, and whether it was chosen), newest query first, 20 per page by default, at most 100. fromDate and toDate (Vietnam time, both days included) keep only queries searched in that range; query keeps the queries whose id contains the text and entitlement those whose entitlement codes include that code (the total counts only the matching rows). Requires AI:READ.",
         "operationId": "datasetRows",
         "parameters": [
           {
@@ -968,6 +1128,44 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "entitlement",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "minLength": 0
             }
           },
           {
@@ -999,11 +1197,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetRowsResponse"
                 }
               }
             },
-            "description": "Invalid request: validation failed"
+            "description": "fromDate is after toDate."
           },
           "401": {
             "content": {
@@ -1044,16 +1242,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetRowsResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "Rows of a dataset",
@@ -1064,7 +1252,7 @@
     },
     "/api/v1/ai-models/journey-ranking/train": {
       "post": {
-        "description": "Trains the chosen algorithm (LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING) on the chosen dataset and saves a new version. The version in service does not change (the first version ever trained is put in service by itself). Requires AI:MANAGE. Writes a business-log row with who asked. Never touches money.",
+        "description": "Trains the LOGIT model (the only algorithm) on the chosen dataset, optionally only on queries searched between two days (Vietnam time, both days included), splits them by query into train and test (trainPercent 50 to 95, default 80), fits for at most maxIterations Newton steps (10 to 100, default 50) and saves a new version. Only queries with a chosen journey count. Fewer than 300 queries give a warning on the card; fewer than 10 are refused. The version in service does not change. Requires AI:MANAGE. Writes a business-log row with who asked. Never touches money.",
         "operationId": "train",
         "requestBody": {
           "content": {
@@ -1125,7 +1313,7 @@
                 }
               }
             },
-            "description": "Another training or change is running, or 20 versions already exist."
+            "description": "Another training is running, or 20 versions already exist."
           },
           "422": {
             "content": {
@@ -1135,7 +1323,7 @@
                 }
               }
             },
-            "description": "The dataset has too few queries."
+            "description": "The range has too few queries."
           },
           "500": {
             "content": {
@@ -1164,9 +1352,51 @@
         ]
       }
     },
+    "/api/v1/ai-models/journey-ranking/train/status": {
+      "get": {
+        "description": "The step the latest training run is on (LOAD_DATA, TRAIN, SAVE), each with its state and milliseconds, so the screen can show the process while a run is going on. IDLE when no run happened since the server started. Requires AI:READ. Read only.",
+        "operationId": "trainStatus",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTrainingProgressResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Progress of the training run",
+        "tags": [
+          "AI model"
+        ]
+      }
+    },
     "/api/v1/ai-models/journey-ranking/versions": {
       "get": {
-        "description": "Every trained version, newest first, with `active` on the one in service. Requires AI:READ.",
+        "description": "Every trained version newest first, then the base version of the AI image (builtIn = true), with `active` on the one in service. Requires AI:READ.",
         "operationId": "versions",
         "responses": {
           "401": {
@@ -1198,16 +1428,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListJourneyModelCardResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "List versions",
@@ -1218,7 +1438,7 @@
     },
     "/api/v1/ai-models/journey-ranking/versions/{versionId}": {
       "delete": {
-        "description": "Deletes a version and its files. The version in service cannot be deleted: put another version in service first. A deleted version number is not given again. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "description": "Deletes a trained version. The version in service and the base version cannot be deleted. A deleted version number is not given again. Requires AI:MANAGE. Writes a business-log row with who did it.",
         "operationId": "deleteVersion",
         "parameters": [
           {
@@ -1279,7 +1499,7 @@
                 }
               }
             },
-            "description": "The version is in service."
+            "description": "The version is in service or is the base one."
           },
           "500": {
             "content": {
@@ -1290,16 +1510,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "Delete a version",
@@ -1308,7 +1518,7 @@
         ]
       },
       "patch": {
-        "description": "Changes only the display name (at most 80 characters) and the note (at most 300) of a version; the algorithm, dataset, weights and numbers do not change. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "description": "Changes only the display name (at most 80 characters, unique) and the note (at most 300) of a trained version; the dataset, weights and numbers do not change. The base version cannot be changed. Requires AI:MANAGE. Writes a business-log row with who did it.",
         "operationId": "updateVersion",
         "parameters": [
           {
@@ -1371,6 +1581,16 @@
             },
             "description": "No such version."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyModelCardResponse"
+                }
+              }
+            },
+            "description": "The name is taken or the version is the base one."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -1380,16 +1600,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyModelCardResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "Rename or annotate a version",
@@ -1400,7 +1610,7 @@
     },
     "/api/v1/ai-models/journey-ranking/versions/{versionId}/activate": {
       "post": {
-        "description": "Makes the version answer /journeys/rank from now on; choosing an older version goes back to it. Requires AI:MANAGE. Writes a business-log row with who did it. Never touches money.",
+        "description": "Makes the version rank journeys from now on; choosing the base version or an older one goes back to it. Requires AI:MANAGE. Writes a business-log row with who did it. Never touches money.",
         "operationId": "activate",
         "parameters": [
           {
@@ -1471,7 +1681,7 @@
                 }
               }
             },
-            "description": "The AI service is down."
+            "description": "The AI service is down (only when the base version is chosen)."
           }
         },
         "summary": "Put a version in service",
@@ -4019,9 +4229,91 @@
         ]
       }
     },
+    "/api/v1/journeys/queries/{queryId}/choice": {
+      "post": {
+        "description": "Called when a logged-in passenger opens a journey of a search. Checks the signed resultToken of POST /journeys/recommend, then saves every journey shown (at most five) with its features, the passenger's entitlement codes and the model that ranked, marking the opened one as chosen, into the dataset 'Dữ liệu thật'. No passenger id and no coordinates are saved. Opening another journey of the same search replaces the first choice. A search nobody opens is never saved. Never touches money. Source: UNI-91 SPECS 1.49 to 1.52.",
+        "operationId": "choose",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queryId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseJourneyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The choice was saved."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The result is not signed by the server, was changed, belongs to another search, or the journey number was not shown."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "Nobody is logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Save the journey a passenger opened",
+        "tags": [
+          "Journey"
+        ]
+      }
+    },
     "/api/v1/journeys/recommend": {
       "post": {
-        "description": "Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to three, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. Source: UNI-91 SPECS.",
+        "description": "Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to five, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. For a logged-in passenger the answer also carries a queryId and a signed resultToken; nothing about the search is saved until the passenger opens a journey. Source: UNI-91 SPECS.",
         "operationId": "recommend",
         "requestBody": {
           "content": {
@@ -12212,6 +12504,21 @@
           }
         }
       },
+      "ApiResponseTrainingProgressResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TrainingProgressResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseTransitAccountResponse": {
         "type": "object",
         "properties": {
@@ -12433,6 +12740,30 @@
           "newPassword"
         ]
       },
+      "ChooseJourneyRequest": {
+        "type": "object",
+        "description": "The journey the passenger opened, with the signed result of the search it came from.",
+        "properties": {
+          "candidateNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of the journey the passenger opened (its rank in the list, 1 to 5).",
+            "example": 2,
+            "maximum": 5,
+            "minimum": 1
+          },
+          "resultToken": {
+            "type": "string",
+            "description": "resultToken returned by POST /journeys/recommend.",
+            "maxLength": 20000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "candidateNo",
+          "resultToken"
+        ]
+      },
       "ConcessionRefundReceiptResponse": {
         "type": "object",
         "description": "Refund bill of a concession approved after month passes were bought.",
@@ -12491,6 +12822,27 @@
             "example": "Số liệu khớp với hệ thống nội bộ",
             "maxLength": 500,
             "minLength": 0
+          }
+        }
+      },
+      "ConvergencePoint": {
+        "type": "object",
+        "properties": {
+          "iteration": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxStep": {
+            "type": "number",
+            "format": "double"
+          },
+          "testLogLikelihood": {
+            "type": "number",
+            "format": "double"
+          },
+          "trainLogLikelihood": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -13310,39 +13662,44 @@
       },
       "JourneyDatasetResponse": {
         "type": "object",
-        "description": "Card of a journey-choice dataset.",
+        "description": "Card of a journey-query dataset.",
         "properties": {
+          "builtIn": {
+            "type": "boolean",
+            "description": "True for the base set that ships in the AI image: it cannot be edited or deleted."
+          },
           "createdAt": {
             "type": "string",
-            "description": "When the dataset was created, ISO-8601."
+            "format": "date-time",
+            "description": "When the dataset was created."
           },
           "datasetId": {
             "type": "string",
-            "description": "Id made by the system.",
-            "example": "builtin"
+            "description": "Id: 'real' for the real data, 'builtin' for the base set of the image, otherwise made by the system.",
+            "example": "real"
           },
           "enoughData": {
             "type": "boolean",
             "description": "False when the dataset has fewer queries than the minimum (300)."
           },
-          "groupCounts": {
+          "entitlementCounts": {
             "type": "object",
             "additionalProperties": {
               "type": "integer",
               "format": "int32"
             },
-            "description": "Queries per passenger group."
+            "description": "Queries per entitlement code (EntitlementCode of tblEntitlementType)."
           },
           "nQueries": {
             "type": "integer",
             "format": "int32",
-            "description": "Queries with two or more candidates.",
+            "description": "Queries with two or more journeys and a chosen one.",
             "example": 792
           },
           "nRows": {
             "type": "integer",
             "format": "int32",
-            "description": "Candidate rows.",
+            "description": "Journey rows.",
             "example": 1692
           },
           "name": {
@@ -13354,22 +13711,22 @@
           "seed": {
             "type": "integer",
             "format": "int32",
-            "description": "Seed of the simulation, empty for uploaded data."
+            "description": "Seed of the simulation, empty for other sources."
           },
           "source": {
             "type": "string",
-            "description": "BUILT_IN, SIMULATED or UPLOADED.",
-            "example": "BUILT_IN"
+            "description": "BUILT_IN, REAL, SIMULATED or UPLOADED.",
+            "example": "REAL"
           }
         }
       },
       "JourneyDatasetRowsResponse": {
         "type": "object",
-        "description": "One page of the candidate rows of a journey-choice dataset.",
+        "description": "One page of the journey rows of a dataset.",
         "properties": {
           "items": {
             "type": "array",
-            "description": "The rows of this page, in file order.",
+            "description": "The rows of this page, newest query first.",
             "items": {
               "$ref": "#/components/schemas/Row"
             }
@@ -13389,7 +13746,7 @@
           "total": {
             "type": "integer",
             "format": "int64",
-            "description": "All candidate rows in the dataset.",
+            "description": "All rows of the dataset inside the date range.",
             "example": 1692
           }
         }
@@ -13546,11 +13903,11 @@
         "properties": {
           "active": {
             "type": "boolean",
-            "description": "True for the version that answers /journeys/rank now."
+            "description": "True for the version that ranks journeys now."
           },
           "algorithm": {
             "type": "string",
-            "description": "LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING.",
+            "description": "Always LOGIT.",
             "example": "LOGIT"
           },
           "betaMeaning": {
@@ -13559,7 +13916,7 @@
               "type": "number",
               "format": "double"
             },
-            "description": "LOGIT only: each weight in minutes on the vehicle, e.g. transferInVehicleMin = one transfer costs that many minutes."
+            "description": "Each weight in minutes on the vehicle, e.g. transferInVehicleMin = one transfer costs that many minutes."
           },
           "betas": {
             "type": "object",
@@ -13567,51 +13924,88 @@
               "type": "number",
               "format": "double"
             },
-            "description": "LOGIT only: learned weight per minute on the vehicle, waiting, walking, per transfer and per 1,000 VND."
+            "description": "Learned weight per minute on the vehicle, waiting, walking, per transfer and per 1,000 VND."
           },
-          "contribAvailable": {
+          "builtIn": {
             "type": "boolean",
-            "description": "True only for LOGIT: the other algorithms give no factor split on /journey."
+            "description": "True for the base version of the AI image: it cannot be edited or deleted."
+          },
+          "config": {
+            "$ref": "#/components/schemas/TrainConfig",
+            "description": "Split and step limit the run used; empty for the base version."
+          },
+          "converged": {
+            "type": "boolean",
+            "description": "True when the last step changed no weight."
+          },
+          "convergence": {
+            "type": "array",
+            "description": "Mean log-likelihood after each Newton step on the training and held-out queries; empty for the base version.",
+            "items": {
+              "$ref": "#/components/schemas/ConvergencePoint"
+            }
           },
           "dataSource": {
             "type": "string",
-            "description": "SIMULATED_ON_REAL_NETWORK: real candidates, simulated choices. UPLOADED: data sent by an administrator.",
-            "example": "SIMULATED_ON_REAL_NETWORK"
+            "description": "SIMULATED_ON_REAL_NETWORK: real candidates, simulated choices. REAL: what passengers opened. UPLOADED: data sent by an administrator.",
+            "example": "REAL"
           },
           "datasetId": {
             "type": "string",
-            "example": "builtin"
+            "description": "Dataset trained on; empty when that dataset was deleted afterwards.",
+            "example": "real"
           },
           "datasetName": {
-            "type": "string"
+            "type": "string",
+            "description": "Name of the dataset at training time."
+          },
+          "deltas": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "Extra weight of waiting, walking and transfers for each entitlement code that had enough queries."
           },
           "description": {
             "type": "string",
-            "description": "A note set by an administrator, empty when none."
+            "description": "A note an administrator wrote, empty when none."
           },
           "enoughData": {
             "type": "boolean",
-            "description": "False when the dataset has fewer queries than the minimum (300)."
+            "description": "False when the training data has fewer queries than the minimum (300)."
           },
-          "groupCounts": {
+          "entitlementCounts": {
             "type": "object",
             "additionalProperties": {
               "type": "integer",
               "format": "int32"
             },
-            "description": "Queries per passenger group."
+            "description": "Queries per entitlement code in the training data."
           },
-          "importance": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            },
-            "description": "Tree algorithms only: how much each feature matters, adding up to 1."
+          "fitMillis": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds the fit took.",
+            "example": 203
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the range trained on, Vietnam time; empty when none."
+          },
+          "iterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Newton steps the fit took.",
+            "example": 7
           },
           "label": {
             "type": "string",
-            "description": "Display name set by an administrator, empty when none."
+            "description": "Display name; an administrator can change it."
           },
           "metrics": {
             "type": "object",
@@ -13626,24 +14020,24 @@
           },
           "modelVersion": {
             "type": "string",
-            "example": "v1"
+            "example": "v3"
           },
           "nQueries": {
             "type": "integer",
             "format": "int32",
-            "description": "Queries with two or more candidates in the dataset.",
+            "description": "Queries in the training data.",
             "example": 792
           },
           "nTest": {
             "type": "integer",
             "format": "int32",
-            "description": "Held-out queries used for the numbers below (20 percent).",
+            "description": "Held-out queries used for the numbers below (the rest, see config).",
             "example": 159
           },
           "nTrain": {
             "type": "integer",
             "format": "int32",
-            "description": "Queries used to fit the model (80 percent).",
+            "description": "Queries used to fit the model (70, 80 or 90 percent, see config).",
             "example": 633
           },
           "note": {
@@ -13658,26 +14052,32 @@
                 "$ref": "#/components/schemas/RankerMetrics"
               }
             },
-            "description": "The same four rankers when the hidden weights of one factor group move by 30 percent. Empty for uploaded data."
+            "description": "The same four rankers when the hidden weights of one factor group move by 30 percent. Empty for data that is not simulated."
           },
           "testMeanLogLikelihood": {
             "type": "number",
             "format": "double",
-            "description": "Mean log-probability the model gives to the chosen candidate on held-out queries."
+            "description": "Mean log-probability the model gives to the chosen journey on held-out queries."
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the range trained on, Vietnam time; empty when none."
           },
           "trainedAt": {
             "type": "string",
-            "description": "When the version was trained, ISO-8601."
+            "format": "date-time",
+            "description": "When the version was trained."
           },
           "versionId": {
             "type": "string",
-            "description": "Id of the version, e.g. v003-random-forest.",
-            "example": "v001-logit"
+            "description": "Id of the version, e.g. v003-logit.",
+            "example": "v003-logit"
           },
           "versionNo": {
             "type": "integer",
             "format": "int32",
-            "example": 1
+            "example": 3
           },
           "warning": {
             "type": "string",
@@ -13803,7 +14203,7 @@
           },
           "journeys": {
             "type": "array",
-            "description": "Up to three journeys, best first. Empty when none was found; that is not an error.",
+            "description": "Up to five journeys, best first. Empty when none was found; that is not an error.",
             "items": {
               "$ref": "#/components/schemas/JourneyResponse"
             }
@@ -13827,6 +14227,10 @@
             ],
             "example": "BALANCED"
           },
+          "queryId": {
+            "type": "string",
+            "description": "Id of this search; null for a guest or when no journey was found."
+          },
           "rankingModel": {
             "type": "string",
             "description": "Who ordered the journeys: the AI model code, or FALLBACK_RULE when the fixed rule did (service down or mode RULE).",
@@ -13836,6 +14240,10 @@
             "type": "string",
             "description": "Version of the AI model, empty when the rule ranked.",
             "example": "1.0.0"
+          },
+          "resultToken": {
+            "type": "string",
+            "description": "Signed proof of this search, sent back when the passenger opens a journey (POST /journeys/queries/{queryId}/choice). Null for a guest or when no journey was found."
           }
         }
       },
@@ -15583,6 +15991,22 @@
           "comment"
         ]
       },
+      "RenameDatasetRequest": {
+        "type": "object",
+        "description": "New name of a dataset.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Dataset name, at most 80 characters, unique among datasets.",
+            "example": "Tháng 12",
+            "maxLength": 80,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "ResetPasswordRequest": {
         "type": "object",
         "properties": {
@@ -15957,22 +16381,40 @@
       "Row": {
         "type": "object",
         "properties": {
+          "candidateNo": {
+            "type": "integer",
+            "format": "int32"
+          },
           "chosen": {
             "type": "boolean"
+          },
+          "entitlements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "fareVnd": {
             "type": "integer",
             "format": "int64"
           },
-          "group": {
-            "type": "string"
-          },
           "inVehicleMin": {
             "type": "integer",
             "format": "int32"
           },
+          "priority": {
+            "type": "string"
+          },
+          "probability": {
+            "type": "number",
+            "format": "double"
+          },
           "queryId": {
             "type": "string"
+          },
+          "searchedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "transfers": {
             "type": "integer",
@@ -16494,50 +16936,6 @@
             "example": "CONFIRM_STATEMENT"
           }
         }
-      },
-      "SimulateDatasetRequest": {
-        "type": "object",
-        "description": "A new simulated dataset drawn from the real candidates.",
-        "properties": {
-          "nQueries": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Queries to draw; at most the number of real candidate sets available.",
-            "example": 200,
-            "minimum": 2
-          },
-          "name": {
-            "type": "string",
-            "description": "Name shown in the list; may be empty.",
-            "example": "Thử 200 truy vấn",
-            "maxLength": 80,
-            "minLength": 0
-          },
-          "seed": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Seed; the same seed gives the same dataset.",
-            "example": 42
-          },
-          "shares": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            },
-            "description": "Percent of STUDENT, OFFICE, PASS and SENIOR; they must add up to 100.",
-            "example": {
-              "STUDENT": 40,
-              "OFFICE": 20,
-              "PASS": 20,
-              "SENIOR": 20
-            }
-          }
-        },
-        "required": [
-          "nQueries",
-          "shares"
-        ]
       },
       "SpendingSummaryResponse": {
         "type": "object",
@@ -17155,6 +17553,24 @@
           }
         }
       },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "TRAIN"
+          },
+          "millis": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds; empty while PENDING."
+          },
+          "state": {
+            "type": "string",
+            "example": "DONE"
+          }
+        }
+      },
       "StopCount": {
         "type": "object",
         "properties": {
@@ -17366,9 +17782,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "closedMissedFareVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "closedMissedMode": {
+            "type": "string"
+          },
           "closedMissedRouteId": {
             "type": "integer",
             "format": "int32"
+          },
+          "closedMissedRouteName": {
+            "type": "string"
           },
           "coverageType": {
             "type": "string"
@@ -18126,28 +18552,171 @@
           }
         }
       },
+      "TrainConfig": {
+        "type": "object",
+        "properties": {
+          "initialBetas": {
+            "type": "array",
+            "description": "Start and pull of the five common weights; empty on older versions.",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "l2Common": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the common weights were pulled to the start; empty on older versions."
+          },
+          "l2Entitlement": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the per-entitlement weights were pulled to zero; empty on older versions."
+          },
+          "maxIterations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "testPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trainPercent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "TrainModelRequest": {
         "type": "object",
-        "description": "Which dataset to train on and with which algorithm.",
+        "description": "Which dataset to train the LOGIT model on, optionally which days of it, how to split it, how long the fit may run and where it starts and how hard it is pulled.",
         "properties": {
-          "algorithm": {
-            "type": "string",
-            "description": "LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING.",
-            "example": "RANDOM_FOREST",
-            "minLength": 1,
-            "pattern": "LOGIT|DECISION_TREE|RANDOM_FOREST|GRADIENT_BOOSTING"
-          },
           "datasetId": {
             "type": "string",
             "description": "Id of a dataset from the list.",
-            "example": "builtin",
+            "example": "real",
             "minLength": 1
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the range, Vietnam time, inclusive. Empty: from the first query.",
+            "example": "2026-12-01"
+          },
+          "initialBetas": {
+            "type": "array",
+            "description": "Start and pull of the five common weights, in order in-vehicle minutes, wait minutes, walk minutes, transfers, fare per 1,000 VND; each 0 to 10. Empty: the built-in start [0.05, 0.10, 0.10, 0.75, 0.19455].",
+            "items": {
+              "type": "number",
+              "format": "double",
+              "maximum": 10,
+              "minimum": 0
+            },
+            "maxItems": 5,
+            "minItems": 5
+          },
+          "l2Common": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the five common weights are pulled to the start, 0.1 to 1000. Empty: 30.",
+            "example": 30,
+            "maximum": 1000,
+            "minimum": 0.1
+          },
+          "l2Entitlement": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the weights of each entitlement type are pulled to zero, 0.1 to 100. Empty: 2.",
+            "example": 2,
+            "maximum": 100,
+            "minimum": 0.1
+          },
+          "maxIterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most Newton steps the fit may take, 10 to 100. Empty: 50.",
+            "example": 50,
+            "maximum": 100,
+            "minimum": 10
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the range, Vietnam time, inclusive. Empty: to the last query.",
+            "example": "2026-12-31"
+          },
+          "trainPercent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Share of the queries that fit the model, 50 to 95 (a slider on the screen); the rest evaluate it. Empty: 80.",
+            "example": 80,
+            "maximum": 95,
+            "minimum": 50
+          },
+          "versionName": {
+            "type": "string",
+            "description": "Display name of the new version, at most 80 characters, unique among versions. Empty: \"Phiên bản N\".",
+            "example": "Bản tháng 12",
+            "maxLength": 80,
+            "minLength": 0
           }
         },
         "required": [
-          "algorithm",
           "datasetId"
         ]
+      },
+      "TrainingProgressResponse": {
+        "type": "object",
+        "description": "State of the latest training run: IDLE when none ran since the server started, RUNNING, DONE or FAILED.",
+        "properties": {
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the run ended; empty while RUNNING."
+          },
+          "maxIterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most Newton steps the fit may take, from the request.",
+            "example": 50
+          },
+          "message": {
+            "type": "string",
+            "description": "Why the run stopped when it is FAILED."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the run started."
+          },
+          "status": {
+            "type": "string",
+            "description": "IDLE, RUNNING, DONE or FAILED.",
+            "example": "RUNNING"
+          },
+          "steps": {
+            "type": "array",
+            "description": "The steps in order: LOAD_DATA (read the rows), TRAIN (split, fit, evaluate in the AI service), SAVE (store the version).",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "trainPercent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Share of the queries used to fit, from the request.",
+            "example": 80
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The saved version when the run is DONE.",
+            "example": "v003-logit"
+          }
+        }
       },
       "TransitAccountResponse": {
         "type": "object",
