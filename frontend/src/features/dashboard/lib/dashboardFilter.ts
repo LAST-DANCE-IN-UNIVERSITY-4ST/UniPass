@@ -2,7 +2,7 @@ import dayjs from "dayjs"
 import type { StaffAnalyticsQuery, StaffTapModeFilter } from "../../../services/dashboardService"
 import type { JourneyStatus } from "../../../types/dashboard"
 
-export type DashboardPreset = "today" | "yesterday" | "last7" | "last30" | "custom"
+export type DashboardPreset = "today" | "last7" | "month" | "custom"
 
 /** What the staff member chose; nothing is asked of the server until Apply (UNI-89 SPECS 4.11). */
 export type DashboardFilter = {
@@ -10,6 +10,8 @@ export type DashboardFilter = {
   from: string
   to: string
   mode: StaffTapModeFilter
+  /** Operator codes for the revenue view; tap analytics scope stays on the server. */
+  operatorCodes: string[]
   routeIds: number[]
   stopId: number | null
   status: JourneyStatus | null
@@ -23,27 +25,48 @@ export function dashboardPresetRange(preset: Exclude<DashboardPreset, "custom">,
   switch (preset) {
     case "today":
       return { from: now.format(DAY), to: now.format(DAY) }
-    case "yesterday": {
-      const yesterday = now.subtract(1, "day").format(DAY)
-      return { from: yesterday, to: yesterday }
-    }
     case "last7":
       return { from: now.subtract(6, "day").format(DAY), to: now.format(DAY) }
-    case "last30":
-      return { from: now.subtract(29, "day").format(DAY), to: now.format(DAY) }
+    case "month":
+      return { from: now.startOf("month").format(DAY), to: now.format(DAY) }
   }
 }
 
 export function initialDashboardFilter(today: string, lockedMode: StaffTapModeFilter | null): DashboardFilter {
-  return { preset: "last7", ...dashboardPresetRange("last7", today), mode: lockedMode ?? "ALL", routeIds: [], stopId: null, status: null }
+  return {
+    preset: "last7",
+    ...dashboardPresetRange("last7", today),
+    mode: lockedMode ?? "ALL",
+    operatorCodes: [],
+    routeIds: [],
+    stopId: null,
+    status: null,
+  }
+}
+
+/** True when the filter matches the initial 7-day default (nothing for Reset to clear). */
+export function isDashboardFilterDefault(filter: DashboardFilter, today: string, lockedMode: StaffTapModeFilter | null): boolean {
+  const baseline = initialDashboardFilter(today, lockedMode)
+  return (
+    filter.preset === baseline.preset &&
+    filter.from === baseline.from &&
+    filter.to === baseline.to &&
+    filter.mode === baseline.mode &&
+    filter.operatorCodes.length === 0 &&
+    filter.routeIds.length === 0 &&
+    filter.stopId == null &&
+    filter.status == null
+  )
 }
 
 /** The query the API reads. The status is not part of it: it belongs to the journey list only. */
+/** Maps the UI mode to the API: BRT rides are stored as bus routes in P0 analytics. */
 export function toAnalyticsQuery(filter: DashboardFilter): StaffAnalyticsQuery {
+  const mode = filter.mode === "BRT" ? "BUS" : filter.mode
   return {
     from: filter.from,
     to: filter.to,
-    mode: filter.mode,
+    mode,
     routeIds: filter.routeIds,
     stopId: filter.stopId ?? undefined,
   }
@@ -51,7 +74,19 @@ export function toAnalyticsQuery(filter: DashboardFilter): StaffAnalyticsQuery {
 
 /** How many filters differ from the default, shown on the Apply button. The period always counts as chosen, so it is not counted. */
 export function activeFilterCount(filter: DashboardFilter): number {
-  return (filter.mode !== "ALL" ? 1 : 0) + (filter.routeIds.length > 0 ? 1 : 0) + (filter.stopId != null ? 1 : 0) + (filter.status != null ? 1 : 0)
+  return (
+    (filter.mode !== "ALL" ? 1 : 0) +
+    (filter.operatorCodes.length > 0 ? 1 : 0) +
+    (filter.routeIds.length > 0 ? 1 : 0) +
+    (filter.stopId != null ? 1 : 0) +
+    (filter.status != null ? 1 : 0)
+  )
+}
+
+/** Rides/fares filtered on the client when the staff chose BRT only. */
+export function matchesBrtRoute(routeCode: string, routeKind: string): boolean {
+  const text = `${routeCode} ${routeKind}`.toUpperCase()
+  return text.includes("BRT")
 }
 
 /** Completed rides as a percent of the rides that can be judged, one decimal, or null when none can (UNI-89 SPECS 4.11). Display only. */

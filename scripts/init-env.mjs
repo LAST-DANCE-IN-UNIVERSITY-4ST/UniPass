@@ -116,6 +116,9 @@ const KEYS = [
   ["GPS_STOP_RADIUS_METERS", "100", "Radius in metres within which a GPS fix of a bus reader matches a stop (UNI-90 U2)"],
   ["TAP_SAME_TRIP_MINUTES", "30", "Minutes window of \"same trip\" when no timetable applies, metro and BRT only (UNI-90 T3)"],
   ["SEED_WALLET_DEMO", "true", "Seed demo passengers and wallets (UNI-26). Set to false to skip"],
+  ["SEED_ANALYTICS_DEMO", "true", "Bulk tap/ride demo for /dashboard stats (needs SEED_WALLET_DEMO). Set false on empty DB"],
+  ["SEED_ANALYTICS_DEMO_DAYS", "90", "How many past days of synthetic taps to insert"],
+  ["SEED_ANALYTICS_DEMO_PAIRS_PER_DAY", "100", "Rough in+out pairs per day (weekends lighter, Mon/Fri busier)"],
   ["SEED_TICKET_DEMO", "true", "Seed 20 demo tickets for passenger pax02 (UNI-72). Set to false to skip"],
   ["SEED_ENTITLEMENT_CATALOG", "true", "Seed the concession entitlement catalog. Set to false to skip"],
   ["SEED_CLEARING_DEMO", "true", "Seed demo routes, tickets and allocations for the settlement run (UNI-66). Set to false to skip"],
@@ -216,7 +219,8 @@ if (pairSet.length === 0) {
 }
 
 for (const [key, spec, comment] of KEYS) {
-  if (have.get(key)) continue;
+  const current = have.get(key);
+  if (current !== undefined && current !== "") continue;
   const secret = typeof spec === "number" || GENERATED_SPECS.has(spec);
   const value = ED25519.has(spec)
     ? pair[spec]
