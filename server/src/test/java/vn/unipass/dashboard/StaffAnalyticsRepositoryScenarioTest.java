@@ -111,7 +111,7 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     }
 
     private StaffAnalyticsFilter filter(Fixture f, Short modeId) {
-        return new StaffAnalyticsFilter(DAY, DAY, modeId, List.of(f.busRoute(), f.metroRoute()), null);
+        return new StaffAnalyticsFilter(DAY, DAY, modeId, List.of(f.busRoute(), f.metroRoute()), List.of(), List.of());
     }
 
     // 12:00 Vietnam time: an open ride boarded before it is overdue.
@@ -215,7 +215,7 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t98_stopFilter() {
         Fixture f = seedDay();
 
-        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), f.stopB()), null, CUTOFF);
+        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), List.of(f.stopB()), List.of()), null, CUTOFF);
 
         assertThat(count).isEqualTo(3);
     }
@@ -225,8 +225,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t99_tapList() {
         Fixture f = seedDay();
 
-        var denied = repository.taps(filter(f, null), null, "DENIED", 10, 0);
-        var all = repository.taps(filter(f, null), null, null, 20, 0);
+        var denied = repository.taps(filter(f, null), List.of(), List.of("DENIED"), 10, 0);
+        var all = repository.taps(filter(f, null), List.of(), List.of(), 20, 0);
 
         assertThat(denied).extracting("resultCode", "tapType").containsExactly(org.assertj.core.groups.Tuple.tuple("DENIED_BALANCE", "IN"));
         assertThat(all).hasSize(8);
@@ -257,13 +257,13 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
         attempt(f, "INSUFFICIENT_BALANCE", "Số dư ví không đủ", 8);
         attempt(f, "QR_CODE_EXPIRED", "Mã QR đã hết hạn", 11);
 
-        var denied = repository.taps(filter(f, null), null, "DENIED", 10, 0);
+        var denied = repository.taps(filter(f, null), List.of(), List.of("DENIED"), 10, 0);
 
         assertThat(denied).extracting("source", "resultCode").containsExactly(
                 org.assertj.core.groups.Tuple.tuple("ATTEMPT", "QR_CODE_EXPIRED"), org.assertj.core.groups.Tuple.tuple("EVENT", "DENIED_BALANCE"),
                 org.assertj.core.groups.Tuple.tuple("ATTEMPT", "INSUFFICIENT_BALANCE"));
-        assertThat(repository.countTaps(filter(f, null), null, "DENIED")).isEqualTo(3);
-        assertThat(repository.countTaps(filter(f, null), null, "ALLOW")).isEqualTo(7);
-        assertThat(repository.countTaps(filter(f, null), null, null)).isEqualTo(10);
+        assertThat(repository.countTaps(filter(f, null), List.of(), List.of("DENIED"))).isEqualTo(3);
+        assertThat(repository.countTaps(filter(f, null), List.of(), List.of("ALLOW"))).isEqualTo(7);
+        assertThat(repository.countTaps(filter(f, null), List.of(), List.of())).isEqualTo(10);
     }
 }

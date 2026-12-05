@@ -10,22 +10,31 @@ import type { RouteStopOnRouteDto } from "../../../types/routeDiagram"
 import { activeFilterCount, dashboardPresetRange, type DashboardFilter, type DashboardPreset } from "../lib/dashboardFilter"
 
 const DAY = "YYYY-MM-DD"
-const PRESETS: Array<Exclude<DashboardPreset, "custom">> = ["today", "yesterday", "last7", "last30"]
-const PRESET_FALLBACK: Record<Exclude<DashboardPreset, "custom">, string> = { today: "Hôm nay", yesterday: "Hôm qua", last7: "7 ngày", last30: "30 ngày" }
+const PRESETS: Array<Exclude<DashboardPreset, "custom">> = ["today", "last7", "month"]
+const PRESET_FALLBACK: Record<Exclude<DashboardPreset, "custom">, string> = { today: "Hôm nay", last7: "7 ngày", month: "Tháng này" }
+
+const OPERATOR_OPTIONS = [
+  { value: "TRANSERCO", label: "TRANSERCO" },
+  { value: "METRO", label: "Metro HN" },
+  { value: "BRT", label: "BRT" },
+] as const
 
 type Props = {
   value: DashboardFilter
   onChange: (next: DashboardFilter) => void
   onApply: () => void
   onReset: () => void
-  /** True for Fare Management Center staff, who may choose the mode; operator staff are locked to their own. */
+  /** True for Fare Management Center staff, who may choose the mode and operator; operator staff are locked to their own. */
   modeFilterAllowed: boolean
+  operatorFilterAllowed: boolean
   /** BUS or METRO when the staff member is locked to one mode, otherwise null. */
   lockedMode: "BUS" | "METRO" | null
   /** Today in Vietnam, yyyy-MM-dd. */
   today: string
   /** True when the draft differs from what the screen shows now. */
   dirty: boolean
+  /** When true, filter is already the default 7-day baseline with nothing applied to clear. */
+  resetDisabled?: boolean
 }
 
 /**
@@ -33,7 +42,7 @@ type Props = {
  * a single chosen route, and Apply and Reset. Nothing reaches the server until Apply (UNI-89 SPECS 4.11). Routes follow the mode;
  * stops follow the route.
  */
-export function DashboardFilters({ value, onChange, onApply, onReset, modeFilterAllowed, lockedMode, today, dirty }: Props) {
+export function DashboardFilters({ value, onChange, onApply, onReset, modeFilterAllowed, operatorFilterAllowed, lockedMode, today, dirty, resetDisabled = false }: Props) {
   const { t } = useTranslation()
   const [routes, setRoutes] = useState<RouteDto[]>([])
   const [stops, setStops] = useState<RouteStopOnRouteDto[]>([])
@@ -116,8 +125,21 @@ export function DashboardFilters({ value, onChange, onApply, onReset, modeFilter
             options={[
               { value: "ALL", label: t("dashboard.stats.mode.ALL", { fallback: "Tất cả" }) },
               { value: "BUS", label: t("dashboard.stats.mode.BUS", { fallback: "Bus" }) },
+              { value: "BRT", label: t("dashboard.stats.mode.BRT", { fallback: "BRT" }) },
               { value: "METRO", label: t("dashboard.stats.mode.METRO", { fallback: "Metro" }) },
             ]}
+          />
+        ) : null}
+        {operatorFilterAllowed ? (
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            value={value.operatorCodes}
+            placeholder={t("dashboard.stats.operators", { fallback: "Đơn vị vận hành (chọn nhiều)" })}
+            options={OPERATOR_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
+            onChange={(operatorCodes: string[]) => onChange({ ...value, operatorCodes })}
+            className="w-full lg:w-64"
           />
         ) : null}
         <Select
@@ -146,7 +168,9 @@ export function DashboardFilters({ value, onChange, onApply, onReset, modeFilter
           className="w-full lg:w-64"
         />
         <div className="flex items-center gap-2 lg:ml-auto">
-          <Button onClick={onReset}>{t("dashboard.stats.reset", { fallback: "Xóa lọc" })}</Button>
+          <Button disabled={resetDisabled} onClick={onReset}>
+            {t("dashboard.stats.reset", { fallback: "Xóa lọc" })}
+          </Button>
           <Badge count={count} size="small" offset={[-4, 2]}>
             <Button type="primary" onClick={onApply} disabled={!dirty}>
               {t("dashboard.stats.apply", { fallback: "Áp dụng" })}

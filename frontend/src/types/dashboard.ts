@@ -28,6 +28,8 @@ export type StaffAnalytics = {
   totals: StaffAnalyticsTotals
   previous: StaffAnalyticsTotals
   trend: { bucket: string; tapIn: number; tapOut: number }[]
+  /** Recorded fare on completed and inferred rides, per bucket and mode (integer VND). */
+  fareTrend: { bucket: string; modeCode: string; modeName: string; fareVnd: number }[]
   /** weekday 1 = Monday .. 7 = Sunday; hour 0..23; only cells with taps. */
   heatmap: { weekday: number; hour: number; taps: number }[]
   topStopsIn: StaffStopCount[]
@@ -38,6 +40,20 @@ export type StaffAnalytics = {
 }
 
 export type StaffStopCount = { stopId: number; stopCode: string; stopName: string; taps: number }
+
+export type StaffRouteShare = { routeId: number; routeCode: string; routeName: string; modeCode: string; rides: number; fareVnd: number }
+
+export type StaffStopTapTrend = {
+  stopId: number
+  stopCode: string
+  stopName: string
+  granularity: "HOUR" | "DAY"
+  tapInTotal: number
+  tapOutTotal: number
+  trend: { bucket: string; tapIn: number; tapOut: number }[]
+}
+
+export type StaffStopTapFilterOptions = { tapTypes: string[]; businessDates: string[] }
 
 export type JourneyStatus = "COMPLETED" | "IN_PROGRESS" | "OVERDUE" | "INFERRED" | "OTHER"
 

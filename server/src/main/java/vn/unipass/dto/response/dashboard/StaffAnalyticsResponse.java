@@ -26,6 +26,8 @@ public record StaffAnalyticsResponse(
         Totals totals,
         Totals previous,
         List<TrendPoint> trend,
+        @Schema(description = "Recorded fare per bucket and mode on completed and inferred rides, VND integers.")
+        List<FareTrendPoint> fareTrend,
         List<HeatCell> heatmap,
         List<StopCount> topStopsIn,
         List<StopCount> topStopsOut,
@@ -51,6 +53,14 @@ public record StaffAnalyticsResponse(
             @Schema(description = "yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR.") String bucket,
             long tapIn,
             long tapOut) {
+    }
+
+    /** Recorded fare on finished rides in one bucket for one mode (COMPLETED and EXIT_INFERRED). */
+    public record FareTrendPoint(
+            @Schema(description = "yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR.") String bucket,
+            String modeCode,
+            String modeName,
+            long fareVnd) {
     }
 
     /** Accepted taps on one weekday (1 = Monday to 7 = Sunday) at one hour (0 to 23). Only cells with taps are sent. */
