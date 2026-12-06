@@ -50,6 +50,9 @@ public enum ResponseMessage {
     STAFF_JOURNEY_DETAIL_SUCCESS("Lấy chi tiết chuyến đi thành công"),
     STAFF_TAP_EVENTS_SUCCESS("Lấy danh sách giao dịch quẹt thành công"),
     STAFF_EXCEPTIONS_SUCCESS("Lấy danh sách mục cần kiểm tra thành công"),
+    STAFF_ROUTES_SUCCESS("Lấy thống kê tuyến thành công"),
+    STAFF_STOPS_SUCCESS("Lấy thống kê ga thành công"),
+    STAFF_STOP_TAP_TREND_SUCCESS("Lấy biểu đồ quẹt tại ga thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),

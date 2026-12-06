@@ -20,7 +20,13 @@ import vn.unipass.constant.ResponseMessage;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse;
+import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.RouteShare;
+import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.StopCount;
+import vn.unipass.dto.response.dashboard.StaffExceptionFilterOptionsResponse;
 import vn.unipass.dto.response.dashboard.StaffExceptionResponse;
+import vn.unipass.dto.response.dashboard.StaffRouteFilterOptionsResponse;
+import vn.unipass.dto.response.dashboard.StaffStopTapFilterOptionsResponse;
+import vn.unipass.dto.response.dashboard.StaffStopTapTrendResponse;
 import vn.unipass.dto.response.dashboard.StaffJourneyResponse;
 import vn.unipass.dto.response.dashboard.StaffTapEventResponse;
 import vn.unipass.service.StaffAnalyticsService;
@@ -104,16 +110,129 @@ public class StaffAnalyticsController {
 
     @Operation(summary = "Staff items to check",
             description = "Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. "
-                    + "Newest first, at most 100. Read only: nothing can be changed here." + SCOPE_NOTE)
+                    + "Paged with multi-select column filters (kind, routeCode, stopName, detail), optional occurredFrom/occurredTo (Vietnam date "
+                    + "range within the dashboard period), legacy businessDate list, and sort. Read only." + SCOPE_NOTE)
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
     @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/exceptions")
-    public ApiResponse<List<StaffExceptionResponse>> exceptions(
+    public ApiResponse<PageResponse<StaffExceptionResponse>> exceptions(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @Parameter(description = "TAP_DENIED, RIDE_OVERDUE, RIDE_EXIT_INFERRED, FRAUD_ALERT; repeat for many.") @RequestParam(required = false) List<String> kind,
+            @Parameter(description = "Route code; use __EMPTY__ for null.") @RequestParam(required = false) List<String> routeCode,
+            @Parameter(description = "Stop name; use __EMPTY__ for null.") @RequestParam(required = false) List<String> stopName,
+            @Parameter(description = "Detail text; use __EMPTY__ for null.") @RequestParam(required = false) List<String> detail,
+            @Parameter(description = "Occurred date yyyy-MM-dd (Vietnam); repeat for many. Prefer occurredFrom/occurredTo.") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) List<LocalDate> businessDate,
+            @Parameter(description = "Narrow exceptions to occurredAt dates on or after this day (Vietnam), within the dashboard from/to.")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate occurredFrom,
+            @Parameter(description = "Narrow exceptions to occurredAt dates on or before this day (Vietnam), within the dashboard from/to.")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate occurredTo,
+            @Parameter(description = "kind, occurredAt, routeCode, stopName or detail.") @RequestParam(required = false) String sortBy,
+            @Parameter(description = "asc or desc; default desc.") @RequestParam(required = false) String sortDir,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(ResponseMessage.STAFF_EXCEPTIONS_SUCCESS,
+                staffAnalyticsService.exceptions(from, to, mode, routeIds, stopId, kind, routeCode, stopName, detail, businessDate, occurredFrom, occurredTo,
+                        sortBy, sortDir, page, size));
+    }
+
+    @Operation(summary = "Staff exception column filter values",
+            description = "Distinct route codes, stop names, details and business dates for multi-select column filters on GET /dashboard/exceptions." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/exceptions/filter-options")
+    public ApiResponse<StaffExceptionFilterOptionsResponse> exceptionFilterOptions(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String mode,
             @RequestParam(required = false) List<Integer> routeIds,
             @RequestParam(required = false) Integer stopId) {
-        return ApiResponse.success(ResponseMessage.STAFF_EXCEPTIONS_SUCCESS, staffAnalyticsService.exceptions(from, to, mode, routeIds, stopId));
+        return ApiResponse.success(ResponseMessage.STAFF_EXCEPTIONS_SUCCESS, staffAnalyticsService.exceptionFilterOptions(from, to, mode, routeIds, stopId));
+    }
+
+    @Operation(summary = "Staff route statistics",
+            description = "Completed and inferred rides and fares per route, paged with column filters and sort." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/routes")
+    public ApiResponse<PageResponse<RouteShare>> routes(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @RequestParam(required = false) List<String> modeCode,
+            @RequestParam(required = false) List<String> routeCode,
+            @RequestParam(required = false) List<String> routeName,
+            @Parameter(description = "tblRide.BusinessDate yyyy-MM-dd; repeat for many (column filter).")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) List<LocalDate> businessDate,
+            @Parameter(description = "Narrow rides to BusinessDate on or after this day, within the dashboard from/to.")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate businessDateFrom,
+            @Parameter(description = "Narrow rides to BusinessDate on or before this day, within the dashboard from/to.")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate businessDateTo,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDir,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(ResponseMessage.STAFF_ROUTES_SUCCESS,
+                staffAnalyticsService.routes(from, to, mode, routeIds, stopId, modeCode, routeCode, routeName, businessDate, businessDateFrom,
+                        businessDateTo, sortBy, sortDir, page, size));
+    }
+
+    @Operation(summary = "Staff route column filter values", description = "Distinct mode, route code and route name for GET /dashboard/routes." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/routes/filter-options")
+    public ApiResponse<StaffRouteFilterOptionsResponse> routeFilterOptions(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId) {
+        return ApiResponse.success(ResponseMessage.STAFF_ROUTES_SUCCESS, staffAnalyticsService.routeFilterOptions(from, to, mode, routeIds, stopId));
+    }
+
+    @Operation(summary = "Top busiest stops",
+            description = "Accepted taps IN and OUT combined, busiest first." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/stops/top")
+    public ApiResponse<List<StopCount>> topStops(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @RequestParam(defaultValue = "10") int limit) {
+        return ApiResponse.success(ResponseMessage.STAFF_STOPS_SUCCESS, staffAnalyticsService.topBusiestStops(from, to, mode, routeIds, stopId, limit));
+    }
+
+    @Operation(summary = "Tap trend at one stop", description = "Tap-in and tap-out over time for the stop detail modal." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/stops/{stopId}/tap-trend")
+    public ApiResponse<StaffStopTapTrendResponse> stopTapTrend(
+            @PathVariable int stopId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer dashboardStopId,
+            @RequestParam(required = false) List<String> type,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) List<LocalDate> businessDate) {
+        return ApiResponse.success(ResponseMessage.STAFF_STOP_TAP_TREND_SUCCESS,
+                staffAnalyticsService.stopTapTrend(from, to, mode, routeIds, dashboardStopId, stopId, type, businessDate));
+    }
+
+    @Operation(summary = "Stop tap trend filter values", description = "Tap types and business dates for the stop detail modal." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/stops/{stopId}/tap-trend/filter-options")
+    public ApiResponse<StaffStopTapFilterOptionsResponse> stopTapFilterOptions(
+            @PathVariable int stopId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer dashboardStopId) {
+        return ApiResponse.success(ResponseMessage.STAFF_STOP_TAP_TREND_SUCCESS,
+                staffAnalyticsService.stopTapFilterOptions(from, to, mode, routeIds, dashboardStopId, stopId));
     }
 }

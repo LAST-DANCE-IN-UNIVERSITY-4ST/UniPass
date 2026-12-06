@@ -1,16 +1,17 @@
-"use client"
+﻿"use client"
 
 import { useEffect, useRef, useState } from "react"
 import { Alert, Button, Empty, Skeleton, Table, Tag } from "antd"
 import type { TablePaginationConfig, TableProps } from "antd"
-import { DownloadOutlined } from "@ant-design/icons"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getStaffJourney, listStaffJourneys, type StaffAnalyticsQuery } from "../../../services/dashboardService"
 import { formatVnd } from "../../gate/lib/formatVnd"
 import type { JourneyStatus, StaffJourney, StaffJourneyDetail } from "../../../types/dashboard"
-import { downloadCsv, toCsv } from "../lib/csv"
+import { exportJourneysTable } from "../lib/statsExport"
+import type { TableExportFormat } from "../lib/tableExport"
 import { formatClockTime, formatDuration, formatWhen } from "../lib/dashboardFormat"
+import { TableExportModal } from "./TableExportModal"
 
 const PAGE_SIZE = 10
 const EXPORT_PAGE_SIZE = 100
@@ -249,22 +250,17 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
     }
   }, [queryKey, status, page, t])
 
-  const exportCsv = async () => {
+  const exportTableData = async (format: TableExportFormat) => {
     setExporting(true)
     try {
+      const parsedQuery = JSON.parse(queryKey) as StaffAnalyticsQuery
       const all: StaffJourney[] = []
       for (let next = 0; next < EXPORT_MAX_PAGES; next += 1) {
-        const result = await listStaffJourneys(JSON.parse(queryKey) as StaffAnalyticsQuery, status === "ALL" ? undefined : status, next, EXPORT_PAGE_SIZE)
+        const result = await listStaffJourneys(parsedQuery, status === "ALL" ? undefined : status, next, EXPORT_PAGE_SIZE)
         all.push(...result.items)
         if (all.length >= result.totalElements || result.items.length === 0) break
       }
-      downloadCsv(
-        "unipass-journeys.csv",
-        toCsv(
-          ["rideId", "businessDate", "passenger", "mode", "route", "origin", "destination", "boardedAt", "alightedAt", "durationMinutes", "fareVnd", "coverage", "status"],
-          all.map((r) => [r.rideId, r.businessDate, r.passengerMask, r.mode, r.routeCode, r.originStopName, r.destinationStopName, r.boardedAt, r.alightedAt, r.durationMinutes, r.fareAmountVnd, r.coverageType, r.journeyStatus]),
-        ),
-      )
+      await exportJourneysTable(all, { from: parsedQuery.from, to: parsedQuery.to }, t, format)
     } catch (err) {
       setError(errorText(err, t))
     } finally {
@@ -285,9 +281,7 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
         {total > EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES ? (
           <span className="text-xs text-text-muted">{t("dashboard.stats.exportCap", { count: (EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES).toLocaleString("vi-VN"), fallback: "CSV lấy tối đa {{count}} dòng mới nhất" })}</span>
         ) : null}
-        <Button size="small" icon={<DownloadOutlined aria-hidden />} loading={exporting} disabled={total === 0} onClick={() => void exportCsv()}>
-          {t("dashboard.stats.exportCsv", { fallback: "Xuất CSV" })}
-        </Button>
+        <TableExportModal size="small" disabled={total === 0} loading={exporting} onExport={exportTableData} />
       </div>
       {error ? <Alert type="error" showIcon title={error} /> : null}
       <Table<StaffJourney>

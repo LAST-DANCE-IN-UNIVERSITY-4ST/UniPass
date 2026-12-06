@@ -133,19 +133,97 @@
     "shortcutApprovalsDesc": "Thẩm định tính toàn vẹn SHA-256 hash và phê duyệt hoặc từ chối kỳ đối soát.",
     "shortcutApprovalsCta": "Truy cập hồ sơ thẩm định →",
     "stats": {
-      "title": "Thống kê quẹt thẻ và chuyến đi",
+      "title": "Thống kê vận hành và đối soát",
       "period": "Kỳ {{from}} – {{to}}",
       "updatedAt": "Cập nhật {{time}} (giờ Việt Nam)",
       "timezone": "Múi giờ Asia/Ho_Chi_Minh",
       "apply": "Áp dụng",
       "reset": "Xóa lọc",
       "routes": "Tuyến (chọn nhiều)",
+      "operators": "Đơn vị vận hành (chọn nhiều)",
+      "exportExcel": "Xuất Excel",
+      "exportPdf": "Xuất biên bản PDF",
+      "revenueLoadError": "Không tải được dữ liệu bù trừ.",
+      "revenueEmpty": "Chưa có kỳ bù trừ trong phạm vi lọc. Hãy lập kỳ ở màn Chốt kỳ bù trừ.",
+      "runLabel": "Kỳ {{no}}",
+      "revenueChartTitle": "Thu được và phân bổ theo đơn vị vận hành",
+      "revenueChartHint": "Số liệu từ sao kê kỳ bù trừ; không tính lại trên trình duyệt.",
+      "matrixTitle": "Phải thu / phải trả giữa các đơn vị",
+      "routesTableTitle": "Lượt khách và doanh thu theo tuyến",
+      "topStopsTitle": "Top 10 ga đông nhất",
+      "stopTapModalTitle": "Quẹt tại {{stop}}",
+      "stopTapTypeAll": "Tap-in và tap-out",
+      "stopTapDateAll": "Mọi ngày trong kỳ",
+      "stopTapTotals": "Tổng: {{tapIn}} quẹt lên · {{tapOut}} quẹt xuống",
+      "stopTapClickHint": "Chọn một cột để xem biểu đồ quẹt lên / xuống tại ga đó.",
+      "stopTapTier": {
+        "quiet": "Dưới 50 lượt",
+        "moderate": "50 – 199 lượt",
+        "busy": "200 – 499 lượt",
+        "peak": "Từ 500 lượt"
+      },
+      "trendPassengers": "Lượt khách theo thời gian",
+      "modeShareTitle": "Tỷ trọng lượt khách theo phương tiện",
+      "modeShareRidesChart": "Tỷ trọng chuyến hoàn tất",
+      "modeShareFareChart": "Tỷ trọng doanh thu ghi nhận",
+      "modeShareDetailTitle": "Chi tiết theo phương tiện",
+      "modeSharePctRides": "{{pct}}% chuyến",
+      "modeSharePctFare": "{{pct}}% doanh thu",
+      "modeShareAvgFare": "Cước bình quân / chuyến",
+      "modeShareColRideShare": "Tỷ trọng chuyến",
+      "modeShareColFareShare": "Tỷ trọng doanh thu",
+      "exceptionsTableTitle": "Chi tiết cần xử lý",
+      "exceptionsChartTitle": "Tỷ trọng ngoại lệ theo loại",
+      "exceptionsChartHint": "Phần trăm trên tổng số bản ghi ngoại lệ trong kỳ và bộ lọc ngày phía trên.",
+      "exceptionsChartBreakdown": "Chi tiết",
+      "exceptionsTimeRange": "Thời gian xảy ra",
+      "exceptionsTimeRangeHint": "Đang thu hẹp trong kỳ báo cáo phía trên",
+      "positionReceive": "Phải thu",
+      "positionPay": "Phải trả",
+      "positionBalanced": "Cân bằng",
       "stop": "Ga / điểm dừng",
       "stopNeedRoute": "Chọn đúng một tuyến để lọc theo ga",
       "loadError": "Không tải được dữ liệu. Hãy thử lại.",
       "noData": "Chưa có dữ liệu trong kỳ này",
       "count": "{{count}} kết quả",
+      "export": "Xuất",
       "exportCsv": "Xuất CSV",
+      "exportModalTitle": "Xuất dữ liệu",
+      "exportModalHint": "File gồm toàn bộ dòng khớp bộ lọc và sắp xếp hiện tại trên bảng.",
+      "exportModalHintOverview": "File gồm chỉ tiêu, lượt khách theo thời gian, phương tiện, doanh thu và top tuyến/cặp ga theo bộ lọc hiện tại.",
+      "exportOverview": {
+        "meta": {
+          "period": "Kỳ báo cáo",
+          "scope": "Phạm vi",
+          "granularity": "Độ chi tiết thời gian",
+          "generated": "Dữ liệu lúc"
+        },
+        "granularityHour": "Theo giờ (một ngày)",
+        "granularityDay": "Theo ngày",
+        "section": {
+          "kpi": "Chỉ tiêu chính"
+        },
+        "col": {
+          "field": "Trường",
+          "value": "Giá trị",
+          "metric": "Chỉ số",
+          "bucket": "Mốc thời gian",
+          "bucketLabel": "Nhãn hiển thị",
+          "modeCode": "Mã phương tiện"
+        },
+        "metric": {
+          "inferred": "Chuyến hệ thống tự đóng"
+        }
+      },
+      "exportDownload": "Tải xuống",
+      "exportFormat": {
+        "csv": "CSV (mở bằng Excel, Google Sheets)",
+        "excel": "Excel (.xls)",
+        "pdf": "PDF"
+      },
+      "filterSearch": "Tìm trong danh sách",
+      "filterEmpty": "(trống)",
+      "filterOptionsError": "Không tải được giá trị lọc cột từ máy chủ.",
       "view": "Xem",
       "tapIn": "Quẹt lên",
       "tapOut": "Quẹt xuống",
@@ -155,13 +233,13 @@
       "online": "trực tiếp",
       "preset": {
         "today": "Hôm nay",
-        "yesterday": "Hôm qua",
         "last7": "7 ngày",
-        "last30": "30 ngày"
+        "month": "Tháng này"
       },
       "mode": {
         "ALL": "Tất cả",
         "BUS": "Bus",
+        "BRT": "BRT",
         "METRO": "Metro"
       },
       "kpi": {
@@ -172,7 +250,14 @@
         "overdue": "Quá hạn chưa quẹt xuống",
         "denied": "Quẹt bị từ chối",
         "rate": "Tỷ lệ hoàn tất",
-        "fare": "Tổng cước ghi nhận",
+        "fare": "Doanh thu ghi nhận",
+        "passengers": "Lượt khách (quẹt lên)",
+        "intermodal": "Lượt liên thông (ước lượng)",
+        "intermodalPct": "{{pct}}% trên chuyến hoàn tất",
+        "faulty": "Hành trình lỗi",
+        "missingTapOut": "Tap-in chưa tap-out",
+        "missingTapIn": "Tap-out không tap-in",
+        "faultyTx": "Giao dịch lỗi / trễ",
         "inferredNote": "Hệ thống tự đóng chuyến: {{count}}",
         "rateNote": "Trên {{count}} chuyến có thể đánh giá"
       },
@@ -184,10 +269,19 @@
         "overdue": "Chuyến còn mở quá {{hours}} giờ kể từ lúc quẹt lên, vẫn chưa có lượt quẹt xuống.",
         "denied": "Lần quẹt bị từ chối được ghi lại: mã không hợp lệ, hết hạn, thiếu số dư, không có chuyến đang mở...",
         "rate": "Chuyến hoàn tất ÷ (hoàn tất + quá hạn + tự đóng). Chuyến đang đi chưa tính vì chưa thể đánh giá.",
-        "fare": "Cộng cước của các chuyến đã xong. Chưa trừ giảm giá, hoàn tiền hay điều chỉnh, nên không phải doanh thu ròng."
+        "fare": "Cộng cước các chuyến đã xong; chưa trừ hoàn tiền hay điều chỉnh bù trừ.",
+        "passengers": "Số lần quẹt lên được chấp nhận trong kỳ.",
+        "intermodal": "Tổng chuyến thuộc các cặp ga đi–đến phổ biến trong kỳ; dùng để theo dõi nhu cầu liên vùng.",
+        "faulty": "Chuyến quá hạn chưa quẹt xuống và chuyến hệ thống tự đóng.",
+        "missingTapOut": "Chuyến đang mở hoặc quá hạn chưa có lượt quẹt xuống.",
+        "missingTapIn": "Chưa có nguồn đếm riêng trong P0; theo dõi qua danh sách chi tiết khi bổ sung.",
+        "faultyTx": "Lượt quẹt bị từ chối trong kỳ."
       },
       "tab": {
         "overview": "Tổng quan",
+        "routesStops": "Tuyến và ga",
+        "revenue": "Doanh thu và bù trừ",
+        "exceptions": "Ngoại lệ",
         "journeys": "Chuyến đi",
         "taps": "Giao dịch quẹt",
         "check": "Cần kiểm tra"
@@ -204,8 +298,15 @@
       "topOut": "Top 10 ga xuống nhiều nhất",
       "byMode": "Bus và Metro",
       "byModeHint": "Số chuyến và cước ghi nhận theo phương tiện",
+      "revenueTrendTitle": "Doanh thu ghi nhận theo thời gian",
+      "revenueTrendHint": "Cước chuyến hoàn tất hoặc suy ra kết thúc, theo bộ lọc ngày phía trên",
+      "revenueTrendTotal": "Tổng",
       "byRoute": "Tuyến đông khách nhất",
       "byRouteHint": "Số chuyến và cước ghi nhận theo tuyến",
+      "routesBusinessDate": "Ngày chuyến",
+      "routesBusinessDateHint": "Đang thu hẹp trong kỳ báo cáo phía trên",
+      "routesDateAll": "Cả kỳ",
+      "routesDateSelected": "{{count}} ngày",
       "pairs": "Cặp ga đi - đến phổ biến",
       "pairsHint": "Chuyến hoàn tất theo điểm lên và điểm xuống. Dùng để thấy nhu cầu đi lại giữa hai ga.",
       "col": {
@@ -213,6 +314,8 @@
         "rides": "Chuyến đã xong",
         "fare": "Cước ghi nhận",
         "route": "Tuyến",
+        "routeCode": "Mã tuyến",
+        "routeName": "Tên tuyến",
         "origin": "Điểm lên",
         "destination": "Điểm xuống",
         "passenger": "Hành khách",
@@ -225,7 +328,18 @@
         "stop": "Ga / điểm dừng",
         "device": "Thiết bị",
         "result": "Kết quả",
-        "sync": "Đồng bộ"
+        "sync": "Đồng bộ",
+        "operator": "Đơn vị",
+        "collected": "Thu được",
+        "net": "Thanh toán ròng",
+        "periodStatus": "Trạng thái kỳ",
+        "position": "Vị thế",
+        "exceptionKind": "Loại ngoại lệ",
+        "businessDate": "Ngày chuyến",
+        "detail": "Chi tiết",
+        "revenueCol": {
+          "allocated": "Phân bổ"
+        }
       },
       "status": {
         "ALL": "Tất cả",

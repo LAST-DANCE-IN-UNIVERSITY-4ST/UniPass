@@ -1,9 +1,9 @@
-"use client"
+﻿"use client"
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Alert, Button, Checkbox, DatePicker, Empty, Input, Popover, Table, Tag } from "antd"
 import type { TableProps } from "antd"
-import { DownOutlined, DownloadOutlined, FilterFilled, FilterOutlined } from "@ant-design/icons"
+import { DownOutlined, FilterFilled, FilterOutlined } from "@ant-design/icons"
 import dayjs, { type Dayjs } from "dayjs"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -11,14 +11,16 @@ import { listStaffTapEvents, type StaffAnalyticsQuery } from "../../../services/
 import { listDevices, listRoutes, listStops } from "../../../services/networkCatalogService"
 import type { AfcDeviceDto, RouteDto, StopDto } from "../../../types/network"
 import type { StaffTapEvent } from "../../../types/dashboard"
-import { downloadCsv, toCsv } from "../lib/csv"
+import { exportTapEventsTable } from "../lib/statsExport"
+import type { TableExportFormat } from "../lib/tableExport"
 import { formatWhen } from "../lib/dashboardFormat"
+import { TableExportModal } from "./TableExportModal"
+import { ResizableHeaderCell, resizableColumnProps } from "../lib/resizableTable"
 
 const PAGE_SIZE = 10
 const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_PAGES = 20
 const DAY = "YYYY-MM-DD"
-const MIN_COL_WIDTH = 96
 
 type TypeFilter = "IN" | "OUT"
 type ResultFilter = "ALLOW" | "DENIED"
@@ -335,49 +337,6 @@ function useKeepWindowScroll(deps: unknown[]) {
   }, deps)
 }
 
-function ResizableHeaderCell({
-  width,
-  onResize,
-  children,
-  ...rest
-}: {
-  width?: number
-  onResize?: (next: number) => void
-  children?: ReactNode
-} & React.ThHTMLAttributes<HTMLTableCellElement>) {
-  const startX = useRef(0)
-  const startWidth = useRef(0)
-
-  return (
-    <th {...rest} style={{ ...rest.style, width, position: "relative", overflow: "visible", verticalAlign: "top" }}>
-      {children}
-      {onResize ? (
-        <span
-          role="separator"
-          aria-orientation="vertical"
-          className="absolute top-0 right-0 z-10 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary/30"
-          onClick={(event) => event.stopPropagation()}
-          onMouseDown={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            startX.current = event.clientX
-            startWidth.current = width ?? MIN_COL_WIDTH
-            const onMove = (move: MouseEvent) => {
-              onResize(Math.max(MIN_COL_WIDTH, startWidth.current + move.clientX - startX.current))
-            }
-            const onUp = () => {
-              document.removeEventListener("mousemove", onMove)
-              document.removeEventListener("mouseup", onUp)
-            }
-            document.addEventListener("mousemove", onMove)
-            document.addEventListener("mouseup", onUp)
-          }}
-        />
-      ) : null}
-    </th>
-  )
-}
-
 /** The tap list: filter row opens from column filter icons; tags scroll horizontally (UNI-89 SPECS 4.11). */
 export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
   const { t } = useTranslation()
@@ -469,7 +428,7 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `message` only reads the translate function
   }, [parentKey, filterKey, page])
 
-  const exportCsv = async () => {
+  const exportTableData = async (format: TableExportFormat) => {
     setExporting(true)
     try {
       const parent = JSON.parse(parentKey) as StaffAnalyticsQuery
@@ -486,13 +445,7 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
         all.push(...data.items)
         if (all.length >= data.totalElements || data.items.length === 0) break
       }
-      downloadCsv(
-        "unipass-taps.csv",
-        toCsv(
-          ["tapEventId", "type", "tappedAt", "route", "stop", "device", "result", "denyReason", "offline"],
-          all.map((r) => [r.tapEventId, r.tapType, r.tappedAt, r.routeCode, r.stopName, r.deviceSerial, r.resultCode, r.denyReason, r.offline ? "yes" : "no"]),
-        ),
-      )
+      await exportTapEventsTable(all, { from: local.from, to: local.to }, t, format)
     } catch (err) {
       setError(message(err))
     } finally {
@@ -550,13 +503,7 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
 
   const setWidth = (key: ColKey) => (next: number) => setWidths((prev) => ({ ...prev, [key]: next }))
 
-  const resizable = (key: ColKey) => ({
-    width: widths[key],
-    onHeaderCell: () => ({
-      width: widths[key],
-      onResize: setWidth(key),
-    }),
-  })
+  const resizable = (key: ColKey) => resizableColumnProps(widths[key], setWidth(key))
 
   const onTableChange: TableProps<StaffTapEvent>["onChange"] = (pagination, _filters, _sorter, extra) => {
     if (extra.action !== "paginate") return
@@ -571,9 +518,7 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
         {total > EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES ? (
           <span className="text-xs text-text-muted">{t("dashboard.stats.exportCap", { count: (EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES).toLocaleString("vi-VN"), fallback: "CSV lấy tối đa {{count}} dòng mới nhất" })}</span>
         ) : null}
-        <Button size="small" icon={<DownloadOutlined aria-hidden />} loading={exporting} disabled={total === 0} onClick={() => void exportCsv()}>
-          {t("dashboard.stats.exportCsv", { fallback: "Xuất CSV" })}
-        </Button>
+        <TableExportModal size="small" disabled={total === 0} loading={exporting} onExport={exportTableData} />
       </div>
       {error ? <Alert type="error" showIcon title={error} /> : null}
       <Table<StaffTapEvent>
@@ -609,7 +554,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
             ),
             dataIndex: "tappedAt",
             key: "tappedAt",
-            ellipsis: true,
             ...resizable("tappedAt"),
             render: (value: string) => (
               <span className="line-clamp-2 break-words" title={formatWhen(value)}>
@@ -637,7 +581,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
             ),
             dataIndex: "tapType",
             key: "tapType",
-            ellipsis: true,
             ...resizable("tapType"),
             render: (value: TypeFilter) => typeOptions.find((option) => option.value === value)?.label ?? value,
           },
@@ -661,7 +604,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
             ),
             dataIndex: "routeCode",
             key: "routeIds",
-            ellipsis: true,
             ...resizable("routeIds"),
             render: (value: string | null) => (
               <span className="line-clamp-2 break-words" title={value ?? undefined}>
@@ -689,7 +631,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
             ),
             dataIndex: "stopName",
             key: "stopIds",
-            ellipsis: true,
             ...resizable("stopIds"),
             render: (value: string | null) => (
               <span className="line-clamp-2 break-words" title={value ?? undefined}>
@@ -717,7 +658,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
             ),
             dataIndex: "deviceSerial",
             key: "deviceIds",
-            ellipsis: true,
             ...resizable("deviceIds"),
             render: (value: string | null) => (
               <span className="line-clamp-2 break-words" title={value ?? undefined}>
@@ -745,7 +685,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
             ),
             dataIndex: "resultCode",
             key: "resultCode",
-            ellipsis: true,
             ...resizable("resultCode"),
             render: (_, r) =>
               r.resultCode === "ALLOW" ? (
@@ -763,7 +702,6 @@ export function TapEventsTab({ query }: { query: StaffAnalyticsQuery }) {
                 showFilterRow={filterRowOpen}
               />
             ),
-            ellipsis: true,
             ...resizable("sync"),
             render: (_, r) =>
               r.source === "ATTEMPT" ? "—" : r.offline ? t("dashboard.stats.offline", { fallback: "gửi muộn" }) : t("dashboard.stats.online", { fallback: "trực tiếp" }),

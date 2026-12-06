@@ -176,14 +176,20 @@ class StaffAnalyticsServiceImplTest {
     @DisplayName("UNI-89 U38 fraud alerts are read for the whole network without a filter, never for operator staff or with a filter")
     void u38_fraudAlertsOnlyForTheWholeNetwork() {
         when(currentUser.currentOrganizationId()).thenReturn(null);
-        service.exceptions(null, null, null, null, null);
-        verify(repository).fraudAlerts(any(), any(), anyInt());
+        when(repository.countExceptions(any(), any(), eq(true), any())).thenReturn(0L);
+        when(repository.exceptions(any(), any(), eq(true), any(), any(), any(), anyInt(), anyInt())).thenReturn(List.of());
 
-        service.exceptions(null, null, null, List.of(3), null);
-        service.exceptions(null, null, "BUS", null, null);
+        service.exceptions(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 10);
+        verify(repository).countExceptions(any(), any(), eq(true), any());
+
+        when(repository.countExceptions(any(), any(), eq(false), any())).thenReturn(0L);
+        when(repository.exceptions(any(), any(), eq(false), any(), any(), any(), anyInt(), anyInt())).thenReturn(List.of());
+        service.exceptions(null, null, null, List.of(3), null, null, null, null, null, null, null, null, null, null, 0, 10);
+        service.exceptions(null, null, "BUS", null, null, null, null, null, null, null, null, null, null, null, 0, 10);
 
         staffOf("BUS_OPERATOR", "TRANSERCO");
-        service.exceptions(null, null, null, null, null);
-        verify(repository, org.mockito.Mockito.times(1)).fraudAlerts(any(), any(), anyInt());
+        service.exceptions(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 10);
+        verify(repository, org.mockito.Mockito.times(1)).countExceptions(any(), any(), eq(true), any());
+        verify(repository, org.mockito.Mockito.times(3)).countExceptions(any(), any(), eq(false), any());
     }
 }

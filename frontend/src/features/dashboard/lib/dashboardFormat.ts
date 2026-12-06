@@ -1,5 +1,12 @@
 const VIETNAM = "Asia/Ho_Chi_Minh"
 
+/** ISO calendar date yyyy-MM-dd as dd/MM/yyyy for filter labels. */
+export function formatBusinessDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-")
+  if (!y || !m || !d) return isoDate
+  return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`
+}
+
 /** dd/MM/yyyy HH:mm in Vietnam time, or "—". */
 export function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "—"
