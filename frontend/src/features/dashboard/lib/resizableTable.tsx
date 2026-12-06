@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, type ReactNode, type ThHTMLAttributes } from "react"
+import { useCallback, useMemo, useRef, useState, type ReactNode, type ThHTMLAttributes } from "react"
 
 export const MIN_TABLE_COL_WIDTH = 96
 
@@ -57,4 +57,26 @@ export function resizableColumnProps(width: number, onResize: (next: number) => 
       onResize,
     }),
   }
+}
+
+/** Fixed layout + horizontal scroll from column widths; user drag on header adjusts widths only. */
+export function useResizableColumnWidths<T extends string>(defaults: Record<T, number>) {
+  const [widths, setWidths] = useState(defaults)
+  const setWidth = useCallback((key: T) => (next: number) => {
+    setWidths((prev) => ({ ...prev, [key]: next }))
+  }, [])
+  const scrollX = useMemo(() => {
+    let sum = 0
+    for (const w of Object.values(widths) as number[]) sum += w
+    return sum
+  }, [widths])
+  const tableLayout = useMemo(
+    () =>
+      ({
+        tableLayout: "fixed" as const,
+        components: { header: { cell: ResizableHeaderCell } },
+      }) as const,
+    [],
+  )
+  return { widths, setWidth, scrollX, tableLayout }
 }

@@ -32,6 +32,8 @@ public record StaffAnalyticsResponse(
         List<StopCount> topStopsIn,
         List<StopCount> topStopsOut,
         List<ModeShare> byMode,
+        @Schema(description = "Finished rides grouped by approved entitlement on the business date, else pay-as-you-go or pass type.")
+        List<PassengerGroupShare> byPassengerGroup,
         List<RouteShare> topRoutes,
         List<PairCount> topPairs) {
 
@@ -73,6 +75,14 @@ public record StaffAnalyticsResponse(
 
     /** Rides and fares of one mode. */
     public record ModeShare(String modeCode, String modeName, long rides, long fareVnd) {
+    }
+
+    /** Finished rides per passenger category ({@code EntitlementCode} or age-derived FREE_ELDERLY, else REGULAR). */
+    public record PassengerGroupShare(
+            @Schema(description = "EntitlementCode from tblEntitlementType, FREE_ELDERLY from DateOfBirth, or REGULAR.")
+            String groupCode,
+            @Schema(description = "Vietnamese label from seed or computed fallback.") String groupName,
+            long rides) {
     }
 
     /** Rides and fares of one route. */

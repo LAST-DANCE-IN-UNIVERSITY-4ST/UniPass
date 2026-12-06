@@ -72,10 +72,29 @@ public class StaffAnalyticsController {
             @RequestParam(required = false) List<Integer> routeIds,
             @RequestParam(required = false) Integer stopId,
             @Parameter(description = "COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; omit for all.") @RequestParam(required = false) String status,
+            @Parameter(description = "Entitlement or age bucket code (same as overview byPassengerGroup); limits to finished rides in that group.")
+            @RequestParam(required = false) String passengerGroup,
+            @Parameter(description = "Route code column filter; repeat for many.") @RequestParam(required = false) List<String> routeCode,
+            @Parameter(description = "CoverageType column filter; repeat for many.") @RequestParam(required = false) List<String> coverageType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(ResponseMessage.STAFF_JOURNEYS_SUCCESS,
-                staffAnalyticsService.journeys(from, to, mode, routeIds, stopId, status, page, size));
+                staffAnalyticsService.journeys(from, to, mode, routeIds, stopId, status, passengerGroup, routeCode, coverageType, page, size));
+    }
+
+    @Operation(summary = "Staff journey route filter values",
+            description = "Distinct route codes for the journey list column filter in the same scope as GET /dashboard/journeys." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/journeys/filter-options")
+    public ApiResponse<List<String>> journeyFilterOptions(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @RequestParam(required = false) String passengerGroup) {
+        return ApiResponse.success(ResponseMessage.STAFF_JOURNEYS_SUCCESS,
+                staffAnalyticsService.journeyRouteCodes(from, to, mode, routeIds, stopId, passengerGroup));
     }
 
     @Operation(summary = "Staff journey detail",

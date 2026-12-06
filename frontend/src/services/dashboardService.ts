@@ -1,3 +1,4 @@
+import { applyPassengerGroupDemo } from "../features/dashboard/lib/overviewPassengerGroupDemo"
 import { apiRequest } from "../lib/api/apiClient"
 import type { PageResponse } from "../types/page"
 import type {
@@ -23,7 +24,14 @@ export type StaffAnalyticsQuery = {
   to: string
   mode?: StaffTapModeFilter
   routeIds?: number[]
+  /** Overview / journeys: single stop filter. */
   stopId?: number
+  /** Tap list: multi-select stop filter (GET /dashboard/tap-events). */
+  stopIds?: number[]
+  /** Tap list: multi-select device filter (GET /dashboard/tap-events). */
+  deviceIds?: number[]
+  /** Same codes as overview byPassengerGroup; finished rides in that category only. */
+  passengerGroup?: string
 }
 
 /** Spring PageResponse, or a legacy bare array before the server was rebuilt. */
@@ -46,22 +54,53 @@ function filterParams(query: StaffAnalyticsQuery): URLSearchParams {
   const params = new URLSearchParams({ from: query.from, to: query.to })
   if (query.mode && query.mode !== "ALL") params.set("mode", query.mode)
   if (query.routeIds && query.routeIds.length > 0) params.set("routeIds", query.routeIds.join(","))
-  if (query.stopId != null) params.set("stopId", String(query.stopId))
+  if (query.stopIds && query.stopIds.length > 0) params.set("stopIds", query.stopIds.join(","))
+  else if (query.stopId != null) params.set("stopId", String(query.stopId))
+  if (query.deviceIds && query.deviceIds.length > 0) params.set("deviceIds", query.deviceIds.join(","))
+  if (query.passengerGroup) params.set("passengerGroup", query.passengerGroup)
   return params
 }
 
 /** Key figures, trend, heat map, busiest stops, mode and route split, pairs. Source: GET /dashboard/overview. */
 export function getStaffAnalytics(query: StaffAnalyticsQuery): Promise<StaffAnalytics> {
-  return apiRequest<StaffAnalytics>(`/dashboard/overview?${filterParams(query).toString()}`)
+  return apiRequest<StaffAnalytics>(`/dashboard/overview?${filterParams(query).toString()}`).then(applyPassengerGroupDemo)
+}
+
+export type StaffJourneyListOptions = {
+  passengerGroup?: string
+  routeCodes?: string[]
+  coverageTypes?: string[]
 }
 
 /** Rides of the filter, newest first, paged. Source: GET /dashboard/journeys. */
-export function listStaffJourneys(query: StaffAnalyticsQuery, status: JourneyStatus | undefined, page: number, size: number): Promise<PageResponse<StaffJourney>> {
-  const params = filterParams(query)
+export function listStaffJourneys(
+  query: StaffAnalyticsQuery,
+  status: JourneyStatus | undefined,
+  page: number,
+  size: number,
+  options?: StaffJourneyListOptions,
+): Promise<PageResponse<StaffJourney>> {
+  const scoped: StaffAnalyticsQuery = { ...query }
+  delete scoped.passengerGroup
+  const params = filterParams(scoped)
   if (status) params.set("status", status)
+  if (options?.passengerGroup) params.set("passengerGroup", options.passengerGroup)
+  if (options?.routeCodes?.length) {
+    for (const code of options.routeCodes) params.append("routeCode", code)
+  }
+  if (options?.coverageTypes?.length) {
+    for (const type of options.coverageTypes) params.append("coverageType", type)
+  }
   params.set("page", String(page))
   params.set("size", String(size))
   return apiRequest<PageResponse<StaffJourney>>(`/dashboard/journeys?${params.toString()}`)
+}
+
+/** Distinct route codes for journey drill-down column filter. Source: GET /dashboard/journeys/filter-options. */
+export function getStaffJourneyRouteFilterOptions(query: StaffAnalyticsQuery, passengerGroup?: string): Promise<string[]> {
+  const params = filterParams(query)
+  if (passengerGroup) params.set("passengerGroup", passengerGroup)
+  return apiRequest<string[]>(`/dashboard/journeys/filter-options?${params.toString()}`)
 }
 
 /** One ride with its fare and taps. Source: GET /dashboard/journeys/{rideId}. */
@@ -72,14 +111,18 @@ export function getStaffJourney(rideId: number): Promise<StaffJourneyDetail> {
 /** Taps of the filter, newest first, paged. Source: GET /dashboard/tap-events. */
 export function listStaffTapEvents(
   query: StaffAnalyticsQuery,
-  type: "IN" | "OUT" | undefined,
-  result: "ALLOW" | "DENIED" | undefined,
+  types: Array<"IN" | "OUT"> | undefined,
+  results: Array<"ALLOW" | "DENIED"> | undefined,
   page: number,
   size: number,
 ): Promise<PageResponse<StaffTapEvent>> {
   const params = filterParams(query)
-  if (type) params.set("type", type)
-  if (result) params.set("result", result)
+  if (types) {
+    for (const tapType of types) params.append("type", tapType)
+  }
+  if (results) {
+    for (const resultCode of results) params.append("result", resultCode)
+  }
   params.set("page", String(page))
   params.set("size", String(size))
   return apiRequest<PageResponse<StaffTapEvent>>(`/dashboard/tap-events?${params.toString()}`)

@@ -12,7 +12,6 @@ import type { DashboardFilter } from "./dashboardFilter"
 import { downloadCsv, toCsv } from "./csv"
 import { exportDocument, exportTable, type DocumentExportPayload, type TableExportPayload } from "./tableExport"
 import { formatWhen } from "./dashboardFormat"
-import { formatVnd } from "../../gate/lib/formatVnd"
 import { faultyJourneyCount, intermodalPairRides, intermodalPercent, passengerCount } from "./statsMetrics"
 
 const EXCEPTION_KIND_FALLBACK: Record<StaffExceptionKind, string> = {
@@ -70,12 +69,11 @@ export function buildRoutesExport(routes: readonly StaffRouteShare[], filter: Da
     t("dashboard.stats.col.routeCode", { fallback: "Mã tuyến" }),
     t("dashboard.stats.col.routeName", { fallback: "Tên tuyến" }),
     t("dashboard.stats.col.rides", { fallback: "Lượt khách" }),
-    t("dashboard.stats.col.fare", { fallback: "Doanh thu" }),
   ]
-  const rows = routes.map((route) => [route.modeCode, route.routeCode, route.routeName, route.rides, formatVnd(route.fareVnd)])
+  const rows = routes.map((route) => [route.modeCode, route.routeCode, route.routeName, route.rides])
   return {
     baseName: `tuyen_${periodSlug(filter)}`,
-    title: t("dashboard.stats.routesTableTitle", { fallback: "Lượt khách và doanh thu theo tuyến" }),
+    title: t("dashboard.stats.routesTableTitle", { fallback: "Lượt khách theo tuyến" }),
     headers,
     rows,
   }
@@ -97,7 +95,6 @@ export function buildJourneysExport(journeys: readonly StaffJourney[], period: E
     t("dashboard.stats.col.trip", { fallback: "Lên → Xuống" }),
     t("dashboard.stats.col.boarded", { fallback: "Giờ lên" }),
     t("dashboard.stats.col.duration", { fallback: "Thời lượng" }),
-    t("dashboard.stats.col.fare", { fallback: "Doanh thu" }),
     t("dashboard.stats.col.status", { fallback: "Trạng thái" }),
   ]
   const rows = journeys.map((j) => [
@@ -106,7 +103,6 @@ export function buildJourneysExport(journeys: readonly StaffJourney[], period: E
     `${j.originStopName ?? "—"} → ${j.destinationStopName ?? "—"}`,
     formatWhen(j.boardedAt),
     j.durationMinutes == null ? "" : `${j.durationMinutes}`,
-    j.fareAmountVnd == null ? "" : formatVnd(j.fareAmountVnd),
     t(`dashboard.stats.status.${j.journeyStatus}`, { fallback: j.journeyStatus }),
   ])
   return {
@@ -162,19 +158,14 @@ export async function exportTapEventsTable(
   await exportTable(buildTapEventsExport(events, period, t), format)
 }
 
-function overviewBucketLabel(bucket: string, granularity: StaffAnalytics["granularity"]): string {
-  return granularity === "HOUR" ? `${bucket.slice(11)}:00` : bucket
-}
-
 /** True when the overview response has something worth exporting (same idea as other tabs’ non-zero total). */
 export function overviewHasExportData(data: StaffAnalytics): boolean {
   return (
     data.totals.tapIn > 0 ||
-    data.totals.totalFareVnd > 0 ||
     data.totals.ridesCompleted > 0 ||
     data.trend.length > 0 ||
     data.byMode.length > 0 ||
-    (data.fareTrend?.length ?? 0) > 0 ||
+    (data.byPassengerGroup?.length ?? 0) > 0 ||
     data.topRoutes.length > 0 ||
     data.topPairs.length > 0
   )
@@ -207,7 +198,6 @@ export function buildOverviewExport(data: StaffAnalytics, filter: DashboardFilte
         })
   const kpiRows: DocumentExportPayload["sections"][number]["rows"] = [
     [t("dashboard.stats.kpi.passengers", { fallback: "Lượt khách (quẹt lên)" }), passengerCount(data).toLocaleString("vi-VN")],
-    [t("dashboard.stats.kpi.fare", { fallback: "Doanh thu ghi nhận" }), formatVnd(data.totals.totalFareVnd)],
     [
       t("dashboard.stats.kpi.intermodal", { fallback: "Lượt liên thông (ước lượng)" }),
       `${intermodalPairRides(data).toLocaleString("vi-VN")}${intermodalNote ? ` (${intermodalNote})` : ""}`,
@@ -225,48 +215,40 @@ export function buildOverviewExport(data: StaffAnalytics, filter: DashboardFilte
     ],
   ]
 
-  const trendHeaders = [
-    t("dashboard.stats.exportOverview.col.bucket", { fallback: "Mốc thời gian" }),
-    t("dashboard.stats.exportOverview.col.bucketLabel", { fallback: "Nhãn hiển thị" }),
-    t("dashboard.stats.tapIn", { fallback: "Quẹt lên" }),
-    t("dashboard.stats.tapOut", { fallback: "Quẹt xuống" }),
-  ]
-  const trendRows = data.trend.map((point) => [
-    point.bucket,
-    overviewBucketLabel(point.bucket, data.granularity),
-    point.tapIn,
-    point.tapOut,
-  ])
-
   const modeHeaders = [
     t("dashboard.stats.col.mode", { fallback: "Phương tiện" }),
     t("dashboard.stats.exportOverview.col.modeCode", { fallback: "Mã" }),
     t("dashboard.stats.col.rides", { fallback: "Chuyến đã xong" }),
-    t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" }),
+    t("dashboard.stats.modeShareColRideShare", { fallback: "Tỷ trọng chuyến" }),
   ]
-  const modeRows = data.byMode.map((row) => [row.modeName, row.modeCode, row.rides, formatVnd(row.fareVnd)])
+  const totalModeRides = data.byMode.reduce((sum, row) => sum + row.rides, 0)
+  const modeRows = data.byMode.map((row) => {
+    const pct = totalModeRides > 0 ? Math.round((row.rides * 1000) / totalModeRides) / 10 : 0
+    return [row.modeName, row.modeCode, row.rides, `${pct.toLocaleString("vi-VN")}%`]
+  })
 
-  const fareTrendHeaders = [
-    t("dashboard.stats.exportOverview.col.bucket", { fallback: "Mốc thời gian" }),
-    t("dashboard.stats.exportOverview.col.modeCode", { fallback: "Mã" }),
-    t("dashboard.stats.col.mode", { fallback: "Phương tiện" }),
-    t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" }),
+  const groupHeaders = [
+    t("dashboard.stats.col.passengerGroup", { fallback: "Nhóm miễn giảm" }),
+    t("dashboard.stats.col.rides", { fallback: "Chuyến đã xong" }),
+    t("dashboard.stats.modeShareColRideShare", { fallback: "Tỷ trọng chuyến" }),
   ]
-  const fareTrendRows = (data.fareTrend ?? []).map((row) => [
-    row.bucket,
-    row.modeCode,
-    row.modeName,
-    formatVnd(row.fareVnd),
-  ])
+  const totalGroupRides = (data.byPassengerGroup ?? []).reduce((sum, row) => sum + row.rides, 0)
+  const groupRows = (data.byPassengerGroup ?? []).map((row) => {
+    const pct = totalGroupRides > 0 ? Math.round((row.rides * 1000) / totalGroupRides) / 10 : 0
+    return [
+      t(`dashboard.stats.passengerGroup.${row.groupCode}`, { fallback: row.groupName }),
+      row.rides,
+      `${pct.toLocaleString("vi-VN")}%`,
+    ]
+  })
 
   const routeHeaders = [
     t("dashboard.stats.col.mode", { fallback: "Phương tiện" }),
     t("dashboard.stats.col.routeCode", { fallback: "Mã tuyến" }),
     t("dashboard.stats.col.routeName", { fallback: "Tên tuyến" }),
     t("dashboard.stats.col.rides", { fallback: "Chuyến đã xong" }),
-    t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" }),
   ]
-  const routeRows = data.topRoutes.map((route) => [route.modeCode, route.routeCode, route.routeName, route.rides, formatVnd(route.fareVnd)])
+  const routeRows = data.topRoutes.map((route) => [route.modeCode, route.routeCode, route.routeName, route.rides])
 
   const pairHeaders = [
     t("dashboard.stats.col.origin", { fallback: "Điểm lên" }),
@@ -290,19 +272,14 @@ export function buildOverviewExport(data: StaffAnalytics, filter: DashboardFilte
         rows: kpiRows,
       },
       {
-        title: t("dashboard.stats.trendPassengers", { fallback: "Lượt khách theo thời gian" }),
-        headers: trendHeaders,
-        rows: trendRows,
-      },
-      {
         title: t("dashboard.stats.modeShareTitle", { fallback: "Tỷ trọng lượt khách theo phương tiện" }),
         headers: modeHeaders,
         rows: modeRows,
       },
       {
-        title: t("dashboard.stats.revenueTrendTitle", { fallback: "Doanh thu ghi nhận theo thời gian" }),
-        headers: fareTrendHeaders,
-        rows: fareTrendRows,
+        title: t("dashboard.stats.passengerGroupDetailTitle", { fallback: "Chi tiết theo nhóm miễn giảm" }),
+        headers: groupHeaders,
+        rows: groupRows,
       },
       {
         title: t("dashboard.stats.byRoute", { fallback: "Tuyến đông khách nhất" }),

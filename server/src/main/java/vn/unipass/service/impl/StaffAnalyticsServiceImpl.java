@@ -58,6 +58,8 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_PAGE = 10_000;
     private static final java.util.Set<String> STATUSES = java.util.Set.of("COMPLETED", "IN_PROGRESS", "OVERDUE", "INFERRED", "OTHER");
+    private static final java.util.Set<String> COVERAGE_TYPES =
+            java.util.Set.of("STORED_VALUE", "TIME_PASS", "SINGLE_TICKET", "FREE_ENTITLEMENT", "UNPAID");
     private static final java.util.Set<String> TAP_TYPES = java.util.Set.of("IN", "OUT");
     private static final java.util.Set<String> TAP_RESULTS = java.util.Set.of("ALLOW", "DENIED");
     private static final int TOP_STOPS = 10;
@@ -100,26 +102,38 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
                 before[1], byHour ? "HOUR" : "DAY", HANOI.getId(), OffsetDateTime.now(clock), rideProperties.maxOpenHours(),
                 repository.totals(filter, cutoff), repository.totals(filter.withPeriod(before[0], before[1]), cutoff),
                 repository.trend(filter, byHour), repository.fareTrend(filter, byHour), repository.heatmap(filter), repository.topStops(filter, "IN", TOP_STOPS),
-                repository.topStops(filter, "OUT", TOP_STOPS), repository.byMode(filter), repository.topRoutes(filter, TOP_ROUTES),
-                repository.topPairs(filter, TOP_PAIRS));
+                repository.topStops(filter, "OUT", TOP_STOPS), repository.byMode(filter), repository.byPassengerGroup(filter),
+                repository.topRoutes(filter, TOP_ROUTES), repository.topPairs(filter, TOP_PAIRS));
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<StaffJourneyResponse> journeys(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
-            String status, int page, int size) {
+            String status, String passengerGroup, List<String> routeCodes, List<String> coverageTypes, int page, int size) {
         Scope scope = scope(mode);
         StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
         int safePage = Math.min(Math.max(page, 0), MAX_PAGE);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_PAGE_SIZE);
         OffsetDateTime cutoff = overdueCutoff();
         String statusFilter = oneOf(status, STATUSES);
-        long total = repository.countRides(filter, statusFilter, cutoff);
-        List<StaffJourneyResponse> items = repository.rides(filter, statusFilter, cutoff, safeSize, safePage * safeSize).stream()
-                .map(row -> journeyRow(row, cutoff))
-                .toList();
-        log.info("[StaffAnalyticsService.journeys] page={} size={} total={}", safePage, safeSize, total);
+        String groupFilter = trimmedUpper(passengerGroup);
+        List<String> routeCodeFilter = trimmedDistinct(routeCodes);
+        List<String> coverageFilter = manyOf(coverageTypes, COVERAGE_TYPES);
+        long total = repository.countRides(filter, statusFilter, cutoff, groupFilter, routeCodeFilter, coverageFilter);
+        List<StaffJourneyResponse> items =
+                repository.rides(filter, statusFilter, cutoff, groupFilter, routeCodeFilter, coverageFilter, safeSize, safePage * safeSize).stream()
+                        .map(row -> journeyRow(row, cutoff))
+                        .toList();
+        log.info("[StaffAnalyticsService.journeys] page={} size={} total={} passengerGroup={}", safePage, safeSize, total, groupFilter);
         return page(items, safePage, safeSize, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> journeyRouteCodes(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId, String passengerGroup) {
+        Scope scope = scope(mode);
+        StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
+        return repository.journeyRouteCodes(filter, trimmedUpper(passengerGroup));
     }
 
     @Override
@@ -358,6 +372,30 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
                 routeIds == null ? List.of() : List.copyOf(routeIds),
                 stopIds == null ? List.of() : List.copyOf(stopIds),
                 deviceIds == null ? List.of() : List.copyOf(deviceIds));
+    }
+
+    private static String trimmedUpper(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.strip().toUpperCase(Locale.ROOT);
+    }
+
+    private static List<String> trimmedDistinct(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String value : values) {
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            String normal = value.strip();
+            if (!out.contains(normal)) {
+                out.add(normal);
+            }
+        }
+        return List.copyOf(out);
     }
 
     // A filter value must be one of the known values; a blank one means no filter, anything else is 400 INVALID_KEY.

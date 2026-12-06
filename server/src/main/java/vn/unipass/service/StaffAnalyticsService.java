@@ -26,7 +26,10 @@ public interface StaffAnalyticsService {
 
     /** Rides of the period and filter, newest first, paged. {@code status} is COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER. */
     PageResponse<StaffJourneyResponse> journeys(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
-            String status, int page, int size);
+            String status, String passengerGroup, List<String> routeCodes, List<String> coverageTypes, int page, int size);
+
+    /** Distinct route codes for journey list column filters in the same scope as GET /dashboard/journeys. */
+    List<String> journeyRouteCodes(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId, String passengerGroup);
 
     /** One ride with its fare in three numbers and its taps. 404 when the ride does not exist or is outside the staff member's mode. */
     StaffJourneyResponse.Detail journey(long rideId);

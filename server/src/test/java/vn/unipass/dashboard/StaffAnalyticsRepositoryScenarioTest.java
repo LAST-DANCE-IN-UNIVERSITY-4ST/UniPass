@@ -188,6 +188,14 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
+    @DisplayName("UNI-89 T95b finished rides without entitlement roll up as REGULAR")
+    void t95b_passengerGroup() {
+        var groups = repository.byPassengerGroup(filter(seedDay(), null));
+
+        assertThat(groups).extracting("groupCode", "rides").containsExactly(org.assertj.core.groups.Tuple.tuple("REGULAR", 4L));
+    }
+
+    @Test
     @DisplayName("UNI-89 T96 the pairs of completed rides: A to B twice (metro), B to A once (bus)")
     void t96_topPairs() {
         Fixture f = seedDay();
@@ -203,11 +211,20 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t97_statusFilter() {
         StaffAnalyticsFilter filter = filter(seedDay(), null);
 
-        assertThat(repository.countRides(filter, "COMPLETED", CUTOFF)).isEqualTo(3);
-        assertThat(repository.countRides(filter, "IN_PROGRESS", CUTOFF)).isEqualTo(1);
-        assertThat(repository.countRides(filter, "OVERDUE", CUTOFF)).isEqualTo(1);
-        assertThat(repository.countRides(filter, "INFERRED", CUTOFF)).isEqualTo(1);
-        assertThat(repository.countRides(filter, null, CUTOFF)).isEqualTo(6);
+        assertThat(repository.countRides(filter, "COMPLETED", CUTOFF, null, List.of(), List.of())).isEqualTo(3);
+        assertThat(repository.countRides(filter, "IN_PROGRESS", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
+        assertThat(repository.countRides(filter, "OVERDUE", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
+        assertThat(repository.countRides(filter, "INFERRED", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
+        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of())).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("UNI-89 T98b journey list filters by CoverageType on tblRide")
+    void t98b_coverageTypeFilter() {
+        StaffAnalyticsFilter filter = filter(seedDay(), null);
+
+        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of("STORED_VALUE"))).isEqualTo(6);
+        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of("TIME_PASS"))).isZero();
     }
 
     @Test
@@ -215,7 +232,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t98_stopFilter() {
         Fixture f = seedDay();
 
-        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), List.of(f.stopB()), List.of()), null, CUTOFF);
+        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), List.of(f.stopB()), List.of()), null,
+                CUTOFF, null, List.of(), List.of());
 
         assertThat(count).isEqualTo(3);
     }

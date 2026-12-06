@@ -2,9 +2,10 @@
 
 import { useState } from "react"
 import { DownloadOutlined, UploadOutlined } from "@ant-design/icons"
-import { Button, Modal, Radio } from "antd"
+import { Button, Radio } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { TableExportFormat } from "../lib/tableExport"
+import { DashboardModal } from "../lib/dashboardOverlayModal"
 
 type Props = {
   disabled?: boolean
@@ -49,11 +50,10 @@ export function TableExportModal({ disabled, loading, size = "middle", hint, onE
       >
         {t("dashboard.stats.export", { fallback: "Xuất" })}
       </Button>
-      <Modal
+      <DashboardModal
         open={open}
         title={t("dashboard.stats.exportModalTitle", { fallback: "Xuất dữ liệu" })}
         onCancel={close}
-        destroyOnHidden
         footer={[
           <Button key="cancel" onClick={close} disabled={running}>
             {t("common.cancel", { fallback: "Hủy" })}
@@ -71,7 +71,7 @@ export function TableExportModal({ disabled, loading, size = "middle", hint, onE
           <Radio value="excel">{t("dashboard.stats.exportFormat.excel", { fallback: "Excel (.xls)" })}</Radio>
           <Radio value="pdf">{t("dashboard.stats.exportFormat.pdf", { fallback: "PDF" })}</Radio>
         </Radio.Group>
-      </Modal>
+      </DashboardModal>
     </>
   )
 }

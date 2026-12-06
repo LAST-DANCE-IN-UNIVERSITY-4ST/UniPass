@@ -120,9 +120,11 @@ class StaffAnalyticsServiceImplTest {
     void u34_passengerIsMasked() {
         when(currentUser.currentOrganizationId()).thenReturn(null);
         UUID passenger = UUID.fromString("00000000-0000-0000-0000-00000000a1b2");
-        when(repository.rides(any(), isNull(), any(), anyInt(), anyInt())).thenReturn(List.of(ride(passenger, "COMPLETED", OffsetDateTime.now(CLOCK))));
+        when(repository.countRides(any(), isNull(), any(), isNull(), any(), any())).thenReturn(1L);
+        when(repository.rides(any(), isNull(), any(), isNull(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(List.of(ride(passenger, "COMPLETED", OffsetDateTime.now(CLOCK))));
 
-        PageResponse<StaffJourneyResponse> page = service.journeys(null, null, null, null, null, null, 0, 10);
+        PageResponse<StaffJourneyResponse> page = service.journeys(null, null, null, null, null, null, null, null, null, 0, 10);
 
         assertThat(page.getItems().get(0).passengerMask()).isEqualTo("UP-••••A1B2");
     }
@@ -132,10 +134,11 @@ class StaffAnalyticsServiceImplTest {
     void u35_journeyStatus() {
         when(currentUser.currentOrganizationId()).thenReturn(null);
         OffsetDateTime now = OffsetDateTime.now(CLOCK);
-        when(repository.rides(any(), isNull(), any(), anyInt(), anyInt())).thenReturn(List.of(
+        when(repository.countRides(any(), isNull(), any(), isNull(), any(), any())).thenReturn(3L);
+        when(repository.rides(any(), isNull(), any(), isNull(), any(), any(), anyInt(), anyInt())).thenReturn(List.of(
                 ride(null, "OPEN", now.minusHours(13)), ride(null, "OPEN", now.minusHours(2)), ride(null, "EXIT_INFERRED", now.minusHours(20))));
 
-        List<StaffJourneyResponse> items = service.journeys(null, null, null, null, null, null, 0, 10).getItems();
+        List<StaffJourneyResponse> items = service.journeys(null, null, null, null, null, null, null, null, null, 0, 10).getItems();
 
         assertThat(items).extracting(StaffJourneyResponse::journeyStatus).containsExactly("OVERDUE", "IN_PROGRESS", "INFERRED");
     }
@@ -154,11 +157,11 @@ class StaffAnalyticsServiceImplTest {
     void u36_unknownFilterValuesAreRefused() {
         when(currentUser.currentOrganizationId()).thenReturn(null);
 
-        assertThatThrownBy(() -> service.journeys(null, null, null, null, null, "DONE", 0, 10))
+        assertThatThrownBy(() -> service.journeys(null, null, null, null, null, "DONE", null, null, null, 0, 10))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
         assertThatThrownBy(() -> service.taps(null, null, null, null, null, null, java.util.List.of("SIDEWAYS"), null, 0, 10))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
-        assertThat(service.journeys(null, null, null, null, null, " ", 0, 10).getItems()).isEmpty();
+        assertThat(service.journeys(null, null, null, null, null, " ", null, null, null, 0, 10).getItems()).isEmpty();
     }
 
     @Test

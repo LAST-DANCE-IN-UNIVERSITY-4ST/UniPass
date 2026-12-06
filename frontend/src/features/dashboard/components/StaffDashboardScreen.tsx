@@ -17,7 +17,6 @@ import { ExceptionsTab } from "./ExceptionsTab"
 import { JourneyDrawer } from "./JourneysTab"
 import { OverviewKpis } from "./OverviewKpis"
 import { OverviewTab } from "./OverviewTab"
-import { RevenueClearingTab } from "./RevenueClearingTab"
 import { RoutesStopsTab } from "./RoutesStopsTab"
 import { TableExportModal } from "./TableExportModal"
 import { exportOverviewReport, overviewHasExportData } from "../lib/statsExport"
@@ -39,7 +38,7 @@ function readStoredFilter(today: string, lockedMode: ReturnType<typeof resolveGa
 }
 
 /**
- * Staff statistics: four shared filters and up to four pages (overview, routes, revenue, exceptions) by role.
+ * Staff statistics: shared filters and pages (overview, routes, exceptions) by role — no fare amounts here.
  */
 export function StaffDashboardScreen() {
   const { t } = useTranslation()
@@ -132,15 +131,19 @@ export function StaffDashboardScreen() {
               ? "Tổng quan"
               : page === "routes"
                 ? "Tuyến và ga"
-                : page === "revenue"
-                  ? "Doanh thu và bù trừ"
-                  : "Ngoại lệ",
+                : "Ngoại lệ",
         })
         let children: React.ReactNode = null
-        if (page === "revenue") {
-          children = <RevenueClearingTab filter={applied} />
-        } else if (page === "routes") {
-          children = <RoutesStopsTab query={query} filter={applied} />
+        if (page === "routes") {
+          children = (
+            <RoutesStopsTab
+              query={query}
+              filter={applied}
+              selectedRideId={openRide}
+              onOpenRide={setOpenRide}
+              onCloseDrill={() => setOpenRide(null)}
+            />
+          )
         } else if (data == null) {
           children = <Skeleton active paragraph={{ rows: 6 }} />
         } else if (page === "overview") {
@@ -152,14 +155,20 @@ export function StaffDashboardScreen() {
                   loading={overviewExporting}
                   hint={t("dashboard.stats.exportModalHintOverview", {
                     fallback:
-                      "File gồm chỉ tiêu, lượt khách theo thời gian, phương tiện, doanh thu và top tuyến/cặp ga theo bộ lọc hiện tại.",
+                      "File gồm chỉ tiêu, phương tiện, nhóm miễn giảm và top tuyến/cặp ga theo bộ lọc hiện tại.",
                   })}
                   onExport={onOverviewExport}
                 />
               </div>
               <OverviewKpis data={data} />
               <div className="mt-4">
-                <OverviewTab data={data} />
+                <OverviewTab
+                  data={data}
+                  query={query}
+                  selectedRideId={openRide}
+                  onOpenRide={setOpenRide}
+                  onCloseDrill={() => setOpenRide(null)}
+                />
               </div>
             </>
           )
@@ -168,7 +177,7 @@ export function StaffDashboardScreen() {
         }
         return { key: page, label, children: <div className="pt-2">{children}</div> }
       }),
-    [applied, data, onOverviewExport, overviewExporting, pages, query, t],
+    [applied, data, onOverviewExport, openRide, overviewExporting, pages, query, t],
   )
 
   return (

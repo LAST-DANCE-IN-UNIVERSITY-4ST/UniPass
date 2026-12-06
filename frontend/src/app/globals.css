@@ -13,3 +13,99 @@ body {
 .leaflet-container img.leaflet-tile {
   mix-blend-mode: normal !important;
 }
+
+@layer components {
+  /* Staff dashboard modals + centered journey dialog — smooth “toast-like” open. */
+  @keyframes unipass-overlay-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes unipass-panel-pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94) translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  .unipass-overlay-backdrop {
+    animation: unipass-overlay-fade-in 0.22s ease-out both;
+  }
+
+  .unipass-overlay-panel {
+    animation: unipass-panel-pop-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: center center;
+  }
+
+  .dashboard-modal-fade-enter,
+  .dashboard-modal-fade-appear {
+    opacity: 0;
+  }
+
+  .dashboard-modal-fade-enter-active,
+  .dashboard-modal-fade-appear-active {
+    opacity: 1;
+    transition: opacity 0.22s ease-out;
+  }
+
+  .dashboard-modal-fade-leave {
+    opacity: 1;
+  }
+
+  .dashboard-modal-fade-leave-active {
+    opacity: 0;
+    transition: opacity 0.18s ease-in;
+  }
+
+  .dashboard-modal-zoom-enter,
+  .dashboard-modal-zoom-appear {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+
+  .dashboard-modal-zoom-enter-active,
+  .dashboard-modal-zoom-appear-active {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    transition:
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.26s ease-out;
+  }
+
+  .dashboard-modal-zoom-leave {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  .dashboard-modal-zoom-leave-active {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+    transition:
+      transform 0.2s ease-in,
+      opacity 0.18s ease-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .unipass-overlay-backdrop,
+    .unipass-overlay-panel {
+      animation: none;
+    }
+
+    .dashboard-modal-fade-enter-active,
+    .dashboard-modal-fade-appear-active,
+    .dashboard-modal-fade-leave-active,
+    .dashboard-modal-zoom-enter-active,
+    .dashboard-modal-zoom-appear-active,
+    .dashboard-modal-zoom-leave-active {
+      transition: none;
+    }
+  }
+}
