@@ -1,12 +1,18 @@
 ﻿"use client"
 
-import { Empty } from "antd"
-import { useMemo } from "react"
+import { Empty, Table, Tag } from "antd"
+import type { ColumnsType } from "antd/es/table"
+import { useMemo, useState } from "react"
 import { CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { StaffAnalytics } from "../../../types/dashboard"
-import { formatVnd } from "../../gate/lib/formatVnd"
+import type { StaffAnalyticsQuery } from "../../../services/dashboardService"
+import { resizableColumnProps, useResizableColumnWidths } from "../lib/resizableTable"
+import { JourneyDrillModal } from "./JourneyDrillModal"
 import { StatsPanel } from "./StatsPanel"
+
+type OverviewModeDetailRow = { modeName: string; modeCode: string; rides: number; ridePct: number }
+type OverviewPassengerGroupRow = { groupCode: string; label: string; rides: number; ridePct: number }
 
 const MODE_COLORS: Record<string, string> = {
   BUS: "var(--color-bus)",
@@ -14,72 +20,276 @@ const MODE_COLORS: Record<string, string> = {
   BRT: "var(--color-bus)",
 }
 
+const PASSENGER_GROUP_COLORS: Record<string, string> = {
+  REGULAR: "var(--color-text-muted)",
+  FREE_POOR: "var(--color-primary)",
+  FREE_ELDERLY: "var(--color-metro)",
+  FREE_DISABLED: "var(--color-danger)",
+  FREE_MERIT: "var(--color-primary)",
+  PRIORITY_STUDENT: "var(--color-info)",
+  PRIORITY_IZ_WORKER: "var(--color-bus)",
+}
+
 function bucketLabel(bucket: string, granularity: StaffAnalytics["granularity"]): string {
   return granularity === "HOUR" ? `${bucket.slice(11)}h` : `${bucket.slice(8, 10)}/${bucket.slice(5, 7)}`
 }
 
-function pieTooltipWithShare(value: number, total: number, formatAmount: (amount: number) => string): string {
+function pieTooltipWithShare(value: number, total: number): string {
   const pct = total > 0 ? Math.round((value * 1000) / total) / 10 : 0
-  return `${formatAmount(value)} (${pct.toLocaleString("vi-VN")}%)`
+  return `${value.toLocaleString("vi-VN")} (${pct.toLocaleString("vi-VN")}%)`
 }
 
-/**
- * Overview charts: passenger trend, mode share, and recorded revenue trend.
- */
-export function OverviewTab({ data }: { data: StaffAnalytics }) {
+type DrillState =
+  | { kind: "group"; groupCode: string; label: string; rides: number }
+  | { kind: "route"; routeId: number; routeCode: string; routeName: string; modeCode: string; rides: number }
+  | null
+
+type Props = {
+  data: StaffAnalytics
+  query: StaffAnalyticsQuery
+  selectedRideId: number | null
+  onOpenRide: (rideId: number) => void
+  onCloseDrill?: () => void
+}
+
+export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDrill }: Props) {
   const { t } = useTranslation()
-  const trend = data.trend.map((point) => ({
-    ...point,
-    passengers: point.tapIn,
-    label: bucketLabel(point.bucket, data.granularity),
-  }))
+  const [drill, setDrill] = useState<DrillState>(null)
+
+  const modeWidths = useResizableColumnWidths({ mode: 180, rides: 120, share: 120 })
+  const groupWidths = useResizableColumnWidths({ ordinal: 56, group: 220, rides: 120, share: 120 })
+  const routeWidths = useResizableColumnWidths({ ordinal: 56, route: 280, rides: 112 })
+
+  const trend = useMemo(
+    () =>
+      data.trend.map((point) => ({
+        key: point.bucket,
+        label: bucketLabel(point.bucket, data.granularity),
+        passengers: point.tapIn,
+      })),
+    [data.granularity, data.trend],
+  )
+
   const modeShare = data.byMode.map((row) => ({
     name: row.modeName,
     code: row.modeCode,
     value: row.rides,
   }))
-  const modeFareShare = data.byMode.map((row) => ({
-    name: row.modeName,
-    code: row.modeCode,
-    value: row.fareVnd,
-  }))
   const totalRides = modeShare.reduce((sum, row) => sum + row.value, 0)
-  const totalFare = modeFareShare.reduce((sum, row) => sum + row.value, 0)
 
-  const modeDetails = useMemo(() => {
-    return data.byMode.map((row) => {
-      const ridePct = totalRides > 0 ? Math.round((row.rides * 1000) / totalRides) / 10 : 0
-      const farePct = totalFare > 0 ? Math.round((row.fareVnd * 1000) / totalFare) / 10 : 0
-      const avgFare = row.rides > 0 ? Math.round(row.fareVnd / row.rides) : null
-      return { ...row, ridePct, farePct, avgFare }
-    })
-  }, [data.byMode, totalFare, totalRides])
+  const modeDetails = useMemo((): OverviewModeDetailRow[] => {
+    return data.byMode.map((row) => ({
+      modeName: row.modeName,
+      modeCode: row.modeCode,
+      rides: row.rides,
+      ridePct: totalRides > 0 ? Math.round((row.rides * 1000) / totalRides) / 10 : 0,
+    }))
+  }, [data.byMode, totalRides])
 
-  const { fareChartRows, fareModes } = useMemo(() => {
-    const rows = data.fareTrend ?? []
-    const modeNames = new Map<string, string>()
-    for (const row of data.byMode) {
-      modeNames.set(row.modeCode, row.modeName)
+  const passengerGroups = (data.byPassengerGroup ?? []).map((row) => ({
+    code: row.groupCode,
+    name: t(`dashboard.stats.passengerGroup.${row.groupCode}`, { fallback: row.groupName }),
+    value: row.rides,
+  }))
+  const totalGroupRides = passengerGroups.reduce((sum, row) => sum + row.value, 0)
+
+  const passengerGroupDetails = useMemo((): OverviewPassengerGroupRow[] => {
+    return [...(data.byPassengerGroup ?? [])]
+      .sort((a, b) => b.rides - a.rides || a.groupCode.localeCompare(b.groupCode))
+      .map((row) => ({
+        groupCode: row.groupCode,
+        label: t(`dashboard.stats.passengerGroup.${row.groupCode}`, { fallback: row.groupName }),
+        rides: row.rides,
+        ridePct: totalGroupRides > 0 ? Math.round((row.rides * 1000) / totalGroupRides) / 10 : 0,
+      }))
+  }, [data.byPassengerGroup, t, totalGroupRides])
+
+  const modeCodeFilters = useMemo(
+    () => [...new Set(modeDetails.map((r) => r.modeCode))].sort().map((code) => ({ text: code, value: code })),
+    [modeDetails],
+  )
+  const groupCodeFilters = useMemo(
+    () =>
+      passengerGroupDetails.map((r) => ({
+        text: r.label,
+        value: r.groupCode,
+      })),
+    [passengerGroupDetails],
+  )
+  const routeModeFilters = useMemo(
+    () => [...new Set(data.topRoutes.map((r) => r.modeCode))].sort().map((code) => ({ text: code, value: code })),
+    [data.topRoutes],
+  )
+  const routeCodeFilters = useMemo(
+    () => [...new Set(data.topRoutes.map((r) => r.routeCode))].sort().map((code) => ({ text: code, value: code })),
+    [data.topRoutes],
+  )
+
+  const filterSearchPlaceholder = t("dashboard.stats.filterSearch", { fallback: "Tìm trong danh sách" })
+
+  const drillQuery: StaffAnalyticsQuery = useMemo(() => {
+    if (drill?.kind === "route") {
+      return { ...query, routeIds: [drill.routeId], passengerGroup: undefined }
     }
-    for (const row of rows) {
-      modeNames.set(row.modeCode, row.modeName)
+    if (drill?.kind === "group") {
+      return { ...query, passengerGroup: drill.groupCode, routeIds: undefined }
     }
-    const buckets = [...new Set(rows.map((r) => r.bucket))].sort()
-    const chartRows = buckets.map((bucket) => {
-      const point: Record<string, string | number> = { bucket, label: bucketLabel(bucket, data.granularity) }
-      let total = 0
-      for (const row of rows.filter((r) => r.bucket === bucket)) {
-        point[row.modeCode] = row.fareVnd
-        total += row.fareVnd
-      }
-      point.total = total
-      return point
-    })
-    const modes = [...modeNames.entries()]
-      .filter(([code]) => rows.some((r) => r.modeCode === code))
-      .map(([code, name]) => ({ code, name }))
-    return { fareChartRows: chartRows, fareModes: modes }
-  }, [data.fareTrend, data.byMode, data.granularity])
+    return query
+  }, [drill, query])
+
+  const drillTitle =
+    drill?.kind === "group"
+      ? t("dashboard.stats.passengerGroupJourneysTitle", { group: drill.label, fallback: "Chuyến đi — {{group}}" })
+      : drill?.kind === "route"
+        ? t("dashboard.stats.routeJourneysTitle", { route: drill.routeCode, fallback: "Chuyến đi — {{route}}" })
+        : ""
+
+  const drillSubtitle =
+    drill == null
+      ? null
+      : t("dashboard.stats.drillJourneyHint", {
+          count: drill.rides.toLocaleString("vi-VN"),
+          fallback: "{{count}} chuyến đã xong trong kỳ. Chọn một dòng để xem chi tiết quẹt và cước.",
+        })
+
+  const modeColumns: ColumnsType<OverviewModeDetailRow> = useMemo(
+    () => [
+      {
+        title: t("dashboard.stats.col.mode", { fallback: "Phương tiện" }),
+        key: "modeCode",
+        filters: modeCodeFilters,
+        filterMultiple: true,
+        filterSearch: true,
+        onFilter: (value, row) => row.modeCode === value,
+        sorter: (a, b) => a.modeName.localeCompare(b.modeName, "vi"),
+        ...resizableColumnProps(modeWidths.widths.mode, modeWidths.setWidth("mode")),
+        render: (_, row) => (
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: MODE_COLORS[row.modeCode] ?? "var(--color-primary)" }}
+              aria-hidden
+            />
+            {row.modeName}
+          </span>
+        ),
+      },
+      {
+        title: t("dashboard.stats.col.rides", { fallback: "Chuyến đã xong" }),
+        dataIndex: "rides",
+        key: "rides",
+        align: "right",
+        sorter: (a, b) => a.rides - b.rides,
+        render: (v: number) => v.toLocaleString("vi-VN"),
+        ...resizableColumnProps(modeWidths.widths.rides, modeWidths.setWidth("rides")),
+      },
+      {
+        title: t("dashboard.stats.modeShareColRideShare", { fallback: "Tỷ trọng chuyến" }),
+        dataIndex: "ridePct",
+        key: "ridePct",
+        align: "right",
+        sorter: (a, b) => a.ridePct - b.ridePct,
+        render: (v: number) => `${v.toLocaleString("vi-VN")}%`,
+        ...resizableColumnProps(modeWidths.widths.share, modeWidths.setWidth("share")),
+      },
+    ],
+    [modeCodeFilters, modeWidths, t],
+  )
+
+  const groupColumns: ColumnsType<OverviewPassengerGroupRow> = useMemo(
+    () => [
+      {
+        title: t("dashboard.stats.col.ordinal", { fallback: "TT" }),
+        key: "ordinal",
+        width: groupWidths.widths.ordinal,
+        render: (_, __, index) => (index + 1).toLocaleString("vi-VN"),
+      },
+      {
+        title: t("dashboard.stats.col.passengerGroup", { fallback: "Nhóm" }),
+        key: "groupCode",
+        filters: groupCodeFilters,
+        filterMultiple: true,
+        filterSearch: true,
+        onFilter: (value, row) => row.groupCode === value,
+        sorter: (a, b) => a.label.localeCompare(b.label, "vi"),
+        ...resizableColumnProps(groupWidths.widths.group, groupWidths.setWidth("group")),
+        render: (_, row) => (
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: PASSENGER_GROUP_COLORS[row.groupCode] ?? "var(--color-primary)" }}
+              aria-hidden
+            />
+            {row.label}
+          </span>
+        ),
+      },
+      {
+        title: t("dashboard.stats.col.rides", { fallback: "Chuyến đã xong" }),
+        dataIndex: "rides",
+        key: "rides",
+        align: "right",
+        sorter: (a, b) => a.rides - b.rides,
+        render: (v: number) => v.toLocaleString("vi-VN"),
+        ...resizableColumnProps(groupWidths.widths.rides, groupWidths.setWidth("rides")),
+      },
+      {
+        title: t("dashboard.stats.modeShareColRideShare", { fallback: "Tỷ trọng chuyến" }),
+        dataIndex: "ridePct",
+        key: "ridePct",
+        align: "right",
+        sorter: (a, b) => a.ridePct - b.ridePct,
+        render: (v: number) => `${v.toLocaleString("vi-VN")}%`,
+        ...resizableColumnProps(groupWidths.widths.share, groupWidths.setWidth("share")),
+      },
+    ],
+    [groupCodeFilters, groupWidths, t],
+  )
+
+  const routeColumns: ColumnsType<StaffAnalytics["topRoutes"][number]> = useMemo(
+    () => [
+      {
+        title: t("dashboard.stats.col.ordinal", { fallback: "TT" }),
+        key: "ordinal",
+        width: routeWidths.widths.ordinal,
+        render: (_, __, index) => (index + 1).toLocaleString("vi-VN"),
+      },
+      {
+        title: t("dashboard.stats.col.route", { fallback: "Tuyến" }),
+        key: "route",
+        filters: [...routeModeFilters, ...routeCodeFilters],
+        filterMultiple: true,
+        filterSearch: true,
+        onFilter: (value, row) => row.modeCode === value || row.routeCode === value,
+        sorter: (a, b) => a.routeCode.localeCompare(b.routeCode, "vi"),
+        ...resizableColumnProps(routeWidths.widths.route, routeWidths.setWidth("route")),
+        render: (_, row) => (
+          <span>
+            <Tag color={row.modeCode === "METRO" ? "green" : "gold"} className="mr-1">
+              {row.modeCode}
+            </Tag>
+            {row.routeCode}
+            <span className="ml-1 text-text-muted">{row.routeName}</span>
+          </span>
+        ),
+      },
+      {
+        title: t("dashboard.stats.col.rides", { fallback: "Số chuyến" }),
+        dataIndex: "rides",
+        key: "rides",
+        align: "right",
+        sorter: (a, b) => a.rides - b.rides,
+        render: (v: number) => v.toLocaleString("vi-VN"),
+        ...resizableColumnProps(routeWidths.widths.rides, routeWidths.setWidth("rides")),
+      },
+    ],
+    [routeCodeFilters, routeModeFilters, routeWidths, t],
+  )
+
+  const tableLocale = {
+    emptyText: <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />,
+    filterSearchPlaceholder,
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -116,7 +326,10 @@ export function OverviewTab({ data }: { data: StaffAnalytics }) {
         )}
       </StatsPanel>
 
-      <StatsPanel title={t("dashboard.stats.modeShareTitle", { fallback: "Tỷ trọng lượt khách theo phương tiện" })} hint={t("dashboard.stats.byModeHint", { fallback: "Số chuyến và cước ghi nhận theo phương tiện" })}>
+      <StatsPanel
+        title={t("dashboard.stats.modeShareTitle", { fallback: "Tỷ trọng lượt khách theo phương tiện" })}
+        hint={t("dashboard.stats.byModeHint", { fallback: "Số chuyến hoàn tất theo phương tiện" })}
+      >
         {modeShare.length === 0 || totalRides === 0 ? (
           <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
         ) : (
@@ -126,11 +339,7 @@ export function OverviewTab({ data }: { data: StaffAnalytics }) {
                 <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
                   {t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}
                 </p>
-                <div
-                  className="h-52 w-full sm:h-56"
-                  role="img"
-                  aria-label={t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}
-                >
+                <div className="h-56 w-full" role="img" aria-label={t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={modeShare} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
@@ -138,11 +347,7 @@ export function OverviewTab({ data }: { data: StaffAnalytics }) {
                           <Cell key={entry.code} fill={MODE_COLORS[entry.code] ?? "var(--color-primary)"} />
                         ))}
                       </Pie>
-                      <Tooltip
-                        formatter={(value) =>
-                          pieTooltipWithShare(Number(value), totalRides, (amount) => amount.toLocaleString("vi-VN"))
-                        }
-                      />
+                      <Tooltip formatter={(value) => pieTooltipWithShare(Number(value), totalRides)} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>
@@ -151,26 +356,20 @@ export function OverviewTab({ data }: { data: StaffAnalytics }) {
 
               <div className="flex min-w-0 flex-col">
                 <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
-                  {t("dashboard.stats.modeShareFareChart", { fallback: "Tỷ trọng doanh thu ghi nhận" })}
+                  {t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}
                 </p>
-                {totalFare === 0 ? (
+                {passengerGroups.length === 0 || totalGroupRides === 0 ? (
                   <Empty className="my-6" description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
                 ) : (
-                  <div
-                    className="h-52 w-full sm:h-56"
-                    role="img"
-                    aria-label={t("dashboard.stats.modeShareFareChart", { fallback: "Tỷ trọng doanh thu ghi nhận" })}
-                  >
+                  <div className="h-56 w-full" role="img" aria-label={t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={modeFareShare} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
-                          {modeFareShare.map((entry) => (
-                            <Cell key={entry.code} fill={MODE_COLORS[entry.code] ?? "var(--color-primary)"} />
+                        <Pie data={passengerGroups} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
+                          {passengerGroups.map((entry) => (
+                            <Cell key={entry.code} fill={PASSENGER_GROUP_COLORS[entry.code] ?? "var(--color-primary)"} />
                           ))}
                         </Pie>
-                        <Tooltip
-                          formatter={(value) => pieTooltipWithShare(Number(value), totalFare, formatVnd)}
-                        />
+                        <Tooltip formatter={(value) => pieTooltipWithShare(Number(value), totalGroupRides)} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>
@@ -183,97 +382,123 @@ export function OverviewTab({ data }: { data: StaffAnalytics }) {
               <h4 id="mode-share-detail-heading" className="m-0 mb-2 text-xs font-semibold text-text-muted">
                 {t("dashboard.stats.modeShareDetailTitle", { fallback: "Chi tiết theo phương tiện" })}
               </h4>
-              <div className="overflow-x-auto rounded-md border border-border">
-                <table className="w-full min-w-[36rem] border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-surface-muted text-left text-xs text-text-muted">
-                      <th className="px-3 py-2 font-semibold">{t("dashboard.stats.col.mode", { fallback: "Phương tiện" })}</th>
-                      <th className="px-3 py-2 font-semibold text-right">{t("dashboard.stats.col.rides", { fallback: "Chuyến đã xong" })}</th>
-                      <th className="px-3 py-2 font-semibold text-right">{t("dashboard.stats.modeShareColRideShare", { fallback: "Tỷ trọng chuyến" })}</th>
-                      <th className="px-3 py-2 font-semibold text-right">{t("dashboard.stats.col.fare", { fallback: "Cước ghi nhận" })}</th>
-                      <th className="px-3 py-2 font-semibold text-right">{t("dashboard.stats.modeShareColFareShare", { fallback: "Tỷ trọng doanh thu" })}</th>
-                      <th className="px-3 py-2 font-semibold text-right">{t("dashboard.stats.modeShareAvgFare", { fallback: "Cước bình quân / chuyến" })}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {modeDetails.map((row) => (
-                      <tr key={row.modeCode} className="border-b border-border last:border-b-0">
-                        <td className="px-3 py-2">
-                          <span className="inline-flex items-center gap-2">
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: MODE_COLORS[row.modeCode] ?? "var(--color-primary)" }}
-                              aria-hidden
-                            />
-                            {row.modeName}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{row.rides.toLocaleString("vi-VN")}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-text-muted">{row.ridePct.toLocaleString("vi-VN")}%</td>
-                        <td className="px-3 py-2 text-right tabular-nums font-medium">{formatVnd(row.fareVnd)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-text-muted">{row.farePct.toLocaleString("vi-VN")}%</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-text-muted">{row.avgFare == null ? "—" : formatVnd(row.avgFare)}</td>
-                      </tr>
-                    ))}
-                    <tr className="bg-surface-muted font-semibold">
-                      <td className="px-3 py-2">{t("dashboard.stats.revenueTrendTotal", { fallback: "Tổng" })}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{totalRides.toLocaleString("vi-VN")}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">100%</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatVnd(totalFare)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">100%</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-text-muted">
-                        {totalRides > 0 ? formatVnd(Math.round(totalFare / totalRides)) : "—"}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <Table
+                size="small"
+                rowKey="modeCode"
+                pagination={false}
+                dataSource={modeDetails}
+                columns={modeColumns}
+                locale={tableLocale}
+                scroll={{ x: modeWidths.scrollX }}
+                summary={() =>
+                  modeDetails.length > 0 ? (
+                    <Table.Summary.Row>
+                      <Table.Summary.Cell index={0}>{t("dashboard.stats.revenueTrendTotal", { fallback: "Tổng" })}</Table.Summary.Cell>
+                      <Table.Summary.Cell index={1} align="right">
+                        {totalRides.toLocaleString("vi-VN")}
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={2} align="right">
+                        100%
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  ) : null
+                }
+                {...modeWidths.tableLayout}
+              />
             </section>
+
+            {passengerGroupDetails.length > 0 && totalGroupRides > 0 ? (
+              <section aria-labelledby="passenger-group-detail-heading">
+                <h4 id="passenger-group-detail-heading" className="m-0 mb-2 text-xs font-semibold text-text-muted">
+                  {t("dashboard.stats.passengerGroupDetailTitle", { fallback: "Chi tiết theo đối tượng hành khách" })}
+                </h4>
+                <p className="m-0 mb-2 text-xs text-text-muted">
+                  {t("dashboard.stats.passengerGroupHint", {
+                    fallback:
+                      "Chỉ đối tượng hành khách (ưu tiên/miễn đã duyệt, hoặc từ đủ 60 tuổi theo ngày sinh). Còn lại gộp Khách thường.",
+                  })}
+                </p>
+                <p className="m-0 mb-2 text-xs text-text-muted">
+                  {t("dashboard.stats.passengerGroupDrillHint", {
+                    fallback: "Chọn một nhóm để xem danh sách chuyến, rồi chọn chuyến để xem quẹt và cước.",
+                  })}
+                </p>
+                <Table
+                  size="small"
+                  rowKey="groupCode"
+                  pagination={false}
+                  dataSource={passengerGroupDetails}
+                  columns={groupColumns}
+                  locale={tableLocale}
+                  scroll={{ x: groupWidths.scrollX }}
+                  onRow={(row) => ({
+                    className: "cursor-pointer",
+                    onClick: () => setDrill({ kind: "group", groupCode: row.groupCode, label: row.label, rides: row.rides }),
+                  })}
+                  summary={() =>
+                    passengerGroupDetails.length > 0 ? (
+                      <Table.Summary.Row>
+                        <Table.Summary.Cell index={0} />
+                        <Table.Summary.Cell index={1}>{t("dashboard.stats.revenueTrendTotal", { fallback: "Tổng" })}</Table.Summary.Cell>
+                        <Table.Summary.Cell index={2} align="right">
+                          {totalGroupRides.toLocaleString("vi-VN")}
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={3} align="right">
+                          100%
+                        </Table.Summary.Cell>
+                      </Table.Summary.Row>
+                    ) : null
+                  }
+                  {...groupWidths.tableLayout}
+                />
+              </section>
+            ) : null}
           </div>
         )}
       </StatsPanel>
 
       <StatsPanel
-        title={t("dashboard.stats.revenueTrendTitle", { fallback: "Doanh thu ghi nhận theo thời gian" })}
-        hint={t("dashboard.stats.revenueTrendHint", { fallback: "Cước chuyến hoàn tất hoặc suy ra kết thúc, theo bộ lọc ngày phía trên" })}
+        title={t("dashboard.stats.byRoute", { fallback: "Tuyến đông khách nhất" })}
+        hint={t("dashboard.stats.routeDrillHint", { fallback: "Chọn một tuyến để xem từng chuyến trong kỳ." })}
       >
-        {fareChartRows.length === 0 ? (
-          <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
-        ) : (
-          <div className="h-64 w-full" role="img" aria-label={t("dashboard.stats.revenueTrendTitle", { fallback: "Doanh thu ghi nhận theo thời gian" })}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={fareChartRows}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-                <YAxis tick={{ fontSize: 11 }} width={72} tickFormatter={(value: number) => formatVnd(value)} />
-                <Tooltip formatter={(value) => formatVnd(Number(value))} />
-                <Legend />
-                {fareModes.map((mode) => (
-                  <Line
-                    key={mode.code}
-                    type="monotone"
-                    dataKey={mode.code}
-                    name={mode.name}
-                    stroke={MODE_COLORS[mode.code] ?? "var(--color-primary)"}
-                    strokeWidth={2}
-                    dot={false}
-                    connectNulls
-                  />
-                ))}
-                <Line
-                  type="monotone"
-                  dataKey="total"
-                  name={t("dashboard.stats.revenueTrendTotal", { fallback: "Tổng" })}
-                  stroke="var(--color-text)"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+        <Table
+          size="small"
+          rowKey="routeId"
+          pagination={false}
+          dataSource={data.topRoutes}
+          columns={routeColumns}
+          locale={tableLocale}
+          scroll={{ x: routeWidths.scrollX }}
+          onRow={(row) => ({
+            className: "cursor-pointer",
+            onClick: () =>
+              setDrill({
+                kind: "route",
+                routeId: row.routeId,
+                routeCode: row.routeCode,
+                routeName: row.routeName,
+                modeCode: row.modeCode,
+                rides: row.rides,
+              }),
+          })}
+          {...routeWidths.tableLayout}
+        />
       </StatsPanel>
+
+      <JourneyDrillModal
+        open={drill != null}
+        title={drillTitle}
+        subtitle={drillSubtitle}
+        query={drillQuery}
+        passengerGroup={drill?.kind === "group" ? drill.groupCode : undefined}
+        routeFilterLocked={drill?.kind === "route"}
+        selectedRideId={selectedRideId}
+        onClose={() => {
+          setDrill(null)
+          onCloseDrill?.()
+        }}
+        onOpenRide={onOpenRide}
+      />
     </div>
   )
 }

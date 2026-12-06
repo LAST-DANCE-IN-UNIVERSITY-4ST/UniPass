@@ -16,7 +16,6 @@ import {
   type StaffRouteTableParams,
 } from "../../../services/dashboardService"
 import type { StaffRouteShare, StaffStopCount } from "../../../types/dashboard"
-import { formatVnd } from "../../gate/lib/formatVnd"
 import type { DashboardFilter } from "../lib/dashboardFilter"
 import { formatBusinessDate } from "../lib/dashboardFormat"
 import { exportRoutesTable } from "../lib/statsExport"
@@ -25,6 +24,7 @@ import { TableExportModal } from "./TableExportModal"
 import { StatsPanel } from "./StatsPanel"
 import { StopBarChart } from "./StopBarChart"
 import { StopTapModal } from "./StopTapModal"
+import { JourneyDrillModal } from "./JourneyDrillModal"
 import { ResizableHeaderCell, resizableColumnProps } from "../lib/resizableTable"
 
 const PAGE_SIZE_DEFAULT = 10
@@ -32,7 +32,7 @@ const TOP_STOPS_LIMIT = 10
 
 const DEFAULT_TABLE: StaffRouteTableParams = { sortBy: "rides", sortDir: "desc" }
 
-type RouteColKey = "businessDate" | "modeCode" | "routeCode" | "routeName" | "rides" | "fareVnd"
+type RouteColKey = "businessDate" | "modeCode" | "routeCode" | "routeName" | "rides"
 
 const DEFAULT_ROUTE_COL_WIDTHS: Record<RouteColKey, number> = {
   businessDate: 128,
@@ -40,7 +40,6 @@ const DEFAULT_ROUTE_COL_WIDTHS: Record<RouteColKey, number> = {
   routeCode: 112,
   routeName: 200,
   rides: 120,
-  fareVnd: 132,
 }
 
 const COLUMN_TO_SORT: Record<string, StaffRouteSortField> = {
@@ -48,7 +47,6 @@ const COLUMN_TO_SORT: Record<string, StaffRouteSortField> = {
   routeCode: "routeCode",
   routeName: "routeName",
   rides: "rides",
-  fareVnd: "fareVnd",
 }
 
 function toFilterOptions(values: string[], format?: (value: string) => string): { text: string; value: string }[] {
@@ -63,13 +61,24 @@ function columnFilterProps(values: string[], format?: (value: string) => string)
   }
 }
 
+type RouteDrillState = {
+  routeId: number
+  routeCode: string
+  routeName: string
+  modeCode: string
+  rides: number
+} | null
+
 type Props = {
   query: StaffAnalyticsQuery
   filter: DashboardFilter
+  selectedRideId?: number | null
+  onOpenRide: (rideId: number) => void
+  onCloseDrill?: () => void
 }
 
 /** Routes table and top stops: server paging, filters, sort; stop detail in a modal. */
-export function RoutesStopsTab({ query, filter }: Props) {
+export function RoutesStopsTab({ query, filter, selectedRideId, onOpenRide, onCloseDrill }: Props) {
   const { t } = useTranslation()
   const queryKey = JSON.stringify(query)
   const parsedQuery = useMemo(() => JSON.parse(queryKey) as StaffAnalyticsQuery, [queryKey])
@@ -92,6 +101,7 @@ export function RoutesStopsTab({ query, filter }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [selectedStop, setSelectedStop] = useState<StaffStopCount | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [routeDrill, setRouteDrill] = useState<RouteDrillState>(null)
   const [colWidths, setColWidths] = useState(DEFAULT_ROUTE_COL_WIDTHS)
 
   const tableKey = JSON.stringify(tableParams)
@@ -253,17 +263,6 @@ export function RoutesStopsTab({ query, filter }: Props) {
         ...resizableColumnProps(colWidths.rides, setColWidth("rides")),
         render: (value: number) => value.toLocaleString("vi-VN"),
       },
-      {
-        title: t("dashboard.stats.col.fare", { fallback: "Doanh thu" }),
-        dataIndex: "fareVnd",
-        key: "fareVnd",
-        align: "right",
-        sortOrder: sortActive && sortColumn === "fareVnd" ? sortOrder : undefined,
-        sorter: true,
-        sortDirections: ["ascend", "descend"] as const,
-        ...resizableColumnProps(colWidths.fareVnd, setColWidth("fareVnd")),
-        render: (value: number) => formatVnd(value),
-      },
     ],
     [
       businessDateColumn,
@@ -331,6 +330,24 @@ export function RoutesStopsTab({ query, filter }: Props) {
     setModalOpen(true)
   }
 
+  const drillQuery = useMemo((): StaffAnalyticsQuery => {
+    if (routeDrill == null) return parsedQuery
+    return { ...parsedQuery, routeIds: [routeDrill.routeId], passengerGroup: undefined }
+  }, [parsedQuery, routeDrill])
+
+  const drillTitle =
+    routeDrill == null
+      ? ""
+      : t("dashboard.stats.routeJourneysTitle", { route: routeDrill.routeCode, fallback: "Chuyến đi — {{route}}" })
+
+  const drillSubtitle =
+    routeDrill == null
+      ? null
+      : t("dashboard.stats.drillJourneyHint", {
+          count: routeDrill.rides.toLocaleString("vi-VN"),
+          fallback: "{{count}} chuyến đã xong trong kỳ. Chọn một dòng để xem chi tiết quẹt và cước.",
+        })
+
   const routesInitialLoading = routes == null && loadingRoutes
 
   return (
@@ -354,7 +371,12 @@ export function RoutesStopsTab({ query, filter }: Props) {
         )}
       </StatsPanel>
 
-      <StatsPanel title={t("dashboard.stats.routesTableTitle", { fallback: "Lượt khách và doanh thu theo tuyến" })} hint={t("dashboard.stats.byRouteHint", { fallback: "Số chuyến và cước ghi nhận theo tuyến" })}>
+      <StatsPanel
+        title={t("dashboard.stats.routesTableTitle", { fallback: "Lượt khách theo tuyến" })}
+        hint={t("dashboard.stats.routesTableDrillHint", {
+          fallback: "Số chuyến hoàn tất theo tuyến. Chọn một tuyến để xem danh sách chuyến (có xuất trong modal).",
+        })}
+      >
         {routesInitialLoading ? (
           <Skeleton active paragraph={{ rows: 5 }} />
         ) : routes != null && total === 0 ? (
@@ -371,6 +393,17 @@ export function RoutesStopsTab({ query, filter }: Props) {
             components={{ header: { cell: ResizableHeaderCell } }}
             pagination={{ current: page + 1, pageSize, total: total ?? 0, showSizeChanger: true }}
             onChange={onTableChange}
+            onRow={(row) => ({
+              className: "cursor-pointer",
+              onClick: () =>
+                setRouteDrill({
+                  routeId: row.routeId,
+                  routeCode: row.routeCode,
+                  routeName: row.routeName,
+                  modeCode: row.modeCode,
+                  rides: row.rides,
+                }),
+            })}
             locale={{
               emptyText: t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" }),
               filterSearchPlaceholder,
@@ -378,6 +411,20 @@ export function RoutesStopsTab({ query, filter }: Props) {
           />
         )}
       </StatsPanel>
+
+      <JourneyDrillModal
+        open={routeDrill != null}
+        title={drillTitle}
+        subtitle={drillSubtitle}
+        query={drillQuery}
+        routeFilterLocked
+        selectedRideId={selectedRideId}
+        onClose={() => {
+          setRouteDrill(null)
+          onCloseDrill?.()
+        }}
+        onOpenRide={onOpenRide}
+      />
 
       <StopTapModal open={modalOpen} stop={selectedStop} query={parsedQuery} onClose={() => setModalOpen(false)} />
     </div>

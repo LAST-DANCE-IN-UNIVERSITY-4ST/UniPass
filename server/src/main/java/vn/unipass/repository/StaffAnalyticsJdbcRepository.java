@@ -21,6 +21,7 @@ import vn.unipass.dto.response.dashboard.StaffRouteFilterOptionsResponse;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.FareTrendPoint;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.HeatCell;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.ModeShare;
+import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.PassengerGroupShare;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.PairCount;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.RouteShare;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.StopCount;
@@ -219,6 +220,54 @@ public class StaffAnalyticsJdbcRepository {
                 ride.args().toArray());
     }
 
+    /**
+     * Finished rides by service-user category only (not ticket product): approved {@code tblPassengerEntitlement} on the business date
+     * (docs/database/03 §4.5), else age on {@code tblPassenger.DateOfBirth} (≥ 60 → {@code FREE_ELDERLY}; docs/database/03 §6.1), else {@code REGULAR}.
+     * Trẻ em dưới 6 tuổi ngoài phạm vi P0 — không tách slice. Vé thời gian, miễn vùng và các {@code CoverageType} khác không tách slice riêng.
+     */
+    public List<PassengerGroupShare> byPassengerGroup(StaffAnalyticsFilter f) {
+        Where ride = rideWhere(f);
+        return jdbcTemplate.query(
+                """
+                        select grp.code, grp.name, count(*) as rides
+                        from tblRide r
+                        left join tblTransitAccount ta on ta.TransitAccountId = r.TransitAccountId
+                        left join tblPassenger p on p.PassengerId = coalesce(r.PassengerId, ta.PassengerId)
+                        left join lateral (
+                            select et.EntitlementCode as code, et.EntitlementName as name
+                            from tblPassengerEntitlement pe
+                            join tblEntitlementType et on et.EntitlementTypeId = pe.EntitlementTypeId
+                            where p.PassengerId is not null
+                              and pe.PassengerId = p.PassengerId
+                              and pe.ApprovalStatus = 'APPROVED'
+                              and r.BusinessDate >= pe.ValidFrom
+                              and (pe.ValidTo is null or r.BusinessDate <= pe.ValidTo)
+                            order by case et.EntitlementClass when 'FREE' then 0 when 'PRIORITY' then 1 else 2 end,
+                                     et.EntitlementCode
+                            limit 1
+                        ) ent on true
+                        cross join lateral (
+                            select case
+                                when ent.code is not null then ent.code
+                                when p.DateOfBirth is not null
+                                     and date_part('year', age(r.BusinessDate, p.DateOfBirth)) >= 60 then 'FREE_ELDERLY'
+                                else 'REGULAR'
+                            end as code
+                        ) picked
+                        left join tblEntitlementType et_label on et_label.EntitlementCode = picked.code
+                        cross join lateral (
+                            select picked.code,
+                                   coalesce(ent.name, et_label.EntitlementName, 'Khách thường') as name
+                        ) grp
+                        where """
+                        + " "
+                        + ride.sql()
+                        + " and r.Status in ('COMPLETED', 'EXIT_INFERRED') group by grp.code, grp.name "
+                        + "having count(*) > 0 order by rides desc, grp.code",
+                (rs, i) -> new PassengerGroupShare(rs.getString("code"), rs.getString("name"), rs.getLong("rides")),
+                ride.args().toArray());
+    }
+
     /** Finished rides and their fares per route, busiest first, at most {@code limit}. */
     public List<RouteShare> topRoutes(StaffAnalyticsFilter f, int limit) {
         Where ride = rideWhere(f);
@@ -290,27 +339,92 @@ public class StaffAnalyticsJdbcRepository {
         return "IN_PROGRESS".equals(status) || "OVERDUE".equals(status);
     }
 
+    // Same passenger category as byPassengerGroup (docs/database/03 §4.5, §6.1); only appended when filtering journeys by group.
+    private static final String PASSENGER_GROUP_JOIN =
+            " left join tblTransitAccount ta_pg on ta_pg.TransitAccountId = r.TransitAccountId "
+                    + "left join tblPassenger p_pg on p_pg.PassengerId = coalesce(r.PassengerId, ta_pg.PassengerId) "
+                    + "left join lateral ( "
+                    + "    select et.EntitlementCode as code from tblPassengerEntitlement pe "
+                    + "    join tblEntitlementType et on et.EntitlementTypeId = pe.EntitlementTypeId "
+                    + "    where p_pg.PassengerId is not null and pe.PassengerId = p_pg.PassengerId and pe.ApprovalStatus = 'APPROVED' "
+                    + "      and r.BusinessDate >= pe.ValidFrom and (pe.ValidTo is null or r.BusinessDate <= pe.ValidTo) "
+                    + "    order by case et.EntitlementClass when 'FREE' then 0 when 'PRIORITY' then 1 else 2 end, et.EntitlementCode limit 1 "
+                    + ") ent_pg on true cross join lateral (select case when ent_pg.code is not null then ent_pg.code "
+                    + "when p_pg.DateOfBirth is not null and date_part('year', age(r.BusinessDate, p_pg.DateOfBirth)) >= 60 then 'FREE_ELDERLY' "
+                    + "else 'REGULAR' end as pg_code) pg_pick ";
+
+    private record PassengerGroupFilter(String joinSql, String whereSql) {
+        static PassengerGroupFilter none() {
+            return new PassengerGroupFilter("", "");
+        }
+    }
+
+    private static PassengerGroupFilter passengerGroupFilter(String passengerGroupCode, List<Object> args) {
+        if (passengerGroupCode == null || passengerGroupCode.isBlank()) {
+            return PassengerGroupFilter.none();
+        }
+        args.add(passengerGroupCode.trim().toUpperCase(Locale.ROOT));
+        return new PassengerGroupFilter(PASSENGER_GROUP_JOIN,
+                " and pg_pick.pg_code = ? and r.Status in ('COMPLETED', 'EXIT_INFERRED')");
+    }
+
+    private static String journeyColumnSql(List<String> routeCodes, List<String> coverageTypes, List<Object> args) {
+        StringBuilder sql = new StringBuilder();
+        if (routeCodes != null && !routeCodes.isEmpty()) {
+            sql.append(" and rt.RouteCode in (").append(placeholders(routeCodes.size())).append(")");
+            args.addAll(routeCodes);
+        }
+        if (coverageTypes != null && !coverageTypes.isEmpty()) {
+            sql.append(" and r.CoverageType in (").append(placeholders(coverageTypes.size())).append(")");
+            args.addAll(coverageTypes);
+        }
+        return sql.toString();
+    }
+
+    /** Distinct route codes for journey list column filters within the dashboard filter and optional passenger group. */
+    public List<String> journeyRouteCodes(StaffAnalyticsFilter f, String passengerGroupCode) {
+        Where ride = rideWhere(f);
+        List<Object> args = new ArrayList<>(ride.args());
+        PassengerGroupFilter group = passengerGroupFilter(passengerGroupCode, args);
+        return jdbcTemplate.queryForList(
+                "select distinct rt.RouteCode from tblRide r join tblRoute rt on rt.RouteId = r.RouteId " + group.joinSql()
+                        + "where " + ride.sql() + group.whereSql() + " order by rt.RouteCode",
+                String.class, args.toArray());
+    }
+
     /** Rides of the period and filter, newest boarding first. */
-    public List<RideRow> rides(StaffAnalyticsFilter f, String status, OffsetDateTime overdueBefore, int limit, int offset) {
+    public List<RideRow> rides(StaffAnalyticsFilter f, String status, OffsetDateTime overdueBefore, String passengerGroupCode,
+            List<String> routeCodes, List<String> coverageTypes, int limit, int offset) {
         Where ride = rideWhere(f);
         List<Object> args = new ArrayList<>(ride.args());
         if (needsCutoff(status)) {
             args.add(overdueBefore);
         }
+        PassengerGroupFilter group = passengerGroupFilter(passengerGroupCode, args);
+        String columnSql = journeyColumnSql(routeCodes, coverageTypes, args);
         args.add(limit);
         args.add(offset);
-        return jdbcTemplate.query(RIDE_SELECT + "where " + ride.sql() + statusSql(status)
-                + " order by r.BoardedAt desc, r.RideId desc limit ? offset ?", (rs, i) -> rideRow(rs), args.toArray());
+        return jdbcTemplate.query(
+                RIDE_SELECT + group.joinSql() + "where " + ride.sql() + group.whereSql() + statusSql(status) + columnSql
+                        + " order by r.BoardedAt desc, r.RideId desc limit ? offset ?",
+                (rs, i) -> rideRow(rs), args.toArray());
     }
 
     /** How many rides match the same filter. */
-    public long countRides(StaffAnalyticsFilter f, String status, OffsetDateTime overdueBefore) {
+    public long countRides(StaffAnalyticsFilter f, String status, OffsetDateTime overdueBefore, String passengerGroupCode,
+            List<String> routeCodes, List<String> coverageTypes) {
         Where ride = rideWhere(f);
         List<Object> args = new ArrayList<>(ride.args());
         if (needsCutoff(status)) {
             args.add(overdueBefore);
         }
-        Long count = jdbcTemplate.queryForObject("select count(*) from tblRide r where " + ride.sql() + statusSql(status), Long.class, args.toArray());
+        PassengerGroupFilter group = passengerGroupFilter(passengerGroupCode, args);
+        String columnSql = journeyColumnSql(routeCodes, coverageTypes, args);
+        boolean needsRouteJoin = routeCodes != null && !routeCodes.isEmpty();
+        String from = needsRouteJoin ? "from tblRide r join tblRoute rt on rt.RouteId = r.RouteId " : "from tblRide r ";
+        Long count = jdbcTemplate.queryForObject(
+                "select count(*) " + from + group.joinSql() + "where " + ride.sql() + group.whereSql() + statusSql(status) + columnSql,
+                Long.class, args.toArray());
         return count == null ? 0L : count;
     }
 

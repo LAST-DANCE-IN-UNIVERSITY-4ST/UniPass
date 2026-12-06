@@ -23,7 +23,7 @@ import vn.unipass.repository.PassengerRepository;
 import vn.unipass.service.SystemLogService;
 
 /**
- * Daily DOB entitlements FREE_ELDERLY / FREE_CHILD_UNDER6 only after identity verification.
+ * Daily DOB entitlement {@code FREE_ELDERLY} only after identity verification. Under-6 concessions are out of P0 scope.
  * Source: docs/database/03 §4.1 (Đăng ký ưu tiên/miễn phí → EKYC_ID/COUNTER_VERIFIED); §6.1; UP-PAX-03.
  */
 @Slf4j
@@ -48,9 +48,8 @@ public class EntitlementDerivationServiceImpl {
     public void deriveFor(LocalDate asOf) {
         log.info("[EntitlementDerivationService.deriveFor] asOf={}", asOf);
         EntitlementType elderly = entitlementTypeRepository.findByEntitlementCode("FREE_ELDERLY").orElse(null);
-        EntitlementType child = entitlementTypeRepository.findByEntitlementCode("FREE_CHILD_UNDER6").orElse(null);
-        if (elderly == null || child == null) {
-            log.warn("[EntitlementDerivationService.deriveFor] Missing entitlement types, skip");
+        if (elderly == null) {
+            log.warn("[EntitlementDerivationService.deriveFor] Missing FREE_ELDERLY, skip");
             return;
         }
         List<Passenger> passengers = passengerRepository.findAll();
@@ -62,11 +61,6 @@ public class EntitlementDerivationServiceImpl {
             int age = Period.between(passenger.getDateOfBirth(), asOf).getYears();
             if (age >= 60) {
                 grants += grantIfMissing(passenger.getPassengerId(), elderly.getEntitlementTypeId(), asOf);
-            }
-            if (age < 6) {
-                grants += grantIfMissing(passenger.getPassengerId(), child.getEntitlementTypeId(), asOf);
-            } else {
-                closeChild(passenger.getPassengerId(), child.getEntitlementTypeId(), asOf);
             }
         }
         systemLogService.log("EntitlementDerivationService", "deriveFor", "INFO", "grants=" + grants + " asOf=" + asOf);
@@ -97,13 +91,4 @@ public class EntitlementDerivationServiceImpl {
         return 1;
     }
 
-    private void closeChild(UUID passengerId, short typeId, LocalDate asOf) {
-        passengerEntitlementRepository.findByPassengerIdAndApprovalStatus(passengerId, "APPROVED").stream()
-                .filter(pe -> pe.getEntitlementTypeId().equals(typeId) && pe.getValidTo() == null)
-                .forEach(pe -> {
-                    pe.setValidTo(asOf.minusDays(1));
-                    pe.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
-                    passengerEntitlementRepository.save(pe);
-                });
-    }
 }

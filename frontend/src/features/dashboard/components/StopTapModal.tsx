@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Alert, Empty, Modal, Select, Skeleton } from "antd"
+import { Alert, Empty, Select, Skeleton } from "antd"
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -12,6 +12,7 @@ import {
   type StaffStopTapModalParams,
 } from "../../../services/dashboardService"
 import type { StaffStopCount, StaffStopTapTrend } from "../../../types/dashboard"
+import { DashboardModal } from "../lib/dashboardOverlayModal"
 
 type Props = {
   open: boolean
@@ -102,7 +103,7 @@ export function StopTapModal({ open, stop, query, onClose }: Props) {
       : t("dashboard.stats.stop", { fallback: "Ga / điểm dừng" })
 
   return (
-    <Modal open={open} title={title} onCancel={onClose} footer={null} width={720} destroyOnHidden>
+    <DashboardModal open={open} title={title} onCancel={onClose} footer={null} width={720}>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <div className="min-w-[12rem] flex-1">
           <p className="m-0 mb-1 text-xs text-text-muted">{t("dashboard.stats.col.type", { fallback: "Loại" })}</p>
@@ -179,6 +180,6 @@ export function StopTapModal({ open, stop, query, onClose }: Props) {
           </ResponsiveContainer>
         </div>
       )}
-    </Modal>
+    </DashboardModal>
   )
 }

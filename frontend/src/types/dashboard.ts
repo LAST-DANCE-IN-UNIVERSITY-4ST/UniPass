@@ -35,6 +35,8 @@ export type StaffAnalytics = {
   topStopsIn: StaffStopCount[]
   topStopsOut: StaffStopCount[]
   byMode: { modeCode: string; modeName: string; rides: number; fareVnd: number }[]
+  /** Finished rides by passenger category (entitlement or age); others REGULAR. */
+  byPassengerGroup: { groupCode: string; groupName: string; rides: number }[]
   topRoutes: { routeId: number; routeCode: string; routeName: string; modeCode: string; rides: number; fareVnd: number }[]
   topPairs: { originName: string; destinationName: string; rides: number }[]
 }

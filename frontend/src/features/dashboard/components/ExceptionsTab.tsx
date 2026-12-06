@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Alert, Button, Empty, Skeleton, Table, Tag } from "antd"
+import { Alert, Empty, Skeleton, Table, Tag } from "antd"
 import type { ColumnsType, TablePaginationConfig, TableProps } from "antd/es/table"
 import type { FilterValue, SorterResult } from "antd/es/table/interface"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -25,6 +25,7 @@ import { formatBusinessDate, formatWhen } from "../lib/dashboardFormat"
 import { ResizableHeaderCell, resizableColumnProps } from "../lib/resizableTable"
 import { StatsPanel } from "./StatsPanel"
 import { ExceptionKindCharts } from "./ExceptionKindCharts"
+import { ExceptionDetailModal } from "./ExceptionDetailModal"
 
 const PAGE_SIZE_DEFAULT = 10
 
@@ -103,6 +104,7 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
   const [colWidths, setColWidths] = useState(DEFAULT_EXCEPTION_COL_WIDTHS)
   const [kindCounts, setKindCounts] = useState<{ kind: StaffExceptionKind; count: number }[] | null>(null)
   const [loadingKindCounts, setLoadingKindCounts] = useState(false)
+  const [selectedException, setSelectedException] = useState<StaffException | null>(null)
 
   const tableKey = JSON.stringify(tableParams)
   const setColWidth = (key: ExceptionColKey) => (next: number) => setColWidths((prev) => ({ ...prev, [key]: next }))
@@ -285,21 +287,14 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
         sorter: true,
         sortDirections: ["ascend", "descend"] as const,
         ...resizableColumnProps(colWidths.detail, setColWidth("detail")),
-        render: (value: string | null, row) => (
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate" title={value ?? undefined}>
-              {value ?? "—"}
-            </span>
-            {row.rideId != null ? (
-              <Button size="small" type="link" className="shrink-0 px-0" onClick={() => onOpenRide(row.rideId as number)}>
-                {t("dashboard.stats.view", { fallback: "Xem" })}
-              </Button>
-            ) : null}
-          </div>
+        render: (value: string | null) => (
+          <span className="block truncate" title={value ?? undefined}>
+            {value ?? "—"}
+          </span>
         ),
       },
     ],
-    [colWidths, emptyLabel, filterOptions, kindFilterChoices, onOpenRide, sortActive, sortColumn, sortOrder, t, tableParams.businessDates, tableParams.kinds, tableParams.routeCodes, tableParams.stopNames, tableParams.details],
+    [colWidths, emptyLabel, filterOptions, kindFilterChoices, sortActive, sortColumn, sortOrder, t, tableParams.businessDates, tableParams.kinds, tableParams.routeCodes, tableParams.stopNames, tableParams.details],
   )
 
   const onTableChange: TableProps<StaffException>["onChange"] = useCallback(
@@ -364,7 +359,12 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
       </div>
       {error ? <Alert type="error" showIcon title={error} /> : null}
       <ExceptionKindCharts kindCounts={kindCounts} loading={loadingKindCounts} />
-      <StatsPanel title={t("dashboard.stats.exceptionsTableTitle", { fallback: "Chi tiết cần xử lý" })}>
+      <StatsPanel
+        title={t("dashboard.stats.exceptionsTableTitle", { fallback: "Chi tiết cần xử lý" })}
+        hint={t("dashboard.stats.exceptionsDrillHint", {
+          fallback: "Chọn một dòng để xem đầy đủ thông tin; có thể mở chuyến đi liên quan nếu có.",
+        })}
+      >
         {initialLoading ? (
           <Skeleton active paragraph={{ rows: 5 }} />
         ) : items != null && total === 0 ? (
@@ -382,6 +382,10 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
               components={{ header: { cell: ResizableHeaderCell } }}
               pagination={{ current: page + 1, pageSize, total: total ?? 0, showSizeChanger: true }}
               onChange={onTableChange}
+              onRow={(row) => ({
+                className: "cursor-pointer",
+                onClick: () => setSelectedException(row),
+              })}
               locale={{
                 filterSearchPlaceholder,
               }}
@@ -392,6 +396,12 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
           </>
         )}
       </StatsPanel>
+
+      <ExceptionDetailModal
+        item={selectedException}
+        onClose={() => setSelectedException(null)}
+        onOpenRide={onOpenRide}
+      />
     </div>
   )
 }

@@ -1,7 +1,7 @@
-/** The four staff statistics pages (simplified operations dashboard). */
-export type StatsPageKey = "overview" | "routes" | "revenue" | "exceptions"
+/** Staff statistics pages (operations metrics only — no fare amounts on this screen). */
+export type StatsPageKey = "overview" | "routes" | "exceptions"
 
-const ALL_PAGES: readonly StatsPageKey[] = ["overview", "routes", "revenue", "exceptions"]
+const ALL_PAGES: readonly StatsPageKey[] = ["overview", "routes", "exceptions"]
 
 const FULL_ACCESS_ROLES = [
   "SYS_ADMIN",
@@ -14,10 +14,7 @@ const FULL_ACCESS_ROLES = [
   "AUDITOR",
 ] as const
 
-/**
- * Which statistics tabs a staff role may open. Operations: overview, routes, exceptions; accounting: revenue,
- * exceptions; regulators and clearing officers see all four.
- */
+/** Which statistics tabs a staff role may open. Fare and clearing figures use the settlement screen. */
 export function visibleStatsPages(roles: readonly string[]): StatsPageKey[] {
   const roleSet = new Set(roles)
   if (FULL_ACCESS_ROLES.some((role) => roleSet.has(role))) {
@@ -28,18 +25,12 @@ export function visibleStatsPages(roles: readonly string[]): StatsPageKey[] {
   const accountant = roleSet.has("OPERATOR_ACCOUNTANT")
   const gateOps = roleSet.has("OPERATOR_STAFF")
 
-  if (accountant) {
-    pages.push("revenue", "exceptions")
-  }
-  if (!accountant || gateOps) {
-    pages.push("overview", "routes")
-    if (!pages.includes("exceptions")) {
-      pages.push("exceptions")
-    }
+  if (accountant || gateOps || roleSet.size === 0) {
+    pages.push("overview", "routes", "exceptions")
   }
 
   if (pages.length === 0) {
-    return ["overview", "routes", "revenue", "exceptions"]
+    return [...ALL_PAGES]
   }
   return pages.filter((page, index) => pages.indexOf(page) === index)
 }
@@ -50,8 +41,6 @@ export function statsPageLabelKey(page: StatsPageKey): string {
       return "dashboard.stats.tab.overview"
     case "routes":
       return "dashboard.stats.tab.routesStops"
-    case "revenue":
-      return "dashboard.stats.tab.revenue"
     case "exceptions":
       return "dashboard.stats.tab.exceptions"
   }
