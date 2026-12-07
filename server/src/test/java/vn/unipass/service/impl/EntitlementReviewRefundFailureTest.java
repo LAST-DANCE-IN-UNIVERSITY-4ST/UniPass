@@ -23,10 +23,12 @@ import vn.unipass.mapper.PassengerEntitlementMapper;
 import vn.unipass.repository.EntitlementEvidenceRepository;
 import vn.unipass.repository.EntitlementTypeRepository;
 import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
 import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.IdentityReviewService;
 import vn.unipass.service.NotificationPublisher;
 import vn.unipass.service.SystemLogService;
 
@@ -59,7 +61,8 @@ class EntitlementReviewRefundFailureTest {
         when(mapper.toApplicationResponse(any(), any(), any(), any(), any())).thenReturn(mock(EntitlementApplicationResponse.class));
         Clock clock = Clock.fixed(Instant.parse("2026-11-10T03:00:00Z"), ZoneOffset.UTC);
         EntitlementReviewServiceImpl service = new EntitlementReviewServiceImpl(entitlements, mock(EntitlementEvidenceRepository.class), types,
-                mock(PassengerRepository.class), staff, mock(EvidenceStorage.class), mapper, systemLog, clock, mock(NotificationPublisher.class),
+                mock(PassengerRepository.class), mock(PassengerIdentityRepository.class), mock(IdentityReviewService.class), staff,
+                mock(EvidenceStorage.class), mapper, systemLog, clock, mock(NotificationPublisher.class),
                 refunds, mock(EntitlementFacePhotoReuse.class));
 
         EntitlementApplicationResponse response = service.approve(ENTITLEMENT, REVIEWER);

@@ -3,6 +3,7 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,17 +26,21 @@ import vn.unipass.entity.EntitlementEvidence;
 import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.PassengerEntitlement;
+import vn.unipass.entity.PassengerIdentity;
+import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.PassengerEntitlementMapper;
 import vn.unipass.repository.EntitlementEvidenceRepository;
 import vn.unipass.repository.EntitlementTypeRepository;
 import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
 import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.EntitlementReviewService;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.IdentityReviewService;
 import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.SystemLogService;
 
@@ -49,11 +54,16 @@ import vn.unipass.service.SystemLogService;
 public class EntitlementReviewServiceImpl implements EntitlementReviewService {
 
     private static final int REFUND_ATTEMPTS = 3;
+    private static final String FREE_ELDERLY = "FREE_ELDERLY";
+    /** FREE_ELDERLY starts at 60 completed years, not "above 60". Source: CLAUDE.md locked rules. */
+    private static final int SENIOR_AGE_YEARS = 60;
 
     PassengerEntitlementRepository passengerEntitlementRepository;
     EntitlementEvidenceRepository entitlementEvidenceRepository;
     EntitlementTypeRepository entitlementTypeRepository;
     PassengerRepository passengerRepository;
+    PassengerIdentityRepository passengerIdentityRepository;
+    IdentityReviewService identityReviewService;
     StaffRepository staffRepository;
     EvidenceStorage evidenceStorage;
     PassengerEntitlementMapper passengerEntitlementMapper;
@@ -113,9 +123,17 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
     }
 
+    // Approves without a corrected date of birth. Source: UNI-102 Q8 b, Q9 a.
     @Override
     @Transactional
     public EntitlementApplicationResponse approve(UUID passengerEntitlementId, UUID reviewerUserAccountId) {
+        return approve(passengerEntitlementId, reviewerUserAccountId, null);
+    }
+
+    // Approves; for FREE_ELDERLY the staff confirm the age and the pending citizen ID they compared with the face. Source: UNI-97 SPECS §4.15 Q102, Q104; PLAN §15.8 D34.
+    @Override
+    @Transactional
+    public EntitlementApplicationResponse approve(UUID passengerEntitlementId, UUID reviewerUserAccountId, LocalDate confirmedDateOfBirth) {
         log.info("[EntitlementReviewService.approve] {} by {}", passengerEntitlementId, reviewerUserAccountId);
         ensureStaff(reviewerUserAccountId);
         PassengerEntitlement entitlement = requireEntitlement(passengerEntitlementId);
@@ -132,6 +150,9 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         }
         EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        if (FREE_ELDERLY.equals(type.getEntitlementCode())) {
+            confirmSeniorAgeAndIdentity(entitlement, confirmedDateOfBirth, reviewerUserAccountId);
+        }
         // The approval day is the Vietnam day, the same day the refund counts from (UNI-90 review Q6).
         LocalDate today = vn.unipass.domain.ledger.LedgerBusinessDate.of(clock.instant());
         entitlement.setApprovalStatus("APPROVED");
@@ -190,6 +211,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         }
     }
 
+    // Staff refuse a pending application with a reason the rider sees; a FREE_ELDERLY refusal also refuses the pending citizen ID. Source: UNI-97 PLAN §15.8 D35.
     @Override
     @Transactional
     public EntitlementApplicationResponse reject(
@@ -210,8 +232,11 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         entitlement.setUpdatedBy(reviewerUserAccountId);
         passengerEntitlementRepository.saveAndFlush(entitlement);
         // Tells the passenger the review result and the reason (UNI-81 Q5, B15).
-        String entitlementName = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
-                .map(EntitlementType::getEntitlementName).orElse("");
+        EntitlementType rejectedType = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId()).orElse(null);
+        String entitlementName = rejectedType == null ? "" : rejectedType.getEntitlementName();
+        if (rejectedType != null && FREE_ELDERLY.equals(rejectedType.getEntitlementCode())) {
+            rejectPendingIdentity(entitlement.getPassengerId(), reviewerUserAccountId, rejectReason.strip());
+        }
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, entitlement.getPassengerId(),
                 Map.of("entitlementName", entitlementName, "result", "từ chối",
                         "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()),
@@ -221,6 +246,45 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         systemLogService.log("EntitlementReviewService", "reject", "INFO",
                 "entitlement=" + passengerEntitlementId);
         return toResponse(entitlement);
+    }
+
+    // Staff confirm the age on the day of approval (the date they may have corrected) and approve the pending citizen ID with the face they compared. Source: UNI-97 SPECS §4.15 Q102, Q104; PLAN §15.8 D34.
+    private void confirmSeniorAgeAndIdentity(PassengerEntitlement entitlement, LocalDate confirmedDateOfBirth, UUID reviewerUserAccountId) {
+        Passenger passenger = passengerRepository.findById(entitlement.getPassengerId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerIdentity identity = passengerIdentityRepository
+                .findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId()).orElse(null);
+        LocalDate stored = identity != null && identity.getIdDateOfBirth() != null ? identity.getIdDateOfBirth() : passenger.getDateOfBirth();
+        LocalDate dateOfBirth = confirmedDateOfBirth != null ? confirmedDateOfBirth : stored;
+        LocalDate today = vn.unipass.domain.ledger.LedgerBusinessDate.of(clock.instant());
+        if (dateOfBirth == null || dateOfBirth.isAfter(today) || Period.between(dateOfBirth, today).getYears() < SENIOR_AGE_YEARS) {
+            log.warn("[EntitlementReviewService.approve] {} is not 60 on {}", entitlement.getPassengerEntitlementId(), today);
+            throw new AppException(ErrorCode.ENTITLEMENT_SENIOR_UNDER_AGE);
+        }
+        if (confirmedDateOfBirth != null && !confirmedDateOfBirth.equals(stored)) {
+            if (identity != null) {
+                identity.setIdDateOfBirth(confirmedDateOfBirth);
+                identity.setUpdatedBy(reviewerUserAccountId);
+                passengerIdentityRepository.saveAndFlush(identity);
+            }
+            passenger.setDateOfBirth(confirmedDateOfBirth);
+            passenger.setUpdatedBy(reviewerUserAccountId);
+            passengerRepository.saveAndFlush(passenger);
+            systemLogService.log("EntitlementReviewService", "approve", "INFO",
+                    "date of birth corrected entitlement=" + entitlement.getPassengerEntitlementId()
+                            + " passenger=" + passenger.getPassengerId() + " old=" + stored + " new=" + confirmedDateOfBirth
+                            + " reviewer=" + reviewerUserAccountId);
+        }
+        if (identity != null && identity.getReviewStatus() == IdentityReviewStatus.PENDING) {
+            identityReviewService.approve(identity.getPassengerIdentityId(), reviewerUserAccountId);
+        }
+    }
+
+    // A refused senior application also refuses the pending citizen ID, so the rider can send it again. Source: UNI-97 SPECS §4.15; PLAN §15.8 D35.
+    private void rejectPendingIdentity(UUID passengerId, UUID reviewerUserAccountId, String reason) {
+        passengerIdentityRepository.findFirstByPassengerIdOrderByCreatedAtDesc(passengerId)
+                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.PENDING)
+                .ifPresent(identity -> identityReviewService.reject(identity.getPassengerIdentityId(), reviewerUserAccountId, reason));
     }
 
     // The validity of an approved entitlement as a sentence; no end date means it does not expire (DefaultValidityMonths empty).
@@ -254,8 +318,20 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
                 .stream()
                 .map(passengerEntitlementMapper::toEvidenceResponse)
                 .toList();
-        return passengerEntitlementMapper.toApplicationResponse(
+        EntitlementApplicationResponse response = passengerEntitlementMapper.toApplicationResponse(
                 entitlement, type.getEntitlementCode(), type.getEntitlementClass(), passengerName, evidence);
+        if (response != null && FREE_ELDERLY.equals(type.getEntitlementCode())) {
+            response.setPassengerDateOfBirth(storedDateOfBirth(entitlement.getPassengerId()));
+        }
+        return response;
+    }
+
+    // The date of birth staff compare with the card: the citizen ID reading first, else the profile. Source: UNI-97 SPECS §4.15 Q104.
+    private LocalDate storedDateOfBirth(UUID passengerId) {
+        return passengerIdentityRepository.findFirstByPassengerIdOrderByCreatedAtDesc(passengerId)
+                .map(PassengerIdentity::getIdDateOfBirth)
+                .or(() -> passengerRepository.findById(passengerId).map(Passenger::getDateOfBirth))
+                .orElse(null);
     }
 
     private static String extensionOf(String storageKey) {

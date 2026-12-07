@@ -12,9 +12,8 @@ export function qrPassKind(input: {
 }): QrPassKind {
   if (input.freeApproved) return "free"
   if (input.hasPass) return input.passIsPriority || input.priorityApproved ? "priority" : "standard"
-  if ((input.balanceVnd ?? 0) >= METRO_FLAG_FALL_VND) return "standard"
-  if (input.priorityApproved) return "priorityLocked"
-  return "locked"
+  // The virtual card opens with no balance check; the 8,000 VND minimum is checked at the metro gate. Source: UNI-97 SPECS §4.15 Q97.
+  return input.priorityApproved ? "priority" : "standard"
 }
 
 export function qrPassUnlocked(kind: QrPassKind): boolean {

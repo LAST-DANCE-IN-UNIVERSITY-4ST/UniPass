@@ -388,3 +388,141 @@ Không sửa `V03__network.sql`, không sửa seeder, không sửa entity. G-FK1
 | # | Điều spec chưa có | Đề xuất |
 |---|---|---|
 | D26 | `docs/specs/db/` (ERD, class diagram) có cần cập nhật không | Bước 4 kiểm ERD đã vẽ quan hệ `tblTransportMode` đến `tblRoute` chưa; nếu chưa chỉ báo lại, không tự vẽ |
+
+## 15. Lát 07/12/2026: thẻ ảo không kiểm số dư, vé dài hạn, người cao tuổi (SPECS §4.15, Q97 đến Q106)
+
+Không đổi lược đồ (không migration, không bỏ cột). Không đổi công thức cước. Đã đọc code bước 2; hai phát hiện thay đổi kế hoạch.
+
+### 15.0 Phát hiện khi đọc code
+
+| # | Phát hiện | Hệ quả |
+|---|---|---|
+| F1 | `activateCard` (`FareMediumServiceImpl:72`) đã gọi `requireActiveAccount`, và vé nằm trên đúng `transitAccountId` đó. Theo hướng A (Q97) điều kiện "quyền miễn phí, vé hoặc ví đang hoạt động" thu về "tài khoản đang `ACTIVE`" | Bỏ hẳn `canOpenQr`, `ticketStillUsable` và `METRO_FLAG_FALL_VND`. **Q103 và C12 không còn áp dụng** (không còn kiểm vé). `QR_PASS_NOT_FUNDED` thành mã lỗi không dùng |
+| F2 | `EntitlementDerivationServiceImpl.grantIfMissing` bỏ qua khi đã có hồ sơ `PENDING` cùng loại (thêm ở `95515c7`). Dấu chờ `FREE_ELDERLY` do `openSeniorFaceReview` tạo vì thế **không** được tự chuyển `APPROVED` khi duyệt căn cước; hồ sơ nằm `PENDING` chờ nhân viên duyệt tay lần hai | Trái Q102 (duyệt một lần, hưởng tự động). Phải sửa |
+| F3 | `IdentityReviewServiceImpl.reject` không động tới `FREE_ELDERLY` `PENDING` | Trái Q105. Phải thêm |
+| F4 | `IdentityReviewServiceImpl.approve` nhận `(passengerIdentityId, reviewerId)`, không có tham số ngày sinh; chỉ ghi `Passenger.DateOfBirth` khi đang rỗng. `openSeniorFaceReview` tính tuổi từ `PassengerIdentity.IdDateOfBirth` trước, còn derivation tính từ `Passenger.DateOfBirth` | Q104 (cho nhân viên sửa ngày sinh khi duyệt) chưa có; hai nguồn ngày sinh có thể lệch. Xem D28, D29 |
+| F5 | Ảnh `PENDING` **không** tới màn soát vé: `TapServiceImpl.withGatePortrait` chỉ đọc hồ sơ ưu tiên đang hiệu lực (`APPROVED`) và `downloadGatePortrait` từ chối hồ sơ khác `APPROVED` | Q101 phía soát vé đã an toàn, không sửa. Chỉ sửa `hasFaceOnFile` (mua vé) |
+| F6 | `IDENTITY_REQUIRED_FOR_CARD` không còn ném ở đâu trong `server/src/main`, không có trong test, frontend, mobile, docs | Xem D31 |
+
+### 15.1 File production (bước 3)
+
+| File | Việc | Spec |
+|---|---|---|
+| `server/src/main/java/vn/unipass/service/impl/PassengerFareMediumServiceImpl.java` | Bỏ `canOpenQr`, `ticketStillUsable`, `METRO_FLAG_FALL_VND` và các repository chỉ còn dùng cho chúng (kiểm lại từng trường trước khi bỏ). `activateAppQr` gọi thẳng `fareMediumService.activateCard` sau `requireOwner` | Q97 |
+| `server/src/main/java/vn/unipass/exception/ErrorCode.java` | Bỏ `QR_PASS_NOT_FUNDED` (không dùng nữa) | Q97, F1 |
+| `server/src/main/java/vn/unipass/service/impl/TicketOrderServiceImpl.java` | `hasFaceOnFile`: chỉ tính ảnh của căn cước `APPROVED` hoặc `FACE_PHOTO` trên hồ sơ ưu tiên `APPROVED` (bỏ `PENDING`) | Q101, Q99 |
+| `server/src/main/java/vn/unipass/controller/TicketProductController.java` | Chỉ gọi một hàm service, không giữ `PassengerRepository`, `CurrentUserService` chuyển vào service | C11 |
+| `server/src/main/java/vn/unipass/service/TicketPriceService.java` và `service/impl/TicketPriceServiceImpl.java` | Thêm hàm `listShelfForCurrentUser` (tìm `passengerId` từ người dùng hiện tại); `listShelf` gom giá của mọi sản phẩm bằng một truy vấn thay vì gọi trong vòng lặp | C11, C13 |
+| `server/src/main/java/vn/unipass/repository/TicketPriceRepository.java` | Thêm truy vấn lấy giá đang hiệu lực cho danh sách sản phẩm và hạng khách | C13 |
+| `server/src/main/java/vn/unipass/service/impl/EntitlementDerivationServiceImpl.java` | Khi có `FREE_ELDERLY` `PENDING` và căn cước đã xác thực: nếu đủ 60 tuổi theo ngày tháng năm sinh thì chuyển `APPROVED`; nếu chưa đủ thì chuyển `REJECTED` kèm lý do (D30). `FREE_CHILD_UNDER6` giữ nguyên cách cũ (bỏ qua khi đang `PENDING`) | Q102, Q106 |
+| `server/src/main/java/vn/unipass/service/impl/IdentityReviewServiceImpl.java` | `reject`: chuyển mọi `FREE_ELDERLY` `PENDING` của người đó sang `REJECTED` | Q105 |
+
+Chưa liệt kê vào danh sách file cho tới khi bạn xác nhận (D27 đến D29): thêm trường ngày sinh vào `approve` (DTO request, controller, màn duyệt căn cước), và cách chọn nguồn ngày sinh.
+
+### 15.2 File test (bước 4)
+
+| File | Việc |
+|---|---|
+| `server/src/test/java/vn/unipass/wallet/TicketThenActivateAppQrScenarioTest.java` | Thêm ca: tài khoản không vé, số dư 0, không quyền miễn phí mở được QR (Q97) |
+| `server/src/test/java/vn/unipass/wallet/TicketOrderScenarioTest.java` (hoặc `TicketOrderFreeEntitlementScenarioTest`) | Ca: vé tháng bị `PERIOD_PASS_IDENTITY_REQUIRED` khi thiếu căn cước đã xác thực; khi chỉ có ảnh trên hồ sơ `PENDING`; qua khi có căn cước `APPROVED` và ảnh (Q99 đến Q101) |
+| `server/src/test/java/vn/unipass/passenger/IdentityVerificationUnitTest.java` | Ca: duyệt căn cước 60 tuổi + dấu chờ `FREE_ELDERLY` thành `APPROVED`; chưa đủ 60 thành `REJECTED`; từ chối căn cước đóng dấu chờ (Q102, Q105, Q106) |
+| Lớp test của `TicketProductController` | Ca: bảng giá trả đúng và controller không cần repository (C11); kiểm số truy vấn giá không tăng theo số sản phẩm (C13). Tên lớp quyết ở bước 3 |
+
+Các test hiện có dùng `createOrder` cho vé dài hạn (`TicketOrderScenarioTest`, `TicketLifecycleScenarioTest`, `TicketCancelScenarioTest`, `PassAllocationScenarioTest`, …) có thể đã hỏng từ `95515c7` vì quy tắc Q99. Chưa chạy; bước 4 chạy cả nhóm và báo lại.
+
+### 15.3 Tài liệu (bước 4, sau khi test qua)
+
+| File | Việc |
+|---|---|
+| `docs/database/03-passenger-identity-entitlement.md` §7, `docs/database/06-ticket-sales.md` §7 | Dòng "Nhật ký thay đổi thiết kế": không đổi lược đồ; cấp `FREE_ELDERLY` một lần sau duyệt căn cước; vé dài hạn cần căn cước và ảnh (nguồn TRAMOC, số văn bản chưa có) |
+| `docs/api/` | Chạy `bash scripts/unipass.sh docs` vì có endpoint `GET /ticket-products/shelf` (thêm ở `95515c7`, chưa xuất) |
+| `.vibe/UNI-97/SPECS.md` §6, `DELIVERY.md` | Ghi theo bước 4 và 5 |
+
+### 15.4 Rủi ro
+
+| Rủi ro | Cách xử lý |
+|---|---|
+| Quy tắc Q99 làm hỏng nhiều test mua vé dài hạn | Chạy nhóm test mua vé ở bước 4; sửa phần chuẩn bị dữ liệu của test (thêm căn cước `APPROVED` và ảnh), không sửa giá trị mong đợi |
+| Chuyển dấu chờ thành `APPROVED` mà ngày sinh OCR sai | Q104: nhân viên sửa ngày sinh trước khi Duyệt (D27); nếu không làm, rủi ro còn |
+| Bỏ `QR_PASS_NOT_FUNDED` làm vỡ chỗ dùng ở frontend hoặc mobile | Bước 3 tìm từng chỗ dùng chuỗi mã lỗi và bản dịch trước khi bỏ |
+| `docs/api` đổi nhiều hơn dự kiến vì chưa xuất từ `95515c7` | Xem diff `docs/api/` ở bước 4 |
+
+### 15.5 Quyết định chờ xác nhận
+
+| # | Điều spec chưa có | Đề xuất |
+|---|---|---|
+| D27 | Q104: thêm trường ngày sinh sửa được vào API duyệt căn cước và màn duyệt của nhân viên | Làm phần backend (`approve` nhận `dateOfBirth` tùy chọn, ghi cả `PassengerIdentity.IdDateOfBirth` và `Passenger.DateOfBirth`). Phần màn hình nhân viên là file `frontend/**` mới: cần bạn đồng ý và `approve ui` |
+| D28 | Hai nguồn ngày sinh (`PassengerIdentity.IdDateOfBirth` và `Passenger.DateOfBirth`) có thể lệch; `openSeniorFaceReview` và derivation đang dùng hai nguồn khác nhau | Sau khi duyệt căn cước, dùng ngày sinh đã duyệt (của bản căn cước `APPROVED`) cho cả hai, ghi vào `Passenger.DateOfBirth` khi nhân viên đã chốt |
+| D29 | Khi `Passenger.DateOfBirth` đã có từ trước (khai trong hồ sơ), duyệt căn cước có ghi đè không (hiện chỉ ghi khi rỗng) | Ghi đè bằng ngày sinh trên căn cước vừa duyệt, vì đó là nguồn đã được nhân viên kiểm |
+| D30 | Q106 (b): dấu chờ `FREE_ELDERLY` của người chưa đủ 60 tuổi khi duyệt căn cước | Chuyển `REJECTED`, `RejectReason` "Chưa đủ 60 tuổi theo ngày sinh đã duyệt" |
+| D31 | `IDENTITY_REQUIRED_FOR_CARD` không còn dùng | Giữ nguyên (không bỏ) để không đổi phạm vi; bỏ khi bạn muốn |
+| D32 | `EntitlementFacePhotoReuse.copyOnto` chép ảnh từ hồ sơ `PENDING` sang hồ sơ mới; hồ sơ mới được duyệt thì ảnh chưa được ai kiểm trở thành ảnh soát vé | Chỉ chép từ hồ sơ `APPROVED` hoặc ảnh của căn cước `APPROVED` (khớp Q101) | **Rút lại (07/12/2026)**: không đổi `EntitlementFacePhotoReuse` trong lát này; rủi ro thật là D33 |
+| D33 | Màn duyệt căn cước của nhân viên không cho xem ảnh mặt (`FACE_PHOTO`, nằm trên hồ sơ ưu tiên), chỉ có ảnh CCCD mặt trước và sau (`hasPhotoFront`, `hasPhotoBack`). Luồng Q102 duyệt một lần nên ảnh mặt thành ảnh soát vé mà chưa ai đối chiếu | **Người vận hành chọn (b)** (07/12/2026): cho nhân viên thấy ảnh mặt khi duyệt căn cước để đối chiếu với ảnh CCCD. Cần backend (trả ảnh mặt) và màn nhân viên. **Chặn**: xem F7 |
+| F7 | `frontend/.../identityService.ts` gọi `POST /identities/{id}/approve`, `OpenApiConfig` còn liệt kê `/identities/**`, nhưng không controller nào trong `server/src/main/java` có đường dẫn này; `IdentityReviewController` bị xóa ở commit `e4c52cd` (UNI-90) và `IdentityReviewService` chỉ còn được gọi từ một test | D27 và D33 cần sửa endpoint duyệt căn cước mà ở nhánh này không tồn tại. Chờ người vận hành xác nhận endpoint nằm ở đâu |
+
+### 15.6 Xác nhận 07/12/2026 và thứ tự làm
+
+Người vận hành đồng ý đề xuất cho D27 đến D31 và chọn (b) cho D33. Còn trống: F7 (endpoint duyệt căn cước ở đâu).
+
+| Nhóm | Việc | Làm ngay ở bước 3 |
+|---|---|---|
+| Không phụ thuộc F7 | `PassengerFareMediumServiceImpl`, `ErrorCode` (bỏ `QR_PASS_NOT_FUNDED`), `TicketOrderServiceImpl.hasFaceOnFile`, `TicketProductController`, `TicketPriceService(Impl)`, `TicketPriceRepository`, `EntitlementDerivationServiceImpl` (PENDING thành `APPROVED` hoặc `REJECTED`, D30), `IdentityReviewServiceImpl.reject` (Q105) | Có |
+| Tầng service của D27, D28, D29, D33 | `IdentityReviewService(Impl).approve` nhận ngày sinh chốt (tùy chọn) và ghi đè `Passenger.DateOfBirth` bằng ngày sinh của căn cước vừa duyệt; phản hồi duyệt trả danh sách ảnh mặt để nhân viên đối chiếu | Có (không cần controller) |
+| Phụ thuộc F7 | Controller và đường dẫn HTTP của duyệt căn cước (nhận `dateOfBirth`, tải ảnh mặt), màn nhân viên `IdentityReviewPanel.tsx`, `identityService.ts`, `types/identity.ts` | Chưa; chờ F7 và `approve ui` |
+
+### 15.7 Đính chính 07/12/2026 (ghi sau khi viết code bước 3)
+
+Khi viết test, tôi đọc thêm `NotificationProfileScenarioTest` T24 ("the ID is read and approved by the server, so no staff are asked to review an identity", UNI-81 Q27), `PassengerIdentityApplicationServiceImpl.submit` và `EntitlementReviewServiceImpl.approve`. Kết luận: **F2, F3, F4, F7 và D27 đến D33 dựa trên một giả định sai** (có bước nhân viên duyệt căn cước).
+
+| Thực tế trong code | Hệ quả |
+|---|---|
+| Căn cước được máy chủ duyệt bằng eKYC OCR; nhân viên không duyệt căn cước. `IdentityReviewController` bị xóa có chủ ý (UNI-90) và `IdentityReviewServiceImpl` chỉ còn test gọi | Không có "duyệt căn cước của nhân viên". Q104, Q105 và phần D27, D28, D29, D33 không có chỗ để làm |
+| Người từ 60 tuổi theo OCR: căn cước giữ `PENDING`, và `openSeniorFaceReview` tạo hồ sơ `FREE_ELDERLY` `PENDING`. **Chính hồ sơ này là việc nhân viên duyệt** qua `EntitlementReviewController.approve` ("compare the portrait and the card"). `approve` yêu cầu có `FACE_PHOTO` | Dấu chờ **không phải** dấu chờ tự động như Q102 mô tả: nó là bước đối chiếu ảnh mặt của nhân viên. `grantIfMissing` bỏ qua khi có `PENDING` là có chủ ý, để giữ bước đó |
+| Nhân viên xem ảnh mặt và ảnh CCCD khi duyệt hồ sơ ưu tiên (`evidenceUrl`, `downloadIdPhoto`) | D33 (b), "nhân viên thấy ảnh mặt khi duyệt", đã có ở màn duyệt hồ sơ ưu tiên (chưa kiểm giao diện) |
+
+Đã **hoàn tác** các thay đổi dựa trên giả định sai: `EntitlementDerivationServiceImpl`, `IdentityReviewService`, `IdentityReviewServiceImpl` (khôi phục về `95515c7`). Giữ lại: bỏ cổng số dư QR (Q97), `hasFaceOnFile` chỉ hồ sơ `APPROVED` (Q101), gom truy vấn bảng giá và bỏ repository khỏi controller (C11, C13). Q102, Q104, Q105, Q106, D27 đến D33 chờ người vận hành quyết lại.
+
+### 15.8 Đề xuất cho Q104: nhân viên sửa ngày sinh khi duyệt hồ sơ `FREE_ELDERLY` (chờ xác nhận)
+
+Người vận hành (07/12/2026): Q102 giữ logic hiện tại, có ảnh mặt; Q104 bắt buộc có (hội đồng hỏi nhiều). Màn duy nhất có sẵn là duyệt hồ sơ ưu tiên (`EntitlementReviewController.approve`).
+
+| Mục | Đề xuất |
+|---|---|
+| API | `POST /entitlements/{id}/approve` nhận thêm body tùy chọn `confirmedDateOfBirth` (ngày). Không gửi: dùng ngày sinh đang lưu |
+| Quy tắc | Chỉ áp cho loại `FREE_ELDERLY`. Sau khi sửa (nếu có), tính tuổi theo ngày tháng năm sinh tại ngày duyệt: từ 60 trở lên mới cho duyệt; dưới 60 thì từ chối duyệt bằng 422 `ENTITLEMENT_SENIOR_ONLY` và nhân viên phải bấm Từ chối kèm lý do |
+| Lưu | Ghi ngày sinh đã sửa vào bản căn cước mới nhất (`PassengerIdentity.IdDateOfBirth`) và `Passenger.DateOfBirth`, trong cùng giao dịch với việc duyệt |
+| Truy vết | `tblSystemLog` ghi người sửa, ngày sinh cũ, ngày sinh mới (để trả lời hội đồng) |
+| Màn hình | `EntitlementReviewPanel.tsx`: với hồ sơ `FREE_ELDERLY` có ô ngày sinh điền sẵn từ OCR, nhân viên sửa được; ảnh CCCD và ảnh mặt đã có ở panel. Đây là file `frontend/**`: cần `approve ui` |
+| Xác nhận 07/12/2026 | Người vận hành đồng ý thiết kế Q104 và D34 (có duyệt luôn căn cước); Q106 bỏ (`openSeniorFaceReview` đã từ chối dưới 60, thiết kế Q104 từ chối duyệt dưới 60 sau khi sửa). **D35 chờ xác nhận:** từ chối hồ sơ `FREE_ELDERLY` của người có căn cước `PENDING` thì đưa căn cước sang `REJECTED` cùng lý do, vì `submit` chặn nộp lại khi còn căn cước `PENDING` (`IDENTITY_PENDING_EXISTS`, đọc code, chưa chạy) |
+| Câu hỏi mở (D34) | Sau khi nhân viên duyệt hồ sơ, căn cước vẫn `PENDING` (tôi chưa chạy để xác nhận; `EntitlementReviewServiceImpl.approve` không nhắc tới căn cước). Người đó không đủ điều kiện "căn cước đã xác thực" của vé dài hạn (Q99, Q100). Có cần duyệt luôn căn cước khi nhân viên đã đối chiếu thẻ và mặt không? |
+
+File của §15.8 (đã làm ở bước 3, 07/12/2026), bổ sung vào danh sách §15.1:
+
+| File | Việc |
+|---|---|
+| `server/.../dto/request/entitlement/ApproveEntitlementRequest.java` (mới) | Body tùy chọn `confirmedDateOfBirth` |
+| `server/.../controller/EntitlementReviewController.java`, `service/EntitlementReviewService.java`, `service/impl/EntitlementReviewServiceImpl.java` | `approve` nhận ngày sinh chốt; `FREE_ELDERLY`: kiểm đủ 60 tuổi, ghi ngày sinh đã sửa, duyệt căn cước `PENDING`, ghi `tblSystemLog`; `reject`: từ chối căn cước `PENDING` cùng lý do |
+| `server/.../dto/response/entitlement/EntitlementApplicationResponse.java`, `mapper/PassengerEntitlementMapper.java` | Thêm `passengerDateOfBirth` (chỉ điền cho `FREE_ELDERLY` ở màn duyệt); mapper bỏ qua trường này |
+| `frontend/src/features/entitlement/components/EntitlementReviewPanel.tsx`, `services/entitlementService.ts`, `types/entitlement.ts`, `lib/i18n/dictionaries/vi.json`, `en.json` | Ô ngày sinh cho hồ sơ `FREE_ELDERLY` đang `PENDING`, gửi ngày đã sửa khi duyệt |
+
+### 15.9 Chữ cảnh báo số dư ở màn ví (người vận hành chọn phương án a, 07/12/2026)
+
+Sau Q97 (hướng A) mã QR mở được khi số dư thấp, nên câu "Cần tối thiểu 8.000đ để mở mã QR" sai. 8.000đ vẫn là điều kiện qua cổng metro (giá mở cửa, ví trả theo lượt). Chỉ đổi chữ, không đổi logic.
+
+| File | Việc |
+|---|---|
+| `frontend/src/features/wallet/components/WalletPanel.tsx`, `mobile/src/features/wallet/WalletScreen.tsx` | Chữ dự phòng của `wallet.lowBalance` |
+| `frontend/src/lib/i18n/dictionaries/vi.json`, `en.json`, `mobile/src/lib/i18n/dictionaries/vi.json`, `en.json` | Giá trị `wallet.lowBalance` |
+
+Chữ mới (xưng "bạn", không gạch dài): vi "Số dư dưới {{amount}}. Bạn cần nạp thêm để qua cổng metro." en "Balance is under {{amount}}. Top up to pass the metro gate."
+
+### 15.10 Cổng QR ở web (REVIEW-2 N1, H1; người vận hành chọn phương án a, 07/12/2026)
+
+Server đã mở QR không kiểm số dư (Q97) nhưng web còn khóa QR theo số dư 8.000đ. Sửa để QR luôn mở, đúng Q97.
+
+| File | Việc |
+|---|---|
+| `frontend/src/features/card/lib/qrPassGate.ts` | `qrPassKind` không còn trả `locked`, `priorityLocked`; các nhánh khóa trong `MyCardPanel.tsx` thành mã không dùng, giữ nguyên để diff nhỏ |
+| `frontend/tests/features/card/qrPassGate.test.ts` (mới) | Test T-QR4 |
+| `server/.../controller/EntitlementReviewController.java` | Thêm 422 vào `@ApiResponses` của `approve` (REVIEW-2 N3) |
+

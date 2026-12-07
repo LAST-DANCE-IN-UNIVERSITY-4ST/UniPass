@@ -113,7 +113,7 @@ export function WalletScreen() {
                       ? t("wallet.readyToRide", { fallback: "Sẵn sàng đi xe" })
                       : t("wallet.lowBalance", {
                           amount: formatVnd(METRO_FLAG_FALL_VND),
-                          fallback: "Số dư thấp. Cần tối thiểu {{amount}} để mở mã QR.",
+                          fallback: "Số dư dưới {{amount}}. Bạn cần nạp thêm để qua cổng metro.",
                         })}
                   </Text>
                 </View>

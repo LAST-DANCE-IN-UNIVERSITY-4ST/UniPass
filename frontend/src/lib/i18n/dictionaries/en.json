@@ -972,7 +972,9 @@
     "actionFailed": "Unable to process the application. Please try again.",
     "identityHint": "ID applications the system could match are approved automatically. Only those it could not match (unclear photo, different number, expired card) wait here for staff.",
     "entitlementHint": "Free and reduced fare applications are always checked by staff against the proof documents. Once approved, the rider gets the free or reduced fare of the group.",
-    "faceMissing": "The rider has not added a face photo yet"
+    "faceMissing": "The rider has not added a face photo yet",
+    "seniorDobLabel": "Date of birth on the citizen ID",
+    "seniorDobHint": "Check it against the card photo and fix it if the system misread it. The person must be 60 today; if not, reject the application."
   },
   "gate": {
     "shift": {
@@ -1667,7 +1669,7 @@
     "topUpButton": "Top up",
     "singleRideTitle": "Ticket top-up",
     "readyToRide": "Ready to ride",
-    "lowBalance": "Low balance. Add at least {{amount}} to unlock the boarding QR.",
+    "lowBalance": "Balance is under {{amount}}. Top up to pass the metro gate.",
     "customAmount": "Other amount",
     "amountHint": "Pick a preset or enter another amount. The wallet charges the distance you actually rode, when you scan at boarding and again at alighting.",
     "payMethod": "Payment",

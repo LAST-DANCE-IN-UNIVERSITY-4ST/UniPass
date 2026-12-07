@@ -21,6 +21,7 @@ public interface PassengerEntitlementMapper {
     @Mapping(target = "entitlementClass", source = "entitlementClass")
     @Mapping(target = "passengerFullName", source = "passengerFullName")
     @Mapping(target = "evidenceFiles", source = "evidenceFiles")
+    @Mapping(target = "passengerDateOfBirth", ignore = true)
     EntitlementApplicationResponse toApplicationResponse(
             PassengerEntitlement entitlement,
             String entitlementCode,

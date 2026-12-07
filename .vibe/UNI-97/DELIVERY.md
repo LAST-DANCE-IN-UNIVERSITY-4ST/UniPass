@@ -30,3 +30,28 @@
 - **Chưa làm:** rút lại đồng ý (`WithdrawnAt`), số năm lưu dữ liệu, ô đồng ý riêng ở bước ảnh khuôn mặt (người vận hành chốt giữ như hiện tại: tải ảnh lên, dùng ô đồng ý đã tích trước đó).
 - **Không làm:** luồng người giám hộ đăng ký quyền miễn cho trẻ dưới 6 tuổi (SPECS Q85). `tblGuardianLink` giữ ngoài P0, không đổi schema.
 - **Đã báo và được đồng ý (04/12/2026):** Bảo (consent, `EntitlementService`, 409, thông báo CCCD) và Kiên (RBAC lọc cảnh báo, `AI:FRAUD_REVIEW` cho `REGULATOR_APPROVER`). SPECS Q91.
+
+## Mục 4.15: thẻ ảo không kiểm số dư, vé dài hạn cần căn cước và ảnh mặt, duyệt người cao tuổi, bảng giá (07/12/2026)
+
+- **Không đổi lược đồ, không migration.** Chức năng gốc giữ nguyên.
+- **Hành vi:**
+  - Mở mã QR (`APP_QR`) không kiểm số dư hay vé (Q97). 8.000đ vẫn kiểm ở cổng metro.
+  - Vé ngày, tuần, tháng cần căn cước `APPROVED` có ảnh, hoặc hồ sơ ưu tiên `APPROVED` còn hiệu lực có ảnh mặt (Q99, Q101, Q107, Q108). Lỗi 422 `PERIOD_PASS_IDENTITY_REQUIRED`.
+  - Duyệt `FREE_ELDERLY`: nhân viên sửa được ngày sinh, đủ 60 tuổi tính đến ngày duyệt, duyệt cả căn cước `PENDING`; từ chối cũng từ chối căn cước `PENDING` (Q102, Q104, D34, D35). Lỗi 422 mới `ENTITLEMENT_SENIOR_UNDER_AGE`.
+  - `GET /ticket-products/shelf` trả giá theo người đăng nhập, gom một truy vấn giá.
+  - Web: cổng QR không còn khóa theo số dư (REVIEW-2 N1); chữ cảnh báo số dư mới ở web và mobile.
+- **Lệnh và kết quả (07/12/2026):**
+  - `bash scripts/unipass.sh test EntitlementReviewSeniorTest,TicketOrderIdentityScenarioTest,TicketShelfScenarioTest,ActivateAppQrWithoutBalanceScenarioTest`: qua.
+  - Hồi quy 12 lớp, 93 ca qua (`FareMedium`, `TicketThenActivateAppQr`, `TicketOrder*`, `TicketLifecycle`, `PassAllocation`, `ConcessionRefundAllocation`, `SalesQuery`, `EntitlementApplication`, `EntitlementReviewRefundFailure`).
+  - Web: `npx tsc --noEmit`, `check-i18n` (3090 khóa), `eslint` file đổi 0 lỗi, Vitest `qrPassGate.test.ts` 5 ca.
+  - `bash scripts/unipass.sh docs`: `export=ok`, `check=ok`.
+  - Review: `REVIEW.md` không Blocker hay Major; `REVIEW-2.md` 2/3 trước khi sửa N1 (chưa chạy lại).
+- **Không đạt, có từ trước:** `frontend/tests/components/entitlement/EntitlementReviewPanel.test.tsx` T12 (hỏng cả với bản panel gốc); mobile `npm run typecheck` 2 lỗi ở `TopUpForm.tsx`.
+- **Chưa có test tự động:** khách nộp lại sau khi bị từ chối (D8, D9), 403/404 của mở QR (N5), số truy vấn giá của bảng giá (T-SH3, kiểm bằng đọc code).
+- **Rủi ro đã chấp nhận:** D1, D2, D6, D12 (xem `REVIEW.md` §5).
+- **Triển khai:** không có biến môi trường mới. Chỉ cần build lại server và frontend. Không cần migration.
+- **Còn mở:** số văn bản TRAMOC cho Q99 (người vận hành cung cấp); khối "khóa QR" trong `MyCardPanel.tsx` thành mã không còn chạy, giữ để diff nhỏ.
+- **Người sở hữu bảng cần biết:** Bảo (identity, entitlement), Tuấn Anh (vé, bảng giá, thẻ).
+- Ghi tại: `docs/database/03-passenger-identity-entitlement.md` §7, `06-ticket-sales.md` §7, overview `uni-28`, `uni-30`, `uni-102` (chương 2 và 3), `.vibe/UNI-97/SPECS.md` §4.15, §6.6, tệp này.
+- **Không đưa vào commit này** (thuộc việc khác hoặc không phải của task): `docs/report/**`, `scripts/gdocs.mjs`, `frontend/package-lock.json`.
+

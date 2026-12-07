@@ -170,6 +170,10 @@
       "name": "MetroTimetable"
     },
     {
+      "description": "Thu (Collect): today's ticket prices for the signed-in passenger. The screen shows these numbers and does not compute a fare.",
+      "name": "TicketProduct"
+    },
+    {
       "description": "UniPass Guard (UNI-97): batch scoring, simulated data, labels and the life of the model versions (train, retrain, promote, rollback). Staff only. The Guard raises alerts only; it never touches money or blocks a card.",
       "name": "AiGuard"
     },
@@ -4011,7 +4015,7 @@
     },
     "/api/v1/entitlements/{passengerEntitlementId}/approve": {
       "post": {
-        "description": "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.",
+        "description": "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. For FREE_ELDERLY the optional body may carry the date of birth the reviewer confirmed from the card; the person must be 60 on the approval day (422 ENTITLEMENT_SENIOR_UNDER_AGE otherwise) and a pending citizen ID is approved with it. Source: UNI-102 Q8 b, Q9 a; UNI-97 SPECS §4.15 Q104.",
         "operationId": "approve",
         "parameters": [
           {
@@ -4024,6 +4028,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveEntitlementRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -4084,6 +4097,16 @@
               }
             },
             "description": "Not PENDING (ENTITLEMENT_NOT_PENDING)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "FREE_ELDERLY and the person is not 60 on the approval day (ENTITLEMENT_SENIOR_UNDER_AGE)."
           },
           "500": {
             "content": {
@@ -5117,7 +5140,7 @@
     },
     "/api/v1/fraud-alerts/{alertId}": {
       "get": {
-        "description": "The alert with its reasons and the rides that are its evidence. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.",
+        "description": "The alert with its reasons, the seven features in the explanation, the evidence rides (route and the two stops) and the card's taps in the previous 24 hours. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.",
         "operationId": "detail",
         "parameters": [
           {
@@ -7221,6 +7244,68 @@
           }
         },
         "summary": "OCR entitlement proof image(s)",
+        "tags": [
+          "Entitlement"
+        ]
+      }
+    },
+    "/api/v1/passengers/me/entitlements/senior-face": {
+      "post": {
+        "description": "Rider aged 60 or older with a filed citizen ID. No paper proof. Returns the pending FREE_ELDERLY application the face photo is stored on.",
+        "operationId": "openSeniorFace",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Pending or already approved senior application."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "Not a senior, or the citizen ID is not filed (ENTITLEMENT_SENIOR_ONLY)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Open the senior face-photo file for staff",
         "tags": [
           "Entitlement"
         ]
@@ -10865,6 +10950,58 @@
         ]
       }
     },
+    "/api/v1/ticket-products/shelf": {
+      "get": {
+        "description": "Standard price, priority price when the product allows it, and the price this passenger pays today. Requires TICKET:PURCHASE. Source: docs/database/06-ticket-sales.md §6; 04 §4.4, §4.5.",
+        "operationId": "shelf",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTicketShelfPrice"
+                }
+              }
+            },
+            "description": "One row per sellable time pass."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTicketShelfPrice"
+                }
+              }
+            },
+            "description": "The caller lacks TICKET:PURCHASE."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Ticket prices for me",
+        "tags": [
+          "TicketProduct"
+        ]
+      }
+    },
     "/api/v1/ticket-recommendations/mine": {
       "get": {
         "description": "Returns the newest ACTIVE, not-yet-expired recommendation of the logged-in passenger's account, or null when there is none. Read only; never writes a balance, ledger, price or recommendation row. Source: docs/database/10-ai.md §4.2, UNI-37 SPECS.md, UNI-38 Q2.",
@@ -13212,6 +13349,24 @@
           }
         }
       },
+      "ApiResponseListTicketShelfPrice": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketShelfPrice"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseListTimetableRouteResponse": {
         "type": "object",
         "properties": {
@@ -13877,6 +14032,18 @@
           }
         }
       },
+      "ApproveEntitlementRequest": {
+        "type": "object",
+        "description": "Approve a pending entitlement application; the body is optional (UNI-97 SPECS §4.15 Q104).",
+        "properties": {
+          "confirmedDateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of birth the reviewer confirmed from the citizen ID card when the OCR misread it. Only used for FREE_ELDERLY; empty keeps the stored date.",
+            "example": "1962-05-20"
+          }
+        }
+      },
       "ApproveSettlementRunRequest": {
         "type": "object",
         "properties": {
@@ -14363,6 +14530,11 @@
             "type": "string",
             "description": "Result of comparing the proof with the citizen ID, one line per check; null when it was not compared"
           },
+          "passengerDateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104"
+          },
           "passengerEntitlementId": {
             "type": "string",
             "format": "uuid"
@@ -14548,6 +14720,50 @@
       "EvidenceRide": {
         "type": "object",
         "properties": {
+          "alightedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "boardedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "destinationLatitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "destinationLongitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "destinationStopCode": {
+            "type": "string"
+          },
+          "destinationStopName": {
+            "type": "string"
+          },
+          "distanceM": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "modeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "originLatitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "originLongitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "originStopCode": {
+            "type": "string"
+          },
+          "originStopName": {
+            "type": "string"
+          },
           "rideBusinessDate": {
             "type": "string",
             "format": "date"
@@ -14557,6 +14773,55 @@
             "format": "int64"
           },
           "roleInAlert": {
+            "type": "string"
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "routeName": {
+            "type": "string"
+          }
+        }
+      },
+      "EvidenceTap": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deviceId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "modeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resultCode": {
+            "type": "string"
+          },
+          "routeCode": {
+            "type": "string"
+          },
+          "stopCode": {
+            "type": "string"
+          },
+          "stopName": {
+            "type": "string"
+          },
+          "tapType": {
             "type": "string"
           }
         }
@@ -14770,6 +15035,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "mediumType": {
+            "type": "string",
+            "description": "APP_QR, NFC_CARD or another medium type of the card. The token itself is never returned."
+          },
           "modeId": {
             "type": "integer",
             "format": "int32",
@@ -14783,6 +15052,10 @@
             "type": "integer",
             "format": "int32",
             "description": "Operator organization that handles the alert; null means only the REGULATOR sees it."
+          },
+          "organizationName": {
+            "type": "string",
+            "description": "Name of that operator, for the staff detail screen."
           },
           "passengerId": {
             "type": "string",
@@ -14801,7 +15074,7 @@
           },
           "rides": {
             "type": "array",
-            "description": "Evidence rides of this alert.",
+            "description": "Evidence rides of this alert, with the boarding and alighting stop so the screen can draw the map.",
             "items": {
               "$ref": "#/components/schemas/EvidenceRide"
             }
@@ -14814,6 +15087,13 @@
           },
           "status": {
             "type": "string"
+          },
+          "taps": {
+            "type": "array",
+            "description": "Taps of the card in the 24 hours before the alert, oldest first: allowed taps and refused attempts.",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceTap"
+            }
           },
           "transitAccountId": {
             "type": "string",
@@ -19578,6 +19858,39 @@
             "type": "string",
             "format": "date-time",
             "description": "Last moment this recommendation is shown."
+          }
+        }
+      },
+      "TicketShelfPrice": {
+        "type": "object",
+        "description": "Catalog price of one time pass for the signed-in passenger.",
+        "properties": {
+          "allowsPriorityPrice": {
+            "type": "boolean",
+            "description": "True only for the month pass."
+          },
+          "appliedPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The price this passenger pays today, in VND."
+          },
+          "appliedRiderClass": {
+            "type": "string",
+            "description": "STANDARD or PRIORITY, the class this passenger pays."
+          },
+          "priorityPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "PRIORITY price in VND, or null when this product has no priority price."
+          },
+          "productCode": {
+            "type": "string",
+            "example": "MULTI_MONTH"
+          },
+          "standardPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "STANDARD price in VND."
           }
         }
       },

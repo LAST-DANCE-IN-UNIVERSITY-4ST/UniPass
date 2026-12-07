@@ -997,7 +997,7 @@
     "topUpButton": "Top up",
     "singleRideTitle": "Ticket top-up",
     "readyToRide": "Ready to ride",
-    "lowBalance": "Low balance. Add at least {{amount}} to unlock the boarding QR.",
+    "lowBalance": "Balance is under {{amount}}. Top up to pass the metro gate.",
     "customAmount": "Other amount",
     "amountHint": "Pick a preset or enter another amount. The wallet charges the distance you actually rode, when you scan at boarding and again at alighting.",
     "payMethod": "Payment",

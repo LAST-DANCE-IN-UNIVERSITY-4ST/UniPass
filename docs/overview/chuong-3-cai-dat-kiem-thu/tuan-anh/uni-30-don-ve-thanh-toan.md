@@ -93,6 +93,38 @@ Chưa có màn hình, chưa có lệnh đọc lại, liệt kê hoặc hủy đ�
 | Quyền mua vé | TICKET:PURCHASE | Bảng quyền của máy chủ |
 | Tài liệu API | thu.md, openapi.json | docs/api |
 
+## 3.7. Bổ sung ngày 07/12/2026: điều kiện vé dài hạn, mở mã QR, duyệt người cao tuổi, bảng giá
+
+Các ca dưới đây thuộc mục 4.15 của nhiệm vụ UNI-97; giá trị mong đợi lấy từ câu trả lời của người phụ trách [8]. Không có số tiền mới ngoài giá đã nạp (vé ngày 50.000, vé tuần 200.000, vé tháng 500.000, vé tháng ưu tiên 250.000 đồng) [9].
+
+| Tình huống | Kết quả mong đợi | Kết quả quan sát | Kết luận |
+|---|---|---|---|
+| Mở mã QR, tài khoản hoạt động, số dư 0 | Thành công, một thẻ đang dùng | Đúng như mong đợi | Đạt |
+| Mở mã QR, tài khoản bị khóa; mở lần hai | 422 tài khoản không hoạt động; 409 đã có thẻ, còn một thẻ | Đúng như mong đợi | Đạt |
+| Vé tháng, không căn cước hoặc căn cước còn chờ | 422, không có đơn | Đúng như mong đợi | Đạt |
+| Vé tháng, căn cước đã duyệt không ảnh, ảnh mặt chỉ trên hồ sơ ưu tiên còn chờ | 422 | Đúng như mong đợi | Đạt |
+| Vé tháng, căn cước đã duyệt có ảnh | Tạo đơn | Đúng như mong đợi | Đạt |
+| Vé tháng, ảnh mặt trên hồ sơ ưu tiên đã duyệt: còn hiệu lực; hết hạn hôm qua; hết hạn đúng hôm nay | Tạo đơn; 422; tạo đơn | Đúng như mong đợi | Đạt |
+| Nhân viên duyệt hồ sơ người cao tuổi, căn cước còn chờ | Hồ sơ được duyệt và căn cước được duyệt cùng lúc | Đúng như mong đợi (kiểm tra bằng đối tượng giả cho dịch vụ căn cước) | Đạt |
+| Từ chối hồ sơ người cao tuổi: căn cước còn chờ; căn cước đã duyệt | Căn cước bị từ chối cùng lý do; căn cước giữ nguyên | Đúng như mong đợi | Đạt |
+| Nhân viên sửa ngày sinh thành người dưới 60 | Bị từ chối, hồ sơ vẫn chờ, ngày sinh cũ giữ nguyên | Đúng như mong đợi | Đạt |
+| Sinh nhật 60 đúng ngày duyệt; ngày hôm sau | Được duyệt; bị từ chối chưa đủ tuổi | Đúng như mong đợi | Đạt |
+| Sửa ngày sinh thành 20/05/1959; gửi đúng ngày đang lưu; không có ngày | Lưu và ghi một dòng nhật ký; không ghi nhật ký; bị từ chối | Đúng như mong đợi | Đạt |
+| Bảng giá: khách thường; khách ưu tiên; không có quyền mua vé | Ba dòng, tháng 500.000; tháng 250.000; 403 | Đúng như mong đợi | Đạt |
+| Chạy lại chín lớp kiểm thử liên quan vé, thẻ, phân bổ | Qua, không sửa giá trị mong đợi | 75 ca đạt | Đạt |
+
+Chưa có ca tự động: vé lượt không chịu điều kiện vé dài hạn (theo thiết kế), và việc chỉ có một truy vấn giá cho cả danh sách (kiểm bằng đọc mã) [9]. Một ca giao diện của màn duyệt hồ sơ không đạt; lỗi này có từ trước, cũng xảy ra với bản gốc, và được loại khỏi phạm vi [9]. Hai ca còn thiếu so với mong muốn: chuỗi từ chối rồi nộp lại, và các ca từ chối quyền ở lớp HTTP của lệnh duyệt [10].
+
+Tham chiếu mã nguồn của phần bổ sung:
+
+| Khái niệm | Tên trong mã | Vị trí |
+|---|---|---|
+| Điều kiện ảnh khuôn mặt và lỗi vé dài hạn | hasFaceOnFile, PERIOD_PASS_IDENTITY_REQUIRED | server/src/main/java/vn/unipass/service/impl/TicketOrderServiceImpl.java; exception/ErrorCode.java |
+| Mở mã QR không kiểm số dư | activateAppQr | server/src/main/java/vn/unipass/service/impl/PassengerFareMediumServiceImpl.java |
+| Duyệt hồ sơ người cao tuổi, sửa ngày sinh | confirmSeniorAgeAndIdentity | server/src/main/java/vn/unipass/service/impl/EntitlementReviewServiceImpl.java |
+| Lỗi chưa đủ 60 tuổi khi nhân viên duyệt; lỗi khi hành khách tự nộp | ENTITLEMENT_SENIOR_UNDER_AGE; ENTITLEMENT_SENIOR_ONLY | server/src/main/java/vn/unipass/exception/ErrorCode.java |
+| Bảng giá vé thời hạn | GET /ticket-products/shelf, listShelf, findActiveForProducts | TicketProductController; service/impl/TicketPriceServiceImpl.java; repository/TicketPriceRepository.java |
+
 **Kết đoạn.** Phần này nêu cách cài đặt, hai lệnh gọi, 19 ca kịch bản và 7 hàng đơn vị đều đạt, đối chiếu năm mục tiêu, các giới hạn và bảng tham chiếu mã nguồn của chức năng đơn vé.
 
 ## Tài liệu tham chiếu
@@ -104,3 +136,6 @@ Chưa có màn hình, chưa có lệnh đọc lại, liệt kê hoặc hủy đ�
 [5] Thiết kế cơ sở dữ liệu nhóm 06, Bán vé, Đơn hàng và Thanh toán, mục 4.2 đến 4.5. (docs/database/06-ticket-sales.md)
 [6] Bảng câu hỏi nghiệp vụ của chức năng đơn vé, các câu trả lời ngày 30/10/2026. (.vibe/UNI-30/SPECS.md)
 [7] Mục 6 của bảng câu hỏi nghiệp vụ, bảng đối chiếu với đặc tả. (.vibe/UNI-30/SPECS.md)
+[8] Bản đặc tả mục 4.15 của nhiệm vụ UNI-97, các câu trả lời ngày 07/12/2026 (`.vibe/UNI-97/SPECS.md`).
+[9] Bản ghi kiểm thử mục 4.15 của nhiệm vụ UNI-97, ngày 07/12/2026 (`.vibe/UNI-97/TEST.md`).
+[10] Bản đánh giá vòng một mục 4.15 của nhiệm vụ UNI-97 và phần "Sau khi sửa" (`.vibe/UNI-97/REVIEW.md`).

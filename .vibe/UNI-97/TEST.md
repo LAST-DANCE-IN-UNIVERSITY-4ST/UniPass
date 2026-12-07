@@ -183,3 +183,33 @@ Không có hàm mới nên không có ca đơn vị; không có màn hình. Giá
 | T-FK4 | Q94 | function | Tra `pg_indexes` | Có `ix_tblroute_mode` | Đạt: `uni97TFk4` (07/12/2026) |
 | T-FK5 | Q95 | function | Migrate DB rỗng đến hết | Phiên bản hiện tại là `55`; migrate lần hai không áp dụng gì | Đạt: `SchemaMigrationTest` kiểm phiên bản "55" và `uni23T16` (07/12/2026) |
 | T-FK6 | G-FK1 | regression | Chạy các test scenario chèn `tblRoute` | Giữ nguyên kết quả như trước V55 | Đạt: 15 lớp scenario, 265 ca, 0 lỗi (07/12/2026) |
+
+## Bổ sung 07/12/2026: thẻ ảo không kiểm số dư, vé dài hạn, người cao tuổi (SPECS §4.15, PLAN §15)
+
+Mọi giá trị mong đợi lấy từ SPECS Q97 đến Q106 và PLAN §15.8; không có số tiền mới. Mã lỗi: 422 là `UNPROCESSABLE_ENTITY` theo `ErrorCode.PERIOD_PASS_IDENTITY_REQUIRED`. Q103, C12, Q105 và Q106 không còn áp dụng (PLAN §15.0 F1, §15.7). Các ca T-EL viết lại theo thiết kế §15.8: nhân viên duyệt hồ sơ `FREE_ELDERLY` (có thể sửa ngày sinh), không có luồng duyệt căn cước riêng.
+
+| Id | Spec | Kind | Input | Expected | Result |
+|---|---|---|---|---|---|
+| T-QR1 | Q97 | scenario | Tài khoản giao thông `ACTIVE`, không vé, số dư 0, không quyền `FREE`; `POST /fare-media/app-qr` | 200, thẻ `APP_QR` `ACTIVE`, một thẻ | Đạt (`ActivateAppQrWithoutBalanceScenarioTest#emptyWalletOpensTheQr`, 07/12/2026) |
+| T-QR2 | Q97 | scenario | Tài khoản `SUSPENDED`; mở QR | 422 `WALLET_NOT_ACTIVE`, không ghi thẻ | Đạt (`#suspendedWalletIsRefused`, 07/12/2026) |
+| T-QR3 | Q97 | scenario | Đã có thẻ `APP_QR` `ACTIVE`; mở lần hai | 409 `ACTIVE_CARD_ALREADY_EXISTS`, còn một thẻ | Đạt (`#secondOpenIsRefused`, 07/12/2026) |
+| T-PP1 | Q99, Q100 | scenario | Vé tháng; không có căn cước (xóa dòng), hoặc căn cước còn `PENDING` | 422 `PERIOD_PASS_IDENTITY_REQUIRED`, không có đơn | Đạt (`TicketOrderIdentityScenarioTest#noIdentityIsRefused`, `#pendingIdentityIsRefused`, 07/12/2026) |
+| T-PP2 | Q99, Q101 | scenario | Vé tháng; căn cước `APPROVED` không có ảnh, ảnh mặt chỉ nằm trên hồ sơ ưu tiên `PENDING` | 422 `PERIOD_PASS_IDENTITY_REQUIRED` | Đạt (`#faceOnPendingApplicationIsRefused`, 07/12/2026) |
+| T-PP3 | Q99, Q100, Q101 | scenario | Vé tháng; căn cước `APPROVED`, ảnh của căn cước đó | Tạo đơn thành công | Đạt (`#approvedIdentityWithPhotoIsAccepted`, 07/12/2026) |
+| T-PP4 | Q99 | design | Vé lượt | Không phải đơn, không đi qua `createOrder`, nên Q99 không chạm tới | Không có ca code (theo thiết kế, ghi rõ ở đầu `TicketOrderIdentityScenarioTest`) |
+| T-PP5 | Q101 | scenario | Vé tháng; căn cước `APPROVED` không ảnh, ảnh mặt trên hồ sơ ưu tiên `APPROVED` | Tạo đơn thành công | Đạt (`#faceOnApprovedApplicationIsAccepted`, 07/12/2026) |
+| T-QR4 | Q97 | frontend | `qrPassKind`: ví 0đ hoặc số dư không biết, không vé, không quyền; có quyền ưu tiên `APPROVED` không vé; FREE thắng; vé ưu tiên | QR luôn mở (`standard` hoặc `priority`), không còn `locked` | Đạt (`frontend/tests/features/card/qrPassGate.test.ts`, 5 ca, 07/12/2026) |
+| T-PP6 | Q108 | scenario | Vé tháng; căn cước `APPROVED` không ảnh, ảnh mặt trên hồ sơ ưu tiên `APPROVED` đã hết hạn hôm qua | 422 `PERIOD_PASS_IDENTITY_REQUIRED` | Đạt (`TicketOrderIdentityScenarioTest#faceOnExpiredApplicationIsRefused`, 07/12/2026) |
+| T-PP7 | Q108 | scenario | Như T-PP6 nhưng hết hạn đúng hôm nay | Tạo đơn thành công | Đạt (`#faceOnApplicationEndingTodayIsAccepted`, 07/12/2026) |
+| T-EL1 | Q102, D34 | unit | `FREE_ELDERLY` `PENDING`, căn cước `PENDING`, người sinh 1960; nhân viên duyệt | Hồ sơ `APPROVED` và căn cước được duyệt cùng lúc | Đạt (`EntitlementReviewSeniorTest#approveAlsoApprovesPendingIdentity`, 07/12/2026) |
+| T-EL2 | D35 | unit | Như T-EL1; nhân viên từ chối kèm lý do | Hồ sơ `REJECTED`, căn cước `PENDING` bị từ chối cùng lý do; căn cước không còn `PENDING` thì giữ nguyên | Đạt (`#rejectAlsoRejectsPendingIdentity`, `#rejectKeepsAnApprovedIdentity`, 07/12/2026) |
+| T-EL3 | Q104 | unit | Nhân viên sửa ngày sinh thành người dưới 60 (sinh 01/01/1970, ngày duyệt 07/12/2026) | `ENTITLEMENT_SENIOR_UNDER_AGE`, hồ sơ vẫn `PENDING`, ngày sinh cũ giữ nguyên, căn cước không được duyệt | Đạt (`#correctedDateOfBirthUnder60IsRefused`, 07/12/2026) |
+| T-EL4 | Q102 | unit | Sinh nhật thứ 60 đúng ngày duyệt (07/12/1966): đủ; ngày hôm sau (08/12/1966): chưa đủ | `>= 60` được duyệt; chưa đủ bị `ENTITLEMENT_SENIOR_UNDER_AGE` (CLAUDE.md, "từ 60 không phải trên 60") | Đạt (`#sixtiethBirthdayTodayIsEligible`, `#sixtiethBirthdayTomorrowIsRefused`, 07/12/2026) |
+| T-EL5 | Q104 | unit | Nhân viên sửa ngày sinh thành 20/05/1959 | Ghi vào căn cước và hồ sơ khách; một dòng `tblSystemLog` nêu ngày cũ và mới; gửi đúng ngày đang lưu thì không ghi log | Đạt (`#correctedDateOfBirthIsSavedAndLogged`, `#sameDateOfBirthIsNotLogged`, 07/12/2026) |
+| T-EL6 | Q104 | unit | Không có ngày sinh lưu và không gửi ngày | `ENTITLEMENT_SENIOR_UNDER_AGE` | Đạt (`#missingDateOfBirthIsRefused`, 07/12/2026) |
+| T-SH1 | C11, C13 | scenario | `GET /ticket-products/shelf`, có `TICKET:PURCHASE`; khách thường và khách ưu tiên | 200, 3 dòng; tháng: tiêu chuẩn 500,000, ưu tiên 250,000; ngày 50,000, tuần 200,000 (giá seed V18, hằng số của `TicketSalesScenarioSupport`) | Đạt (`TicketShelfScenarioTest#standardRiderSeesOneRowPerProduct`, `#priorityRiderSeesPriorityMonthPrice`, 07/12/2026) |
+| T-SH3 | C13 | review | Không có truy vấn giá nào tăng theo số sản phẩm | Một truy vấn gom giá (`findActiveForProducts`), quyền ưu tiên kiểm một lần | Chưa có test tự động; kiểm bằng đọc code (`TicketPriceServiceImpl.listShelf`) |
+| T-SH2 | C11 | scenario | Phiên không có quyền `TICKET:PURCHASE` (thiếu vai trò `PASSENGER`) | 403 | Đạt (`#callerWithoutPurchasePermissionIsRefused`, 07/12/2026) |
+| T-RG1 | Q99 | regression | `FareMedium*`, `TicketThenActivateAppQr*`, `TicketOrder*`, `TicketLifecycle*`, `PassAllocation*`, `ConcessionRefundAllocation*`, `SalesQuery*` | Qua; không sửa giá trị mong đợi | Đạt (9 lớp, 75 ca, 07/12/2026) |
+| T-FE1 | Q104, C14 | frontend | `npx tsc --noEmit` (web), `check-i18n`, `eslint` các file đổi | Không lỗi | Đạt (tsc, check-i18n 3090 khóa, eslint 0 lỗi); `npm run typecheck` của mobile có 2 lỗi cũ ở `TopUpForm.tsx` |
+| T-FE2 | | frontend | `EntitlementReviewPanel.test.tsx` T12 | Qua | **Không đạt, lỗi có từ trước**: cũng hỏng với bản panel gốc (`git show HEAD`), quá thời gian chờ 10 giây ở dòng 50 |

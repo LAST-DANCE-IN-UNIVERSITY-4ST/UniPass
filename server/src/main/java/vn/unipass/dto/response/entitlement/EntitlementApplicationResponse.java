@@ -59,5 +59,8 @@ public class EntitlementApplicationResponse {
     @Schema(description = "Result of comparing the proof with the citizen ID, one line per check; null when it was not compared")
     String matchNote;
 
+    @Schema(description = "Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104")
+    LocalDate passengerDateOfBirth;
+
     List<EntitlementEvidenceResponse> evidenceFiles;
 }

@@ -32,6 +32,8 @@ export type EntitlementApplicationDto = {
   rejectReason?: string | null
   /** Result of comparing the proof with the citizen ID, one line per check (UNI-90). */
   matchNote?: string | null
+  /** Date of birth on file (yyyy-MM-dd); only sent for FREE_ELDERLY in the review list so staff can confirm or correct it. */
+  passengerDateOfBirth?: string | null
   evidenceFiles?: EntitlementEvidenceDto[] | null
 }
 

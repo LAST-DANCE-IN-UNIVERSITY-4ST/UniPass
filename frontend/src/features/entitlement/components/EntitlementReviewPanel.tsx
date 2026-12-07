@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { App, Tag } from "antd"
+import { App, Input, Tag } from "antd"
 import { CheckCircleFilled, ExclamationCircleFilled } from "@ant-design/icons"
 import { AuthenticatedEvidenceImages } from "../../../components/review/AuthenticatedEvidenceImages"
 import { ReviewInfoGrid } from "../../../components/review/ReviewInfoGrid"
@@ -85,6 +85,8 @@ export function EntitlementReviewPanel() {
   const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  // Date of birth the reviewer typed for a FREE_ELDERLY application, by application id (yyyy-MM-dd).
+  const [dobEdits, setDobEdits] = useState<Record<string, string>>({})
   const liveTick = useNotificationStore((s) => s.liveTick)
   const prevPending = useRef<number | null>(null)
 
@@ -185,6 +187,25 @@ export function EntitlementReviewPanel() {
         ]}
       />
       <FaceCompare row={row} />
+      {row.entitlementCode === "FREE_ELDERLY" && row.approvalStatus === "PENDING" ? (
+        <section className="flex flex-col gap-1">
+          <label htmlFor={`dob-${row.passengerEntitlementId}`} className="text-sm font-bold text-text">
+            {t("review.seniorDobLabel", { fallback: "Ngày sinh theo căn cước" })}
+          </label>
+          <Input
+            id={`dob-${row.passengerEntitlementId}`}
+            type="date"
+            className="max-w-56"
+            value={dobEdits[row.passengerEntitlementId] ?? row.passengerDateOfBirth ?? ""}
+            onChange={(event) => setDobEdits((current) => ({ ...current, [row.passengerEntitlementId]: event.target.value }))}
+          />
+          <p className="m-0 text-sm text-text-muted">
+            {t("review.seniorDobHint", {
+              fallback: "Đối chiếu với ảnh căn cước. Nếu hệ thống đọc sai thì sửa lại. Phải đủ 60 tuổi tính đến hôm nay; nếu chưa đủ, hãy từ chối hồ sơ.",
+            })}
+          </p>
+        </section>
+      ) : null}
       <section>
         <h4 className="m-0 text-sm font-bold text-text">{t("review.proofTitle", { fallback: "Giấy tờ minh chứng" })}</h4>
         {evidenceOf(row).length > 0 ? (
@@ -198,7 +219,9 @@ export function EntitlementReviewPanel() {
 
   const onApprove = async (row: EntitlementApplicationDto) => {
     try {
-      await approveEntitlement(row.passengerEntitlementId)
+      const typed = dobEdits[row.passengerEntitlementId]
+      const confirmed = row.entitlementCode === "FREE_ELDERLY" && typed && typed !== row.passengerDateOfBirth ? typed : undefined
+      await approveEntitlement(row.passengerEntitlementId, confirmed)
       toast.success(t("review.approveDone", { fallback: "Đã duyệt hồ sơ của {{name}}.", name: nameOf(row) }))
       await load()
     } catch {

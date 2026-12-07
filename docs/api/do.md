@@ -602,6 +602,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | GET | `/api/v1/passengers/me/entitlements` | List my entitlement applications |
 | POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with proof image(s) |
 | POST | `/api/v1/passengers/me/entitlements/ocr` | OCR entitlement proof image(s) |
+| POST | `/api/v1/passengers/me/entitlements/senior-face` | Open the senior face-photo file for staff |
 | GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download my entitlement evidence image |
 | GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url` | Get a signed URL of my entitlement evidence image |
 
@@ -670,6 +671,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].issuerName` | string |  |  |
 | `data[].issuerReference` | string |  |  |
 | `data[].matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data[].passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
@@ -720,6 +722,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -735,7 +738,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Approve a pending entitlement application**
 
-Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.
+Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. For FREE_ELDERLY the optional body may carry the date of birth the reviewer confirmed from the card; the person must be 60 on the approval day (422 ENTITLEMENT_SENIOR_UNDER_AGE otherwise) and a pending citizen ID is approved with it. Source: UNI-102 Q8 b, Q9 a; UNI-97 SPECS §4.15 Q104.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -745,6 +748,12 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `passengerEntitlementId (path)` | string uuid | yes |  |
 
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirmedDateOfBirth` | string date |  | Date of birth the reviewer confirmed from the citizen ID card when the OCR misread it. Only used for FREE_ELDERLY; empty keeps the stored date. example `"1962-05-20"` |
+
 **Responses**
 
 | Status | Meaning |
@@ -752,6 +761,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 200 | Approved application. |
 | 404 | Not found. |
 | 409 | Not PENDING (ENTITLEMENT_NOT_PENDING). |
+| 422 | FREE_ELDERLY and the person is not 60 on the approval day (ENTITLEMENT_SENIOR_UNDER_AGE). |
 
 **Response data (200)**
 
@@ -771,6 +781,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -887,6 +898,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -931,6 +943,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].issuerName` | string |  |  |
 | `data[].issuerReference` | string |  |  |
 | `data[].matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data[].passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
@@ -998,6 +1011,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
@@ -1061,6 +1075,51 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.issuerReference` | string |  |  |
 | `data.issuingAuthority` | string |  |  |
 | `data.meritCategory` | string |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/entitlements/senior-face`
+
+**Open the senior face-photo file for staff**
+
+Rider aged 60 or older with a filed citizen ID. No paper proof. Returns the pending FREE_ELDERLY application the face photo is stored on.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Pending or already approved senior application. |
+| 422 | Not a senior, or the citizen ID is not filed (ENTITLEMENT_SENIOR_ONLY). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
+| `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
+| `data.entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
+| `data.passengerEntitlementId` | string uuid | yes |  |
+| `data.passengerFullName` | string |  | Passenger display name at review time |
+| `data.passengerId` | string uuid | yes |  |
+| `data.rejectReason` | string |  |  |
+| `data.reviewedAt` | string date-time |  |  |
+| `data.reviewedBy` | string uuid |  |  |
+| `data.sourceChannel` | string | yes | example `"APP"` |
+| `data.validFrom` | string date | yes |  |
+| `data.validTo` | string date |  |  |
 | `message` | string |  |  |
 
 ### GET `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download`
@@ -1213,7 +1272,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **One fraud alert**
 
-The alert with its reasons and the rides that are its evidence. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.
+The alert with its reasons, the seven features in the explanation, the evidence rides (route and the two stops) and the card's taps in the previous 24 hours. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 

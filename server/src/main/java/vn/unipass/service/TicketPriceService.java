@@ -17,4 +17,7 @@ public interface TicketPriceService {
 
     /** The three sellable passes with today's standard price, priority price and the price this passenger pays. */
     List<TicketShelfPrice> listShelf(UUID passengerId);
+
+    /** The price shelf for the signed-in user; a user without a passenger profile sees standard prices only. */
+    List<TicketShelfPrice> listShelfForCurrentUser();
 }

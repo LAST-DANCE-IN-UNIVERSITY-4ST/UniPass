@@ -282,6 +282,43 @@ group by r.ModeId;
 
 Kết quả mong đợi: 0 dòng.
 
+### 4.15 Luồng thẻ ảo, vé dài hạn và đăng ký người cao tuổi sau commit `95515c7` (07/12/2026)
+
+Nguồn: commit `95515c7` ("photo upload sniff, fraud alert copy, map fullscreen, ticket and entitlement UX") đã đổi hành vi backend mà `.vibe/UNI-97` và `docs/` chưa ghi; lời người vận hành 07/12/2026 (chọn hướng A cho cổng QR; xác nhận vé ngày, tuần, tháng theo quy định TRAMOC). Đây là lát **ghi spec cho thay đổi đã có trong code** và sửa các lỗi code liên quan. Chưa viết code.
+
+Hành vi hiện có trong code (đọc từ diff `95515c7`, chưa kiểm chạy):
+
+1. `PassengerFareMediumServiceImpl.activateAppQr`: bỏ điều kiện "căn cước đã duyệt" (srs-05 UP-WAL-02, UNI-28 Q3, UNI-90 ngày 16/11/2026); thay bằng `canOpenQr` (quyền `FREE` đang hiệu lực, hoặc vé `ISSUED`/`ACTIVE` còn dùng được, hoặc số dư từ `METRO_FLAG_FALL_VND = 8_000` viết cứng); lỗi mới `QR_PASS_NOT_FUNDED` (422).
+2. `TicketOrderServiceImpl.createOrder`: vé ngày, tuần, tháng cần căn cước đã xác thực và ảnh khuôn mặt, lỗi `PERIOD_PASS_IDENTITY_REQUIRED` (422); vé lẻ không dùng đơn này.
+3. `PassengerEntitlementApplicationServiceImpl.openSeniorFaceReview` (endpoint ở `PassengerEntitlementController`): người từ 60 tuổi có căn cước `PENDING` hoặc `APPROVED` mở hồ sơ `FREE_ELDERLY` ở trạng thái `PENDING`; lỗi `ENTITLEMENT_SENIOR_ONLY` (422).
+4. `EntitlementFacePhotoReuse`: hồ sơ mới của cùng người dùng chép lại ảnh `FACE_PHOTO` (tối đa 3) từ hồ sơ trước, không xin lại.
+5. `GET /ticket-products/shelf` (`TicketProductController`, `TicketPriceService.listShelf`): giá chuẩn, giá ưu tiên và giá người dùng trả hôm nay cho từng vé thời hạn.
+6. Tải ảnh: thêm `.webp` đã có ở UNI-97 trước; PDF hồ sơ ghi chú "cần nhân viên đối chiếu"; trang thứ hai tùy chọn cho `FREE_POOR`, `FREE_DISABLED`, `FREE_MERIT`, `PRIORITY_STUDENT`, `PRIORITY_IZ_WORKER`.
+
+| #   | Câu hỏi | Answer |
+| --- | --- | --- |
+| Q97 | Cổng mở mã QR kiểm số dư thế nào? Quy tắc đã khóa: bus giữ tiền đến cuối tuyến nên mức tối thiểu để lên bus phụ thuộc tuyến và điểm lên; metro vào cổng cần từ 8.000 đồng. QR mở trước khi chọn tuyến | **Hướng A** (người vận hành, 07/12/2026): **không kiểm số dư khi mở QR.** Mở được khi có quyền miễn phí, có vé còn dùng được, hoặc có ví đang hoạt động. Mỗi lần quẹt tự kiểm theo phương tiện (bus giữ tiền, metro từ 8.000 đồng). Bỏ hằng số `METRO_FLAG_FALL_VND` khỏi `PassengerFareMediumServiceImpl` |
+| Q98 | Bỏ điều kiện "căn cước đã duyệt mới mở thẻ ảo" (srs-05 UP-WAL-02, UNI-28 Q3, UNI-90 16/11/2026) có phải quyết định của người vận hành không, và nguồn nào thay? Lỗi `IDENTITY_REQUIRED_FOR_CARD` còn dùng ở đâu? | **Có, quyết định của người vận hành** (07/12/2026). Thẻ ảo không còn đòi căn cước đã duyệt; thay bằng Q97. Nguồn văn bản thay thế (nếu có): chưa có. Chỗ còn dùng `IDENTITY_REQUIRED_FOR_CARD`: tôi kiểm khi sang bước 2 |
+| Q99 | Vé ngày, tuần, tháng bắt căn cước đã xác thực và ảnh khuôn mặt; vé lẻ không bắt? | **Đúng** (người vận hành, 07/12/2026), theo quy định của TRAMOC. Số hiệu văn bản và điều khoản: **chưa có**, người vận hành bổ sung |
+| Q100 | "Căn cước đã xác thực" cho vé dài hạn gồm những trạng thái nào? Code hiện nhận `EKYC_ID`, `COUNTER_VERIFIED` hoặc bản căn cước `APPROVED` | **Đồng ý theo đề xuất** (người vận hành, 07/12/2026): `Passenger.VerificationLevel` là `EKYC_ID` hoặc `COUNTER_VERIFIED`, hoặc bản căn cước mới nhất `APPROVED`. Căn cước `PENDING` không tính. Giữ nguyên code phần này |
+| Q101 | "Ảnh khuôn mặt đã có" có tính ảnh nằm trên hồ sơ quyền ưu tiên đang `PENDING` (chưa ai duyệt) không? Code hiện tính mọi hồ sơ không `REJECTED` | **Đồng ý theo đề xuất** (07/12/2026): ảnh mặt chỉ tính khi là ảnh của căn cước `APPROVED` hoặc nằm trên hồ sơ ưu tiên `APPROVED`. Ảnh trên hồ sơ `PENDING` không tính. Bỏ `PENDING` khỏi `hasFaceOnFile`. Bước 2 phải kiểm `EntitlementFacePhotoReuse` và cổng soát vé: ảnh chưa duyệt không được đẩy xuống thiết bị soát vé |
+| Q102 | `FREE_ELDERLY` cấp **tự động** từ ngày sinh trên căn cước đã xác thực (CLAUDE.md, UNI-97 04/12/2026), nhưng `openSeniorFaceReview` tạo hồ sơ `PENDING` chờ nhân viên duyệt khi căn cước mới `PENDING`. Hai nguồn lệch nhau: cấp ngay hay chờ nhân viên duyệt? | **Giữ nguyên logic hiện tại** (người vận hành, 07/12/2026, đính chính lần hai): người từ 60 tuổi theo OCR giữ căn cước `PENDING`, `openSeniorFaceReview` tạo hồ sơ `FREE_ELDERLY` `PENDING`; **nhân viên duyệt hồ sơ này**, đối chiếu ảnh mặt với ảnh căn cước, và phải có ảnh mặt (`ENTITLEMENT_FACE_PHOTO_REQUIRED`). Không tự động cấp khi có hồ sơ `PENDING` (`grantIfMissing` bỏ qua là có chủ ý). **Đính chính:** câu trả lời trước ("nhân viên duyệt căn cước, tự cấp") dựa trên giả định có màn duyệt căn cước; màn đó không tồn tại (UNI-81 Q27, `IdentityReviewController` bị xóa ở UNI-90) |
+| Q104 | Nhân viên có sửa được ngày sinh do OCR đọc sai khi duyệt hồ sơ `FREE_ELDERLY` không? | **Có, bắt buộc** (người vận hành, 07/12/2026: hội đồng hỏi nhiều, không bỏ). Nơi sửa là màn duyệt hồ sơ ưu tiên (`EntitlementReviewController.approve`), vì không có màn duyệt căn cước. Thiết kế chi tiết chờ người vận hành xác nhận ở PLAN §15.8 |
+| Q105 | Căn cước bị từ chối: `FREE_ELDERLY` `PENDING` đi đâu? | `REJECTED` (người vận hành, 07/12/2026) |
+| Q106 | Khách duyệt căn cước khi **chưa đủ 60** (ví dụ sinh 20/12/1966, duyệt 07/12/2026: 59 tuổi 11 tháng): giữ `FREE_ELDERLY` `PENDING` cho đến sinh nhật 60, hay chỉ duyệt căn cước và để việc cấp quyền cho lần sau? Code hiện kiểm đúng ngày tháng năm sinh (`Period.between(dob, today) >= 60`), không trừ năm | **Hướng (b)** (người vận hành, 07/12/2026): chỉ duyệt căn cước, không giữ dấu chờ `FREE_ELDERLY` đến sinh nhật 60, không thêm job nền. Khi đủ 60 tuổi khách tự mở lại hồ sơ. Bước 2 kiểm `openSeniorFaceReview` đã từ chối người chưa đủ 60 (`ENTITLEMENT_SENIOR_ONLY`) và hồ sơ `PENDING` cũ của người chưa đủ tuổi xử lý ra sao khi duyệt căn cước |
+| Q107 | (REVIEW Q-R1) Vé ngày, tuần, tháng: ảnh mặt trước của căn cước đã `APPROVED` có tính là "ảnh khuôn mặt" không? | Có. Căn cước đã duyệt kèm ảnh chụp tại chỗ là bằng chứng khuôn mặt đã được kiểm; không bắt thêm ảnh riêng | Có, giữ code `hasFaceOnFile` như hiện tại (người vận hành đồng ý đề xuất, 07/12/2026) |
+| Q108 | (REVIEW Q-R2) Ảnh mặt trên hồ sơ ưu tiên `APPROVED` đã hết hạn hoặc bị thu hồi có còn tính không? | Chỉ tính hồ sơ còn hiệu lực: `APPROVED` và (`ValidTo` rỗng hoặc chưa qua ngày hôm nay, giờ Việt Nam) | Đồng ý đề xuất (07/12/2026). Hết hạn ngày hôm qua thì không tính; hết hạn đúng hôm nay vẫn tính |
+| Q103 | Vé `ISSUED` (đã phát, chưa kích hoạt) có được mở QR không, hay chỉ vé `ACTIVE` còn hạn? Code hiện: `ISSUED` luôn được. (Q97 hướng A bỏ kiểm số dư nhưng vẫn cần quyết định này nếu giữ điều kiện "có quyền miễn phí, vé hoặc ví") | **Đồng ý theo đề xuất** (07/12/2026): vé `ISSUED` mở được QR (chưa quẹt lần đầu, `ValidFrom` và `ValidTo` rỗng theo `06-ticket-sales.md` §4.4 dòng 190, 204). Vé `ACTIVE` chỉ mở khi chưa quá `ValidTo`. Khi `ValidTo` khác rỗng (vé `ON_PURCHASE`), kiểm `ValidTo` cho cả `ISSUED`. Cập nhật C12 |
+
+Lỗi code (không cần hỏi, sửa trong lát này):
+
+| #   | Lỗi | Cách sửa |
+| --- | --- | --- |
+| C11 | `TicketProductController.shelf()` gọi thẳng `PassengerRepository` (controller gọi repository, trái `unipass-spring-boot`) | Chuyển truy vấn người dùng sang service; controller chỉ gọi một hàm service |
+| C12 | `PassengerFareMediumServiceImpl.ticketStillUsable` dùng `OffsetDateTime.now()` dù lớp đã có `Clock`; vé `ISSUED` được coi là dùng được mà không kiểm hạn | Dùng `Clock`; hỏi lại Q103 về vé `ISSUED` chưa kích hoạt |
+| C13 | `TicketPriceServiceImpl.listShelf` truy vấn giá trong vòng lặp từng sản phẩm (`unipass-backend` mục Database) | Gom truy vấn giá cho cả danh sách sản phẩm |
+| C14 | `METRO_FLAG_FALL_VND` viết cứng | Bỏ theo Q97 |
+
 ## 5. Gaps
 
 | # | Gap | Nguồn | Câu hỏi |
@@ -392,6 +429,30 @@ Kết luận: `KHỚP SPEC` cho lát này (T-FK1 đến T-FK6 đều Đạt, `Sc
 
 Phát hiện của lát (REVIEW lát §4.14): F1 (Mã, test) đã sửa, `uni97TFk3` nay đọc `pg_constraint`, 31/31 đạt. F3 (Tài liệu) đã sửa, chủ `tblRoute` ở nhật ký thiết kế là Tuấn Anh. F2 (Tài liệu) đã ghi vào trang overview mạng lưới (`uni-59-mang-luoi-seed.md`); phần `DELIVERY.md` thuộc bước 5. F4 (nghi ngờ, vận hành) và F5 (Nit, comment V03 giữ nguyên theo Q95) chỉ ghi nhận. P6 giữ ở G-FK2.
 
+### 6.6 Lát thẻ ảo, vé dài hạn, người cao tuổi (mục 4.15, Q97 đến Q108), 07/12/2026
+
+Skill: `unipass-review`. Cập nhật bước 4 theo `REVIEW.md` vòng 1 và phần "Sau khi sửa". Lát này không chạm công thức tiền, cước, giữ hoặc hoàn tiền, phân bổ; không có số cố định mới. Endpoint mới: `GET /ticket-products/shelf` (đã xuất ở `docs/api/`, `check=ok`).
+
+Kết luận: `KHÔNG KHỚP` (vòng 1) vì còn T-FE2 không đạt (lỗi có từ trước, loại khỏi phạm vi). Hai câu CRITICAL Q-R1, Q-R2 đã có Answer (Q107, Q108). Không còn Blocker hay Major.
+
+| Spec (câu hành vi) | Mã | Ca test | Kết quả |
+|---|---|---|---|
+| Q97, Q98: mở QR không kiểm số dư, không đòi căn cước đã duyệt, bỏ hằng 8.000 | `PassengerFareMediumServiceImpl.activateAppQr` (vẫn `requireOwner`) | T-QR1, T-QR2, T-QR3 | Đạt |
+| Q99, Q100: vé ngày, tuần, tháng cần căn cước đã xác thực (`EKYC_ID`, `COUNTER_VERIFIED` hoặc căn cước mới nhất `APPROVED`); vé lượt không chịu | `TicketOrderServiceImpl.createOrder`, `ErrorCode.PERIOD_PASS_IDENTITY_REQUIRED` | T-PP1, T-PP3, T-PP4 (thiết kế) | Đạt; T-PP4 không có ca tự động |
+| Q101: ảnh mặt chỉ tính khi từ căn cước `APPROVED` hoặc hồ sơ ưu tiên `APPROVED`; hồ sơ `PENDING` không tính | `TicketOrderServiceImpl.hasFaceOnFile` | T-PP2, T-PP5 | Đạt |
+| Q107: ảnh mặt trước của căn cước `APPROVED` tính là ảnh khuôn mặt | `hasFaceOnFile` (giữ nguyên) | T-PP3 | Đạt |
+| Q108: hồ sơ ưu tiên `APPROVED` chỉ tính khi `ValidTo` rỗng hoặc không trước hôm nay (giờ Việt Nam); hết hạn hôm qua không tính, đúng hôm nay vẫn tính | `hasFaceOnFile` lọc `ValidTo` | T-PP6, T-PP7 | Đạt |
+| Q102: hồ sơ `FREE_ELDERLY` `PENDING` do nhân viên duyệt, duyệt kèm căn cước `PENDING` | `EntitlementReviewServiceImpl.approve`, `confirmSeniorAgeAndIdentity` | T-EL1 | Đạt (mock `IdentityReviewService`, xem D9) |
+| Q104: nhân viên sửa ngày sinh khi duyệt, ghi `tblSystemLog` ngày cũ và mới, chặn dưới 60 (so ngày tháng năm, giờ Việt Nam) | `confirmSeniorAgeAndIdentity`; lỗi `ENTITLEMENT_SENIOR_UNDER_AGE` (422) cho nhánh nhân viên, `ENTITLEMENT_SENIOR_ONLY` giữ cho nhánh hành khách tự nộp | T-EL3, T-EL4, T-EL5, T-EL6 | Đạt |
+| Q105: từ chối hồ sơ thì căn cước `PENDING` bị từ chối cùng lý do, căn cước đã duyệt giữ nguyên | `EntitlementReviewServiceImpl.reject` | T-EL2 | Đạt (mock, xem D8, D9) |
+| Q106 (hướng b): không giữ dấu chờ đến sinh nhật 60, không job nền | `openSeniorFaceReview` từ chối người chưa đủ 60 | không áp dụng | Theo thiết kế |
+| C11, C13: bảng giá một truy vấn, controller chỉ gọi service | `TicketProductController.shelf`, `TicketPriceServiceImpl.listShelf`, `findActiveForProducts` | T-SH1, T-SH2, T-SH3 (đọc mã) | Đạt; T-SH3 không có ca tự động |
+| Q103, C12, C14: bỏ cùng với Q97 | không còn `canOpenQr`, `ticketStillUsable`, `QR_PASS_NOT_FUNDED` | T-RG1 | Đạt |
+
+Phát hiện và trạng thái sau khi sửa (chi tiết ở `REVIEW.md`, "Sau khi sửa"): D4, D5, D7 đã sửa; D1, D2, D6, D8, D9, D12 là rủi ro đã được người phụ trách chấp nhận (không phải lỗi); D3 còn mở (Minor, chưa có quyết định); D10, D11 là Nit chỉ ghi nhận.
+
+Đã sửa 07/12/2026: chú thích `@Operation` và `@ApiResponses` của `EntitlementReviewController.approve` nay ghi 422 `ENTITLEMENT_SENIOR_UNDER_AGE`, `docs/api/` đã xuất lại (`check=ok`). Dòng `do.md` 1092 là nhánh hành khách tự nộp nên giữ `ENTITLEMENT_SENIOR_ONLY`.
+
 ## 7. Review
 
-Xem `.vibe/UNI-97/REVIEW.md` (vòng 1, `KHÔNG KHỚP`).
+Xem `.vibe/UNI-97/REVIEW.md` (vòng 1, `KHÔNG KHỚP`; mục 4.15 có thêm phần "Sau khi sửa").

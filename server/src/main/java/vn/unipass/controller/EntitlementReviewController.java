@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import vn.unipass.constant.ResponseMessage;
+import vn.unipass.dto.request.entitlement.ApproveEntitlementRequest;
 import vn.unipass.dto.request.entitlement.RejectEntitlementRequest;
 import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
@@ -95,17 +96,23 @@ public class EntitlementReviewController {
     }
 
     @Operation(summary = "Approve a pending entitlement application",
-            description = "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.")
+            description = "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. "
+                    + "For FREE_ELDERLY the optional body may carry the date of birth the reviewer confirmed from the card; "
+                    + "the person must be 60 on the approval day (422 ENTITLEMENT_SENIOR_UNDER_AGE otherwise) and a pending citizen ID is approved with it. "
+                    + "Source: UNI-102 Q8 b, Q9 a; UNI-97 SPECS §4.15 Q104.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Approved application."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Not found."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (ENTITLEMENT_NOT_PENDING).")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (ENTITLEMENT_NOT_PENDING)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "FREE_ELDERLY and the person is not 60 on the approval day (ENTITLEMENT_SENIOR_UNDER_AGE).")
     })
     @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
     @PostMapping("/{passengerEntitlementId}/approve")
-    public ApiResponse<EntitlementApplicationResponse> approve(@PathVariable UUID passengerEntitlementId) {
+    public ApiResponse<EntitlementApplicationResponse> approve(
+            @PathVariable UUID passengerEntitlementId, @RequestBody(required = false) ApproveEntitlementRequest request) {
         return ApiResponse.success(ResponseMessage.ENTITLEMENT_APPROVE_SUCCESS,
-                entitlementReviewService.approve(passengerEntitlementId, currentUserService.currentUserId()));
+                entitlementReviewService.approve(passengerEntitlementId, currentUserService.currentUserId(),
+                        request == null ? null : request.getConfirmedDateOfBirth()));
     }
 
     @Operation(summary = "Reject a pending entitlement application",

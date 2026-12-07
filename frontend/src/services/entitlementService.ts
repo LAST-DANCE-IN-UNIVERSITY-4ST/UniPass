@@ -80,8 +80,12 @@ export function getReviewEntitlement(id: string): Promise<EntitlementApplication
   return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}`)
 }
 
-export function approveEntitlement(id: string): Promise<EntitlementApplicationDto> {
-  return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}/approve`, { method: "POST" })
+/** Approves an application; for FREE_ELDERLY the reviewer may send the date of birth (yyyy-MM-dd) confirmed from the card. */
+export function approveEntitlement(id: string, confirmedDateOfBirth?: string): Promise<EntitlementApplicationDto> {
+  return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}/approve`, {
+    method: "POST",
+    body: confirmedDateOfBirth ? { confirmedDateOfBirth } : undefined,
+  })
 }
 
 export function rejectEntitlement(id: string, rejectReason: string): Promise<EntitlementApplicationDto> {

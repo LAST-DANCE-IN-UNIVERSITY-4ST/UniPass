@@ -1,7 +1,5 @@
 package vn.unipass.service.impl;
 
-import java.time.Clock;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -10,25 +8,19 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.unipass.domain.ledger.LedgerBusinessDate;
 import vn.unipass.dto.request.wallet.BlockFareMediumRequest;
 import vn.unipass.dto.response.wallet.FareMediumResponse;
 import vn.unipass.dto.response.wallet.QrCodeResponse;
 import vn.unipass.entity.FareMedium;
 import vn.unipass.entity.Passenger;
-import vn.unipass.entity.PassengerTicket;
 import vn.unipass.enums.FareMediumStatus;
 import vn.unipass.enums.MediumType;
-import vn.unipass.enums.PassengerTicketStatus;
 import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.FareMediumMapper;
-import vn.unipass.repository.AccountBalanceJdbcRepository;
 import vn.unipass.repository.FareMediumRepository;
-import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerRepository;
-import vn.unipass.repository.PassengerTicketRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.AccountOwnership;
 import vn.unipass.service.CurrentUserService;
@@ -42,17 +34,10 @@ import vn.unipass.service.SystemLogService;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class PassengerFareMediumServiceImpl implements PassengerFareMediumService {
 
-    /** Metro electronic flag fall. One wallet ride can start once the balance covers this. Source: V18 METRO_ELECTRONIC_2025. */
-    private static final long METRO_FLAG_FALL_VND = 8_000L;
-
     FareMediumService fareMediumService;
     FareMediumRepository fareMediumRepository;
     TransitAccountRepository transitAccountRepository;
     PassengerRepository passengerRepository;
-    PassengerEntitlementRepository passengerEntitlementRepository;
-    PassengerTicketRepository passengerTicketRepository;
-    AccountBalanceJdbcRepository accountBalanceJdbcRepository;
-    Clock clock;
     AccountOwnership accountOwnership;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
@@ -73,45 +58,14 @@ public class PassengerFareMediumServiceImpl implements PassengerFareMediumServic
                 .orElse(List.of());
     }
 
-    // A full-price ride does not wait for the citizen ID. The card opens for an approved free pass, a usable ticket, or a wallet that covers the metro flag fall.
+    // The virtual card opens for an owner's active account with no balance check; each tap checks funds for its own mode (bus hold, metro 8,000 VND). Source: UNI-97 SPECS §4.15 Q97, Q98.
     @Override
     @Transactional
     public FareMediumResponse activateAppQr(UUID transitAccountId) {
         UUID userId = currentUserService.currentUserId();
         log.info("[PassengerFareMediumService.activateAppQr] User {} activates a virtual card on account {}", userId, transitAccountId);
         requireOwner(userId, transitAccountId, "activateAppQr");
-        if (!canOpenQr(userId, transitAccountId)) {
-            log.info("[PassengerFareMediumService.activateAppQr] User {} has no free pass, ticket, or fare balance", userId);
-            throw new AppException(ErrorCode.QR_PASS_NOT_FUNDED);
-        }
         return fareMediumService.activateCard(transitAccountId, MediumType.APP_QR, null);
-    }
-
-    private boolean canOpenQr(UUID userId, UUID transitAccountId) {
-        boolean freePass = passengerRepository.findByUserAccountId(userId)
-                .map(passenger -> !passengerEntitlementRepository
-                        .findActiveByPassengerAndClass(passenger.getPassengerId(), "FREE", LedgerBusinessDate.of(clock.instant()))
-                        .isEmpty())
-                .orElse(false);
-        if (freePass) {
-            return true;
-        }
-        boolean ticket = passengerTicketRepository
-                .findByTransitAccountIdAndStatusIn(transitAccountId, List.of(PassengerTicketStatus.ISSUED, PassengerTicketStatus.ACTIVE))
-                .stream()
-                .anyMatch(this::ticketStillUsable);
-        if (ticket) {
-            return true;
-        }
-        return accountBalanceJdbcRepository.findBalance(transitAccountId).orElse(0L) >= METRO_FLAG_FALL_VND;
-    }
-
-    private boolean ticketStillUsable(PassengerTicket ticket) {
-        if (ticket.getStatus() == PassengerTicketStatus.ISSUED) {
-            return true;
-        }
-        OffsetDateTime validTo = ticket.getValidTo();
-        return validTo == null || !validTo.isBefore(OffsetDateTime.now());
     }
 
     // Blocks or reports lost a card of the caller. Source: srs-05 UP-WAL-03; UNI-28 Q3, Q5.

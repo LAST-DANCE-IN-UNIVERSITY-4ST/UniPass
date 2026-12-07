@@ -145,7 +145,8 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         return idempotencyService.execute(idempotency, TicketOrderResponse.class, () -> placeOrder(userId, account, request, idempotencyKey));
     }
 
-    // A day, week or month pass needs a verified citizen ID and a face on file. A single ride does not use this order.
+    // A day, week or month pass needs a verified citizen ID and a face on file; a face only counts from an approved identity or an approved
+    // priority application, never a pending one. A single ride does not use this order. Source: UNI-97 SPECS §4.15 Q99 to Q101 (TRAMOC rule).
     private void requireVerifiedIdentityAndFace(UUID userId) {
         Passenger passenger = passengerRepository.findByUserAccountId(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -162,13 +163,16 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         }
     }
 
+    // A face is on file when the approved citizen ID has its photo, or an approved and still valid priority application has a face photo. Source: UNI-97 SPECS §4.15 Q101, Q108.
     private boolean hasFaceOnFile(UUID passengerId, PassengerIdentity identity) {
+        LocalDate today = LocalDate.now(clock.withZone(VIETNAM));
         if (identity != null && identity.getReviewStatus() == IdentityReviewStatus.APPROVED
                 && identity.getPhotoStorageKey() != null && !identity.getPhotoStorageKey().isBlank()) {
             return true;
         }
         return passengerEntitlementRepository.findByPassengerIdOrderByCreatedAtDesc(passengerId).stream()
-                .filter(row -> !"REJECTED".equals(row.getApprovalStatus()))
+                .filter(row -> "APPROVED".equals(row.getApprovalStatus()))
+                .filter(row -> row.getValidTo() == null || !row.getValidTo().isBefore(today))
                 .anyMatch(row -> entitlementEvidenceRepository
                         .findByPassengerEntitlementIdOrderByEvidenceIdAsc(row.getPassengerEntitlementId())
                         .stream()

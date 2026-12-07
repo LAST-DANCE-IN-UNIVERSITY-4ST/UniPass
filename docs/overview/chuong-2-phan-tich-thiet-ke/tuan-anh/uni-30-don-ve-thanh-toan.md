@@ -62,6 +62,18 @@ Dòng sổ cái ghi nợ gắn mã đơn thay vì mã thanh toán, theo thiết 
 
 Một số quyết định thiết kế của kế hoạch (đơn tạo thẳng ở trạng thái chờ thanh toán bỏ qua trạng thái nháp, tuần tự hóa bằng khóa dòng, cách lưu khóa) chờ người phụ trách xác nhận [5]. Hành khách ưu tiên hiện được xác định qua một hàm giả của kiểm thử; mã quyền lợi của dòng đơn để trống đến khi phần xác minh đối tượng cung cấp hàm trả mã [4][5]. Chưa có hoàn tiền; trước khi làm, cần xử lý lỗi cột hướng thanh toán dài 2 ký tự không chứa được giá trị hoàn tiền [5].
 
+## 2.6. Cập nhật ngày 07/12/2026: điều kiện mua vé ngày, tuần, tháng và bảng giá
+
+Điều kiện mua. Vé ngày, vé tuần và vé tháng chỉ được tạo đơn khi hành khách đã xác thực danh tính và đã có ảnh khuôn mặt; thiếu một trong hai thì hệ thống từ chối với lỗi 422 và không tạo đơn. Vé lượt không đi qua đơn nên không chịu điều kiện này [8]. Căn cứ là quy định của đơn vị vận hành vé; số hiệu văn bản và điều khoản chưa có, người phụ trách sẽ bổ sung [8].
+
+Thế nào là đã xác thực. Mức xác thực là xác thực điện tử bằng căn cước hoặc xác thực tại quầy, hoặc bản căn cước mới nhất đã được duyệt. Căn cước còn chờ duyệt không tính [8].
+
+Thế nào là có ảnh khuôn mặt. Hai nguồn được tính. Một là ảnh mặt trước của căn cước đã được duyệt: ảnh chụp tại chỗ đã được nhân viên kiểm nên không đòi thêm ảnh riêng [8]. Hai là ảnh nằm trên hồ sơ ưu tiên đã được duyệt và còn hiệu lực, nghĩa là ngày hết hạn để trống hoặc chưa qua ngày hôm nay theo giờ Việt Nam [8]. Ảnh nằm trên hồ sơ còn chờ duyệt, hoặc trên hồ sơ đã hết hạn từ hôm qua, không tính; hồ sơ hết hạn đúng hôm nay vẫn tính [8].
+
+Ví dụ kiểm thử. Căn cước đã duyệt không có ảnh, ảnh mặt trên hồ sơ ưu tiên đã duyệt hết hạn hôm qua: đơn bị từ chối. Cùng dữ liệu nhưng hết hạn đúng hôm nay: đơn được tạo [8][9].
+
+Bảng giá cho màn mua vé. Hệ thống trả một lần giá chuẩn, giá ưu tiên và giá hành khách phải trả hôm nay cho từng vé thời hạn, bằng một truy vấn giá cho cả danh sách [8]. Giá lấy từ bảng giá đã nạp: ví dụ vé tháng 500.000 đồng, giá ưu tiên 250.000 đồng [9].
+
 **Kết đoạn.** Phần này nêu sáu yêu cầu, các quy tắc kèm ví dụ 250.000 đồng, luồng tạo đơn và thanh toán, dữ liệu lưu và các điểm chưa chốt của chức năng.
 
 ## Tài liệu tham chiếu
@@ -73,3 +85,5 @@ Một số quyết định thiết kế của kế hoạch (đơn tạo thẳng 
 [5] Kế hoạch triển khai của chức năng, các bước và các quyết định thiết kế. (.vibe/UNI-30/PLAN.md)
 [6] Thiết kế cơ sở dữ liệu nhóm 05, Tài khoản giao thông và sổ cái. (docs/database/05-account-wallet.md)
 [7] Báo cáo chạy kiểm thử của chức năng đơn vé, ngày 30/10/2026. (.vibe/UNI-30/TEST.md)
+[8] Bản đặc tả mục 4.15 của nhiệm vụ UNI-97, các câu trả lời của người phụ trách ngày 07/12/2026 về điều kiện vé dài hạn và hiệu lực ảnh khuôn mặt (`.vibe/UNI-97/SPECS.md`).
+[9] Bản ghi kiểm thử mục 4.15 của nhiệm vụ UNI-97, các ca vé dài hạn và bảng giá, ngày 07/12/2026 (`.vibe/UNI-97/TEST.md`).

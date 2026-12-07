@@ -51,6 +51,18 @@ Chức năng ghi hồ sơ gán đối tượng cho hành khách gồm: trạng t
 
 Điểm này chưa được chốt: vai trò nào được duyệt hồ sơ. Câu trả lời của người phụ trách trong bản đặc tả và bảng quyền trong thiết kế phân quyền chưa cùng một mô tả. Người phụ trách và người giữ phần đăng nhập và phân quyền cần xác nhận.
 
+## 2.6. Cập nhật ngày 07/12/2026: duyệt hồ sơ người cao tuổi và sửa ngày sinh
+
+Người từ 60 tuổi có căn cước còn chờ duyệt mở được hồ sơ miễn vé người cao tuổi ở trạng thái chờ; nhân viên duyệt hồ sơ này, đối chiếu ảnh mặt với ảnh căn cước, và hồ sơ phải có ảnh mặt [8]. Không có màn duyệt căn cước riêng, nên nhân viên duyệt đồng thời cả hồ sơ và căn cước còn chờ [8].
+
+Sửa ngày sinh. Ngày sinh do máy đọc căn cước có thể sai, nên khi duyệt nhân viên được nhập lại ngày sinh theo thẻ; việc sửa bắt buộc có và được ghi nhật ký nêu ngày cũ và ngày mới, để trả lời khi hội đồng hỏi [8]. Chỉ ghi nhật ký khi ngày thật sự đổi [9].
+
+Mốc tuổi. Người đủ 60 tuổi đúng ngày duyệt được chấp nhận, người thiếu một ngày bị từ chối: sinh 07/12/1966 thì duyệt ngày 07/12/2026 được, sinh 08/12/1966 thì không [9]. Khi bị từ chối vì chưa đủ tuổi, nhân viên nhận thông điệp riêng cho việc duyệt, khác với thông điệp hành khách thấy khi tự nộp hồ sơ; hồ sơ vẫn chờ, ngày sinh cũ và căn cước không đổi [9]. Hồ sơ của người chưa đủ tuổi không được giữ chờ đến sinh nhật 60; đủ tuổi thì hành khách tự mở lại [8].
+
+Từ chối hồ sơ. Căn cước còn chờ bị từ chối cùng lý do để hành khách nộp lại; căn cước đã duyệt được giữ nguyên [8][9].
+
+Rủi ro đã được người phụ trách chấp nhận, không phải lỗi: (1) dòng nhật ký sửa ngày sinh được ghi bằng giao dịch riêng nên vẫn còn nếu bước duyệt sau đó bị hoàn tác, vì thừa một dòng nhật ký an toàn hơn thiếu; (2) khi nhân viên không đổi ngày, ngày sinh trong hồ sơ hành khách không được đồng bộ theo căn cước; (3) hành khách nhận hai thông báo khi duyệt hoặc từ chối, một cho căn cước và một cho quyền ưu tiên; (4) ảnh mặt chép từ hồ sơ còn chờ sang hồ sơ mới có thể trở thành ảnh soát vé khi hồ sơ mới được duyệt; (5) khả năng nộp lại sau khi bị từ chối được xác nhận bằng đọc mã, chưa có ca kiểm thử chạy cả chuỗi [10].
+
 **Kết đoạn.** Chương này gồm sáu yêu cầu, quy tắc nộp, duyệt và hiệu lực kèm một ví dụ có số, năm bước xử lý, dữ liệu hồ sơ và minh chứng, và một điểm chưa chốt về vai trò duyệt.
 
 ## Tài liệu tham chiếu
@@ -62,3 +74,6 @@ Chức năng ghi hồ sơ gán đối tượng cho hành khách gồm: trạng t
 [5] Đặc tả yêu cầu phần hành khách, yêu cầu UP-PAX-07. (`docs/specs/bao/srs-03-hanh-khach.md`)
 [6] Kết quả kiểm thử của chức năng, các ca duyệt, từ chối, thiếu ảnh và gọi duyệt không có quyền. (`.vibe/UNI-102/TEST.md`)
 [7] Thiết kế cơ sở dữ liệu nhóm 03, mục "Nhật ký thay đổi thiết kế", dòng ngày 05/11/2026. (`docs/database/03-passenger-identity-entitlement.md`)
+[8] Bản đặc tả mục 4.15 của nhiệm vụ UNI-97, các câu trả lời của người phụ trách ngày 07/12/2026 về hồ sơ người cao tuổi và sửa ngày sinh (`.vibe/UNI-97/SPECS.md`).
+[9] Bản ghi kiểm thử mục 4.15 của nhiệm vụ UNI-97, các ca duyệt, từ chối và mốc 60 tuổi, ngày 07/12/2026 (`.vibe/UNI-97/TEST.md`).
+[10] Bản đánh giá vòng một mục 4.15 của nhiệm vụ UNI-97 và phần "Sau khi sửa", các rủi ro đã chấp nhận (`.vibe/UNI-97/REVIEW.md`).
