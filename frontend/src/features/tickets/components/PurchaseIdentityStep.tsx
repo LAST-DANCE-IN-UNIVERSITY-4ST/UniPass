@@ -5,44 +5,97 @@ import { Alert, Button } from "antd"
 import { IdcardOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { PassengerIdentityStatusDto } from "../../../types/identity"
+import type { CarriedCccd } from "../../identity/lib/carriedCccd"
 import { IdentityVerifySection } from "../../identity/components/IdentityVerifySection"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 
 type Props = {
   onContinue: () => void
+  /** Mua vé: gợi ý vẫn mua giá thường. Đăng ký miễn phí: gợi ý sang bước minh chứng. */
+  purpose?: "purchase" | "freeRegistration"
+  skipEkycConsent?: boolean
+  onSwitchToFreePass?: (draft: CarriedCccd) => void
+  /** CCCD scanned on the buy page, shown filled in on priority registration. */
+  prefill?: CarriedCccd | null
+  /** Senior handoff: the citizen ID is filed and the next screen is the staff face photo. */
+  onPrefillSubmitted?: () => void
+  /** Priority registration: a 60+ card skips the paper proof screen. */
+  onContinueSenior?: () => void
 }
 
 /**
- * Step 2 of buying a ticket: the citizen ID. The existing section reads the CCCD photos and files the application. The buyer goes on
- * once it is filed (PENDING) or approved; a pending file buys a standard-price ticket only (UNI-90 Q12).
+ * First step of buying a period pass: photograph the citizen ID and confirm the reading. Day, week and month
+ * passes continue only after the identity is verified. A file that is still pending does not open the product list.
  */
-export function PurchaseIdentityStep({ onContinue }: Props) {
+export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEkycConsent = false, onSwitchToFreePass, prefill = null, onPrefillSubmitted, onContinueSenior }: Props) {
   const { t } = useTranslation()
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
+  const [seniorBlocked, setSeniorBlocked] = useState(false)
+  const [senior, setSenior] = useState(false)
+  const verified = status !== null && (status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED")
+  const identityOnFile =
+    status?.passengerIdentityId != null &&
+    (status.reviewStatus === "PENDING" || status.reviewStatus === "APPROVED" || status.verifiedEnoughForEntitlement)
   const canContinue =
+    !seniorBlocked &&
     status !== null &&
-    (status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED" || status.reviewStatus === "PENDING")
+    (purpose === "freeRegistration" ? identityOnFile : verified)
 
   return (
     <PurchaseStepShell
       icon={IdcardOutlined}
       title={t("ticket.purchase.identityTitle", { fallback: "Xác thực căn cước công dân" })}
-      subtitle={t("ticket.purchase.identitySubtitle", {
-        fallback: "Thông tin căn cước dùng để xác nhận chủ thẻ và xét miễn, giảm giá vé.",
-      })}
       footer={
-        <Button type="primary" size="large" disabled={!canContinue} onClick={onContinue} className="h-12 min-w-56 rounded-full font-semibold">
+        seniorBlocked || prefill ? null : (
+        <Button
+          type="primary"
+          size="large"
+          disabled={!canContinue}
+          onClick={() => {
+            if (purpose === "freeRegistration" && senior && onContinueSenior) {
+              onContinueSenior()
+              return
+            }
+            onContinue()
+          }}
+          className="h-12 min-w-56 rounded-full font-semibold"
+        >
           {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}
         </Button>
+        )
       }
     >
-      <IdentityVerifySection onStatusChange={setStatus} />
-      {status?.reviewStatus === "PENDING" && !status.verifiedEnoughForEntitlement ? (
+      <IdentityVerifySection
+        interceptSeniorPurchase={purpose === "purchase"}
+        onSeniorPurchaseBlock={setSeniorBlocked}
+        onSwitchToFreePass={onSwitchToFreePass}
+        prefill={prefill}
+        onPrefillSubmitted={onPrefillSubmitted}
+        onSeniorChange={setSenior}
+        skipEkycConsent={skipEkycConsent}
+        collapseWhenAwaitingReview
+        pendingContinueHint={
+          purpose === "freeRegistration"
+            ? senior
+              ? t("home.freeFlow.identityPendingSenior", {
+                  fallback: "Bấm Tiếp tục để nộp ảnh khuôn mặt. Người từ 60 tuổi không cần tải giấy tờ khác.",
+                })
+              : t("home.freeFlow.identityPendingContinue", {
+                  fallback:
+                    "Bấm Tiếp tục để chọn đối tượng ưu tiên và tải minh chứng. Miễn vé có hiệu lực sau khi căn cước được duyệt.",
+                })
+            : t("ticket.purchase.identityPendingContinue", {
+                fallback: "Vé ngày, vé tuần và vé tháng chờ căn cước được xác thực. Vé lượt vẫn dùng được.",
+              })
+        }
+        onStatusChange={setStatus}
+      />
+      {status?.reviewStatus === "PENDING" && !status.verifiedEnoughForEntitlement && purpose === "purchase" ? (
         <Alert
           type="info"
           showIcon
           title={t("ticket.purchase.identityPending", {
-            fallback: "Hồ sơ đang chờ duyệt. Bạn vẫn mua được vé giá thường. Vé ưu tiên và vé miễn phí cần hồ sơ đã duyệt.",
+            fallback: "Căn cước chưa được xác thực. Vé ngày, vé tuần và vé tháng chưa mua được. Vé lượt vẫn dùng được.",
           })}
         />
       ) : null}

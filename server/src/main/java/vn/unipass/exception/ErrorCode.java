@@ -12,6 +12,7 @@ public enum ErrorCode {
     AI_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tập dữ liệu hoặc phiên bản mô hình AI"),
     AI_MODEL_CONFLICT(HttpStatus.CONFLICT, "Thao tác mô hình AI xung đột: đang huấn luyện, đã đạt giới hạn hoặc trùng tên"),
     AI_MODEL_DATASET_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Bộ dữ liệu huấn luyện không hợp lệ"),
+    JOURNEY_RESULT_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "Kết quả gợi ý hành trình không hợp lệ hoặc đã bị sửa"),
     HTTP_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức HTTP không được hỗ trợ cho đường dẫn này"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Chưa đăng nhập hoặc phiên đã hết hạn"),
     UNAUTHORIZED(HttpStatus.FORBIDDEN, "Không có quyền thực hiện thao tác"),
@@ -199,6 +200,7 @@ public enum ErrorCode {
     // --- UNI-102: ENTITLEMENT APPLICATION ---
     ENTITLEMENT_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy loại đối tượng ưu tiên/miễn phí"),
     ENTITLEMENT_TYPE_NOT_APPLYABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Đối tượng này không đăng ký qua app (tự sinh theo tuổi hoặc không cần minh chứng)"),
+    ENTITLEMENT_SENIOR_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Chỉ người từ đủ 60 tuổi, căn cước đang chờ duyệt, mới nộp hồ sơ bằng ảnh khuôn mặt"),
     ENTITLEMENT_VERIFICATION_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Cần xác thực CCCD (eKYC) hoặc quầy trước khi nộp hồ sơ miễn giảm"),
     ENTITLEMENT_PENDING_EXISTS(HttpStatus.CONFLICT, "Đã có hồ sơ đang chờ duyệt cho đối tượng này"),
     ENTITLEMENT_ACTIVE_EXISTS(HttpStatus.CONFLICT, "Đã có đối tượng này còn hiệu lực — không nộp hồ sơ mới cho đến khi hết hạn hoặc bị thu hồi"),
@@ -214,6 +216,8 @@ public enum ErrorCode {
 
     // --- UNI-103: IDENTITY COUNTER VERIFICATION ---
     IDENTITY_REQUIRED_FOR_CARD(HttpStatus.UNPROCESSABLE_ENTITY, "Cần xác thực căn cước trước khi nhận mã QR đi xe"),
+    QR_PASS_NOT_FUNDED(HttpStatus.UNPROCESSABLE_ENTITY, "Mua vé hoặc nạp tiền để mở mã QR đi xe"),
+    PERIOD_PASS_IDENTITY_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Vé ngày, vé tuần và vé tháng cần căn cước đã xác thực và ảnh khuôn mặt"),
     IDENTITY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ xác thực danh tính"),
     IDENTITY_PENDING_EXISTS(HttpStatus.CONFLICT, "Đã có hồ sơ xác thực đang chờ duyệt"),
     IDENTITY_ALREADY_VERIFIED(HttpStatus.CONFLICT, "Danh tính đã được xác thực (eKYC hoặc quầy)"),

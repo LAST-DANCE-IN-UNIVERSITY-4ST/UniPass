@@ -3,6 +3,9 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
+import vn.unipass.dto.response.ticket.TicketShelfPrice;
 import vn.unipass.entity.TicketPrice;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.enums.RiderClass;
@@ -69,6 +73,34 @@ public class TicketPriceServiceImpl implements TicketPriceService {
                 .priceVnd(price.getPriceVnd())
                 .onDate(day)
                 .build();
+    }
+
+    // Standard and priority prices of each sellable pass, plus the class this passenger pays today. Source: 06 §6 mục 1; 04 §4.5.
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketShelfPrice> listShelf(UUID passengerId) {
+        LocalDate day = LocalDate.now(clock.withZone(VIETNAM));
+        log.info("[TicketPriceService.listShelf] passenger={} onDate={}", passengerId, day);
+        List<TicketProduct> products = ticketProductRepository.findByIsActiveTrue().stream()
+                .filter(product -> "TIME_PASS".equals(product.getProductGroup()) && !Boolean.TRUE.equals(product.getRequiresScopeRoute()))
+                .sorted(Comparator.comparing(product -> product.getValidityDays() == null ? 0 : product.getValidityDays()))
+                .toList();
+        List<TicketShelfPrice> shelf = new ArrayList<>();
+        for (TicketProduct product : products) {
+            long standard = requirePrice(product, RiderClass.STANDARD, day).getPriceVnd();
+            boolean allows = Boolean.TRUE.equals(product.getAllowsPriorityPrice());
+            Long priority = allows ? requirePrice(product, RiderClass.PRIORITY, day).getPriceVnd() : null;
+            TicketPriceQuote applied = getTimePassPrice(product.getProductCode(), passengerId, null, day);
+            shelf.add(new TicketShelfPrice(product.getProductCode(), allows, standard, priority, applied.getRiderClass().name(),
+                    applied.getPriceVnd()));
+        }
+        systemLogService.log("TicketPriceService", "listShelf", "INFO", "passenger=" + passengerId + " products=" + shelf.size());
+        return shelf;
+    }
+
+    private TicketPrice requirePrice(TicketProduct product, RiderClass riderClass, LocalDate day) {
+        return ticketPriceRepository.findActive(product.getTicketProductId(), riderClass.name(), day)
+                .orElseThrow(() -> new AppException(ErrorCode.TICKET_PRICE_NOT_FOUND));
     }
 
     // The active product with the code, else TICKET_PRODUCT_NOT_FOUND (an inactive product cannot be sold).

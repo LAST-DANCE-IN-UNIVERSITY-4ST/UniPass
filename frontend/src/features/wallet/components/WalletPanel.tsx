@@ -11,8 +11,7 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { TopUpChannel } from "../../../types/wallet"
-import { IdentityRequiredNotice } from "../../identity/components/IdentityRequiredNotice"
-import { useIdentityVerified } from "../../identity/hooks/useIdentityVerified"
+import { METRO_FLAG_FALL_VND } from "../../card/lib/qrPassGate"
 import { formatVnd } from "../lib/ledgerLabel"
 import { WalletLedgerList } from "./WalletLedgerList"
 import { WalletTopUpForm } from "./WalletTopUpForm"
@@ -30,7 +29,6 @@ export function WalletPanel() {
   const router = useRouter()
   const params = useSearchParams()
   const active = walletTabOf(params.get("tab"))
-  const identityVerified = useIdentityVerified()
   const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
   const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
   const [openHoldVnd, setOpenHoldVnd] = useState<number | null>(null)
@@ -77,22 +75,33 @@ export function WalletPanel() {
     }
   }, [loadBalance, t])
 
-  const openTab = (tab: WalletTab) => router.replace(`/wallet?tab=${tab}`)
+  const rawReturn = params.get("returnTo")
+  const returnTo = rawReturn && rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : null
+  const openTab = (tab: WalletTab) => {
+    const query = new URLSearchParams({ tab })
+    if (returnTo) query.set("returnTo", returnTo)
+    router.replace(`/wallet?${query.toString()}`)
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHero
         compact
-        title={t("wallet.title", { fallback: "Ví" })}
+        title={t("wallet.title", { fallback: "Nạp tiền vé" })}
         subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })}
         icon={WalletOutlined}
       />
 
-      <Link href="/spending" className="self-start text-sm font-semibold text-primary">
-        {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
-      </Link>
-
-      {identityVerified === false ? <IdentityRequiredNotice /> : null}
+      <div className="flex flex-wrap gap-4">
+        {returnTo ? (
+          <Link href={returnTo} className="text-sm font-semibold text-primary">
+            {t("wallet.backToOrder", { fallback: "Quay lại xác nhận đơn" })}
+          </Link>
+        ) : null}
+        <Link href="/spending" className="text-sm font-semibold text-primary">
+          {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
+        </Link>
+      </div>
 
       {error ? <Alert type="error" showIcon title={error} /> : null}
 
@@ -107,6 +116,23 @@ export function WalletPanel() {
             <div className="min-w-0">
               <p className="m-0 text-xs font-medium text-text-muted">{t("wallet.balanceCaption", { fallback: "Số dư" })}</p>
               <p className="m-0 text-3xl font-bold tabular-nums text-primary">{balanceVnd != null ? formatVnd(balanceVnd) : "—"}</p>
+              <p className="m-0 mt-1 text-sm text-text-muted">
+                {t("wallet.balanceUse", { fallback: "Đi vé lượt và trả vé ngày, tuần, tháng." })}
+              </p>
+              {balanceVnd != null ? (
+                <p
+                  className={`m-0 mt-2 inline-flex max-w-full rounded-full px-2.5 py-1 text-xs font-semibold leading-snug ${
+                    balanceVnd >= METRO_FLAG_FALL_VND ? "bg-success-soft text-success" : "bg-warning-soft text-text"
+                  }`}
+                >
+                  {balanceVnd >= METRO_FLAG_FALL_VND
+                    ? t("wallet.readyToRide", { fallback: "Sẵn sàng đi xe" })
+                    : t("wallet.lowBalance", {
+                        amount: formatVnd(METRO_FLAG_FALL_VND),
+                        fallback: "Số dư thấp. Cần tối thiểu {{amount}} để mở mã QR.",
+                      })}
+                </p>
+              ) : null}
               {openHoldVnd != null && openHoldVnd > 0 ? (
                 <p className="m-0 mt-1 text-sm text-text-muted">
                   {t("wallet.openHoldLabel", { fallback: "Đang tạm giữ" })}: <span className="font-semibold tabular-nums text-text">{formatVnd(openHoldVnd)}</span>

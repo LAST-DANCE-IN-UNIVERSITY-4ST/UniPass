@@ -97,6 +97,10 @@ public class EntitlementDerivationServiceImpl {
     }
 
     private int grantIfMissing(UUID passengerId, short typeId, LocalDate asOf) {
+        if (passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
+                passengerId, typeId, "PENDING")) {
+            return 0;
+        }
         List<PassengerEntitlement> active = passengerEntitlementRepository.findActiveByPassengerAndClass(passengerId, "FREE", asOf);
         boolean has = active.stream().anyMatch(pe -> pe.getEntitlementTypeId().equals(typeId));
         if (has) {

@@ -20,6 +20,8 @@ export interface TopUpOutcomeProps {
   /** True when the money is simulated; the screen says so. */
   sandbox: boolean
   onBackToWallet: () => void
+  /** "Hiện mã QR lên xe ngay" after a credit, so the rider can board. */
+  onShowQr?: () => void
   onTopUpMore?: () => void
   onReceipt?: () => void
   onRestart?: () => void
@@ -118,7 +120,14 @@ export function TopUpOutcome(props: TopUpOutcomeProps) {
         {(kind === "failed" || kind === "expired") && props.onRestart ? (
           <Button kind="primary" title={t("wallet.scan.restart", { fallback: "Tạo mã mới" })} onPress={props.onRestart} />
         ) : null}
-        <Button kind={kind === "paid" ? "primary" : "default"} title={t("wallet.scan.backToWallet", { fallback: "Về ví" })} onPress={props.onBackToWallet} />
+        {kind === "paid" && props.onShowQr ? (
+          <Button kind="primary" title={t("wallet.showBoardingQr", { fallback: "Hiện mã QR lên xe ngay" })} onPress={props.onShowQr} />
+        ) : null}
+        <Button
+          kind={kind === "paid" && props.onShowQr ? "default" : kind === "paid" ? "primary" : "default"}
+          title={t("wallet.scan.backToWallet", { fallback: "Về ví" })}
+          onPress={props.onBackToWallet}
+        />
         {kind === "paid" && props.onReceipt ? <Button title={t("wallet.result.viewReceipt", { fallback: "Xem biên lai" })} onPress={props.onReceipt} /> : null}
         {kind === "paid" && props.onTopUpMore ? <Button kind="link" title={t("wallet.outcome.topUpMore", { fallback: "Nạp thêm" })} onPress={props.onTopUpMore} /> : null}
       </View>

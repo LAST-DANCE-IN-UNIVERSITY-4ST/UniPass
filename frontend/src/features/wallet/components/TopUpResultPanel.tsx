@@ -142,6 +142,7 @@ export function TopUpResultPanel() {
         balanceVnd={balance?.balanceVnd ?? null}
         checking={checking}
         onCheckAgain={() => void check(0)}
+        onShowQr={() => router.push("/tickets")}
         onBackToWallet={() => router.push("/wallet?tab=ledger")}
         onTopUpMore={() => router.push("/wallet?tab=topup")}
         onReceipt={balance ? () => setShowReceipt(true) : undefined}

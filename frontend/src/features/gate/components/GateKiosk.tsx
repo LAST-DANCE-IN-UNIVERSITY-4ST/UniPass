@@ -52,16 +52,28 @@ function save(device: SavedDevice | null): void {
   }
 }
 
+function pad2(value: number): string {
+  return String(value).padStart(2, "0")
+}
+
+/** Live AFC clock: dd/MM/yyyy and HH:mm:ss, ticking every second so staff can check tap time and clock drift. */
 function Clock() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
   }, [])
+  const date = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`
+  const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`
   return (
-    <span className="tabular-nums text-lg font-bold text-text-inverse sm:text-xl" aria-label="clock">
-      {now.toLocaleTimeString("vi-VN", { hour12: false })}
-    </span>
+    <time
+      dateTime={now.toISOString()}
+      aria-label={`${date} ${time}`}
+      className="flex flex-col items-end leading-none text-text-inverse"
+    >
+      <span className="text-xs font-semibold opacity-90">{date}</span>
+      <span className="mt-1 tabular-nums text-lg font-bold sm:text-xl">{time}</span>
+    </time>
   )
 }
 

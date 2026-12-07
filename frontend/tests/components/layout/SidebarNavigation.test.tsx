@@ -117,7 +117,7 @@ describe("SidebarNavigation", () => {
 
     expect(screen.getByText("Trang chủ")).toBeDefined()
     expect(screen.getByText("Vé")).toBeDefined()
-    expect(screen.getByText("Ví")).toBeDefined()
+    expect(screen.getByText("Nạp tiền vé")).toBeDefined()
     expect(screen.getByText("Chuyến đi")).toBeDefined()
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
 

@@ -13,6 +13,15 @@ describe("isCccdPhotoFile", () => {
     expect(isCccdPhotoFile(new File(["x"], "scan.PNG", { type: "" }))).toBe(true)
   })
 
+  it("accepts webp mime and .webp with octet-stream", () => {
+    expect(isCccdPhotoFile(new File(["x"], "a.webp", { type: "image/webp" }))).toBe(true)
+    expect(isCccdPhotoFile(new File(["x"], "a.webp", { type: "application/octet-stream" }))).toBe(true)
+  })
+
+  it("accepts messenger-style octet-stream when the file name is .jpg", () => {
+    expect(isCccdPhotoFile(new File(["x"], "IMG-20231206-WA0001.jpg", { type: "application/octet-stream" }))).toBe(true)
+  })
+
   it("rejects heic and pdf", () => {
     expect(isCccdPhotoFile(new File(["x"], "a.heic", { type: "image/heic" }))).toBe(false)
     expect(isCccdPhotoFile(new File(["x"], "a.pdf", { type: "application/pdf" }))).toBe(false)

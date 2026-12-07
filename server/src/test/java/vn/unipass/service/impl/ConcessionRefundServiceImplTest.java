@@ -266,4 +266,18 @@ class ConcessionRefundServiceImplTest {
         assertThat(service.refundOnApproval(entitlement(), type("PRIORITY"), REVIEWER)).isEmpty();
         verify(ledger, never()).post(any(), any(), any(), anyLong(), any());
     }
+
+    @Test
+    @DisplayName("A priority month pass bought before the free application is refunded the price paid when it has not been tapped")
+    void priorityPassBoughtBeforeFreeApplicationIsRefunded() {
+        PassengerTicket pass = ticket(PassengerTicketStatus.ISSUED, null);
+        pass.setRiderClassApplied(RiderClass.PRIORITY);
+        pass.setPricePaidVnd(250_000L);
+        when(products.findById(PRODUCT_ID)).thenReturn(Optional.of(product("MONTH")));
+        when(tickets.findRefundCandidates(eq(ACCOUNT), any(), eq(RiderClass.PRIORITY), any(), any())).thenReturn(List.of(pass));
+
+        service.refundOnApproval(entitlement(), type("FREE"), REVIEWER);
+
+        assertThat(pass.getRefundedVnd()).isEqualTo(250_000L);
+    }
 }

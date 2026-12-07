@@ -206,7 +206,7 @@ export function ProfileEditor() {
           <Button
             type="link"
             className="!px-0"
-            onClick={() => document.getElementById("profile-documents")?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() => document.getElementById("passenger-verify-history")?.scrollIntoView({ behavior: "smooth" })}
           >
             {t("profile.scrollToDocuments", { fallback: "Xem tất cả hồ sơ đã nộp" })}
           </Button>

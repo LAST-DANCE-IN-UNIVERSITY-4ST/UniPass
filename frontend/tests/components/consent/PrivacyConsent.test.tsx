@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
 import { describe, expect, it } from "vitest"
-import { PhotoPrivacyNote, PrivacyConsent } from "../../../src/features/consent/components/PrivacyConsent"
+import { PrivacyConsent } from "../../../src/features/consent/components/PrivacyConsent"
 
 function Harness() {
   const [checked, setChecked] = useState(false)
@@ -31,8 +31,4 @@ describe("PrivacyConsent (UNI-97 Q81)", () => {
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true)
   })
 
-  it("the photo note says the photos are used only to review eligibility", () => {
-    render(<PhotoPrivacyNote />)
-    expect(screen.getByText(/chỉ dùng để xét duyệt đối tượng sử dụng dịch vụ/)).toBeTruthy()
-  })
 })

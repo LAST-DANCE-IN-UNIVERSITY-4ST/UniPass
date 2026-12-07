@@ -1,5 +1,5 @@
 import { apiBasePath, apiFormRequest, apiRequest, ensureCsrfToken } from "../lib/api/apiClient"
-import { compressImageForUpload } from "../lib/images/compressImage"
+import { preparePhotoForUpload } from "../lib/images/preparePhotoForUpload"
 import type {
   EntitlementApplicationDto,
   EntitlementOcrDto,
@@ -12,6 +12,11 @@ export function listEntitlementTypes(): Promise<EntitlementTypeDto[]> {
 
 export function listMyEntitlements(): Promise<EntitlementApplicationDto[]> {
   return apiRequest<EntitlementApplicationDto[]>("/passengers/me/entitlements")
+}
+
+/** Person aged 60 or older: open the staff file that only needs the citizen ID plus a face photo. */
+export function openSeniorFaceReview(): Promise<EntitlementApplicationDto> {
+  return apiRequest<EntitlementApplicationDto>("/passengers/me/entitlements/senior-face", { method: "POST" })
 }
 
 export type SubmitEntitlementInput = {
@@ -31,8 +36,8 @@ export type SubmitEntitlementInput = {
 /** The proof photos are shrunk at the same time before they are sent (UNI-86 Q6). */
 export async function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
   const [photoEvidence, photoExtra] = await Promise.all([
-    compressImageForUpload(input.photoEvidence),
-    input.photoExtra ? compressImageForUpload(input.photoExtra) : Promise.resolve(undefined),
+    preparePhotoForUpload(input.photoEvidence),
+    input.photoExtra ? preparePhotoForUpload(input.photoExtra) : Promise.resolve(undefined),
   ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
@@ -56,8 +61,8 @@ export async function ocrEntitlementEvidence(input: {
   photoExtra?: File
 }): Promise<EntitlementOcrDto> {
   const [photoEvidence, photoExtra] = await Promise.all([
-    compressImageForUpload(input.photoEvidence),
-    input.photoExtra ? compressImageForUpload(input.photoExtra) : Promise.resolve(undefined),
+    preparePhotoForUpload(input.photoEvidence),
+    input.photoExtra ? preparePhotoForUpload(input.photoExtra) : Promise.resolve(undefined),
   ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)

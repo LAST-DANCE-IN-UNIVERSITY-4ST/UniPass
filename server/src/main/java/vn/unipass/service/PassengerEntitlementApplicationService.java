@@ -19,6 +19,12 @@ public interface PassengerEntitlementApplicationService {
     List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId);
 
     /**
+     * Opens the staff review file for a rider aged 60 or older whose citizen ID is already filed.
+     * No paper proof. The next step is a face photo on this application.
+     */
+    EntitlementApplicationResponse openSeniorFaceReview(UUID userAccountId);
+
+    /**
      * Submit with proof image(s) for the entitlement type (student card, poor-household cert, …).
      * {@code photoExtra} is optional (second page for FREE_POOR).
      */

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -80,6 +81,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     SystemLogService systemLogService;
     Clock clock;
     NotificationPublisher notificationPublisher;
+    EntitlementFacePhotoReuse entitlementFacePhotoReuse;
 
     @Override
     @Transactional(readOnly = true)
@@ -93,7 +95,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EntitlementApplicationResponse> listMyApplications(UUID userAccountId) {
         log.info("[PassengerEntitlementApplicationService.listMyApplications] user {}", userAccountId);
         Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
@@ -101,6 +103,57 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         return passengerEntitlementRepository.findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId()).stream()
                 .map(row -> toResponse(row, passenger.getFullName()))
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public EntitlementApplicationResponse openSeniorFaceReview(UUID userAccountId) {
+        log.info("[PassengerEntitlementApplicationService.openSeniorFaceReview] user {}", userAccountId);
+        Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerIdentity card = passengerIdentityRepository.findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .orElseThrow(() -> new AppException(ErrorCode.IDENTITY_NOT_FOUND));
+        LocalDate dob = card.getIdDateOfBirth() != null ? card.getIdDateOfBirth() : passenger.getDateOfBirth();
+        boolean senior = dob != null && Period.between(dob, LocalDate.now(clock)).getYears() >= 60;
+        boolean cardFiled = card.getReviewStatus() == IdentityReviewStatus.PENDING
+                || card.getReviewStatus() == IdentityReviewStatus.APPROVED;
+        if (!senior || !cardFiled) {
+            throw new AppException(ErrorCode.ENTITLEMENT_SENIOR_ONLY);
+        }
+        EntitlementType elderly = entitlementTypeRepository.findByEntitlementCode("FREE_ELDERLY")
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        LocalDate today = LocalDate.now(clock);
+        List<PassengerEntitlement> pending = passengerEntitlementRepository
+                .findByPassengerIdAndApprovalStatus(passenger.getPassengerId(), "PENDING");
+        Optional<PassengerEntitlement> seniorPending = pending.stream()
+                .filter(row -> elderly.getEntitlementTypeId().equals(row.getEntitlementTypeId()))
+                .findFirst();
+        if (seniorPending.isPresent()) {
+            return toResponse(seniorPending.get(), passenger.getFullName());
+        }
+        if (!pending.isEmpty()) {
+            throw new AppException(ErrorCode.ENTITLEMENT_PENDING_EXISTS);
+        }
+        if (passengerEntitlementRepository.existsActiveApproved(passenger.getPassengerId(), elderly.getEntitlementTypeId(), today)) {
+            return passengerEntitlementRepository.findByPassengerIdAndApprovalStatus(passenger.getPassengerId(), "APPROVED").stream()
+                    .filter(row -> elderly.getEntitlementTypeId().equals(row.getEntitlementTypeId()))
+                    .findFirst()
+                    .map(row -> toResponse(row, passenger.getFullName()))
+                    .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_ACTIVE_EXISTS));
+        }
+        PassengerEntitlement created = passengerEntitlementRepository.saveAndFlush(PassengerEntitlement.builder()
+                .passengerId(passenger.getPassengerId())
+                .entitlementTypeId(elderly.getEntitlementTypeId())
+                .approvalStatus("PENDING")
+                .validFrom(today)
+                .sourceChannel("APP")
+                .matchNote("Người cao tuổi: căn cước và ảnh khuôn mặt. Không giấy tờ khác.")
+                .createdBy(userAccountId)
+                .updatedBy(userAccountId)
+                .build());
+        systemLogService.log("PassengerEntitlementApplicationService", "openSeniorFaceReview", "INFO",
+                "passenger=" + passenger.getPassengerId() + " entitlement=" + created.getPassengerEntitlementId());
+        return toResponse(created, passenger.getFullName());
     }
 
     @Override
@@ -148,7 +201,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         LocalDate contactBirth = card != null && card.getIdDateOfBirth() != null ? card.getIdDateOfBirth() : dateOfBirth;
         validateContact(contactName, contactBirth, phoneNumber, type.getEntitlementCode(), issuerName);
         validateImage(photoEvidence);
-        boolean allowExtra = "FREE_POOR".equals(type.getEntitlementCode());
+        boolean allowExtra = allowsSecondPage(type.getEntitlementCode());
         if (photoExtra != null && !photoExtra.isEmpty()) {
             if (!allowExtra) {
                 throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
@@ -224,6 +277,9 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             String typedExpiry) {
         if (card == null) {
             return "Chưa có dữ liệu căn cước để đối chiếu.";
+        }
+        if (isPdf(primary) || isPdf(extra)) {
+            return "Giấy tờ PDF, cần nhân viên đối chiếu.";
         }
         EntitlementOcrResponse document;
         try {
@@ -352,6 +408,24 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         }
     }
 
+    /** Second page is optional: a one-sided letter must not block submit. */
+    private static boolean allowsSecondPage(String entitlementCode) {
+        return "FREE_POOR".equals(entitlementCode)
+                || "FREE_DISABLED".equals(entitlementCode)
+                || "FREE_MERIT".equals(entitlementCode)
+                || "PRIORITY_STUDENT".equals(entitlementCode)
+                || "PRIORITY_IZ_WORKER".equals(entitlementCode);
+    }
+
+    private static boolean isPdf(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return false;
+        }
+        String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        return "application/pdf".equals(type) || name.endsWith(".pdf");
+    }
+
     private static boolean requiresIssuerName(String entitlementCode) {
         return "PRIORITY_STUDENT".equals(entitlementCode)
                 || "FREE_POOR".equals(entitlementCode)
@@ -365,6 +439,13 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             throw new AppException(ErrorCode.EVIDENCE_FILE_EMPTY);
         }
         String contentType = evidenceFile.getContentType() == null ? "" : evidenceFile.getContentType().toLowerCase(Locale.ROOT);
+        if (isPdf(evidenceFile)) {
+            EvidenceValidator.validateContentType(
+                    contentType.isBlank() ? "application/pdf" : contentType,
+                    evidenceFile.getOriginalFilename());
+            EvidenceValidator.validateSize(evidenceFile.getSize(), 5L * 1024 * 1024);
+            return;
+        }
         if (!IMAGE_TYPES.contains(contentType)) {
             throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
         }
@@ -388,6 +469,7 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
     private EntitlementApplicationResponse toResponse(PassengerEntitlement entitlement, String passengerFullName) {
         EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId())
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
+        entitlementFacePhotoReuse.copyOnto(entitlement.getPassengerId(), entitlement.getPassengerEntitlementId());
         List<EntitlementEvidenceResponse> evidence = entitlementEvidenceRepository
                 .findByPassengerEntitlementIdOrderByEvidenceIdAsc(entitlement.getPassengerEntitlementId())
                 .stream()
@@ -420,6 +502,9 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         }
         if (".webp".equals(ext)) {
             return "image/webp";
+        }
+        if (".pdf".equals(ext)) {
+            return "application/pdf";
         }
         return "image/jpeg";
     }

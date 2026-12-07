@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react"
 import { generateUUID } from "../../../lib/util/uuid"
 import { Alert, Button, Form, Input, InputNumber, Modal, Skeleton } from "antd"
+import { InfoCircleOutlined } from "@ant-design/icons"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { createTopUpRequest, getWalletPinStatus, topUpWallet } from "../../../services/walletService"
 import { payOrderInZaloPay, shouldPayInsideZaloPay, ZaloPayPayCancelled } from "../lib/zalopayBridge"
 import type { TopUpChannel, TopUpRequestDto, WalletBalanceDto } from "../../../types/wallet"
+import { formatVnd } from "../lib/ledgerLabel"
 import { PendingTopUps } from "./PendingTopUps"
 import { QuickAmountChips } from "./QuickAmountChips"
 import { ZaloPayScanPanel } from "./ZaloPayScanPanel"
@@ -174,7 +176,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
   if (pinSet === null) {
     return (
       <FormPanel>
-        <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
+        <FormPanelTitle>{t("wallet.singleRideTitle", { fallback: "Nạp tiền vé" })}</FormPanelTitle>
         <div className="p-4 sm:p-5">
           <Skeleton active paragraph={{ rows: 2 }} />
         </div>
@@ -194,7 +196,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
       />
     ) : (
       <FormPanel>
-        <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
+        <FormPanelTitle>{t("wallet.singleRideTitle", { fallback: "Nạp tiền vé" })}</FormPanelTitle>
         <div className="p-4 sm:p-5">
           <Alert
             type="warning"
@@ -234,9 +236,12 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
     )
   }
 
+  const chosen = typeof amountValue === "number" && amountValue > 0 ? formatVnd(amountValue) : null
+  const gateway = channel === "GATEWAY_SANDBOX" || channel === "GATEWAY_LIVE"
+
   return (
     <FormPanel>
-      <FormPanelTitle>{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</FormPanelTitle>
+      <FormPanelTitle>{t("wallet.singleRideTitle", { fallback: "Nạp tiền vé" })}</FormPanelTitle>
       <div className="p-4 sm:p-5">
         {redirecting ? (
           <Alert
@@ -254,65 +259,82 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
             title={t("wallet.channelNone", { fallback: "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau." })}
           />
         ) : (
-          <>
-            {channel === "GATEWAY_SANDBOX" || channel === "GATEWAY_LIVE" ? (
+          <Form form={form} layout="vertical" onFinish={(values) => void onAmountFinish(values)} className="flex flex-col gap-4">
+            {gateway ? (
               <PendingTopUps transitAccountId={transitAccountId} refreshToken={pendingRefresh} onResume={resumeOrder} />
             ) : null}
-            <div className="mb-3">
-              <QuickAmountChips selected={amountValue} onPick={(amount) => form.setFieldValue("amountVnd", amount)} />
-            </div>
-            <Form form={form} layout="inline" onFinish={(values) => void onAmountFinish(values)} className="flex flex-wrap gap-3">
-          <Form.Item<FormValues>
-            name="amountVnd"
-            className="!m-0 min-w-[220px] flex-1"
-            validateFirst
-            rules={[
-              { required: true, message: t("wallet.amountRequired", { fallback: "Vui lòng nhập số tiền cần nạp" }) },
-              {
-                type: "number",
-                min: MIN_AMOUNT_VND,
-                message: t("wallet.amountTooSmall", {
-                  minAmount: MIN_AMOUNT_VND.toLocaleString("vi-VN"),
-                  fallback: "Số tiền nạp tối thiểu là {{minAmount}}đ",
-                }),
-              },
-              {
-                type: "number",
-                max: MAX_AMOUNT_VND,
-                message: t("wallet.amountTooLarge", {
-                  maxAmount: MAX_AMOUNT_VND.toLocaleString("vi-VN"),
-                  fallback: "Số tiền nạp tối đa là {{maxAmount}}đ mỗi lần",
-                }),
-              },
-              {
-                validator: (_, value: number | undefined) =>
-                  value == null || value % AMOUNT_STEP_VND === 0
-                    ? Promise.resolve()
-                    : Promise.reject(
-                        new Error(
-                          t("wallet.amountNotMultiple", { fallback: "Số tiền nạp phải là bội số của 1.000đ" }),
-                        ),
-                      ),
-              },
-            ]}
-          >
-            <InputNumber<number>
-              className="w-full"
-              size="large"
-              min={MIN_AMOUNT_VND}
-              max={MAX_AMOUNT_VND}
-              step={AMOUNT_STEP_VND}
-              precision={0}
-              placeholder={t("wallet.amountPlaceholder", { fallback: "Nhập số tiền cần nạp" })}
-              formatter={(value) => (value ? `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "")}
-              parser={(value) => Number((value ?? "").replace(/[^\d]/g, "")) as unknown as number}
+            <QuickAmountChips
+              selected={amountValue}
+              onPick={(amount) => form.setFieldValue("amountVnd", amount)}
+              onCustom={() => {
+                form.setFieldValue("amountVnd", undefined)
+                document.getElementById("topup-amount")?.focus()
+              }}
             />
-          </Form.Item>
-          <Button type="primary" size="large" htmlType="submit">
-            {t("wallet.topUpButton", { fallback: "Nạp tiền" })}
-          </Button>
-        </Form>
-          </>
+            <Form.Item<FormValues>
+              name="amountVnd"
+              className="!mb-0"
+              label={t("wallet.amountLabel", { fallback: "Số tiền" })}
+              validateFirst
+              rules={[
+                { required: true, message: t("wallet.amountRequired", { fallback: "Vui lòng nhập số tiền cần nạp" }) },
+                {
+                  type: "number",
+                  min: MIN_AMOUNT_VND,
+                  message: t("wallet.amountTooSmall", {
+                    minAmount: MIN_AMOUNT_VND.toLocaleString("vi-VN"),
+                    fallback: "Số tiền nạp tối thiểu là {{minAmount}}đ",
+                  }),
+                },
+                {
+                  type: "number",
+                  max: MAX_AMOUNT_VND,
+                  message: t("wallet.amountTooLarge", {
+                    maxAmount: MAX_AMOUNT_VND.toLocaleString("vi-VN"),
+                    fallback: "Số tiền nạp tối đa là {{maxAmount}}đ mỗi lần",
+                  }),
+                },
+                {
+                  validator: (_, value: number | undefined) =>
+                    value == null || value % AMOUNT_STEP_VND === 0
+                      ? Promise.resolve()
+                      : Promise.reject(
+                          new Error(
+                            t("wallet.amountNotMultiple", { fallback: "Số tiền nạp phải là bội số của 1.000đ" }),
+                          ),
+                        ),
+                },
+              ]}
+            >
+              <InputNumber<number>
+                id="topup-amount"
+                className="w-full"
+                size="large"
+                min={MIN_AMOUNT_VND}
+                max={MAX_AMOUNT_VND}
+                step={AMOUNT_STEP_VND}
+                precision={0}
+                placeholder={t("wallet.amountPlaceholder", { fallback: "Nhập số tiền cần nạp" })}
+                formatter={(value) => (value ? `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "")}
+                parser={(value) => Number((value ?? "").replace(/[^\d]/g, "")) as unknown as number}
+              />
+            </Form.Item>
+            <div className="flex gap-2 rounded-xl border border-border bg-surface-muted p-3 text-sm leading-relaxed text-text-muted">
+              <InfoCircleOutlined aria-hidden className="mt-0.5 text-primary" />
+              <p className="m-0">
+                {t("wallet.policy", {
+                  fallback: "Số dư sau khi nạp không rút ra tiền mặt. Quẹt mã QR lúc lên xe và lúc xuống xe để chỉ trả đúng quãng đã đi.",
+                })}
+              </p>
+            </div>
+            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border bg-surface px-4 py-3 md:bottom-0 sm:-mx-5 sm:px-5">
+              <Button type="primary" size="large" htmlType="submit" block className="h-12">
+                {chosen
+                  ? t("wallet.confirmTopUp", { amount: chosen, fallback: "Xác nhận và nạp {{amount}}" })
+                  : t("wallet.topUpButton", { fallback: "Nạp tiền" })}
+              </Button>
+            </div>
+          </Form>
         )}
       </div>
 

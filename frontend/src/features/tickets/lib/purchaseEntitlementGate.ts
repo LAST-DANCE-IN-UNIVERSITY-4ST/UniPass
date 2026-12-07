@@ -10,9 +10,14 @@ function isActive(row: EntitlementApplicationDto, nowMs: number): boolean {
   return row.approvalStatus === "APPROVED" && (row.validTo == null || new Date(row.validTo).getTime() > nowMs)
 }
 
-function pendingNeedsFace(row: EntitlementApplicationDto): boolean {
-  if (row.approvalStatus !== "PENDING") return false
-  return !(row.evidenceFiles ?? []).some((f) => f.documentType === "FACE_PHOTO")
+function rowHasFace(row: EntitlementApplicationDto): boolean {
+  return (row.evidenceFiles ?? []).some((file) => file.documentType === "FACE_PHOTO")
+}
+
+/** A face already stored on another live application of this account is not asked for again. */
+function pendingNeedsFace(row: EntitlementApplicationDto, rows: EntitlementApplicationDto[]): boolean {
+  if (row.approvalStatus !== "PENDING" || rowHasFace(row)) return false
+  return !rows.some((other) => other.approvalStatus !== "REJECTED" && rowHasFace(other))
 }
 
 /** The FREE entitlement in force, for the "you ride free" screen; null when there is none. */
@@ -36,7 +41,7 @@ export function purchaseEntitlementGate(
     return { action: "confirm" }
   }
   const pending = rows.filter((row) => row.approvalStatus === "PENDING")
-  const needFace = pending.find(pendingNeedsFace)
+  const needFace = pending.find((row) => pendingNeedsFace(row, rows))
   if (needFace) {
     return { action: "face", passengerEntitlementId: needFace.passengerEntitlementId }
   }

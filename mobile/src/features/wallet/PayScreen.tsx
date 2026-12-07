@@ -220,6 +220,7 @@ export function PayScreen() {
             paidAt={paidAt}
             balanceVnd={balance?.balanceVnd ?? null}
             sandbox={sandbox}
+            onShowQr={() => router.replace("/tickets")}
             onBackToWallet={backToWallet}
             onTopUpMore={() => router.replace({ pathname: "/wallet", params: { tab: "topup" } })}
             onReceipt={balance ? () => void receipt() : undefined}

@@ -61,9 +61,10 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     Clock clock;
     NotificationPublisher notificationPublisher;
     ConcessionRefundService concessionRefundService;
+    EntitlementFacePhotoReuse entitlementFacePhotoReuse;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EntitlementApplicationResponse> listApplications(String approvalStatus) {
         log.info("[EntitlementReviewService.listApplications] status={}", approvalStatus);
         List<PassengerEntitlement> rows = approvalStatus == null || approvalStatus.isBlank()
@@ -73,7 +74,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public EntitlementApplicationResponse getApplication(UUID passengerEntitlementId) {
         log.info("[EntitlementReviewService.getApplication] {}", passengerEntitlementId);
         return toResponse(requireEntitlement(passengerEntitlementId));
@@ -121,7 +122,8 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         if (!"PENDING".equals(entitlement.getApprovalStatus())) {
             throw new AppException(ErrorCode.ENTITLEMENT_NOT_PENDING);
         }
-        // An application filed in the app carries the rider's face photo as evidence; staff cannot approve without it (UNI-90, 16/11/2026).
+        // An application filed in the app carries the rider's face photo. A later application reuses the photo already on file.
+        entitlementFacePhotoReuse.copyOnto(entitlement.getPassengerId(), passengerEntitlementId);
         if ("APP".equals(entitlement.getSourceChannel()) && entitlementEvidenceRepository
                 .findByPassengerEntitlementIdOrderByEvidenceIdAsc(passengerEntitlementId).stream()
                 .noneMatch(e -> "FACE_PHOTO".equals(e.getDocumentType()))) {
@@ -246,6 +248,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         String passengerName = passengerRepository.findById(entitlement.getPassengerId())
                 .map(Passenger::getFullName)
                 .orElse("");
+        entitlementFacePhotoReuse.copyOnto(entitlement.getPassengerId(), entitlement.getPassengerEntitlementId());
         List<EntitlementEvidenceResponse> evidence = entitlementEvidenceRepository
                 .findByPassengerEntitlementIdOrderByEvidenceIdAsc(entitlement.getPassengerEntitlementId())
                 .stream()

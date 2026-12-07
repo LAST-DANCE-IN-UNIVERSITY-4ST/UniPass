@@ -1,4 +1,6 @@
-import type { FraudExplanation, FraudReason } from "../../../types/fraud"
+import type { RouteMapStop } from "../../gate/components/RouteMap"
+import type { FraudEvidenceRide, FraudEvidenceTap, FraudExplanation, FraudReason } from "../../../types/fraud"
+import { fillPhrase, reasonPhrase } from "./fraudExplain"
 
 /** Plain Vietnamese names of the seven Guard features (hướng dẫn UNI-97 mục 4.3). */
 export const FEATURE_LABELS: Record<string, string> = {
@@ -21,17 +23,10 @@ export function parseExplanation(text: string): FraudExplanation {
   }
 }
 
-/** One sentence for a reason: the value, and how far it is from normal cards (z-score or the 99th percentile). */
+/** One plain sentence for a model reason: the measured value, compared with normal cards. */
 export function describeReason(reason: FraudReason): string {
-  const name = FEATURE_LABELS[reason.feature] ?? reason.feature
-  const value = Number.isInteger(reason.value) ? String(reason.value) : reason.value.toFixed(1)
-  if (reason.kind === "z" && reason.z !== undefined) {
-    return `${name}: ${value} (lệch ${Math.abs(reason.z).toFixed(1)} độ lệch chuẩn so với thẻ bình thường)`
-  }
-  if (reason.p99 !== undefined) {
-    return `${name}: ${value} (cao hơn mức 99% thẻ bình thường là ${reason.p99})`
-  }
-  return `${name}: ${value}`
+  const line = reasonPhrase(reason)
+  return fillPhrase(line.fallback, line.params)
 }
 
 /** Statuses a staff member may still choose from the current one (UNI-97 Q41 a: final states do not change). */
@@ -87,4 +82,100 @@ export function statusLabel(code: string): string {
 /** Plain Vietnamese for the role of a ride in an alert. */
 export function rideRoleLabel(code: string): string {
   return RIDE_ROLES[code] ?? code
+}
+
+const SCORE_TYPES: Record<string, string> = {
+  PERCENTILE: "Vị trí so với thẻ đi bình thường (gần 1 thì ít thẻ bình thường đáng nghi hơn)",
+  PROBABILITY: "Xác suất do model tính, chưa phải xác suất gian lận thật",
+}
+
+const MEDIUM_TYPES: Record<string, string> = {
+  APP_QR: "Thẻ ảo (mã QR)",
+  NFC_CARD: "Thẻ vật lý",
+  CCCD_CHIP: "Căn cước gắn chip",
+  BANK_CARD_EMV: "Thẻ ngân hàng",
+  PAPER_QR_TICKET: "Vé giấy mã QR",
+  STAMP_QR: "Tem mã QR",
+}
+
+const TAP_TYPES: Record<string, string> = { IN: "Lên", OUT: "Xuống", INSPECT: "Kiểm tra" }
+
+/** How the risk score was produced (hướng dẫn UNI-97, điểm phân vị hoặc xác suất chưa hiệu chuẩn). */
+export function scoreTypeLabel(code: string | undefined): string {
+  if (!code) return "—"
+  return SCORE_TYPES[code] ?? code
+}
+
+/** Plain name of a fare medium. The token is never shown. */
+export function mediumTypeLabel(code: string | null | undefined): string {
+  if (!code) return "—"
+  return MEDIUM_TYPES[code] ?? code
+}
+
+/** Boarding or alighting, for the timeline. */
+export function tapTypeLabel(code: string): string {
+  return TAP_TYPES[code] ?? code
+}
+
+/** One displayed feature row, in the fixed Guard order. A missing pair uses the sentinel 86.400 seconds (hướng dẫn mục 2). */
+export function featureRows(features: Record<string, number> | undefined): Array<{ key: string; label: string; text: string; missingPair: boolean }> {
+  if (!features) return []
+  return Object.keys(FEATURE_LABELS)
+    .filter((key) => typeof features[key] === "number")
+    .map((key) => {
+      const value = features[key]
+      const missingPair = key === "min_inter_tap_seconds" && value === 86400
+      return { key, label: FEATURE_LABELS[key], text: formatQuantity(key, value), missingPair }
+    })
+}
+
+function formatQuantity(key: string, value: number): string {
+  if (key === "max_implied_speed_kmh") return value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })
+  if (Number.isInteger(value)) return value.toLocaleString("vi-VN")
+  return value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })
+}
+
+/**
+ * Stops to draw: the card's taps that have coordinates, oldest first.
+ * When no tap has a coordinate, the boarding and alighting stops of the evidence rides.
+ */
+export function fraudMapStops(taps: readonly FraudEvidenceTap[], rides: readonly FraudEvidenceRide[]): RouteMapStop[] {
+  const fromTaps = taps.filter((tap) => tap.latitude != null && tap.longitude != null)
+  if (fromTaps.length > 0) {
+    return fromTaps.map((tap, index) => ({
+      id: `${tap.at}-${index}`,
+      code: tap.stopCode ?? "",
+      name: tap.stopName ?? tap.stopCode ?? "",
+      latitude: tap.latitude as number,
+      longitude: tap.longitude as number,
+      kind: index === 0 ? "board" : index === fromTaps.length - 1 ? "alight" : "stop",
+      detail: tap.routeCode ?? undefined,
+    }))
+  }
+  const fromRides: RouteMapStop[] = []
+  for (const ride of rides) {
+    if (ride.originLatitude != null && ride.originLongitude != null) {
+      fromRides.push({
+        id: `board-${ride.rideId}`,
+        code: ride.originStopCode ?? "",
+        name: ride.originStopName ?? "",
+        latitude: ride.originLatitude,
+        longitude: ride.originLongitude,
+        kind: "board",
+        detail: ride.routeCode ?? undefined,
+      })
+    }
+    if (ride.destinationLatitude != null && ride.destinationLongitude != null) {
+      fromRides.push({
+        id: `alight-${ride.rideId}`,
+        code: ride.destinationStopCode ?? "",
+        name: ride.destinationStopName ?? "",
+        latitude: ride.destinationLatitude,
+        longitude: ride.destinationLongitude,
+        kind: "alight",
+        detail: ride.routeCode ?? undefined,
+      })
+    }
+  }
+  return fromRides
 }

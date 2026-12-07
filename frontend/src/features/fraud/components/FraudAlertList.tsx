@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { AlertOutlined } from "@ant-design/icons"
-import { Alert, Button, Card, Popconfirm, Segmented, Space, Spin, Table, Tag, App } from "antd"
+import { Alert, Button, Card, Popconfirm, Segmented, Space, Spin, Table, Tag, Typography, App } from "antd"
 import type { TablePaginationConfig } from "antd"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -11,7 +11,8 @@ import { dismissFraudAlerts, listFraudAlerts } from "../../../services/fraudAler
 import { useAuthStore } from "../../../stores/authStore"
 import type { FraudAlertDto, FraudAlertStatus } from "../../../types/fraud"
 import { FraudAlertDrawer } from "./FraudAlertDrawer"
-import { alertTypeLabel, modeLabel, severityLabel, statusLabel } from "../lib/fraudView"
+import { listReasonPhrases, renderPhrase } from "../lib/fraudExplain"
+import { alertTypeLabel, modeLabel, parseExplanation, severityLabel, statusLabel } from "../lib/fraudView"
 import { RandomSamplesCard } from "./RandomSamplesCard"
 
 export function FraudAlertList() {
@@ -146,6 +147,17 @@ export function FraudAlertList() {
                 title: t("fraud.mode", { fallback: "Phương tiện" }),
                 dataIndex: "modeId",
                 render: (value: number | null) => modeLabel(value),
+              },
+              {
+                title: t("fraud.reasonShort", { fallback: "Vì sao có trong danh sách" }),
+                key: "reason",
+                render: (_value: unknown, row: FraudAlertDto) => (
+                  <Typography.Paragraph className="!mb-0 max-w-md" ellipsis={{ rows: 3 }}>
+                    {listReasonPhrases(parseExplanation(row.explanation), row.alertType)
+                      .map((line) => renderPhrase(t, line))
+                      .join(" ")}
+                  </Typography.Paragraph>
+                ),
               },
               {
                 title: t("fraud.severity", { fallback: "Mức" }),

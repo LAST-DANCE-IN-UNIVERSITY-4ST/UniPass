@@ -1,7 +1,9 @@
 package vn.unipass.service.impl;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,6 +53,7 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
     SystemLogService systemLogService;
     Clock clock;
     NotificationPublisher notificationPublisher;
+    EntitlementDerivationServiceImpl entitlementDerivationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -134,17 +137,35 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         identity.setPrimary(true);
         passengerIdentityRepository.saveAndFlush(identity);
 
+        boolean profileChanged = false;
+        if (identity.getIdFullName() != null && !identity.getIdFullName().equals(passenger.getFullName())) {
+            passenger.setFullName(identity.getIdFullName());
+            profileChanged = true;
+        }
+        if (passenger.getDateOfBirth() == null && identity.getIdDateOfBirth() != null) {
+            passenger.setDateOfBirth(identity.getIdDateOfBirth());
+            profileChanged = true;
+        }
         if (passenger.getVerificationLevel() != PassengerVerificationLevel.EKYC_ID) {
             passenger.setVerificationLevel(PassengerVerificationLevel.COUNTER_VERIFIED);
+            profileChanged = true;
+        }
+        if (profileChanged) {
             passenger.setUpdatedBy(reviewerUserAccountId);
             passengerRepository.saveAndFlush(passenger);
         }
+        LocalDate today = LocalDate.now(clock);
+        entitlementDerivationService.deriveForPassengerId(passenger.getPassengerId(), today);
+        int ageYears = passenger.getDateOfBirth() == null ? -1 : Period.between(passenger.getDateOfBirth(), today).getYears();
+        String nextStep = ageYears >= 60
+                ? "Bạn được miễn tiền vé. Không cần mua vé. Quẹt thẻ khi lên xe và xuống xe."
+                : "Bạn đã có thể nộp hồ sơ miễn giảm trên ứng dụng.";
 
         // Tells the passenger the review result (UNI-81 Q5, B15).
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
                 Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
                         "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
-                        "nextStep", "Bạn đã có thể nộp hồ sơ miễn giảm trên ứng dụng."),
+                        "nextStep", nextStep),
                 Map.of(), Map.of("passengerIdentityId", passengerIdentityId)));
         systemLogService.log("IdentityReviewService", "approve", "INFO",
                 "identity=" + passengerIdentityId + " passenger=" + passenger.getPassengerId());

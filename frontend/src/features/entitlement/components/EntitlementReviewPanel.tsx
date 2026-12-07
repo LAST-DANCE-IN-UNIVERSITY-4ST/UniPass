@@ -9,6 +9,7 @@ import { ReviewWorkbench, type ReviewItem } from "../../../components/review/Rev
 import type { EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
+import { entitlementDisplayName } from "../lib/entitlementDisplayName"
 import { approveEntitlement, listReviewEntitlements, rejectEntitlement } from "../../../services/entitlementService"
 import { useNotificationStore } from "../../../stores/notificationStore"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
@@ -132,7 +133,7 @@ export function EntitlementReviewPanel() {
     (row: EntitlementApplicationDto) => row.passengerFullName?.trim() || t("review.noName", { fallback: "Chưa có họ tên" }),
     [t],
   )
-  const groupOf = useCallback((code: string) => t(`entitlement.code.${code}`, { fallback: code }), [t])
+  const groupOf = useCallback((code: string) => entitlementDisplayName(code, t), [t])
 
   const describe = useCallback(
     (row: EntitlementApplicationDto): ReviewItem => ({
@@ -150,10 +151,14 @@ export function EntitlementReviewPanel() {
   )
 
   const evidenceOf = (row: EntitlementApplicationDto): EvidenceImageItem[] =>
-    (row.evidenceFiles ?? []).filter((file) => file.documentType !== FACE_PHOTO).map((file, index) => ({
+    (row.evidenceFiles ?? []).filter((file) => file.documentType !== FACE_PHOTO).map((file) => ({
       url: `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${file.evidenceId}/download`,
       signed: true,
-      label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${index + 1} (${file.documentType})`,
+      label: file.documentType === "FACE_PHOTO"
+        ? t("entitlement.proofFace", { fallback: "Ảnh khuôn mặt" })
+        : file.documentType.endsWith("_EXTRA")
+          ? t("entitlement.proofBack", { fallback: "Mặt sau giấy tờ" })
+          : t("entitlement.proofFront", { fallback: "Mặt trước giấy tờ" }),
     }))
 
   const renderDetail = (row: EntitlementApplicationDto) => (

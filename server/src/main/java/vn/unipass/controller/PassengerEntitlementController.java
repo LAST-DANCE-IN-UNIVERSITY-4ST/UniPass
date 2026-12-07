@@ -51,6 +51,18 @@ public class PassengerEntitlementController {
                 passengerEntitlementApplicationService.listEvidenceRequiredTypes());
     }
 
+    @Operation(summary = "Open the senior face-photo file for staff",
+            description = "Rider aged 60 or older with a filed citizen ID. No paper proof. Returns the pending FREE_ELDERLY application the face photo is stored on.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Pending or already approved senior application."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Not a senior, or the citizen ID is not filed (ENTITLEMENT_SENIOR_ONLY).")
+    })
+    @PostMapping("/passengers/me/entitlements/senior-face")
+    public ApiResponse<EntitlementApplicationResponse> openSeniorFace() {
+        return ApiResponse.success(ResponseMessage.ENTITLEMENT_SUBMIT_SUCCESS,
+                passengerEntitlementApplicationService.openSeniorFaceReview(currentUserService.currentUserId()));
+    }
+
     @Operation(summary = "List my entitlement applications",
             description = "History of the caller's applications including evidence metadata. Source: UNI-102 Q3 b.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({

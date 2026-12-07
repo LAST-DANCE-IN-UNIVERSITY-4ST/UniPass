@@ -5,6 +5,7 @@ import { Button, Pagination, Tag } from "antd"
 import { EyeOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
+import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
 import { sortEntitlementHistory } from "../lib/entitlementHistoryDates"
 
 const STATUS_TONE: Record<string, string> = { APPROVED: "success", PENDING: "processing", REJECTED: "error" }
@@ -43,7 +44,7 @@ export function ProfileEntitlementHistoryTable({ rows, onViewDetail }: Props) {
         {pageData.map((row) => (
           <li key={row.passengerEntitlementId} className="flex items-center gap-2 py-3 first:pt-0">
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
-              {t(`entitlement.code.${row.entitlementCode}`, { fallback: row.entitlementCode })}
+              {entitlementDisplayName(row.entitlementCode, t)}
             </span>
             <Tag color={STATUS_TONE[row.approvalStatus] ?? "default"} className="!m-0 shrink-0 text-xs font-semibold">
               {statusLabel(row.approvalStatus)}

@@ -17,7 +17,6 @@ import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.FraudAlertMapper;
 import vn.unipass.repository.FraudAlertRepository;
-import vn.unipass.repository.FraudAlertRideRepository;
 import vn.unipass.service.FraudAlertQueryService;
 import vn.unipass.service.SystemLogService;
 
@@ -31,7 +30,7 @@ public class FraudAlertQueryServiceImpl implements FraudAlertQueryService {
     private static final int MAX_PAGE_SIZE = 100;
 
     FraudAlertRepository fraudAlertRepository;
-    FraudAlertRideRepository fraudAlertRideRepository;
+    FraudAlertEvidenceReader evidenceReader;
     FraudAlertMapper fraudAlertMapper;
     FraudAlertScope fraudAlertScope;
     SystemLogService systemLogService;
@@ -84,7 +83,10 @@ public class FraudAlertQueryServiceImpl implements FraudAlertQueryService {
                 .orElseThrow(() -> new AppException(ErrorCode.FRAUD_ALERT_NOT_FOUND));
         fraudAlertScope.requireCanSee(alert, fraudAlertScope.viewer());
         FraudAlertDetailResponse response = fraudAlertMapper.toDetailResponse(alert);
-        response.setRides(fraudAlertRideRepository.findByFraudAlertId(alertId).stream().map(fraudAlertMapper::toEvidence).toList());
+        response.setOrganizationName(evidenceReader.organizationName(alert.getOrganizationId()));
+        response.setMediumType(evidenceReader.mediumType(alert.getFareMediumId()));
+        response.setRides(evidenceReader.rides(alertId));
+        response.setTaps(evidenceReader.taps(alert.getFareMediumId(), alert.getCreatedAt()));
         return response;
     }
 }

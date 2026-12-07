@@ -109,7 +109,8 @@ class IdentityVerificationUnitTest {
                 passengerIdentityMapper,
                 systemLogService,
                 CLOCK,
-                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class),
+                entitlementDerivationService);
     }
 
     @Test

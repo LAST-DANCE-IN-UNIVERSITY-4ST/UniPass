@@ -14,12 +14,14 @@ import { EntitlementApplyForm } from "../../entitlement/components/EntitlementAp
 type Props = {
   /** True when the citizen ID is approved: the benefit form unlocks only then (UNI-103 Q10 a). */
   identityApproved: boolean
+  /** Mua vé: chỉ học sinh / CN KCN (PRIORITY). */
+  priorityOnly?: boolean
   /** After submit, pass the new application id so face opens even before list API catches up. */
   onContinue: (justSubmittedEntitlementId?: string) => void
 }
 
 /** Step 3 of buying a ticket: "Có" opens the benefit form (pick the group, upload the proof), "Không" goes straight on. UNI-90 Q11. */
-export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
+export function PurchaseBenefitStep({ identityApproved, priorityOnly = false, onContinue }: Props) {
   const { t } = useTranslation()
   const [wants, setWants] = useState<"NO" | "YES">("NO")
   const [applications, setApplications] = useState<EntitlementApplicationDto[]>([])
@@ -53,17 +55,22 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
   }
 
   const handleSubmitted = (created: EntitlementApplicationDto) => {
-    setApplications((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
-    if (created.approvalStatus === "PENDING") {
-      queueMicrotask(() => onContinue(created.passengerEntitlementId))
-    }
+    const next = [created, ...applications.filter((row) => row.passengerEntitlementId !== created.passengerEntitlementId)]
+    setApplications(next)
+    if (created.approvalStatus !== "PENDING") return
+    const gate = purchaseEntitlementGate(next)
+    queueMicrotask(() => onContinue(gate.action === "face" ? created.passengerEntitlementId : undefined))
   }
+
+  const benefitTitle = priorityOnly
+    ? t("ticket.purchase.priorityBenefitTitle", { fallback: "Giá ưu đãi vé tháng (học sinh, sinh viên, CN KCN)" })
+    : t("ticket.purchase.benefitTitle", { fallback: "Bạn có thuộc đối tượng được miễn, giảm giá vé không?" })
 
   if (skipToConfirm === "approved") {
     return (
       <PurchaseStepShell
         icon={PercentageOutlined}
-        title={t("ticket.purchase.benefitTitle", { fallback: "Bạn có thuộc đối tượng được miễn, giảm giá vé không?" })}
+        title={benefitTitle}
         footer={
           <Button type="primary" size="large" onClick={continueOn} className="h-12 min-w-56 rounded-full font-semibold">
             {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}
@@ -88,7 +95,7 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
     return (
       <PurchaseStepShell
         icon={PercentageOutlined}
-        title={t("ticket.purchase.benefitTitle", { fallback: "Bạn có thuộc đối tượng được miễn, giảm giá vé không?" })}
+        title={benefitTitle}
         footer={
           <Button type="primary" size="large" onClick={continueOn} className="h-12 min-w-56 rounded-full font-semibold">
             {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}
@@ -113,11 +120,17 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
   return (
     <PurchaseStepShell
       icon={PercentageOutlined}
-      title={t("ticket.purchase.benefitTitle", { fallback: "Bạn có thuộc đối tượng được miễn, giảm giá vé không?" })}
-      subtitle={t("ticket.purchase.benefitSubtitle", {
-        fallback:
-          "Miễn giá vé: người có công, người khuyết tật, người cao tuổi, trẻ em dưới 6 tuổi, nhân khẩu hộ nghèo. Giảm giá vé tháng: học sinh, sinh viên, công nhân khu công nghiệp.",
-      })}
+      title={benefitTitle}
+      subtitle={
+        priorityOnly
+          ? t("ticket.purchase.priorityBenefitSubtitle", {
+              fallback: "Chỉ áp dụng khi mua vé tháng đa phương thức. Miễn phí vé (cao tuổi, hộ nghèo…) đăng ký ở mục Đăng ký đối tượng ưu tiên trên Trang chủ.",
+            })
+          : t("ticket.purchase.benefitSubtitle", {
+              fallback:
+                "Miễn giá vé: người có công, người khuyết tật, người cao tuổi, trẻ em dưới 6 tuổi, nhân khẩu hộ nghèo. Giảm giá vé tháng: học sinh, sinh viên, công nhân khu công nghiệp.",
+            })
+      }
       footer={
         <Button type="primary" size="large" onClick={continueOn} className="h-12 min-w-56 rounded-full font-semibold">
           {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}
@@ -125,19 +138,26 @@ export function PurchaseBenefitStep({ identityApproved, onContinue }: Props) {
       }
     >
       <Segmented<"NO" | "YES">
-        block
-        size="large"
-        value={wants}
-        onChange={setWants}
-        options={[
-          { value: "NO", label: t("ticket.purchase.benefitNo", { fallback: "Không" }) },
-          { value: "YES", label: t("ticket.purchase.benefitYes", { fallback: "Có, tôi thuộc đối tượng miễn giảm" }) },
-        ]}
-      />
+          block
+          size="large"
+          value={wants}
+          onChange={setWants}
+          options={[
+            { value: "NO", label: t("ticket.purchase.benefitNo", { fallback: "Không" }) },
+            {
+              value: "YES",
+              label: priorityOnly
+                ? t("ticket.purchase.priorityBenefitYes", { fallback: "Có — học sinh / SV / CN KCN" })
+                : t("ticket.purchase.benefitYes", { fallback: "Có, tôi thuộc đối tượng miễn giảm" }),
+            },
+          ]}
+        />
       {wants === "YES" ? <ConcessionRefundPolicyNote /> : null}
       {wants === "YES" ? (
         <EntitlementApplyForm
           verificationUnlocked={identityApproved}
+          entitlementClassFilter={priorityOnly ? "PRIORITY" : undefined}
+          compactUi={priorityOnly}
           onApplicationsChange={setApplications}
           onSubmitted={handleSubmitted}
         />

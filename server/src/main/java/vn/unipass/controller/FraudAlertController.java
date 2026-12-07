@@ -53,7 +53,8 @@ public class FraudAlertController {
         return ApiResponse.success(ResponseMessage.LIST_FRAUD_ALERTS_SUCCESS, fraudAlertQueryService.list(status, page, size));
     }
 
-    @Operation(summary = "One fraud alert", description = "The alert with its reasons and the rides that are its evidence. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.")
+    @Operation(summary = "One fraud alert", description = "The alert with its reasons, the seven features in the explanation, the evidence rides "
+            + "(route and the two stops) and the card's taps in the previous 24 hours. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller holds neither permission."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No alert with this id.")})

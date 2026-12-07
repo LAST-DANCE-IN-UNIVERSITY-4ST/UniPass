@@ -59,7 +59,8 @@ class EntitlementReviewRefundFailureTest {
         when(mapper.toApplicationResponse(any(), any(), any(), any(), any())).thenReturn(mock(EntitlementApplicationResponse.class));
         Clock clock = Clock.fixed(Instant.parse("2026-11-10T03:00:00Z"), ZoneOffset.UTC);
         EntitlementReviewServiceImpl service = new EntitlementReviewServiceImpl(entitlements, mock(EntitlementEvidenceRepository.class), types,
-                mock(PassengerRepository.class), staff, mock(EvidenceStorage.class), mapper, systemLog, clock, mock(NotificationPublisher.class), refunds);
+                mock(PassengerRepository.class), staff, mock(EvidenceStorage.class), mapper, systemLog, clock, mock(NotificationPublisher.class),
+                refunds, mock(EntitlementFacePhotoReuse.class));
 
         EntitlementApplicationResponse response = service.approve(ENTITLEMENT, REVIEWER);
 

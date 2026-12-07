@@ -34,6 +34,8 @@ import vn.unipass.dto.response.ticket.PassengerTicketResponse;
 import vn.unipass.dto.response.ticket.PayTicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
+import vn.unipass.entity.Passenger;
+import vn.unipass.entity.PassengerIdentity;
 import vn.unipass.entity.PassengerTicket;
 import vn.unipass.entity.Payment;
 import vn.unipass.entity.TicketOrder;
@@ -45,7 +47,9 @@ import vn.unipass.enums.AllocationStatus;
 import vn.unipass.enums.IdempotencyScope;
 import vn.unipass.enums.LedgerDirection;
 import vn.unipass.enums.LedgerEntryType;
+import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.enums.OrderChannel;
+import vn.unipass.enums.PassengerVerificationLevel;
 import vn.unipass.enums.PassengerTicketStatus;
 import vn.unipass.enums.PaymentDirection;
 import vn.unipass.enums.PaymentMethod;
@@ -56,6 +60,10 @@ import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.TicketOrderMapper;
+import vn.unipass.repository.EntitlementEvidenceRepository;
+import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerIdentityRepository;
+import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.PassengerTicketRepository;
 import vn.unipass.repository.PaymentRepository;
 import vn.unipass.repository.TicketNumberJdbcRepository;
@@ -93,6 +101,10 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     private static final String TIME_PASS = "TIME_PASS";
 
     TransitAccountRepository transitAccountRepository;
+    PassengerRepository passengerRepository;
+    PassengerIdentityRepository passengerIdentityRepository;
+    PassengerEntitlementRepository passengerEntitlementRepository;
+    EntitlementEvidenceRepository entitlementEvidenceRepository;
     TicketProductRepository ticketProductRepository;
     TicketPriceRepository ticketPriceRepository;
     TicketOrderRepository ticketOrderRepository;
@@ -123,6 +135,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         log.info("[TicketOrderService.createOrder] user={}, account={}, lines={}", userId, request.getTransitAccountId(), request.getLines().size());
         TransitAccount account = requireOwnedActiveAccount(userId, request.getTransitAccountId());
         refuseWhenFreeEntitled(userId, account);
+        requireVerifiedIdentityAndFace(userId);
 
         List<TicketOrderCalculator.Line> lines = request.getLines().stream()
                 .map(line -> new TicketOrderCalculator.Line(line.getProductCode(), line.getQuantity()))
@@ -130,6 +143,36 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.TICKET_ORDER, userId, idempotencyKey,
                 TicketOrderCalculator.createFingerprint(account.getTransitAccountId(), lines), HttpStatus.CREATED.value());
         return idempotencyService.execute(idempotency, TicketOrderResponse.class, () -> placeOrder(userId, account, request, idempotencyKey));
+    }
+
+    // A day, week or month pass needs a verified citizen ID and a face on file. A single ride does not use this order.
+    private void requireVerifiedIdentityAndFace(UUID userId) {
+        Passenger passenger = passengerRepository.findByUserAccountId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerIdentity identity = passengerIdentityRepository
+                .findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .orElse(null);
+        boolean verified = passenger.getVerificationLevel() == PassengerVerificationLevel.EKYC_ID
+                || passenger.getVerificationLevel() == PassengerVerificationLevel.COUNTER_VERIFIED
+                || (identity != null && identity.getReviewStatus() == IdentityReviewStatus.APPROVED);
+        boolean face = hasFaceOnFile(passenger.getPassengerId(), identity);
+        if (!verified || !face) {
+            log.warn("[TicketOrderService.createOrder] user {} has no verified identity and face for a period pass", userId);
+            throw new AppException(ErrorCode.PERIOD_PASS_IDENTITY_REQUIRED);
+        }
+    }
+
+    private boolean hasFaceOnFile(UUID passengerId, PassengerIdentity identity) {
+        if (identity != null && identity.getReviewStatus() == IdentityReviewStatus.APPROVED
+                && identity.getPhotoStorageKey() != null && !identity.getPhotoStorageKey().isBlank()) {
+            return true;
+        }
+        return passengerEntitlementRepository.findByPassengerIdOrderByCreatedAtDesc(passengerId).stream()
+                .filter(row -> !"REJECTED".equals(row.getApprovalStatus()))
+                .anyMatch(row -> entitlementEvidenceRepository
+                        .findByPassengerEntitlementIdOrderByEvidenceIdAsc(row.getPassengerEntitlementId())
+                        .stream()
+                        .anyMatch(file -> "FACE_PHOTO".equals(file.getDocumentType())));
     }
 
     // A rider with a FREE entitlement in force needs no ticket, so no order is placed (UNI-97, UNI-90 Q16/Q17 follow-up).

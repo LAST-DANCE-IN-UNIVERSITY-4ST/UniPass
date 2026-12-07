@@ -136,7 +136,10 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             UUID userAccountId, String idNumber, MultipartFile photoFront, MultipartFile photoBack) {
         log.info("[PassengerIdentityApplicationService.submit] user={}", userAccountId);
         Passenger passenger = requirePassenger(userAccountId);
-        if (isVerifiedEnough(passenger.getVerificationLevel())) {
+        boolean cardOnFile = passengerIdentityRepository
+                .findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .isPresent();
+        if (isVerifiedEnough(passenger.getVerificationLevel()) && cardOnFile) {
             throw new AppException(ErrorCode.IDENTITY_ALREADY_VERIFIED);
         }
         if (passengerIdentityRepository.existsByPassengerIdAndReviewStatus(
@@ -211,7 +214,29 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             throw new AppException(ErrorCode.IDENTITY_ID_NUMBER_TAKEN);
         }
 
+        // OCR photos are not a chip read or VNeID. A rider aged 60 or older stays PENDING for staff
+        // to compare the portrait and the card (1 to 3 working days) before FREE_ELDERLY is granted.
+        if (seniorFromCard(card)) {
+            return holdSeniorForReview(passenger, identity);
+        }
         return approveByEkyc(passenger, identity, userAccountId, card);
+    }
+
+    private boolean seniorFromCard(CccdOcrResponse card) {
+        return IdentityMatchCalculator.parseDate(card.getDateOfBirth())
+                .map(dob -> Period.between(dob, LocalDate.now(clock)).getYears() >= 60)
+                .orElse(false);
+    }
+
+    private PassengerIdentityStatusResponse holdSeniorForReview(Passenger passenger, PassengerIdentity identity) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_RECEIVED, passenger.getPassengerId(),
+                Map.of("idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "submittedAt", NotificationFormats.dateTime(now)),
+                Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
+        systemLogService.log("PassengerIdentityApplicationService", "holdSeniorForReview", "INFO",
+                "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
+        return toStatus(passenger, identity);
     }
 
     // Reads both photos on the server (the browser's values are not trusted): the number must equal the one typed and the card must

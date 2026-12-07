@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -136,8 +137,7 @@ public class ConcessionRefundServiceImpl implements ConcessionRefundService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         LocalDate approvalDate = LedgerBusinessDate.of(clock.instant());
         List<Plan> plans = new ArrayList<>();
-        for (PassengerTicket ticket : passengerTicketRepository.findRefundCandidates(account.getTransitAccountId(), REFUNDABLE,
-                RiderClass.STANDARD, entitlement.getCreatedAt(), now)) {
+        for (PassengerTicket ticket : refundCandidates(account.getTransitAccountId(), type, entitlement.getCreatedAt(), now)) {
             planRefund(ticket, type, approvalDate).ifPresent(plans::add);
         }
         if (plans.isEmpty()) {
@@ -176,6 +176,21 @@ public class ConcessionRefundServiceImpl implements ConcessionRefundService {
         systemLogService.log(SERVICE, "refundOnApproval", "INFO", "Receipt " + receipt.getReceiptNo() + " refunded "
                 + receipt.getTotalRefundVnd() + " VND to account " + account.getTransitAccountId() + " for entitlement " + entitlementId);
         return Optional.of(receiptId);
+    }
+
+    // A priority approval refunds only a standard month pass bought after the application was filed (UNI-90 R3).
+    // A free approval also refunds a priority month pass bought earlier, such as a student pass bought before the free application.
+    private List<PassengerTicket> refundCandidates(UUID accountId, EntitlementType type, OffsetDateTime applicationFiledAt, OffsetDateTime approvedAt) {
+        boolean free = CLASS_FREE.equals(type.getEntitlementClass());
+        OffsetDateTime from = free ? OffsetDateTime.parse("1970-01-01T00:00:00Z") : applicationFiledAt;
+        List<PassengerTicket> found = new ArrayList<>(passengerTicketRepository.findRefundCandidates(
+                accountId, REFUNDABLE, RiderClass.STANDARD, from, approvedAt));
+        if (free) {
+            found.addAll(passengerTicketRepository.findRefundCandidates(
+                    accountId, REFUNDABLE, RiderClass.PRIORITY, from, approvedAt));
+            found.sort(Comparator.comparing(PassengerTicket::getPurchasedAt, Comparator.nullsLast(Comparator.naturalOrder())));
+        }
+        return found;
     }
 
     // Decides whether one pass is refunded and by how much; empty when it is not a month pass, is past its last day or has no gap to refund.

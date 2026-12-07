@@ -7,6 +7,7 @@ import { AuthenticatedEvidenceImages } from "../../../components/review/Authenti
 import type { EvidenceImageItem } from "../../../components/review/EvidenceImageModal"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
 import { myEntitlementEvidenceDownloadUrl } from "../../../services/entitlementService"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { formatUserWhen } from "../lib/formatUserWhen"
@@ -16,9 +17,11 @@ type Props = {
   detail: EntitlementApplicationDto | null
   onClose: () => void
   onAddFace?: (passengerEntitlementId: string) => void
+  /** Another live application of this account already has a face photo. */
+  faceOnFile?: boolean
 }
 
-export function ProfileEntitlementDetailModal({ detail, onClose, onAddFace }: Props) {
+export function ProfileEntitlementDetailModal({ detail, onClose, onAddFace, faceOnFile = false }: Props) {
   const { t } = useTranslation()
 
   const images = useMemo<EvidenceImageItem[]>(() => {
@@ -26,12 +29,17 @@ export function ProfileEntitlementDetailModal({ detail, onClose, onAddFace }: Pr
     return (detail.evidenceFiles ?? []).map((f, i) => ({
       url: myEntitlementEvidenceDownloadUrl(detail.passengerEntitlementId, f.evidenceId),
       signed: true,
-      label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1} (${f.documentType})`,
+      label: f.documentType === "FACE_PHOTO"
+        ? t("entitlement.proofFace", { fallback: "Ảnh khuôn mặt" })
+        : f.documentType.endsWith("_EXTRA")
+          ? t("entitlement.proofBack", { fallback: "Mặt sau giấy tờ" })
+          : t("entitlement.proofFront", { fallback: "Mặt trước giấy tờ" }),
     }))
   }, [detail, t])
 
   const needsFace =
     detail?.approvalStatus === "PENDING" &&
+    !faceOnFile &&
     !(detail.evidenceFiles ?? []).some((f) => f.documentType === "FACE_PHOTO")
 
   return (
@@ -71,9 +79,7 @@ export function ProfileEntitlementDetailModal({ detail, onClose, onAddFace }: Pr
         <>
           <Descriptions column={1} bordered size="small" styles={{ label: { width: "11rem", fontWeight: 500 } }}>
             <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>
-              {t(`entitlement.code.${detail.entitlementCode}`, {
-                fallback: detail.entitlementCode,
-              })}
+              {entitlementDisplayName(detail.entitlementCode, t)}
             </Descriptions.Item>
             <Descriptions.Item label={t("entitlement.class", { fallback: "Nhóm" })}>
               {detail.entitlementClass}

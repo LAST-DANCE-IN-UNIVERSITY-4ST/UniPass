@@ -42,6 +42,16 @@ describe("compressImageForUpload (UNI-86 Q6)", () => {
     expect(await compressImageForUpload(pdf)).toBe(pdf)
   })
 
+  it("U10 a WEBP is re-encoded as JPEG when the browser can decode it", async () => {
+    const webp = fileOf(2_000_000, "chat.webp", "image/webp")
+
+    const result = await compressImageForUpload(webp)
+
+    expect(result.type).toBe("image/jpeg")
+    expect(result.name).toBe("chat.jpg")
+    expect(result.size).toBeLessThan(webp.size)
+  })
+
   it("U10 a photo the browser cannot decode is returned as it is, without an error", async () => {
     vi.stubGlobal("createImageBitmap", vi.fn().mockRejectedValue(new Error("cannot decode")))
     const heic = fileOf(3_000_000, "iphone.png", "image/png")

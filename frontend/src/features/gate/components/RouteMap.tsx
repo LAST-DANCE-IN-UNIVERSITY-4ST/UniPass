@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import "leaflet/dist/leaflet.css"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { boundsOf, drawablePoints } from "../lib/mapGeometry"
+import { MapFullscreenFrame } from "./MapFullscreenFrame"
 
 /** One place on the map. `kind` decides the marker: terminals of a route, or the boarding and alighting stop of a ride. */
 export type RouteMapStop = {
@@ -69,6 +70,7 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
   })
   const geometry = stopsKey(stops)
   const vehicleMarker = useRef<VehicleMarker | null>(null)
+  const mapApi = useRef<{ invalidateSize: () => void } | null>(null)
   const vehicleNow = useRef(vehicle)
   // Keep the latest vehicle for the map effect below, which must not rebuild the map on every move.
   useEffect(() => {
@@ -157,6 +159,7 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
 
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 })
       // The diagram sits in a modal that is still sizing itself when Leaflet first measures the box.
+      mapApi.current = map
       const refreshSize = window.setTimeout(() => map.invalidateSize(), 200)
       const refreshAfterOpen = window.setTimeout(() => map.invalidateSize(), 450)
       const refreshAfterModal = window.setTimeout(() => map.invalidateSize(), 700)
@@ -165,6 +168,7 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
         window.clearTimeout(refreshAfterOpen)
         window.clearTimeout(refreshAfterModal)
         vehicleMarker.current = null
+        mapApi.current = null
         map.remove()
       }
     })
@@ -192,10 +196,10 @@ export function RouteMap({ stops, mode, drawLine = true, frameClassName, wheelZo
   }
 
   return (
-    <div
-      ref={holder}
-      role="img"
-      aria-label={ariaLabel}
+    <MapFullscreenFrame
+      holderRef={holder}
+      ariaLabel={ariaLabel}
+      onLayout={() => mapApi.current?.invalidateSize()}
       className={`z-0 w-full overflow-hidden rounded-xl border border-border ${frameClassName ?? "h-[320px] sm:h-[420px]"}`}
     />
   )

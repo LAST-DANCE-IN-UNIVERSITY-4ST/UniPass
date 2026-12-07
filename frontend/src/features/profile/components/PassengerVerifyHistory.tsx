@@ -82,7 +82,7 @@ export function PassengerVerifyHistory({ refreshKey = 0, alwaysShow = false, cla
   return (
     <>
       <Card
-        id="profile-documents"
+        id="passenger-verify-history"
         className={`rounded-lg border-border bg-surface w-full [&_.ant-card-body]:px-4 [&_.ant-card-body]:py-4 sm:[&_.ant-card-body]:px-6 ${className ?? ""}`}
         title={
           <Space size={8}>
@@ -134,7 +134,7 @@ export function PassengerVerifyHistory({ refreshKey = 0, alwaysShow = false, cla
                     </Typography.Text>
                     <Link href="/home#buy">
                       <Button type="primary" size="small">
-                        {t("profile.benefits.apply", { fallback: "Nộp hồ sơ khi mua vé" })}
+                        {t("profile.benefits.apply", { fallback: "Đăng ký trên Trang chủ" })}
                       </Button>
                     </Link>
                   </div>
@@ -149,6 +149,11 @@ export function PassengerVerifyHistory({ refreshKey = 0, alwaysShow = false, cla
       <ProfileIdentityDetailModal detail={identityDetail} onClose={() => setIdentityDetail(null)} />
       <ProfileEntitlementDetailModal
         detail={entitlementDetail}
+        faceOnFile={entitlementRows.some(
+          (row) =>
+            row.approvalStatus !== "REJECTED" &&
+            (row.evidenceFiles ?? []).some((file) => file.documentType === "FACE_PHOTO"),
+        )}
         onClose={() => setEntitlementDetail(null)}
         onAddFace={setFacePhotoFor}
       />

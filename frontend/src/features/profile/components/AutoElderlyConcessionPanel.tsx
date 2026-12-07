@@ -48,7 +48,7 @@ export function AutoElderlyConcessionPanel({ onRequestOtherBenefit }: Props) {
           })}
         </Typography.Paragraph>
         <div className="flex flex-wrap gap-3">
-          <Link href="/trips">
+          <Link href="/trips?tab=history">
             <Button type="primary" icon={<HistoryOutlined />}>
               {t("profile.autoElderly.buyTicket", { fallback: "Xem chuyến đi của tôi" })}
             </Button>

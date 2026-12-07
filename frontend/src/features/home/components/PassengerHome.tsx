@@ -1,40 +1,80 @@
 "use client"
 
-import { useCallback, useEffect, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { CompassOutlined, HomeOutlined, QrcodeOutlined, ScheduleOutlined, WalletOutlined } from "@ant-design/icons"
+import { HomeOutlined, QrcodeOutlined } from "@ant-design/icons"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { activateAppQr, listMyFareMedia } from "../../../services/fareMediumService"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { BuyTicketFlow } from "../../tickets/components/BuyTicketFlow"
+import { BuyConsentDialog } from "./BuyConsentDialog"
+import { EntitlementRegistrationFlow } from "./EntitlementRegistrationFlow"
+import { HomeIntentChooser } from "./HomeIntentChooser"
+import type { CarriedCccd } from "../../identity/lib/carriedCccd"
 
-type QuickAction = {
-  key: string
-  href: string
-  labelKey: string
-  fallback: string
-  icon: ComponentType<{ className?: string }>
-}
+type HomeFlow = "choose" | "buy" | "benefit"
 
-const QUICK_ACTIONS: readonly QuickAction[] = [
-  { key: "topup", href: "/wallet?tab=topup", labelKey: "home.actionTopUp", fallback: "Nạp tiền", icon: WalletOutlined },
-  { key: "buy", href: "/home#buy", labelKey: "home.actionBuy", fallback: "Mua vé", icon: ScheduleOutlined },
-  { key: "trips", href: "/trips", labelKey: "home.actionTrips", fallback: "Chuyến đi", icon: CompassOutlined },
-]
-
-/**
- * The passenger's first screen: the three things done most often, then buying a ticket. The ride QR code lives in "Vé của tôi"
- * (/tickets); a link to it shows here once the card is active. UNI-80 Q2, Q5; UNI-90.
- */
 export function PassengerHome() {
   const { t } = useTranslation()
-  // The QR card shows only for a rider who holds an ACTIVE card. A new rider buys on this page, and the card is activated when
-  // the last step (verification, benefit, payment) is done (UNI-90).
   const [hasCard, setHasCard] = useState<boolean | null>(null)
   const [cardKey, setCardKey] = useState(0)
-  // While the rider is verifying or paying, no QR shows: the QR comes only after the last step (UNI-90).
-  const [buying, setBuying] = useState(false)
+  const [flowBusy, setFlowBusy] = useState(false)
+  const [flow, setFlow] = useState<HomeFlow>("choose")
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [consentTarget, setConsentTarget] = useState<Exclude<HomeFlow, "choose"> | null>(null)
+  const [homeEkycConsent, setHomeEkycConsent] = useState(false)
+  const [seniorFromBuy, setSeniorFromBuy] = useState(false)
+  const [carriedCccd, setCarriedCccd] = useState<CarriedCccd | null>(null)
+
+  const openConsentFor = useCallback((target: Exclude<HomeFlow, "choose">) => {
+    if (homeEkycConsent) {
+      setFlow(target)
+      if (target === "buy" && typeof window !== "undefined") {
+        window.history.replaceState(null, "", "#buy")
+        document.getElementById("home-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })
+      }
+      return
+    }
+    setConsentTarget(target)
+    setConsentOpen(true)
+  }, [homeEkycConsent])
+
+  const openBuy = useCallback(() => {
+    openConsentFor("buy")
+  }, [openConsentFor])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    if (window.location.hash === "#buy") openBuy()
+  }, [openBuy])
+
+  const openBenefit = useCallback(() => {
+    setSeniorFromBuy(false)
+    setCarriedCccd(null)
+    openConsentFor("benefit")
+  }, [openConsentFor])
+
+  const cancelConsent = useCallback(() => {
+    setConsentOpen(false)
+    setConsentTarget(null)
+    if (typeof window !== "undefined" && window.location.hash === "#buy") {
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+  }, [])
+
+  const acceptConsent = useCallback(() => {
+    const target = consentTarget ?? "buy"
+    setConsentOpen(false)
+    setConsentTarget(null)
+    setHomeEkycConsent(true)
+    setFlow(target)
+    if (typeof window !== "undefined") {
+      if (target === "buy") window.history.replaceState(null, "", "#buy")
+      else window.history.replaceState(null, "", window.location.pathname)
+      document.getElementById("home-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+  }, [consentTarget])
 
   useEffect(() => {
     let cancelled = false
@@ -50,7 +90,6 @@ export function PassengerHome() {
     }
   }, [cardKey])
 
-  // The QR card is activated as soon as the citizen ID is verified and again after a purchase (no ticket needed first).
   const activateCard = useCallback(() => {
     void (async () => {
       try {
@@ -60,46 +99,67 @@ export function PassengerHome() {
           await activateAppQr(account.transitAccountId)
         }
       } catch {
-        // The card panel offers its own activate button when this could not run.
+        // Card panel offers activate when this could not run.
       } finally {
         setCardKey((value) => value + 1)
       }
     })()
   }, [])
 
+  const backToChooser = useCallback(() => {
+    setSeniorFromBuy(false)
+    setCarriedCccd(null)
+    setFlow("choose")
+    if (typeof window !== "undefined") window.history.replaceState(null, "", window.location.pathname)
+  }, [])
+
+  const showQrLink = !flowBusy && hasCard && flow === "choose"
+
   return (
     <div className="flex w-full flex-col gap-3 sm:gap-4">
       <PageHero
         compact
         title={t("home.title", { fallback: "Trang chủ" })}
-        subtitle={t("home.subtitle", { fallback: "Mua vé ngay bên dưới. Mã QR đi tàu, xe nằm ở mục Vé của tôi." })}
+        subtitle={t("home.subtitle", { fallback: "Mua vé hoặc đăng ký ưu tiên." })}
         icon={HomeOutlined}
         hideBreadcrumb
       />
-      <nav
-        aria-label={t("home.actionsLabel", { fallback: "Việc hay làm" })}
-        className="grid w-full grid-cols-3 gap-2 sm:mx-auto sm:max-w-lg sm:gap-3"
+      <BuyConsentDialog open={consentOpen} onCancel={cancelConsent} onAccepted={acceptConsent} />
+      <section
+        id="home-flow"
+        aria-label={t("home.mainSection", { fallback: "Dịch vụ chính" })}
+        className="scroll-mt-20"
       >
-        {QUICK_ACTIONS.map((action) => {
-          const Icon = action.icon
-          return (
-            <Link
-              key={action.key}
-              href={action.href}
-              className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface px-1.5 py-2.5 text-center text-xs font-semibold text-text shadow-card transition-colors hover:border-primary hover:text-primary sm:min-h-[4.5rem] sm:px-2 sm:py-3 sm:text-sm"
-            >
-              <span aria-hidden className="text-lg text-primary sm:text-xl">
-                <Icon />
-              </span>
-              <span className="leading-tight">{t(action.labelKey, { fallback: action.fallback })}</span>
-            </Link>
-          )
-        })}
-      </nav>
-      <section id="buy" aria-label={t("home.buySection", { fallback: "Mua vé" })} className="scroll-mt-20">
-        <BuyTicketFlow onPurchased={activateCard} onIdentityVerified={activateCard} onBusyChange={setBuying} />
+        {flow === "choose" ? (
+          <HomeIntentChooser onBuyTicket={openBuy} onRegisterBenefit={openBenefit} />
+        ) : null}
+        {flow === "buy" ? (
+          <BuyTicketFlow
+            onPurchased={activateCard}
+            onIdentityVerified={activateCard}
+            onBusyChange={setFlowBusy}
+            onBack={backToChooser}
+            skipEkycConsent={homeEkycConsent}
+            onSwitchToFreePass={(draft) => {
+              setCarriedCccd(draft)
+              setSeniorFromBuy(true)
+              setFlow("benefit")
+              if (typeof window !== "undefined") window.history.replaceState(null, "", window.location.pathname)
+            }}
+          />
+        ) : null}
+        {flow === "benefit" ? (
+          <EntitlementRegistrationFlow
+            onIdentityVerified={activateCard}
+            onBusyChange={setFlowBusy}
+            onBack={backToChooser}
+            skipEkycConsent={homeEkycConsent}
+            seniorFromBuy={seniorFromBuy}
+            carriedCccd={carriedCccd}
+          />
+        ) : null}
       </section>
-      {buying ? null : hasCard ? (
+      {showQrLink ? (
         <Link
           href="/tickets"
           className="flex items-center justify-between gap-3 rounded-xl border border-primary-border bg-primary-soft px-4 py-3 text-sm font-semibold text-text shadow-card transition-colors hover:border-primary"

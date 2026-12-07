@@ -166,7 +166,7 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     key: "wallet",
     href: "/wallet",
     labelKey: "nav.wallet",
-    fallbackLabel: "Ví",
+    fallbackLabel: "Nạp tiền vé",
     icon: WalletOutlined,
   },
   {

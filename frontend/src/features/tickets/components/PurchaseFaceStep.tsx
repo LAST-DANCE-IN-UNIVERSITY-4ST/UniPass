@@ -6,7 +6,7 @@ import type { UploadFile } from "antd/es/upload/interface"
 import { InboxOutlined, UserOutlined } from "@ant-design/icons"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { compressImageForUpload } from "../../../lib/images/compressImage"
+import { preparePhotoForUpload } from "../../../lib/images/preparePhotoForUpload"
 import { uploadFacePhotos } from "../../../services/facePhotoService"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 
@@ -14,16 +14,17 @@ const MAX_FILES = 3
 const MAX_BYTES = 5 * 1024 * 1024
 
 type Props = {
-  /** The pending concession application the photos are kept with as evidence. */
-  passengerEntitlementId: string
+  /** Concession file the photos are stored on. Absent on a standard ticket: the step still runs, then continues. */
+  passengerEntitlementId?: string | null
   onContinue: () => void
+  subtitle?: string
 }
 
 /**
  * Step 4 of buying a ticket, only after a concession application: face photos kept as evidence of that application. Up to 3 images
  * of at most 5 MB each (UNI-90 Q11, Q13). No software matches the face; staff compare by eye.
  */
-export function PurchaseFaceStep({ passengerEntitlementId, onContinue }: Props) {
+export function PurchaseFaceStep({ passengerEntitlementId, onContinue, subtitle }: Props) {
   const { t } = useTranslation()
   const [files, setFiles] = useState<UploadFile[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -35,8 +36,10 @@ export function PurchaseFaceStep({ passengerEntitlementId, onContinue }: Props) 
     setSaving(true)
     setError(null)
     try {
-      const prepared = await Promise.all(chosen.map((file) => compressImageForUpload(file as File)))
-      await uploadFacePhotos(passengerEntitlementId, prepared)
+      if (passengerEntitlementId) {
+        const prepared = await Promise.all(chosen.map((file) => preparePhotoForUpload(file as File)))
+        await uploadFacePhotos(passengerEntitlementId, prepared)
+      }
       onContinue()
     } catch (err) {
       setError(
@@ -53,7 +56,7 @@ export function PurchaseFaceStep({ passengerEntitlementId, onContinue }: Props) 
     <PurchaseStepShell
       icon={UserOutlined}
       title={t("ticket.purchase.faceTitle", { fallback: "Ảnh khuôn mặt" })}
-      subtitle={t("ticket.purchase.faceSubtitle", { fallback: "Tải ảnh chân dung rõ mặt, nhìn thẳng, đủ sáng." })}
+      subtitle={subtitle ?? t("ticket.purchase.faceSubtitle", { fallback: "Tải ảnh chân dung rõ mặt, nhìn thẳng, đủ sáng." })}
       footer={
         <Button type="primary" size="large" disabled={files.length === 0} loading={saving} onClick={() => void saveAndContinue()} className="h-12 min-w-56 rounded-full font-semibold">
           {t("ticket.purchase.continue", { fallback: "Tiếp tục" })}

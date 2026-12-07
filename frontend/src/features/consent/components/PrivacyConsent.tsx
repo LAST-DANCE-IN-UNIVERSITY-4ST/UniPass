@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { Button, Checkbox, Modal } from "antd"
-import { SafetyCertificateOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { PRIVACY_POLICY_VERSION } from "../../../lib/policy/privacyPolicy"
 
@@ -90,17 +89,3 @@ export function PrivacyConsent({ checked, onChange, disabled = false }: ConsentP
   )
 }
 
-/** The small note under the photo area: where the photos go, and that they are used only to review. */
-export function PhotoPrivacyNote() {
-  const { t } = useTranslation()
-  return (
-    <p className="m-0 inline-flex items-start gap-1.5 text-xs text-text-muted">
-      <SafetyCertificateOutlined aria-hidden className="mt-0.5" />
-      <span>
-        {t("privacy.photoNote", {
-          fallback: "Ảnh căn cước và giấy tờ của bạn được lưu ở nơi cần quyền truy cập và chỉ dùng để xét duyệt đối tượng sử dụng dịch vụ.",
-        })}
-      </span>
-    </p>
-  )
-}

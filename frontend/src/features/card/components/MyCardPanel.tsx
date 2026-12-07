@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import { ClockCircleOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons"
 import { Alert, App, Button, Card, QRCode, Spin, Tag, Typography } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -11,8 +12,9 @@ import { RideDetailModal } from "../../ride/components/RideHistoryList"
 import { pickQrTicket } from "../lib/pickQrTicket"
 import { productLabel, ticketStatusLabel, ticketStatusNote } from "../../tickets/lib/productLabel"
 import { formatLiveCountdown } from "../../tickets/lib/ticketGrouping"
-import { IdentityRequiredNotice } from "../../identity/components/IdentityRequiredNotice"
-import { useIdentityVerified } from "../../identity/hooks/useIdentityVerified"
+import { listMyEntitlements, myEntitlementEvidenceDownloadUrl } from "../../../services/entitlementService"
+import type { EntitlementApplicationDto } from "../../../types/entitlement"
+import { qrPassKind, qrPassUnlocked } from "../lib/qrPassGate"
 import { activateAppQr, fetchCurrentQr, listMyFareMedia } from "../../../services/fareMediumService"
 import { apiBasePath } from "../../../lib/api/apiClient"
 import { listMyRides } from "../../../services/rideService"
@@ -55,7 +57,8 @@ function formatCountdown(totalSeconds: number): string {
 
 /** The virtual card: QR that rotates, and the ticket in use, or the wallet balance when the rider holds no ticket (UNI-80 Q5). */
 export function MyCardPanel() {
-  const identityVerified = useIdentityVerified()
+  const [entitlements, setEntitlements] = useState<EntitlementApplicationDto[]>([])
+  const unlockKey = useRef<string | null>(null)
   const { t, locale } = useTranslation()
   const { message: toast } = App.useApp()
   const [cards, setCards] = useState<FareMediumDto[]>([])
@@ -308,6 +311,20 @@ export function MyCardPanel() {
     }
   }, [activeMediumId, transitAccountId, t, toast])
 
+  useEffect(() => {
+    let cancelled = false
+    void listMyEntitlements()
+      .then((rows) => {
+        if (!cancelled) setEntitlements(rows)
+      })
+      .catch(() => {
+        if (!cancelled) setEntitlements([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [cardsVersion])
+
   const onActivate = async () => {
     if (!transitAccountId) return
     setActivating(true)
@@ -327,6 +344,43 @@ export function MyCardPanel() {
   }
 
   const pass = pickQrTicket(tickets, nowMs)
+  const freeRow = entitlements.find((row) => row.entitlementClass === "FREE" && row.approvalStatus === "APPROVED") ?? null
+  const priorityRow = entitlements.find((row) => row.entitlementClass === "PRIORITY" && row.approvalStatus === "APPROVED") ?? null
+  const kind = qrPassKind({
+    balanceVnd,
+    hasPass: pass != null,
+    passIsPriority: pass?.riderClass === "PRIORITY",
+    freeApproved: freeRow != null,
+    priorityApproved: priorityRow != null,
+  })
+  const unlocked = qrPassUnlocked(kind)
+  const portraitRow = kind === "free" ? freeRow : kind === "priority" ? priorityRow : null
+  const portrait = portraitRow?.evidenceFiles?.find((file) => file.documentType === "FACE_PHOTO")
+
+  useEffect(() => {
+    if (!unlocked || !transitAccountId || activeAppQr || loading) return
+    const key = `${transitAccountId}:${kind}:${balanceVnd ?? 0}:${pass?.passengerTicketId ?? ""}`
+    if (unlockKey.current === key) return
+    unlockKey.current = key
+    void onActivate()
+  }, [unlocked, transitAccountId, activeAppQr, loading, kind, balanceVnd, pass?.passengerTicketId])
+
+  useEffect(() => {
+    if (!qr || typeof navigator === "undefined" || !("wakeLock" in navigator)) return
+    let released = false
+    let sentinel: { release: () => Promise<void> } | null = null
+    void navigator.wakeLock
+      .request("screen")
+      .then((lock) => {
+        if (released) void lock.release()
+        else sentinel = lock
+      })
+      .catch(() => undefined)
+    return () => {
+      released = true
+      void sentinel?.release()
+    }
+  }, [qr])
 
   const passRow =
     pass != null ? (
@@ -422,8 +476,39 @@ export function MyCardPanel() {
                       fallback: "Chưa có tài khoản liên thông. Nạp ví hoặc mua vé trước.",
                     })}
               </Typography.Text>
-              {transitAccountId && identityVerified === false ? <IdentityRequiredNotice /> : null}
-              {transitAccountId && identityVerified === true ? (
+              {transitAccountId && !unlocked && kind === "priorityLocked" ? (
+                <div className="flex w-full max-w-xs flex-col gap-3 rounded-2xl border border-border bg-surface-muted p-4 text-center opacity-80">
+                  <p className="m-0 text-base font-bold text-text">
+                    {t("ticket.priorityLockedTitle", { fallback: "Đã xác nhận ưu tiên. Mua vé giá giảm để mở mã QR" })}
+                  </p>
+                  <Link href="/home#buy">
+                    <Button type="primary" block>
+                      {t("ticket.buyAnother", { fallback: "Mua vé" })}
+                    </Button>
+                  </Link>
+                </div>
+              ) : null}
+              {transitAccountId && !unlocked && kind === "locked" ? (
+                <div className="flex w-full max-w-xs flex-col gap-3 rounded-2xl border border-border bg-surface-muted p-4 text-center opacity-80">
+                  <p className="m-0 text-base font-bold text-text">
+                    {t("ticket.qrLockedTitle", { fallback: "Mua vé hoặc nạp tiền để mở mã QR" })}
+                  </p>
+                  <p className="m-0 text-sm text-text-muted">
+                    {t("ticket.qrLockedBody", {
+                      fallback: "Chỉ vé lượt dùng được ngay. Vé ngày, vé tuần và vé tháng cần căn cước đã xác thực và ảnh khuôn mặt.",
+                    })}
+                  </p>
+                  <Link href="/wallet?tab=topup">
+                    <Button type="primary" block>
+                      {t("ticket.singleRide", { fallback: "Vé lượt" })}
+                    </Button>
+                  </Link>
+                  <Link href="/home#buy">
+                    <Button block>{t("ticket.buyAnother", { fallback: "Mua vé" })}</Button>
+                  </Link>
+                </div>
+              ) : null}
+              {transitAccountId && unlocked && !activeAppQr ? (
                 <Button type="primary" block className="max-w-xs" loading={activating} onClick={() => void onActivate()}>
                   {t("card.activate", { fallback: "Kích hoạt thẻ ảo" })}
                 </Button>
@@ -432,6 +517,20 @@ export function MyCardPanel() {
           ) : (
             <div className="flex flex-col items-center gap-3 sm:gap-4">
               {fareRow}
+              {kind === "free" ? (
+                <Tag color="success" className="m-0">{t("ticket.freeBadge", { fallback: "Vé miễn phí đang hiệu lực" })}</Tag>
+              ) : null}
+              {kind === "priority" ? (
+                <Tag color="success" className="m-0">{t("ticket.priorityBadge", { fallback: "Vé ưu tiên" })}</Tag>
+              ) : null}
+              {portrait && portraitRow ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={myEntitlementEvidenceDownloadUrl(portraitRow.passengerEntitlementId, portrait.evidenceId)}
+                  alt={t("entitlement.proofFace", { fallback: "Ảnh khuôn mặt" })}
+                  className="h-16 w-16 rounded-full border border-border object-cover"
+                />
+              ) : null}
               {activeRide ? (
                 <ActiveJourneyCard ride={activeRide} onOpenDetail={() => setDetailRide(activeRide)} />
               ) : (
