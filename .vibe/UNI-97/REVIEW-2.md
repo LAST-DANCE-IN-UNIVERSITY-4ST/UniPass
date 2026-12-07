@@ -34,3 +34,31 @@ Chưa có Answer, UniBot cần hỏi người vận hành (không tự điền):
 | R2 | CRITICAL | Nhãn từ cảnh báo do luật có dùng huấn luyện không (`SPECS.md:313`) |
 | R3 | CRITICAL | Cảnh báo model không có chuyến cùng phương tiện trong 24 giờ có `OrganizationId` NULL: chấp nhận? (`SPECS.md:314`) |
 | R5 | CRITICAL | Hai đơn vị duyệt đồng thời: 409 hay 422? (`SPECS.md:315`) |
+
+---
+
+# REVIEW-2 UNI-97, lát §4.14: khóa ngoại `tblRoute.ModeId` (vòng 2, 07/12/2026)
+
+Người rà soát: `auto-review-round2`. Đọc lại từ đầu: `SPECS.md:259-285` và `:376-393`, `PLAN.md:354-380`, `TEST.md:174-185`, `V55__route_mode_fk.sql:1-8`, diff `SchemaMigrationTest.java`, `docs/database/02-organization-network.md:246` và dòng nhật ký 07/12/2026, `uni-59-mang-luoi-seed.md:60`, `REVIEW.md:82-140`. Không chạy test; chỉ đọc `server/target/unipass-test.log`.
+
+## Điểm lát §4.14: 3/3
+
+| # | Tiêu chí | Kết quả | Bằng chứng |
+|---|---|---|---|
+| 1 | Blocker và Major của `REVIEW.md` đã sửa hoặc có câu trả lời | Đạt | `REVIEW.md:90`: lát này không có Blocker, Major hay CRITICAL mở. F1 (test đọc `pg_constraint`) đã sửa ở `SchemaMigrationTest.java` ca `uni97TFk3`; F2 và F3 đã sửa ở `uni-59-mang-luoi-seed.md:60` và dòng nhật ký 07/12 của `02-organization-network.md` |
+| 2 | Mỗi câu hành vi trong SPECS có mã và dòng TEST đạt | Đạt | Q93 từ chối ModeId lạ, nhận 1 và 2, RESTRICT: `V55__route_mode_fk.sql:6-7` và `SchemaMigrationTest` `uni97TFk1` đến `uni97TFk3` (`TEST.md:180-182`). Q94 chỉ mục: `V55:9`, `uni97TFk4` (`TEST.md:183`). Q95 phiên bản 55: `SchemaMigrationTest.java:57`, `uni23T16` (`TEST.md:184`). Log ghi `SchemaMigrationTest` 31/31 (`unipass-test.log:95`) |
+| 3 | `docs/overview/`, mục 6 SPECS, `docs/api/` khớp mã | Đạt | Dòng nhật ký 07/12 khớp tên ràng buộc, chỉ mục, `ON DELETE RESTRICT` của `V55`; overview ở `uni-59-mang-luoi-seed.md:60` khớp; `SPECS.md:376-393` (§6.5) khớp `TEST.md`; không thêm endpoint nên `docs/api/` không đổi |
+
+## Phát hiện mới mà vòng 1 bỏ sót
+
+| # | Mức | Loại | Vị trí | Mô tả | Đề xuất |
+|---|---|---|---|---|---|
+| S1 | Minor | Tài liệu | `TEST.md:185` (T-FK6) | Dòng ghi "15 lớp scenario, 265 ca, 0 lỗi". `server/target/unipass-test.log` hiện chỉ chứa lần chạy `SchemaMigrationTest` (31 ca), nên con số 265 không kiểm lại được từ log còn trên đĩa | Khi chạy `node scripts/test-report.mjs`, lưu log lần chạy đầy đủ, hoặc ghi rõ nguồn con số 265 |
+| S2 | Nit | Mã | `V55__route_mode_fk.sql:1-5` và `SPECS.md:271` (Q96) | Kiểm dữ liệu lệch (Q96) chỉ chạy trên DB local của người vận hành. Môi trường khác có dòng `tblRoute.ModeId` ngoài {1, 2} sẽ làm Flyway V55 lỗi khi khởi động. Đã được ghi nhận ở REVIEW F4 | Chạy truy vấn Q96 trên mỗi môi trường trước khi triển khai |
+| S3 | Nit | Tài liệu | `.vibe/UNI-97/DELIVERY.md` | Quy tắc "Schema change rule" cần ghi vào `DELIVERY.md`; tệp chưa có. Thuộc bước 5, chưa phải lỗi | UniBot ghi ở bước 5 |
+
+Không có Blocker, Major, hay lỗi về tiền, cước, phân bổ.
+
+## Câu hỏi cho người
+
+Không có mục CRITICAL mở thuộc lát §4.14 (Q92 đến Q96 đều có Answer, `SPECS.md:267-271`). Các mục R1 đến R5 ở phần trên thuộc lát Guard theo BUS/METRO, không thuộc lát này.

@@ -54,7 +54,7 @@ class SchemaMigrationTest {
         // UNI-23 TEST T1: every migration applied on an empty database (SPECS §1.1, §1.11); V19 added by UNI-30 (Q6),
         // V20 by UNI-64 (TEST T1, Q1), V21 by UNI-37 (tblAiModelRegistry), V22 route_operator (UNI-59),
         // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90), V51 AI model permissions (UNI-91 Q41), V52 UniPass Guard (UNI-97), V53 passenger consent, V54 UniPass Guard by transport mode (UNI-97 Q53, Q68).
-        assertEquals("54", flyway.info().current().getVersion().getVersion());
+        assertEquals("55", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }
@@ -418,6 +418,36 @@ class SchemaMigrationTest {
     }
 
     @Test
+    @DisplayName("UNI-97 T-FK1 a route with an unknown mode is rejected by FK_tblRoute_Mode (SPECS §4.14 Q93, 02 §5)")
+    void uni97TFk1_routeWithUnknownModeIsRejected() throws SQLException {
+        assertEquals("23503", failureState(routeInsert("FK1_UNKNOWN_MODE", "99")));
+    }
+
+    @Test
+    @DisplayName("UNI-97 T-FK2 routes of mode 1 (BUS) and mode 2 (METRO) are accepted (SPECS §4.14 Q93)")
+    void uni97TFk2_routesOfKnownModesAreAccepted() throws SQLException {
+        assertEquals("NO_ERROR", failureState(routeInsert("FK2_BUS", "1")));
+        assertEquals("NO_ERROR", failureState(routeInsert("FK2_METRO", "2")));
+    }
+
+    @Test
+    @DisplayName("UNI-97 T-FK3 a mode used by a route cannot be deleted and the FK is ON DELETE RESTRICT (SPECS §4.14 Q93)")
+    void uni97TFk3_usedModeCannotBeDeleted() throws SQLException {
+        assertEquals("NO_ERROR", failureState(routeInsert("FK3_BUS", "1")));
+        assertEquals("23503", failureState("DELETE FROM tblTransportMode WHERE ModeCode = 'BUS'"));
+        assertEquals(List.of("tblroute|tbltransportmode|r"),
+                query("SELECT conrelid::regclass || '|' || confrelid::regclass || '|' || confdeltype::text "
+                        + "FROM pg_constraint WHERE conname = 'fk_tblroute_mode'"));
+    }
+
+    @Test
+    @DisplayName("UNI-97 T-FK4 the FK column has index IX_tblRoute_Mode (SPECS §4.14 Q94)")
+    void uni97TFk4_routeModeForeignKeyHasAnIndex() throws SQLException {
+        assertEquals(List.of("ix_tblroute_mode"),
+                query("SELECT indexname FROM pg_indexes WHERE indexname = 'ix_tblroute_mode'"));
+    }
+
+    @Test
     @DisplayName("UNI-23 T17 seed matches the locked figures in milli-VND: 8,595 and 18,625 metro, 3,450 bus (04 §4.2, UP-FARE-04)")
     void uni23T17_seedMatchesLockedFigures() throws SQLException {
         assertEquals(List.of("8595000|18625000"),
@@ -460,6 +490,12 @@ class SchemaMigrationTest {
         } catch (SQLException failure) {
             return failure.getSQLState();
         }
+    }
+
+    private static String routeInsert(String code, String modeId) {
+        return "INSERT INTO tblRoute (RouteCode, RouteName, ModeId, RouteKind, IsSubsidized, OpenedDate, Status, CreatedBy, UpdatedBy) "
+                + "VALUES ('" + code + "', 'Schema test', " + modeId + ", 'BUS_CITY', true, DATE '2026-01-01', 'ACTIVE', '"
+                + actorId + "', '" + actorId + "')";
     }
 
     private static String fareRuleInsert(String code, String modeId, String legalDocumentExpression) {

@@ -170,3 +170,16 @@ Biên đúng 15:00 và 60:00 của luật cấp thẻ (tính hay không) chưa c
 **Chưa có test tự động:** T29 đến T33, T34 đến T39, T40 (b), (c), T41 đến T44, U23, U24 (chưa viết). Các hàng này giữ "Chưa test".
 
 Ghi chú về công cụ: `scripts/test-report.mjs` chỉ điền được T1 đến T28 và ghép mã T với mọi lớp test; lần này đã giới hạn thư mục báo cáo vào các lớp Guard. Kết quả T1, T5, T22 chỉ là bản cỡ nhỏ (k = 5, N = 72), số 0,9935 do `GuardCalculatorTest.u5Tau` kiểm.
+
+## Bổ sung 07/12/2026: khóa ngoại `tblRoute.ModeId` (SPECS §4.14, PLAN §14)
+
+Không có hàm mới nên không có ca đơn vị; không có màn hình. Giá trị mong đợi lấy từ SPECS Q92 đến Q95 và `02-organization-network.md` §5 dòng 246. Sqlstate `23503` (`foreign_key_violation`) là giá trị mà `uni23T12` đã dùng.
+
+| Id | Spec | Kind | Input | Expected | Result |
+|---|---|---|---|---|---|
+| T-FK1 | Q93 | function | `INSERT INTO tblRoute` với `ModeId = 99` trên DB đã migrate đến V55 | Bị từ chối, sqlstate `23503` | Đạt: `SchemaMigrationTest.uni97TFk1` (07/12/2026) |
+| T-FK2 | Q93 | function | `INSERT INTO tblRoute` với `ModeId = 1` rồi `ModeId = 2` | Cả hai thành công | Đạt: `uni97TFk2` (07/12/2026) |
+| T-FK3 | Q93 | function | Có tuyến `ModeId = 1`; xóa dòng BUS của `tblTransportMode` | Bị từ chối `23503` (`ON DELETE RESTRICT`) | Đạt: `uni97TFk3` (kiểm thêm `confdeltype = r`) (07/12/2026) |
+| T-FK4 | Q94 | function | Tra `pg_indexes` | Có `ix_tblroute_mode` | Đạt: `uni97TFk4` (07/12/2026) |
+| T-FK5 | Q95 | function | Migrate DB rỗng đến hết | Phiên bản hiện tại là `55`; migrate lần hai không áp dụng gì | Đạt: `SchemaMigrationTest` kiểm phiên bản "55" và `uni23T16` (07/12/2026) |
+| T-FK6 | G-FK1 | regression | Chạy các test scenario chèn `tblRoute` | Giữ nguyên kết quả như trước V55 | Đạt: 15 lớp scenario, 265 ca, 0 lỗi (07/12/2026) |

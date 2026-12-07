@@ -256,6 +256,32 @@ Câu hỏi phát sinh khi lập kế hoạch bước 2 (04/12/2026, đối chi�
 | Q73 | Luật cấp thẻ (Q60): "5 lần trong 15 phút" tính **đúng 15:00** là trong hay ngoài cửa sổ; cửa sổ trượt tính từ lần bị từ chối nào; và "10 lần trong 60 phút" tính tương tự. Gợi ý: cửa sổ trượt, tính cả biên (từ lần đầu đến lần cuối **không quá** 15 phút hoặc 60 phút). Đồng ý, hay cách khác? | **Theo gợi ý** (người vận hành, 04/12/2026): cửa sổ trượt; một nhóm lượt bị từ chối (`RouteId IS NULL`) thỏa luật khi từ lần đầu đến lần cuối **không quá** 15 phút (5 lần) hoặc **không quá** 60 phút (10 lần); biên đúng 15:00 và 60:00 **tính là trong cửa sổ** |
 | Q74 | **(phân quyền, RBAC của Kiên)** Q72 (a) cho `REGULATOR` duyệt cảnh báo, mà `AI:FRAUD_REVIEW` hiện chỉ gán cho `OPERATOR_STAFF` (`V52`). Vai trò nào của tổ chức `REGULATOR` được gán `AI:FRAUD_REVIEW` (và `FRAUD:VIEW` nếu chưa có)? Gợi ý: **`REGULATOR_APPROVER`** (vai trò Sở GTVT đã có ở `01-iam-rbac.md`). Tôi chưa kiểm tra vai trò này có xung đột với vai trò khác trong `tblRoleConflict` hay không. Cũng cần xác nhận: hai tổ chức (nhà vận hành và `REGULATOR`) cùng duyệt một cảnh báo thì **người duyệt trước thắng** (trạng thái cuối không đổi lại, Q41 a) | **Theo gợi ý** (người vận hành, 04/12/2026): gán `AI:FRAUD_REVIEW` (và `FRAUD:VIEW` nếu vai trò chưa có) cho **`REGULATOR_APPROVER`**; người duyệt trước thắng. Việc gán quyền là thay đổi RBAC (chỉ thêm dòng `tblRolePermission`), **báo Kiên trước khi merge lát 2**; chưa kiểm tra `tblRoleConflict` cho vai trò này, sẽ kiểm ở bước 3 |
 
+### 4.14 Thêm khóa ngoại `tblRoute.ModeId` tới `tblTransportMode` (07/12/2026)
+
+Nguồn: lời người vận hành 07/12/2026 ("hiện tại `tblRoute.ModeId` đang không phải FK từ `tblTransportMode`, bạn thêm cho tôi"); `docs/database/02-organization-network.md` §5 dòng 246 (thiết kế đã có quan hệ `tblTransportMode` 1–n `tblRoute`, khóa `ModeId`, `ON DELETE RESTRICT`); `V03__network.sql` dòng 2 (`ModeId` để cột thường vì `tblTransportMode` lúc đó chưa thuộc P0); `V18__fare_catalog_seed.sql` (tạo `tblTransportMode`, 1 = BUS, 2 = METRO, chỉ thêm FK cho `tblFareRule`).
+
+Đây là **thêm** ràng buộc, không bỏ, đổi tên hay chuyển bảng/cột nào (CLAUDE.md "Schema change rule" không bị chạm). Thiết kế đã ghi quan hệ này, migration V03 bỏ sót.
+
+| #   | Câu hỏi | Answer |
+| --- | --- | --- |
+| Q92 | Phạm vi: chỉ `tblRoute`, hay cả `tblRide`, `tblVehicle`, `tblPassAllocationLine` (cùng thiếu FK `ModeId`)? | **Chỉ `tblRoute`** (người vận hành, 07/12/2026). Ba bảng còn lại ghi vào mục 5 Gaps, không làm trong lát này |
+| Q93 | `ON DELETE` của khóa ngoại? | **`RESTRICT`**, theo `02-organization-network.md` §5 dòng 246 và FK `FK_tblFareRule_Mode` ở V18. **Người vận hành xác nhận khi `approve 1`** |
+| Q94 | Có tạo index cho cột `ModeId` không? | **Có**, `IX_tblRoute_Mode (ModeId)`. Quy tắc `.claude/rules/unipass-backend.md` mục Database: "A foreign key added in a migration has an index" |
+| Q95 | Tên constraint và số migration? | **`FK_tblRoute_Mode`**, theo mẫu `FK_tblFareRule_Mode` (V18). **`V55__route_mode_fk.sql`**: thư mục đang có V01 đến V54 (không có V47, không dùng lại). Không sửa V03 |
+| Q96 | Dữ liệu `tblRoute` hiện có dòng nào `ModeId` không nằm trong `tblTransportMode` (chỉ có 1 và 2)? Nếu có thì xử lý ra sao? **Không có dòng nào lệch**: truy vấn bên dưới trả 0 dòng trên DB local của người vận hành (07/12/2026). Vậy `ADD CONSTRAINT` không cần sửa dữ liệu cũ. Kết quả chỉ đúng cho DB đó; test scenario tạo DB riêng và vẫn phải kiểm ở G-FK1 |
+
+Truy vấn cho Q96 (chỉ đọc, chạy trên DB local của người vận hành):
+
+```sql
+select r.ModeId, count(*) as routes
+from tblRoute r
+left join tblTransportMode m on m.ModeId = r.ModeId
+where m.ModeId is null
+group by r.ModeId;
+```
+
+Kết quả mong đợi: 0 dòng.
+
 ## 5. Gaps
 
 | # | Gap | Nguồn | Câu hỏi |
@@ -273,6 +299,8 @@ Câu hỏi phát sinh khi lập kế hoạch bước 2 (04/12/2026, đối chi�
 | G11 | Điểm phân vị và ngưỡng τ phải gắn theo từng version model, và điểm đổi nghĩa khi chuyển từ Isolation Forest sang Random Forest | Hướng dẫn mục 12.2 | Q27 |
 | G12 | Nhãn nhân viên lệch chọn mẫu (chỉ ca được báo mới có nhãn) | Hướng dẫn mục 12.9 | Q28 |
 | G13 | Không có dữ liệu lịch trình trong P0 để tính thời gian di chuyển tối thiểu | `docs/database/` (grep) | Q31 |
+| G-FK1 | Test chèn `tblRoute` (9 file) và seeder phải dùng `ModeId` là 1 hoặc 2, nếu không FK mới làm hỏng. Đã xác nhận 1 hoặc 2 ở `SchemaMigrationTest`, `SingleRideUsageScenarioTest`, `RideHistoryScenarioTest`, `WalletStatementScenarioTest`, `AllocationScenarioSupport` (1 và 2), `SettlementRunScenarioTest` (2). **Chưa truy giá trị** ở `SpendingSummaryScenarioTest`, `StaffAnalyticsRepositoryScenarioTest`, `RideHistoryFilterScenarioTest` (tham số `modeId`) và hằng `MODE_BUS` trong `RealNetworkSeeder`. Bước 2 (PLAN) truy hết trước khi viết migration | `server/src/test/java/vn/unipass/**`, `database/RealNetworkSeeder.java` | Không cần hỏi, agent tự kiểm ở bước 2 |
+| G-FK2 | `tblRide.ModeId`, `tblVehicle.ModeId`, `tblPassAllocationLine.ModeId` cũng không có FK tới `tblTransportMode`; `tblRide` và `tblPassAllocationLine` là bảng lớn nên thêm FK sẽ quét toàn bảng | V10, V44, V11 | Q92: để ngoài lát này |
 
 ## 6. Trace: spec đến code đến test
 
@@ -344,6 +372,25 @@ Tất cả chưa có Answer. Người vận hành chưa trả lời; không câu
 
 | Hành vi (mục 1) | File code | Hàng TEST.md | Kết quả |
 |---|---|---|---|
+
+### 6.5 Lát khóa ngoại `tblRoute.ModeId` (mục 4.14, Q92 đến Q96), 07/12/2026
+
+Skill: `unipass-review`. Cập nhật bước 4 theo `REVIEW.md` lát §4.14. Lát này không chạm tiền, cước, giữ hoặc hoàn tiền, phân bổ; không có endpoint mới.
+
+Kết luận: `KHỚP SPEC` cho lát này (T-FK1 đến T-FK6 đều Đạt, `SchemaMigrationTest` 31/31, 15 lớp scenario 265/265, `TEST.md` dòng 180 đến 185). Kết luận `KHÔNG KHỚP` của lát §4.13 ở 6.0 không đổi.
+
+| Spec | Mã | Ca test | Kết quả |
+|---|---|---|---|
+| Q92 chỉ `tblRoute` | `V55__route_mode_fk.sql` | không áp dụng (phạm vi) | Ba bảng còn lại ở G-FK2 |
+| Q93 từ chối `ModeId` lạ (`23503`) | `V55`: `FK_tblRoute_Mode` | T-FK1 `uni97TFk1` | Đạt |
+| Q93 nhận `ModeId` 1 và 2 | `V55` | T-FK2 `uni97TFk2` | Đạt |
+| Q93 `ON DELETE RESTRICT` | `V55` | T-FK3 `uni97TFk3` (đọc `pg_constraint`: `conrelid`, `confrelid`, `confdeltype`) | Đạt |
+| Q94 chỉ mục | `V55`: `IX_tblRoute_Mode` | T-FK4 `uni97TFk4` | Đạt |
+| Q95 phiên bản 55, migrate lần hai không đổi, không sửa V03 | `V55`, `SchemaMigrationTest` | T-FK5 | Đạt |
+| G-FK1 không vỡ test chèn `tblRoute` | không đổi | T-FK6 | Đạt, 265 ca |
+| Q96 không dòng lệch | không áp dụng | truy vấn Q96 | Chỉ đúng trên DB local (REVIEW F4) |
+
+Phát hiện của lát (REVIEW lát §4.14): F1 (Mã, test) đã sửa, `uni97TFk3` nay đọc `pg_constraint`, 31/31 đạt. F3 (Tài liệu) đã sửa, chủ `tblRoute` ở nhật ký thiết kế là Tuấn Anh. F2 (Tài liệu) đã ghi vào trang overview mạng lưới (`uni-59-mang-luoi-seed.md`); phần `DELIVERY.md` thuộc bước 5. F4 (nghi ngờ, vận hành) và F5 (Nit, comment V03 giữ nguyên theo Q95) chỉ ghi nhận. P6 giữ ở G-FK2.
 
 ## 7. Review
 

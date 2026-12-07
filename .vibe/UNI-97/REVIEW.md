@@ -76,3 +76,65 @@ Mã khớp phần lớn các câu Q53 đến Q74 khi đọc; còn lệch hai đi
 | P1 đến P5 | Ghi vào SPECS 6.3 | `SPECS.md` |
 | API | `scripts/unipass.sh docs` cho `check=ok`; `docs/api/` là bản sinh từ chú thích mã, không sửa tay. Mô tả 403 `FRAUD_ALERT_OUT_OF_SCOPE` của chi tiết và duyệt chưa có trong chú thích (dòng 1208, 1257 chỉ ghi thiếu `AI:FRAUD_REVIEW`); cần UniBot thêm chú thích nếu R1 chốt | không đổi |
 | Trạng thái dán | Giữ `Chưa khớp spec` (kết luận `KHÔNG KHỚP`; kiểm đọc được còn lỗi cũ ở các đoạn đã có từ trước) | chương 3 |
+
+---
+
+# REVIEW UNI-97, lát §4.14: khóa ngoại `tblRoute.ModeId` đến `tblTransportMode` (vòng 1, 07/12/2026)
+
+Người rà soát: `auto-review`. Đã đọc: `SPECS.md:259-303` (§4.14, Q92 đến Q96, G-FK2), `PLAN.md:354-380` (§14), `TEST.md:174-185` (T-FK1 đến T-FK6), `V55__route_mode_fk.sql`, `V18__fare_catalog_seed.sql:4-5,28-47`, phần diff của `SchemaMigrationTest.java` (version 55, `uni97TFk1` đến `uni97TFk4`, hàm `routeInsert`), `docs/database/02-organization-network.md:246` và dòng nhật ký 280. Không chạy lại test; chỉ đọc kết quả đã ghi: `SchemaMigrationTest` 31/31 và 15 lớp scenario 265/265 (`TEST.md:180-185`). Lát này không chạm tiền, cước, giữ hoặc hoàn tiền, phân bổ.
+
+## 1. Kết luận (lát §4.14)
+
+`KHỚP SPEC`
+
+Điều kiện đã kiểm: không có ô Kết quả trống hoặc lỗi (`TEST.md:180-185` đều "Đạt"), không có câu hỏi CRITICAL mở (Q92 đến Q96 đều có Answer, `SPECS.md:267-271`), không có Blocker hay Major. Còn bốn Minor và Nit ở mục 3, trong đó F2 và F3 nên xử lý trước `approve 4`. Kết luận này chỉ cho lát §4.14, không thay đổi kết luận `KHÔNG KHỚP` của lát trước ở các mục 1 đến 6.
+
+## 2. Câu hỏi cho người (lát §4.14)
+
+Không có câu hỏi CRITICAL mới. Q92 (phạm vi chỉ `tblRoute`), Q93 (`RESTRICT`), Q94 (chỉ mục), Q95 (tên, số V55), Q96 (không dòng lệch) đều có Answer. Một điểm Nghi ngờ về Q96 ở F4 chỉ là rủi ro vận hành, không phải câu hỏi nghiệp vụ.
+
+## 3. Phát hiện (lát §4.14)
+
+| # | Mức | Trạng thái | Mã/Tài liệu | Vị trí | Spec | Tình huống | Cách sửa |
+|---|---|---|---|---|---|---|---|
+| F1 | Minor | Xác nhận | Mã (test) | `SchemaMigrationTest.java` `uni97TFk3` (dòng `assertEquals("23503", failureState("DELETE FROM tblTransportMode WHERE ModeCode = 'BUS'"))`); `V18:41-47` | Q93, T-FK3 | Ca T-FK3 không phân biệt được FK mới với FK cũ. `tblFareRule` đã có FK `FK_tblFareRule_Mode ... on delete restrict` (`V18:42`) và `V18` seed quy tắc cước cho BUS (con số 3,450 ở T17), nên `DELETE` dòng BUS bị `23503` ngay cả khi V55 chưa tồn tại. Phần chứng minh thật chỉ là câu kiểm `confdeltype = 'r'` của `fk_tblroute_mode`, mà câu này cũng không xác nhận cột hay bảng đích. Kết quả "Đạt" ở `TEST.md:182` vì vậy yếu hơn mô tả "Có tuyến ModeId = 1; xóa dòng BUS bị từ chối" | Làm ca độc lập với `tblFareRule`: dùng một dòng `tblTransportMode` tạm (mã mới) chỉ được `tblRoute` tham chiếu, rồi `DELETE` kỳ vọng `23503`; hoặc kiểm `pg_constraint` theo `conrelid = 'tblroute'::regclass`, `confrelid = 'tbltransportmode'::regclass`, `confdeltype = 'r'`. Không đổi giá trị kỳ vọng |
+| F2 | Minor | Xác nhận | Tài liệu | `PLAN.md:376-377` (§14.3) so với `docs/overview/` và `.vibe/UNI-97/DELIVERY.md` | "Schema change rule" (CLAUDE.md), Q92 | Kế hoạch yêu cầu ghi thay đổi vào trang overview mạng lưới, `SPECS.md` và `DELIVERY.md`. `grep` `FK_tblRoute_Mode` và `tblRoute.ModeId` trong `docs/overview` và `DELIVERY.md` không trả dòng nào; chỉ có `docs/database/02-organization-network.md:280` và `SPECS.md` §4.14 | Sau khi `approve 4`, `auto-review-docs` hoặc UniBot ghi thêm vào trang overview mạng lưới và `DELIVERY.md` (bước 5). Nếu overview chỉ mô tả hành vi, ghi ngắn: "tuyến chỉ nhận `ModeId` có trong bảng phương tiện" |
+| F3 | Minor | Xác nhận | Tài liệu | `docs/database/02-organization-network.md:280` ("Báo Bảo (chủ `tblRoute`)") | CLAUDE.md "Owners" (Bảo giữ routes, stops; Tuấn Anh giữ routes, stops, tap và ride từ 16/11) | Dòng nhật ký nói "Báo Bảo" nhưng không có bằng chứng đã báo, và bảng Owners hiện ghi routes và stops thuộc Tuấn Anh (Collect, Measure) còn Bảo giữ tìm tuyến và điểm dừng cho khách. Ghi sai chủ sở hữu thì người nhận tin không đúng | Xác nhận chủ `tblRoute` theo `docs/report/00-phan-cong.md` rồi sửa tên trong dòng nhật ký, và gửi tin thực tế |
+| F4 | Minor | Nghi ngờ | Mã (vận hành) | `V55__route_mode_fk.sql:5-6`; `SPECS.md:271` | Q96 | Q96 chỉ kiểm trên DB local của người vận hành ("kết quả chỉ đúng cho DB đó", `SPECS.md:271`). Flyway chạy khi server khởi động. Môi trường khác có dòng `tblRoute.ModeId` ngoài `{1, 2}` thì `ADD CONSTRAINT` lỗi và server không lên. Migration không có bước kiểm hay thông báo rõ. Xác nhận bằng cách chạy truy vấn Q96 trên từng DB sẽ nhận V55 | Chạy truy vấn Q96 trên mọi DB dùng chung trước khi merge; ghi vào `DELIVERY.md`. Không thêm lệnh sửa dữ liệu trong migration nếu chưa có Answer |
+| F5 | Nit | Xác nhận | Mã (chú thích) | `V03__network.sql:2` | Q95 | Comment đầu V03 vẫn nói `ModeId` không có khóa ngoại. Hợp lệ vì migration đã áp dụng không được sửa (Q95: "Không sửa V03") và comment V55 giải thích lệch này | Không sửa. Chỉ ghi nhận để người đọc sau không tin comment V03 |
+
+Không phát hiện: đổi hay bỏ cột, bảng (V55 chỉ `ADD CONSTRAINT` và `CREATE INDEX`, khớp "Schema change rule"); thứ tự migration (V55 sau V18 nơi `tblTransportMode` được tạo); tên `FK_tblRoute_Mode` và `ON DELETE RESTRICT` khớp mẫu V18 và `02-organization-network.md:246`; chỉ mục theo quy tắc `unipass-backend` (Q94); chỉ `tblRoute` (Q92, không lấn sang `tblRide`, `tblVehicle`, `tblPassAllocationLine`); không đổi entity (Hibernate `validate` vẫn đạt); không chạm số khóa; không có float, endpoint hay màn hình. Ca T-FK1 (`23503` với ModeId 99), T-FK2 (1 và 2 được nhận) và T-FK4 (chỉ mục tồn tại) kiểm đúng điều chúng nêu. Câu chèn `routeInsert` dùng mã duy nhất mỗi ca nên không đụng nhau.
+
+## 4. Đề xuất bổ sung (lát §4.14)
+
+| # | Thiếu gì | Spec im lặng ở | Đề xuất | Cỡ | Vừa P0 và 20/11 |
+|---|---|---|---|---|---|
+| P6 | Ba bảng còn lại (`tblRide`, `tblVehicle`, `tblPassAllocationLine`) cùng thiếu FK `ModeId` | Q92 để mở (G-FK2) | Giữ trong Gaps. Khi quyết, cân nhắc thêm FK dạng `NOT VALID` rồi `VALIDATE` riêng để tránh khóa lâu trên bảng lớn | M | Không bắt buộc |
+| P7 | Ca kiểm trực tiếp ràng buộc bằng `pg_constraint` (bảng cha, bảng con, cột) | T-FK3, T-FK4 | Thêm một ca đọc `pg_constraint` cho `fk_tblroute_mode` thay cho kiểm `confdeltype` rời | S | Có |
+
+## 5. Bảng trace (lát §4.14)
+
+| Spec | Mã | Ca test | Kết quả |
+|---|---|---|---|
+| Q93 từ chối ModeId lạ | `V55:5-6` | T-FK1 `uni97TFk1` | Đạt (`TEST.md:180`) |
+| Q93 nhận ModeId 1 và 2 | `V55:5-6` | T-FK2 `uni97TFk2` | Đạt (`TEST.md:181`) |
+| Q93 `ON DELETE RESTRICT` | `V55:5-6` | T-FK3 `uni97TFk3` | Đạt, nhưng chưa tách khỏi FK của `tblFareRule` (F1) |
+| Q94 chỉ mục | `V55:8` | T-FK4 `uni97TFk4` | Đạt (`TEST.md:183`) |
+| Q95 phiên bản 55, migrate lần hai không đổi | `V55`, `SchemaMigrationTest` version "55" | T-FK5 | Đạt (`TEST.md:184`) |
+| G-FK1 không vỡ test scenario chèn `tblRoute` | không đổi | T-FK6 | Đạt, 15 lớp 265 ca (`TEST.md:185`) |
+| Q96 không dòng lệch | không áp dụng | truy vấn Q96 | Chỉ đúng trên DB local (F4) |
+| Nhật ký thiết kế | `docs/database/02-organization-network.md:280` | không áp dụng | Có; overview và `DELIVERY.md` chưa ghi (F2) |
+
+## 6a. Cập nhật docs (lát §4.14)
+
+`auto-review-docs`, 07/12/2026. Không sửa mã, test, giá trị kỳ vọng; không ghi `DELIVERY.md` (bước 5).
+
+| Phát hiện | Việc đã làm | File |
+|---|---|---|
+| F1 (Mã, UniBot đã sửa) | Ghi `uni97TFk3` nay đọc `pg_constraint`, 31/31, vào trace | `.vibe/UNI-97/SPECS.md` §6.5 |
+| F2 (Tài liệu) | Thêm đoạn "Cập nhật 07/12/2026" về khóa ngoại vào mục 3.5 trang mạng lưới; `DELIVERY.md` để bước 5 | `docs/overview/chuong-3-cai-dat-kiem-thu/bao/uni-59-mang-luoi-seed.md` |
+| F3 (Tài liệu, UniBot đã sửa) | Chủ `tblRoute` là Tuấn Anh ở nhật ký thiết kế; ghi nhận trong SPECS §6.5 | `SPECS.md` |
+| F4 (vận hành) | Không đổi docs; ghi vào SPECS §6.5 là kết quả Q96 chỉ đúng DB local | `SPECS.md` |
+| F5 (Nit) | Không đổi: comment V03 giữ nguyên theo Q95 | không |
+| P6, P7 | P6 giữ ở G-FK2; P7 đã làm trong sửa F1 | `SPECS.md` |
+| API | Không có endpoint đổi, không chạy `scripts/unipass.sh docs`, `docs/api/` không đổi | không |

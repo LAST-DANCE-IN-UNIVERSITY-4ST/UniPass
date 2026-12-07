@@ -350,3 +350,41 @@ Cập nhật ba trang overview đã nêu ở mục 10 (Q24) và `docs/report/03-
 | C8 | Thêm `FraudAlertWriter`, `FraudAlertScope` (`service/impl`), `CrossModeHit`, `CardVelocityHit` (`domain/guard`) | Dùng chung cho `CrossModeTravelServiceImpl` và `CardVelocityServiceImpl` |
 | C9 | Mô phỏng không tạo lượt bị từ chối thiếu `RouteId` | Luật thẻ (Q56, Q67) kiểm bằng test riêng, D23 |
 | C10 | Hai quyết định chờ xác nhận: D24 (403 cho chi tiết ngoài phạm vi), D25 (cột registry của `CARD_VELOCITY_RULE`) | Spec im lặng |
+
+## 14. Lát cắt 07/12/2026: khóa ngoại `tblRoute.ModeId` (SPECS §4.14, Q92 đến Q96)
+
+Chỉ thêm ràng buộc; không bỏ, đổi tên hay chuyển cột. Không đổi entity (`Route.modeId` đã là `Short`, Hibernate chỉ `validate`). Không có endpoint, không có màn hình: không có việc API docs, không có `approve ui`.
+
+### 14.1 File production (bước 3)
+
+| File | Việc | Spec |
+|---|---|---|
+| `server/src/main/resources/db/migration/V55__route_mode_fk.sql` (mới) | `alter table tblRoute add constraint FK_tblRoute_Mode foreign key (ModeId) references tblTransportMode (ModeId) on delete restrict;` và `create index IX_tblRoute_Mode on tblRoute (ModeId);`. Comment đầu file ghi nguồn: `02-organization-network.md` §5 dòng 246, V18 `FK_tblFareRule_Mode` | Q93, Q94, Q95 |
+
+Không sửa `V03__network.sql`, không sửa seeder, không sửa entity. G-FK1 đã truy xong ở bước 2: mọi chỗ chèn `tblRoute` trong test và seeder dùng ModeId 1 (BUS) hoặc 2 (METRO).
+
+### 14.2 File test (bước 4)
+
+| File | Việc |
+|---|---|
+| `server/src/test/java/vn/unipass/SchemaMigrationTest.java` | Đổi mong đợi phiên bản Flyway hiện tại từ `"54"` sang `"55"`; thêm ca T-FK1 đến T-FK5 (xem `TEST.md`) |
+
+### 14.3 Tài liệu (bước 4, sau khi test qua)
+
+| File | Việc |
+|---|---|
+| `docs/database/02-organization-network.md` §7 | Thêm một dòng "Nhật ký thay đổi thiết kế": ngày, UNI-97 Q92 đến Q96, "thêm FK, không đổi cột", lý do (thiết kế §5 dòng 246 đã có, V03 bỏ sót) |
+| Trang overview mạng lưới trong `docs/overview/`, `.vibe/UNI-97/SPECS.md`, `DELIVERY.md` | Ghi theo quy tắc "Schema change rule" |
+
+### 14.4 Rủi ro
+
+| Rủi ro | Cách xử lý |
+|---|---|
+| `ADD CONSTRAINT` thất bại vì có dòng lệch | Q96: truy vấn trả 0 dòng trên DB local; test scenario tạo DB riêng và đều dùng 1 hoặc 2 |
+| Test đếm phiên bản Flyway | Sửa "54" thành "55" (14.2) |
+
+### 14.5 Quyết định chờ xác nhận
+
+| # | Điều spec chưa có | Đề xuất |
+|---|---|---|
+| D26 | `docs/specs/db/` (ERD, class diagram) có cần cập nhật không | Bước 4 kiểm ERD đã vẽ quan hệ `tblTransportMode` đến `tblRoute` chưa; nếu chưa chỉ báo lại, không tự vẽ |

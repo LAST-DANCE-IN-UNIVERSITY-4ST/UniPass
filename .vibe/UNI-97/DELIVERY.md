@@ -1,5 +1,15 @@
 # UNI-97 Delivery (bản nháp, chưa qua bước 5)
 
+## Thêm khóa ngoại `tblRoute.ModeId` tới `tblTransportMode` (07/12/2026)
+
+- **Thay đổi:** migration `V55__route_mode_fk.sql` thêm `FK_tblRoute_Mode` (`ON DELETE RESTRICT`) và chỉ mục `IX_tblRoute_Mode`. Thiết kế `02-organization-network.md` §5 đã có quan hệ này, `V03` bỏ sót (SPECS §4.14, Q92 đến Q96).
+- **Không đổi, không bỏ cột hay bảng.** Không sửa `V03`, entity, seeder. Không có endpoint, màn hình hay biến môi trường; `docs/api/` không đổi.
+- **Chưa làm (câu hỏi mở G-FK2):** `tblRide`, `tblVehicle`, `tblPassAllocationLine` cũng thiếu FK `ModeId`.
+- **Rủi ro khi triển khai:** nếu DB nào có `tblRoute.ModeId` không có trong `tblTransportMode`, Flyway V55 lỗi và server không khởi động. Kiểm trước: `select r.ModeId, count(*) from tblRoute r left join tblTransportMode m on m.ModeId = r.ModeId where m.ModeId is null group by r.ModeId;` (DB local: 0 dòng).
+- **Test:** `SchemaMigrationTest` 31/31 (`uni97TFk1` đến `uni97TFk4`, phiên bản Flyway "55"); 15 lớp scenario có chèn `tblRoute` 265/265. Lệnh: `bash scripts/unipass.sh test SchemaMigrationTest`. Review: `KHỚP SPEC` lát này, vòng 2 đạt 3/3.
+- **Người sở hữu bảng cần biết:** Tuấn Anh (tuyến và trạm).
+- Ghi tại: `docs/database/02-organization-network.md` §7, overview `uni-59-mang-luoi-seed.md`, `.vibe/UNI-97/SPECS.md` §4.14 và §6.5, tệp này.
+
 ## Thay đổi thiết kế: người được miễn tiền vé không mua vé (04/12/2026)
 
 - **Quy tắc:** người có quyền `FREE` đang hiệu lực (APPROVED, `ValidTo` rỗng hoặc chưa qua, giờ Việt Nam) không mua vé và không có vé 0 đồng. Cước 0 thực hiện ở lần quẹt (`03` §4.5). Thay Answer cũ của UNI-90 Q16.
