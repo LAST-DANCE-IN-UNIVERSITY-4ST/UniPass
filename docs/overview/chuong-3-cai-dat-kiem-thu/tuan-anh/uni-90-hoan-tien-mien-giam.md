@@ -1,141 +1,151 @@
-Trạng thái dán: Chưa chạy test đầy đủ (còn 2 lỗi cũ không liên quan, xem 3.5; chờ rà soát và approve 4)
+Trạng thái dán: Chưa khớp spec (6 hàng chờ người chạy, 1 hàng chưa xây, 22 lỗi cũ chưa đối chiếu với bản sạch; xem 3.4 và 3.5)
 Phân hệ / Module: Thu (Collect) - Tuấn Anh; chạm điểm duyệt hồ sơ của module Đo - Bảo
 Người phụ trách: Tuấn Anh
-Mã Jira: UNI-90
-Nguồn tham chiếu: Tài liệu phân tích yêu cầu của chức năng; kế hoạch triển khai phần B; bảng kết quả kiểm thử phần B; biên bản rà soát vòng 1; nhật ký làm việc (xem danh sách cuối file)
+Mã Jira: UNI-90 (phần C, mở lại 08/12/2026; thay phần B hoàn tiền của 17/11/2026)
+Nguồn tham chiếu: Kế hoạch triển khai phần C; bảng kết quả kiểm thử phần C; biên bản rà soát phần C ngày 08/12/2026; tài liệu phân tích yêu cầu, mục 4e (xem danh sách cuối file). Tên file giữ nguyên "hoàn tiền miễn giảm" vì đổi tên cần người vận hành quyết; nội dung đã đổi.
 
-# Chương 3 — Cài đặt và thử nghiệm: hoàn tiền khi hồ sơ miễn giảm được duyệt sau khi đã mua vé tháng
+# Chương 3 — Cài đặt và thử nghiệm: không hoàn chênh lệch, chặn mua vé tháng khi hồ sơ miễn giảm đang chờ duyệt
 
-Chương này mô tả cách triển khai ở máy chủ, giao diện web và cơ sở dữ liệu, kết quả kiểm thử đã ghi ngày 17/11/2026, kết quả đối chiếu với mục tiêu, các giới hạn và bảng tên khái niệm trong mã nguồn.
+Chương này mô tả cách triển khai ở máy chủ, giao diện và cơ sở dữ liệu, các lệnh gọi bị đổi, kết quả kiểm thử ghi ngày 08/12/2026 kể cả các hàng chưa chạy và các lỗi cũ chưa đối chiếu, kết quả đối chiếu với mục tiêu, các giới hạn và bảng tên khái niệm trong mã nguồn.
 
 ## 3.1. Cách triển khai
 
-**Máy chủ.** Công thức hoàn tiền nằm trong một hàm tính thuần túy, không phụ thuộc framework. Hàm tính chênh lệch giá, số ngày từ ngày duyệt, số tiền hoàn làm tròn xuống đến đồng, cách chia khoản hoàn theo tháng bằng quy tắc số dư lớn nhất và phần tháng còn lại sau khi trừ. Mọi phép tính dùng số nguyên [1].
+**Máy chủ.** Việc kiểm tra "có hồ sơ chờ duyệt thì không mua vé tháng" nằm ở một hàm dùng chung. Hàm được gọi ở hai chỗ: khi đặt đơn và khi thanh toán đơn đã đặt. Hàm đọc các sản phẩm trong đơn, và nếu có vé tháng cùng một hồ sơ đang chờ thì từ chối cả đơn bằng lỗi xung đột kèm một dòng nhật ký cảnh báo. Quyền miễn phí đang hiệu lực được kiểm tra trước, nên khách đó vẫn nhận thông báo riêng [1].
 
-Việc hoàn tiền chạy trong một giao dịch riêng, được gọi sau khi việc duyệt hồ sơ đã lưu. Dịch vụ tìm vé đủ điều kiện, hoàn từng vé vào ví bằng một dòng thanh toán hoàn tiền chiều chi ra, ghi hóa đơn và dòng hóa đơn, cập nhật tổng đã hoàn và ngày hiệu lực trên vé, rồi phát thông báo. Lỗi tạm thời được thử lại, lỗi khác chỉ ghi nhật ký [1][2].
+Câu hỏi "khách có hồ sơ chờ không" do module Đo trả lời, module Thu gọi, theo cách module Thu đã hỏi về quyền miễn phí. Kệ vé điền thêm cho mỗi vé một cờ khóa, tính bằng cùng điều kiện với việc đặt đơn, để màn hình và máy chủ không lệch nhau [1].
 
-Dịch vụ phân bổ doanh thu trừ phần hoàn của chính tháng đó khỏi phần tháng của mỗi cửa sổ phân bổ, và đọc từng dòng hoàn của vé, nên đúng cả khi vé được hoàn hai lần [1][3]. Lệnh hủy vé hoàn giá đã trả trừ tổng đã hoàn [2].
+Việc duyệt hồ sơ không còn gọi dịch vụ hoàn tiền. Hủy vé hoàn giá đã trả. Phân bổ doanh thu và thống kê bán vé không còn đọc dòng hoàn [1].
 
-Hóa đơn xem qua một lệnh gọi riêng. Chỉ chủ hóa đơn xem được, người khác nhận lỗi không tìm thấy [1]. Thư điện tử hoàn tiền dựng từ một mẫu HTML kèm bản chữ thuần, gửi qua đường thông báo, và nút "Xem hóa đơn" dùng địa chỉ web là giá trị đầu của danh sách nguồn gốc cho phép trong cấu hình [1].
+**Cơ sở dữ liệu.** Một tập lệnh mới, số 56, bỏ theo thứ tự: các thông báo dùng mẫu hoàn tiền, hai mẫu, hai bảng hóa đơn, dãy số hóa đơn, ràng buộc và hai cột của vé. Tập lệnh cũ không sửa vì đã chạy. Thứ tự này theo khóa ngoại giữa thông báo và mẫu. Hibernate chỉ kiểm tra khớp nên các lớp dữ liệu tương ứng bị xóa cùng lúc [1][2].
 
-**Cơ sở dữ liệu.** Hai tập lệnh mới. Tập lệnh thứ nhất thêm hai cột vào vé, hai bảng hóa đơn, một dãy số hóa đơn và mẫu thông báo. Tập lệnh thứ hai đổi tên nhóm miễn giảm sang tiếng Việt và thay mã trong các thông báo đã lưu. Chương trình nạp danh mục ghi tên tiếng Việt cho cơ sở dữ liệu mới [1][4].
+**Giao diện.** Màn mua vé khóa chọn vé có cờ và hiện khung báo chờ duyệt. Trang hóa đơn, khung điều khoản hứa hoàn, mục menu hóa đơn và nhánh liên kết thông báo hoàn tiền bị xóa [1].
 
 ## 3.2. Giao diện và giao tiếp
 
 Ảnh chụp màn hình không đính kèm trong tài liệu nguồn của chức năng.
 
-- **Trang hóa đơn.** Khách bấm thông báo hoàn tiền để mở trang hóa đơn. Trang hiện số hóa đơn, vé, công thức, số hoàn và số dư sau hoàn [2][5].
-- **Thông báo.** Thông báo hoàn tiền có biểu tượng và nằm trong nhóm "Ví" [1].
-- **Khung điều khoản.** Khung nêu chính sách và công thức hoàn hiện ở bước chọn miễn giảm và bước xác nhận đơn [1][5].
-- **Menu.** Mục menu ẩn dành riêng cho hành khách. Từ điển tiếng Việt và tiếng Anh có đủ chữ mới [1].
-- **Ứng dụng di động.** Chưa làm hóa đơn, vì ứng dụng chưa có màn danh sách thông báo [1].
-
-| Mục đích | Cách gọi | Ai được gọi |
+| Mục đích | Cách gọi | Thay đổi |
 |---|---|---|
-| Xem một hóa đơn hoàn tiền | GET /refund-receipts/{id} | Chủ hóa đơn; người khác nhận 404 |
+| Đặt đơn mua vé | POST /ticket-orders | Thêm phản hồi 409 khi đơn có vé tháng mà khách có hồ sơ chờ |
+| Thanh toán một đơn đã đặt | POST /ticket-orders/{id}/payments | Thêm phản hồi 409 cùng điều kiện |
+| Xem kệ vé và giá | GET /ticket-products/shelf | Thêm trường cho biết vé bị khóa vì hồ sơ chờ |
+| Xem hóa đơn hoàn tiền | GET /refund-receipts/{id} | Đã bỏ |
 
 Bảng 3.1. Lệnh gọi giữa giao diện và máy chủ
 
-Đặc tả giao diện lập trình đã được xuất lại và kiểm khớp [6].
+Đặc tả giao diện lập trình đã được xuất lại và kiểm khớp với mã. Đường dẫn xem hóa đơn không còn, phản hồi 409 mới có ở hai lệnh đặt đơn và thanh toán, và trường cờ mới có trong đặc tả [3].
 
 ## 3.3. Kiểm thử
 
-Các ca máy chủ gồm kiểm thử đơn vị cho hàm tính và dịch vụ hoàn tiền, và kiểm thử kịch bản trên cơ sở dữ liệu thật. Các ca giao diện chạy bằng Vitest. Ngày ghi kết quả là 17/11/2026 [2]. Các số trong ví dụ là số giả định của đặc tả, được lấy nguyên, không tính lại thành giá trị mới [2][7].
+Ngày ghi kết quả là 08/12/2026. Các số trong ca kiểm thử lấy từ quyết định của người vận hành hoặc từ số khóa của dự án, không tính lại thành giá trị mới. Kết quả trong bảng sau là bản sao của bảng kết quả đã ghi, không có hàng nào được ghi đạt mà bảng không ghi.
 
-| Tình huống | Kết quả mong đợi | Nguồn của giá trị mong đợi | Kết quả quan sát | Kết luận |
-|---|---|---|---|---|
-| Vé đang dùng 30 ngày, chênh lệch 100.000đ, duyệt 10/11, hiệu lực 20/10 đến 18/11, còn 9 ngày | Hoàn 30.000đ | Ví dụ A [7] | Đúng như mong đợi | Đạt |
-| Cùng vé, tháng 10 (12 ngày) và tháng 11 (18 ngày) | Phần tháng 10 là 80.000đ, tháng 11 là 90.000đ, tổng 170.000đ | Ví dụ A [7] | Đúng như mong đợi | Đạt |
-| Hiệu lực 25/10 đến 23/11, duyệt 28/10, còn 27 ngày | Hoàn 90.000đ, chia 13.333đ cho tháng 10 và 76.667đ cho tháng 11 | Ví dụ B [7] | Đúng như mong đợi | Đạt |
-| Vé chưa quẹt, quẹt lần đầu 12/11, hoàn 100.000đ | Chia vào hai tháng theo số ngày hiệu lực, 19 và 11 ngày | Ví dụ C [7] | Đúng như mong đợi | Đạt |
-| Làm tròn xuống: chênh lệch 100.000đ, 20 ngày trên 30 ngày | 66.666đ | Quyết định của người phụ trách [7] | Đúng như mong đợi | Đạt |
-| Vé hết hạn, vé đã hủy, vé đã hoàn | Không hoàn, không có dòng hóa đơn | Điều kiện vé được xét [7] | Vé hết hạn đạt. Vé đã hủy nằm ngoài câu truy vấn, chưa có ca riêng | Đạt một phần |
-| Vé ngày, vé tuần, vé lượt | Không hoàn | Điều kiện vé được xét [7] | Vé tuần đạt. Vé ngày và vé lượt chưa có ca riêng | Đạt một phần |
-| Vé mua trước lúc nộp hồ sơ | Không hoàn | Điều kiện vé được xét [7] | Đúng như mong đợi, trên cơ sở dữ liệu thật | Đạt |
-| Duyệt hai lần (chạy lại) | Hóa đơn thứ hai không tạo, ví không cộng lần hai | Chống hoàn hai lần [7] | Đúng như mong đợi | Đạt |
-| Hồ sơ miễn phí, vé đã trả 200.000đ chưa quẹt | Hoàn 200.000đ | Giá của nhóm miễn phí là 0 [7] | Đúng như mong đợi | Đạt |
-| Ví bị khóa hoặc lỗi khi hoàn | Việc duyệt vẫn thành công, vé đó không hoàn, có nhật ký | Lỗi hoàn không hủy việc duyệt [7] | Ca ví không hoạt động đạt. Nhánh lỗi bất ngờ chưa có ca tự động | Đạt một phần |
-| Khách khác mở hóa đơn | 404, không lộ dữ liệu | Chỉ chủ hóa đơn xem được [7] | Đúng như mong đợi | Đạt |
-| Thông báo sau khi hoàn | Một thông báo trong ứng dụng có mã hóa đơn, một thông báo thư điện tử dạng HTML có nút xem hóa đơn và bản chữ thuần | Yêu cầu thông báo và thư điện tử [7] | Đúng như mong đợi | Đạt |
-| Màn hóa đơn; bấm thông báo | Hiện số hóa đơn, vé, công thức, số hoàn, số dư sau; bấm thông báo mở trang hóa đơn | Yêu cầu hóa đơn [7] | Đúng như mong đợi | Đạt |
-| Khung điều khoản ở bước chọn miễn giảm và xác nhận đơn | Có chính sách và công thức | Điều khoản cho khách [7] | Đúng như mong đợi | Đạt |
-| Hủy vé sau khi đã hoàn chênh lệch | Chỉ hoàn phần còn lại, ví 500.000đ, không phải 750.000đ | Biên bản rà soát vòng 1, phát hiện B1 [6][7] | Đúng như mong đợi | Đạt |
-| Duyệt hồ sơ thứ hai có mức cao hơn: vé đã hoàn theo giá nhóm 100.000đ, duyệt tiếp nhóm miễn phí, còn 9 trên 30 ngày | Hoàn thêm 30.000đ; phân bổ trừ từng dòng hoàn | Câu trả lời của người phụ trách về hai hồ sơ [7] | Đúng như mong đợi | Đạt |
-| Duyệt hồ sơ thứ hai có mức thấp hơn hoặc bằng | Không hoàn, không có dòng hóa đơn | Câu trả lời của người phụ trách về hai hồ sơ [7] | Đúng như mong đợi | Đạt |
-| Các tập lệnh cơ sở dữ liệu mới | Có hai cột và hai bảng mới; cột kiểm toán vẫn nằm cuối mọi bảng | Quy tắc cột kiểm toán đứng cuối, kết quả ghi trong nhật ký làm việc [8] | Đúng như mong đợi | Đạt |
+| Mã | Tình huống | Kết quả mong đợi | Kết quả đã ghi |
+|---|---|---|---|
+| TC-01 | Có hồ sơ chờ, đặt đơn vé tháng | Từ chối 409, không tạo đơn, không trừ ví, có nhật ký cảnh báo | Đạt |
+| TC-02 | Có hồ sơ chờ, đặt đơn chỉ có vé ngày | Đặt thành công | Đạt |
+| TC-03 | Có hồ sơ chờ, đặt đơn chỉ có vé tuần | Đặt thành công | Đạt |
+| TC-04 | Có hồ sơ chờ, đơn gồm một vé tháng và một vé ngày | Từ chối cả đơn, không tạo dòng nào | Đạt |
+| TC-05 | Không có hồ sơ, đặt vé tháng | Đặt thành công, giá phổ thông | Đạt |
+| TC-06 | Hồ sơ được duyệt, đặt vé tháng ngay sau đó | Không bị chặn, giá theo nhóm đã duyệt | Đạt |
+| TC-07 | Hồ sơ bị từ chối, đặt vé tháng | Không bị chặn, giá phổ thông | Đạt |
+| TC-08 | Khách rút hồ sơ đang chờ | Mở khóa khi rút | Chưa xây dựng, ca viết sẵn và tạm tắt |
+| TC-09 | Khách có quyền miễn phí và hồ sơ chờ khác, đặt vé | Nhận lỗi quyền miễn phí, không nhận lỗi chờ duyệt | Đạt |
+| TC-10 | Hồ sơ chờ quá 03 ngày làm việc | Vẫn bị chặn, không tự mở khóa | Đạt |
+| TC-11 | Khách có vé tháng còn hạn rồi nộp hồ sơ | Vé cũ giữ nguyên, quẹt bình thường | Chờ người chạy: chưa có ca riêng, mã chỉ chặn ở bước đặt đơn |
+| TC-12 | Kệ vé của khách có hồ sơ chờ | Vé tháng khóa, vé ngày và vé tuần không khóa | Đạt |
+| TC-13 | Kệ vé của khách không có hồ sơ chờ | Không vé nào khóa | Đạt |
+| TC-14 | Màn mua vé khi có hồ sơ chờ | Vé tháng khóa chọn, hiện khung báo, vé ngày và vé tuần chọn được | Đạt |
+| TC-15 | Máy chủ vẫn trả lỗi chờ duyệt | Màn hiện đúng câu lỗi, không treo, không mất giỏ | Đạt ở mức hàm chọn câu lỗi, chưa có ca cho đường hiển thị trọn vẹn |
+| TC-16 | Màn mua vé khi không có hồ sơ chờ | Không khung chờ duyệt, không khung hoàn tiền | Đạt |
+| TC-20 | Duyệt hồ sơ khi khách có vé tháng mua trước | Ngày hiệu lực theo giờ Việt Nam, thông báo đã duyệt gửi, không hoàn, ví không đổi | Chờ người chạy: mới kiểm bằng đọc mã, bài kiểm thử duyệt hồ sơ người cao tuổi đạt |
+| TC-21 | Hủy vé đã phát hành | Hoàn giá đã trả về ví, như trước khi có phần hoàn | Đạt (8 ca) |
+| TC-22 | Chia doanh thu vé 300.000đ, trọng số metro 651.200 và xe buýt 250.800 | 216.585 và 83.415, tổng 300.000 | Đạt |
+| TC-23 | Chạy tập lệnh số 56 trên cơ sở có dữ liệu của luồng hoàn | Các bảng, cột, mẫu bị bỏ, thanh toán và sổ cái không đổi | Chờ người chạy: mới kiểm trên cơ sở mới, chưa dựng dữ liệu cũ để xóa |
+| TC-24 | Cơ sở mới chạy mọi tập lệnh từ số 1 đến số 56 | Kiểm tra khớp qua, phiên bản 56 | Đạt |
+| TC-25 | Gọi đường dẫn xem hóa đơn | Không còn đường dẫn, không có trong đặc tả | Chờ người chạy: mới kiểm bằng tìm trong mã, chưa gọi thử |
+| TC-26 | Mã thông báo hoàn tiền | Không còn, liên kết các thông báo khác giữ nguyên | Đạt |
+| TC-27 | Mở trang hóa đơn và menu | Không còn trang, không còn mục menu | Chờ người chạy: mới kiểm bằng tìm trong mã |
+| TC-28 | Màn mua vé, tóm tắt đơn | Không còn khung hứa hoàn | Chờ người chạy: mới kiểm bằng tìm trong mã |
+| TC-29 | Đơn có vé tháng đặt trước khi nộp hồ sơ, thanh toán khi hồ sơ chờ, rồi thanh toán lại sau khi xử lý | Lần đầu 409, sau khi xử lý thanh toán được | Đạt |
 
-Bảng 3.2. Kết quả kiểm thử hoàn tiền
+Bảng 3.2. Kết quả kiểm thử phần C
 
-Tổng hợp 19 hàng: 16 đạt, 3 đạt một phần, 0 không đạt, 0 chưa chạy [2]. Một số hàng gộp nhiều ca của cùng một lớp kiểm thử.
+Tổng hợp 26 hàng: 19 đạt (một hàng đạt ở mức hạn chế), 1 chưa xây dựng, 6 chờ người chạy, 0 không đạt. Mọi hàng "Chờ người chạy" chưa có kết quả chạy. Chỉ có kiểm tra tĩnh hoặc đọc mã, chưa đủ để ghi đạt.
 
-Kết quả chạy tổng hợp ghi trong nhật ký làm việc ngày 17/11/2026: lần chạy toàn bộ phía máy chủ gồm 1.334 test, 2 lỗi đều đã biết và nằm ngoài chức năng. Bộ giao diện có 37 ca lỗi ở 18 tệp, được kiểm tra bằng cách tạm cất thay đổi và cho cùng kết quả lỗi [8]. Các kiểm tra tĩnh gồm biên dịch, kiểm tra kiểu của giao diện, kiểm tra bản dịch (2.278 khóa cho hai ngôn ngữ), kiểm tra màu và khoảng cách, và xuất đặc tả giao diện lập trình [1][8].
+Các lần chạy tổng hợp ghi trong bảng kết quả:
+
+| Lệnh | Kết quả | Ngày |
+|---|---|---|
+| Năm lớp kiểm thử về hồ sơ chờ, duyệt hồ sơ, liên kết thông báo, thông báo, thư điện tử | 73 ca chạy, 0 lỗi | 08/12/2026 |
+| Các lớp kiểm thử đơn vé, quyền miễn phí, kiểm tra cơ sở dữ liệu, hủy vé | 53 ca chạy, 0 lỗi, 1 bỏ qua (TC-08) | 08/12/2026 |
+| Toàn bộ phía máy chủ | 1.546 ca chạy, 11 ca lỗi: 4 ở bài kiểm thử dữ liệu mẫu vé, 7 ở các bài kiểm thử hành trình của chức năng khác | 08/12/2026 |
+| Một bài kiểm thử giao diện về khóa vé tháng | 4 ca chạy, 0 lỗi | 08/12/2026 |
+| Các bài kiểm thử giao diện liên quan đến năm tệp đã sửa | 139 ca chạy, 11 lỗi ở các tệp không sửa | 08/12/2026 |
+
+Bảng 3.3. Các lần chạy kiểm thử đã ghi
+
+Về 11 lỗi của máy chủ: chức năng này không sửa tệp nào của dữ liệu mẫu hay của các hành trình đó theo trạng thái quản lý mã nguồn. Bảng kết quả quy 4 lỗi dữ liệu mẫu cho luật "vé ngày, tuần, tháng cần căn cước và ảnh mặt" của chức năng khác. Tuy vậy chưa chạy lại hai nhóm này trên bản sạch của phiên bản trước, và chức năng này có xóa cột của vé và mẫu thông báo mà dữ liệu mẫu có thể dùng, nên chưa chứng minh được các lỗi không do chức năng này. Về 11 lỗi của giao diện: ghi nhận ở các tệp không sửa (menu hành khách có 7 mục trong khi bài kiểm thử mong 5, hai thành phần thông báo cần bộ định tuyến của Next.js, hộp tài khoản mẫu ở màn đăng nhập), cũng chưa xác nhận trên bản sạch [4]. Số lỗi trùng nhau là 11 ở hai phía nhưng là hai tập lỗi khác nhau.
 
 ## 3.4. Kết quả đối chiếu với đặc tả
 
-Vòng rà soát thứ nhất kết luận chưa khớp vì một lỗi mức Blocker và bốn lỗi mức Major [6]. Lỗi Blocker là hủy vé sau khi đã hoàn chênh lệch hoàn thêm cả giá vé một lần nữa. Các lỗi Major gồm việc hoàn chưa chạy trong giao dịch riêng sau khi duyệt, nghi vấn múi giờ, thiếu ghi nhật ký thay đổi thiết kế và các ô kết quả kiểm thử còn trống. Các lỗi này đã được sửa, và các câu hỏi mở của vòng rà soát đã được người phụ trách trả lời ngày 17/11/2026 [1][6]. Chưa có vòng rà soát thứ hai.
+Biên bản rà soát ngày 08/12/2026 kết luận chưa khớp. Biên bản không có lỗi mức Blocker, và mọi câu hành vi chính của chức năng đã có chỗ trong mã. Lý do chưa khớp là sáu hàng chưa có kết quả chạy, 11 lỗi máy chủ chưa đối chiếu với bản sạch, một câu hỏi về thanh toán đơn đã đặt và tập lệnh số 56 chưa chạy trên dữ liệu thật [4]. Sau biên bản, người vận hành đã trả lời câu hỏi thanh toán đơn đã đặt: chặn cả lúc thanh toán, hồ sơ thuộc mọi loại đều khóa, và hàng TC-29 đạt. Biên bản chưa được viết lại sau câu trả lời này, nên kết luận chưa khớp vẫn giữ.
 
-Đối chiếu các mục tiêu:
+Đối chiếu năm mục tiêu:
 
-1. Hoàn đúng chênh lệch về ví cho vé đủ điều kiện: đạt theo các ca ví dụ A, B, C, hồ sơ miễn phí và hai hồ sơ [2].
-2. Số nguyên, làm tròn xuống, không hoàn hai lần: đạt theo ca làm tròn và ca duyệt hai lần [2].
-3. Hóa đơn, thông báo và thư điện tử: đạt theo các ca thông báo và màn hóa đơn [2].
-4. Chia doanh thu theo số tiền khách thực trả, tháng đã chia không đổi: đạt theo các ca kiểm thử kịch bản phân bổ [2].
-5. Điều khoản cho khách: đạt theo ca khung điều khoản [2].
+1. Chặn vé tháng khi có hồ sơ chờ, lúc đặt và lúc thanh toán: đạt theo TC-01, TC-04, TC-29 và các ca liên quan. Phần mở khóa khi rút hồ sơ chưa xây dựng (TC-08).
+2. Vé ngày, tuần mua được, quyền miễn phí kiểm trước: đạt theo TC-02, TC-03, TC-09. Vé đã mua giữ nguyên chưa có kết quả chạy (TC-11).
+3. Duyệt không hoàn, hủy vé hoàn giá đã trả: hủy vé đạt (TC-21). Duyệt không hoàn chưa có kết quả chạy (TC-20); việc xóa luồng hoàn mới được kiểm bằng đọc mã và tìm trong mã (TC-20, TC-25, TC-27, TC-28). Tập lệnh số 56 qua trên cơ sở mới (TC-24), chưa qua trên dữ liệu cũ (TC-23) [4].
+4. Màn báo rõ lý do: đạt theo TC-14 và TC-16. Đường hiển thị lỗi trọn vẹn chỉ kiểm ở mức hàm chọn câu lỗi (TC-15).
+5. Chia doanh thu không đổi: đạt theo TC-22.
 
-Chức năng chưa được đánh dấu khớp đặc tả vì còn chờ rà soát và duyệt bước kiểm thử cuối [6].
+Chức năng chưa được đánh dấu khớp đặc tả vì các hàng chờ chạy ở mục tiêu 2 và 3 và các lỗi cũ chưa đối chiếu. Phần B (hoàn tiền) của ngày 17/11/2026 đã bị rút và thay bằng phần C. Kết luận đạt cũ của phần B không còn hiệu lực, và mười tám hàng kiểm thử của phần B không còn chạy [4].
 
 ## 3.5. Giới hạn
 
-- Nhánh lỗi bất ngờ khi hoàn mới được kiểm ở trường hợp ví không hoạt động. Nhánh còn lại chưa có test tự động riêng [2].
-- Vé đã hủy, vé ngày và vé lượt chưa có ca kiểm thử riêng [2].
-- Chưa có nút chạy lại việc hoàn khi lỗi, chỉ có khóa chống lặp [1].
-- Địa chỉ web trong nút "Xem hóa đơn" là giá trị đầu của danh sách nguồn gốc cho phép. Nếu giá trị có ký tự đại diện thì đường dẫn bị hỏng [6].
-- Mẫu thư điện tử thay từng đoạn nối tiếp. Nếu tên người nhận chứa đúng dấu hiệu của mẫu, nội dung thư bị thay sai, nhưng không chèn được mã [6].
-- Khung điều khoản hiện cho mọi đơn, kể cả vé ngày, vé lượt và người đã được duyệt miễn giảm [6].
-- Tập lệnh đổi tên nhóm cập nhật cả các thông báo đã lưu, kể cả thư điện tử đã gửi, nên nội dung lưu không còn khớp với thư thực tế [6].
-- Ca "tháng chứa ngày duyệt đã được phân bổ" được xử lý bằng việc vẫn hoàn tiền cho khách. Điều chỉnh âm cho kỳ bù trừ để hướng phát triển [1].
-- Các lỗi đã biết, không do chức năng này: ca phát lại nạp tiền có thêm trường biên lai trong phản hồi, ca đọc ảnh thẻ vật lý từ đĩa trong khi cấu hình lưu ảnh trên dịch vụ ngoài, và 37 ca lỗi của bộ kiểm thử giao diện (chủ yếu thiếu mô phỏng bộ định tuyến của Next.js và các ca menu còn đếm số mục cũ) [8].
+- Sáu hàng kiểm thử chờ người chạy (mục 3.3).
+- Khách chưa rút được hồ sơ chờ. Trong lúc chờ, khách bị khóa vé tháng và khóa nộp thêm hồ sơ [4].
+- Hồ sơ chờ không có hạn. Khách thấy khung báo "tối đa 03 ngày làm việc" nhưng hệ thống không tự mở khóa khi quá hạn [4].
+- Thẻ chọn vé trên màn mua vé được tính một lần khi dựng. Nếu dữ liệu kệ vé đến muộn, thẻ vé tháng có thể vẫn hiện đang chọn dù bị khóa, nút tiếp tục đã tắt nên không mua nhầm. Đang chờ xử lý trong mã [4].
+- Câu ở bước chọn miễn giảm khi hồ sơ chờ duyệt vẫn nói "tiếp tục mua với giá phổ thông", chưa khớp quy tắc chặn vé tháng. Đang chờ xử lý trong mã.
+- Tập lệnh số 56 xóa thông báo đã gửi theo mẫu hoàn tiền. Chưa chạy được ca có dữ liệu thật để chắc rằng không có bảng con hay ràng buộc nào cản câu xóa [4].
+- Các hóa đơn và dòng hoàn đã tạo trong cơ sở dữ liệu cục bộ hoặc demo mất theo. Khoản đã cộng vào ví trước đây vẫn ở sổ cái.
+- Sơ đồ thực thể và sơ đồ lớp trong tài liệu cơ sở dữ liệu còn hai bảng đã bỏ, ghi là việc tiếp theo.
+- Các câu chữ trong báo cáo và tài liệu khác có nhắc hai bảng đã bỏ còn chờ rà soát.
+- Các lỗi chưa đối chiếu với bản sạch: 11 lỗi máy chủ và 11 lỗi giao diện (mục 3.3).
 
 ## 3.6. Tham chiếu mã nguồn
 
 | Khái niệm | Tên trong mã | Vị trí |
 |---|---|---|
-| Hàm công thức hoàn tiền | ConcessionRefundCalculator | server, gói service/calculator |
-| Dịch vụ hoàn tiền sau khi duyệt | ConcessionRefundServiceImpl, hàm refundOnApproval (REQUIRES_NEW) | server, gói service/impl |
-| Nơi gọi hoàn sau khi duyệt đã lưu | EntitlementReviewServiceImpl, hàm approve và refundAfterCommit | server, gói service/impl |
-| Phân bổ doanh thu trừ phần hoàn | PassAllocationServiceImpl, hàm allocateDueWindows | server, gói service/impl |
-| Hủy vé trừ phần đã hoàn | TicketOrderServiceImpl, hàm doCancelTicket | server, gói service/impl |
-| Lệnh xem hóa đơn | ConcessionRefundReceiptController (GET /refund-receipts/{id}) | server, gói controller |
-| Thư điện tử hoàn tiền | RefundReceiptMailTemplate, mail/refund-receipt.html, NotificationDispatchServiceImpl | server |
-| Mẫu thông báo hoàn tiền | TICKET_CONCESSION_REFUND | cơ sở dữ liệu |
-| Cột tổng đã hoàn, ngày hiệu lực | RefundedVnd, RefundEffectiveFrom (bảng tblPassengerTicket) | cơ sở dữ liệu |
-| Bảng hóa đơn và dòng hóa đơn | tblConcessionRefundReceipt, tblConcessionRefundLine, SEQ_ConcessionRefundReceiptNo | cơ sở dữ liệu |
-| Tập lệnh tạo bảng và đổi tên nhóm | V49, V50, EntitlementCatalogSeeder | server/src/main/resources/db/migration |
-| Danh sách nguồn gốc cho phép | CORS_ALLOWED_ORIGINS | cấu hình máy chủ |
-| Ngày theo giờ Việt Nam | LedgerBusinessDate.VIETNAM | server |
-| Trang hóa đơn | RefundReceiptView, refundReceiptService.ts, types/refund.ts | frontend/src |
-| Liên kết và biểu tượng thông báo | notificationLink.ts, notificationMeta.ts | frontend/src/features/notifications/lib |
-| Khung điều khoản hoàn tiền | ConcessionRefundPolicyNote | frontend/src/features/tickets/components |
-| Bộ kiểm thử | ConcessionRefundCalculatorTest, ConcessionRefundServiceImplTest, ConcessionRefundScenarioTest, ConcessionRefundAllocationScenarioTest, RefundReceiptMailTemplateTest | server/src/test |
+| Hàm dùng chung từ chối đơn vé tháng khi hồ sơ chờ | TicketOrderServiceImpl, hàm refuseWhenReviewPending | server, gói service/impl |
+| Chặn lúc đặt đơn | TicketOrderServiceImpl, hàm refuseMonthlyPassWhenReviewPending (trong createOrder) | server, gói service/impl |
+| Chặn lúc thanh toán | TicketOrderServiceImpl, hàm payOrder | server, gói service/impl |
+| Câu hỏi "có hồ sơ chờ không" | EntitlementService, hàm hasPendingApplication; EntitlementServiceImpl; DenyAllEntitlementService | server, gói service và service/impl |
+| Mã lỗi chặn vé tháng (409) | ENTITLEMENT_REVIEW_PENDING | server, gói exception (ErrorCode) |
+| Mã lỗi một hồ sơ chờ (409, đổi câu chữ) | ENTITLEMENT_PENDING_EXISTS | server, gói exception (ErrorCode) |
+| Cờ khóa trên kệ vé | blockedByPendingReview (TicketShelfPrice, TicketPriceServiceImpl) | server, gói dto/response/ticket và service/impl |
+| Hủy vé hoàn giá đã trả | TicketOrderServiceImpl, hàm doCancelTicket | server, gói service/impl |
+| Duyệt hồ sơ không hoàn | EntitlementReviewServiceImpl, hàm approve | server, gói service/impl |
+| Tập lệnh bỏ luồng hoàn | V56__drop_concession_refund.sql | server/src/main/resources/db/migration |
+| Khóa chọn vé và khung báo | ProductPicker.tsx, PendingPassNotice.tsx, BuyTicketFlow.tsx | frontend/src/features/tickets/components |
+| Lệnh đặt đơn, thanh toán, kệ vé | TicketOrderController, TicketProductController | server, gói controller |
+| Bộ kiểm thử | TicketOrderPendingReviewScenarioTest, EntitlementPendingApplicationTest, EntitlementReviewSeniorTest, TicketCancelScenarioTest, SchemaMigrationTest, NotificationDeepLinkTest, ProductPickerPendingReview.test.tsx | server/src/test và frontend/tests/components/tickets |
+| Đã xóa: hóa đơn và dòng hóa đơn | tblConcessionRefundReceipt, tblConcessionRefundLine, SEQ_ConcessionRefundReceiptNo | cơ sở dữ liệu (V49 tạo, V56 bỏ) |
+| Đã xóa: cột vé | RefundedVnd, RefundEffectiveFrom, CK_tblPassengerTicket_Refunded (bảng tblPassengerTicket) | cơ sở dữ liệu (V49 thêm, V56 bỏ) |
+| Đã xóa: mẫu thông báo | TICKET_CONCESSION_REFUND | cơ sở dữ liệu |
+| Đã xóa: công thức và dịch vụ hoàn | ConcessionRefundCalculator, ConcessionRefundServiceImpl, ConcessionRefundReceiptController (GET /refund-receipts/{id}) | server |
+| Đã xóa: trang và khung hoàn tiền | RefundReceiptView, ConcessionRefundPolicyNote, refundReceiptService.ts | frontend/src |
 
-Bảng 3.3. Tên khái niệm trong mã nguồn
+Bảng 3.4. Tên khái niệm trong mã nguồn
 
-**Kết đoạn.** Chương này nêu cách triển khai ở máy chủ, giao diện và cơ sở dữ liệu, một lệnh gọi, 19 hàng kiểm thử với 16 đạt và 3 đạt một phần, kết quả đối chiếu năm mục tiêu, các giới hạn đã biết và bảng tên trong mã nguồn.
+**Kết đoạn.** Chương này nêu cách triển khai, bốn lệnh gọi bị đổi hoặc bỏ, 26 hàng kiểm thử với 19 đạt, 1 chưa xây dựng và 6 chờ người chạy, các lần chạy tổng hợp kèm 22 lỗi cũ chưa đối chiếu, kết luận chưa khớp đặc tả, các giới hạn và bảng tên trong mã nguồn.
 
 ## Tài liệu tham chiếu
 
-[1] Kế hoạch triển khai của chức năng, phần B (máy chủ, giao diện, tập lệnh cơ sở dữ liệu, thư điện tử). (.vibe/UNI-90/PLAN.md)
+[1] Kế hoạch triển khai của chức năng, phần C (quy tắc, hàm, tệp, tập lệnh). (.vibe/UNI-90/PLAN.md)
 
-[2] Bảng ca kiểm thử và kết quả đã ghi của chức năng, phần B, ngày 17/11/2026. (.vibe/UNI-90/TEST.md)
+[2] Thiết kế cơ sở dữ liệu nhóm bán vé, mục 7 (nhật ký thay đổi thiết kế, dòng ngày 08/12/2026). (docs/database/06-ticket-sales.md)
 
-[3] Thiết kế cơ sở dữ liệu nhóm doanh thu bù trừ, nhật ký thay đổi thiết kế, dòng ngày 17/11/2026 về cách tính một cửa sổ phân bổ. (docs/database/08-revenue-clearing.md)
+[3] Đặc tả giao diện lập trình sinh từ máy chủ (kiểm khớp). (docs/api/openapi.json, docs/api/thu.md)
 
-[4] Thiết kế cơ sở dữ liệu nhóm bán vé, mục 7 (nhật ký thay đổi thiết kế, các dòng ngày 17/11/2026). (docs/database/06-ticket-sales.md)
-
-[5] Tổng quan chương 2 của chức năng, mục 2.4 và 2.5 (hóa đơn và điều khoản cho khách). (docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-90-hoan-tien-mien-giam.md)
-
-[6] Biên bản rà soát vòng 1 của chức năng, phần B, mục "Xử lý sau rà soát". (.vibe/UNI-90/REVIEW.md)
-
-[7] Tài liệu phân tích yêu cầu của chức năng, mục 4b và 4c (quy tắc, ví dụ giả định và câu trả lời ngày 17/11/2026). (.vibe/UNI-90/SPECS.md)
-
-[8] Nhật ký làm việc của chức năng, dòng ngày 17/11/2026 về kết quả bước kiểm thử. (.vibe/UNI-90/SESSION.md)
+[4] Biên bản rà soát phần C ngày 08/12/2026 và bảng kết quả kiểm thử phần C, các lần chạy ngày 08/12/2026. (.vibe/UNI-90/REVIEW.md, .vibe/UNI-90/TEST.md)

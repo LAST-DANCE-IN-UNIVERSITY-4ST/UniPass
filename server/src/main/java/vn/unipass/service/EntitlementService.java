@@ -23,4 +23,12 @@ public interface EntitlementService {
     default boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
         return false;
     }
+
+    /**
+     * True when the passenger has a concession application waiting for staff (ApprovalStatus = PENDING). While it waits, no month pass
+     * is sold, so no price difference has to be refunded later. Source: .vibe/UNI-90/SPECS.md section 4e, E2, E6.
+     */
+    default boolean hasPendingApplication(UUID passengerId) {
+        return false;
+    }
 }

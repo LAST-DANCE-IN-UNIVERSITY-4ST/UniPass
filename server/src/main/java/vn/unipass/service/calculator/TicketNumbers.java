@@ -26,12 +26,6 @@ public final class TicketNumbers {
         return "TK-" + month.format(YEAR_MONTH) + "-" + String.format("%07d", sequence);
     }
 
-    /** Builds the refund receipt number from the month and the counter (6 digits at least). Source: UNI-90 SPECS 4b R6. */
-    public static String refundReceiptNo(YearMonth month, long sequence) {
-        requirePositive(sequence);
-        return "HT-" + month.format(YEAR_MONTH) + "-" + String.format("%06d", sequence);
-    }
-
     private static void requirePositive(long sequence) {
         if (sequence < 1) {
             throw new IllegalArgumentException("A counter value starts at 1, got " + sequence);

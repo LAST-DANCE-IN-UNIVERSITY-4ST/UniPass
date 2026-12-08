@@ -40,11 +40,9 @@ Tác nhân: Hành khách
 Tác nhân: Hành khách
 - association: Hành khách -> Mua vé thời gian
 - association: Hành khách -> Hủy vé và nhận hoàn tiền
-- association: Hành khách -> Xem hóa đơn hoàn tiền
 - association: Hành khách -> Xem vé đã mua
 - include: Mua vé thời gian -> Xem vé đã mua
 - include: Hủy vé và nhận hoàn tiền -> Xem vé đã mua
-- include: Xem hóa đơn hoàn tiền -> Xem vé đã mua
 - extend: Xác thực căn cước công dân -> Mua vé thời gian (điểm mở rộng: Căn cước chưa được duyệt)
 - extend: Xin xét miễn, giảm giá vé -> Mua vé thời gian (điểm mở rộng: Thuộc đối tượng miễn giảm)
 

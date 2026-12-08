@@ -64,8 +64,6 @@
 - association: PassengerTicket (0..*) -> TicketOrderLine (0..1)
 - association: PassengerTicket (0..*) -> TicketProduct (1)
 - association: PassengerTicket (0..*) -> PassengerTicket (0..1)
-- association: ConcessionRefundLine (0..*) -> ConcessionRefundReceipt (1)
-- association: ConcessionRefundLine (0..*) -> PassengerTicket (1)
 
 ## cls-07-quet-the-chuyen-di (class): Lop thuc the Quẹt thẻ và chuyến đi
 - association: TapEvent (0..*) -> FareMedium (1)
@@ -167,8 +165,6 @@
 - Một bản ghi của tblTicketOrderLine có nhiều bản ghi của tblPassengerTicket; mỗi bản ghi của tblPassengerTicket thuộc một tblTicketOrderLine
 - Một bản ghi của tblTicketProduct có nhiều bản ghi của tblPassengerTicket; mỗi bản ghi của tblPassengerTicket thuộc một tblTicketProduct
 - Một bản ghi của tblPassengerTicket có nhiều bản ghi của tblPassengerTicket; mỗi bản ghi của tblPassengerTicket thuộc một tblPassengerTicket
-- Một bản ghi của tblConcessionRefundReceipt có nhiều bản ghi của tblConcessionRefundLine; mỗi bản ghi của tblConcessionRefundLine thuộc một tblConcessionRefundReceipt
-- Một bản ghi của tblPassengerTicket có nhiều bản ghi của tblConcessionRefundLine; mỗi bản ghi của tblConcessionRefundLine thuộc một tblPassengerTicket
 
 ## erd-07-quet-the-chuyen-di (erd): ERD Quẹt thẻ và chuyến đi
 - Một bản ghi của tblFareMedium có nhiều bản ghi của tblTapEvent; mỗi bản ghi của tblTapEvent thuộc một tblFareMedium

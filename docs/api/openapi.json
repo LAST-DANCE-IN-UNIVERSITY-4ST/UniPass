@@ -54,10 +54,6 @@
       "name": "FareMedium"
     },
     {
-      "description": "Thu (Collect): the refund bill of a concession approved after month passes were bought.",
-      "name": "ConcessionRefundReceipt"
-    },
-    {
       "description": "Đo (Measure): published bus terminal departure times for trip suggestion",
       "name": "Timetable"
     },
@@ -3932,7 +3928,7 @@
     "/api/v1/entitlements/{passengerEntitlementId}": {
       "get": {
         "description": "Needs ENTITLEMENT:REVIEW. Includes evidence metadata. Source: UNI-102 Q3 b.",
-        "operationId": "get_1",
+        "operationId": "get",
         "parameters": [
           {
             "description": "PassengerEntitlementId.",
@@ -6772,7 +6768,7 @@
     },
     "/api/v1/passenger-tickets/{passengerTicketId}/cancel": {
       "post": {
-        "description": "Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.",
+        "description": "Cancels a ticket the logged-in passenger owns and refunds the price paid (PricePaidVnd) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.",
         "operationId": "cancel",
         "parameters": [
           {
@@ -8422,90 +8418,6 @@
         "summary": "Submit a physical card request",
         "tags": [
           "PhysicalCardRequest"
-        ]
-      }
-    },
-    "/api/v1/refund-receipts/{receiptId}": {
-      "get": {
-        "description": "Returns the refund bill the logged-in passenger opens from the refund notification: bill number, the concession, each refunded month pass with the standard price, the concession price, the days covered and the amount refunded (rounded down), the total and the wallet balance after. A bill of another passenger answers 404. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: .vibe/UNI-90/SPECS.md 4b R6 to R9, 4c.",
-        "operationId": "get",
-        "parameters": [
-          {
-            "description": "Refund bill id, carried in the notification payload as refundReceiptId.",
-            "in": "path",
-            "name": "receiptId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseConcessionRefundReceiptResponse"
-                }
-              }
-            },
-            "description": "The refund bill."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseConcessionRefundReceiptResponse"
-                }
-              }
-            },
-            "description": "No such bill, or it is not the caller's own (REFUND_RECEIPT_NOT_FOUND)."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Read my refund bill",
-        "tags": [
-          "ConcessionRefundReceipt"
         ]
       }
     },
@@ -10798,7 +10710,7 @@
                 }
               }
             },
-            "description": "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT)."
+            "description": "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS); or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING)."
           },
           "422": {
             "content": {
@@ -10921,7 +10833,7 @@
                 }
               }
             },
-            "description": "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), or the key was used for another command or is still running (IDEMPOTENCY_CONFLICT)."
+            "description": "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT), or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING)."
           },
           "422": {
             "content": {
@@ -12697,21 +12609,6 @@
           }
         }
       },
-      "ApiResponseConcessionRefundReceiptResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/ConcessionRefundReceiptResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseCsrfTokenResponse": {
         "type": "object",
         "properties": {
@@ -14176,55 +14073,6 @@
           "currentPassword",
           "newPassword"
         ]
-      },
-      "ConcessionRefundReceiptResponse": {
-        "type": "object",
-        "description": "Refund bill of a concession approved after month passes were bought.",
-        "properties": {
-          "approvedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the concession was approved."
-          },
-          "balanceAfterVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Wallet balance after the refund, VND."
-          },
-          "entitlementName": {
-            "type": "string",
-            "description": "Name of the approved concession."
-          },
-          "holderName": {
-            "type": "string",
-            "description": "Full name of the ticket holder."
-          },
-          "legalBasis": {
-            "type": "string",
-            "description": "Legal document the concession rests on, empty when unknown."
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Line"
-            }
-          },
-          "receiptId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "receiptNo": {
-            "type": "string",
-            "description": "Readable bill number, HT-YYYYMM-######.",
-            "example": "HT-202611-000001"
-          },
-          "totalRefundVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Total refunded to the wallet, VND.",
-            "example": 30000
-          }
-        }
       },
       "ConfirmStatementRequest": {
         "type": "object",
@@ -16144,54 +15992,6 @@
           "title": {
             "type": "string",
             "description": "Title of the document"
-          }
-        }
-      },
-      "Line": {
-        "type": "object",
-        "properties": {
-          "concessionPriceVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Price of the concession class, VND."
-          },
-          "differenceVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Standard price minus concession price, VND."
-          },
-          "effectiveFrom": {
-            "type": "string",
-            "format": "date",
-            "description": "First day the concession applies."
-          },
-          "productCode": {
-            "type": "string",
-            "description": "Product code of the pass."
-          },
-          "refundDays": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Days on or after the approval day that the refund covers."
-          },
-          "refundVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Refunded for this pass, VND (rounded down)."
-          },
-          "standardPriceVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Price the rider paid, VND."
-          },
-          "ticketNo": {
-            "type": "string",
-            "description": "Ticket number."
-          },
-          "validityDays": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Days of validity of the pass."
           }
         }
       },
@@ -19877,6 +19677,10 @@
           "appliedRiderClass": {
             "type": "string",
             "description": "STANDARD or PRIORITY, the class this passenger pays."
+          },
+          "blockedByPendingReview": {
+            "type": "boolean",
+            "description": "True when this is a month pass and the passenger has a concession application waiting for staff; the pass cannot be bought until it is approved or rejected."
           },
           "priorityPriceVnd": {
             "type": "integer",

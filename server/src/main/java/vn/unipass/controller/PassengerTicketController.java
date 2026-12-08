@@ -44,7 +44,7 @@ public class PassengerTicketController {
     }
 
     @Operation(summary = "Cancel my own ticket and refund it",
-            description = "Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one "
+            description = "Cancels a ticket the logged-in passenger owns and refunds the price paid (PricePaidVnd) to the wallet, in one "
                     + "transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and "
                     + "does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past "
                     + "PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. "

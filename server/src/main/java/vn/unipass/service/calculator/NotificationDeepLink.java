@@ -47,10 +47,6 @@ public final class NotificationDeepLink {
                     new Link("Xem sao kê", withId("/statements", statementId));
             case WALLET_TOPUP, WALLET_TOPUP_FAILED, TAP_DENIED_INSUFFICIENT_BALANCE -> new Link("Mở ví", "/wallet");
             case TICKET_PURCHASED, TICKET_ACTIVATED, TICKET_CANCELLED -> new Link("Xem vé", "/tickets");
-            case TICKET_CONCESSION_REFUND -> {
-                String receiptId = idOf(payload, "refundReceiptId");
-                yield receiptId == null ? new Link("Xem vé", "/tickets") : new Link("Xem hóa đơn hoàn tiền", "/receipts/" + receiptId);
-            }
             case RIDE_CHARGED -> new Link("Xem chuyến đi", "/trips");
             case IDENTITY_REVIEWED, IDENTITY_RECEIVED, ENTITLEMENT_REVIEWED, ENTITLEMENT_RECEIVED -> new Link("Xem hồ sơ", "/profile");
             case IDENTITY_SUBMITTED, ENTITLEMENT_SUBMITTED -> new Link("Xem hồ sơ chờ duyệt", "/entitlements/review");

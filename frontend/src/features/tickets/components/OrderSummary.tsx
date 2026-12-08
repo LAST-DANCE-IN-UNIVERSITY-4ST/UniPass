@@ -5,7 +5,6 @@ import { Alert, Button, Descriptions, Input, Modal, Tag } from "antd"
 import { CheckCircleOutlined } from "@ant-design/icons"
 import Link from "next/link"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { ConcessionRefundPolicyNote } from "./ConcessionRefundPolicyNote"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 import { PurchaseSuccess } from "./PurchaseSuccess"
 import { productLabel } from "../lib/productLabel"
@@ -232,8 +231,6 @@ export function OrderSummary({
           </div>
         ) : null}
       </section>
-
-      <ConcessionRefundPolicyNote />
 
       {needsPinSetup ? (
         <>

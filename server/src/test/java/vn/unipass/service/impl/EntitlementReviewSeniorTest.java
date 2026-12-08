@@ -35,7 +35,6 @@ import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
-import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.IdentityReviewService;
 import vn.unipass.service.NotificationPublisher;
@@ -89,7 +88,7 @@ class EntitlementReviewSeniorTest {
         when(mapper.toApplicationResponse(any(), any(), any(), any(), any())).thenReturn(new EntitlementApplicationResponse());
         service = new EntitlementReviewServiceImpl(entitlements, mock(EntitlementEvidenceRepository.class), types, passengers, identities,
                 identityReview, staff, mock(EvidenceStorage.class), mapper, systemLog, CLOCK, mock(NotificationPublisher.class),
-                mock(ConcessionRefundService.class), mock(EntitlementFacePhotoReuse.class));
+                mock(EntitlementFacePhotoReuse.class));
     }
 
     @Test

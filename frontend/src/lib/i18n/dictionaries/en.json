@@ -46,7 +46,6 @@
     "trips": "Trips",
     "directions": "Directions",
     "verifyIdentity": "Verify ID",
-    "refundReceipts": "Refund receipts",
     "aiModels": "AI model"
   },
   "dashboard": {
@@ -1440,7 +1439,7 @@
       "benefitAlreadyApproved": "Your concession file is approved.",
       "benefitAlreadyApprovedHint": "Tap Continue to see the fare with your concession applied.",
       "benefitPendingReview": "Your concession file is waiting for staff review.",
-      "benefitPendingReviewHint": "Face photos are on file. You can continue at the standard price; the reduced fare applies after approval.",
+      "benefitPendingReviewHint": "Face photos are on file. You can buy day and week passes at the standard price; month passes stay locked until the application is decided.",
       "concessionActiveTitle": "Concession applied",
       "concessionActiveHint": "{{subject}} is approved. Valid until {{until}}.",
       "concessionOpenEnded": "No end date",
@@ -1607,10 +1606,8 @@
       "openQr": "Open the QR code"
     },
     "riderClassFree": "Free",
-    "refundPolicy": {
-      "title": "Buying while your concession is not yet approved",
-      "body": "A concession counts from the day your application is approved. If you buy a month pass before that, you pay the full price. When the application is approved, UniPass refunds the price difference to your wallet for the days left from the approval day: price difference × days left ÷ total days of the pass, rounded down to the dong. A pass not yet tapped is refunded the whole difference. Days already travelled before the approval are not refunded. You receive an email and a notification with the refund receipt."
-    }
+    "pendingMonthLocked": "Application under review",
+    "pendingMonthNotice": "Your application is under review (up to 3 working days), so month passes are on hold for now. Day and week passes can still be bought. Month passes open again as soon as the application is approved or rejected."
   },
   "wallet": {
     "title": "Ticket top-up",
@@ -2009,6 +2006,7 @@
     "approvedHint": "Current type: {{code}}.",
     "updateAction": "Update concession / priority",
     "submitUpdate": "Submit update",
+    "submitNoWithdraw": "Once submitted, you cannot withdraw the application. Wait until staff finish the review (up to 3 working days) before you submit another one. Please check your details and documents before you submit.",
     "upgrade": {
       "current": "Current status: {{subject}}",
       "currentHint": "Your reduced month pass still works. You can also apply for a free pass.",

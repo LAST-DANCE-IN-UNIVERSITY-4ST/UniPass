@@ -7,7 +7,6 @@ import type { NotificationDto } from "../../../src/types/notification"
 
 const RUN = "11111111-2222-3333-4444-555555555555"
 const STATEMENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-const RECEIPT = "99999999-8888-7777-6666-555555555555"
 
 function notification(code: string, ids: Record<string, string> = {}): NotificationDto {
   return {
@@ -41,8 +40,6 @@ describe("notificationHref (T19, T20)", () => {
     ["TICKET_PURCHASED", {}, "/tickets"],
     ["TICKET_ACTIVATED", {}, "/tickets"],
     ["TICKET_CANCELLED", {}, "/tickets"],
-    ["TICKET_CONCESSION_REFUND", { refundReceiptId: RECEIPT }, `/receipts/${RECEIPT}`],
-    ["TICKET_CONCESSION_REFUND", {}, "/tickets"],
     ["RIDE_CHARGED", {}, "/trips"],
     ["IDENTITY_REVIEWED", {}, "/profile"],
     ["IDENTITY_RECEIVED", {}, "/profile"],

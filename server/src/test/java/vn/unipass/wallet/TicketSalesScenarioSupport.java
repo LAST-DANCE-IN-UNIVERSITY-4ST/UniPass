@@ -43,6 +43,7 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
 
     private static final Set<UUID> PRIORITY_PASSENGERS = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> FREE_PASSENGERS = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> PENDING_PASSENGERS = ConcurrentHashMap.newKeySet();
 
     @TestConfiguration
     static class SalesBeans {
@@ -62,6 +63,12 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
                 @Override
                 public boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
                     return FREE_PASSENGERS.contains(passengerId);
+                }
+
+                // A rider with a concession application waiting for staff cannot buy a month pass (UNI-90 SPECS 4e).
+                @Override
+                public boolean hasPendingApplication(UUID passengerId) {
+                    return PENDING_PASSENGERS.contains(passengerId);
                 }
             };
         }
@@ -98,6 +105,22 @@ public abstract class TicketSalesScenarioSupport extends WalletScenarioSupport {
         Wallet wallet = rider(false, balanceVnd);
         FREE_PASSENGERS.add(wallet.passengerId());
         return wallet;
+    }
+
+    // A passenger with an active account whose concession application is waiting for staff (UNI-90 SPECS 4e).
+    protected Wallet pendingRider(long balanceVnd) {
+        return markPending(rider(false, balanceVnd));
+    }
+
+    // Marks a rider already set up (for example a FREE rider) as also having an application waiting for staff.
+    protected Wallet markPending(Wallet wallet) {
+        PENDING_PASSENGERS.add(wallet.passengerId());
+        return wallet;
+    }
+
+    // Staff approved or rejected the application: the rider has no pending application any more.
+    protected void decideApplication(Wallet wallet) {
+        PENDING_PASSENGERS.remove(wallet.passengerId());
     }
 
     protected static String clientKey() {

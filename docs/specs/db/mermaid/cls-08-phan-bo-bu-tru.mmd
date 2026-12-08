@@ -140,8 +140,6 @@ classDiagram
     -allocationWindowStart: LocalDate
     -allocationWindowEnd: LocalDate
     -legalDocumentId: Integer
-    -refundedVnd: Long
-    -refundEffectiveFrom: LocalDate
   }
   PassAllocation "0..*" --> "1" PassengerTicket : passengerTicketId
   PassAllocation "0..*" --> "0..1" SettlementRun : settlementRunId

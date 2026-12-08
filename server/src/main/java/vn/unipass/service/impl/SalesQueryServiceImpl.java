@@ -32,7 +32,6 @@ public class SalesQueryServiceImpl implements SalesQuery {
 
     PassengerTicketRepository passengerTicketRepository;
     TicketProductRepository ticketProductRepository;
-    vn.unipass.repository.ConcessionRefundLineRepository lineRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -40,19 +39,13 @@ public class SalesQueryServiceImpl implements SalesQuery {
         log.info("[SalesQuery.timePassesActivatedBy] asOf={}", asOf);
         List<PassengerTicket> tickets = passengerTicketRepository
                 .findByActivatedAtIsNotNullAndActivatedAtLessThanEqualAndStatusIn(asOf, ALLOCATABLE_STATUSES);
-        java.util.Map<UUID, List<TimePassForAllocation.RefundPart>> refunds = new java.util.HashMap<>();
-        List<UUID> refundedIds = tickets.stream().filter(t -> t.getRefundedVnd() > 0).map(PassengerTicket::getPassengerTicketId).toList();
-        for (vn.unipass.entity.ConcessionRefundLine line : lineRepository.findByPassengerTicketIdIn(refundedIds)) {
-            refunds.computeIfAbsent(line.getPassengerTicketId(), id -> new java.util.ArrayList<>())
-                    .add(new TimePassForAllocation.RefundPart(line.getRefundVnd(), line.getEffectiveFrom()));
-        }
-        return tickets.stream().map(ticket -> toTimePass(ticket, refunds.getOrDefault(ticket.getPassengerTicketId(), List.of()))).toList();
+        return tickets.stream().map(this::toTimePass).toList();
     }
 
-    private TimePassForAllocation toTimePass(PassengerTicket ticket, List<TimePassForAllocation.RefundPart> refunds) {
+    private TimePassForAllocation toTimePass(PassengerTicket ticket) {
         TicketProduct product = ticketProductRepository.findById(ticket.getTicketProductId())
                 .orElseThrow(() -> new AppException(ErrorCode.TICKET_PRODUCT_NOT_FOUND));
         return new TimePassForAllocation(ticket.getPassengerTicketId(), ticket.getPricePaidVnd(), ticket.getActivatedAt(),
-                ticket.getValidTo(), product.getValidityDays(), refunds);
+                ticket.getValidTo(), product.getValidityDays());
     }
 }

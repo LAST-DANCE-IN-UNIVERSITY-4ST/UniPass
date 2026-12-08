@@ -231,9 +231,7 @@
             "-createdBy: UUID",
             "-updatedAt: OffsetDateTime",
             "-updatedBy: UUID",
-            "-rowVersion: Integer",
-            "-refundedVnd: Long",
-            "-refundEffectiveFrom: LocalDate"
+            "-rowVersion: Integer"
           ]
         },
         {
@@ -436,51 +434,6 @@
             "-artifactSha256: String",
             "-scoreType: String",
             "-threshold: BigDecimal"
-          ]
-        },
-        {
-          "id": "concessionrefundreceipt",
-          "name": "ConcessionRefundReceipt",
-          "attributes": [
-            "-concessionRefundReceiptId: UUID",
-            "-receiptNo: String",
-            "-passengerId: UUID",
-            "-transitAccountId: UUID",
-            "-passengerEntitlementId: UUID",
-            "-totalRefundVnd: Long",
-            "-balanceAfterVnd: Long",
-            "-approvedAt: OffsetDateTime",
-            "-createdAt: OffsetDateTime",
-            "-updatedAt: OffsetDateTime",
-            "-rowVersion: Integer",
-            "-deletedAt: OffsetDateTime",
-            "-createdBy: UUID",
-            "-updatedBy: UUID"
-          ]
-        },
-        {
-          "id": "concessionrefundline",
-          "name": "ConcessionRefundLine",
-          "attributes": [
-            "-concessionRefundLineId: Long",
-            "-concessionRefundReceiptId: UUID",
-            "-passengerEntitlementId: UUID",
-            "-passengerTicketId: UUID",
-            "-paymentId: UUID",
-            "-lineNo: Short",
-            "-standardPriceVnd: Long",
-            "-concessionPriceVnd: Long",
-            "-differenceVnd: Long",
-            "-validityDays: Short",
-            "-refundDays: Short",
-            "-effectiveFrom: LocalDate",
-            "-refundVnd: Long",
-            "-createdAt: OffsetDateTime",
-            "-updatedAt: OffsetDateTime",
-            "-rowVersion: Integer",
-            "-deletedAt: OffsetDateTime",
-            "-createdBy: UUID",
-            "-updatedBy: UUID"
           ]
         },
         {
@@ -947,62 +900,6 @@
           "fromMult": "0..1",
           "toMult": "0..*",
           "name": "parentModelId"
-        },
-        {
-          "type": "composition",
-          "from": "passenger",
-          "to": "concessionrefundreceipt",
-          "fromMult": "1",
-          "toMult": "0..*",
-          "name": "passengerId"
-        },
-        {
-          "type": "composition",
-          "from": "transitaccount",
-          "to": "concessionrefundreceipt",
-          "fromMult": "1",
-          "toMult": "0..*",
-          "name": "transitAccountId"
-        },
-        {
-          "type": "composition",
-          "from": "passengerentitlement",
-          "to": "concessionrefundreceipt",
-          "fromMult": "1",
-          "toMult": "0..*",
-          "name": "passengerEntitlementId"
-        },
-        {
-          "type": "composition",
-          "from": "concessionrefundreceipt",
-          "to": "concessionrefundline",
-          "fromMult": "1",
-          "toMult": "0..*",
-          "name": "concessionRefundReceiptId"
-        },
-        {
-          "type": "composition",
-          "from": "passengerentitlement",
-          "to": "concessionrefundline",
-          "fromMult": "1",
-          "toMult": "0..*",
-          "name": "passengerEntitlementId"
-        },
-        {
-          "type": "composition",
-          "from": "passengerticket",
-          "to": "concessionrefundline",
-          "fromMult": "1",
-          "toMult": "0..*",
-          "name": "passengerTicketId"
-        },
-        {
-          "type": "aggregation",
-          "from": "payment",
-          "to": "concessionrefundline",
-          "fromMult": "0..1",
-          "toMult": "0..*",
-          "name": "paymentId"
         }
       ]
     }

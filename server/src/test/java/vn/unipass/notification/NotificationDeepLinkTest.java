@@ -18,7 +18,6 @@ class NotificationDeepLinkTest {
 
     private static final String RUN = "11111111-2222-3333-4444-555555555555";
     private static final String STATEMENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-    private static final String RECEIPT = "99999999-8888-7777-6666-555555555555";
 
     private static String payload(NotificationTemplateCode code, String... pairs) {
         StringBuilder json = new StringBuilder("{\"code\":\"" + code.name() + "\"");
@@ -48,8 +47,6 @@ class NotificationDeepLinkTest {
                 Arguments.of("TICKET_PURCHASED", payload(NotificationTemplateCode.TICKET_PURCHASED), "Xem vé", "/tickets"),
                 Arguments.of("TICKET_ACTIVATED", payload(NotificationTemplateCode.TICKET_ACTIVATED), "Xem vé", "/tickets"),
                 Arguments.of("TICKET_CANCELLED", payload(NotificationTemplateCode.TICKET_CANCELLED), "Xem vé", "/tickets"),
-                Arguments.of("REFUND with receipt", payload(NotificationTemplateCode.TICKET_CONCESSION_REFUND, "refundReceiptId", RECEIPT), "Xem hóa đơn hoàn tiền", "/receipts/" + RECEIPT),
-                Arguments.of("REFUND without receipt", payload(NotificationTemplateCode.TICKET_CONCESSION_REFUND), "Xem vé", "/tickets"),
                 Arguments.of("RIDE_CHARGED", payload(NotificationTemplateCode.RIDE_CHARGED), "Xem chuyến đi", "/trips"),
                 Arguments.of("IDENTITY_REVIEWED", payload(NotificationTemplateCode.IDENTITY_REVIEWED), "Xem hồ sơ", "/profile"),
                 Arguments.of("IDENTITY_RECEIVED", payload(NotificationTemplateCode.IDENTITY_RECEIVED), "Xem hồ sơ", "/profile"),

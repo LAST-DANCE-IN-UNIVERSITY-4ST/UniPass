@@ -6,61 +6,6 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
-## ConcessionRefundReceipt
-
-Thu (Collect): the refund bill of a concession approved after month passes were bought.
-
-| Method | Path | Summary |
-|---|---|---|
-| GET | `/api/v1/refund-receipts/{receiptId}` | Read my refund bill |
-
-### GET `/api/v1/refund-receipts/{receiptId}`
-
-**Read my refund bill**
-
-Returns the refund bill the logged-in passenger opens from the refund notification: bill number, the concession, each refunded month pass with the standard price, the concession price, the days covered and the amount refunded (rounded down), the total and the wallet balance after. A bill of another passenger answers 404. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: .vibe/UNI-90/SPECS.md 4b R6 to R9, 4c.
-
-Authentication: cookie `SESSION` (`sessionCookie`)
-
-**Parameters**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `receiptId (path)` | string uuid | yes | Refund bill id, carried in the notification payload as refundReceiptId |
-
-**Responses**
-
-| Status | Meaning |
-|---|---|
-| 200 | The refund bill. |
-| 404 | No such bill, or it is not the caller's own (REFUND_RECEIPT_NOT_FOUND). |
-
-**Response data (200)**
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `code` | integer int32 |  |  |
-| `data` | ConcessionRefundReceiptResponse |  | Refund bill of a concession approved after month passes were bought |
-| `data.approvedAt` | string date-time |  | When the concession was approved |
-| `data.balanceAfterVnd` | integer int64 |  | Wallet balance after the refund, VND |
-| `data.entitlementName` | string |  | Name of the approved concession |
-| `data.holderName` | string |  | Full name of the ticket holder |
-| `data.legalBasis` | string |  | Legal document the concession rests on, empty when unknown |
-| `data.lines` | Line[] |  |  |
-| `data.lines[].concessionPriceVnd` | integer int64 |  | Price of the concession class, VND |
-| `data.lines[].differenceVnd` | integer int64 |  | Standard price minus concession price, VND |
-| `data.lines[].effectiveFrom` | string date |  | First day the concession applies |
-| `data.lines[].productCode` | string |  | Product code of the pass |
-| `data.lines[].refundDays` | integer int32 |  | Days on or after the approval day that the refund covers |
-| `data.lines[].refundVnd` | integer int64 |  | Refunded for this pass, VND (rounded down) |
-| `data.lines[].standardPriceVnd` | integer int64 |  | Price the rider paid, VND |
-| `data.lines[].ticketNo` | string |  | Ticket number |
-| `data.lines[].validityDays` | integer int32 |  | Days of validity of the pass |
-| `data.receiptId` | string uuid |  |  |
-| `data.receiptNo` | string |  | Readable bill number, HT-YYYYMM-######. example `"HT-202611-000001"` |
-| `data.totalRefundVnd` | integer int64 |  | Total refunded to the wallet, VND. example `30000` |
-| `message` | string |  |  |
-
 ## Fare
 
 Thu (Collect): the legal documents the ticket prices rest on (UNI-90).
@@ -356,7 +301,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Cancel my own ticket and refund it**
 
-Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
+Cancels a ticket the logged-in passenger owns and refunds the price paid (PricePaidVnd) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -484,7 +429,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 400 | Validation failed, or the Idempotency-Key is missing or longer than 70 characters (IDEMPOTENCY_KEY_INVALID). |
 | 403 | The caller lacks the TICKET:PURCHASE permission or does not own this transit account (UNAUTHORIZED). |
 | 404 | No such transit account (WALLET_NOT_FOUND), product (TICKET_PRODUCT_NOT_FOUND) or price (TICKET_PRICE_NOT_FOUND). |
-| 409 | The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT). |
+| 409 | The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS); or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING). |
 | 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE), or the product is not sold yet (TICKET_PRODUCT_NOT_SELLABLE). |
 
 **Response data (201)**
@@ -544,7 +489,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 400 | The method is not WALLET (PAYMENT_METHOD_NOT_SUPPORTED), or the Idempotency-Key is missing or too long (IDEMPOTENCY_KEY_INVALID). |
 | 403 | The caller lacks the TICKET:PURCHASE permission or is not the buyer of this order (UNAUTHORIZED). |
 | 404 | No such order (TICKET_ORDER_NOT_FOUND). |
-| 409 | The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), or the key was used for another command or is still running (IDEMPOTENCY_CONFLICT). |
+| 409 | The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT), or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING). |
 | 422 | The wallet balance is too low (INSUFFICIENT_BALANCE), or the account is not ACTIVE (WALLET_NOT_ACTIVE). |
 
 **Response data (200)**

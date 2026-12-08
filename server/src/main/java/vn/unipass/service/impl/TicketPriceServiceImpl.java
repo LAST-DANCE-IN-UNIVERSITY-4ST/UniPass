@@ -82,7 +82,7 @@ public class TicketPriceServiceImpl implements TicketPriceService {
                 .build();
     }
 
-    // Standard and priority prices of each sellable pass, plus the class this passenger pays today. Source: 06 §6 mục 1; 04 §4.5.
+    // Standard and priority prices of each sellable pass, the class this passenger pays today, and whether a pending concession application blocks the month pass. Source: 06 §6 mục 1; 04 §4.5; UNI-90 SPECS 4e.
     @Override
     @Transactional(readOnly = true)
     public List<TicketShelfPrice> listShelf(UUID passengerId) {
@@ -99,6 +99,8 @@ public class TicketPriceServiceImpl implements TicketPriceService {
         }
         boolean anyPriority = products.stream().anyMatch(product -> Boolean.TRUE.equals(product.getAllowsPriorityPrice()));
         boolean entitled = anyPriority && isEntitled(true, null, passengerId, day);
+        boolean pendingReview = passengerId != null
+                && entitlementServices.getIfAvailable(DenyAllEntitlementService::new).hasPendingApplication(passengerId);
         List<TicketShelfPrice> shelf = new ArrayList<>();
         for (TicketProduct product : products) {
             boolean allows = Boolean.TRUE.equals(product.getAllowsPriorityPrice());
@@ -106,7 +108,7 @@ public class TicketPriceServiceImpl implements TicketPriceService {
             Long priority = allows ? requirePrice(prices, product, RiderClass.PRIORITY) : null;
             RiderClass applied = RiderClassSelector.select(null, allows, entitled);
             shelf.add(new TicketShelfPrice(product.getProductCode(), allows, standard, priority, applied.name(),
-                    applied == RiderClass.PRIORITY ? priority : standard));
+                    applied == RiderClass.PRIORITY ? priority : standard, pendingReview && "MONTH".equals(product.getDurationUnit())));
         }
         systemLogService.log("TicketPriceService", "listShelf", "INFO", "passenger=" + passengerId + " products=" + shelf.size());
         return shelf;

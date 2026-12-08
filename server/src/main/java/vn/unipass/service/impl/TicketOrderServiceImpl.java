@@ -135,6 +135,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         log.info("[TicketOrderService.createOrder] user={}, account={}, lines={}", userId, request.getTransitAccountId(), request.getLines().size());
         TransitAccount account = requireOwnedActiveAccount(userId, request.getTransitAccountId());
         refuseWhenFreeEntitled(userId, account);
+        refuseMonthlyPassWhenReviewPending(userId, account, request);
         requireVerifiedIdentityAndFace(userId);
 
         List<TicketOrderCalculator.Line> lines = request.getLines().stream()
@@ -190,6 +191,38 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         }
     }
 
+    // A rider with a concession application waiting for staff cannot buy a month pass of any price class; an order holding one is refused
+    // whole, day and week passes stay open. Source: .vibe/UNI-90/SPECS.md section 4e, E2, E6, E7.
+    private void refuseMonthlyPassWhenReviewPending(UUID userId, TransitAccount account, CreateTicketOrderRequest request) {
+        boolean hasMonthlyLine = request.getLines().stream()
+                .map(line -> ticketProductRepository.findByProductCode(line.getProductCode()))
+                .anyMatch(product -> product.isPresent() && "MONTH".equals(product.get().getDurationUnit()));
+        refuseWhenReviewPending(userId, account.getPassengerId(), hasMonthlyLine, "createOrder");
+    }
+
+    // The same refusal at payment: an order placed before the rider filed an application is not paid while it is pending (UNI-90 SPECS 4e E9).
+    private void refuseMonthlyOrderWhenReviewPending(UUID userId, TicketOrder order) {
+        List<Integer> productIds = ticketOrderLineRepository.findByTicketOrderIdOrderByLineNo(order.getTicketOrderId()).stream()
+                .map(TicketOrderLine::getTicketProductId).distinct().toList();
+        boolean hasMonthlyLine = ticketProductRepository.findAllById(productIds).stream()
+                .anyMatch(product -> "MONTH".equals(product.getDurationUnit()));
+        UUID passengerId = transitAccountRepository.findById(order.getBuyerTransitAccountId()).map(TransitAccount::getPassengerId).orElse(null);
+        refuseWhenReviewPending(userId, passengerId, hasMonthlyLine, "payOrder");
+    }
+
+    // Throws 409 ENTITLEMENT_REVIEW_PENDING when the order holds a month pass and the passenger has an application waiting for staff.
+    private void refuseWhenReviewPending(UUID userId, UUID passengerId, boolean hasMonthlyLine, String method) {
+        if (!hasMonthlyLine || passengerId == null) {
+            return;
+        }
+        EntitlementService entitlement = entitlementServices.getIfAvailable(DenyAllEntitlementService::new);
+        if (entitlement.hasPendingApplication(passengerId)) {
+            log.warn("[TicketOrderService.{}] user {} has a concession application pending, month pass order refused", method, userId);
+            systemLogService.log("TicketOrderService", method, "WARN", "Order refused, user " + userId + " has a pending concession application and a month pass in the order");
+            throw new AppException(ErrorCode.ENTITLEMENT_REVIEW_PENDING);
+        }
+    }
+
     // Pays an order from the wallet and issues its tickets. Source: srs-06 UP-SALE-05; 06 §3, §4.2, §4.4, §4.5; UNI-30 Q1, Q8.
     @Override
     public IdempotentResult<PayTicketOrderResponse> payOrder(UUID ticketOrderId, PayTicketOrderRequest request, String idempotencyKey) {
@@ -208,6 +241,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
             log.warn("[TicketOrderService.payOrder] method {} is not supported", request.getMethod());
             throw new AppException(ErrorCode.PAYMENT_METHOD_NOT_SUPPORTED);
         }
+        refuseMonthlyOrderWhenReviewPending(userId, order);
 
         // The wallet PIN confirms the payment (UNI-90 Q15). A free order (0 VND, FREE_POOR) has no payment step (Q16).
         if (order.getTotalAmountVnd() != null && order.getTotalAmountVnd() > 0) {
@@ -416,7 +450,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                 .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
     }
 
-    // Cancels the caller's own ISSUED ticket and refunds what is still paid (PricePaidVnd minus RefundedVnd). Source: UNI-75 Q1, Q2, Q3; UNI-90 SPECS 4c.
+    // Cancels the caller's own ISSUED ticket and refunds the price paid (PricePaidVnd). Source: UNI-75 Q1, Q2, Q3.
     @Override
     public IdempotentResult<PassengerTicketResponse> cancelTicket(UUID passengerTicketId, String idempotencyKey) {
         UUID userId = currentUserService.currentUserId();
@@ -444,9 +478,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
             throw new AppException(ErrorCode.TICKET_ALLOCATION_LOCKED);
         }
 
-        // A pass already refunded the concession difference gets back only what is still paid, so the wallet never receives more than was
-        // collected (UNI-90 review B1; SPECS 4c).
-        long amount = ticket.getPricePaidVnd() - ticket.getRefundedVnd();
+        long amount = ticket.getPricePaidVnd();
         OffsetDateTime now = OffsetDateTime.now(clock);
         Long ledgerEntryId = null;
         Long balanceAfter = null;
@@ -484,7 +516,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         // Tells the ticket owner the ticket is cancelled and what came back to the wallet (UNI-81, request of 2026-11-11).
         String refundLine = amount > 0
                 ? " Đã hoàn " + NotificationRenderer.formatMoney(amount) + " vào ví. Số dư hiện tại: " + NotificationRenderer.formatMoney(balanceAfter) + "."
-                : ticket.getRefundedVnd() > 0 ? " Vé đã được hoàn đủ trước đó nên không còn khoản hoàn." : " Vé miễn phí nên không có khoản hoàn.";
+                : " Vé miễn phí nên không có khoản hoàn.";
         String cancelledProduct = ticketProductRepository.findById(ticket.getTicketProductId()).map(TicketProduct::getProductCode).orElse("vé");
         transitAccountRepository.findById(transitAccountId).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
                 notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_CANCELLED, passengerId,

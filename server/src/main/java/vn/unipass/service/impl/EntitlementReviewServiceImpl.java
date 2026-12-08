@@ -37,7 +37,6 @@ import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
-import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.EntitlementReviewService;
 import vn.unipass.service.EvidenceStorage;
 import vn.unipass.service.IdentityReviewService;
@@ -53,7 +52,6 @@ import vn.unipass.service.SystemLogService;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EntitlementReviewServiceImpl implements EntitlementReviewService {
 
-    private static final int REFUND_ATTEMPTS = 3;
     private static final String FREE_ELDERLY = "FREE_ELDERLY";
     /** FREE_ELDERLY starts at 60 completed years, not "above 60". Source: CLAUDE.md locked rules. */
     private static final int SENIOR_AGE_YEARS = 60;
@@ -70,7 +68,6 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
     SystemLogService systemLogService;
     Clock clock;
     NotificationPublisher notificationPublisher;
-    ConcessionRefundService concessionRefundService;
     EntitlementFacePhotoReuse entitlementFacePhotoReuse;
 
     @Override
@@ -153,7 +150,7 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         if (FREE_ELDERLY.equals(type.getEntitlementCode())) {
             confirmSeniorAgeAndIdentity(entitlement, confirmedDateOfBirth, reviewerUserAccountId);
         }
-        // The approval day is the Vietnam day, the same day the refund counts from (UNI-90 review Q6).
+        // The approval day is the Vietnam day.
         LocalDate today = vn.unipass.domain.ledger.LedgerBusinessDate.of(clock.instant());
         entitlement.setApprovalStatus("APPROVED");
         entitlement.setValidFrom(today);
@@ -173,42 +170,9 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
                         "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()), "reasonLine", "",
                         "detailLine", validityLine(entitlement)), Map.of(),
                 Map.of("passengerEntitlementId", passengerEntitlementId.toString())));
-        // Refunds the price difference of month passes bought before this approval, with a bill and a notice (UNI-90 SPECS 4b, 4c).
-        refundAfterCommit(entitlement, type, reviewerUserAccountId);
         systemLogService.log("EntitlementReviewService", "approve", "INFO",
                 "entitlement=" + passengerEntitlementId);
         return toResponse(entitlement);
-    }
-
-    // Runs the refund once the approval has committed, in its own transaction; an error is logged and never undoes the approval (UNI-90 SPECS 4b R5).
-    private void refundAfterCommit(PassengerEntitlement entitlement, EntitlementType type, UUID reviewerUserAccountId) {
-        Runnable refund = () -> {
-            // A pass tapped at the same moment can bump its row version; three tries cover that, then the error is logged (UNI-90 review round 2 M1).
-            for (int attempt = 1; attempt <= REFUND_ATTEMPTS; attempt++) {
-                try {
-                    concessionRefundService.refundOnApproval(entitlement, type, reviewerUserAccountId);
-                    return;
-                } catch (RuntimeException e) {
-                    log.error("[EntitlementReviewService.refundAfterCommit] refund attempt {} failed for entitlement {}", attempt,
-                            entitlement.getPassengerEntitlementId(), e);
-                    if (attempt == REFUND_ATTEMPTS) {
-                        systemLogService.log("EntitlementReviewService", "refundAfterCommit", "ERROR",
-                                "Concession refund failed for entitlement " + entitlement.getPassengerEntitlementId() + ": " + e.getClass().getSimpleName());
-                    }
-                }
-            }
-        };
-        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                    new org.springframework.transaction.support.TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            refund.run();
-                        }
-                    });
-        } else {
-            refund.run();
-        }
     }
 
     // Staff refuse a pending application with a reason the rider sees; a FREE_ELDERLY refusal also refuses the pending citizen ID. Source: UNI-97 PLAN §15.8 D35.

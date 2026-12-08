@@ -231,9 +231,7 @@
             "CreatedBy uuid FK",
             "UpdatedAt timestamptz",
             "UpdatedBy uuid FK",
-            "RowVersion integer",
-            "RefundedVnd bigint",
-            "RefundEffectiveFrom date NULL"
+            "RowVersion integer"
           ]
         },
         {
@@ -436,51 +434,6 @@
             "ArtifactSha256 char(64) NULL",
             "ScoreType varchar(20) NULL",
             "Threshold numeric(7,6) NULL"
-          ]
-        },
-        {
-          "id": "tblconcessionrefundreceipt",
-          "name": "tblConcessionRefundReceipt",
-          "columns": [
-            "ConcessionRefundReceiptId uuid PK",
-            "ReceiptNo varchar(30) U",
-            "PassengerId uuid FK",
-            "TransitAccountId uuid FK",
-            "PassengerEntitlementId uuid FK U",
-            "TotalRefundVnd bigint",
-            "BalanceAfterVnd bigint",
-            "ApprovedAt timestamptz",
-            "CreatedAt timestamptz",
-            "UpdatedAt timestamptz",
-            "RowVersion integer",
-            "DeletedAt timestamptz NULL",
-            "CreatedBy uuid FK",
-            "UpdatedBy uuid FK"
-          ]
-        },
-        {
-          "id": "tblconcessionrefundline",
-          "name": "tblConcessionRefundLine",
-          "columns": [
-            "ConcessionRefundLineId bigint PK",
-            "ConcessionRefundReceiptId uuid FK",
-            "PassengerEntitlementId uuid FK",
-            "PassengerTicketId uuid FK",
-            "PaymentId uuid FK NULL",
-            "LineNo smallint",
-            "StandardPriceVnd bigint",
-            "ConcessionPriceVnd bigint",
-            "DifferenceVnd bigint",
-            "ValidityDays smallint",
-            "RefundDays smallint",
-            "EffectiveFrom date",
-            "RefundVnd bigint",
-            "CreatedAt timestamptz",
-            "UpdatedAt timestamptz",
-            "RowVersion integer",
-            "DeletedAt timestamptz NULL",
-            "CreatedBy uuid FK",
-            "UpdatedBy uuid FK"
           ]
         },
         {
@@ -1035,72 +988,6 @@
           "child": "tblaimodelregistry",
           "parent": "tbluseraccount",
           "parentMult": "0..1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tblpassenger",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tbltransitaccount",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tblpassengerentitlement",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tbluseraccount",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tbluseraccount",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundline",
-          "parent": "tblconcessionrefundreceipt",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundline",
-          "parent": "tblpassengerentitlement",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundline",
-          "parent": "tblpassengerticket",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundline",
-          "parent": "tblpayment",
-          "parentMult": "0..1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundline",
-          "parent": "tbluseraccount",
-          "parentMult": "1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblconcessionrefundline",
-          "parent": "tbluseraccount",
-          "parentMult": "1",
           "childMult": "0..*"
         }
       ]

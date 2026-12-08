@@ -159,7 +159,11 @@ Thiết kế từ spec, không từ code (`unipass-unit-test`). Mỗi dòng nói
 
 | Lệnh | Kết quả | Ngày |
 |---|---|---|
-| Chưa chạy | | |
+| `bash scripts/unipass.sh test EntitlementPendingApplicationTest,EntitlementReviewSeniorTest,NotificationDeepLinkTest,NotificationUnitTest,SharedMailLayoutTest` | 73 chạy, 0 lỗi | 08/12/2026 |
+| `bash scripts/unipass.sh test TicketOrderPendingReviewScenarioTest,TicketOrderFreeEntitlementScenarioTest,SchemaMigrationTest,TicketCancelScenarioTest` | 53 chạy, 0 lỗi, 1 bỏ qua (TC-08, GAP-01) | 08/12/2026 |
+| `bash scripts/unipass.sh test` (toàn bộ backend) | 1546 chạy, 7 lỗi và 4 lỗi chạy, đều ngoài task này: `TicketDemoSeedScenarioTest` (4: seed bị luật "vé ngày, tuần, tháng cần căn cước và ảnh mặt" của UNI-97 chặn) và `Uni95Journey*` (7: xếp hạng hành trình UNI-95). Task này không sửa tệp nào của seed hay của hành trình (`git status` không có); chưa chạy lại trên bản sạch của HEAD | 08/12/2026 |
+| `npx vitest run tests/components/tickets/ProductPickerPendingReview.test.tsx` | 4 chạy, 0 lỗi | 08/12/2026 |
+| `npx vitest related --run` trên 5 tệp giao diện đã sửa | 139 chạy, 11 lỗi ở tệp không sửa (menu hành khách 7 mục thay vì 5, `NotificationBell` và `NotificationInbox` cần app router, hộp tài khoản mẫu ở `LoginForm`); chưa xác nhận trên bản sạch | 08/12/2026 |
 
 ---
 
@@ -189,4 +193,64 @@ Số liệu đều là ví dụ trong `SPECS.md` mục 4c (giá giả định 20
 | TR-18 | Duyệt hồ sơ thứ hai có mức thấp hơn hoặc bằng | Không hoàn, không sinh dòng hóa đơn | Lời bạn 17/11 (Q4) | Đạt: ConcessionRefundServiceImplTest |
 
 Unit behaviors (`unipass-unit-test`): TR-01 đến TR-05 và TR-10 cho `ConcessionRefundCalculator`; TR-02 đến TR-04 cho phân bổ; TR-06 đến TR-09, TR-11 cho `ConcessionRefundServiceImpl`.
+
+> **Phần B bị thay bằng phần C (08/12/2026).** Mã nguồn và test của TR-01 đến TR-18 bị xóa theo `SPECS.md` mục 4e. Các dòng trên giữ lại như lịch sử, không còn chạy.
+
+## Phần C — Bỏ luồng hoàn và chặn mua vé tháng khi hồ sơ chờ duyệt (UNI-90, 08/12/2026)
+
+Mọi số mong đợi lấy từ `SPECS.md` mục 4e hoặc `CLAUDE.md`, không tính lại. Mã `TC-` là kiểm thử phần C. Kind: `function` hoặc `screen`. Cột Result là `Chưa test` đến khi bước 4 chạy `scripts/test-report.mjs`.
+
+### C-I. Chặn mua vé tháng khi hồ sơ chờ duyệt (E2, E6, E7)
+
+| ID | Kind | Case | Expected | Nguồn | Result |
+|---|---|---|---|---|---|
+| TC-01 | function | Khách có hồ sơ `PENDING`, đặt đơn có vé tháng (hạng giá nào cũng vậy) | 409 `ENTITLEMENT_REVIEW_PENDING`; không tạo đơn, không trừ ví; có dòng log WARN | SPECS 4e E6, E7 | Đạt (TicketOrderPendingReviewScenarioTest, EntitlementPendingApplicationTest) |
+| TC-02 | function | Khách có hồ sơ `PENDING`, đặt đơn chỉ có vé ngày | Đặt đơn thành công như thường | SPECS 4e E6 (vé ngày không chặn) | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-03 | function | Khách có hồ sơ `PENDING`, đặt đơn chỉ có vé tuần | Đặt đơn thành công | SPECS 4e E6 | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-04 | function | Khách có hồ sơ `PENDING`, đơn gồm một vé tháng và một vé ngày | 409 `ENTITLEMENT_REVIEW_PENDING`, không tạo dòng nào (cả đơn bị từ chối) | SPECS 4e E6 (chặn mọi đơn có vé tháng) | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-05 | function | Khách không có hồ sơ nào, đặt vé tháng | Đặt đơn thành công, giá phổ thông | SPECS 4e E7 | Đạt (TicketOrderPendingReviewScenarioTest, EntitlementPendingApplicationTest) |
+| TC-06 | function | Hồ sơ `PENDING` được duyệt (`APPROVED`), khách đặt vé tháng ngay sau đó | Không bị chặn; giá theo nhóm đã duyệt như luồng giá hiện có (không đổi) | SPECS 4e E7 (mở khóa khi duyệt) | Đạt (TicketOrderPendingReviewScenarioTest, EntitlementPendingApplicationTest) |
+| TC-07 | function | Hồ sơ `PENDING` bị từ chối (`REJECTED`), khách đặt vé tháng | Không bị chặn, giá phổ thông | SPECS 4e E7 | Đạt (TicketOrderPendingReviewScenarioTest, EntitlementPendingApplicationTest) |
+| TC-08 | function | Khách rút hồ sơ đang chờ | **GAP-01**: chưa có chức năng rút hồ sơ trong code (đã tìm, không thấy). Viết ca, `@Disabled("GAP-01")`, ghi "designed, not built" | SPECS 4e E7 ("rút" mở khóa) | GAP-01: `@Disabled`, designed, not built |
+| TC-09 | function | Khách đang có quyền `FREE` hiệu lực và cũng có hồ sơ `PENDING` khác, đặt vé | 409 `ACTIVE_FREE_ENTITLEMENT_EXISTS` (kiểm tra `FREE` trước, giữ nguyên mã cũ) | SPECS 4e (theo mẫu `refuseWhenFreeEntitled`), UNI-97 | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-10 | function | Hồ sơ chờ quá 03 ngày làm việc chưa duyệt | Vẫn bị chặn, không có hạn chờ riêng, không tự mở khóa | SPECS 4e E7 (lời người vận hành: lỗi xử lý của nhân viên) | Đạt (EntitlementPendingApplicationTest) |
+| TC-11 | function | Khách có vé tháng còn hiệu lực rồi nộp hồ sơ ưu tiên | Vé cũ giữ nguyên, quẹt vào ra bình thường; chỉ việc mua vé tháng mới bị chặn | SPECS 4e S3 (vé cũ giữ nguyên) | Chờ người chạy (chưa có ca riêng; code chỉ chặn ở createOrder, không đọc vé đã mua) |
+| TC-29 | function | Đơn có vé tháng đặt trước khi khách nộp hồ sơ, sau đó hồ sơ `PENDING`, khách thanh toán; rồi hồ sơ được xử lý và khách thanh toán lại | Lần đầu 409 `ENTITLEMENT_REVIEW_PENDING`; sau khi xử lý thanh toán 200 | SPECS 4e E9 | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-12 | function | Kệ vé của khách có hồ sơ `PENDING` | Vé tháng có `blockedByPendingReview = true`; vé ngày, tuần `false` | SPECS 4e E6 | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-13 | function | Kệ vé của khách không có hồ sơ chờ | Mọi vé `blockedByPendingReview = false` | SPECS 4e E7 | Đạt (TicketOrderPendingReviewScenarioTest) |
+| TC-14 | screen | Màn mua vé khi có hồ sơ chờ | Vé tháng khóa chọn; hiện khung "Hồ sơ đang chờ duyệt (tối đa 03 ngày làm việc), tạm thời chưa thể mua vé tháng."; vé ngày, tuần chọn được | SPECS 4e E1, E6 | Đạt (ProductPickerPendingReview.test.tsx) |
+| TC-15 | screen | Server vẫn trả 409 `ENTITLEMENT_REVIEW_PENDING` (kệ cũ hoặc đua thời gian) | Màn hiện đúng câu lỗi tiếng Việt, không treo, không mất giỏ | SPECS 4e E7 | Đạt (ProductPickerPendingReview.test.tsx, ở mức hàm chọn câu lỗi) |
+| TC-16 | screen | Màn mua vé khi hồ sơ không chờ | Không hiện khung chờ duyệt, không khung hoàn tiền | SPECS 4e E1 | Đạt (ProductPickerPendingReview.test.tsx) |
+
+### C-II. Bỏ luồng hoàn chênh lệch (hành vi 1 đến 5)
+
+| ID | Kind | Case | Expected | Nguồn | Result |
+|---|---|---|---|---|---|
+| TC-20 | function | Duyệt hồ sơ khi khách có vé tháng mua trước đó (dữ liệu dựng như ca cũ của phần B) | `ValidFrom` là ngày Việt Nam, thông báo `ENTITLEMENT_REVIEWED` gửi; **không** có biên lai, không cộng ví, số dư ví không đổi, không thông báo hoàn | SPECS 4e hành vi 1, 2 | Chờ người chạy (tĩnh: EntitlementReviewServiceImpl không còn phụ thuộc hoàn tiền; EntitlementReviewSeniorTest đạt) |
+| TC-21 | function | Hủy vé `ISSUED` | Hoàn `PricePaidVnd` về ví như trước UNI-90; thông báo `TICKET_CANCELLED` không có câu "đã được hoàn đủ trước đó" | SPECS 4e hành vi 3 | Đạt (TicketCancelScenarioTest, 8 ca) |
+| TC-22 | function | Chia doanh thu vé 300,000 VND, trọng số metro 651,200 và bus 250,800, không còn đọc dòng hoàn | 216,585 + 83,415 = 300,000 | `CLAUDE.md` (số khóa), SPECS 4e hành vi 3 | Đạt (DtiAllocationCalculatorTest, ClearingSchemaScenarioTest trong lần chạy toàn bộ; PassAllocationScenarioTest không còn đọc dòng hoàn) |
+| TC-23 | function | Chạy migration V56 trên cơ sở có dữ liệu của V49 (một biên lai, một dòng hoàn, hai thông báo hoàn) | Không còn bảng `tblConcessionRefundReceipt`, `tblConcessionRefundLine`, sequence `SEQ_ConcessionRefundReceiptNo`, hai cột trên `tblPassengerTicket`, `CK_tblPassengerTicket_Refunded`, hai dòng mẫu và các thông báo đó; `tblPayment` và sổ cái không bị sửa; `DeletedAt`, `CreatedBy`, `UpdatedBy` vẫn là ba cột cuối | SPECS 4e mục 5, PLAN C3.2 | Chờ người chạy (SchemaMigrationTest kiểm V56 trên cơ sở mới, chưa dựng dữ liệu V49 để xóa) |
+| TC-24 | function | Cơ sở mới chạy toàn bộ migration từ V1 đến V56 | Hibernate `validate` qua, schema test báo phiên bản 56 | SPECS 4e mục 5 | Đạt (SchemaMigrationTest: phiên bản 56; cả bộ scenario khởi động Hibernate validate) |
+| TC-25 | function | Gọi `GET /refund-receipts/{id}` | Không còn route (404 theo mặc định của ứng dụng); không có trong OpenAPI | SPECS 4e E3 (hết hiệu lực), PLAN C5 | Chờ người chạy (tĩnh: grep không còn controller, OpenApiConfig không còn đường dẫn; chưa gọi HTTP) |
+| TC-26 | function | Tạo thông báo với mã `TICKET_CONCESSION_REFUND` | Không còn mã này; liên kết sâu của các thông báo còn lại giữ nguyên | SPECS 4e hành vi 1, 5 | Đạt (NotificationDeepLinkTest 38 ca, NotificationUnitTest; enum không còn mã) |
+| TC-27 | screen | Mở `/receipts/{id}` và menu | Không còn trang, không còn mục menu `refund-receipts` | SPECS 4e hành vi 5 | Chờ người chạy (tĩnh: grep không còn trang, mục menu) |
+| TC-28 | screen | Màn mua vé, tóm tắt đơn | Không còn khung `ConcessionRefundPolicyNote` | SPECS 4e E1 | Chờ người chạy (tĩnh: grep không còn ConcessionRefundPolicyNote) |
+
+### C-III. Unit behaviors (`unipass-unit-test`)
+
+| ID | Hành vi (từ spec, không từ code) | Oracle | Lỗi bắt được |
+|---|---|---|---|
+| U-C1 | Đơn có vé tháng bị chặn khi có hồ sơ chờ; vé ngày, tuần, lượt không | TC-01 đến TC-04 | Chặn nhầm vé ngày hoặc vé tuần; không chặn đơn hỗn hợp |
+| U-C2 | Mở khóa khi duyệt, từ chối (và rút khi có chức năng) | TC-05 đến TC-08 | Hồ sơ đã xử lý vẫn khóa mua |
+| U-C3 | Thứ tự kiểm tra: `FREE` trước, chờ duyệt sau | TC-09 | Mã lỗi sai cho khách `FREE` |
+| U-C4 | Cờ `blockedByPendingReview` trên kệ khớp quy tắc chặn của `createOrder` | TC-12, TC-13 | Màn hiện khác server |
+| U-C5 | Duyệt hồ sơ không còn tạo hoàn, không đổi ví | TC-20 | Còn sót lời gọi hoàn |
+| U-C6 | Hủy vé hoàn đúng `PricePaidVnd` | TC-21 | Công thức hủy sai sau khi bỏ cột |
+| U-C7 | Phân bổ không còn trừ dòng hoàn, tổng giữ 300,000 | TC-22 | Phân bổ lệch sau khi bỏ phần đọc dòng hoàn |
+
+### C-IV. Bảng khoảng trống phần C (điền ở bước 4)
+
+| Mã | Mô tả | Xử lý |
+|---|---|---|
+| GAP-01 | Chưa có chức năng khách rút hồ sơ đang chờ (TC-08) | `@Disabled("GAP-01")`, "designed, not built"; E7 vẫn đúng khi hồ sơ bị từ chối hoặc được duyệt |
 

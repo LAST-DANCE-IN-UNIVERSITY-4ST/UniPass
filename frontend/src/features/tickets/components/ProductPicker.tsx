@@ -48,34 +48,42 @@ function vnd(amount: number): string {
 
 export function ProductPicker({ loading, onContinue, shelf = null }: ProductPickerProps) {
   const { t } = useTranslation()
-  const [selected, setSelected] = useState<ProductCode>("MULTI_MONTH")
-  const idempotencyKey = useMemo(() => `${selected}-${generateUUID()}`, [selected])
+  const isBlocked = (code: ProductCode) => shelf?.find((row) => row.productCode === code)?.blockedByPendingReview === true
+  const [selected, setSelected] = useState<ProductCode>(() => (shelf?.some((row) => row.productCode === "MULTI_MONTH" && row.blockedByPendingReview) ? "MULTI_WEEK" : "MULTI_MONTH"))
+  const effective: ProductCode = isBlocked(selected) ? "MULTI_WEEK" : selected
+  const idempotencyKey = useMemo(() => `${effective}-${generateUUID()}`, [effective])
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-6">
       <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-3" role="radiogroup" aria-label={t("ticket.shopTitle", { fallback: "Chọn thẻ vé" })}>
         {PRODUCT_CODES.map((code) => {
-          const isSelected = selected === code
+          const isSelected = effective === code
           const face = PASS_FACE[code]
           const Icon = PRODUCT_ICON[code]
           const price = shelf?.find((row) => row.productCode === code) ?? null
           const priorityPrice = price?.appliedRiderClass === "PRIORITY" && price.allowsPriorityPrice
+          const blocked = price?.blockedByPendingReview === true
           return (
             <label
               key={code}
-              className={`relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 bg-surface text-center shadow-card transition-all ${
-                isSelected ? "border-primary shadow-popover" : "border-border hover:border-primary-border"
-              }`}
+              className={`relative flex flex-col overflow-hidden rounded-2xl border-2 bg-surface text-center shadow-card transition-all ${
+                blocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+              } ${isSelected ? "border-primary shadow-popover" : "border-border hover:border-primary-border"}`}
             >
               <input
                 type="radio"
                 name="product-code"
                 value={code}
                 checked={isSelected}
+                disabled={blocked}
                 onChange={() => setSelected(code)}
                 className="sr-only"
               />
-              {code === "MULTI_MONTH" ? (
+              {blocked ? (
+                <span className="absolute right-3 top-3 rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-text">
+                  {t("ticket.pendingMonthLocked", { fallback: "Đang chờ duyệt hồ sơ" })}
+                </span>
+              ) : code === "MULTI_MONTH" ? (
                 <span className="absolute right-3 top-3 rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-text">
                   {t("ticket.usualChoice", { fallback: "Hay dùng" })}
                 </span>
@@ -118,6 +126,14 @@ export function ProductPicker({ loading, onContinue, shelf = null }: ProductPick
         })}
       </div>
 
+      {PRODUCT_CODES.some(isBlocked) ? (
+        <p role="status" className="m-0 max-w-xl text-center text-sm font-semibold text-text">
+          {t("ticket.pendingMonthNotice", {
+            fallback:
+              "Hồ sơ của bạn đang chờ duyệt (tối đa 03 ngày làm việc), nên tạm thời chưa mua được vé tháng. Vé ngày và vé tuần vẫn mua được. Vé tháng mở lại ngay khi hồ sơ được duyệt hoặc bị từ chối.",
+          })}
+        </p>
+      ) : null}
       <p className="m-0 max-w-xl text-center text-sm text-text-muted">
         {t("ticket.periodPassRule", {
           fallback: "Vé ngày, vé tuần và vé tháng cần căn cước đã xác thực và ảnh khuôn mặt.",
@@ -127,8 +143,9 @@ export function ProductPicker({ loading, onContinue, shelf = null }: ProductPick
         type="primary"
         size="large"
         loading={loading}
+        disabled={isBlocked(effective)}
         aria-label={t("ticket.continue", { fallback: "Xem giá và tiếp tục" })}
-        onClick={() => onContinue(selected, idempotencyKey)}
+        onClick={() => onContinue(effective, idempotencyKey)}
         className="h-12 min-w-64 rounded-full px-8 font-semibold"
       >
         <ArrowRightOutlined aria-hidden />

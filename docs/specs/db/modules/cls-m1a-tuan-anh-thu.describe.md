@@ -49,11 +49,4 @@
 - composition: Organization (1) -> PassAllocationLine (0..*)
 - composition: TransitAccount (1) -> WalletPin (0..*)
 - aggregation: AiModelRegistry (0..1) -> AiModelRegistry (0..*)
-- composition: Passenger (1) -> ConcessionRefundReceipt (0..*)
-- composition: TransitAccount (1) -> ConcessionRefundReceipt (0..*)
-- composition: PassengerEntitlement (1) -> ConcessionRefundReceipt (0..*)
-- composition: ConcessionRefundReceipt (1) -> ConcessionRefundLine (0..*)
-- composition: PassengerEntitlement (1) -> ConcessionRefundLine (0..*)
-- composition: PassengerTicket (1) -> ConcessionRefundLine (0..*)
-- aggregation: Payment (0..1) -> ConcessionRefundLine (0..*)
 
