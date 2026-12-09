@@ -157,6 +157,7 @@ function checkSequence(diagram, ctx, report) {
   }
   let total = 0
   let verified = 0
+  let analysisOps = 0
   for (const step of messages(diagram.steps)) {
     if (step.type === "return") continue
     total++
@@ -180,12 +181,17 @@ function checkSequence(diagram, ctx, report) {
     const call = step.text.match(/^(?:([A-Z]\w*)\.)?([a-z]\w*)\s*\(/)
     if (!call) continue
     const target = call[1] ?? byId.get(step.to)?.name
+    // %% level: analysis — a call to an entity lifeline is a business operation of the analysis model (createUser()), not a Java method.
+    if (diagram.level === "analysis" && !call[1] && byId.get(step.to)?.kind === "entity") {
+      analysisOps++
+      continue
+    }
     const source = target ? ctx.java.read(target) : null
     if (!source) continue
     if (javaHasMethod(source, call[2])) verified++
     else report.error(where, `"${step.text}": ${target}.java has no method ${call[2]}`)
   }
-  report.note(`${where}: ${verified} of ${total} messages verified against API or code; the rest are plain-language steps`)
+  report.note(`${where}: ${verified} of ${total} messages verified against API or code${analysisOps ? `, ${analysisOps} analysis operation(s) on entities` : ""}; the rest are plain-language steps`)
 }
 
 function checkUseCase(diagram, ctx, report) {

@@ -179,6 +179,7 @@ export function buildClassDiagram(diagram, prefix, shared) {
         to: shapeId(child.id),
         points: route(parent, child),
         props: STRAIGHT_CONNECTOR,
+        pad: 10,
       })
       return
     }
@@ -202,6 +203,7 @@ export function buildClassDiagram(diagram, prefix, shared) {
       points,
       caption: relName ? captionXml((start.x + stop.x) / 2 - textWidth(relName) / 2, (start.y + stop.y) / 2 - 20, textWidth(relName) + 10, 15) : "",
       props: ortho ? ORTHO_ASSOCIATION_PROPS : STRAIGHT_CONNECTOR,
+      pad: 10,
     })
   })
 

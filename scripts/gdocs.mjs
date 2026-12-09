@@ -12,7 +12,7 @@
 //   node scripts/gdocs.mjs fit-table --heading "..." --widths 7,14,29,50 [--yes]   set column widths as percentages of the text width
 //   (add-column also takes --widths, one percentage per column including the new one)
 //   node scripts/gdocs.mjs format-section --heading "..." [--yes]    apply the school format to text already in a section
-//   node scripts/gdocs.mjs rename-caption --from "Hình 2.3. Tên" --to "Hình 2.9. Tên" [--yes]   renumber one caption (must occur exactly once)
+//   node scripts/gdocs.mjs rename-caption --from "Hình 2.3. Tên" --to "Hình 2.9. Tên" [--all] [--yes]   renumber one caption (must occur exactly once)
 //   node scripts/gdocs.mjs mark-use-case --before "<first words of a paragraph>" --label "<use case>" [--yes]   add the bold line "Use case: ..." in front of it
 //   node scripts/gdocs.mjs edit-table-cell --caption "Bảng 2.25." --row 19 --col 5 --text "..." [--yes]   replace one cell of the table below a caption
 //   node scripts/gdocs.mjs replace-text --from "<whole paragraph>" --to "<new>" [--substring] [--yes]   replace one whole paragraph (exactly once)
@@ -710,7 +710,8 @@ async function main() {
       if (text === from) count++;
     }
     console.log(`Caption "${from}" found ${count} time(s). Will become "${to}".`);
-    if (count !== 1) throw new Error("The caption must occur exactly once. Nothing was changed.");
+    // --all: the same caption may stand in the body and in the DANH MỤC list; every whole-paragraph match is renumbered together.
+    if (count < 1 || (count !== 1 && !args.includes("--all"))) throw new Error("The caption must occur exactly once (pass --all to renumber every occurrence, body and list). Nothing was changed.");
     if (!args.includes("--yes")) { console.log("\nDry run. Nothing was written. Add --yes to write."); return; }
     await docsCall(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ replaceAllText: { containsText: { text: from, matchCase: true }, replaceText: to } }], writeControl: { requiredRevisionId: doc.revisionId } }) });
     console.log("\nWritten.");
@@ -890,9 +891,11 @@ async function main() {
     const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
     const inList = (el) => { const h = [...headings].reverse().find((x) => x.start <= el.startIndex); return h && /^DANH/.test(h.text); };
     const fromNth = flag(args, "from-nth");
-    let a = paras.filter((el) => textOf(el).startsWith(from) && !inList(el));
+    // --in-list: the block to delete is lines of a DANH MỤC list (explicit request only); --from must then be found exactly once inside a list.
+    const inListMode = args.includes("--in-list");
+    let a = paras.filter((el) => textOf(el).startsWith(from) && (inListMode ? inList(el) : !inList(el)));
     if (fromNth) a = a.slice(Number(fromNth) - 1, Number(fromNth)); // --from-nth N: the Nth paragraph that starts with --from
-    const b = paras.filter((el) => textOf(el).startsWith(until) && !inList(el));
+    const b = paras.filter((el) => textOf(el).startsWith(until) && (inListMode || !inList(el)));
     // --first-after: when --until text occurs several times, use the first one after --from (--from itself must still be unique).
     const firstAfter = args.includes("--first-after") && a.length === 1 ? b.filter((x) => x.startIndex > a[0].startIndex).slice(0, 1) : b;
     if (a.length !== 1 || firstAfter.length !== 1) throw new Error(`--from found ${a.length}, --until found ${firstAfter.length} (each must be exactly 1). Nothing was changed.`);
@@ -1554,7 +1557,15 @@ async function main() {
     const doc = await getDoc();
     const headings = findHeadings(doc);
     const heading = pickHeading(headings, flag(args, "heading") ?? "");
-    const { insertAt, next, bodyParagraphs } = sectionEnd(doc, headings, heading);
+    let { insertAt, next, bodyParagraphs } = sectionEnd(doc, headings, heading);
+    // --after "<whole paragraph>": put the new lines right after that paragraph of this section (used to place a line in the middle of a DANH MỤC list).
+    const afterText = flag(args, "after");
+    if (afterText) {
+      const textOf = (el) => (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("").replace(/\n$/, "");
+      const hits = [...paragraphsOf(doc.body.content)].filter((el) => el.startIndex >= heading.end && el.startIndex < insertAt && textOf(el) === afterText);
+      if (hits.length !== 1) throw new Error(`--after paragraph found ${hits.length} time(s) in this section (must be exactly 1). Nothing was changed.`);
+      insertAt = hits[0].endIndex - 1;
+    }
     const format = !args.includes("--no-format");
     const plan = buildPlan(blocks, insertAt, format, list);
     console.log(`Heading : ${heading.text}`);

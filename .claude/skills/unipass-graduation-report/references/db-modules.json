@@ -26,8 +26,6 @@
         "tblWalletPin",
         "tblLegalDocument",
         "tblAiModelRegistry",
-        "tblConcessionRefundReceipt",
-        "tblConcessionRefundLine",
         "tblOrganization",
         "tblRoute",
         "tblRouteOperator",
@@ -57,8 +55,6 @@
         "tblWalletPin",
         "tblLegalDocument",
         "tblAiModelRegistry",
-        "tblConcessionRefundReceipt",
-        "tblConcessionRefundLine",
         "tblTapAttempt",
         "tblVehicle",
         "tblVehicleAssignment",
@@ -115,7 +111,8 @@
         "tblPassengerIdentity",
         "tblEntitlementType",
         "tblPassengerEntitlement",
-        "tblEntitlementEvidence"
+        "tblEntitlementEvidence",
+        "tblPassengerConsent"
       ],
       "assumed": [
         "tblEntitlementEvidence"
@@ -147,9 +144,7 @@
         "tblPassAllocationLine",
         "tblWalletPin",
         "tblLegalDocument",
-        "tblAiModelRegistry",
-        "tblConcessionRefundReceipt",
-        "tblConcessionRefundLine"
+        "tblAiModelRegistry"
       ],
       "assumed": []
     },

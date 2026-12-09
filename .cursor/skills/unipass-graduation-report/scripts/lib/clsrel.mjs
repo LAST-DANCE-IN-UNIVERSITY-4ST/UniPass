@@ -42,7 +42,11 @@ export function classRelationLines(drawn, rels, className, camel) {
     } else if (splitOf(parent, child, column)) {
       lines.push(`  ${parent} "${f.nullable ? "0..1" : "1"}" -- "0..*" ${child} : ${column}`)
     } else {
-      lines.push(`  ${child} "0..*" --> "${f.nullable ? "0..1" : "1"}" ${parent} : ${column}`)
+      // Every other foreign key is whole-part, never a plain arrow (VP class diagram: diamond at the parent). The rule reads only the
+      // Flyway column: NOT NULL means the child cannot exist without the parent (composition, filled diamond); a nullable key means it
+      // can (aggregation, hollow diamond). The JSON lists above win over this rule.
+      if (f.nullable) lines.push(`  ${parent} "0..1" o-- "0..*" ${child} : ${column}`)
+      else lines.push(`  ${parent} "1" *-- "0..*" ${child} : ${column}`)
     }
   }
   for (const r of rels.aggregation.filter((x) => x.noForeignKey)) {

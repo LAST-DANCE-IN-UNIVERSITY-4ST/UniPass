@@ -12,7 +12,7 @@
     { "id": "05", "slug": "vi-the-thanh-toan", "title": "Ví, thẻ và thanh toán", "owner": "Tuấn Anh",
       "tables": ["tblTransitAccount", "tblAccountBalance", "tblWalletPin", "tblFareMedium", "tblPhysicalCardRequest", "tblPayment", "tblLedgerEntry", "tblIdempotencyKey", "tblPassenger"] },
     { "id": "06", "slug": "gia-ve-ban-ve", "title": "Giá vé và bán vé thời gian", "owner": "Tuấn Anh",
-      "tables": ["tblFareRule", "tblTransportMode", "tblLegalDocument", "tblTicketProduct", "tblTicketPrice", "tblTicketOrder", "tblTicketOrderLine", "tblPassengerTicket", "tblConcessionRefundReceipt", "tblConcessionRefundLine"] },
+      "tables": ["tblFareRule", "tblTransportMode", "tblLegalDocument", "tblTicketProduct", "tblTicketPrice", "tblTicketOrder", "tblTicketOrderLine", "tblPassengerTicket"] },
     { "id": "07", "slug": "quet-the-chuyen-di", "title": "Quẹt thẻ và chuyến đi", "owner": "Tuấn Anh",
       "tables": ["tblTapAttempt", "tblTapEvent", "tblRide", "tblAfcDevice", "tblFareMedium", "tblStop", "tblRoute", "tblRouteVariant"] },
     { "id": "08", "slug": "phan-bo-bu-tru", "title": "Phân bổ doanh thu và bù trừ", "owner": "Tuấn Anh và Kiên",
