@@ -42,6 +42,7 @@ const KEYS = [
   ["MAIL_HOST", "localhost", "OTP mail. Dev: Mailpit from docker compose"],
   ["MAIL_PORT", "1025", "Mailpit SMTP port"],
   ["MAIL_FROM", "no-reply@unipass.local", "Sender of OTP mails"],
+  ["WEB_BASE_URL", "http://localhost:3000", "Address of the web that the buttons in a mail open; the public web address on deploy (UNI-98)"],
   ["CORS_ALLOWED_ORIGINS", "http://localhost:3000", "Comma-separated web origins allowed to send the session cookie"],
   ["SEED_STAFF_EMAIL_DOMAIN", "unipass.local", "Email domain of the seed staff accounts"],
   // Card module (UNI-28): the Ed25519 pair signs and verifies the 30-second QR; the pepper keys the HMAC of card tokens.
@@ -71,6 +72,7 @@ const KEYS = [
   // Ticket-recommendation AI scorer (UNI-37, ADR-0003 "Sửa đổi 2026-11-02"): base URL of the FastAPI service and its HTTP timeout.
   ["AI_RECOMMENDATION_SERVICE_URL", "http://localhost:8000", "Base URL of the FastAPI ticket-recommendation scorer"],
   ["AI_RECOMMENDATION_TIMEOUT_MS", "2000", "HTTP timeout (ms) calling the AI scorer before falling back to a neutral probability"],
+  ["AI_TRAIN_TIMEOUT_MS", "60000", "HTTP timeout (ms) of the journey-ranking retraining call"],
   // Journey recommendation (UNI-91): radii in metres, times in minutes, integer ranking weights.
   ["JOURNEY_SEARCH_RADIUS_1_M", "500", "First stop search radius (m)"],
   ["JOURNEY_SEARCH_RADIUS_2_M", "1000", "Wider stop search radius (m), used only when the first finds no stop"],
@@ -84,7 +86,7 @@ const KEYS = [
   ["JOURNEY_METRO_HEADWAY_MIN", "6", "Estimated metro headway (min); the wait is half of it (demo value)"],
   ["JOURNEY_MAX_TRANSFERS", "2", "Most transfers in a journey"],
   ["JOURNEY_MAX_CANDIDATES", "5", "Candidates kept after the Pareto filter"],
-  ["JOURNEY_MAX_RESULTS", "3", "Journeys returned to the passenger"],
+  ["JOURNEY_MAX_RESULTS", "5", "Journeys returned to the passenger"],
   ["JOURNEY_LOW_WALLET_VND", "20000", "Wallet balance (VND) below which the cost weight is raised"],
   ["JOURNEY_W_IN_VEHICLE", "1000000", "Ranking weight per in-vehicle minute (micro-minutes)"],
   ["JOURNEY_W_WAIT", "2000000", "Ranking weight per waiting minute (micro-minutes)"],
@@ -95,6 +97,9 @@ const KEYS = [
   ["JOURNEY_PRIORITY_BALANCED_PCT", "100", "Cost weight factor in percent for the balanced priority"],
   ["JOURNEY_PRIORITY_SAVER_PCT", "200", "Cost weight factor in percent for the saver priority"],
   ["JOURNEY_LOW_WALLET_COST_PCT", "150", "Cost weight factor in percent when the wallet is low"],
+  ["JOURNEY_RANKING_MODE", "MODEL", "MODEL asks the AI ranking service, RULE uses the fixed weights"],
+  ["JOURNEY_RESULT_SIGNING_KEY", 32, "Secret that keys the HMAC-SHA256 signature of a journey search result (UNI-91 Q70)"],
+  ["JOURNEY_REAL_RETENTION_MONTHS", "12", "Calendar months real journey queries are kept before the background job deletes them (UNI-91 Q60)"],
   // Notification (UNI-81): Redis only carries a "new notification for user X" signal; Postgres keeps every notification.
   ["REDIS_HOST", "localhost", "Redis host for the notification signal. Docker compose overrides it with the service name"],
   ["REDIS_PORT", "6379", "Redis port"],
@@ -111,6 +116,9 @@ const KEYS = [
   ["GPS_STOP_RADIUS_METERS", "100", "Radius in metres within which a GPS fix of a bus reader matches a stop (UNI-90 U2)"],
   ["TAP_SAME_TRIP_MINUTES", "30", "Minutes window of \"same trip\" when no timetable applies, metro and BRT only (UNI-90 T3)"],
   ["SEED_WALLET_DEMO", "true", "Seed demo passengers and wallets (UNI-26). Set to false to skip"],
+  ["SEED_ANALYTICS_DEMO", "true", "Bulk tap/ride demo for /dashboard stats (needs SEED_WALLET_DEMO). Set false on empty DB"],
+  ["SEED_ANALYTICS_DEMO_DAYS", "90", "How many past days of synthetic taps to insert"],
+  ["SEED_ANALYTICS_DEMO_PAIRS_PER_DAY", "100", "Rough in+out pairs per day (weekends lighter, Mon/Fri busier)"],
   ["SEED_TICKET_DEMO", "true", "Seed 20 demo tickets for passenger pax02 (UNI-72). Set to false to skip"],
   ["SEED_ENTITLEMENT_CATALOG", "true", "Seed the concession entitlement catalog. Set to false to skip"],
   ["SEED_CLEARING_DEMO", "true", "Seed demo routes, tickets and allocations for the settlement run (UNI-66). Set to false to skip"],
@@ -211,7 +219,8 @@ if (pairSet.length === 0) {
 }
 
 for (const [key, spec, comment] of KEYS) {
-  if (have.get(key)) continue;
+  const current = have.get(key);
+  if (current !== undefined && current !== "") continue;
   const secret = typeof spec === "number" || GENERATED_SPECS.has(spec);
   const value = ED25519.has(spec)
     ? pair[spec]

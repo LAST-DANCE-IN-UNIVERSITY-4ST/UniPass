@@ -1,0 +1,20 @@
+%% id: uc-thu-01-tinh-gia-ve-luot
+%% name: UC chi tiet tinh gia ve luot
+%% srs: gia=UP-FARE-01, taplen=UP-RIDE-01, tapxuong=UP-RIDE-01, tinh=UP-FARE-01, quytac=UP-FARE-02, congthuc=UP-FARE-03
+%% source: goiyhanhtrinh=docs/specs/architecture/04-huong-dan-ai-goi-y-hanh-trinh.md
+flowchart LR
+  pax((Hành khách))
+  gia([Tra giá vé lượt])
+  taplen([Quẹt thẻ lên xe hoặc vào ga])
+  tapxuong([Quẹt thẻ xuống xe hoặc ra ga])
+  goiyhanhtrinh([Xem gợi ý hành trình])
+  tinh([Tính giá vé lượt])
+  quytac([Chọn quy tắc giá theo ngày])
+  congthuc([Tính số tiền theo công thức])
+  pax --> gia
+  taplen -->|generalization| gia
+  tapxuong -->|generalization| gia
+  goiyhanhtrinh -->|generalization| gia
+  gia -.->|include| tinh
+  tinh -.->|include| quytac
+  tinh -.->|include| congthuc

@@ -33,6 +33,7 @@ import org.springframework.web.client.RestTemplate;
         ZaloPayProperties.class,
         PaymentProperties.class,
         NotificationProperties.class,
+        MailProperties.class,
         JourneyProperties.class
 })
 public class AppConfig {
@@ -65,6 +66,16 @@ public class AppConfig {
         Duration timeout = Duration.ofMillis(properties.timeoutMs());
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
                 .withConnectTimeout(timeout)
+                .withReadTimeout(timeout);
+        return new RestTemplate(ClientHttpRequestFactories.get(settings));
+    }
+
+    // Longer timeout for retraining the journey-ranking model, which takes seconds (UNI-91 SPECS 1.31).
+    @Bean
+    public RestTemplate aiTrainRestTemplate(AiRecommendationProperties properties) {
+        Duration timeout = Duration.ofMillis(properties.trainTimeoutMs());
+        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
+                .withConnectTimeout(Duration.ofMillis(properties.timeoutMs()))
                 .withReadTimeout(timeout);
         return new RestTemplate(ClientHttpRequestFactories.get(settings));
     }

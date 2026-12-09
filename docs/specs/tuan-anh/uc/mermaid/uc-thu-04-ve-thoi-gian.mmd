@@ -1,0 +1,19 @@
+%% id: uc-thu-04-ve-thoi-gian
+%% name: UC chi tiet ve thoi gian
+%% srs: ve=UP-SALE-01, mua=UP-SALE-05, xem=UP-SALE-01, huy=UP-SALE-01, hoadon=UP-SALE-01
+flowchart LR
+  pax((Hành khách))
+  ve([Mua và quản lý vé thời gian])
+  mua([Mua vé thời gian])
+  xem([Xem vé đã mua])
+  huy([Hủy vé và nhận hoàn tiền])
+  hoadon([Xem hóa đơn hoàn tiền])
+  cccd([Xác thực căn cước công dân])
+  mien([Xin xét miễn, giảm giá vé])
+  pax --> ve
+  mua -->|generalization| ve
+  huy -->|generalization| ve
+  hoadon -->|generalization| ve
+  ve -.->|include| xem
+  cccd -.->|extend: Căn cước chưa được duyệt| mua
+  mien -.->|extend: Thuộc đối tượng miễn giảm| mua

@@ -3,6 +3,7 @@ package vn.unipass.dto.response.journey;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import java.util.Map;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -60,4 +61,8 @@ public class JourneyResponse {
 
     @Schema(description = "Difference from the next journey. Present only on the recommended journey when there are two or more.")
     JourneyComparisonResponse comparison;
+    @Schema(description = "Share of each factor in the AI score (in_vehicle, wait, walk, transfer, cost), not positive; their sum is the score. Empty when the rule ranked. Not money.")
+    Map<String, Double> contrib;
+    @Schema(description = "Probability the AI model gives to this journey among the suggested ones, between 0 and 1; they add up to 1. Absent when the rule ranked. Not money.", example = "0.55")
+    Double choiceProbability;
 }

@@ -36,7 +36,6 @@ function renderPanel(expiresAt = "2099-01-01T00:00:00Z") {
       appTransId={CODE}
       amountVnd={100000}
       expiresAt={expiresAt}
-      sandbox
       onRestart={onRestart}
       onBack={onBack}
       onCredited={onCredited}

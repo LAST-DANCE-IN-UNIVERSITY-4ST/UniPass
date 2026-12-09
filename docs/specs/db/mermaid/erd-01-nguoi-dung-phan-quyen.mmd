@@ -1,0 +1,126 @@
+%% id: erd-01-nguoi-dung-phan-quyen
+%% name: ERD Người dùng và phân quyền
+erDiagram
+  tblUserAccount {
+    uuid UserAccountId PK
+    varchar(10) UserType
+    citext LoginIdentifier UK
+    varchar(255) PasswordHash "NULL"
+    varchar(15) Status
+    smallint FailedLoginCount
+    timestamptz LockedUntil "NULL"
+    timestamptz LastLoginAt "NULL"
+    timestamptz PasswordChangedAt "NULL"
+    boolean MustChangePassword
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRole {
+    smallint RoleId PK
+    varchar(50) RoleCode UK
+    varchar(150) RoleName
+    varchar(15) RoleScopeType
+    varchar(20) DataScope
+    boolean IsSystemRole
+    timestamptz PermissionsUpdatedAt
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPermission {
+    smallint PermissionId PK
+    varchar(80) PermissionCode UK
+    varchar(50) ResourceCode
+    varchar(30) ActionCode
+    boolean IsSensitive
+    varchar(300) Description "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRolePermission {
+    smallint RoleId PK, FK
+    smallint PermissionId PK, FK
+    timestamptz GrantedAt
+  }
+  tblUserRole {
+    bigint UserRoleId PK
+    uuid UserAccountId FK
+    smallint RoleId FK
+    integer OrganizationId FK "NULL"
+    timestamptz ValidFrom
+    timestamptz ValidTo "NULL"
+    uuid GrantedBy FK
+    varchar(300) Reason "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblStaff {
+    uuid StaffId PK, FK
+    integer OrganizationId FK
+    varchar(30) StaffCode UK
+    varchar(150) FullName
+    varchar Email "NULL"
+    varchar PhoneNumber "NULL"
+    varchar(100) JobTitle "NULL"
+    boolean IsActive
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblMfaFactor {
+    uuid MfaFactorId PK
+    uuid UserAccountId FK
+    varchar(15) FactorType
+    bytea SecretEnc "NULL"
+    varchar(150) Destination "NULL"
+    boolean IsVerified
+    varchar(20) OtpPurpose "NULL"
+    varchar(255) OtpHash "NULL"
+    timestamptz OtpExpiresAt "NULL"
+    smallint OtpFailedCount
+    timestamptz OtpSentAt "NULL"
+    smallint OtpSendCount
+    timestamptz OtpSendWindowStartAt "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblOrganization {
+    integer OrganizationId PK
+    varchar(30) OrganizationCode UK
+    varchar(200) OrganizationName
+    varchar(25) OrganizationType
+    integer ParentOrganizationId FK "NULL"
+    varchar(20) TaxCode "NULL"
+    boolean IsSettlementParty
+    boolean IsActive
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblRole ||--o{ tblRolePermission : has
+  tblPermission ||--o{ tblRolePermission : has
+  tblUserAccount ||--o{ tblUserRole : has
+  tblRole ||--o{ tblUserRole : has
+  tblOrganization ||--o{ tblUserRole : has
+  tblUserAccount ||--o{ tblStaff : has
+  tblOrganization ||--o{ tblStaff : has
+  tblUserAccount ||--o{ tblMfaFactor : has
+  tblOrganization ||--o{ tblOrganization : has

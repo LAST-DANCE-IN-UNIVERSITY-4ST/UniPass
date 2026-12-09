@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,8 +24,13 @@ import vn.unipass.config.JourneyProperties;
 import vn.unipass.domain.ledger.LedgerBusinessDate;
 import vn.unipass.domain.journey.JourneyComparison;
 import vn.unipass.domain.journey.JourneyEndpoint;
+import vn.unipass.domain.journey.JourneyQuerySnapshot;
 import vn.unipass.domain.journey.JourneyRecommendation;
 import vn.unipass.domain.journey.PricedJourney;
+import vn.unipass.domain.journey.RankCandidate;
+import vn.unipass.domain.journey.RankOutcome;
+import vn.unipass.domain.journey.RankProfile;
+import vn.unipass.domain.journey.RankedCandidate;
 import vn.unipass.domain.journey.PricedLeg;
 import vn.unipass.domain.journey.PricedLegStop;
 import vn.unipass.dto.request.fare.FareQuoteRequest;
@@ -38,6 +44,7 @@ import vn.unipass.entity.Stop;
 import vn.unipass.enums.JourneyEmptyReason;
 import vn.unipass.enums.JourneyLegMode;
 import vn.unipass.enums.JourneyPriority;
+import vn.unipass.enums.JourneyRankingMode;
 import vn.unipass.enums.PaymentClass;
 import vn.unipass.enums.TransportMode;
 import vn.unipass.exception.AppException;
@@ -47,7 +54,11 @@ import vn.unipass.repository.RouteRepository;
 import vn.unipass.repository.RouteVariantRepository;
 import vn.unipass.repository.RouteVariantStopRepository;
 import vn.unipass.repository.StopRepository;
+import vn.unipass.security.AuthenticatedUser;
+import vn.unipass.service.CurrentUserService;
+import vn.unipass.service.EntitlementService;
 import vn.unipass.service.FareService;
+import vn.unipass.service.JourneyRankingClient;
 import vn.unipass.service.JourneyRecommendationService;
 import vn.unipass.service.PassengerAccountService;
 import vn.unipass.service.SystemLogService;
@@ -83,6 +94,7 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
     private static final String ACTIVE = "ACTIVE";
     private static final String METRO_KIND = "METRO_LINE";
     private static final String TOURIST_KIND = "BUS_TOURIST";
+    private static final String FALLBACK_RULE = "FALLBACK_RULE";
 
     JourneyProperties properties;
     StopRepository stopRepository;
@@ -94,6 +106,10 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
     TicketLifecycle ticketLifecycle;
     WalletService walletService;
     JourneyMapper journeyMapper;
+    CurrentUserService currentUserService;
+    EntitlementService entitlementService;
+    JourneyResultSigner journeyResultSigner;
+    JourneyRankingClient journeyRankingClient;
     SystemLogService systemLogService;
     Clock clock;
 
@@ -104,6 +120,10 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
 
     /** A resolved journey end. The stop id is set only for a STOP point. */
     private record Resolved(String label, double latitude, double longitude, Integer stopId) {
+    }
+
+    /** The ordered journeys and who ordered them: the AI model code and version, or FALLBACK_RULE (SPECS 1.24). */
+    private record Ranking(List<PricedJourney> journeys, String model, String version, List<JourneyQuerySnapshot.Shown> shown) {
     }
 
     /** A journey with its fare, totals and score, before ranking. */
@@ -129,12 +149,17 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
         Optional<UUID> accountId = passengerAccountService.findMyOpenAccountId();
         boolean hasPass = accountId.map(id -> ticketLifecycle.hasUsablePassReadOnly(id, departAt)).orElse(false);
         Long balanceVnd = accountId.map(this::readBalance).orElse(null);
+        Optional<UUID> loggedInUser = currentUserService.currentUser().map(AuthenticatedUser::userAccountId);
+        List<String> entitlements = loggedInUser.map(id -> entitlementService.activeEntitlementCodes(id, day)).orElse(List.of());
         boolean lowWallet = balanceVnd != null && balanceVnd < properties.lowWalletVnd();
 
         List<NearbyStop> access = nearby(request.getOrigin(), origin, snapshot);
         List<NearbyStop> egress = nearby(request.getDestination(), destination, snapshot);
         JourneyEmptyReason emptyReason = JourneyEmptyReason.NONE;
         List<PricedJourney> journeys = List.of();
+        String rankingModel = FALLBACK_RULE;
+        String rankingModelVersion = "";
+        List<JourneyQuerySnapshot.Shown> shown = List.of();
         if (access.isEmpty()) {
             emptyReason = JourneyEmptyReason.NO_NEARBY_ORIGIN_STOP;
         } else if (egress.isEmpty()) {
@@ -143,7 +168,11 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
             PlannerParams params = new PlannerParams(properties.maxTransfers(), properties.busKmh(), properties.metroKmh(),
                     properties.busHeadwayMin(), properties.metroHeadwayMin());
             List<RawJourney> raws = JourneyPlanner.plan(snapshot.network(), params, access, egress);
-            journeys = rank(raws, snapshot, origin, destination, day, priority, hasPass, lowWallet, balanceVnd);
+            Ranking ranking = rank(raws, snapshot, origin, destination, day, priority, hasPass, lowWallet, balanceVnd, entitlements);
+            journeys = ranking.journeys();
+            rankingModel = ranking.model();
+            rankingModelVersion = ranking.version();
+            shown = ranking.shown();
             if (journeys.isEmpty()) {
                 emptyReason = JourneyEmptyReason.NOT_CONNECTED;
             }
@@ -152,10 +181,20 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
         systemLogService.log("JourneyRecommendationService", "recommend", "INFO",
                 "originType=" + request.getOrigin().getType() + ", destinationType=" + request.getDestination().getType()
                         + ", priority=" + priority + ", hasPass=" + hasPass + ", journeys=" + journeys.size()
+                        + ", ranking=" + rankingModel
                         + ", empty=" + emptyReason);
         log.info("[JourneyRecommendationService.recommend] journeys={}, emptyReason={}", journeys.size(), emptyReason);
+        // Only a logged-in passenger can open a journey into the dataset, and only a search that showed journeys (SPECS 1.49, 1.52).
+        String queryId = null;
+        String resultToken = null;
+        if (loggedInUser.isPresent() && !shown.isEmpty()) {
+            queryId = UUID.randomUUID().toString();
+            resultToken = journeyResultSigner.sign(new JourneyQuerySnapshot(queryId, OffsetDateTime.now(clock), priority.name(),
+                    hasPass, lowWallet, entitlements, datasetModelCode(rankingModel),
+                    rankingModelVersion, FALLBACK_RULE.equals(rankingModel) ? FALLBACK_RULE : "MODEL", shown));
+        }
         return journeyMapper.toResponse(new JourneyRecommendation(departAt, toEndpoint(origin), toEndpoint(destination),
-                priority, hasPass, lowWallet, emptyReason, journeys));
+                priority, hasPass, lowWallet, emptyReason, journeys, rankingModel, rankingModelVersion, queryId, resultToken));
     }
 
     // Loads stops, routes, valid variants and their stops with one query each, then builds the planner network (D11).
@@ -254,9 +293,9 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
     }
 
     // Prices each journey, keeps the non-dominated ones, ranks by score and returns the best few (SPECS 1.14, Q13, Q16).
-    private List<PricedJourney> rank(List<RawJourney> raws, Snapshot snapshot, Resolved origin, Resolved destination,
+    private Ranking rank(List<RawJourney> raws, Snapshot snapshot, Resolved origin, Resolved destination,
                                      LocalDate day, JourneyPriority priority, boolean hasPass, boolean lowWallet,
-                                     Long balanceVnd) {
+                                     Long balanceVnd, List<String> entitlements) {
         Map<String, Long> fareCache = new HashMap<>();
         JourneyScoreCalculator.Weights weights = new JourneyScoreCalculator.Weights(properties.weightInVehicle(),
                 properties.weightWait(), properties.weightWalk(), properties.weightTransfer(),
@@ -272,15 +311,20 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
         }
         List<Candidate> nonDominated = JourneyParetoFilter.filter(candidates, c -> c.raw().totalMinutes(), Candidate::fareVnd,
                 c -> c.raw().transfers());
-        List<Candidate> ordered = nonDominated.stream()
+        List<Candidate> shortlist = nonDominated.stream()
                 .sorted(Comparator.comparingLong(Candidate::score)
                         .thenComparingInt(c -> c.raw().totalMinutes())
                         .thenComparingLong(Candidate::fareVnd)
                         .thenComparingInt(c -> c.raw().transfers()))
                 .limit(properties.maxCandidates())
+                .toList();
+        Map<Candidate, RankedCandidate> rankedBy = new IdentityHashMap<>();
+        RankOutcome outcome = askModel(shortlist, priority, hasPass, lowWallet, entitlements);
+        List<Candidate> ordered = (outcome == null ? shortlist : reorder(shortlist, outcome, rankedBy)).stream()
                 .limit(properties.maxResults())
                 .toList();
         List<PricedJourney> result = new ArrayList<>();
+        List<JourneyQuerySnapshot.Shown> shown = new ArrayList<>();
         for (int i = 0; i < ordered.size(); i++) {
             Candidate c = ordered.get(i);
             JourneyComparison comparison = null;
@@ -293,9 +337,68 @@ public class JourneyRecommendationServiceImpl implements JourneyRecommendationSe
             int totalDistanceM = c.raw().legs().stream().mapToInt(RawLeg::distanceM).sum();
             result.add(new PricedJourney(i + 1, i == 0, c.raw().totalMinutes(), c.raw().transfers(), c.fareVnd(),
                     c.standardFareVnd(), totalDistanceM, c.raw().walkMetres(), c.farWalk(),
-                    balanceVnd != null && balanceVnd < c.fareVnd(), c.legs(), guide, comparison));
+                    balanceVnd != null && balanceVnd < c.fareVnd(), c.legs(), guide, comparison,
+                    rankedBy.containsKey(c) ? rankedBy.get(c).contrib() : Map.of(),
+                    rankedBy.containsKey(c) ? rankedBy.get(c).probability() : null));
+            shown.add(shownOf(c, i + 1, rankedBy.containsKey(c) ? rankedBy.get(c).probability() : null));
         }
-        return result;
+        return outcome == null ? new Ranking(result, FALLBACK_RULE, "", shown)
+                : new Ranking(result, outcome.modelCode(), outcome.modelVersion(), shown);
+    }
+
+    // One shown journey as the dataset keeps it: features and routes (SPECS 1.49).
+    private JourneyQuerySnapshot.Shown shownOf(Candidate c, int rank, Double probability) {
+        String routes = c.legs().stream().filter(leg -> leg.mode() != JourneyLegMode.WALK).map(PricedLeg::routeCode)
+                .collect(Collectors.joining("|"));
+        return new JourneyQuerySnapshot.Shown(rank, rank, c.raw().inVehicleMinutes(),
+                c.raw().waitMinutes(), c.raw().walkMinutes(), c.raw().transfers(), c.fareVnd(), probability, routes);
+    }
+
+    // The model code that goes into the dataset: empty for the rule, which keeps no model.
+    private String datasetModelCode(String rankingModel) {
+        return FALLBACK_RULE.equals(rankingModel) ? "" : rankingModel;
+    }
+
+    // Asks the AI service to order the shortlist when the mode is MODEL; null means the rule order stays (SPECS 1.24).
+    private RankOutcome askModel(List<Candidate> shortlist, JourneyPriority priority, boolean hasPass, boolean lowWallet,
+                                 List<String> entitlements) {
+        if (properties.rankingMode() != JourneyRankingMode.MODEL || shortlist.isEmpty()) {
+            return null;
+        }
+        List<RankCandidate> features = new ArrayList<>();
+        for (int i = 0; i < shortlist.size(); i++) {
+            Candidate c = shortlist.get(i);
+            features.add(new RankCandidate("J" + (i + 1), c.raw().inVehicleMinutes(), c.raw().waitMinutes(),
+                    c.raw().walkMinutes(), c.raw().transfers(), c.fareVnd()));
+        }
+        Optional<RankOutcome> answer = journeyRankingClient.rank(features, new RankProfile(priority, hasPass, lowWallet, entitlements));
+        if (answer.isEmpty() || !coversEveryCandidate(answer.get(), features)) {
+            if (answer.isPresent()) {
+                log.warn("[JourneyRecommendationService.askModel] ranking answer does not match the candidates, the rule ranks");
+                systemLogService.log("JourneyRecommendationService", "askModel", "WARN",
+                        "ranking answer does not match the candidates, the rule ranked instead");
+            }
+            return null;
+        }
+        return answer.get();
+    }
+
+    // True when the answer names each candidate exactly once, so an order can be applied (SPECS 1.24).
+    private boolean coversEveryCandidate(RankOutcome outcome, List<RankCandidate> features) {
+        Set<String> sent = features.stream().map(RankCandidate::id).collect(Collectors.toSet());
+        Set<String> got = outcome.ranking().stream().map(RankedCandidate::id).collect(Collectors.toSet());
+        return outcome.ranking().size() == features.size() && sent.equals(got);
+    }
+
+    // Puts the shortlist in the order the model returned and remembers each journey's factor shares (SPECS 1.22, 1.26).
+    private List<Candidate> reorder(List<Candidate> shortlist, RankOutcome outcome, Map<Candidate, RankedCandidate> rankedBy) {
+        List<Candidate> ordered = new ArrayList<>();
+        for (RankedCandidate ranked : outcome.ranking()) {
+            Candidate c = shortlist.get(Integer.parseInt(ranked.id().substring(1)) - 1);
+            rankedBy.put(c, ranked);
+            ordered.add(c);
+        }
+        return ordered;
     }
 
     // Prices the ride legs with the fare service, applies the Ring 1 waiver and the pass, and scores the journey (D6, D7).

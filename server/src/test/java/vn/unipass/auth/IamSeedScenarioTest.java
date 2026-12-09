@@ -52,7 +52,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         List<String> financeViewer = db.queryForList(byRole, String.class, "FINANCE_VIEWER");
         List<String> sensitive = db.queryForList("select PermissionCode from tblPermission where IsSensitive", String.class);
 
-        assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
+        // AI:READ and AI:MANAGE: UNI-91 Q41 (V51), the "Mô hình AI" screen. They are not money permissions and are not sensitive.
+        assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN", "AI:READ", "AI:MANAGE");
         assertThat(orgAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(financeViewer).contains("SETTLEMENT:READ");
         // FRAUD:VIEW is sensitive since V23 (UNI-100, module Đo); SETTLEMENT:VOID since V42 (UNI-88).

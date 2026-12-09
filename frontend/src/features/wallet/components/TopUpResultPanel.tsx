@@ -140,7 +140,6 @@ export function TopUpResultPanel() {
         appTransId={result.appTransId}
         paidAt={result.paidAt}
         balanceVnd={balance?.balanceVnd ?? null}
-        sandbox={result.sandbox}
         checking={checking}
         onCheckAgain={() => void check(0)}
         onBackToWallet={() => router.push("/wallet?tab=ledger")}
@@ -151,8 +150,7 @@ export function TopUpResultPanel() {
       {showReceipt && balance ? (
         <TopUpReceipt
           posted={balance}
-          sandbox={result.sandbox}
-          reference={result.appTransId}
+            reference={result.appTransId}
           paidAt={result.paidAt}
           balanceIsCurrent
           onClose={() => setShowReceipt(false)}

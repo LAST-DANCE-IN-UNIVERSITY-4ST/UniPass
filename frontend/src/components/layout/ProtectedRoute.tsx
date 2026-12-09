@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { Spin } from "antd"
 import { useAuthStore } from "../../stores/authStore"
 import { destinationFor } from "../../features/auth/lib/destination"
+import { loginHrefFor } from "../../features/auth/lib/nextPath"
 import { canAccessRoute } from "./navConfig"
 
 export interface ProtectedRouteProps {
@@ -23,7 +24,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   useEffect(() => {
     if (status === "anonymous") {
-      router.replace("/login")
+      // Remember the page, so a link from an email opens it after login (UNI-98 Q5 B).
+      router.replace(loginHrefFor(pathname, window.location.search))
       return
     }
     if (status === "passwordChangeRequired") {

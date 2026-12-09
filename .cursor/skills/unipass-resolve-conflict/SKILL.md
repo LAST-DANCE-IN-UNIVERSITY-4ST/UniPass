@@ -22,7 +22,7 @@ Use this when `git pull` or `git merge` stops with conflict markers. Finish the 
 | One side deletes a step the other side still uses | The step. Deletion is not the winner by default. |
 | A new skill arrived with the incoming branch | That skill, and any pointer the orchestrator already has. |
 
-Do not drop `unipass-unit-test`, `unipass-overview-docs`, or `unipass-review` to make the file shorter.
+Do not drop `unipass-unit-test`, `unipass-graduation-report`, or `unipass-review` to make the file shorter.
 
 ## After the file is clean
 

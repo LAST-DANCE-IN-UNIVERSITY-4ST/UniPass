@@ -6,6 +6,395 @@ UniPass Public Transport Fare API 1.0.0
 
 Every response uses the envelope `{ code, message, data }`. `code` equals the HTTP status. Money is an integer number of VND. Distance is an integer number of metres.
 
+## AI model
+
+Admin screen of the journey-ranking model: datasets, training, versions and the model in service (UNI-91). Staff only.
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/ai-models/journey-ranking` | Card of the version in service |
+| GET | `/api/v1/ai-models/journey-ranking/datasets` | List datasets |
+| POST | `/api/v1/ai-models/journey-ranking/datasets/upload` | Upload a dataset (CSV) |
+| PATCH | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}` | Rename a dataset |
+| DELETE | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}` | Delete a dataset |
+| GET | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/download` | Download a dataset (CSV) |
+| DELETE | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/queries/{queryId}` | Delete one query of a dataset |
+| GET | `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/rows` | Rows of a dataset |
+| POST | `/api/v1/ai-models/journey-ranking/train` | Train a new version |
+| GET | `/api/v1/ai-models/journey-ranking/train/status` | Progress of the training run |
+| GET | `/api/v1/ai-models/journey-ranking/versions` | List versions |
+| PATCH | `/api/v1/ai-models/journey-ranking/versions/{versionId}` | Rename or annotate a version |
+| DELETE | `/api/v1/ai-models/journey-ranking/versions/{versionId}` | Delete a version |
+| POST | `/api/v1/ai-models/journey-ranking/versions/{versionId}/activate` | Put a version in service |
+
+### GET `/api/v1/ai-models/journey-ranking`
+
+**Card of the version in service**
+
+Returns the version that ranks journeys now (a trained one, or the base version of the AI image): dataset and date range trained on, weights (common and per entitlement) and the held-out Top-1, MRR and NDCG@3 of four rankers. Requires AI:READ. Read only; never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The model card. |
+| 403 | The caller lacks AI:READ. |
+| 503 | The AI service is down. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | JourneyModelCardResponse |  | Card of one version of the journey-ranking model. The labels of simulated datasets are not observed behaviour |
+| `data.active` | boolean |  | True for the version that ranks journeys now |
+| `data.algorithm` | string |  | Always LOGIT. example `"LOGIT"` |
+| `data.betaMeaning` | object |  | Each weight in minutes on the vehicle, e.g. transferInVehicleMin = one transfer costs that many minutes |
+| `data.betas` | object |  | Learned weight per minute on the vehicle, waiting, walking, per transfer and per 1,000 VND |
+| `data.builtIn` | boolean |  | True for the base version of the AI image: it cannot be edited or deleted |
+| `data.config` | TrainConfig |  |  |
+| `data.config.initialBetas` | number double[] |  | Start and pull of the five common weights; empty on older versions |
+| `data.config.l2Common` | number double |  | How hard the common weights were pulled to the start; empty on older versions |
+| `data.config.l2Entitlement` | number double |  | How hard the per-entitlement weights were pulled to zero; empty on older versions |
+| `data.config.maxIterations` | integer int32 |  |  |
+| `data.config.seed` | integer int32 |  |  |
+| `data.config.testPercent` | integer int32 |  |  |
+| `data.config.trainPercent` | integer int32 |  |  |
+| `data.converged` | boolean |  | True when the last step changed no weight |
+| `data.convergence` | ConvergencePoint[] |  | Mean log-likelihood after each Newton step on the training and held-out queries; empty for the base version |
+| `data.convergence[].iteration` | integer int32 |  |  |
+| `data.convergence[].maxStep` | number double |  |  |
+| `data.convergence[].testLogLikelihood` | number double |  |  |
+| `data.convergence[].trainLogLikelihood` | number double |  |  |
+| `data.dataSource` | string |  | SIMULATED_ON_REAL_NETWORK: real candidates, simulated choices. REAL: what passengers opened. UPLOADED: data sent by an administrator. example `"REAL"` |
+| `data.datasetId` | string |  | Dataset trained on; empty when that dataset was deleted afterwards. example `"real"` |
+| `data.datasetName` | string |  | Name of the dataset at training time |
+| `data.deltas` | object |  | Extra weight of waiting, walking and transfers for each entitlement code that had enough queries |
+| `data.description` | string |  | A note an administrator wrote, empty when none |
+| `data.enoughData` | boolean |  | False when the training data has fewer queries than the minimum (300) |
+| `data.entitlementCounts` | object |  | Queries per entitlement code in the training data |
+| `data.fitMillis` | integer int64 |  | Milliseconds the fit took. example `203` |
+| `data.fromDate` | string date |  | First day of the range trained on, Vietnam time; empty when none |
+| `data.iterations` | integer int32 |  | Newton steps the fit took. example `7` |
+| `data.label` | string |  | Display name; an administrator can change it |
+| `data.metrics` | object |  | Top-1, MRR and NDCG@3 of alwaysFastest, alwaysCheapest, handWeights and learnedModel on held-out queries |
+| `data.modelCode` | string |  | example `"JOURNEY_RANK_MNL"` |
+| `data.modelVersion` | string |  | example `"v3"` |
+| `data.nQueries` | integer int32 |  | Queries in the training data. example `792` |
+| `data.nTest` | integer int32 |  | Held-out queries used for the numbers below (the rest, see config). example `159` |
+| `data.nTrain` | integer int32 |  | Queries used to fit the model (70, 80 or 90 percent, see config). example `633` |
+| `data.note` | string |  | Plain statement of what the numbers do and do not show |
+| `data.sensitivity` | object |  | The same four rankers when the hidden weights of one factor group move by 30 percent. Empty for data that is not simulated |
+| `data.testMeanLogLikelihood` | number double |  | Mean log-probability the model gives to the chosen journey on held-out queries |
+| `data.toDate` | string date |  | Last day of the range trained on, Vietnam time; empty when none |
+| `data.trainedAt` | string date-time |  | When the version was trained |
+| `data.versionId` | string |  | Id of the version, e.g. v003-logit. example `"v003-logit"` |
+| `data.versionNo` | integer int32 |  | example `3` |
+| `data.warning` | string |  | A warning to show next to the numbers, empty when there is none |
+| `message` | string |  |  |
+
+### GET `/api/v1/ai-models/journey-ranking/datasets`
+
+**List datasets**
+
+The real data, then the others newest first. The base set of the AI image is not listed. Requires AI:READ.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:READ. |
+
+### POST `/api/v1/ai-models/journey-ranking/datasets/upload`
+
+**Upload a dataset (CSV)**
+
+Sends a UTF-8 CSV (at most 5 MB and 20,000 rows) with the columns query_id, searched_at (may be empty), entitlements (codes joined by |, may be empty), priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Every query needs two or more journeys and exactly one chosen row. The id is made by the system. Requires AI:MANAGE. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name (query)` | string |  |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `file` | string binary | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 409 | 20 datasets already exist, or the name is taken. |
+| 422 | The file is empty, too big or not valid; the message names the first bad line. |
+| 503 | The AI service is down. |
+
+### PATCH `/api/v1/ai-models/journey-ranking/datasets/{datasetId}`
+
+**Rename a dataset**
+
+Changes only the name (at most 80 characters, unique) of a dataset; its rows do not change. The base set and the real data cannot be renamed. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | Dataset name, at most 80 characters, unique among datasets. length >= 0. length <= 80. example `"Tháng 12"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset. |
+| 409 | The name is taken, or the dataset is the base set or the real data. |
+
+### DELETE `/api/v1/ai-models/journey-ranking/datasets/{datasetId}`
+
+**Delete a dataset**
+
+Deletes a dataset and its rows. The base set and the real data cannot be deleted. Versions already trained from the dataset stay. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset. |
+| 409 | The dataset is the base set or the real data. |
+
+### GET `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/download`
+
+**Download a dataset (CSV)**
+
+The dataset, optionally only the queries searched between fromDate and toDate (Vietnam time, both days included), as a UTF-8 CSV that the upload accepts again. Requires AI:MANAGE.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+| `fromDate (query)` | string date |  |  |
+| `toDate (query)` | string date |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset. |
+
+### DELETE `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/queries/{queryId}`
+
+**Delete one query of a dataset**
+
+Deletes every journey row of one query (all rows with that QueryId) from a dataset, for example a wrong query of the real data. The base set cannot be changed. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+| `queryId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset or query. |
+| 409 | The dataset is the base set. |
+
+### GET `/api/v1/ai-models/journey-ranking/datasets/{datasetId}/rows`
+
+**Rows of a dataset**
+
+One page of the journey rows of the dataset (searched time, entitlement codes, minutes, transfers, fare as the server computed it, and whether it was chosen), newest query first, 20 per page by default, at most 100. fromDate and toDate (Vietnam time, both days included) keep only queries searched in that range; query keeps the queries whose id contains the text and entitlement those whose entitlement codes include that code (the total counts only the matching rows). Requires AI:READ.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId (path)` | string | yes |  |
+| `fromDate (query)` | string date |  |  |
+| `toDate (query)` | string date |  |  |
+| `query (query)` | string |  | length >= 0. length <= 100 |
+| `entitlement (query)` | string |  | length >= 0. length <= 60 |
+| `page (query)` | integer int32 |  | >= 0 |
+| `size (query)` | integer int32 |  | >= 1. <= 100 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | fromDate is after toDate. |
+| 403 | The caller lacks AI:READ. |
+| 404 | No such dataset. |
+
+### POST `/api/v1/ai-models/journey-ranking/train`
+
+**Train a new version**
+
+Trains the LOGIT model (the only algorithm) on the chosen dataset, optionally only on queries searched between two days (Vietnam time, both days included), splits them by query into train and test (trainPercent 50 to 95, default 80), fits for at most maxIterations Newton steps (10 to 100, default 50) and saves a new version. Only queries with a chosen journey count. Fewer than 300 queries give a warning on the card; fewer than 10 are refused. The version in service does not change. Requires AI:MANAGE. Writes a business-log row with who asked. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `datasetId` | string | yes | Id of a dataset from the list. length >= 1. example `"real"` |
+| `fromDate` | string date |  | First day of the range, Vietnam time, inclusive. Empty: from the first query. example `"2026-12-01"` |
+| `initialBetas` | number double[] |  | Start and pull of the five common weights, in order in-vehicle minutes, wait minutes, walk minutes, transfers, fare per 1,000 VND; each 0 to 10. Empty: the built-in start [0.05, 0.10, 0.10, 0.75, 0.19455] |
+| `l2Common` | number double |  | How hard the five common weights are pulled to the start, 0.1 to 1000. Empty: 30. >= 0.1. <= 1000. example `30` |
+| `l2Entitlement` | number double |  | How hard the weights of each entitlement type are pulled to zero, 0.1 to 100. Empty: 2. >= 0.1. <= 100. example `2` |
+| `maxIterations` | integer int32 |  | Most Newton steps the fit may take, 10 to 100. Empty: 50. >= 10. <= 100. example `50` |
+| `toDate` | string date |  | Last day of the range, Vietnam time, inclusive. Empty: to the last query. example `"2026-12-31"` |
+| `trainPercent` | integer int32 |  | Share of the queries that fit the model, 50 to 95 (a slider on the screen); the rest evaluate it. Empty: 80. >= 50. <= 95. example `80` |
+| `versionName` | string |  | Display name of the new version, at most 80 characters, unique among versions. Empty: "Phiên bản N". length >= 0. length <= 80. example `"Bản tháng 12"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such dataset. |
+| 409 | Another training is running, or 20 versions already exist. |
+| 422 | The range has too few queries. |
+| 503 | The AI service is down. |
+
+### GET `/api/v1/ai-models/journey-ranking/train/status`
+
+**Progress of the training run**
+
+The step the latest training run is on (LOAD_DATA, TRAIN, SAVE), each with its state and milliseconds, so the screen can show the process while a run is going on. IDLE when no run happened since the server started. Requires AI:READ. Read only.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:READ. |
+
+### GET `/api/v1/ai-models/journey-ranking/versions`
+
+**List versions**
+
+Every trained version newest first, then the base version of the AI image (builtIn = true), with `active` on the one in service. Requires AI:READ.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:READ. |
+
+### PATCH `/api/v1/ai-models/journey-ranking/versions/{versionId}`
+
+**Rename or annotate a version**
+
+Changes only the display name (at most 80 characters, unique) and the note (at most 300) of a trained version; the dataset, weights and numbers do not change. The base version cannot be changed. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `versionId (path)` | string | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `description` | string |  | A note about the version; may be empty. length >= 0. length <= 300 |
+| `label` | string |  | Display name; may be empty. length >= 0. length <= 80. example `"Bản thử A"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such version. |
+| 409 | The name is taken or the version is the base one. |
+
+### DELETE `/api/v1/ai-models/journey-ranking/versions/{versionId}`
+
+**Delete a version**
+
+Deletes a trained version. The version in service and the base version cannot be deleted. A deleted version number is not given again. Requires AI:MANAGE. Writes a business-log row with who did it.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `versionId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such version. |
+| 409 | The version is in service or is the base one. |
+
+### POST `/api/v1/ai-models/journey-ranking/versions/{versionId}/activate`
+
+**Put a version in service**
+
+Makes the version rank journeys from now on; choosing the base version or an older one goes back to it. Requires AI:MANAGE. Writes a business-log row with who did it. Never touches money.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `versionId (path)` | string | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:MANAGE. |
+| 404 | No such version. |
+| 503 | The AI service is down (only when the base version is chosen). |
+
 ## Dashboard
 
 Đo (Measure): staff tap analytics for /dashboard (UNI-89).
@@ -1070,13 +1459,51 @@ None.
 
 | Method | Path | Summary |
 |---|---|---|
+| POST | `/api/v1/journeys/queries/{queryId}/choice` | Save the journey a passenger opened |
 | POST | `/api/v1/journeys/recommend` | Recommend journeys |
+
+### POST `/api/v1/journeys/queries/{queryId}/choice`
+
+**Save the journey a passenger opened**
+
+Called when a logged-in passenger opens a journey of a search. Checks the signed resultToken of POST /journeys/recommend, then saves every journey shown (at most five) with its features, the passenger's entitlement codes and the model that ranked, marking the opened one as chosen, into the dataset 'Dữ liệu thật'. No passenger id and no coordinates are saved. Opening another journey of the same search replaces the first choice. A search nobody opens is never saved. Never touches money. Source: UNI-91 SPECS 1.49 to 1.52.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `queryId (path)` | string | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `candidateNo` | integer int32 | yes | Number of the journey the passenger opened (its rank in the list, 1 to 5). >= 1. <= 5. example `2` |
+| `resultToken` | string | yes | resultToken returned by POST /journeys/recommend. length >= 0. length <= 20000 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | The choice was saved. |
+| 400 | The result is not signed by the server, was changed, belongs to another search, or the journey number was not shown. |
+| 401 | Nobody is logged in. |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | object |  |  |
+| `message` | string |  |  |
 
 ### POST `/api/v1/journeys/recommend`
 
 **Recommend journeys**
 
-Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to three, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. Source: UNI-91 SPECS.
+Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to five, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. For a logged-in passenger the answer also carries a queryId and a signed resultToken; nothing about the search is saved until the passenger opens a journey. Source: UNI-91 SPECS.
 
 Authentication: none (public)
 
@@ -1118,11 +1545,13 @@ Authentication: none (public)
 | `data.destination.longitude` | number double |  | Longitude the search used, in degrees. example `105.852` |
 | `data.emptyReason` | enum (NONE, NO_NEARBY_ORIGIN_STOP, NO_NEARBY_DESTINATION_STOP, NOT_CONNECTED) |  | Why no journey was found, NONE when journeys is not empty. example `"NONE"` |
 | `data.hasPass` | boolean |  | True when the logged-in passenger's time pass covers the rides. False for a guest. example `false` |
-| `data.journeys` | JourneyResponse[] |  | Up to three journeys, best first. Empty when none was found; that is not an error |
+| `data.journeys` | JourneyResponse[] |  | Up to five journeys, best first. Empty when none was found; that is not an error |
+| `data.journeys[].choiceProbability` | number double |  | Probability the AI model gives to this journey among the suggested ones, between 0 and 1; they add up to 1. Absent when the rule ranked. Not money. example `0.55` |
 | `data.journeys[].comparison` | JourneyComparisonResponse |  | How the recommended journey differs from the next one; every number is the next journey minus the recommended one |
 | `data.journeys[].comparison.fareDifferenceVnd` | integer int64 |  | Fare difference in VND, an integer. Negative when the recommended journey costs more. example `-6000` |
 | `data.journeys[].comparison.minutesFaster` | integer int32 |  | Minutes the recommended journey saves. Negative when it is slower. example `15` |
 | `data.journeys[].comparison.transfersDifference` | integer int32 |  | Transfer difference. Negative when the recommended journey has more transfers. example `-1` |
+| `data.journeys[].contrib` | object |  | Share of each factor in the AI score (in_vehicle, wait, walk, transfer, cost), not positive; their sum is the score. Empty when the rule ranked. Not money |
 | `data.journeys[].farWalk` | boolean |  | True when any walk is longer than the far-walk limit (500 m). example `false` |
 | `data.journeys[].guide` | GuideStepResponse[] |  | Turn-by-turn steps in travel order |
 | `data.journeys[].guide[].code` | enum (WALK_TO_STOP, RIDE_BUS, RIDE_METRO, TAP_OUT_REMINDER, TRANSFER_WALK, WALK_TO_DESTINATION) |  | Kind of step. example `"WALK_TO_STOP"` |
@@ -1171,6 +1600,10 @@ Authentication: none (public)
 | `data.origin.latitude` | number double |  | Latitude the search used, in degrees. example `21.028511` |
 | `data.origin.longitude` | number double |  | Longitude the search used, in degrees. example `105.852` |
 | `data.priority` | enum (FASTEST, BALANCED, SAVER) |  | Priority the ranking used. example `"BALANCED"` |
+| `data.queryId` | string |  | Id of this search; null for a guest or when no journey was found |
+| `data.rankingModel` | string |  | Who ordered the journeys: the AI model code, or FALLBACK_RULE when the fixed rule did (service down or mode RULE). example `"JOURNEY_RANK_MNL"` |
+| `data.rankingModelVersion` | string |  | Version of the AI model, empty when the rule ranked. example `"1.0.0"` |
+| `data.resultToken` | string |  | Signed proof of this search, sent back when the passenger opens a journey (POST /journeys/queries/{queryId}/choice). Null for a guest or when no journey was found |
 | `message` | string |  |  |
 
 ## MetroTimetable
@@ -1696,7 +2129,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data` | TapResponse |  |  |
 | `data.allowed` | boolean |  |  |
 | `data.balanceVnd` | integer int64 |  |  |
+| `data.closedMissedFareVnd` | integer int64 |  |  |
+| `data.closedMissedMode` | string |  |  |
 | `data.closedMissedRouteId` | integer int32 |  |  |
+| `data.closedMissedRouteName` | string |  |  |
 | `data.coverageType` | string |  |  |
 | `data.denyReason` | string |  |  |
 | `data.destinationStopName` | string |  |  |

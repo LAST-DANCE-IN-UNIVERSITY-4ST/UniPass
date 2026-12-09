@@ -1,15 +1,18 @@
-"use client"
+﻿"use client"
 
-import { useEffect, useRef, useState } from "react"
-import { Alert, Button, Empty, Segmented, Skeleton, Table, Tag } from "antd"
-import { DownloadOutlined } from "@ant-design/icons"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Alert, Button, Empty, Skeleton, Table, Tag } from "antd"
+import type { TablePaginationConfig, TableProps } from "antd"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getStaffJourney, listStaffJourneys, type StaffAnalyticsQuery } from "../../../services/dashboardService"
-import { formatVnd } from "../../gate/lib/formatVnd"
 import type { JourneyStatus, StaffJourney, StaffJourneyDetail } from "../../../types/dashboard"
-import { downloadCsv, toCsv } from "../lib/csv"
+import { exportJourneysTable } from "../lib/statsExport"
+import type { TableExportFormat } from "../lib/tableExport"
 import { formatClockTime, formatDuration, formatWhen } from "../lib/dashboardFormat"
+import { formatVnd } from "../../gate/lib/formatVnd"
+import { resizableColumnProps, useResizableColumnWidths } from "../lib/resizableTable"
+import { TableExportModal } from "./TableExportModal"
 
 const PAGE_SIZE = 10
 const EXPORT_PAGE_SIZE = 100
@@ -32,11 +35,13 @@ function errorText(err: unknown, t: Translate): string {
   return err instanceof ApiError && err.message ? err.message : t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." })
 }
 
-function ticketLabel(t: Translate, coverageType: string): string {
+export const JOURNEY_COVERAGE_TYPES = ["STORED_VALUE", "TIME_PASS", "SINGLE_TICKET", "FREE_ENTITLEMENT", "UNPAID"] as const
+
+export function ticketLabel(t: Translate, coverageType: string): string {
   return t(`ride.coverageType.${coverageType}`, { fallback: coverageType })
 }
 
-// The ride in a drawer: the summary, the timeline of its taps, and the fare in three numbers (UNI-89 SPECS 4.11).
+// The ride in a drawer: summary, timeline of taps, and tap list (UNI-89 SPECS 4.11).
 function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
   const { t } = useTranslation()
   const { journey } = detail
@@ -79,6 +84,30 @@ function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
         </div>
       </dl>
 
+      <section aria-label={t("dashboard.stats.fareSection", { fallback: "Cước" })}>
+        <h4 className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("dashboard.stats.fareSection", { fallback: "Cước" })}</h4>
+        <dl className="m-0 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-text-muted">{t("dashboard.stats.recorded", { fallback: "Cước ghi nhận" })}</dt>
+            <dd className="m-0 font-semibold tabular-nums text-text">
+              {journey.fareAmountVnd == null ? "—" : formatVnd(journey.fareAmountVnd)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-text-muted">{t("dashboard.stats.held", { fallback: "Đã giữ khi lên xe" })}</dt>
+            <dd className="m-0 font-semibold tabular-nums text-text">
+              {detail.heldAmountVnd == null ? "—" : formatVnd(detail.heldAmountVnd)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-text-muted">{t("dashboard.stats.released", { fallback: "Đã hoàn khi xuống xe" })}</dt>
+            <dd className="m-0 font-semibold tabular-nums text-text">
+              {detail.releasedAmountVnd == null ? "—" : formatVnd(detail.releasedAmountVnd)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
       <section aria-label={t("dashboard.stats.timeline", { fallback: "Dòng thời gian" })}>
         <h4 className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("dashboard.stats.timeline", { fallback: "Dòng thời gian" })}</h4>
         <ol className="m-0 list-none space-y-3 p-0">
@@ -99,25 +128,6 @@ function JourneyDetailBody({ detail }: { detail: StaffJourneyDetail }) {
             </div>
           </li>
         </ol>
-      </section>
-
-      <section aria-label={t("dashboard.stats.fareSection", { fallback: "Cước" })}>
-        <h4 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("dashboard.stats.fareSection", { fallback: "Cước" })}</h4>
-        <dl className="m-0 text-sm">
-          {(journey.mode === "METRO" && detail.heldAmountVnd == null
-            ? [[t("dashboard.stats.recorded", { fallback: "Cước ghi nhận" }), journey.fareAmountVnd] as const]
-            : ([
-                [t("dashboard.stats.held", { fallback: "Đã giữ khi lên xe" }), detail.heldAmountVnd],
-                [t("dashboard.stats.released", { fallback: "Đã hoàn khi xuống xe" }), detail.releasedAmountVnd],
-                [t("dashboard.stats.recorded", { fallback: "Cước ghi nhận" }), journey.fareAmountVnd],
-              ] as const)
-          ).map(([label, value]) => (
-            <div key={String(label)} className="flex justify-between gap-3 py-1.5" style={{ borderBottom: "1px solid var(--color-border)" }}>
-              <dt className="text-text-muted">{label}</dt>
-              <dd className="m-0 font-semibold tabular-nums text-text">{typeof value === "number" ? formatVnd(value) : "—"}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
       <section aria-label={t("dashboard.stats.taps", { fallback: "Các lần quẹt" })}>
@@ -183,14 +193,17 @@ export function JourneyDrawer({ rideId, onClose }: { rideId: number | null; onCl
   if (rideId == null) return null
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/45 p-4" onMouseDown={onClose}>
+    <div
+      className="unipass-overlay-backdrop fixed inset-0 z-[1100] flex items-center justify-center bg-black/45 p-4"
+      onMouseDown={onClose}
+    >
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("dashboard.stats.journeyDetail", { fallback: "Chi tiết chuyến đi" })}
         tabIndex={-1}
-        className="max-h-[min(90dvh,40rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface p-4 shadow-card outline-none"
+        className="unipass-overlay-panel max-h-[min(90dvh,40rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface p-4 shadow-card outline-none"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -205,7 +218,9 @@ export function JourneyDrawer({ rideId, onClose }: { rideId: number | null; onCl
   )
 }
 
-/** The journey list: a status filter, a table with a detail drawer, and CSV export of the whole filter (UNI-89 SPECS 4.11, Q24). */
+export const JOURNEY_STATUSES = ["COMPLETED", "IN_PROGRESS", "OVERDUE", "INFERRED", "OTHER"] as const
+
+/** The journey list: status filter on the column, detail drawer, CSV export (UNI-89 SPECS 4.11, Q24). */
 export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnalyticsQuery; initialStatus: JourneyStatus | null; onOpen: (rideId: number) => void }) {
   const { t } = useTranslation()
   const queryKey = JSON.stringify(query)
@@ -246,22 +261,17 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
     }
   }, [queryKey, status, page, t])
 
-  const exportCsv = async () => {
+  const exportTableData = async (format: TableExportFormat) => {
     setExporting(true)
     try {
+      const parsedQuery = JSON.parse(queryKey) as StaffAnalyticsQuery
       const all: StaffJourney[] = []
       for (let next = 0; next < EXPORT_MAX_PAGES; next += 1) {
-        const result = await listStaffJourneys(JSON.parse(queryKey) as StaffAnalyticsQuery, status === "ALL" ? undefined : status, next, EXPORT_PAGE_SIZE)
+        const result = await listStaffJourneys(parsedQuery, status === "ALL" ? undefined : status, next, EXPORT_PAGE_SIZE)
         all.push(...result.items)
         if (all.length >= result.totalElements || result.items.length === 0) break
       }
-      downloadCsv(
-        "unipass-journeys.csv",
-        toCsv(
-          ["rideId", "businessDate", "passenger", "mode", "route", "origin", "destination", "boardedAt", "alightedAt", "durationMinutes", "fareVnd", "coverage", "status"],
-          all.map((r) => [r.rideId, r.businessDate, r.passengerMask, r.mode, r.routeCode, r.originStopName, r.destinationStopName, r.boardedAt, r.alightedAt, r.durationMinutes, r.fareAmountVnd, r.coverageType, r.journeyStatus]),
-        ),
-      )
+      await exportJourneysTable(all, { from: parsedQuery.from, to: parsedQuery.to }, t, format)
     } catch (err) {
       setError(errorText(err, t))
     } finally {
@@ -269,26 +279,97 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
     }
   }
 
+  const onTableChange: TableProps<StaffJourney>["onChange"] = (pagination: TablePaginationConfig, filters) => {
+    const nextStatus = (filters.journeyStatus?.[0] as JourneyStatus | undefined) ?? "ALL"
+    setStatus(nextStatus)
+    setPage((pagination.current ?? 1) - 1)
+  }
+
+  const col = useResizableColumnWidths({
+    passenger: 128,
+    coverage: 132,
+    route: 104,
+    trip: 220,
+    boarded: 148,
+    duration: 96,
+    status: 128,
+    action: 80,
+  })
+
+  const columns = useMemo(
+    (): TableProps<StaffJourney>["columns"] => [
+      {
+        title: t("dashboard.stats.col.passenger", { fallback: "Hành khách" }),
+        dataIndex: "passengerMask",
+        key: "passengerMask",
+        render: (value: string | null) => value ?? "—",
+        ...resizableColumnProps(col.widths.passenger, col.setWidth("passenger")),
+      },
+      {
+        title: t("dashboard.stats.ticket", { fallback: "Loại vé" }),
+        dataIndex: "coverageType",
+        key: "coverageType",
+        render: (value: string) => ticketLabel(t, value),
+        ...resizableColumnProps(col.widths.coverage, col.setWidth("coverage")),
+      },
+      {
+        title: t("dashboard.stats.col.route", { fallback: "Tuyến" }),
+        dataIndex: "routeCode",
+        key: "routeCode",
+        ...resizableColumnProps(col.widths.route, col.setWidth("route")),
+      },
+      {
+        title: t("dashboard.stats.col.trip", { fallback: "Lên → Xuống" }),
+        key: "trip",
+        render: (_, r) => `${r.originStopName ?? "—"} → ${r.destinationStopName ?? "—"}`,
+        ...resizableColumnProps(col.widths.trip, col.setWidth("trip")),
+      },
+      {
+        title: t("dashboard.stats.col.boarded", { fallback: "Giờ lên" }),
+        dataIndex: "boardedAt",
+        key: "boardedAt",
+        render: (value: string) => formatWhen(value),
+        ...resizableColumnProps(col.widths.boarded, col.setWidth("boarded")),
+      },
+      {
+        title: t("dashboard.stats.col.duration", { fallback: "Thời lượng" }),
+        dataIndex: "durationMinutes",
+        key: "durationMinutes",
+        render: (value: number | null) => formatDuration(value),
+        ...resizableColumnProps(col.widths.duration, col.setWidth("duration")),
+      },
+      {
+        title: t("dashboard.stats.col.status", { fallback: "Trạng thái" }),
+        dataIndex: "journeyStatus",
+        key: "journeyStatus",
+        filteredValue: status === "ALL" ? null : [status],
+        filterMultiple: false,
+        filters: JOURNEY_STATUSES.map((value) => ({ text: journeyStatusLabel(t, value), value })),
+        render: (value: JourneyStatus) => <Tag color={STATUS_COLOR[value]}>{journeyStatusLabel(t, value)}</Tag>,
+        ...resizableColumnProps(col.widths.status, col.setWidth("status")),
+      },
+      {
+        title: "",
+        key: "action",
+        width: col.widths.action,
+        render: (_, r) => (
+          <Button size="small" onClick={() => onOpen(r.rideId)}>
+            {t("dashboard.stats.view", { fallback: "Xem" })}
+          </Button>
+        ),
+      },
+    ],
+    [col, onOpen, status, t],
+  )
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented
-          value={status}
-          onChange={(next) => setStatus(next as JourneyStatus | "ALL")}
-          options={[
-            { value: "ALL", label: t("dashboard.stats.status.ALL", { fallback: "Tất cả" }) },
-            ...(["COMPLETED", "IN_PROGRESS", "OVERDUE", "INFERRED", "OTHER"] as const).map((value) => ({ value, label: journeyStatusLabel(t, value) })),
-          ]}
-        />
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-text-muted">{t("dashboard.stats.count", { count: total.toLocaleString("vi-VN"), fallback: "{{count}} kết quả" })}</span>
-          {total > EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES ? (
-            <span className="text-xs text-text-muted">{t("dashboard.stats.exportCap", { count: (EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES).toLocaleString("vi-VN"), fallback: "CSV lấy tối đa {{count}} dòng mới nhất" })}</span>
-          ) : null}
-          <Button size="small" icon={<DownloadOutlined aria-hidden />} loading={exporting} disabled={total === 0} onClick={() => void exportCsv()}>
-            {t("dashboard.stats.exportCsv", { fallback: "Xuất CSV" })}
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="text-sm text-text-muted">{t("dashboard.stats.count", { count: total.toLocaleString("vi-VN"), fallback: "{{count}} kết quả" })}</span>
+        {total > EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES ? (
+          <span className="text-xs text-text-muted">{t("dashboard.stats.exportCap", { count: (EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES).toLocaleString("vi-VN"), fallback: "CSV lấy tối đa {{count}} dòng mới nhất" })}</span>
+        ) : null}
+        <TableExportModal size="small" disabled={total === 0} loading={exporting} onExport={exportTableData} />
       </div>
       {error ? <Alert type="error" showIcon title={error} /> : null}
       <Table<StaffJourney>
@@ -296,34 +377,12 @@ export function JourneysTab({ query, initialStatus, onOpen }: { query: StaffAnal
         rowKey="rideId"
         loading={loading}
         dataSource={rows}
-        scroll={{ x: true }}
+        columns={columns}
+        scroll={{ x: col.scrollX }}
         locale={{ emptyText: <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} /> }}
-        pagination={{ current: page + 1, pageSize: PAGE_SIZE, total, showSizeChanger: false, onChange: (next) => setPage(next - 1) }}
-        columns={[
-          { title: t("dashboard.stats.col.passenger", { fallback: "Hành khách" }), dataIndex: "passengerMask", render: (value: string | null) => value ?? "—" },
-          { title: t("dashboard.stats.ticket", { fallback: "Loại vé" }), dataIndex: "coverageType", render: (value: string) => ticketLabel(t, value) },
-          { title: t("dashboard.stats.col.route", { fallback: "Tuyến" }), dataIndex: "routeCode" },
-          {
-            title: t("dashboard.stats.col.trip", { fallback: "Lên → Xuống" }),
-            render: (_, r) => `${r.originStopName ?? "—"} → ${r.destinationStopName ?? "—"}`,
-          },
-          { title: t("dashboard.stats.col.boarded", { fallback: "Giờ lên" }), dataIndex: "boardedAt", render: (value: string) => formatWhen(value) },
-          { title: t("dashboard.stats.col.duration", { fallback: "Thời lượng" }), dataIndex: "durationMinutes", render: (value: number | null) => formatDuration(value) },
-          { title: t("dashboard.stats.col.fare", { fallback: "Cước" }), dataIndex: "fareAmountVnd", align: "right", render: (value: number | null) => (value == null ? "—" : formatVnd(value)) },
-          {
-            title: t("dashboard.stats.col.status", { fallback: "Trạng thái" }),
-            dataIndex: "journeyStatus",
-            render: (value: JourneyStatus) => <Tag color={STATUS_COLOR[value]}>{journeyStatusLabel(t, value)}</Tag>,
-          },
-          {
-            title: "",
-            render: (_, r) => (
-              <Button size="small" onClick={() => onOpen(r.rideId)}>
-                {t("dashboard.stats.view", { fallback: "Xem" })}
-              </Button>
-            ),
-          },
-        ]}
+        pagination={{ current: page + 1, pageSize: PAGE_SIZE, total, showSizeChanger: false }}
+        onChange={onTableChange}
+        {...col.tableLayout}
       />
     </div>
   )

@@ -1,0 +1,49 @@
+Bảng 1.1. Thành viên tham gia dự án
+Bảng 1.2. Các công cụ sử dụng trong dự án
+Bảng 1.3. Các công nghệ sử dụng
+Bảng 3.1. Đối tượng sử dụng hệ thống UniPass
+Bảng 3.2. Hiện trạng và yêu cầu của hệ thống
+Bảng 3.3. Danh sách tác nhân của hệ thống
+Bảng 3.4. Kịch bản use case đăng nhập
+Bảng 3.5. Kịch bản use case đăng ký tài khoản
+Bảng 3.6. Kịch bản use case tạo kỳ và tính kỳ tháng
+Bảng 3.7. Kịch bản use case tính lại kỳ
+Bảng 3.8. Kịch bản use case trình duyệt kỳ
+Bảng 3.9. Kịch bản use case xác nhận sao kê
+Bảng 3.10. Kịch bản use case tự xác nhận sao kê quá hạn
+Bảng 3.11. Kịch bản use case duyệt kỳ
+Bảng 3.12. Kịch bản use case xem kỳ quyết toán
+Bảng 3.13. Kịch bản use case gợi ý hành trình
+Bảng 3.14. Kịch bản use case Cập nhật thông tin liên hệ
+Bảng 3.15. Kịch bản use case Xem hồ sơ miễn giảm của tôi
+Bảng 3.16. Kịch bản use case Nộp ảnh căn cước
+Bảng 3.17. Kịch bản use case Duyệt hồ sơ căn cước
+Bảng 3.18. Kịch bản use case Duyệt minh chứng miễn giảm
+Bảng 3.19. Kịch bản use case Xem tổng quan quẹt thẻ
+Bảng 3.20. Kịch bản use case Xem danh sách chuyến đi
+Bảng 3.21. Kịch bản use case Xem giao dịch quẹt
+Bảng 3.22. Kịch bản use case Xem mục cần kiểm tra
+Bảng 3.23. Kịch bản use case Tính giá vé lượt
+Bảng 3.24. Kịch bản use case Nạp tiền vào ví
+Bảng 3.25. Kịch bản use case Xem sao kê ví
+Bảng 3.26. Kịch bản use case Xem mã QR thẻ ảo
+Bảng 3.27. Kịch bản use case Kích hoạt thẻ ảo
+Bảng 3.28. Kịch bản use case Mua vé thời gian
+Bảng 3.29. Kịch bản use case Hủy vé và nhận hoàn tiền
+Bảng 3.30. Kịch bản use case Xem hóa đơn hoàn tiền
+Bảng 3.31. Kịch bản use case Tạm giữ và hoàn cước xe buýt
+Bảng 3.32. Kịch bản use case Trừ cước metro khi ra ga
+Bảng 3.33. Kịch bản use case Phân bổ doanh thu vé thời gian
+Bảng 3.34. Kịch bản use case Xem thứ tự điểm dừng của tuyến
+Bảng 3.35. Kịch bản use case Xem lịch xe buýt của tuyến
+Bảng 3.36. Kịch bản use case Xem lịch tàu metro tại ga
+Bảng 3.37. Kịch bản use case Quẹt thẻ lên xe hoặc vào ga
+Bảng 3.38. Kịch bản use case Quẹt thẻ xuống xe hoặc ra ga
+Bảng 3.39. Kịch bản use case Mở ca xe
+Bảng 3.40. Kịch bản use case Xem lịch sử chuyến đi
+Bảng 3.41. Ma trận phân quyền của hành khách, đơn vị vận hành, hỗ trợ và kiểm toán
+Bảng 3.42. Ma trận phân quyền của các vai trò lập và duyệt bù trừ
+Bảng 3.43. Ma trận phân quyền quản trị tài khoản nhân viên
+Bảng 3.44. Các lớp thực thể của hệ thống UniPass
+Bảng 3.45. Kiểu dữ liệu của cột và kiểu thuộc tính của lớp
+Bảng 3.46. Nhóm bảng module Đo (P0)

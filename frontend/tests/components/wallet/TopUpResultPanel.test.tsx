@@ -43,7 +43,6 @@ describe("TopUpResultPanel (UNI-79 S6, UNI-83)", () => {
     expect(await screen.findByText("150.000đ")).toBeTruthy()
     expect(screen.getByText("261110-ABC")).toBeTruthy()
     expect(screen.queryByText("261110_abc")).toBeNull()
-    expect(screen.getByText(/Giao dịch thử nghiệm/)).toBeTruthy()
     expect(calls[0].url).toContain("/payments/zalopay/return?")
   })
 

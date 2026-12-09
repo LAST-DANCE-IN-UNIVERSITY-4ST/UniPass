@@ -1,0 +1,72 @@
+%% id: seq-do-01-quet-the-len-xe
+%% name: Seq quet the len xe thiet ke
+sequenceDiagram
+  autonumber
+  actor U as Hành khách
+  participant G@{ "type": "boundary" } as GateTapPanel
+  participant C@{ "type": "control" } as TapController
+  participant S@{ "type": "control" } as TapServiceImpl
+  participant M@{ "type": "control" } as FareMediumServiceImpl
+  participant W@{ "type": "control" } as RideWalletServiceImpl
+  participant L@{ "type": "control" } as LedgerServiceImpl
+  participant FR@{ "type": "control" } as FareMediumRepository
+  participant RR@{ "type": "control" } as RideJdbcRepository
+  participant TE@{ "type": "control" } as TapEventJdbcRepository
+  participant AR@{ "type": "control" } as AccountBalanceJdbcRepository
+  participant LR@{ "type": "control" } as LedgerEntryJdbcRepository
+  participant FM@{ "type": "entity" } as FareMedium
+  participant RD@{ "type": "entity" } as Ride
+  participant TV@{ "type": "entity" } as TapEvent
+  participant AB@{ "type": "entity" } as AccountBalance
+  participant LE@{ "type": "entity" } as LedgerEntry
+  U->>G: Đưa mã QR của thẻ ảo vào đầu đọc
+  G->>G: submitQr(raw)
+  G->>C: POST /api/v1/taps
+  C->>S: processTap(request)
+  S->>S: processTapChecked(request)
+  S->>M: findByQr(qrCode)
+  M->>FR: findById(fareMediumId)
+  FR-->>M: return FareMedium
+  M->>FM: getMediumType()
+  FM->>FM: FareMedium()
+  FM-->>M: return loại thẻ
+  M-->>S: return FareMediumLookup
+  S->>S: tapIn(request, businessDate, tappedAt, receivedAt, route, activeVariants, medium, vehicleReader)
+  S->>S: decideCoverage(route, businessDate, passengerId, medium)
+  S->>S: writeTap(request, tapType, businessDate, tappedAt, receivedAt, medium, ticketId)
+  S->>TE: insert(businessDate, deviceId, deviceSeq, tappedAt, receivedAt, offline, tapType, fareMediumId)
+  TE->>TV: INSERT TapEvent lần quẹt thẻ lên
+  TV->>TV: TapEvent()
+  TV-->>TE: return mã lần quẹt
+  TE-->>S: return tapEventId
+  S->>RR: insertOpen(draft)
+  RR->>RD: INSERT Ride chuyến đang mở
+  RD->>RD: Ride()
+  RD-->>RR: return mã chuyến
+  RR-->>S: return rideId
+  S->>W: holdFare(command)
+  W->>W: postOnce(account, type, amountVnd, rideId, rideDate, method)
+  W->>AR: lock(transitAccountId)
+  AR->>AB: SELECT AccountBalance FOR UPDATE khóa dòng số dư
+  AB->>AB: AccountBalance()
+  AB-->>AR: return số dư
+  AR-->>W: return số dư
+  W->>L: post(transitAccountId, type, direction, amountVnd, source)
+  L->>AR: debit(transitAccountId, amountVnd, now)
+  AR->>AB: UPDATE AccountBalance trừ số tiền giữ
+  AB-->>AR: return số dư mới
+  AR-->>L: return số dư mới
+  L->>LR: insert(businessDate, postedAt, transitAccountId, type, direction, amountVnd, balanceAfter, source)
+  LR->>LE: INSERT LedgerEntry dòng tạm giữ cước
+  LE->>LE: LedgerEntry()
+  LE-->>LR: return mã dòng sổ cái
+  LR-->>L: return ledgerEntryId
+  L-->>W: return LedgerEntryRecord
+  W-->>S: return FareHoldResult
+  S->>RR: updateAfterTapIn(rideId, businessDate, heldAmountVnd, fareRuleId)
+  RR->>RD: UPDATE Ride số tiền giữ và mã quy tắc giá
+  RD-->>RR: return chuyến đã cập nhật
+  RR-->>S: return đã cập nhật chuyến
+  S-->>C: return TapResponse
+  C-->>G: return ApiResponse
+  G-->>U: return Cho qua cổng hoặc báo từ chối

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -336,9 +338,9 @@ class NotificationUnitTest {
         UserAccount account = UserAccount.builder().userAccountId(accountId).loginIdentifier("hanh.khach@example.test").build();
         when(passengers.findById(passengerId)).thenReturn(Optional.of(passenger));
         when(accounts.findById(accountId)).thenReturn(Optional.of(account));
-        when(sender.send(anyString(), anyString(), anyString())).thenThrow(new IllegalStateException("smtp down"));
+        when(sender.sendHtml(anyString(), anyString(), anyString(), anyString())).thenThrow(new IllegalStateException("smtp down"));
         NotificationDispatchServiceImpl service = new NotificationDispatchServiceImpl(notifications, passengers, accounts, sender,
-                mock(vn.unipass.service.ConcessionRefundService.class), mock(vn.unipass.config.AuthProperties.class),
+                mock(vn.unipass.service.ConcessionRefundService.class), new vn.unipass.config.MailProperties("https://unipass.test"),
                 mock(SystemLogService.class), PROPERTIES, CLOCK);
         Notification row = pendingEmail(passengerId, (short) 0);
         when(notifications.claimDueEmails(any(OffsetDateTime.class), anyInt())).thenReturn(List.of(row));
@@ -371,10 +373,11 @@ class NotificationUnitTest {
         when(passengers.findById(passengerId)).thenReturn(Optional.of(Passenger.builder().passengerId(passengerId).userAccountId(accountId).build()));
         when(accounts.findById(accountId)).thenReturn(Optional.of(UserAccount.builder().userAccountId(accountId)
                 .loginIdentifier("hanh.khach@example.test").build()));
-        when(sender.send("hanh.khach@example.test", "Nạp ví thành công: +100.000đ", "Ví của bạn vừa được nạp 100.000đ."))
-                .thenReturn("<id-1@mail>");
+        when(sender.sendHtml(eq("hanh.khach@example.test"), eq("[UniPass] Nạp ví thành công: +100.000đ"),
+                contains("Ví của bạn vừa được nạp 100.000đ."), contains("Ví của bạn vừa được nạp 100.000đ.")))
+                .thenReturn("<id-1@mail>"); // UNI-98 Q8: subject [UniPass] <Title>; the Body words are unchanged in the HTML and the text
         NotificationDispatchServiceImpl service = new NotificationDispatchServiceImpl(notifications, passengers, accounts, sender,
-                mock(vn.unipass.service.ConcessionRefundService.class), mock(vn.unipass.config.AuthProperties.class),
+                mock(vn.unipass.service.ConcessionRefundService.class), new vn.unipass.config.MailProperties("https://unipass.test"),
                 mock(SystemLogService.class), PROPERTIES, CLOCK);
         Notification row = pendingEmail(passengerId, (short) 0);
         when(notifications.claimDueEmails(any(OffsetDateTime.class), anyInt())).thenReturn(List.of(row));
@@ -398,14 +401,14 @@ class NotificationUnitTest {
         UUID passengerId = UUID.randomUUID();
         when(passengers.findById(passengerId)).thenReturn(Optional.of(Passenger.builder().passengerId(passengerId).build()));
         NotificationDispatchServiceImpl service = new NotificationDispatchServiceImpl(notifications, passengers, mock(UserAccountRepository.class),
-                sender, mock(vn.unipass.service.ConcessionRefundService.class), mock(vn.unipass.config.AuthProperties.class),
+                sender, mock(vn.unipass.service.ConcessionRefundService.class), new vn.unipass.config.MailProperties("https://unipass.test"),
                 mock(SystemLogService.class), PROPERTIES, CLOCK);
         Notification row = pendingEmail(passengerId, (short) 2);
         when(notifications.claimDueEmails(any(OffsetDateTime.class), anyInt())).thenReturn(List.of(row));
 
         service.dispatchDue();
 
-        verify(sender, never()).send(anyString(), anyString(), anyString());
+        verify(sender, never()).sendHtml(anyString(), anyString(), anyString(), anyString());
         assertThat(row.getStatus()).isEqualTo(NotificationStatus.FAILED);
         assertThat(row.getErrorMessage()).isEqualTo("Người nhận không có địa chỉ email");
     }
@@ -417,7 +420,7 @@ class NotificationUnitTest {
         when(notifications.deleteOlderThan(any(LocalDate.class))).thenReturn(3);
         NotificationDispatchServiceImpl service = new NotificationDispatchServiceImpl(notifications, mock(PassengerRepository.class),
                 mock(UserAccountRepository.class), mock(EmailNotificationSender.class), mock(vn.unipass.service.ConcessionRefundService.class),
-                mock(vn.unipass.config.AuthProperties.class), mock(SystemLogService.class), PROPERTIES, CLOCK);
+                new vn.unipass.config.MailProperties("https://unipass.test"), mock(SystemLogService.class), PROPERTIES, CLOCK);
 
         int removed = service.purgeExpired();
 

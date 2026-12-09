@@ -2,12 +2,10 @@
 
 import React, { useEffect, useState, useMemo, useCallback } from "react"
 import Link from "next/link"
-import { Table, Input, Select, Button, Tag, Alert, Tooltip } from "antd"
+import { Table, Button, Tag, Alert, Tooltip } from "antd"
 import type { TableColumnsType } from "antd"
 import {
   CheckCircleOutlined,
-  SearchOutlined,
-  ReloadOutlined,
   EyeOutlined,
   SafetyCertificateOutlined,
   ClockCircleOutlined,
@@ -22,6 +20,8 @@ import { SettlementTaskCardList } from "../../clearing/components/SettlementTask
 import { PageHero } from "../../../components/layout/PageHero"
 import { useAuthStore } from "../../../stores/authStore"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { ApprovalFilterCard, type ApprovalFilterState } from "./ApprovalFilterCard"
+import { filterApprovalRuns } from "../lib/filterRuns"
 
 export function ApprovalsListScreen() {
   const { t } = useTranslation()
@@ -30,8 +30,7 @@ export function ApprovalsListScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [searchKeyword, setSearchKeyword] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("ALL")
+  const [filters, setFilters] = useState<ApprovalFilterState>({})
 
   const user = useAuthStore((s) => s.user)
   const isClearingApprover = user?.roles?.includes("CLEARING_APPROVER")
@@ -87,24 +86,17 @@ export function ApprovalsListScreen() {
     return { myPending, level1Done, fullyApproved, rejected }
   }, [runs, isAwaitingMyApproval])
 
-  // Filtered runs
-  const filteredRuns = useMemo(() => {
-    return runs.filter((run) => {
-      if (statusFilter === "MY_TURN") {
-        if (!isAwaitingMyApproval(run)) return false
-      } else if (statusFilter !== "ALL" && run.status !== statusFilter) {
-        return false
-      }
+  // The versions that exist in the loaded runs, newest first, for the version filter.
+  const versionOptions = useMemo(
+    () =>
+      Array.from(new Set(runs.map((run) => run.runVersion)))
+        .sort((a, b) => b - a)
+        .map((version) => ({ value: String(version), label: `V${version}` })),
+    [runs]
+  )
 
-      if (searchKeyword.trim()) {
-        const kw = searchKeyword.trim().toLowerCase()
-        const matchesRun = run.runNo?.toLowerCase().includes(kw)
-        const matchesMonth = formatPeriodMonth(run.periodStart)?.includes(kw)
-        if (!matchesRun && !matchesMonth) return false
-      }
-      return true
-    })
-  }, [runs, statusFilter, searchKeyword, isAwaitingMyApproval])
+  // Filtered runs: every field that is set must match (UNI-98 SPECS 5d, Q22).
+  const filteredRuns = useMemo(() => filterApprovalRuns(runs, filters, isAwaitingMyApproval), [runs, filters, isAwaitingMyApproval])
 
   const columns: TableColumnsType<SettlementRunSummary> = [
     {
@@ -316,45 +308,14 @@ export function ApprovalsListScreen() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-          <div className="sm:col-span-6">
-            <Input
-              prefix={<SearchOutlined className="text-text-muted" />}
-              placeholder="Tìm theo mã kỳ hoặc tháng đối soát..."
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              allowClear
-            />
-          </div>
-
-          <div className="sm:col-span-5">
-            <Select
-              className="w-full"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { value: "ALL", label: "Tất cả kỳ" },
-                { value: "MY_TURN", label: "★ Kỳ đang chờ bạn duyệt" },
-                { value: "PENDING_APPROVAL", label: "Chờ duyệt Cấp 1" },
-                { value: "LEVEL_1_APPROVED", label: "Chờ duyệt Cấp 2" },
-                { value: "APPROVED", label: "Đã phê duyệt hoàn tất" },
-                { value: "REJECTED", label: "Bị từ chối" },
-              ]}
-            />
-          </div>
-
-          <div className="sm:col-span-1 flex justify-end">
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={loadData}
-              title="Tải lại dữ liệu"
-              className="!border-border hover:!border-primary"
-            />
-          </div>
-        </div>
-      </div>
+      {/* Filter bar for the level 1 and level 2 approvers (UNI-98 SPECS 5d) */}
+      <ApprovalFilterCard
+        filters={filters}
+        onChange={setFilters}
+        onReset={() => setFilters({})}
+        onReload={loadData}
+        versionOptions={versionOptions}
+      />
 
       {/* Table Data */}
       <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">

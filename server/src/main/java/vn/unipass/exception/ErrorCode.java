@@ -8,6 +8,11 @@ import org.springframework.http.HttpStatusCode;
 public enum ErrorCode {
     SUCCESS(HttpStatus.OK, "Thành công"),
     UNCATEGORIZED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống không xác định"),
+    AI_MODEL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ mô hình AI chưa sẵn sàng hoặc chưa huấn luyện"),
+    AI_MODEL_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tập dữ liệu hoặc phiên bản mô hình AI"),
+    AI_MODEL_CONFLICT(HttpStatus.CONFLICT, "Thao tác mô hình AI xung đột: đang huấn luyện, đã đạt giới hạn hoặc trùng tên"),
+    AI_MODEL_DATASET_INVALID(HttpStatus.UNPROCESSABLE_ENTITY, "Bộ dữ liệu huấn luyện không hợp lệ"),
+    JOURNEY_RESULT_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "Kết quả gợi ý hành trình không hợp lệ hoặc đã bị sửa"),
     HTTP_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức HTTP không được hỗ trợ cho đường dẫn này"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Chưa đăng nhập hoặc phiên đã hết hạn"),
     UNAUTHORIZED(HttpStatus.FORBIDDEN, "Không có quyền thực hiện thao tác"),

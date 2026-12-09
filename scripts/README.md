@@ -62,7 +62,7 @@ Ví dụ: `UNIPASS_PORT=8088 unipass`, `unipass test FareCalculatorTest,FareQuot
 **`unipass start`**
 - Chạy `node scripts/init-env.mjs` để hoàn thiện `.env` (không ghi đè giá trị đã có).
 - Chọn cổng: `UNIPASS_PORT`, nếu không có thì `SERVER_PORT` của `.env`, nếu không có thì 8080. Cổng bị chiếm thì tự chuyển sang cổng trống từ 8088 trở lên.
-- Chạy `docker compose up -d --build --wait postgres mailpit ai server`. `--wait` khiến lệnh tự đợi đến khi mỗi service báo khỏe (dựa vào `healthcheck` trong `docker-compose.yml`), không cần tự `curl`.
+- Chạy `docker compose up -d --build --wait postgres mailpit server`. `--wait` khiến lệnh tự đợi đến khi mỗi service báo khỏe (dựa vào `healthcheck` trong `docker-compose.yml`), không cần tự `curl`.
 - In địa chỉ API (kèm `API_BASE_PATH`), Swagger UI, Mailpit.
 - Không chạy ở foreground: trả lại terminal ngay sau khi mọi service khỏe. Xem log: `docker compose logs -f server`.
 
@@ -285,6 +285,12 @@ Khi thử ghi lần đầu, làm trên **bản sao** của Doc (*File → Make a
 | `... fit-table ... --yes` | Ghi thật |
 | `node scripts/gdocs.mjs format-section --heading "<tên>"` | **Chạy thử**: áp quy cách trường lên văn bản đã có trong mục, không đổi chữ nào |
 | `... format-section ... --yes` | Ghi thật |
+| `node scripts/gdocs.mjs renumber-captions --out-dir docs/report/danh-muc` | **Chạy thử**: đánh số lại mọi Hình và Bảng trong thân Doc theo số chương của mục chứa nó và thứ tự xuất hiện (CHƯƠNG III thành 3.1, 3.2, ...). In bảng số cũ và số mới, các chỗ nhắc "Hình x.y" trong văn bản sẽ đổi theo, và ghi ba file cục bộ: `danh-muc-bang.txt`, `danh-muc-hinh.txt`, `doi-chieu-so-hieu.md`. Số cũ dùng hai lần thì chỉ báo, không đổi |
+| `... renumber-captions ... --yes` | Ghi thật (một lần ghi, kiểm tra Doc không đổi giữa chừng) |
+| `node scripts/gdocs.mjs replace-lists --tables docs/report/danh-muc/danh-muc-bang.txt --figures docs/report/danh-muc/danh-muc-hinh.txt` | **Chạy thử**: thay toàn bộ dòng của hai danh mục (Bảng dưới heading "DANH MỤC BẢNG BIỂU", Hình dưới đoạn "DANH MỤC HÌNH ẢNH") bằng hai file dòng chú thích. Chỉ xóa dòng chú thích (loại nào cũng được), gặp thứ khác thì dừng, không ghi gì |
+| `... replace-lists ... --yes` | Ghi thật, một lần |
+| `node scripts/gdocs.mjs insert-figures --map docs/report/figure-images.json` | **Chạy thử**: liệt kê ảnh sơ đồ sẽ chèn phía trên dòng chú thích `Hình x.y. <tên>`, khớp theo tên nên đổi số không làm lệch. Hình đã có ảnh, tên trùng hai lần hoặc không có trong Doc thì bỏ qua và báo |
+| `... insert-figures ... --yes` | Tải ảnh lên Drive tạm thời (chia sẻ bằng link chỉ trong lúc Docs đọc, rồi xóa), chèn ảnh căn giữa, rộng 450 pt (đổi bằng `--width`), mỗi lần ghi 3 ảnh (đổi bằng `--batch`). Gặp lỗi mạng thì chạy lại cùng lệnh, ảnh đã chèn được bỏ qua. `--replace "^Biểu đồ use case"` thay cả ảnh đã có phía trên các chú thích có tên khớp biểu thức |
 
 ### Định dạng tự áp
 

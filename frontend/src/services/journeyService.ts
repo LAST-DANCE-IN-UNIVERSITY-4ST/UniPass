@@ -15,5 +15,16 @@ function withDefaults(journey: Journey): Journey {
 /** Asks the server for bus and metro journeys from a start to an end. The server prices them; nothing is computed here. UNI-91. */
 export async function recommendJourneys(request: JourneyRecommendRequest): Promise<JourneyRecommendResponse> {
   const response = await apiRequest<JourneyRecommendResponse>("/journeys/recommend", { method: "POST", body: request })
-  return { ...response, journeys: response.journeys.map(withDefaults) }
+  return { ...response, rankingModel: response.rankingModel ?? "FALLBACK_RULE", rankingModelVersion: response.rankingModelVersion ?? "", journeys: response.journeys.map(withDefaults) }
+}
+
+/**
+ * Tells the server which journey a logged-in passenger opened, so the whole search is saved to the real dataset. The server checks the
+ * signed result; nothing about the search is stored until this call. A failure is not shown to the passenger. UNI-91 SPECS 1.49, 1.52.
+ */
+export async function chooseJourney(queryId: string, resultToken: string, candidateNo: number): Promise<void> {
+  await apiRequest<void>(`/journeys/queries/${encodeURIComponent(queryId)}/choice`, {
+    method: "POST",
+    body: { resultToken, candidateNo },
+  })
 }

@@ -1,6 +1,7 @@
 package vn.unipass.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import vn.unipass.enums.JourneyRankingMode;
 
 /**
  * Settings of the journey recommendation (UNI-91): stop search radii, walking, speeds, headways, transfer limits and the
@@ -32,5 +33,8 @@ public record JourneyProperties(
         int priorityFastestPct,
         int priorityBalancedPct,
         int prioritySaverPct,
-        int lowWalletCostPct) {
+        int lowWalletCostPct,
+        JourneyRankingMode rankingMode,
+        String resultSigningKey,
+        int realRetentionMonths) {
 }

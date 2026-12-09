@@ -1,0 +1,188 @@
+%% id: erd-08-phan-bo-bu-tru
+%% name: ERD Phân bổ doanh thu và bù trừ
+erDiagram
+  tblPassAllocation {
+    uuid PassAllocationId PK
+    uuid PassengerTicketId FK
+    date WindowStart
+    date WindowEnd
+    boolean IsProvisional
+    bigint PricePaidVnd
+    bigint TotalWeightMilli
+    varchar(20) FormulaVersion
+    varchar(20) AllocationBucket
+    varchar(24) Status
+    timestamptz CalculatedAt "NULL"
+    uuid SettlementRunId FK "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblPassAllocationLine {
+    bigint PassAllocationLineId PK
+    uuid PassAllocationId FK
+    integer RouteId FK
+    integer OrganizationId FK
+    smallint ModeId
+    integer BoardingsCount
+    bigint TotalDistanceM
+    integer BaseFareVndUsed
+    integer PerKmVndUsed
+    bigint WeightMilli
+    bigint AllocatedAmountVnd
+    smallint RemainderRank "NULL"
+    timestamptz CreatedAt
+  }
+  tblSettlementRun {
+    uuid SettlementRunId PK
+    varchar(30) RunNo UK
+    varchar(15) RunType
+    varchar(10) PeriodType
+    date PeriodStart
+    date PeriodEnd
+    smallint RunVersion
+    uuid AdjustsRunId FK "NULL"
+    varchar(20) Status
+    char(64) InputDataHash
+    varchar(20) FormulaVersion
+    bigint TotalGrossRevenueVnd
+    bigint TotalCashCollectedVnd
+    bigint TotalDeductionVnd
+    bigint TotalNetPayableVnd
+    bigint TotalSubsidyVnd
+    uuid CalculatedBy FK
+    timestamptz CalculatedAt "NULL"
+    text Notes "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblSettlementLine {
+    bigint SettlementLineId PK
+    uuid SettlementRunId FK
+    uuid OperatorStatementId FK "NULL"
+    integer OrganizationId FK
+    integer RouteId FK "NULL"
+    varchar(25) RevenueClass
+    varchar(20) FundingSource
+    char(2) Direction
+    bigint AmountVnd
+    uuid SourcePassAllocationId FK "NULL"
+    uuid SourceFreeCalcId "NULL"
+    date SourceRideBusinessDate "NULL"
+    integer DeductionRuleId "NULL"
+    varchar(300) Description "NULL"
+    timestamptz CreatedAt
+    smallint RunVersion
+  }
+  tblOperatorStatement {
+    uuid OperatorStatementId PK
+    uuid SettlementRunId FK
+    integer OrganizationId FK
+    varchar(60) StatementNo UK
+    bigint GrossRevenueVnd
+    bigint SubsidyRevenueVnd
+    bigint CashCollectedVnd
+    bigint DeductionVnd
+    bigint NetPayableVnd
+    varchar(20) Status
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+    smallint RunVersion
+    uuid ConfirmedBy FK "NULL"
+    timestamptz ConfirmedAt "NULL"
+    varchar(500) ConfirmComment "NULL"
+  }
+  tblSettlementApproval {
+    bigint SettlementApprovalId PK
+    uuid SettlementRunId FK
+    smallint StepNo FK
+    varchar(10) Decision
+    uuid DecidedBy FK
+    timestamptz DecidedAt
+    varchar(500) Comment "NULL"
+    timestamptz CreatedAt
+    smallint RunVersion
+    smallint ApprovalPolicyId FK
+  }
+  tblApprovalPolicy {
+    smallint ApprovalPolicyId PK
+    varchar(40) PolicyCode
+    smallint StepNo
+    varchar(50) RequiredRoleCode
+    varchar(25) RequiredOrganizationType "NULL"
+    boolean IsMandatory
+    varchar(20) AppliesWhen
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblStatementEvidence {
+    bigint StatementEvidenceId PK
+    uuid OperatorStatementId FK "NULL"
+    smallint RunVersion
+    varchar(255) FileName
+    varchar(100) ContentType
+    bigint SizeBytes
+    varchar(300) StorageKey UK
+    char(64) Sha256
+    uuid UploadedBy FK
+    timestamptz UploadedAt
+    timestamptz CreatedAt
+    uuid SettlementRunId FK "NULL"
+    bigint SettlementApprovalId FK "NULL"
+  }
+  tblPassengerTicket {
+    uuid PassengerTicketId PK
+    varchar(30) TicketNo UK
+    bigint TicketOrderLineId FK "NULL"
+    integer TicketProductId FK
+    uuid TransitAccountId FK "NULL"
+    uuid PassengerId FK "NULL"
+    uuid FareMediumId FK "NULL"
+    varchar(10) RiderClassApplied
+    bigint PricePaidVnd
+    integer ScopeRouteId FK "NULL"
+    integer OriginStopId FK "NULL"
+    integer DestinationStopId FK "NULL"
+    uuid SupplementOfTicketId FK "NULL"
+    varchar(15) Status
+    timestamptz PurchasedAt
+    timestamptz ActivatedAt "NULL"
+    timestamptz ValidFrom "NULL"
+    timestamptz ValidTo "NULL"
+    varchar(20) AllocationStatus
+    date AllocationWindowStart "NULL"
+    date AllocationWindowEnd "NULL"
+    integer LegalDocumentId "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+    bigint RefundedVnd
+    date RefundEffectiveFrom "NULL"
+  }
+  tblPassengerTicket ||--o{ tblPassAllocation : has
+  tblSettlementRun ||--o{ tblPassAllocation : has
+  tblPassAllocation ||--o{ tblPassAllocationLine : has
+  tblSettlementRun ||--o{ tblSettlementRun : has
+  tblSettlementRun ||--o{ tblSettlementLine : has
+  tblOperatorStatement ||--o{ tblSettlementLine : has
+  tblPassAllocation ||--o{ tblSettlementLine : has
+  tblSettlementRun ||--o{ tblOperatorStatement : has
+  tblSettlementRun ||--o{ tblSettlementApproval : has
+  tblApprovalPolicy ||--o{ tblSettlementApproval : has
+  tblOperatorStatement ||--o{ tblStatementEvidence : has
+  tblSettlementRun ||--o{ tblStatementEvidence : has
+  tblSettlementApproval ||--o{ tblStatementEvidence : has
+  tblPassengerTicket ||--o{ tblPassengerTicket : has

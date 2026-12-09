@@ -17,6 +17,7 @@ type DirectionsDetailViewProps = {
   origin: JourneyEndpoint
   destination: JourneyEndpoint
   onBack: () => void
+  /** True when two or more journeys were suggested, so the AI breakdown has something to compare. UNI-91 SPECS 1.34. */
 }
 
 /** One step of the list: a walk, or a ride; a walk remembers the ride it leads to, to name the stop kind. */
@@ -61,6 +62,7 @@ export function DirectionsDetailView({ journey, origin, destination, onBack }: D
         <RouteChain items={chainOf(journey)} />
         {journey.comparison ? <p className="m-0 text-sm text-text-muted">{comparisonText(journey.comparison, t)}</p> : null}
       </section>
+
 
       {journey.insufficientBalance ? (
         <Alert

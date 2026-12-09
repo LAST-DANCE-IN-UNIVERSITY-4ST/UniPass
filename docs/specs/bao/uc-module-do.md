@@ -6,7 +6,7 @@
 | Module | [00-module-do.md](00-module-do.md) |
 | Nguồn | SRS `srs-02`, `srs-03`, `srs-07`, `srs-10b`; [00-phan-cong.md](../../report/00-phan-cong.md) |
 | Mục đích file | UC + sequence + class + ERD module Đo |
-| Sơ đồ VP | [uc/uc-module-do.vpp](uc/uc-module-do.vpp), ảnh `uc/img/`. Nguồn [uc/uc-module-do.uc.json](uc/uc-module-do.uc.json), skill `unipass-uc-vpp`. Sửa JSON rồi chạy lại script, không sửa tay `.vpp` |
+| Sơ đồ VP | [uc/uc-module-do.vpp](uc/uc-module-do.vpp), ảnh `uc/img/`. Nguồn [uc/uc-module-do.uc.json](uc/uc-module-do.uc.json), skill `unipass-graduation-report`. Sửa JSON rồi chạy lại script, không sửa tay `.vpp` |
 
 Module Đo trả lời: **ai đi, đi đâu, bao xa** — tạo số lần lên `aᵢ` và cự ly `bᵢ` (mét) cho bù trừ DTi.
 
@@ -314,4 +314,4 @@ Bảng P0 thuộc Bảo theo [00-module-do §3](00-module-do.md). Chi tiết c�
 | [srs-10b-canh-bao-gian-lan.md](srs-10b-canh-bao-gian-lan.md) | UP-AI-* |
 | [03-giao-dien-module.md](../architecture/03-giao-dien-module.md) | `NetworkQuery`, `Entitlement`, `RideQuery` |
 | [02-bao.md](../../report/02-bao.md) | Chương báo cáo module Đo |
-| Skill `unipass-uc-vpp` | Sinh `.vpp` + PNG từ JSON |
+| Skill `unipass-graduation-report` | Sinh `.vpp` + PNG từ JSON |

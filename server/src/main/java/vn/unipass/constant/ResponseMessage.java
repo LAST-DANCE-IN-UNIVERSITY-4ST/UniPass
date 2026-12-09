@@ -50,6 +50,9 @@ public enum ResponseMessage {
     STAFF_JOURNEY_DETAIL_SUCCESS("Lấy chi tiết chuyến đi thành công"),
     STAFF_TAP_EVENTS_SUCCESS("Lấy danh sách giao dịch quẹt thành công"),
     STAFF_EXCEPTIONS_SUCCESS("Lấy danh sách mục cần kiểm tra thành công"),
+    STAFF_ROUTES_SUCCESS("Lấy thống kê tuyến thành công"),
+    STAFF_STOPS_SUCCESS("Lấy thống kê ga thành công"),
+    STAFF_STOP_TAP_TREND_SUCCESS("Lấy biểu đồ quẹt tại ga thành công"),
 
     // --- VÍ ĐIỆN TỬ & THẺ (WALLET & CARDS) ---
     GET_WALLET_SUCCESS("Lấy thông tin ví điện tử thành công"),
@@ -136,7 +139,23 @@ public enum ResponseMessage {
     NOTIFICATION_PREFERENCE_UPDATE_SUCCESS("Cập nhật cài đặt thông báo thành công"),
 
     // --- UNI-91: JOURNEY ---
-    JOURNEY_RECOMMEND_SUCCESS("Gợi ý hành trình thành công");
+    JOURNEY_RECOMMEND_SUCCESS("Gợi ý hành trình thành công"),
+    JOURNEY_CHOICE_RECORDED("Đã ghi lựa chọn hành trình"),
+
+    // --- UNI-91 part 3: AI MODEL ---
+    AI_MODEL_CARD_SUCCESS("Lấy thẻ mô hình AI thành công"),
+    AI_MODEL_VERSION_LIST_SUCCESS("Lấy danh sách phiên bản mô hình AI thành công"),
+    AI_MODEL_ACTIVATE_SUCCESS("Đã đưa phiên bản mô hình AI vào phục vụ"),
+    AI_MODEL_VERSION_UPDATED("Đã cập nhật phiên bản mô hình AI"),
+    AI_MODEL_VERSION_DELETED("Đã xóa phiên bản mô hình AI"),
+    AI_MODEL_TRAIN_SUCCESS("Huấn luyện phiên bản mới thành công"),
+    AI_MODEL_TRAIN_STATUS_SUCCESS("Lấy trạng thái huấn luyện thành công"),
+    AI_MODEL_DATASET_LIST_SUCCESS("Lấy danh sách tập dữ liệu thành công"),
+    AI_MODEL_DATASET_SUCCESS("Lấy tập dữ liệu thành công"),
+    AI_MODEL_DATASET_CREATED("Đã tạo tập dữ liệu mới"),
+    AI_MODEL_DATASET_DELETED("Đã xóa tập dữ liệu"),
+    AI_MODEL_DATASET_UPDATED("Đã đổi tên tập dữ liệu"),
+    AI_MODEL_QUERY_DELETED("Đã xóa truy vấn khỏi tập dữ liệu");
 
     private final String message;
 

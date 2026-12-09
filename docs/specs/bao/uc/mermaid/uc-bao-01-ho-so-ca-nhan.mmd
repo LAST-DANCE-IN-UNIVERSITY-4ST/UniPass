@@ -1,0 +1,17 @@
+%% id: uc-bao-01-ho-so-ca-nhan
+%% name: UC chi tiet quan ly ho so ca nhan
+%% srs: hoso=UP-PAX-01, lienhe=UP-PAX-07, ngaysinh=UP-PAX-03, xoasdt=UP-PAX-07, mg=UP-PAX-01, ls=UP-PAX-01
+flowchart LR
+  pax((Hành khách))
+  hoso([Quản lý hồ sơ cá nhân])
+  lienhe([Cập nhật thông tin liên hệ])
+  ngaysinh([Lưu ngày sinh])
+  xoasdt([Xóa số điện thoại])
+  mg([Xem hồ sơ miễn giảm của tôi])
+  ls([Xem lịch sử xác minh])
+  pax --> hoso
+  lienhe -->|generalization| hoso
+  ngaysinh -->|generalization| hoso
+  xoasdt -->|generalization| hoso
+  mg -->|generalization| hoso
+  ls -->|generalization| hoso

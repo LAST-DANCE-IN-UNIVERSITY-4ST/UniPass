@@ -377,7 +377,7 @@ Quy trình của repo bắt buộc: dùng `UniBot <jira-key> <task>`, mỗi bư�
 
 ### Bước 7. Tài liệu và báo cáo
 
-Theo `unipass-overview-docs`: chương 1 cơ sở (mục 5 ở đây), chương 2 thiết kế (mục 7), chương 3 cài đặt và kiểm thử (mục 10). Mỗi câu hành vi cần dẫn nguồn trong `docs/database/` hoặc ô Answer.
+Theo `unipass-graduation-report`: chương 1 cơ sở (mục 5 ở đây), chương 2 thiết kế (mục 7), chương 3 cài đặt và kiểm thử (mục 10). Mỗi câu hành vi cần dẫn nguồn trong `docs/database/` hoặc ô Answer.
 
 ---
 

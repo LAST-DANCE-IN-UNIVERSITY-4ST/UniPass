@@ -15,14 +15,17 @@ public final class RefundReceiptMailTemplate {
 
     static final String SUBJECT_PREFIX = "[UniPass] Hoàn tiền chênh lệch vé tháng: ";
     private static final String RESOURCE = "/mail/refund-receipt.html";
+    private static final String BUTTON_LABEL = "Xem hóa đơn hoàn tiền";
     private static final String HOLDER_UNKNOWN = "Hành khách";
 
     /** The mail to send: subject, HTML body and the plain-text body for readers without HTML. */
     public record RefundMail(String subject, String html, String text) {}
 
+    private final MailLayout layout;
     private final String html;
 
-    private RefundReceiptMailTemplate(String html) {
+    private RefundReceiptMailTemplate(MailLayout layout, String html) {
+        this.layout = layout;
         this.html = html;
     }
 
@@ -32,7 +35,7 @@ public final class RefundReceiptMailTemplate {
             if (in == null) {
                 throw new IllegalStateException("Mail template not found on the classpath: " + RESOURCE);
             }
-            return new RefundReceiptMailTemplate(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return new RefundReceiptMailTemplate(MailLayout.fromClasspath(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read mail template " + RESOURCE, e);
         }
@@ -61,8 +64,7 @@ public final class RefundReceiptMailTemplate {
                     .append(TopUpReceiptTemplate.vnd(line.refundVnd())).append(" cho ").append(line.refundDays()).append("/")
                     .append(line.validityDays()).append(" ngày\n");
         }
-        String body = html
-                .replace("{{subject}}", escape(subject))
+        String content = html
                 .replace("{{total}}", escape(total))
                 .replace("{{approvedAt}}", escape(when))
                 .replace("{{holder}}", escape(holder))
@@ -70,8 +72,9 @@ public final class RefundReceiptMailTemplate {
                 .replace("{{receiptNo}}", escape(receipt.receiptNo()))
                 .replace("{{legalBasis}}", escape(blank(receipt.legalBasis()) ? "—" : receipt.legalBasis()))
                 .replace("{{balance}}", escape(balance))
-                .replace("{{lines}}", rows.toString())
-                .replace("{{link}}", escape(link));
+                .replace("{{lines}}", rows.toString());
+        String body = layout.wrap(new MailLayout.Page(subject, "Hoàn " + total + " vào ví UniPass, hóa đơn " + receipt.receiptNo(),
+                content, new MailLayout.Action(BUTTON_LABEL, link)));
         String text = "UniPass — Vé liên thông giao thông công cộng Hà Nội\n\n"
                 + "Hoàn tiền chênh lệch vé tháng: +" + total + "\n"
                 + "Xin chào " + holder + ", hồ sơ miễn giảm " + receipt.entitlementName() + " của bạn đã được duyệt lúc " + when + ".\n"
@@ -93,6 +96,6 @@ public final class RefundReceiptMailTemplate {
     }
 
     private static String escape(String value) {
-        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+        return MailHtml.escape(value);
     }
 }

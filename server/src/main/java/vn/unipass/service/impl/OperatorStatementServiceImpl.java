@@ -56,6 +56,7 @@ import vn.unipass.service.SettlementNotifier;
 import vn.unipass.service.OperatorStatementService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.NotificationFormats;
+import vn.unipass.service.calculator.NotificationMailDetails;
 import vn.unipass.service.calculator.StatementDeadlineCalculator;
 
 @Slf4j
@@ -241,7 +242,11 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                         "disputedAt", NotificationFormats.dateTime(statement.getConfirmedAt()),
                         "evidenceCount", String.valueOf(statementEvidenceRepository.countByOperatorStatementId(operatorStatementId)),
                         "reason", statement.getConfirmComment()),
-                Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", operatorStatementId.toString()));
+                statementLines(statement, run, organizationName)
+                        .text("Thời điểm từ chối", NotificationFormats.dateTime(statement.getConfirmedAt()))
+                        .text("Lý do từ chối", statement.getConfirmComment())
+                        .text("Số bằng chứng", String.valueOf(statementEvidenceRepository.countByOperatorStatementId(operatorStatementId)))
+                        .into(Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", operatorStatementId.toString())));
         log.info("[OperatorStatementService.disputeStatement] Statement {} disputed: {}", statement.getStatementNo(),
                 statement.getConfirmComment());
         systemLogService.log("OperatorStatementService", "disputeStatement", "INFO",
@@ -408,6 +413,16 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
         return statement.getStatementNo();
     }
 
+    // The first lines of a statement mail: which statement, whose, which run and period, and the stored figures; nothing is calculated (UNI-98 B9, Q13).
+    private static NotificationMailDetails statementLines(OperatorStatement statement, SettlementRun run, String organizationName) {
+        return NotificationMailDetails.create().text("Mã sao kê", statement.getStatementNo()).text("Đơn vị", organizationName)
+                .text("Mã kỳ", run.getRunNo()).text("Kỳ đối soát", NotificationFormats.period(run.getPeriodStart(), run.getPeriodEnd()))
+                .text("Phiên bản", String.valueOf(statement.getRunVersion()))
+                .money("Doanh thu gộp", statement.getGrossRevenueVnd()).money("Trợ giá", statement.getSubsidyRevenueVnd())
+                .money("Tiền mặt đã thu", statement.getCashCollectedVnd()).money("Khấu trừ", statement.getDeductionVnd())
+                .money("Phải trả ròng", statement.getNetPayableVnd());
+    }
+
     // Tells the maker a statement was confirmed, with the progress of the run; the last one also says the run can be submitted.
     // Source: UNI-81 B15, Q19; srs-08 UP-CLR-13, UP-CLR-14, UP-CLR-30.
     private void notifyMakerStatementConfirmed(OperatorStatement statement, SettlementRun run, String actorLine) {
@@ -425,7 +440,12 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                                 ? "" : " Ghi chú: " + comment + ".",
                         "confirmedCount", String.valueOf(confirmed), "totalCount", String.valueOf(all.size()),
                         "readyLine", confirmed == all.size() ? " Kỳ đã đủ điều kiện để trình duyệt." : ""),
-                Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", statement.getOperatorStatementId().toString()));
+                statementLines(statement, run, organizationRepository.findById(statement.getOrganizationId())
+                        .map(organization -> organization.getOrganizationName()).orElse(statement.getStatementNo()))
+                        .text("Thời điểm xác nhận", NotificationFormats.dateTime(statement.getConfirmedAt()))
+                        .text("Ghi chú", statement.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED ? null : comment)
+                        .text("Sao kê đã xác nhận", confirmed + "/" + all.size())
+                        .into(Map.of("settlementRunId", run.getSettlementRunId().toString(), "operatorStatementId", statement.getOperatorStatementId().toString())));
     }
 
     // The organization name of a statement for a notification text; the statement number when the row is gone.

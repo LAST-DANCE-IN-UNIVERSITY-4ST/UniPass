@@ -4,7 +4,7 @@ import React, { useEffect, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Spin } from "antd"
 import { useAuthStore, type AuthState } from "../../../stores/authStore"
-import { destinationFor } from "../lib/destination"
+import { destinationFor, landingFor } from "../lib/destination"
 
 export interface SessionGateProps {
   /** `guest`: pages for people not logged in; `signedIn`: pages that need a session. */
@@ -16,7 +16,10 @@ export interface SessionGateProps {
 function redirectFor(mode: SessionGateProps["mode"], state: Pick<AuthState, "status" | "user">): string | null {
   if (mode === "signedIn") return state.status === "anonymous" ? "/login" : null
   if (state.status === "passwordChangeRequired") return "/change-password"
-  if (state.status === "authenticated" && state.user) return destinationFor(state.user)
+  // A logged-in visitor of /login goes where the link wanted (`next`), unless the password must change first (UNI-98 Q5 B).
+  if (state.status === "authenticated" && state.user) {
+    return landingFor(state.user)
+  }
   return null
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { activeFilterCount, completionPercent, dashboardPresetRange, initialDashboardFilter, toAnalyticsQuery } from "../../../src/features/dashboard/lib/dashboardFilter"
+import { activeFilterCount, completionPercent, dashboardPresetRange, initialDashboardFilter, isDashboardFilterDefault, toAnalyticsQuery } from "../../../src/features/dashboard/lib/dashboardFilter"
 import { changeLabel, formatDuration } from "../../../src/features/dashboard/lib/dashboardFormat"
 import { toCsv } from "../../../src/features/dashboard/lib/csv"
 
@@ -8,14 +8,20 @@ const TODAY = "2026-11-13"
 describe("dashboard filter (UNI-89 SPECS 4.11)", () => {
   it("U20 the quick periods count from today and include today", () => {
     expect(dashboardPresetRange("today", TODAY)).toEqual({ from: "2026-11-13", to: "2026-11-13" })
-    expect(dashboardPresetRange("yesterday", TODAY)).toEqual({ from: "2026-11-12", to: "2026-11-12" })
     expect(dashboardPresetRange("last7", TODAY)).toEqual({ from: "2026-11-07", to: "2026-11-13" })
-    expect(dashboardPresetRange("last30", TODAY)).toEqual({ from: "2026-10-15", to: "2026-11-13" })
+    expect(dashboardPresetRange("month", TODAY)).toEqual({ from: "2026-11-01", to: "2026-11-13" })
   })
 
   it("U21 the starting filter is the last 7 days, all modes, no route, no stop; an operator starts locked to its mode", () => {
     expect(initialDashboardFilter(TODAY, null)).toMatchObject({ preset: "last7", from: "2026-11-07", to: "2026-11-13", mode: "ALL", routeIds: [], stopId: null })
     expect(initialDashboardFilter(TODAY, "METRO").mode).toBe("METRO")
+  })
+
+  it("recognises the initial 7-day default for disabling Reset", () => {
+    const base = initialDashboardFilter(TODAY, null)
+    expect(isDashboardFilterDefault(base, TODAY, null)).toBe(true)
+    expect(isDashboardFilterDefault({ ...base, routeIds: [1] }, TODAY, null)).toBe(false)
+    expect(isDashboardFilterDefault({ ...base, preset: "today", ...dashboardPresetRange("today", TODAY) }, TODAY, null)).toBe(false)
   })
 
   it("U22 the number of active filters counts mode, routes and stop, not the period", () => {

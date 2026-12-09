@@ -1,5 +1,5 @@
 import type { Translate } from "../../../lib/i18n/i18nContext"
-import type { GuideStep, JourneyComparison, JourneyEmptyReason } from "../types"
+import type { GuideStep, Journey, JourneyComparison, JourneyEmptyReason } from "../types"
 
 /** Lower-case text without accents, so "cat linh" finds "Cát Linh" (UNI-91 Q10). */
 export function foldText(text: string): string {
@@ -95,4 +95,32 @@ export function emptyReasonText(reason: JourneyEmptyReason, t: Translate): strin
     case "NONE":
       return ""
   }
+}
+
+const REASON_KEYS: Record<string, string> = {
+  in_vehicle: "journey.whyInVehicle",
+  wait: "journey.whyWait",
+  walk: "journey.whyWalk",
+  transfer: "journey.whyTransfer",
+  cost: "journey.whyCost",
+}
+
+/** The factor where the best journey beats the next one the most in the AI score, as a short phrase. Empty when there is none. UNI-91 SPECS 1.26. */
+export function rankingReasonText(best: Journey, next: Journey | undefined, t: Translate): string {
+  if (!best.contrib || !next?.contrib) {
+    return ""
+  }
+  let topKey = ""
+  let topGain = 1e-9
+  for (const key of Object.keys(REASON_KEYS)) {
+    const gain = (best.contrib[key] ?? 0) - (next.contrib[key] ?? 0)
+    if (gain > topGain) {
+      topGain = gain
+      topKey = key
+    }
+  }
+  if (!topKey) {
+    return ""
+  }
+  return t("journey.aiReasonPrefix", { fallback: "Xếp đầu vì {{reason}}.", reason: t(REASON_KEYS[topKey], { fallback: topKey }) })
 }

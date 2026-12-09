@@ -111,7 +111,7 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     }
 
     private StaffAnalyticsFilter filter(Fixture f, Short modeId) {
-        return new StaffAnalyticsFilter(DAY, DAY, modeId, List.of(f.busRoute(), f.metroRoute()), null);
+        return new StaffAnalyticsFilter(DAY, DAY, modeId, List.of(f.busRoute(), f.metroRoute()), List.of(), List.of());
     }
 
     // 12:00 Vietnam time: an open ride boarded before it is overdue.
@@ -188,6 +188,14 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     }
 
     @Test
+    @DisplayName("UNI-89 T95b finished rides without entitlement roll up as REGULAR")
+    void t95b_passengerGroup() {
+        var groups = repository.byPassengerGroup(filter(seedDay(), null));
+
+        assertThat(groups).extracting("groupCode", "rides").containsExactly(org.assertj.core.groups.Tuple.tuple("REGULAR", 4L));
+    }
+
+    @Test
     @DisplayName("UNI-89 T96 the pairs of completed rides: A to B twice (metro), B to A once (bus)")
     void t96_topPairs() {
         Fixture f = seedDay();
@@ -203,11 +211,20 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t97_statusFilter() {
         StaffAnalyticsFilter filter = filter(seedDay(), null);
 
-        assertThat(repository.countRides(filter, "COMPLETED", CUTOFF)).isEqualTo(3);
-        assertThat(repository.countRides(filter, "IN_PROGRESS", CUTOFF)).isEqualTo(1);
-        assertThat(repository.countRides(filter, "OVERDUE", CUTOFF)).isEqualTo(1);
-        assertThat(repository.countRides(filter, "INFERRED", CUTOFF)).isEqualTo(1);
-        assertThat(repository.countRides(filter, null, CUTOFF)).isEqualTo(6);
+        assertThat(repository.countRides(filter, "COMPLETED", CUTOFF, null, List.of(), List.of())).isEqualTo(3);
+        assertThat(repository.countRides(filter, "IN_PROGRESS", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
+        assertThat(repository.countRides(filter, "OVERDUE", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
+        assertThat(repository.countRides(filter, "INFERRED", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
+        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of())).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("UNI-89 T98b journey list filters by CoverageType on tblRide")
+    void t98b_coverageTypeFilter() {
+        StaffAnalyticsFilter filter = filter(seedDay(), null);
+
+        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of("STORED_VALUE"))).isEqualTo(6);
+        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of("TIME_PASS"))).isZero();
     }
 
     @Test
@@ -215,7 +232,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t98_stopFilter() {
         Fixture f = seedDay();
 
-        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), f.stopB()), null, CUTOFF);
+        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), List.of(f.stopB()), List.of()), null,
+                CUTOFF, null, List.of(), List.of());
 
         assertThat(count).isEqualTo(3);
     }
@@ -225,8 +243,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t99_tapList() {
         Fixture f = seedDay();
 
-        var denied = repository.taps(filter(f, null), null, "DENIED", 10, 0);
-        var all = repository.taps(filter(f, null), null, null, 20, 0);
+        var denied = repository.taps(filter(f, null), List.of(), List.of("DENIED"), 10, 0);
+        var all = repository.taps(filter(f, null), List.of(), List.of(), 20, 0);
 
         assertThat(denied).extracting("resultCode", "tapType").containsExactly(org.assertj.core.groups.Tuple.tuple("DENIED_BALANCE", "IN"));
         assertThat(all).hasSize(8);
@@ -257,13 +275,13 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
         attempt(f, "INSUFFICIENT_BALANCE", "Số dư ví không đủ", 8);
         attempt(f, "QR_CODE_EXPIRED", "Mã QR đã hết hạn", 11);
 
-        var denied = repository.taps(filter(f, null), null, "DENIED", 10, 0);
+        var denied = repository.taps(filter(f, null), List.of(), List.of("DENIED"), 10, 0);
 
         assertThat(denied).extracting("source", "resultCode").containsExactly(
                 org.assertj.core.groups.Tuple.tuple("ATTEMPT", "QR_CODE_EXPIRED"), org.assertj.core.groups.Tuple.tuple("EVENT", "DENIED_BALANCE"),
                 org.assertj.core.groups.Tuple.tuple("ATTEMPT", "INSUFFICIENT_BALANCE"));
-        assertThat(repository.countTaps(filter(f, null), null, "DENIED")).isEqualTo(3);
-        assertThat(repository.countTaps(filter(f, null), null, "ALLOW")).isEqualTo(7);
-        assertThat(repository.countTaps(filter(f, null), null, null)).isEqualTo(10);
+        assertThat(repository.countTaps(filter(f, null), List.of(), List.of("DENIED"))).isEqualTo(3);
+        assertThat(repository.countTaps(filter(f, null), List.of(), List.of("ALLOW"))).isEqualTo(7);
+        assertThat(repository.countTaps(filter(f, null), List.of(), List.of())).isEqualTo(10);
     }
 }

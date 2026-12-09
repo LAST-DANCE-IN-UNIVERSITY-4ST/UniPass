@@ -417,3 +417,10 @@ Người gán ghi vào `tblUserRole.GrantedBy`. P0 seed 11 vai trò ở bảng t
 - Đăng xuất thu hồi phiên ở máy chủ ngay. Câu này thay Q21, Q24, Q25 của ngày 17/10.
 - **Chế độ demo (UNI-76, 11/11/2026):** biến `AUTH_STAFF_LOGIN_OTP_ENABLED` trong `.env`. `true` là chế độ chuẩn, đúng như trên. `false` chỉ để trình diễn: đúng mật khẩu thì nhân viên có phiên ngay, không gửi OTP, `IsVerified` giữ nguyên, khóa tài khoản sau 5 lần sai mật khẩu và ép đổi mật khẩu vẫn áp dụng. Server cảnh báo `WARN` khi khởi động với `false`. Đăng ký và quên mật khẩu vẫn cần OTP. Thiếu biến thì server không khởi động. Không đổi bảng hay cột.
 - Mọi OTP (đăng ký, đăng nhập nhân viên, quên mật khẩu) đều 6 chữ số, lưu bản băm trên `tblMfaFactor` cùng mục đích (§4.5), hạn 3 phút, sai 5 lần thì hủy **[Q23, Q54]**.
+
+
+## 8. Nhật ký thay đổi thiết kế
+
+| Ngày | Task | Thay đổi | Lý do |
+|---|---|---|---|
+| 2026-11-23 | UNI-91 Q41 | Migration `V51__ai_model_permissions.sql` thêm hai quyền `AI:READ` (xem tập dữ liệu, phiên bản và thẻ mô hình xếp hạng hành trình) và `AI:MANAGE` (tạo, tải lên, xóa tập dữ liệu; huấn luyện; sửa, xóa, đưa phiên bản vào phục vụ) và gán cho `SYS_ADMIN`. Chỉ thêm dòng `tblPermission` và `tblRolePermission`, không đổi bảng hay cột. Không phải quyền tiền, không nhạy cảm. Ma trận §7: `SYS_ADMIN` nay có sáu quyền (bốn quyền tài khoản và hai quyền AI). Test `IamSeedScenarioTest.t7_permissionMatrix` cập nhật theo | Trang quản trị "Mô hình AI" cần quyền riêng; người dùng chốt `SYS_ADMIN` giữ cả hai (UNI-91 Q41, 23/11/2026) |

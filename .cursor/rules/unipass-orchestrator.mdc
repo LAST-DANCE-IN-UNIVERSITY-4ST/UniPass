@@ -26,7 +26,7 @@ A fare formula lives in one backend. Next.js does not calculate it.
 
 Database: `docs/database/`. Code only P0 tables in `docs/database/00-danh-gia-va-pham-vi.md` unless the user approved a wider scope at step 1.
 
-Thesis pages go to `docs/report/` through the skill `unipass-gen-docs`, one owner's part at a time. Copy-ready sections for one function go to `docs/overview/` through `unipass-overview-docs`. Read those pages before analyzing or coding the function. Domain SRS files live in `docs/specs/`.
+Thesis pages go to `docs/report/` through the skill `unipass-graduation-report`, one owner's part at a time. Copy-ready sections for one function go to `docs/overview/` through `unipass-graduation-report`. Read those pages before analyzing or coding the function. Domain SRS files live in `docs/specs/`.
 
 ## References
 

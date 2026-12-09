@@ -1,0 +1,994 @@
+{
+  "project": "cls-m1a-tuan-anh-thu",
+  "generatedFrom": "mermaid: edit the .mmd files, not this file",
+  "diagrams": [
+    {
+      "id": "cls-m1a-tuan-anh-thu",
+      "name": "Lop thuc the module Thu và phân bổ của Tuấn Anh",
+      "layout": "ortho",
+      "type": "class",
+      "classes": [
+        {
+          "id": "farerule",
+          "name": "FareRule",
+          "attributes": [
+            "-fareRuleId: Integer",
+            "-fareRuleCode: String",
+            "-modeId: Short",
+            "-paymentClass: String",
+            "-baseFareVnd: Integer",
+            "-perKmVnd: Integer",
+            "-distanceBasis: String",
+            "-roundingMode: String",
+            "-roundingUnitVnd: Integer",
+            "-validDuring: String",
+            "-legalDocumentId: Integer",
+            "-status: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "ticketproduct",
+          "name": "TicketProduct",
+          "attributes": [
+            "-ticketProductId: Integer",
+            "-productCode: String",
+            "-productGroup: String",
+            "-coverageScope: String",
+            "-durationUnit: String",
+            "-durationValue: Short",
+            "-validityDays: Short",
+            "-activationPolicy: String",
+            "-requiresScopeRoute: Boolean",
+            "-requiresIdentifiedHolder: Boolean",
+            "-allowsPriorityPrice: Boolean",
+            "-allocationMethod: String",
+            "-isActive: Boolean",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "ticketprice",
+          "name": "TicketPrice",
+          "attributes": [
+            "-ticketPriceId: Integer",
+            "-ticketProductId: Integer",
+            "-riderClass: String",
+            "-priceVnd: Long",
+            "-validDuring: String",
+            "-legalDocumentId: Integer",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "transitaccount",
+          "name": "TransitAccount",
+          "attributes": [
+            "-transitAccountId: UUID",
+            "-passengerId: UUID",
+            "-accountType: String",
+            "-status: String",
+            "-openedAt: OffsetDateTime",
+            "-closedAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "accountbalance",
+          "name": "AccountBalance",
+          "attributes": [
+            "-transitAccountId: UUID",
+            "-balanceVnd: Long",
+            "-overdraftLimitVnd: Long",
+            "-lastLedgerEntryId: Long",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "faremedium",
+          "name": "FareMedium",
+          "attributes": [
+            "-fareMediumId: UUID",
+            "-transitAccountId: UUID",
+            "-mediumType: String",
+            "-tokenHash: byte[]",
+            "-tokenLast4: String",
+            "-keyRef: String",
+            "-status: String",
+            "-issuedAt: OffsetDateTime",
+            "-expiresAt: OffsetDateTime",
+            "-issuedByOrganizationId: Integer",
+            "-blockedAt: OffsetDateTime",
+            "-blockReason: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "ledgerentry",
+          "name": "LedgerEntry",
+          "attributes": [
+            "-ledgerEntryId: Long",
+            "-businessDate: LocalDate",
+            "-postedAt: OffsetDateTime",
+            "-transitAccountId: UUID",
+            "-entryType: String",
+            "-direction: String",
+            "-amountVnd: Long",
+            "-balanceAfterVnd: Long",
+            "-rideId: Long",
+            "-rideBusinessDate: LocalDate",
+            "-ticketOrderId: UUID",
+            "-paymentId: UUID",
+            "-rideAdjustmentId: UUID",
+            "-reversalOfLedgerEntryId: Long",
+            "-reversalOfBusinessDate: LocalDate",
+            "-createdAt: OffsetDateTime"
+          ]
+        },
+        {
+          "id": "ticketorder",
+          "name": "TicketOrder",
+          "attributes": [
+            "-ticketOrderId: UUID",
+            "-orderNo: String",
+            "-channel: String",
+            "-buyerTransitAccountId: UUID",
+            "-holderPassengerId: UUID",
+            "-salesShiftId: UUID",
+            "-soldByStaffId: UUID",
+            "-status: String",
+            "-currencyCode: String",
+            "-subtotalVnd: Long",
+            "-discountVnd: Long",
+            "-totalAmountVnd: Long",
+            "-paidAmountVnd: Long",
+            "-placedAt: OffsetDateTime",
+            "-paidAt: OffsetDateTime",
+            "-issuedAt: OffsetDateTime",
+            "-cancelledAt: OffsetDateTime",
+            "-idempotencyKey: String",
+            "-note: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "ticketorderline",
+          "name": "TicketOrderLine",
+          "attributes": [
+            "-ticketOrderLineId: Long",
+            "-ticketOrderId: UUID",
+            "-lineNo: Short",
+            "-ticketProductId: Integer",
+            "-ticketPriceId: Integer",
+            "-riderClassApplied: String",
+            "-quantity: Short",
+            "-unitPriceVnd: Long",
+            "-lineAmountVnd: Long",
+            "-scopeRouteId: Integer",
+            "-originStopId: Integer",
+            "-destinationStopId: Integer",
+            "-passengerEntitlementId: UUID",
+            "-supplementOfTicketId: UUID",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "passengerticket",
+          "name": "PassengerTicket",
+          "attributes": [
+            "-passengerTicketId: UUID",
+            "-ticketNo: String",
+            "-ticketOrderLineId: Long",
+            "-ticketProductId: Integer",
+            "-transitAccountId: UUID",
+            "-passengerId: UUID",
+            "-fareMediumId: UUID",
+            "-riderClassApplied: String",
+            "-pricePaidVnd: Long",
+            "-scopeRouteId: Integer",
+            "-originStopId: Integer",
+            "-destinationStopId: Integer",
+            "-supplementOfTicketId: UUID",
+            "-status: String",
+            "-purchasedAt: OffsetDateTime",
+            "-activatedAt: OffsetDateTime",
+            "-validFrom: OffsetDateTime",
+            "-validTo: OffsetDateTime",
+            "-allocationStatus: String",
+            "-allocationWindowStart: LocalDate",
+            "-allocationWindowEnd: LocalDate",
+            "-legalDocumentId: Integer",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer",
+            "-refundedVnd: Long",
+            "-refundEffectiveFrom: LocalDate"
+          ]
+        },
+        {
+          "id": "payment",
+          "name": "Payment",
+          "attributes": [
+            "-paymentId: UUID",
+            "-ticketOrderId: UUID",
+            "-transitAccountId: UUID",
+            "-purpose: String",
+            "-method: String",
+            "-direction: String",
+            "-amountVnd: Long",
+            "-status: String",
+            "-providerCode: String",
+            "-providerTxnId: String",
+            "-providerPayload: Map",
+            "-collectedByOrganizationId: Integer",
+            "-salesShiftId: UUID",
+            "-paidAt: OffsetDateTime",
+            "-failureCode: String",
+            "-failureMessage: String",
+            "-ledgerEntryId: Long",
+            "-ledgerBusinessDate: LocalDate",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "physicalcardrequest",
+          "name": "PhysicalCardRequest",
+          "attributes": [
+            "-physicalCardRequestId: UUID",
+            "-requestNo: String",
+            "-channel: String",
+            "-passengerId: UUID",
+            "-phoneNumber: String",
+            "-idNumberHash: byte[]",
+            "-photoFrontKey: String",
+            "-photoBackKey: String",
+            "-portraitKey: String",
+            "-requestedClass: String",
+            "-passengerEntitlementId: UUID",
+            "-deliveryMethod: String",
+            "-deliveryAddress: String",
+            "-ticketOrderId: UUID",
+            "-status: String",
+            "-fareMediumId: UUID",
+            "-submittedAt: OffsetDateTime",
+            "-activatedAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "idempotencykey",
+          "name": "IdempotencyKey",
+          "attributes": [
+            "-idempotencyKey: String",
+            "-userAccountId: UUID",
+            "-requestHash: String",
+            "-responseCode: Integer",
+            "-responseBody: Map",
+            "-status: String",
+            "-createdAt: OffsetDateTime",
+            "-expiresAt: OffsetDateTime"
+          ]
+        },
+        {
+          "id": "ticketrecommendation",
+          "name": "TicketRecommendation",
+          "attributes": [
+            "-recommendationId: UUID",
+            "-transitAccountId: UUID",
+            "-passengerId: UUID",
+            "-modelId: Integer",
+            "-observationStart: LocalDate",
+            "-observationEnd: LocalDate",
+            "-baselineCostVnd: Long",
+            "-candidateCosts: Map",
+            "-recommendedProductId: Integer",
+            "-recommendedRiderClass: String",
+            "-estimatedSavingVnd: Long",
+            "-explanation: Map",
+            "-status: String",
+            "-validUntil: OffsetDateTime",
+            "-generatedAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "passallocation",
+          "name": "PassAllocation",
+          "attributes": [
+            "-passAllocationId: UUID",
+            "-passengerTicketId: UUID",
+            "-windowStart: LocalDate",
+            "-windowEnd: LocalDate",
+            "-isProvisional: Boolean",
+            "-pricePaidVnd: Long",
+            "-totalWeightMilli: Long",
+            "-formulaVersion: String",
+            "-allocationBucket: String",
+            "-status: String",
+            "-calculatedAt: OffsetDateTime",
+            "-settlementRunId: UUID",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "passallocationline",
+          "name": "PassAllocationLine",
+          "attributes": [
+            "-passAllocationLineId: Long",
+            "-passAllocationId: UUID",
+            "-routeId: Integer",
+            "-organizationId: Integer",
+            "-modeId: Short",
+            "-boardingsCount: Integer",
+            "-totalDistanceM: Long",
+            "-baseFareVndUsed: Integer",
+            "-perKmVndUsed: Integer",
+            "-weightMilli: Long",
+            "-allocatedAmountVnd: Long",
+            "-remainderRank: Short",
+            "-createdAt: OffsetDateTime"
+          ]
+        },
+        {
+          "id": "walletpin",
+          "name": "WalletPin",
+          "attributes": [
+            "-transitAccountId: UUID",
+            "-pinHash: String",
+            "-pinSetAt: OffsetDateTime",
+            "-failedAttempts: Short",
+            "-lockedUntil: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "legaldocument",
+          "name": "LegalDocument",
+          "attributes": [
+            "-legalDocumentId: Integer",
+            "-documentCode: String",
+            "-documentNo: String",
+            "-title: String",
+            "-issuingBody: String",
+            "-signedDate: LocalDate",
+            "-effectiveDate: LocalDate",
+            "-documentStatus: String",
+            "-fileKey: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "aimodelregistry",
+          "name": "AiModelRegistry",
+          "attributes": [
+            "-modelId: Integer",
+            "-modelCode: String",
+            "-modelVersion: String",
+            "-modelPurpose: String",
+            "-algorithm: String",
+            "-artifactUri: String",
+            "-metrics: Map",
+            "-status: String",
+            "-activatedAt: OffsetDateTime",
+            "-retiredAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "concessionrefundreceipt",
+          "name": "ConcessionRefundReceipt",
+          "attributes": [
+            "-concessionRefundReceiptId: UUID",
+            "-receiptNo: String",
+            "-passengerId: UUID",
+            "-transitAccountId: UUID",
+            "-passengerEntitlementId: UUID",
+            "-totalRefundVnd: Long",
+            "-balanceAfterVnd: Long",
+            "-approvedAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "concessionrefundline",
+          "name": "ConcessionRefundLine",
+          "attributes": [
+            "-concessionRefundLineId: Long",
+            "-concessionRefundReceiptId: UUID",
+            "-passengerEntitlementId: UUID",
+            "-passengerTicketId: UUID",
+            "-paymentId: UUID",
+            "-lineNo: Short",
+            "-standardPriceVnd: Long",
+            "-concessionPriceVnd: Long",
+            "-differenceVnd: Long",
+            "-validityDays: Short",
+            "-refundDays: Short",
+            "-effectiveFrom: LocalDate",
+            "-refundVnd: Long",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "transportmode",
+          "name": "TransportMode",
+          "attributes": [
+            "-modeId: Short"
+          ]
+        },
+        {
+          "id": "passenger",
+          "name": "Passenger",
+          "attributes": [
+            "-passengerId: UUID"
+          ]
+        },
+        {
+          "id": "organization",
+          "name": "Organization",
+          "attributes": [
+            "-organizationId: Integer"
+          ]
+        },
+        {
+          "id": "staff",
+          "name": "Staff",
+          "attributes": [
+            "-staffId: UUID"
+          ]
+        },
+        {
+          "id": "route",
+          "name": "Route",
+          "attributes": [
+            "-routeId: Integer"
+          ]
+        },
+        {
+          "id": "stop",
+          "name": "Stop",
+          "attributes": [
+            "-stopId: Integer"
+          ]
+        },
+        {
+          "id": "passengerentitlement",
+          "name": "PassengerEntitlement",
+          "attributes": [
+            "-passengerEntitlementId: UUID"
+          ]
+        },
+        {
+          "id": "useraccount",
+          "name": "UserAccount",
+          "attributes": [
+            "-userAccountId: UUID"
+          ]
+        },
+        {
+          "id": "settlementrun",
+          "name": "SettlementRun",
+          "attributes": [
+            "-settlementRunId: UUID"
+          ]
+        }
+      ],
+      "relations": [
+        {
+          "type": "association",
+          "from": "farerule",
+          "to": "transportmode",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "modeId"
+        },
+        {
+          "type": "association",
+          "from": "farerule",
+          "to": "legaldocument",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "legalDocumentId"
+        },
+        {
+          "type": "composition",
+          "from": "ticketproduct",
+          "to": "ticketprice",
+          "fromMult": "1",
+          "toMult": "1..*",
+          "name": "ticketProductId"
+        },
+        {
+          "type": "association",
+          "from": "ticketprice",
+          "to": "legaldocument",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "legalDocumentId"
+        },
+        {
+          "type": "aggregation",
+          "from": "passenger",
+          "to": "transitaccount",
+          "fromMult": "0..1",
+          "toMult": "0..*",
+          "name": "passengerId"
+        },
+        {
+          "type": "composition",
+          "from": "transitaccount",
+          "to": "accountbalance",
+          "fromMult": "1",
+          "toMult": "1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "aggregation",
+          "from": "transitaccount",
+          "to": "faremedium",
+          "fromMult": "0..1",
+          "toMult": "0..*",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "faremedium",
+          "to": "organization",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "issuedByOrganizationId"
+        },
+        {
+          "type": "composition",
+          "from": "transitaccount",
+          "to": "ledgerentry",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "ledgerentry",
+          "to": "ticketorder",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "ticketOrderId"
+        },
+        {
+          "type": "association",
+          "from": "ledgerentry",
+          "to": "payment",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "paymentId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "buyerTransitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "passenger",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "holderPassengerId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "staff",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "soldByStaffId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorder",
+          "to": "ticketorderline",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "ticketOrderId"
+        },
+        {
+          "type": "association",
+          "from": "ticketproduct",
+          "to": "ticketorderline",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "ticketProductId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "ticketprice",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "ticketPriceId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "route",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "scopeRouteId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "stop",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "originStopId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "stop",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "destinationStopId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "passengerentitlement",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "passengerEntitlementId"
+        },
+        {
+          "type": "association",
+          "from": "ticketorderline",
+          "to": "passengerticket",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "supplementOfTicketId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "ticketorderline",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "ticketOrderLineId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "ticketproduct",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "ticketProductId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "passenger",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "faremedium",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "fareMediumId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "route",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "scopeRouteId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "stop",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "originStopId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "stop",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "destinationStopId"
+        },
+        {
+          "type": "association",
+          "from": "passengerticket",
+          "to": "passengerticket",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "supplementOfTicketId"
+        },
+        {
+          "type": "association",
+          "from": "payment",
+          "to": "ticketorder",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "ticketOrderId"
+        },
+        {
+          "type": "association",
+          "from": "payment",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "payment",
+          "to": "organization",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "collectedByOrganizationId"
+        },
+        {
+          "type": "association",
+          "from": "physicalcardrequest",
+          "to": "passenger",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "physicalcardrequest",
+          "to": "passengerentitlement",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "passengerEntitlementId"
+        },
+        {
+          "type": "association",
+          "from": "physicalcardrequest",
+          "to": "ticketorder",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "ticketOrderId"
+        },
+        {
+          "type": "association",
+          "from": "physicalcardrequest",
+          "to": "faremedium",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "fareMediumId"
+        },
+        {
+          "type": "association",
+          "from": "idempotencykey",
+          "to": "useraccount",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "userAccountId"
+        },
+        {
+          "type": "association",
+          "from": "ticketrecommendation",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "ticketrecommendation",
+          "to": "passenger",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "ticketrecommendation",
+          "to": "aimodelregistry",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "modelId"
+        },
+        {
+          "type": "association",
+          "from": "ticketrecommendation",
+          "to": "ticketproduct",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "recommendedProductId"
+        },
+        {
+          "type": "association",
+          "from": "passallocation",
+          "to": "passengerticket",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerTicketId"
+        },
+        {
+          "type": "association",
+          "from": "passallocation",
+          "to": "settlementrun",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "settlementRunId"
+        },
+        {
+          "type": "composition",
+          "from": "passallocation",
+          "to": "passallocationline",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "passAllocationId"
+        },
+        {
+          "type": "association",
+          "from": "passallocationline",
+          "to": "route",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "routeId"
+        },
+        {
+          "type": "association",
+          "from": "passallocationline",
+          "to": "organization",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "organizationId"
+        },
+        {
+          "type": "association",
+          "from": "walletpin",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundreceipt",
+          "to": "passenger",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundreceipt",
+          "to": "transitaccount",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundreceipt",
+          "to": "passengerentitlement",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerEntitlementId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundline",
+          "to": "concessionrefundreceipt",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "concessionRefundReceiptId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundline",
+          "to": "passengerentitlement",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerEntitlementId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundline",
+          "to": "passengerticket",
+          "fromMult": "0..*",
+          "toMult": "1",
+          "name": "passengerTicketId"
+        },
+        {
+          "type": "association",
+          "from": "concessionrefundline",
+          "to": "payment",
+          "fromMult": "0..*",
+          "toMult": "0..1",
+          "name": "paymentId"
+        }
+      ]
+    }
+  ]
+}

@@ -83,6 +83,10 @@ export type Journey = {
   legs: JourneyLeg[]
   guide: GuideStep[]
   comparison?: JourneyComparison
+  /** Share of each factor in the AI score (not positive, not money). Empty when the rule ranked. */
+  contrib?: Record<string, number>
+  /** Probability the AI model gives this journey among the suggested ones (0 to 1); absent when the rule ranked. Not money. */
+  choiceProbability?: number
 }
 
 export type JourneyEmptyReason = "NONE" | "NO_NEARBY_ORIGIN_STOP" | "NO_NEARBY_DESTINATION_STOP" | "NOT_CONNECTED"
@@ -98,6 +102,12 @@ export type JourneyRecommendResponse = {
   lowWallet: boolean
   emptyReason: JourneyEmptyReason
   journeys: Journey[]
+  /** The AI model code that ordered the journeys, or FALLBACK_RULE when the fixed rule did. */
+  rankingModel: string
+  rankingModelVersion: string
+  /** Id and signed proof of this search; present only for a logged-in passenger when journeys were found (SPECS 1.49, 1.52). */
+  queryId?: string | null
+  resultToken?: string | null
 }
 
 /**

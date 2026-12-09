@@ -18,8 +18,6 @@ export interface TopUpOutcomeProps {
   paidAt?: string | null
   /** Balance after the credit, when known. */
   balanceVnd?: number | null
-  /** True when the money is simulated; the screen says so. */
-  sandbox: boolean
   /** "Về ví". */
   onBackToWallet: () => void
   /** "Nạp thêm": back to the amount form. */

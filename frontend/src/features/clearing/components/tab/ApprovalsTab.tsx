@@ -1,13 +1,12 @@
 "use client"
 
 import React, { useState } from "react"
-import { Table, Tag, Empty, Button, Tooltip, Modal, Descriptions } from "antd"
+import { Table, Tag, Empty, Button, Tooltip, Modal } from "antd"
 import type { TableColumnsType } from "antd"
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   EyeOutlined,
-  PaperClipOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons"
 import type { SettlementApproval } from "../../../../types/clearing"
@@ -19,6 +18,16 @@ import { useTranslation } from "../../../../lib/i18n/i18nContext"
 
 interface ApprovalsTabProps {
   approvals?: SettlementApproval[]
+}
+
+// One row of the decision pop-up: a fixed-width label and a value cell that is allowed to shrink (minmax(0, 1fr)).
+function DetailRow({ label, children, last = false }: { label: string; children: React.ReactNode; last?: boolean }) {
+  return (
+    <div className={`grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] ${last ? "" : "border-b border-border"}`}>
+      <div className="bg-surface-muted/60 px-3 py-2.5 text-xs font-semibold text-text-muted sm:border-r border-border">{label}</div>
+      <div className="min-w-0 px-3 py-2.5">{children}</div>
+    </div>
+  )
 }
 
 export function ApprovalsTab({ approvals = [] }: ApprovalsTabProps) {
@@ -201,52 +210,50 @@ export function ApprovalsTab({ approvals = [] }: ApprovalsTabProps) {
             Đóng
           </Button>,
         ]}
-        width={650}
+        width="min(650px, 94vw)"
         destroyOnHidden
       >
         {detailApproval && (
           <div className="space-y-4 py-2">
-            <Descriptions bordered size="small" column={1} styles={{ label: { width: 170, fontWeight: 600 } }}>
-              <Descriptions.Item label="Cấp thẩm định">
-                <span className="font-semibold text-text">
+            {/* A plain grid, not a table: the label column has a fixed width and the value column is minmax(0, 1fr), so a long file
+                name or reason wraps or is cut inside its cell and can never push the layout past the pop-up. */}
+            <div className="rounded-lg border border-border overflow-hidden text-sm">
+              <DetailRow label="Cấp thẩm định">
+                <div className="font-semibold text-text break-words">
                   {isModalL1
                     ? "Cấp 1 — Trung tâm Quản lý & Điều hành Giao thông công cộng (FMC)"
                     : "Cấp 2 — Sở Giao thông Vận tải & Sở Tài chính"}
-                </span>
-                <span className="text-xs text-text-muted ml-2">
-                  (Lần #{detailApproval.stepNo} • Phiên bản V{detailApproval.runVersion || 1})
-                </span>
-              </Descriptions.Item>
-              <Descriptions.Item label="Quyết định">
+                </div>
+                <div className="text-xs text-text-muted mt-0.5">
+                  Lần #{detailApproval.stepNo} • Phiên bản V{detailApproval.runVersion || 1}
+                </div>
+              </DetailRow>
+              <DetailRow label="Quyết định">
                 {detailApproval.decision === "APPROVED" ? (
-                  <Tag icon={<CheckCircleOutlined />} color="success" className="font-semibold">
+                  <Tag icon={<CheckCircleOutlined />} color="success" className="font-semibold !m-0">
                     Đồng ý phê duyệt chính thức
                   </Tag>
                 ) : (
-                  <Tag icon={<CloseCircleOutlined />} color="error" className="font-semibold">
+                  <Tag icon={<CloseCircleOutlined />} color="error" className="font-semibold !m-0">
                     Từ chối phê duyệt hồ sơ
                   </Tag>
                 )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Người quyết định">
-                <div>
-                  <div className="font-bold text-text">{modalName}</div>
-                  <div className="text-xs text-text-muted">{modalOrg}</div>
-                </div>
-              </Descriptions.Item>
-              <Descriptions.Item label="Thời điểm quyết định">
-                <span className="text-xs font-semibold text-text">
-                  {formatDateTime(detailApproval.decidedAt)}
-                </span>
-              </Descriptions.Item>
-              <Descriptions.Item label="Ý kiến / Lý do thẩm định">
-                <div className="text-xs text-text leading-relaxed bg-surface-muted/60 p-2.5 rounded border border-border/60">
+              </DetailRow>
+              <DetailRow label="Người quyết định">
+                <div className="font-bold text-text break-words">{modalName}</div>
+                <div className="text-xs text-text-muted break-words">{modalOrg}</div>
+              </DetailRow>
+              <DetailRow label="Thời điểm quyết định">
+                <span className="text-xs font-semibold text-text">{formatDateTime(detailApproval.decidedAt)}</span>
+              </DetailRow>
+              <DetailRow label="Ý kiến / Lý do thẩm định">
+                <div className="text-xs text-text leading-relaxed bg-surface-muted/60 p-2.5 rounded border border-border/60 whitespace-pre-wrap break-words">
                   {detailApproval.comment || "Không có ý kiến bổ sung."}
                 </div>
-              </Descriptions.Item>
-              <Descriptions.Item label="Văn bản & Bằng chứng">
+              </DetailRow>
+              <DetailRow label="Văn bản & Bằng chứng" last>
                 {detailApproval.evidenceFiles && detailApproval.evidenceFiles.length > 0 ? (
-                  <div className="space-y-1.5 w-full mt-1">
+                  <div className="space-y-1.5 w-full min-w-0">
                     {detailApproval.evidenceFiles.map((f, idx) => {
                       const fId = f.statementEvidenceId ?? f.evidenceId ?? `modal-appr-${idx}`
                       const fileUrl = `${apiBasePath()}/settlement-runs/${detailApproval.settlementRunId}/decision-evidence/${fId}/download`
@@ -267,8 +274,8 @@ export function ApprovalsTab({ approvals = [] }: ApprovalsTabProps) {
                 ) : (
                   <span className="text-xs text-text-muted">Không có tệp văn bản đính kèm</span>
                 )}
-              </Descriptions.Item>
-            </Descriptions>
+              </DetailRow>
+            </div>
           </div>
         )}
       </Modal>

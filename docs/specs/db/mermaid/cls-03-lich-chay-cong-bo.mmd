@@ -1,0 +1,121 @@
+%% id: cls-03-lich-chay-cong-bo
+%% name: Lop thuc the Lịch chạy đã công bố
+classDiagram
+  class TimetableNotice {
+    -timetableNoticeId: Integer
+    -noticeCode: String
+    -noticeNumber: String
+    -operatorName: String
+    -title: String
+    -sourceUrl: String
+    -publishedOn: LocalDate
+    -effectiveFrom: LocalDate
+  }
+  class RouteServiceWindow {
+    -routeServiceWindowId: Integer
+    -timetableNoticeId: Integer
+    -routeCode: String
+    -routeName: String
+    -terminalAName: String
+    -terminalBName: String
+    -headwayMinutes: String
+    -terminalAFirst: LocalTime
+    -terminalALast: LocalTime
+    -terminalBFirst: LocalTime
+    -terminalBLast: LocalTime
+    -tripsPerDay: Integer
+    -vehicleCount: Integer
+    -terminalALatitude: BigDecimal
+    -terminalALongitude: BigDecimal
+    -terminalBLatitude: BigDecimal
+    -terminalBLongitude: BigDecimal
+  }
+  class TerminalDeparture {
+    -terminalDepartureId: Integer
+    -routeServiceWindowId: Integer
+    -directionCode: String
+    -terminalName: String
+    -vehicleNo: Short
+    -departTime: LocalTime
+    -sortOrder: Short
+  }
+  class MetroLineSnapshot {
+    -metroLineSnapshotId: Integer
+    -lineCode: String
+    -lineName: String
+    -operatingHoursText: String
+    -status: String
+    -sourceUrl: String
+    -fetchedOn: LocalDate
+  }
+  class MetroStationSnapshot {
+    -metroStationSnapshotId: Integer
+    -metroLineSnapshotId: Integer
+    -stationSlug: String
+    -stationName: String
+    -sortOrder: Short
+    -address: String
+    -latitude: BigDecimal
+    -longitude: BigDecimal
+    -publishedDistanceM: Integer
+    -stationType: String
+    -status: String
+    -hoursStart: LocalTime
+    -hoursEnd: LocalTime
+    -frequencyText: String
+    -frequencyMin: Short
+    -frequencyMax: Short
+    -hasParking: Boolean
+    -hasElevator: Boolean
+    -hasWc: Boolean
+    -hasWifi: Boolean
+  }
+  class MetroStationDeparture {
+    -metroStationDepartureId: Integer
+    -metroStationSnapshotId: Integer
+    -dayType: String
+    -directionCode: String
+    -departTime: LocalTime
+    -arriveTime: LocalTime
+    -dwellSeconds: Integer
+    -originName: String
+    -destName: String
+    -sortOrder: Integer
+  }
+  class PublishedRouteStop {
+    -publishedRouteStopId: Integer
+    -routeServiceWindowId: Integer
+    -directionCode: String
+    -sortOrder: Short
+    -stopName: String
+    -latitude: BigDecimal
+    -longitude: BigDecimal
+  }
+  class Route {
+    -routeId: Integer
+    -routeCode: String
+    -routeName: String
+    -modeId: Short
+    -routeKind: String
+    -isSubsidized: Boolean
+    -openedDate: LocalDate
+    -closedDate: LocalDate
+    -status: String
+  }
+  class Stop {
+    -stopId: Integer
+    -stopCode: String
+    -stopName: String
+    -stopKind: String
+    -parentStopId: Integer
+    -latitude: BigDecimal
+    -longitude: BigDecimal
+    -zoneCode: String
+    -status: String
+  }
+  RouteServiceWindow "0..*" --> "1" TimetableNotice : timetableNoticeId
+  TerminalDeparture "0..*" --> "1" RouteServiceWindow : routeServiceWindowId
+  MetroStationSnapshot "0..*" --> "1" MetroLineSnapshot : metroLineSnapshotId
+  MetroStationDeparture "0..*" --> "1" MetroStationSnapshot : metroStationSnapshotId
+  PublishedRouteStop "0..*" --> "1" RouteServiceWindow : routeServiceWindowId
+  Stop "0..*" --> "0..1" Stop : parentStopId

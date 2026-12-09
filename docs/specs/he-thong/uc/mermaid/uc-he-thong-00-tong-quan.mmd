@@ -1,0 +1,70 @@
+%% id: uc-he-thong-00-tong-quan
+%% name: UC tong quan he thong UniPass
+%% srs: dangnhap=UP-IAM-02, dangky=UP-IAM-18, vi=UP-WAL-01, the=UP-WAL-02, gia=UP-FARE-01, ve=UP-SALE-01, cuoc=UP-WAL-05, phanbo=UP-CLR-03, mang=UP-NET-01, quet=UP-RIDE-01, goiy=UP-NET-05, lichsu=UP-RIDE-01, hoso=UP-PAX-01, cccd=UP-PAX-01, miengiam=UP-PAX-03, thongke=UP-AI-01, ky=UP-CLR-24, trinh=UP-CLR-14, xacnhan=UP-CLR-13, duyet=UP-CLR-06, xem=UP-CLR-35
+flowchart LR
+  user((Người dùng))
+  pax((Hành khách))
+  xin((Người xin thẻ vật lý))
+  tx((Tài xế))
+  dv((Nhân viên đối soát))
+  bz((Nhân viên bù trừ))
+  lap((Người lập kỳ))
+  kt((Kế toán nhà vận hành))
+  nd((Người duyệt))
+  tt((Cán bộ Trung tâm QL và ĐH))
+  gtvt((Cán bộ Sở GTVT))
+  tc((Cán bộ Sở Tài chính))
+  subgraph S["UniPass - Hệ thống vé điện tử liên thông"]
+    dangnhap([Đăng nhập])
+    dangky([Đăng ký tài khoản])
+    vi([Dùng ví và nạp tiền])
+    the([Dùng thẻ và mã QR])
+    gia([Tra giá vé lượt])
+    ve([Mua và quản lý vé thời gian])
+    cuoc([Trả cước chuyến đi])
+    phanbo([Chạy phân bổ doanh thu vé])
+    mang([Xem mạng lưới và lịch chạy])
+    quet([Quẹt thẻ lên và xuống])
+    goiy([Xem gợi ý hành trình])
+    lichsu([Xem lịch sử chuyến đi])
+    ca([Quản lý ca xe])
+    hoso([Quản lý hồ sơ cá nhân])
+    cccd([Xác thực căn cước])
+    miengiam([Duyệt minh chứng miễn giảm])
+    thongke([Xem thống kê quẹt thẻ])
+    ky([Quản lý kỳ quyết toán])
+    trinh([Trình duyệt kỳ])
+    xacnhan([Xác nhận sao kê])
+    duyet([Duyệt kỳ])
+    xem([Xem kỳ quyết toán])
+  end
+  user --> dangnhap
+  pax --> dangky
+  pax --> vi
+  pax --> the
+  xin --> the
+  pax --> gia
+  pax --> ve
+  pax --> cuoc
+  bz --> phanbo
+  pax --> mang
+  pax --> quet
+  pax --> goiy
+  pax --> lichsu
+  tx --> ca
+  pax --> hoso
+  pax --> cccd
+  dv --> cccd
+  pax --> miengiam
+  dv --> miengiam
+  dv --> thongke
+  lap --> ky
+  lap --> trinh
+  kt --> xacnhan
+  nd --> duyet
+  lap --> xem
+  kt --> xem
+  nd --> xem
+  tt -->|generalization| nd
+  gtvt -->|generalization| nd
+  tc -->|generalization| nd
