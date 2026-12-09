@@ -45,12 +45,33 @@ public final class NotificationDeepLink {
                     new Link("Xem kỳ đối soát", withId("/settlement", runId));
             case SETTLEMENT_STATEMENT_READY, SETTLEMENT_STATEMENT_CONFIRMED, SETTLEMENT_STATEMENT_DISPUTED ->
                     new Link("Xem sao kê", withId("/statements", statementId));
-            case WALLET_TOPUP, WALLET_TOPUP_FAILED, TAP_DENIED_INSUFFICIENT_BALANCE -> new Link("Mở ví", "/wallet");
+            case WALLET_TOPUP, WALLET_TOPUP_FAILED -> new Link("Mở ví", "/wallet");
+            case TAP_DENIED_INSUFFICIENT_BALANCE -> topUpLink(payload);
             case TICKET_PURCHASED, TICKET_ACTIVATED, TICKET_CANCELLED -> new Link("Xem vé", "/tickets");
             case RIDE_CHARGED -> new Link("Xem chuyến đi", "/trips");
             case IDENTITY_REVIEWED, IDENTITY_RECEIVED, ENTITLEMENT_REVIEWED, ENTITLEMENT_RECEIVED -> new Link("Xem hồ sơ", "/profile");
             case IDENTITY_SUBMITTED, ENTITLEMENT_SUBMITTED -> new Link("Xem hồ sơ chờ duyệt", "/entitlements/review");
         });
+    }
+
+    // A short-balance notice opens the top-up form. The amount is only attached when it is a real top-up (multiple of 1,000).
+    private static Link topUpLink(JsonNode payload) {
+        Long amount = longOf(payload, "topUpVnd");
+        if (amount == null || amount < TopUpSuggestion.MIN_VND || amount > TopUpSuggestion.MAX_VND || amount % TopUpSuggestion.STEP_VND != 0) {
+            return new Link("Nạp tiền", "/wallet?tab=topup");
+        }
+        return new Link("Nạp tiền", "/wallet?tab=topup&amount=" + amount);
+    }
+
+    private static Long longOf(JsonNode payload, String key) {
+        if (payload == null || !payload.isObject()) {
+            return null;
+        }
+        JsonNode value = payload.get(key);
+        if (value == null || !value.isIntegralNumber()) {
+            return null;
+        }
+        return value.longValue();
     }
 
     private static String withId(String listPath, String id) {

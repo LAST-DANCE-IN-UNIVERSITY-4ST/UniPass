@@ -6,8 +6,7 @@ import { aUser, fail, installFakeApi, ok, setCsrfCookie, typeOtp } from "../../s
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/register" }))
 
-function fillAccount(fullName: string, email: string, password: string): void {
-  fireEvent.change(screen.getByLabelText("Họ và tên"), { target: { value: fullName } })
+function fillAccount(email: string, password: string): void {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } })
   fireEvent.change(screen.getByLabelText("Mật khẩu"), { target: { value: password } })
   fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), { target: { value: password } })
@@ -23,7 +22,7 @@ describe("RegisterForm", () => {
       "POST /api/v1/auth/register/verify-otp": ok(aUser({ fullName: "Nguyễn Văn A" })),
     })
     render(<RegisterForm />)
-    fillAccount("Nguyễn Văn A", "passenger@unipass.local", "Password@123")
+    fillAccount("passenger@unipass.local", "Password@123")
     await screen.findByRole("button", { name: "Xác minh và tạo tài khoản" })
 
     // When
@@ -35,7 +34,7 @@ describe("RegisterForm", () => {
     expect(calls.find((call) => call.url.endsWith("/register/verify-otp"))?.body).toEqual({
       email: "passenger@unipass.local",
       code: "123456",
-      fullName: "Nguyễn Văn A",
+      fullName: "passenger@unipass.local",
     })
   })
 
@@ -46,7 +45,7 @@ describe("RegisterForm", () => {
     render(<RegisterForm />)
 
     // When
-    fillAccount("Nguyễn Văn A", "passenger@unipass.local", "Password@123")
+    fillAccount("passenger@unipass.local", "Password@123")
 
     // Then — SPECS §1.6 mục 25; ErrorCode.EMAIL_ALREADY_REGISTERED
     expect(await screen.findByText("Email đã được đăng ký")).toBeTruthy()
@@ -59,7 +58,7 @@ describe("RegisterForm", () => {
     render(<RegisterForm />)
 
     // When
-    fillAccount("Nguyễn Văn A", "passenger@unipass.local", "password")
+    fillAccount("passenger@unipass.local", "password")
 
     // Then — SPECS §1.8 mục 30 (UP-IAM-28)
     expect(await screen.findByText("Mật khẩu chưa đạt các điều kiện bên dưới")).toBeTruthy()
@@ -74,11 +73,10 @@ describe("RegisterForm", () => {
       "POST /api/v1/auth/register/verify-otp": ok(aUser({ fullName: "Nguyễn Văn B" })),
     })
     render(<RegisterForm />)
-    fillAccount("Nguyễn Văn A", "passenger@unipass.local", "Password@123")
+    fillAccount("passenger@unipass.local", "Password@123")
     fireEvent.click(await screen.findByRole("button", { name: "Quay lại sửa email" }))
 
     // When
-    fireEvent.change(screen.getByLabelText("Họ và tên"), { target: { value: "Nguyễn Văn B" } })
     fireEvent.click(screen.getByRole("button", { name: "Tiếp tục nhập mã" }))
     await screen.findByRole("button", { name: "Xác minh và tạo tài khoản" })
     typeOtp(document.body, "123456")
@@ -87,6 +85,6 @@ describe("RegisterForm", () => {
     // Then — SPECS §6.1 R3 (UNI-13 Q80: the same email would get 409)
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
     expect(calls.filter((call) => call.url === "/api/v1/auth/register")).toHaveLength(1)
-    expect(calls.find((call) => call.url.endsWith("/register/verify-otp"))?.body).toMatchObject({ fullName: "Nguyễn Văn B" })
+    expect(calls.find((call) => call.url.endsWith("/register/verify-otp"))?.body).toMatchObject({ fullName: "passenger@unipass.local" })
   })
 })

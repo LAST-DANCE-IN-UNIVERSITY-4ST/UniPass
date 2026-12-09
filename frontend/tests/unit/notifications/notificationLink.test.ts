@@ -36,7 +36,7 @@ describe("notificationHref (T19, T20)", () => {
     ["SETTLEMENT_STATEMENT_DISPUTED", { operatorStatementId: STATEMENT }, `/statements/${STATEMENT}`],
     ["WALLET_TOPUP", {}, "/wallet"],
     ["WALLET_TOPUP_FAILED", {}, "/wallet"],
-    ["TAP_DENIED_INSUFFICIENT_BALANCE", {}, "/wallet"],
+    ["TAP_DENIED_INSUFFICIENT_BALANCE", {}, "/wallet?tab=topup"],
     ["TICKET_PURCHASED", {}, "/tickets"],
     ["TICKET_ACTIVATED", {}, "/tickets"],
     ["TICKET_CANCELLED", {}, "/tickets"],
@@ -49,6 +49,12 @@ describe("notificationHref (T19, T20)", () => {
     ["ENTITLEMENT_SUBMITTED", {}, "/entitlements/review"],
   ])("T19 T20 %s %j opens %s", (code, ids, expected) => {
     expect(notificationHref(notification(code, ids))).toBe(expected)
+  })
+
+  it("a short balance opens the top-up form with 10,000 filled", () => {
+    const item = notification("TAP_DENIED_INSUFFICIENT_BALANCE")
+    item.payload = JSON.stringify({ code: "TAP_DENIED_INSUFFICIENT_BALANCE", topUpVnd: 10000 })
+    expect(notificationHref(item)).toBe("/wallet?tab=topup&amount=10000")
   })
 
   it("T19 a payload with no readable code has no page", () => {

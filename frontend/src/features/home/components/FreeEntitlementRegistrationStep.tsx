@@ -9,6 +9,7 @@ import { listMyEntitlements } from "../../../services/entitlementService"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { purchaseEntitlementGate } from "../../tickets/lib/purchaseEntitlementGate"
 import { EntitlementApplyForm } from "../../entitlement/components/EntitlementApplyForm"
+import type { SubmitEntitlementInput } from "../../../services/entitlementService"
 import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
 import { AutoElderlyConcessionPanel } from "../../profile/components/AutoElderlyConcessionPanel"
 import { SeniorWaitTip } from "../../identity/components/SeniorCccdToast"
@@ -27,10 +28,19 @@ function isAutoElderlyActive(rows: EntitlementApplicationDto[]): boolean {
 type Props = {
   identityApproved: boolean
   onContinue: (justSubmittedEntitlementId?: string) => void
+  /** Citizen ID read on the previous step, not yet filed. */
+  identitySeed?: { fullName?: string; dateOfBirth?: string }
+  /** Store the proof and continue. The confirm screen files it. */
+  onHoldContinue?: (input: SubmitEntitlementInput) => void
+  resumeDraft?: SubmitEntitlementInput | null
+  /** Bump to reload after staff approve or reject. */
+  refreshKey?: number
+  /** Back to the citizen-ID step. Proof already entered stays on this step. */
+  onStepBack?: () => void
 }
 
 /** Bước nộp minh chứng trên đăng ký đối tượng ưu tiên: miễn phí và học sinh, công nhân. */
-export function FreeEntitlementRegistrationStep({ identityApproved, onContinue }: Props) {
+export function FreeEntitlementRegistrationStep({ identityApproved, onContinue, identitySeed, onHoldContinue, refreshKey = 0, resumeDraft = null, onStepBack }: Props) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -64,7 +74,7 @@ export function FreeEntitlementRegistrationStep({ identityApproved, onContinue }
     )
   }
 
-  if (!identityApproved) {
+  if (!identityApproved && !onHoldContinue) {
     return (
       <PurchaseStepShell
         icon={GiftOutlined}
@@ -134,6 +144,11 @@ export function FreeEntitlementRegistrationStep({ identityApproved, onContinue }
         verificationUnlocked
         excludeEntitlementCodes={AUTO_FREE_CODES}
         compactUi
+        identitySeed={identitySeed}
+        onHoldContinue={onHoldContinue}
+        resumeDraft={resumeDraft}
+        onStepBack={onStepBack}
+        refreshKey={refreshKey}
         onApplicationsChange={setRows}
         onSubmitted={(created) => {
           const next = [

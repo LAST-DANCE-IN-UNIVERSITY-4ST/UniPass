@@ -197,8 +197,15 @@ function HistoryList({
   return (
     <ul className="m-0 list-none divide-y divide-border p-0" role="list">
       {rows.map((row) => (
-        <li key={row.key} className="flex items-center gap-2 py-3 first:pt-0">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">{row.title}</span>
+        <li key={row.key} className="flex items-start gap-2 py-3 first:pt-0">
+          <span className="min-w-0 flex-1 text-sm font-medium text-text">
+            <span className="block truncate">{row.title}</span>
+            {row.status === "REJECTED" && row.rejectReason ? (
+              <span className="mt-1 block whitespace-normal text-xs font-normal text-danger">
+                {row.rejectReason}
+              </span>
+            ) : null}
+          </span>
           <ReviewStatusTag status={row.status} />
           <Button
             type="text"

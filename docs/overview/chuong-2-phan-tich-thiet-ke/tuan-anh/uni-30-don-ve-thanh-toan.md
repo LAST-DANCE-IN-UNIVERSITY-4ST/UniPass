@@ -74,6 +74,15 @@ Ví dụ kiểm thử. Căn cước đã duyệt không có ảnh, ảnh mặt t
 
 Bảng giá cho màn mua vé. Hệ thống trả một lần giá chuẩn, giá ưu tiên và giá hành khách phải trả hôm nay cho từng vé thời hạn, bằng một truy vấn giá cho cả danh sách [8]. Giá lấy từ bảng giá đã nạp: ví dụ vé tháng 500.000 đồng, giá ưu tiên 250.000 đồng [9].
 
+## 2.7. Lưu ý cho hành khách — đối chiếu hệ thống vé điện tử Hà Nội
+
+Nội dung dưới đây ghi vào tài liệu thiết kế ngày 07/12/2026 để copy lên màn mua vé và hướng dẫn CSKH [10].
+
+1. **Vé định kỳ (tháng, tuần, ngày)** mua hoặc gia hạn trực tuyến tại Hà Nội: thông lệ TRAMOC là **không** hoàn trả, rút tiền hay chuyển đổi loại vé; cần hiển thị rõ **trước** khi khách xác nhận thanh toán.
+2. **Vé lượt qua ví:** mỗi chuyến buýt điện tử tạm giữ cước đến cuối tuyến khi lên xe và hoàn phần thừa khi xuống đúng cự ly — cùng nguyên tắc với mô tả công khai của TRAMOC [10].
+3. **Mua vé trước khi có miễn giảm:** trên kênh trực tuyến HN, khách đã mua gói vé rồi mới được duyệt ưu tiên/miễn phí **thường không** được hoàn chênh lệch tự động; cần hướng dẫn liên hệ Trung tâm QL và Điều hành GT (1 Kim Mã, Giảng Võ; 0798.39.1998) cho trường hợp đặc biệt. **UniPass** (UNI-90) trong phạm vi demo **có** hoàn chênh lệch khi duyệt hồ sơ sau khi đã mua vé tháng — phải nói rõ đây là tính năng demo, không đồng nhất TRAMOC [10].
+4. **Thứ tự khuyến nghị:** xác thực CCCD, nộp hồ sơ ưu tiên/miễn phí và chờ khoảng **2–5 ngày làm việc**, rồi mới mua vé ưu tiên hoặc vé liên thông [11].
+
 **Kết đoạn.** Phần này nêu sáu yêu cầu, các quy tắc kèm ví dụ 250.000 đồng, luồng tạo đơn và thanh toán, dữ liệu lưu và các điểm chưa chốt của chức năng.
 
 ## Tài liệu tham chiếu
@@ -87,3 +96,5 @@ Bảng giá cho màn mua vé. Hệ thống trả một lần giá chuẩn, giá 
 [7] Báo cáo chạy kiểm thử của chức năng đơn vé, ngày 30/10/2026. (.vibe/UNI-30/TEST.md)
 [8] Bản đặc tả mục 4.15 của nhiệm vụ UNI-97, các câu trả lời của người phụ trách ngày 07/12/2026 về điều kiện vé dài hạn và hiệu lực ảnh khuôn mặt (`.vibe/UNI-97/SPECS.md`).
 [9] Bản ghi kiểm thử mục 4.15 của nhiệm vụ UNI-97, các ca vé dài hạn và bảng giá, ngày 07/12/2026 (`.vibe/UNI-97/TEST.md`).
+[10] Thiết kế cơ sở dữ liệu nhóm 06, mục 1.1 Lưu ý thực tế hệ thống vé điện tử Hà Nội (TRAMOC), ghi ngày 07/12/2026. (`docs/database/06-ticket-sales.md`)
+[11] Thiết kế cơ sở dữ liệu nhóm 03, quy tắc nghiệp vụ mục 5 thời gian xét duyệt. (`docs/database/03-passenger-identity-entitlement.md`)

@@ -31,15 +31,6 @@ function formatVnd(amount: number): string {
   return `${amount.toLocaleString("vi-VN")} ₫`
 }
 
-function ttlSecondsFromQr(qr: QrCodeDto): number {
-  const issued = Date.parse(qr.issuedAt)
-  const expires = Date.parse(qr.expiresAt)
-  if (Number.isNaN(issued) || Number.isNaN(expires) || expires <= issued) {
-    return DEFAULT_QR_TTL_SECONDS
-  }
-  return Math.max(1, Math.round((expires - issued) / 1000))
-}
-
 function remainingSeconds(expiresAt: string): number {
   const expires = Date.parse(expiresAt)
   if (Number.isNaN(expires)) {
@@ -75,7 +66,6 @@ export function MyCardPanel() {
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [ticketError, setTicketError] = useState<string | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
-  const [ttlSeconds, setTtlSeconds] = useState(DEFAULT_QR_TTL_SECONDS)
   const [secondsToRefresh, setSecondsToRefresh] = useState(DEFAULT_QR_TTL_SECONDS)
   const [activeRide, setActiveRide] = useState<RideHistory | null>(null)
   const [completedReceipt, setCompletedReceipt] = useState<RideHistory | null>(null)
@@ -194,8 +184,6 @@ export function MyCardPanel() {
         const next = await fetchCurrentQr(activeMediumId)
         if (cancelled) return
         setQr(next)
-        const ttl = ttlSecondsFromQr(next)
-        setTtlSeconds(ttl)
         setSecondsToRefresh(remainingSeconds(next.expiresAt))
         const msUntilRefresh = Date.parse(next.expiresAt) - Date.now() - 1000
         timers.refresh = window.setTimeout(() => void refresh(), Math.max(0, msUntilRefresh))
@@ -558,12 +546,6 @@ export function MyCardPanel() {
                       {formatCountdown(secondsToRefresh)}
                     </span>
                   </div>
-                  <Typography.Text type="secondary" className="text-center text-xs">
-                    {t("card.qrHint", {
-                      seconds: ttlSeconds,
-                      fallback: "QR tự làm mới; hết hạn sau {{seconds}} giây.",
-                    })}
-                  </Typography.Text>
                   {copyFeedback ? (
                     <Alert type={copyFeedback.type} showIcon title={copyFeedback.text} className="w-full max-w-xs" />
                   ) : null}

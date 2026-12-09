@@ -12,6 +12,18 @@ function readPayload(notification: NotificationDto): Record<string, unknown> {
   }
 }
 
+const TOP_UP_MIN_VND = 10_000
+const TOP_UP_MAX_VND = 20_000_000
+const TOP_UP_STEP_VND = 1_000
+
+/** The top-up form, with the suggested amount filled when it is a real top-up (multiple of 1,000). */
+function topUpHref(raw: unknown): string {
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < TOP_UP_MIN_VND || raw > TOP_UP_MAX_VND || raw % TOP_UP_STEP_VND !== 0) {
+    return "/wallet?tab=topup"
+  }
+  return `/wallet?tab=topup&amount=${raw}`
+}
+
 function idOf(payload: Record<string, unknown>, key: string): string | null {
   const value = payload[key]
   return typeof value === "string" && value.length > 0 ? value : null
@@ -42,8 +54,9 @@ export function notificationHref(notification: NotificationDto): string | null {
       return statementId ? `/statements/${statementId}` : "/statements"
     case "WALLET_TOPUP":
     case "WALLET_TOPUP_FAILED":
-    case "TAP_DENIED_INSUFFICIENT_BALANCE":
       return "/wallet"
+    case "TAP_DENIED_INSUFFICIENT_BALANCE":
+      return topUpHref(payload.topUpVnd)
     case "TICKET_PURCHASED":
     case "TICKET_ACTIVATED":
     case "TICKET_CANCELLED":

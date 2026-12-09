@@ -48,6 +48,7 @@ export function PassengerVerifyWizard() {
   const [entitlementPending, setEntitlementPending] = useState(false)
   const [entitlementDone, setEntitlementDone] = useState(false)
   const [entitlementRejected, setEntitlementRejected] = useState(false)
+  const [entitlementRejectReason, setEntitlementRejectReason] = useState<string | null>(null)
   const [autoElderlyActive, setAutoElderlyActive] = useState(false)
   const [showManualEntitlementForm, setShowManualEntitlementForm] = useState(false)
   const [activeStep, setActiveStep] = useState(0)
@@ -79,10 +80,13 @@ export function PassengerVerifyWizard() {
     const pending = rows.some((r) => r.approvalStatus === "PENDING")
     const done = rows.some((r) => r.approvalStatus === "APPROVED")
     const rejected = !done && !pending && rows.some((r) => r.approvalStatus === "REJECTED")
+    const rejectedRow = rows.find((r) => r.approvalStatus === "REJECTED")
+    const reason = rejected && rejectedRow?.rejectReason ? rejectedRow.rejectReason : null
     setEntitlementPending(pending)
     setEntitlementDone(done)
     setEntitlementRejected(rejected)
-    return { pending, done, rejected, autoElderly }
+    setEntitlementRejectReason(reason)
+    return { pending, done, rejected, autoElderly, reason }
   }, [])
 
   const applyDerived = useCallback(
@@ -151,9 +155,14 @@ export function PassengerVerifyWizard() {
         )
       } else if (prevReview === "PENDING" && next.reviewStatus === "REJECTED") {
         toast.warning(
-          t("profile.verifyToastRejected", {
-            fallback: "Hồ sơ danh tính bị từ chối. Vui lòng nộp lại.",
-          }),
+          next.rejectReason
+            ? t("profile.verifyToastRejectedReason", {
+                reason: next.rejectReason,
+                fallback: "Hồ sơ danh tính bị từ chối. Lý do: {{reason}}",
+              })
+            : t("profile.verifyToastRejected", {
+                fallback: "Hồ sơ danh tính bị từ chối. Vui lòng nộp lại.",
+              }),
         )
       }
       prevIdentityReviewRef.current = next.reviewStatus ?? null
@@ -175,9 +184,14 @@ export function PassengerVerifyWizard() {
             !entitlement.pending
           ) {
             toast.warning(
-              t("profile.verifyToastEntitlementRejected", {
-                fallback: "Hồ sơ miễn giảm bị từ chối. Vui lòng nộp lại.",
-              }),
+              entitlement.reason
+                ? t("profile.verifyToastEntitlementRejectedReason", {
+                    reason: entitlement.reason,
+                    fallback: "Hồ sơ miễn giảm bị từ chối. Lý do: {{reason}}",
+                  })
+                : t("profile.verifyToastEntitlementRejected", {
+                    fallback: "Hồ sơ miễn giảm bị từ chối. Vui lòng nộp lại.",
+                  }),
             )
           }
           prevEntitlementDoneRef.current = entitlement.done
@@ -534,6 +548,26 @@ export function PassengerVerifyWizard() {
                 fallback:
                   "Hồ sơ danh tính đang chờ nhân viên duyệt. Sau khi được duyệt, bước miễn giảm sẽ mở tự động.",
               })}
+            />
+          ) : null}
+          {identityRejected ? (
+            <Alert
+              type="error"
+              showIcon
+              message={t("profile.verifyIdentityRejectedHint", {
+                fallback: "Hồ sơ căn cước bị từ chối. Bạn nộp lại được ngay.",
+              })}
+              description={identityStatus?.rejectReason ?? undefined}
+            />
+          ) : null}
+          {entitlementRejected && !entitlementPending ? (
+            <Alert
+              type="error"
+              showIcon
+              message={t("profile.verifyEntitlementRejectedHint", {
+                fallback: "Hồ sơ miễn giảm bị từ chối. Bạn nộp lại được ngay.",
+              })}
+              description={entitlementRejectReason ?? undefined}
             />
           ) : null}
           {identityDone && entitlementPending && !restartMode ? (

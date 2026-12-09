@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react"
 import { generateUUID } from "../../../lib/util/uuid"
 import { Alert, Button, Form, Input, InputNumber, Modal, Skeleton } from "antd"
-import { InfoCircleOutlined } from "@ant-design/icons"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { ApiError } from "../../../lib/api/apiClient"
@@ -25,6 +24,8 @@ export interface WalletTopUpFormProps {
   onCredited?: (posted: WalletBalanceDto) => void
   /** "Về ví" on the end screen: the parent opens the statement. */
   onDone?: () => void
+  /** Amount already chosen, for example the rounded shortfall from a refused scan. */
+  initialAmountVnd?: number
 }
 
 type FormValues = { amountVnd: number }
@@ -38,7 +39,7 @@ const AMOUNT_STEP_VND = 1_000
  * only after the gateway confirms; the result page shows the outcome. In the demo channel the credit is direct. Feedback is an inline Alert, not antd's static
  * `message` toast: this app never mounts `<App>` at the root (found during UNI-72 UI review).
  */
-export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone }: WalletTopUpFormProps) {
+export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone, initialAmountVnd }: WalletTopUpFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<FormValues>()
   const amountValue = Form.useWatch("amountVnd", form)
@@ -69,6 +70,11 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
   // click) — the same contract as ProductPicker/BuyTicketFlow. A fresh `crypto.randomUUID()` on every submit would
   // defeat the Q8 fix: the server would see a "new" command each retry and add the money twice (auto-review F1).
   const attemptRef = useRef<{ amountVnd: number; key: string } | null>(null)
+
+  useEffect(() => {
+    if (initialAmountVnd == null || initialAmountVnd <= 0) return
+    form.setFieldValue("amountVnd", initialAmountVnd)
+  }, [form, initialAmountVnd])
 
   useEffect(() => {
     let cancelled = false
@@ -259,7 +265,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
             title={t("wallet.channelNone", { fallback: "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau." })}
           />
         ) : (
-          <Form form={form} layout="vertical" onFinish={(values) => void onAmountFinish(values)} className="flex flex-col gap-4">
+          <Form form={form} layout="vertical" onFinish={(values) => void onAmountFinish(values)} className="flex flex-col gap-4 max-md:pb-28">
             {gateway ? (
               <PendingTopUps transitAccountId={transitAccountId} refreshToken={pendingRefresh} onResume={resumeOrder} />
             ) : null}
@@ -308,8 +314,10 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
             >
               <InputNumber<number>
                 id="topup-amount"
-                className="w-full"
+                className="!w-full [&_input]:!text-base"
                 size="large"
+                controls={false}
+                inputMode="numeric"
                 min={MIN_AMOUNT_VND}
                 max={MAX_AMOUNT_VND}
                 step={AMOUNT_STEP_VND}
@@ -319,15 +327,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
                 parser={(value) => Number((value ?? "").replace(/[^\d]/g, "")) as unknown as number}
               />
             </Form.Item>
-            <div className="flex gap-2 rounded-xl border border-border bg-surface-muted p-3 text-sm leading-relaxed text-text-muted">
-              <InfoCircleOutlined aria-hidden className="mt-0.5 text-primary" />
-              <p className="m-0">
-                {t("wallet.policy", {
-                  fallback: "Số dư sau khi nạp không rút ra tiền mặt. Quẹt mã QR lúc lên xe và lúc xuống xe để chỉ trả đúng quãng đã đi.",
-                })}
-              </p>
-            </div>
-            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border bg-surface px-4 py-3 md:bottom-0 sm:-mx-5 sm:px-5">
+            <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-surface px-4 py-3 md:static md:inset-auto md:z-auto md:border-0 md:bg-transparent md:p-0">
               <Button type="primary" size="large" htmlType="submit" block className="h-12">
                 {chosen
                   ? t("wallet.confirmTopUp", { amount: chosen, fallback: "Xác nhận và nạp {{amount}}" })
@@ -348,6 +348,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
         }}
         footer={null}
         destroyOnHidden
+        width="min(24rem, calc(100vw - 2rem))"
       >
         <p style={{ color: "var(--color-text-muted)" }}>
           {t("wallet.pin.confirmHint", {
@@ -358,7 +359,7 @@ export function WalletTopUpForm({ transitAccountId, channel, onCredited, onDone 
         {pinError ? <Alert type="error" showIcon title={pinError} className="mb-3" /> : null}
         <Form<{ pin: string }> form={pinForm} onFinish={(values) => void confirmPin(values)} className="flex flex-col items-center gap-4 py-2">
           <Form.Item<{ pin: string }> name="pin" className="!m-0" rules={[{ required: true, len: 6 }]}>
-            <Input.OTP length={6} size="large" formatter={(value) => value.replace(/\D/g, "")} autoFocus />
+            <Input.OTP length={6} size="middle" formatter={(value) => value.replace(/\D/g, "")} autoFocus inputMode="numeric" />
           </Form.Item>
           <Button type="primary" size="large" block htmlType="submit" loading={submitting} disabled={pin.length !== 6}>
             {t("wallet.pin.confirmAction", { fallback: "Xác nhận nạp tiền" })}

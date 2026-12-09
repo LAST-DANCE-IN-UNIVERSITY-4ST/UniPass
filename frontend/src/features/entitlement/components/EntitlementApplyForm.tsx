@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Alert, App, AutoComplete, Button, Card, Form, Input, Progress, Select, Spin } from "antd"
+import { Alert, App, AutoComplete, Button, Card, Checkbox, Form, Input, Progress, Select, Spin } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
 import { BulbOutlined, CameraOutlined, CheckCircleOutlined, ScanOutlined } from "@ant-design/icons"
 import { CccdPhotoCard } from "../../identity/components/CccdPhotoCard"
@@ -13,6 +13,7 @@ import {
   listMyEntitlements,
   ocrEntitlementEvidence,
   submitEntitlementApplication,
+  type SubmitEntitlementInput,
 } from "../../../services/entitlementService"
 import { getMyProfile } from "../../../services/passengerProfileService"
 import type { EntitlementApplicationDto, EntitlementTypeDto } from "../../../types/entitlement"
@@ -22,7 +23,7 @@ import { entitlementDisplayName } from "../lib/entitlementDisplayName"
 import { PRIVACY_POLICY_VERSION } from "../../../lib/policy/privacyPolicy"
 import { PrivacyConsent } from "../../consent/components/PrivacyConsent"
 import { collectOcrLockedKeys, ocrLockedFieldProps } from "../../identity/lib/ocrLockedFieldProps"
-import { isCccdPhotoFile, revokePreviews } from "../../identity/lib/photoPreview"
+import { isCccdPhotoFile, previewFromFile, revokePreviews } from "../../identity/lib/photoPreview"
 
 const PROOF_MAX_BYTES = 5 * 1024 * 1024
 
@@ -73,6 +74,14 @@ type Props = {
   refreshKey?: number
   /** Purchase flow: called once after a successful submit (parent routes to face photos when required). */
   onSubmitted?: (created: EntitlementApplicationDto) => void
+  /** Name and date of birth read from the citizen ID on the previous step, before that file is sent. */
+  identitySeed?: { fullName?: string; dateOfBirth?: string }
+  /** Keep the proof locally. The parent sends it on the confirm screen. */
+  onHoldContinue?: (input: SubmitEntitlementInput) => void
+  /** Proof already chosen on this registration, shown again so it can be changed. */
+  resumeDraft?: SubmitEntitlementInput | null
+  /** Step back to the previous screen. The form stays filled. */
+  onStepBack?: () => void
 }
 
 function isPdfFile(file: File): boolean {
@@ -176,6 +185,10 @@ export function EntitlementApplyForm({
   openUpdateRequestKey = 0,
   refreshKey = 0,
   onSubmitted,
+  identitySeed,
+  onHoldContinue,
+  resumeDraft = null,
+  onStepBack,
 }: Props) {
   const { t } = useTranslation()
   const { message: toast, modal } = App.useApp()
@@ -186,6 +199,7 @@ export function EntitlementApplyForm({
   const [saving, setSaving] = useState(false)
   // Home / buy-ticket already ticked eKYC at the door (compactUi). Profile wizard still shows the box (UNI-97 Q81).
   const [consent, setConsent] = useState(compactUi)
+  const [submitTermsAccepted, setSubmitTermsAccepted] = useState(false)
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
   const [evidenceList, setEvidenceList] = useState<UploadFile[]>([])
@@ -237,6 +251,18 @@ export function EntitlementApplyForm({
     () => scopedHistory.find((row) => row.approvalStatus === "APPROVED") ?? null,
     [scopedHistory],
   )
+  const rejectedNotice = useMemo(() => {
+    const rejected = scopedHistory.filter((row) => row.approvalStatus === "REJECTED")
+    return rejected.find((row) => {
+      const replaced = scopedHistory.some(
+        (other) =>
+          other.passengerEntitlementId !== row.passengerEntitlementId &&
+          other.entitlementCode === row.entitlementCode &&
+          (other.approvalStatus === "PENDING" || other.approvalStatus === "APPROVED"),
+      )
+      return !replaced
+    }) ?? null
+  }, [scopedHistory])
   const showForm = verificationUnlocked && !pendingRow && (!approvedRow || updateOpen)
 
   useEffect(() => {
@@ -252,7 +278,7 @@ export function EntitlementApplyForm({
   const entitlementCode = Form.useWatch("entitlementCode", form)
   /** Chỉ ẩn ngày sinh — đã có trên CCCD đã duyệt; các trường minh chứng vẫn hiển thị đầy đủ. */
   const hideDobFromCccd =
-    verificationUnlocked && profile != null && hasText(profile.dateOfBirth)
+    verificationUnlocked && (hasText(profile?.dateOfBirth) || hasText(identitySeed?.dateOfBirth))
   const phoneOnFile = Boolean(profile?.phoneMasked?.trim())
   const isStudent = entitlementCode === "PRIORITY_STUDENT"
   const isPoor = entitlementCode === "FREE_POOR"
@@ -270,7 +296,7 @@ export function EntitlementApplyForm({
         setProfile(loaded)
         form.setFieldsValue({
           fullName: loaded.fullName,
-          dateOfBirth: loaded.dateOfBirth ?? undefined,
+          dateOfBirth: loaded.dateOfBirth || identitySeed?.dateOfBirth,
           phoneNumber: loaded.phoneMasked ? PHONE_SENTINEL_WHEN_MASKED : undefined,
         })
       })
@@ -280,7 +306,43 @@ export function EntitlementApplyForm({
     return () => {
       cancelled = true
     }
-  }, [form, verificationUnlocked])
+  }, [form, verificationUnlocked, identitySeed?.dateOfBirth])
+
+  useEffect(() => {
+    if (!resumeDraft) return
+    let cancelled = false
+    form.setFieldsValue({
+      entitlementCode: resumeDraft.entitlementCode,
+      fullName: resumeDraft.fullName,
+      dateOfBirth: resumeDraft.dateOfBirth,
+      phoneNumber: resumeDraft.phoneNumber,
+      issuerName: resumeDraft.issuerName,
+      issuingAuthority: resumeDraft.issuerName,
+      companyOrZoneName: resumeDraft.issuerName,
+      issuerReference: resumeDraft.issuerReference,
+      certificateNumber: resumeDraft.issuerReference,
+      employeeCode: resumeDraft.issuerReference,
+      courseOrExpiry: resumeDraft.documentExpiry,
+      effectiveYear: resumeDraft.documentExpiry,
+      confirmationValidTo: resumeDraft.documentExpiry,
+    })
+    void (async () => {
+      const [front, back] = await Promise.all([
+        previewFromFile(resumeDraft.photoEvidence),
+        resumeDraft.photoExtra ? previewFromFile(resumeDraft.photoExtra) : Promise.resolve([]),
+      ])
+      if (cancelled) {
+        revokePreviews(front)
+        revokePreviews(back)
+        return
+      }
+      setEvidenceList(front)
+      setEvidenceBack(back)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [form, resumeDraft])
 
   useEffect(() => {
     let cancelled = false
@@ -453,20 +515,26 @@ export function EntitlementApplyForm({
       ? PHONE_SENTINEL_WHEN_MASKED
       : normalizeVnPhone(values.phoneNumber ?? "")
 
+    const payload: SubmitEntitlementInput = {
+      entitlementCode: values.entitlementCode,
+      fullName: values.fullName.trim(),
+      dateOfBirth: values.dateOfBirth,
+      phoneNumber: phoneForSubmit,
+      issuerName,
+      issuerReference,
+      documentExpiry,
+      photoEvidence,
+      photoExtra,
+      policyVersion: PRIVACY_POLICY_VERSION,
+    }
+    if (onHoldContinue) {
+      onHoldContinue(payload)
+      return
+    }
+
     setSaving(true)
     try {
-      const created = await submitEntitlementApplication({
-        entitlementCode: values.entitlementCode,
-        fullName: values.fullName.trim(),
-        dateOfBirth: values.dateOfBirth,
-        phoneNumber: phoneForSubmit,
-        issuerName,
-        issuerReference,
-        documentExpiry,
-        photoEvidence,
-        photoExtra,
-        policyVersion: PRIVACY_POLICY_VERSION,
-      })
+      const created = await submitEntitlementApplication(payload)
       setHistory((prev) => [created, ...prev.filter((r) => r.passengerEntitlementId !== created.passengerEntitlementId)])
       setUpdateOpen(false)
       onSubmitted?.(created)
@@ -505,6 +573,27 @@ export function EntitlementApplyForm({
           description={t("entitlement.lockedHint", {
             fallback: "Hoàn tất xác thực CCCD (phần phía trên) và chờ duyệt rồi mới nộp miễn giảm.",
           })}
+        />
+      ) : null}
+
+      {verificationUnlocked && rejectedNotice && !pendingRow ? (
+        <Alert
+          type="error"
+          showIcon
+          message={t("entitlement.rejectedNotice", {
+            subject: entitlementDisplayName(rejectedNotice.entitlementCode, t),
+            fallback: "Hồ sơ {{subject}} bị từ chối",
+          })}
+          description={
+            rejectedNotice.rejectReason
+              ? t("entitlement.rejectedReason", {
+                  reason: rejectedNotice.rejectReason,
+                  fallback: "Lý do: {{reason}}. Kiểm tra lại giấy tờ rồi nộp hồ sơ mới.",
+                })
+              : t("entitlement.rejectedResubmit", {
+                  fallback: "Nhân viên từ chối hồ sơ. Kiểm tra lại giấy tờ rồi nộp hồ sơ mới.",
+                })
+          }
         />
       ) : null}
 
@@ -970,19 +1059,39 @@ export function EntitlementApplyForm({
                 <PrivacyConsent checked={consent} onChange={setConsent} disabled={saving} />
               </div>
             )}
-            {approvedRow ? null : (
-              <p role="note" className="m-0 mb-3 text-sm text-text-muted">
-                {t("entitlement.submitNoWithdraw", {
-                  fallback:
-                    "Sau khi nộp, bạn không tự hủy được hồ sơ. Bạn cần chờ nhân viên duyệt xong (tối đa 03 ngày làm việc) mới nộp được hồ sơ khác. Hãy kiểm tra kỹ thông tin và giấy tờ trước khi nộp.",
-                })}
-              </p>
+            {approvedRow || onHoldContinue ? null : (
+              <div className="mb-3 rounded-xl border border-border bg-surface-muted p-3">
+                <Checkbox
+                  checked={submitTermsAccepted}
+                  disabled={saving}
+                  onChange={(event) => setSubmitTermsAccepted(event.target.checked)}
+                >
+                  <span className="text-sm text-text">
+                    {t("entitlement.submitTermsConsent", {
+                      fallback:
+                        "Tôi đã đọc và đồng ý: Sau khi nộp, bạn không tự hủy được hồ sơ. Bạn cần chờ nhân viên duyệt xong (tối đa 03 ngày làm việc) mới nộp được hồ sơ khác. Hãy kiểm tra kỹ thông tin và giấy tờ trước khi nộp.",
+                    })}
+                  </span>
+                </Checkbox>
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button type="primary" htmlType="submit" loading={saving} disabled={ocrLoading || !consent}>
+              {onStepBack ? (
+                <Button type="default" htmlType="button" disabled={saving} onClick={onStepBack}>
+                  {t("common.back", { fallback: "Quay lại" })}
+                </Button>
+              ) : null}
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={saving}
+                disabled={ocrLoading || !consent || (!approvedRow && !onHoldContinue && !submitTermsAccepted)}
+              >
                 {approvedRow
                   ? t("entitlement.submitUpdate", { fallback: "Gửi cập nhật" })
-                  : t("entitlement.submit", { fallback: "Nộp hồ sơ" })}
+                  : onHoldContinue
+                    ? t("ticket.purchase.continue", { fallback: "Tiếp tục" })
+                    : t("entitlement.submit", { fallback: "Nộp hồ sơ" })}
               </Button>
               {approvedRow && updateOpen ? (
                 <Button

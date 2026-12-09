@@ -21,13 +21,18 @@ type Props = {
   onPrefillSubmitted?: () => void
   /** Priority registration: a 60+ card skips the paper proof screen. */
   onContinueSenior?: () => void
+  /** Keep the citizen-ID photos locally. Filing happens on the confirm screen. */
+  holdUntilConfirm?: boolean
+  onHoldContinue?: (draft: CarriedCccd) => void
+  /** Citizen ID already filled on this registration, shown again for editing. */
+  seedDraft?: CarriedCccd | null
 }
 
 /**
  * First step of buying a period pass: photograph the citizen ID and confirm the reading. Day, week and month
  * passes continue only after the identity is verified. A file that is still pending does not open the product list.
  */
-export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEkycConsent = false, onSwitchToFreePass, prefill = null, onPrefillSubmitted, onContinueSenior }: Props) {
+export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEkycConsent = false, onSwitchToFreePass, prefill = null, onPrefillSubmitted, onContinueSenior, holdUntilConfirm = false, onHoldContinue, seedDraft = null }: Props) {
   const { t } = useTranslation()
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
   const [seniorBlocked, setSeniorBlocked] = useState(false)
@@ -46,7 +51,7 @@ export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEky
       icon={IdcardOutlined}
       title={t("ticket.purchase.identityTitle", { fallback: "Xác thực căn cước công dân" })}
       footer={
-        seniorBlocked || prefill ? null : (
+        seniorBlocked || prefill || (holdUntilConfirm && !identityOnFile) ? null : (
         <Button
           type="primary"
           size="large"
@@ -72,6 +77,9 @@ export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEky
         prefill={prefill}
         onPrefillSubmitted={onPrefillSubmitted}
         onSeniorChange={setSenior}
+        holdUntilConfirm={holdUntilConfirm}
+        onHoldContinue={onHoldContinue}
+        seedDraft={seedDraft}
         skipEkycConsent={skipEkycConsent}
         collapseWhenAwaitingReview
         pendingContinueHint={
@@ -81,8 +89,7 @@ export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEky
                   fallback: "Bấm Tiếp tục để nộp ảnh khuôn mặt. Người từ 60 tuổi không cần tải giấy tờ khác.",
                 })
               : t("home.freeFlow.identityPendingContinue", {
-                  fallback:
-                    "Bấm Tiếp tục để chọn đối tượng ưu tiên và tải minh chứng. Miễn vé có hiệu lực sau khi căn cước được duyệt.",
+                  fallback: "Bấm Tiếp tục để sang bước minh chứng. Hồ sơ được nộp ở màn xác nhận.",
                 })
             : t("ticket.purchase.identityPendingContinue", {
                 fallback: "Vé ngày, vé tuần và vé tháng chờ căn cước được xác thực. Vé lượt vẫn dùng được.",

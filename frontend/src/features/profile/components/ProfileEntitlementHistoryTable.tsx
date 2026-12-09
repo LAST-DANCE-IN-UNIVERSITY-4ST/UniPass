@@ -42,9 +42,14 @@ export function ProfileEntitlementHistoryTable({ rows, onViewDetail }: Props) {
     <div>
       <ul className="m-0 list-none divide-y divide-border p-0" role="list">
         {pageData.map((row) => (
-          <li key={row.passengerEntitlementId} className="flex items-center gap-2 py-3 first:pt-0">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
-              {entitlementDisplayName(row.entitlementCode, t)}
+          <li key={row.passengerEntitlementId} className="flex items-start gap-2 py-3 first:pt-0">
+            <span className="min-w-0 flex-1 text-sm font-medium text-text">
+              <span className="block truncate">{entitlementDisplayName(row.entitlementCode, t)}</span>
+              {row.approvalStatus === "REJECTED" && row.rejectReason ? (
+                <span className="mt-1 block whitespace-normal text-xs font-normal text-danger">
+                  {t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}: {row.rejectReason}
+                </span>
+              ) : null}
             </span>
             <Tag color={STATUS_TONE[row.approvalStatus] ?? "default"} className="!m-0 shrink-0 text-xs font-semibold">
               {statusLabel(row.approvalStatus)}

@@ -43,7 +43,7 @@ class NotificationDeepLinkTest {
                 Arguments.of("STATEMENT_DISPUTED", payload(NotificationTemplateCode.SETTLEMENT_STATEMENT_DISPUTED, "operatorStatementId", STATEMENT), "Xem sao kê", "/statements/" + STATEMENT),
                 Arguments.of("WALLET_TOPUP", payload(NotificationTemplateCode.WALLET_TOPUP), "Mở ví", "/wallet"),
                 Arguments.of("WALLET_TOPUP_FAILED", payload(NotificationTemplateCode.WALLET_TOPUP_FAILED), "Mở ví", "/wallet"),
-                Arguments.of("TAP_DENIED", payload(NotificationTemplateCode.TAP_DENIED_INSUFFICIENT_BALANCE), "Mở ví", "/wallet"),
+                Arguments.of("TAP_DENIED", payload(NotificationTemplateCode.TAP_DENIED_INSUFFICIENT_BALANCE), "Nạp tiền", "/wallet?tab=topup"),
                 Arguments.of("TICKET_PURCHASED", payload(NotificationTemplateCode.TICKET_PURCHASED), "Xem vé", "/tickets"),
                 Arguments.of("TICKET_ACTIVATED", payload(NotificationTemplateCode.TICKET_ACTIVATED), "Xem vé", "/tickets"),
                 Arguments.of("TICKET_CANCELLED", payload(NotificationTemplateCode.TICKET_CANCELLED), "Xem vé", "/tickets"),
@@ -101,5 +101,13 @@ class NotificationDeepLinkTest {
     @DisplayName("U6 a null payload gives no button")
     void u6_nullPayload() {
         assertThat(NotificationDeepLink.of(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A short balance of 9,765 suggests a top-up of 10,000 already filled on the wallet form")
+    void shortBalanceOpensTopUpWithRoundedAmount() {
+        String json = "{\"code\":\"TAP_DENIED_INSUFFICIENT_BALANCE\",\"topUpVnd\":10000}";
+
+        assertThat(NotificationDeepLink.of(json)).contains(new Link("Nạp tiền", "/wallet?tab=topup&amount=10000"));
     }
 }

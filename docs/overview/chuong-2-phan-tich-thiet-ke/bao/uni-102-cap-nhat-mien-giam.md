@@ -63,6 +63,10 @@ Từ chối hồ sơ. Căn cước còn chờ bị từ chối cùng lý do đ�
 
 Rủi ro đã được người phụ trách chấp nhận, không phải lỗi: (1) dòng nhật ký sửa ngày sinh được ghi bằng giao dịch riêng nên vẫn còn nếu bước duyệt sau đó bị hoàn tác, vì thừa một dòng nhật ký an toàn hơn thiếu; (2) khi nhân viên không đổi ngày, ngày sinh trong hồ sơ hành khách không được đồng bộ theo căn cước; (3) hành khách nhận hai thông báo khi duyệt hoặc từ chối, một cho căn cước và một cho quyền ưu tiên; (4) ảnh mặt chép từ hồ sơ còn chờ sang hồ sơ mới có thể trở thành ảnh soát vé khi hồ sơ mới được duyệt; (5) khả năng nộp lại sau khi bị từ chối được xác nhận bằng đọc mã, chưa có ca kiểm thử chạy cả chuỗi [10].
 
+## 2.7. Lưu ý thời gian duyệt và mua vé (tham chiếu TRAMOC)
+
+Trên hệ thống Thẻ vé giao thông Hà Nội, xét duyệt đối tượng ưu tiên hoặc miễn phí thường mất khoảng **2–5 ngày làm việc** sau khi khách xác thực CCCD gắn chip trên app hoặc website [11]. Khách nên **đăng ký và chờ duyệt trước** khi mua vé ưu tiên hoặc vé liên thông. Nếu khách đã mua vé định kỳ trước khi có kết quả duyệt, kênh trực tuyến HN **thường không** tự hoàn chênh lệch; trường hợp cụ thể liên hệ Trung tâm QL và Điều hành GT — 1 Kim Mã, Giảng Võ; SĐT 0798.39.1998 [11]. Trong UniPass, khi duyệt sau khi đã mua vé tháng, phần hoàn chênh lệch do UNI-90 vẫn chạy — màn nộp hồ sơ cần nêu rõ khác biệt này so với TRAMOC [11].
+
 **Kết đoạn.** Chương này gồm sáu yêu cầu, quy tắc nộp, duyệt và hiệu lực kèm một ví dụ có số, năm bước xử lý, dữ liệu hồ sơ và minh chứng, và một điểm chưa chốt về vai trò duyệt.
 
 ## Tài liệu tham chiếu
@@ -77,3 +81,4 @@ Rủi ro đã được người phụ trách chấp nhận, không phải lỗi:
 [8] Bản đặc tả mục 4.15 của nhiệm vụ UNI-97, các câu trả lời của người phụ trách ngày 07/12/2026 về hồ sơ người cao tuổi và sửa ngày sinh (`.vibe/UNI-97/SPECS.md`).
 [9] Bản ghi kiểm thử mục 4.15 của nhiệm vụ UNI-97, các ca duyệt, từ chối và mốc 60 tuổi, ngày 07/12/2026 (`.vibe/UNI-97/TEST.md`).
 [10] Bản đánh giá vòng một mục 4.15 của nhiệm vụ UNI-97 và phần "Sau khi sửa", các rủi ro đã chấp nhận (`.vibe/UNI-97/REVIEW.md`).
+[11] Thiết kế cơ sở dữ liệu nhóm 06 mục 1.1 và nhóm 03 quy tắc §6 mục 5, ghi ngày 07/12/2026. (`docs/database/06-ticket-sales.md`, `docs/database/03-passenger-identity-entitlement.md`)

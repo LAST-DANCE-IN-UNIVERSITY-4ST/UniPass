@@ -21,7 +21,7 @@ export function QuickAmountChips({ selected, onPick, onCustom }: QuickAmountChip
   const customOn = typeof selected === "number" && !preset
 
   return (
-    <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("wallet.amountLabel", { fallback: "Số tiền" })}>
+    <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3" role="group" aria-label={t("wallet.amountLabel", { fallback: "Số tiền" })}>
       {QUICK_TOP_UP_AMOUNTS_VND.map((amount) => (
         <Button
           key={amount}
@@ -29,7 +29,7 @@ export function QuickAmountChips({ selected, onPick, onCustom }: QuickAmountChip
           type={selected === amount ? "primary" : "default"}
           aria-pressed={selected === amount}
           onClick={() => onPick(amount)}
-          className="h-12 w-full rounded-xl px-1 tabular-nums"
+          className="h-12 w-full min-w-0 rounded-xl px-1 text-sm tabular-nums"
         >
           {formatVnd(amount)}
         </Button>
@@ -39,7 +39,7 @@ export function QuickAmountChips({ selected, onPick, onCustom }: QuickAmountChip
         type={customOn ? "primary" : "default"}
         aria-pressed={customOn}
         onClick={onCustom}
-        className="h-12 w-full rounded-xl px-1"
+        className="h-12 w-full min-w-0 rounded-xl px-1 text-sm"
       >
         {t("wallet.customAmount", { fallback: "Số khác" })}
       </Button>

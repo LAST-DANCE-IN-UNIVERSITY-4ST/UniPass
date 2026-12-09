@@ -8,6 +8,7 @@ export type CarriedCccd = {
   placeOfOrigin?: string
   placeOfResidence?: string
   issueDate?: string
+  placeOfIssue?: string
   expiryDate?: string
   features?: string
   photoFront: File | null

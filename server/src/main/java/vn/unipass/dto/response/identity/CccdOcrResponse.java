@@ -37,6 +37,9 @@ public class CccdOcrResponse {
     @Schema(description = "Issue date (mặt sau).")
     String issueDate;
 
+    @Schema(description = "Issuing authority printed on the back (nơi cấp).")
+    String placeOfIssue;
+
     @Schema(description = "Expiry date (doe).")
     String expiryDate;
 

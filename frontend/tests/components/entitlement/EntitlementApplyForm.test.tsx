@@ -57,10 +57,13 @@ describe("EntitlementApplyForm", () => {
     renderForm(true)
     expect(await screen.findByText("Đối tượng")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Nộp hồ sơ" })).toBeTruthy()
-    // UNI-97 Q81: the policy box starts unticked and the submit button waits for the tick.
-    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false)
+    // UNI-97 Q81 + UNI-90 E8: privacy and submit-terms boxes start unticked; submit waits for both.
+    const checkboxes = screen.getAllByRole("checkbox")
+    expect(checkboxes).toHaveLength(2)
     expect((screen.getByRole("button", { name: "Nộp hồ sơ" }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole("checkbox"))
+    for (const box of checkboxes) {
+      fireEvent.click(box)
+    }
     expect((screen.getByRole("button", { name: "Nộp hồ sơ" }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByText("Ngày sinh")).toBeNull()
     expect(screen.getByText("Họ và tên")).toBeTruthy()

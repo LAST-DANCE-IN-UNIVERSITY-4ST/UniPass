@@ -32,6 +32,14 @@ import { collectOcrLockedKeys, ocrLockedFieldProps } from "../lib/ocrLockedField
 import { CccdPhotoCard } from "./CccdPhotoCard"
 import { VerifyStepper, type VerifyStepItem } from "./VerifyStepper"
 
+/** Printed on most chip cards when the back is too blurred to read the issuing office. */
+const DEFAULT_PLACE_OF_ISSUE = "Cục Cảnh sát quản lý hành chính về trật tự xã hội"
+
+function placeOfIssueOrDefault(raw: string | null | undefined): string {
+  const trimmed = raw?.trim()
+  return trimmed ? trimmed : DEFAULT_PLACE_OF_ISSUE
+}
+
 const OCR_FIELD_KEYS: (keyof FormValues)[] = [
   "idNumber",
   "fullName",
@@ -41,6 +49,7 @@ const OCR_FIELD_KEYS: (keyof FormValues)[] = [
   "placeOfOrigin",
   "placeOfResidence",
   "issueDate",
+  "placeOfIssue",
   "expiryDate",
   "features",
 ]
@@ -54,6 +63,7 @@ type FormValues = {
   placeOfOrigin?: string
   placeOfResidence?: string
   issueDate?: string
+  placeOfIssue?: string
   expiryDate?: string
   features?: string
 }
@@ -81,6 +91,11 @@ type Props = {
   onPrefillSubmitted?: () => void
   /** True when the card date of birth is 60 or older. Priority registration skips the paper step. */
   onSeniorChange?: (senior: boolean) => void
+  /** Priority registration: keep the photos here and continue. The file is sent on the confirm screen. */
+  holdUntilConfirm?: boolean
+  onHoldContinue?: (draft: CarriedCccd) => void
+  /** Photos already chosen on this registration. Shown again so the passenger can change them. */
+  seedDraft?: CarriedCccd | null
 }
 
 export function IdentityVerifySection({
@@ -97,6 +112,9 @@ export function IdentityVerifySection({
   prefill = null,
   onPrefillSubmitted,
   onSeniorChange,
+  holdUntilConfirm = false,
+  onHoldContinue,
+  seedDraft = null,
 }: Props) {
   const { t } = useTranslation()
   const { message: toast, modal } = App.useApp()
@@ -148,6 +166,7 @@ export function IdentityVerifySection({
       placeOfOrigin: draft.placeOfOrigin,
       placeOfResidence: draft.placeOfResidence,
       issueDate: draft.issueDate,
+      placeOfIssue: placeOfIssueOrDefault(draft.placeOfIssue),
       expiryDate: draft.expiryDate,
       features: draft.features,
     })
@@ -162,6 +181,7 @@ export function IdentityVerifySection({
           placeOfOrigin: draft.placeOfOrigin,
           placeOfResidence: draft.placeOfResidence,
           issueDate: draft.issueDate,
+          placeOfIssue: placeOfIssueOrDefault(draft.placeOfIssue),
           expiryDate: draft.expiryDate,
           features: draft.features,
         },
@@ -185,6 +205,60 @@ export function IdentityVerifySection({
       cancelled = true
     }
   }, [form, prefill])
+
+  useEffect(() => {
+    if (!seedDraft || prefill) return
+    if (form.getFieldValue("idNumber")) return
+    let cancelled = false
+    const placeOfIssue = placeOfIssueOrDefault(seedDraft.placeOfIssue)
+    form.setFieldsValue({
+      idNumber: seedDraft.idNumber,
+      fullName: seedDraft.fullName,
+      dateOfBirth: seedDraft.dateOfBirth,
+      sex: seedDraft.sex,
+      nationality: seedDraft.nationality,
+      placeOfOrigin: seedDraft.placeOfOrigin,
+      placeOfResidence: seedDraft.placeOfResidence,
+      issueDate: seedDraft.issueDate,
+      placeOfIssue,
+      expiryDate: seedDraft.expiryDate,
+      features: seedDraft.features,
+    })
+    void (async () => {
+      const [front, back] = await Promise.all([
+        seedDraft.photoFront ? previewFromFile(seedDraft.photoFront) : Promise.resolve([]),
+        seedDraft.photoBack ? previewFromFile(seedDraft.photoBack) : Promise.resolve([]),
+      ])
+      if (cancelled) {
+        revokePreviews(front)
+        revokePreviews(back)
+        return
+      }
+      setFrontList(front)
+      setBackList(back)
+      setOcrLockedFields(
+        collectOcrLockedKeys(
+          {
+            idNumber: seedDraft.idNumber,
+            fullName: seedDraft.fullName,
+            dateOfBirth: seedDraft.dateOfBirth,
+            sex: seedDraft.sex,
+            nationality: seedDraft.nationality,
+            placeOfOrigin: seedDraft.placeOfOrigin,
+            placeOfResidence: seedDraft.placeOfResidence,
+            issueDate: seedDraft.issueDate,
+            placeOfIssue,
+            expiryDate: seedDraft.expiryDate,
+            features: seedDraft.features,
+          },
+          OCR_FIELD_KEYS,
+        ),
+      )
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [form, prefill, seedDraft])
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
   const [frontList, setFrontList] = useState<UploadFile[]>([])
@@ -269,6 +343,7 @@ export function IdentityVerifySection({
           placeOfOrigin: data.placeOfOrigin ?? undefined,
           placeOfResidence: data.placeOfResidence ?? undefined,
           issueDate: data.issueDate ?? undefined,
+          placeOfIssue: placeOfIssueOrDefault(data.placeOfIssue),
           expiryDate: data.expiryDate ?? undefined,
           features: data.features ?? undefined,
         }
@@ -331,6 +406,7 @@ export function IdentityVerifySection({
       placeOfOrigin: values.placeOfOrigin,
       placeOfResidence: values.placeOfResidence,
       issueDate: values.issueDate,
+      placeOfIssue: placeOfIssueOrDefault(values.placeOfIssue),
       expiryDate: values.expiryDate,
       features: values.features,
       photoFront: (frontList[0]?.originFileObj as File | undefined) ?? null,
@@ -356,6 +432,10 @@ export function IdentityVerifySection({
           fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPG, PNG hoặc WEBP).",
         }),
       )
+      return
+    }
+    if (holdUntilConfirm) {
+      onHoldContinue?.(carriedDraft())
       return
     }
     setSaving(true)
@@ -709,6 +789,9 @@ export function IdentityVerifySection({
               <Form.Item name="issueDate" label={t("identity.issueDate", { fallback: "Ngày cấp" })}>
                 <Input {...ocrProps("issueDate")} />
               </Form.Item>
+              <Form.Item name="placeOfIssue" label={t("identity.placeOfIssue", { fallback: "Nơi cấp" })}>
+                <Input maxLength={200} {...ocrLockedFieldProps(true)} />
+              </Form.Item>
               <Form.Item name="expiryDate" label={t("identity.expiryDate", { fallback: "Có giá trị đến" })}>
                 <Input {...ocrProps("expiryDate")} />
               </Form.Item>
@@ -748,14 +831,16 @@ export function IdentityVerifySection({
               type="primary"
               size="large"
               htmlType="submit"
-              icon={<SendOutlined aria-hidden />}
+              icon={holdUntilConfirm ? undefined : <SendOutlined aria-hidden />}
               loading={saving}
-              disabled={(!prefill && pending) || ocrLoading || !hasPhotos || !consent}
+              disabled={(!prefill && pending && !holdUntilConfirm) || ocrLoading || !hasPhotos || !consent}
               className="h-12 w-full max-w-sm rounded-full font-semibold"
             >
-              {prefill
-                ? t("entitlement.submit", { fallback: "Nộp hồ sơ" })
-                : t("identity.submit", { fallback: "Gửi xác thực" })}
+              {holdUntilConfirm
+                ? t("ticket.purchase.continue", { fallback: "Tiếp tục" })
+                : prefill
+                  ? t("entitlement.submit", { fallback: "Nộp hồ sơ" })
+                  : t("identity.submit", { fallback: "Gửi xác thực" })}
             </Button>
             )}
             <p className="m-0 inline-flex items-center gap-1.5 text-xs text-text-muted">

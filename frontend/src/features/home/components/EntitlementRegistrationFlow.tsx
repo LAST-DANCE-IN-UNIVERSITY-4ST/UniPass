@@ -1,12 +1,17 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Alert, App, Button, Spin } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { getMyIdentityStatus } from "../../../services/identityService"
+import { useNotificationStore } from "../../../stores/notificationStore"
+import { getMyIdentityStatus, submitIdentityVerification } from "../../../services/identityService"
 import { getMyProfile } from "../../../services/passengerProfileService"
-import { listMyEntitlements, openSeniorFaceReview } from "../../../services/entitlementService"
-import { isSeniorEligibleFromDob } from "../../../lib/age/seniorEligibility"
+import { listMyEntitlements, openSeniorFaceReview, submitEntitlementApplication, type SubmitEntitlementInput } from "../../../services/entitlementService"
+import { uploadFacePhotos } from "../../../services/facePhotoService"
+import { preparePhotoForUpload } from "../../../lib/images/preparePhotoForUpload"
+import { PRIVACY_POLICY_VERSION } from "../../../lib/policy/privacyPolicy"
+import { isSeniorEligibleFromDob, parseDateOfBirth } from "../../../lib/age/seniorEligibility"
+import type { CarriedCccd } from "../../identity/lib/carriedCccd"
 import { ApiError } from "../../../lib/api/apiClient"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { activeFreeRow, purchaseEntitlementGate, resolvePurchaseStepAfterBenefit } from "../../tickets/lib/purchaseEntitlementGate"
@@ -17,7 +22,22 @@ import { PurchaseIdentityStep } from "../../tickets/components/PurchaseIdentityS
 import { TicketFlowCard } from "../../tickets/components/TicketFlowCard"
 import { EntitlementRegistrationDone } from "./EntitlementRegistrationDone"
 import { SeniorWaitTip } from "../../identity/components/SeniorCccdToast"
-import type { CarriedCccd } from "../../identity/lib/carriedCccd"
+
+function isoDate(raw: string | undefined): string | undefined {
+  const parsed = parseDateOfBirth(raw)
+  if (!parsed) return raw
+  const month = String(parsed.getMonth() + 1).padStart(2, "0")
+  const day = String(parsed.getDate()).padStart(2, "0")
+  return `${parsed.getFullYear()}-${month}-${day}`
+}
+
+function hasFacePhoto(rows: EntitlementApplicationDto[]): boolean {
+  return rows.some(
+    (row) =>
+      row.approvalStatus !== "REJECTED" &&
+      (row.evidenceFiles ?? []).some((file) => file.documentType === "FACE_PHOTO"),
+  )
+}
 
 type Phase = "boot" | "identity" | "benefit" | "face" | "free" | "done" | "seniorHold"
 
@@ -36,6 +56,7 @@ type Props = {
 export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, onBack, skipEkycConsent = false, seniorFromBuy = false, carriedCccd = null }: Props) {
   const { t } = useTranslation()
   const { message: toast } = App.useApp()
+  const liveTick = useNotificationStore((s) => s.liveTick)
   const [phase, setPhase] = useState<Phase>(carriedCccd ? "identity" : "boot")
   const phaseRef = useRef(phase)
   phaseRef.current = phase
@@ -44,13 +65,17 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
   const [freeEntitlement, setFreeEntitlement] = useState<EntitlementApplicationDto | null>(null)
   const [latestRows, setLatestRows] = useState<EntitlementApplicationDto[]>([])
   const [skipProof, setSkipProof] = useState(seniorFromBuy)
+  const [includeFace, setIncludeFace] = useState<boolean | null>(null)
+  const [identityDraft, setIdentityDraft] = useState<CarriedCccd | null>(carriedCccd)
+  const [entitlementDraft, setEntitlementDraft] = useState<SubmitEntitlementInput | null>(null)
+  const [faceDraft, setFaceDraft] = useState<File[]>([])
+  const [awaitingFile, setAwaitingFile] = useState(false)
+  const [filing, setFiling] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  /** Filed already: the stepper shows every step done, and the screen is the status notice. */
+  const [flowComplete, setFlowComplete] = useState(false)
 
-  const faceOnFile = latestRows.some(
-    (row) =>
-      row.approvalStatus !== "REJECTED" &&
-      (row.evidenceFiles ?? []).some((file) => file.documentType === "FACE_PHOTO"),
-  )
-  const showFaceStep = !faceOnFile
+  const showFaceStep = flowComplete || (includeFace ?? true)
   const steps = [
     { label: t("ticket.purchase.stepIdentity", { fallback: "Căn cước" }) },
     ...(skipProof ? [] : [{ label: t("home.freeFlow.stepProof", { fallback: "Minh chứng" }) }]),
@@ -74,13 +99,28 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
   }, [phase, onBusyChange])
 
   useEffect(() => {
+    if (liveTick <= 0 || (phase !== "done" && phase !== "benefit")) return
+    let cancelled = false
+    void listMyEntitlements()
+      .then((rows) => {
+        if (!cancelled) setLatestRows(rows)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [liveTick, phase])
+
+  useEffect(() => {
     let cancelled = false
     void Promise.all([getMyIdentityStatus(), listMyEntitlements()])
       .then(([status, rows]) => {
         if (cancelled) return
         setLatestRows(rows)
+        setIncludeFace((current) => current ?? !hasFacePhoto(rows))
         if (phaseRef.current !== "boot" && phaseRef.current !== "identity") return
-        if (purchaseEntitlementGate(rows).action === "free") {
+        const gate = purchaseEntitlementGate(rows)
+        if (gate.action === "free") {
           setFreeEntitlement(activeFreeRow(rows))
           setPhase("free")
           return
@@ -91,6 +131,30 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
         }
         if (seniorFromBuy && status.reviewStatus === "PENDING") {
           setPhase("seniorHold")
+          return
+        }
+        // Already filed: do not open the wizard or the submit button again.
+        const pendingFiled = rows.find((row) => row.approvalStatus === "PENDING")
+        if (pendingFiled) {
+          if (pendingFiled.entitlementCode === "FREE_ELDERLY") setSkipProof(true)
+          setAwaitingFile(false)
+          setFlowComplete(true)
+          setPhase("done")
+          return
+        }
+        // A finished registration (already approved, face on file) is not started again.
+        if (gate.action === "confirm") {
+          const filed = rows.find((row) => row.approvalStatus === "PENDING" || row.approvalStatus === "APPROVED")
+          if (filed?.entitlementCode === "FREE_ELDERLY") setSkipProof(true)
+          setAwaitingFile(false)
+          setFlowComplete(true)
+          setPhase("done")
+          return
+        }
+        if (gate.action === "face") {
+          setFacePhotoApplicationId(gate.passengerEntitlementId)
+          setIncludeFace(true)
+          setPhase("face")
           return
         }
         const identityOk = status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED"
@@ -120,88 +184,67 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
     }
     if (next.next === "face") {
       setFacePhotoApplicationId(next.passengerEntitlementId)
+      setIncludeFace(true)
       setPhase("face")
       return
     }
+    setAwaitingFile(false)
     setPhase("done")
   }
 
-  const afterSeniorCccd = () => {
-    void getMyIdentityStatus()
-      .then((status) => {
-        const identityOnFile =
-          status.passengerIdentityId != null &&
-          (status.reviewStatus === "PENDING" ||
-            status.reviewStatus === "APPROVED" ||
-            status.verifiedEnoughForEntitlement)
-        if (!identityOnFile) {
-          toast.error(
-            t("identity.needSubmitBeforeFace", {
-              fallback: "Cần bấm Gửi xác thực căn cước trước khi nộp ảnh khuôn mặt.",
-            }),
-          )
-          setPhase("identity")
-          return
-        }
-        return openSeniorFaceReview().then((application) => {
-          if (application.approvalStatus === "APPROVED") {
-            setLatestRows((rows) => [
-              application,
-              ...rows.filter((row) => row.passengerEntitlementId !== application.passengerEntitlementId),
-            ])
-            setFreeEntitlement(application)
-            setPhase("free")
-            return
-          }
-          setFacePhotoApplicationId(application.passengerEntitlementId)
-          setPhase("face")
-        })
-      })
-      .catch((err: unknown) => {
-        toast.error(
-          err instanceof ApiError && err.message
-            ? err.message
-            : t("identity.submitError", { fallback: "Không nộp được hồ sơ xác thực." }),
-        )
-      })
+  const openFace = () => {
+    setIncludeFace(true)
+    setPhase("face")
+  }
+
+  const openConfirm = () => {
+    setAwaitingFile(true)
+    setPhase("done")
+  }
+
+  const holdIdentity = (draft: CarriedCccd) => {
+    setIdentityDraft(draft)
+    setIdentityApproved(true)
+    if (isSeniorEligibleFromDob(draft.dateOfBirth)) {
+      setSkipProof(true)
+      openFace()
+      return
+    }
+    setPhase("benefit")
   }
 
   const afterIdentity = () => {
-    void getMyIdentityStatus().then(async (status) => {
-      const identityOnFile =
-        status.passengerIdentityId != null &&
-        (status.reviewStatus === "PENDING" || status.reviewStatus === "APPROVED" || status.verifiedEnoughForEntitlement)
-      const ok = status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED"
-      setIdentityApproved(ok)
-      if (ok) onIdentityVerified?.()
-      const profile = await getMyProfile().catch(() => null)
-      if (isSeniorEligibleFromDob(profile?.dateOfBirth)) {
-        if (!identityOnFile) {
-          toast.error(
-            t("identity.needSubmitBeforeFace", {
-              fallback: "Cần bấm Gửi xác thực căn cước trước khi nộp ảnh khuôn mặt.",
-            }),
-          )
-          setPhase("identity")
+    setIdentityApproved(true)
+    onIdentityVerified?.()
+    void getMyProfile()
+      .then((profile) => {
+        if (isSeniorEligibleFromDob(profile?.dateOfBirth)) {
+          setSkipProof(true)
+          openFace()
           return
         }
-        setSkipProof(true)
-        afterSeniorCccd()
-        return
-      }
-      setPhase("benefit")
-    })
+        setPhase("benefit")
+      })
+      .catch(() => setPhase("benefit"))
   }
 
   const continueAsSenior = () => {
     setSkipProof(true)
-    afterSeniorCccd()
+    openFace()
+  }
+
+  const holdEntitlement = (input: SubmitEntitlementInput) => {
+    setEntitlementDraft({
+      ...input,
+      dateOfBirth: isoDate(input.dateOfBirth) ?? input.dateOfBirth,
+    })
+    openFace()
   }
 
   const afterBenefit = (justSubmittedEntitlementId?: string) => {
     if (justSubmittedEntitlementId) {
       setFacePhotoApplicationId(justSubmittedEntitlementId)
-      setPhase("face")
+      openFace()
       return
     }
     void listMyEntitlements()
@@ -209,25 +252,109 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
       .catch(() => setPhase("benefit"))
   }
 
-  const afterFace = () => {
-    void listMyEntitlements()
-      .then((rows) => {
-        setLatestRows(rows)
-        if (purchaseEntitlementGate(rows).action === "free") {
-          setFreeEntitlement(activeFreeRow(rows))
-          setPhase("free")
+  const fileApplication = async () => {
+    setFiling(true)
+    try {
+      const status = await getMyIdentityStatus()
+      const identityOnFile =
+        status.passengerIdentityId != null &&
+        (status.reviewStatus === "PENDING" || status.reviewStatus === "APPROVED" || status.verifiedEnoughForEntitlement)
+      if (!identityOnFile) {
+        if (!identityDraft?.photoFront || !identityDraft.photoBack || !identityDraft.idNumber) {
+          toast.error(t("identity.photoRequired", { fallback: "Cần chọn đủ ảnh mặt trước và mặt sau CCCD (JPG, PNG hoặc WEBP)." }))
+          setPhase("identity")
           return
         }
-        setPhase("done")
-      })
-      .catch(() => setPhase("done"))
+        await submitIdentityVerification({
+          idNumber: identityDraft.idNumber,
+          photoFront: identityDraft.photoFront,
+          photoBack: identityDraft.photoBack,
+          policyVersion: PRIVACY_POLICY_VERSION,
+        })
+      }
+      let applicationId = facePhotoApplicationId
+      if (entitlementDraft) {
+        const created = await submitEntitlementApplication(entitlementDraft)
+        applicationId = created.passengerEntitlementId
+      } else if (skipProof) {
+        const created = await openSeniorFaceReview()
+        applicationId = created.passengerEntitlementId
+      }
+      if (faceDraft.length > 0 && applicationId) {
+        const prepared = await Promise.all(faceDraft.map((file) => preparePhotoForUpload(file)))
+        await uploadFacePhotos(applicationId, prepared)
+      }
+      const rows = await listMyEntitlements()
+      setLatestRows(rows)
+      setAwaitingFile(false)
+      setFlowComplete(true)
+      setSubmitted(true)
+      if (purchaseEntitlementGate(rows).action === "free") {
+        setFreeEntitlement(activeFreeRow(rows))
+        toast.success(t("home.freeFlow.confirmFree", { fallback: "Mở mã QR để lên xe. Không cần mua vé." }))
+      } else {
+        toast.success(t("entitlement.submitSuccess", { fallback: "Đã nộp hồ sơ. Trạng thái chờ duyệt." }))
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError && err.message
+          ? err.message
+          : t("entitlement.submitError", { fallback: "Không nộp được hồ sơ." }),
+      )
+    } finally {
+      setFiling(false)
+    }
   }
+
+  const localProof = useMemo(
+    () => [
+      ...(identityDraft?.photoFront
+        ? [{ label: t("entitlement.proofCccdFront", { fallback: "Căn cước mặt trước" }), file: identityDraft.photoFront }]
+        : []),
+      ...(identityDraft?.photoBack
+        ? [{ label: t("entitlement.proofCccdBack", { fallback: "Căn cước mặt sau" }), file: identityDraft.photoBack }]
+        : []),
+      ...(entitlementDraft
+        ? [{ label: t("entitlement.proofFront", { fallback: "Mặt trước giấy tờ" }), file: entitlementDraft.photoEvidence }]
+        : []),
+      ...(entitlementDraft?.photoExtra
+        ? [{ label: t("entitlement.proofBack", { fallback: "Mặt sau giấy tờ" }), file: entitlementDraft.photoExtra }]
+        : []),
+      ...faceDraft.map((file, index) => ({
+        label: t("entitlement.proofFace", { fallback: "Ảnh khuôn mặt" }) + (faceDraft.length > 1 ? ` ${index + 1}` : ""),
+        file,
+      })),
+    ],
+    [entitlementDraft, faceDraft, identityDraft, t],
+  )
+
+  const goBackOneStep = () => {
+    if (phase === "face") {
+      setPhase(skipProof ? "identity" : "benefit")
+      return
+    }
+    if (phase === "benefit") {
+      setPhase("identity")
+      return
+    }
+    if (phase === "done" && awaitingFile) {
+      if (showFaceStep) setPhase("face")
+      else if (!skipProof) setPhase("benefit")
+      else setPhase("identity")
+      return
+    }
+    onBack?.()
+  }
+
+  const steppingBack = !submitted && (phase === "face" || phase === "benefit" || (phase === "done" && awaitingFile))
 
   const backBar =
     onBack && phase !== "boot" ? (
       <div className="mb-3">
-        <Button type="link" className="!px-0" onClick={onBack}>
-          {t("home.backToChooser", { fallback: "← Quay lại lựa chọn" })}
+        <Button type="link" className="!px-0" onClick={steppingBack ? goBackOneStep : onBack}>
+          {steppingBack
+            ? t("common.back", { fallback: "← Quay lại" })
+            : t("home.backToChooser", { fallback: "← Quay lại lựa chọn" })}
         </Button>
       </div>
     ) : null
@@ -269,62 +396,80 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
     )
   }
 
-  if (phase === "identity") {
-    return (
-      <div>
-        {backBar}
-        <TicketFlowCard steps={steps} current={phaseIndex.identity}>
-          <PurchaseIdentityStep
-            purpose="freeRegistration"
-            skipEkycConsent={skipEkycConsent}
-            onContinue={afterIdentity}
-            prefill={seniorFromBuy ? carriedCccd : null}
-            onPrefillSubmitted={seniorFromBuy ? afterSeniorCccd : undefined}
-            onContinueSenior={continueAsSenior}
-          />
-        </TicketFlowCard>
-      </div>
-    )
-  }
-
-  if (phase === "benefit") {
-    return (
-      <div>
-        {backBar}
-        <TicketFlowCard steps={steps} current={phaseIndex.benefit}>
-          <FreeEntitlementRegistrationStep identityApproved={identityApproved} onContinue={afterBenefit} />
-        </TicketFlowCard>
-      </div>
-    )
-  }
-
-  if (phase === "face" && facePhotoApplicationId) {
-    return (
-      <div>
-        {backBar}
-        <TicketFlowCard steps={steps} current={phaseIndex.face}>
-          {seniorFromBuy ? <div className="mb-4"><SeniorWaitTip text={t("identity.seniorReviewWait", { fallback: "Quý khách vui lòng chờ kiểm tra trong 1 đến 3 ngày làm việc. Trong lúc chờ, quý khách hãy dùng CCCD gắn chip hoặc VNeID để đi xe." })} /></div> : null}
-          <PurchaseFaceStep
-            passengerEntitlementId={facePhotoApplicationId}
-            onContinue={afterFace}
-            subtitle={
-              seniorFromBuy
-                ? t("home.freeFlow.seniorFaceHint", {
-                    fallback: "Người cao tuổi chỉ nộp căn cước và ảnh khuôn mặt. Không cần tải giấy hộ nghèo hay giấy tờ khác.",
-                  })
-                : undefined
-            }
-          />
-        </TicketFlowCard>
-      </div>
-    )
+  if (phase !== "identity" && phase !== "benefit" && phase !== "face" && phase !== "done") {
+    return null
   }
 
   return (
     <div>
       {backBar}
-      <TicketFlowCard steps={steps} current={phaseIndex.done}>
-        <EntitlementRegistrationDone applications={latestRows} onRegisterAnother={() => setPhase("benefit")} />
+      <TicketFlowCard steps={steps} current={flowComplete ? steps.length : phaseIndex[phase]}>
+        {/* Keep each step mounted so photos and fields stay when the passenger steps back. */}
+        <div hidden={phase !== "identity"}>
+          <PurchaseIdentityStep
+            purpose="freeRegistration"
+            skipEkycConsent={skipEkycConsent}
+            holdUntilConfirm
+            onHoldContinue={holdIdentity}
+            seedDraft={seniorFromBuy ? null : identityDraft}
+            onContinue={afterIdentity}
+            prefill={seniorFromBuy ? carriedCccd : null}
+            onPrefillSubmitted={seniorFromBuy ? openFace : undefined}
+            onContinueSenior={continueAsSenior}
+          />
+        </div>
+        {skipProof ? null : (
+          <div hidden={phase !== "benefit"}>
+            <FreeEntitlementRegistrationStep
+              identityApproved={identityApproved}
+              onContinue={afterBenefit}
+              identitySeed={{
+                fullName: identityDraft?.fullName,
+                dateOfBirth: isoDate(identityDraft?.dateOfBirth),
+              }}
+              onHoldContinue={holdEntitlement}
+              resumeDraft={entitlementDraft}
+              refreshKey={liveTick}
+              onStepBack={() => setPhase("identity")}
+            />
+          </div>
+        )}
+        {showFaceStep ? (
+          <div hidden={phase !== "face"}>
+            {seniorFromBuy ? <div className="mb-4"><SeniorWaitTip text={t("identity.seniorReviewWait", { fallback: "Quý khách vui lòng chờ kiểm tra trong 1 đến 3 ngày làm việc. Trong lúc chờ, quý khách hãy dùng CCCD gắn chip hoặc VNeID để đi xe." })} /></div> : null}
+            <PurchaseFaceStep
+              passengerEntitlementId={facePhotoApplicationId}
+              onHoldFiles={setFaceDraft}
+              initialFiles={faceDraft}
+              onContinue={openConfirm}
+              onBack={() => setPhase(skipProof ? "identity" : "benefit")}
+              subtitle={
+                seniorFromBuy
+                  ? t("home.freeFlow.seniorFaceHint", {
+                      fallback: "Người cao tuổi chỉ nộp căn cước và ảnh khuôn mặt. Không cần tải giấy hộ nghèo hay giấy tờ khác.",
+                    })
+                  : undefined
+              }
+            />
+          </div>
+        ) : null}
+        <div hidden={phase !== "done"}>
+          <EntitlementRegistrationDone
+            applications={latestRows}
+            onRegisterAnother={() => {
+              setFlowComplete(false)
+              setPhase("benefit")
+            }}
+            awaitingFile={awaitingFile}
+            filing={filing}
+            onFile={() => void fileApplication()}
+            onBack={goBackOneStep}
+            submitted={submitted}
+            onLeave={onBack}
+            localProof={localProof}
+            entitlementCode={entitlementDraft?.entitlementCode}
+          />
+        </div>
       </TicketFlowCard>
     </div>
   )
