@@ -114,35 +114,6 @@ classDiagram
     -allocationWindowStart: LocalDate
     -allocationWindowEnd: LocalDate
     -legalDocumentId: Integer
-    -refundedVnd: Long
-    -refundEffectiveFrom: LocalDate
-  }
-  class ConcessionRefundReceipt {
-    -concessionRefundReceiptId: UUID
-    -receiptNo: String
-    -passengerId: UUID
-    -transitAccountId: UUID
-    -passengerEntitlementId: UUID
-    -totalRefundVnd: Long
-    -balanceAfterVnd: Long
-    -approvedAt: OffsetDateTime
-    -deletedAt: OffsetDateTime
-  }
-  class ConcessionRefundLine {
-    -concessionRefundLineId: Long
-    -concessionRefundReceiptId: UUID
-    -passengerEntitlementId: UUID
-    -passengerTicketId: UUID
-    -paymentId: UUID
-    -lineNo: Short
-    -standardPriceVnd: Long
-    -concessionPriceVnd: Long
-    -differenceVnd: Long
-    -validityDays: Short
-    -refundDays: Short
-    -effectiveFrom: LocalDate
-    -refundVnd: Long
-    -deletedAt: OffsetDateTime
   }
   FareRule "0..*" --> "1" TransportMode : modeId
   FareRule "0..*" --> "1" LegalDocument : legalDocumentId
@@ -155,5 +126,3 @@ classDiagram
   PassengerTicket "0..*" --> "0..1" TicketOrderLine : ticketOrderLineId
   PassengerTicket "0..*" --> "1" TicketProduct : ticketProductId
   PassengerTicket "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
-  ConcessionRefundLine "0..*" --> "1" ConcessionRefundReceipt : concessionRefundReceiptId
-  ConcessionRefundLine "0..*" --> "1" PassengerTicket : passengerTicketId

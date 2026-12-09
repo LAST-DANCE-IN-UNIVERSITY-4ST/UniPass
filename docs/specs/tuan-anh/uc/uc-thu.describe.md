@@ -41,7 +41,6 @@ Tác nhân: Hành khách
 - association: Hành khách -> Mua và quản lý vé thời gian
 - generalization: Mua vé thời gian -> Mua và quản lý vé thời gian
 - generalization: Hủy vé và nhận hoàn tiền -> Mua và quản lý vé thời gian
-- generalization: Xem hóa đơn hoàn tiền -> Mua và quản lý vé thời gian
 - include: Mua và quản lý vé thời gian -> Xem vé đã mua
 - extend: Xác thực căn cước công dân -> Mua vé thời gian (điểm mở rộng: Căn cước chưa được duyệt)
 - extend: Xin xét miễn, giảm giá vé -> Mua vé thời gian (điểm mở rộng: Thuộc đối tượng miễn giảm)

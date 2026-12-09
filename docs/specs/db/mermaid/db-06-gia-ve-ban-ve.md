@@ -11,5 +11,3 @@
 | tblTicketOrderLine | tblPassengerTicket | TicketOrderLineId | 1 - 0..*, khóa ngoại có thể trống |
 | tblTicketProduct | tblPassengerTicket | TicketProductId | 1 - 0..* |
 | tblPassengerTicket | tblPassengerTicket | SupplementOfTicketId | 1 - 0..*, khóa ngoại có thể trống |
-| tblConcessionRefundReceipt | tblConcessionRefundLine | ConcessionRefundReceiptId | 1 - 0..* |
-| tblPassengerTicket | tblConcessionRefundLine | PassengerTicketId | 1 - 0..* |

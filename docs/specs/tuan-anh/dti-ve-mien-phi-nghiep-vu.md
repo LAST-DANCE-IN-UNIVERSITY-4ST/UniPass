@@ -5,7 +5,7 @@ Người phụ trách: Tuấn Anh (DTi, vé thời gian). Soạn ngày 03/12/202
 
 ## 0. Trả lời ngắn
 
-- Code hiện tại **đã** chia đúng doanh thu cho vé thời gian của người được giảm giá sau khi mua (vé tháng ưu tiên, hoàn chênh lệch).
+- Code hiện tại **đã** chia đúng doanh thu cho vé thời gian của người được giảm giá sau khi mua (vé tháng ưu tiên: DTi chia trên số tiền khách thực trả, `PricePaidVnd`).
 - Code hiện tại **chưa** có công thức "doanh thu vé miễn phí" (trợ giá cho thẻ miễn phí). Đặc tả Bù trừ cố ý để ngoài P0: `UP-CLR-18` ở `docs/specs/kien/srs-08-bu-tru.md`. Không có bảng `tblFreeTicketMonthlyCalc` hay `tblFreeTicketAllocationLine` trong bất kỳ migration nào.
 - Văn bản gốc **chỉ quy định tổng tiền** của vé miễn phí. Cách chia tổng đó về từng tuyến, và "người dùng vé tháng" là nhóm nào, văn bản không nói. Đó là hai câu hỏi `Q3`, `Q10` đang mở trong `docs/database/README.md`.
 
@@ -16,7 +16,7 @@ Nhiều người gọi chung là "miễn giảm" nhưng tiền chảy khác nhau
 | Nhóm | Ai | Khách trả | Doanh thu chia cho nhà vận hành | Trạng thái trong code |
 |---|---|---|---|---|
 | A. Giảm giá vé tháng (ưu tiên) | Học sinh, sinh viên, công nhân khu công nghiệp: vé tháng bus một tuyến 70.000, liên tuyến 140.000 (QĐ 5290 mục a, ghi lại ở `can-cu-qd-3316.md` mục 2.5) | Giá ưu tiên | Chia theo DTi trên **số tiền khách thực trả** | **Đã có** (`PassAllocationServiceImpl`, `DtiAllocationCalculator`) |
-| A'. Được duyệt giảm sau khi đã mua giá thường | Cùng nhóm A, hồ sơ duyệt muộn | Giá thường, sau đó được hoàn chênh lệch | DTi trên số tiền thực trả sau khi trừ phần hoàn theo từng tháng | **Đã có** (`ConcessionRefundCalculator`, `netOfRefund`, UP-CLR-11a, UNI-90) |
+| A'. Được duyệt giảm sau khi đã mua giá thường | Cùng nhóm A, hồ sơ duyệt muộn | Không xảy ra: hồ sơ còn chờ duyệt thì không mua được vé tháng (409 `ENTITLEMENT_REVIEW_PENDING`), và hệ thống không hoàn chênh lệch (bỏ 08/12/2026, UNI-90 mục 4e) | Như nhóm A: DTi trên `PricePaidVnd`, không trừ phần hoàn | **Đã bỏ** (V56; UP-CLR-11a ngừng áp dụng) |
 | B. Vé không tính tiền | Người có công, người cao tuổi (từ 60), người khuyết tật, trẻ dưới 6 tuổi, nhân khẩu hộ nghèo (QĐ 5290 mục 3 và NQ 07/2019 điểm b; `FREE_POOR` là một loại, `03-passenger-identity-entitlement.md` dòng 162) | 0 đồng | Nhà nước trợ giá. Cần công thức quy đổi | **Chưa có** (đề tài của file này) |
 | C. Miễn cước theo vùng | Chuyến xe buýt có trợ giá nằm trọn Vành đai 1, 01/07/2026 đến 30/06/2027 (NQ 68/2026 Điều 8 khoản 1) | 0 đồng | Ride vẫn ghi `FareWeightMilli` "doanh thu trợ giá" (`07-afc-events-rides.md` dòng 205) | Cước 0 đã có (`Ring1WaiverCalculator`); tiền trợ giá **chưa** chia |
 
@@ -175,14 +175,13 @@ Ghi chú: `GET /settlement-runs/{id}/comparisons` (so sánh phiên bản, `SETTL
 |---|---|---|---|
 | Nộp hồ sơ miễn giảm (bước chọn quyền lợi khi mua vé, `PurchaseBenefitStep` trong `/tickets`; `PassengerVerifyWizard` cũng gọi form này nhưng hiện không được màn nào import) | `listEntitlementTypes`, `listMyEntitlements`, `ocrEntitlementEvidence`, `submitEntitlementApplication` | `GET /entitlement-types`, `GET /passengers/me/entitlements`, `POST /passengers/me/entitlements/ocr`, `POST /passengers/me/entitlements` | Khách nộp hồ sơ để thành `FREE` hoặc `PRIORITY` (nhóm B, A) |
 | Mua vé `/tickets` | `placeTicketOrder`, `payTicketOrder`, `listMyTickets`, `cancelTicket`, `listLegalBasis` | `POST /ticket-orders`, `POST /ticket-orders/{id}/payments`, `GET /passenger-tickets/mine`, `POST /passenger-tickets/{id}/cancel`, `GET /fares/legal-basis` | Vé tháng giá ưu tiên (nhóm A): số khách thực trả đi vào `PricePaidVnd` rồi vào DTi |
-| Biên lai hoàn tiền `/receipts/{receiptId}` | `getRefundReceipt` | `GET /refund-receipts/{receiptId}` | Hoàn chênh lệch khi hồ sơ duyệt muộn (nhóm A', UP-CLR-11a) |
 | Lịch sử chuyến `/trips` (`RideHistoryList`), chi tiêu `/spending` và thẻ `/card` (cùng gọi) | `listMyRides` | `GET /rides/mine` | Chuyến của thẻ miễn phí hiện cước 0 (`COVERED_BY_FREE`, `WAIVED`) |
 
 ### 8.5 Màn của nhân viên duyệt hồ sơ miễn giảm
 
 | Màn (route) | Hàm | Phương thức và API | Việc của màn |
 |---|---|---|---|
-| Duyệt hồ sơ `/entitlements/review` | `listReviewEntitlements`, `approveEntitlement`, `rejectEntitlement` | `GET /entitlements`, `POST /entitlements/{id}/approve`, `POST /entitlements/{id}/reject` | Duyệt hoặc từ chối hồ sơ. Duyệt muộn sau khi khách đã mua vé giá thường là điểm sinh khoản hoàn (nhóm A') |
+| Duyệt hồ sơ `/entitlements/review` | `listReviewEntitlements`, `approveEntitlement`, `rejectEntitlement` | `GET /entitlements`, `POST /entitlements/{id}/approve`, `POST /entitlements/{id}/reject` | Duyệt hoặc từ chối hồ sơ. Duyệt hồ sơ không còn sinh khoản hoàn nào; trong lúc hồ sơ chờ duyệt, khách không mua được vé tháng (nhóm A') |
 
 ### 8.6 API cần thêm nếu triển khai nhóm B (chưa tồn tại, chỉ là gợi ý để thảo luận)
 
@@ -198,6 +197,6 @@ Chưa có endpoint, nên **không có đường dẫn nào để ghi chắc**. N
 - `docs/database/07-afc-events-rides.md` mục B (chọn quyền chi trả).
 - `docs/database/van-ban-can-cu.md` (bảng mức tin cậy văn bản).
 - `docs/specs/kien/srs-08-bu-tru.md` UP-CLR-11a, 18, 27, 28 và bảng Q3, Q10, Q93.
-- Code: `DtiAllocationCalculator`, `ConcessionRefundCalculator`, `PassAllocationServiceImpl`, `SettlementLineEnricher`, `RideJdbcRepository`, `FundingSource`, `RevenueClass`.
+- Code: `DtiAllocationCalculator`, `PassAllocationServiceImpl`, `SettlementLineEnricher`, `RideJdbcRepository`, `FundingSource`, `RevenueClass`.
 - NQ 07/2019/NQ-HĐND (danh sách đối tượng miễn vé) và NQ 68/2026/NQ-HĐND Điều 8 khoản 1: lấy qua bản ghi trong repo, **chưa đọc được bản gốc hôm nay** (xem mục 2).
 - Màn hình và API (mục 8): `frontend/src/app/(dashboard)/`, `frontend/src/features/*`, `frontend/src/services/*.ts`, `docs/api/openapi.json`, `server/src/main/java/vn/unipass/controller/SettlementRunController.java`.

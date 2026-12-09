@@ -23,11 +23,6 @@ public class TicketNumberJdbcRepository {
         return jdbcTemplate.queryForObject("select nextval('seqTicketOrderNo')", Long.class);
     }
 
-    /** The next refund receipt counter value (V49). Source: UNI-90 SPECS 4b R6. */
-    public long nextRefundReceiptSequence() {
-        return jdbcTemplate.queryForObject("select nextval('SEQ_ConcessionRefundReceiptNo')", Long.class);
-    }
-
     /** The next ticket counter value. */
     public long nextTicketSequence() {
         return jdbcTemplate.queryForObject("select nextval('seqTicketNo')", Long.class);

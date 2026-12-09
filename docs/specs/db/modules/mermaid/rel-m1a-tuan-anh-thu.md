@@ -80,14 +80,3 @@
 | tblAiModelRegistry | tblAiModelRegistry | ParentModelId | 1 - 0..*, khóa ngoại có thể trống | có |
 | tblUserAccount | tblAiModelRegistry | TrainedBy | 1 - 0..*, khóa ngoại có thể trống | ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính) |
 | tblUserAccount | tblAiModelRegistry | ApprovedBy | 1 - 0..*, khóa ngoại có thể trống | ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính) |
-| tblPassenger | tblConcessionRefundReceipt | PassengerId | 1 - 0..* | có |
-| tblTransitAccount | tblConcessionRefundReceipt | TransitAccountId | 1 - 0..* | có |
-| tblPassengerEntitlement | tblConcessionRefundReceipt | PassengerEntitlementId | 1 - 0..* | có |
-| tblUserAccount | tblConcessionRefundReceipt | CreatedBy | 1 - 0..* | ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính) |
-| tblUserAccount | tblConcessionRefundReceipt | UpdatedBy | 1 - 0..* | ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính) |
-| tblConcessionRefundReceipt | tblConcessionRefundLine | ConcessionRefundReceiptId | 1 - 0..* | có |
-| tblPassengerEntitlement | tblConcessionRefundLine | PassengerEntitlementId | 1 - 0..* | có |
-| tblPassengerTicket | tblConcessionRefundLine | PassengerTicketId | 1 - 0..* | có |
-| tblPayment | tblConcessionRefundLine | PaymentId | 1 - 0..*, khóa ngoại có thể trống | có |
-| tblUserAccount | tblConcessionRefundLine | CreatedBy | 1 - 0..* | ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính) |
-| tblUserAccount | tblConcessionRefundLine | UpdatedBy | 1 - 0..* | ERD có; sơ đồ lớp không (khóa chỉ người thao tác, là thuộc tính) |

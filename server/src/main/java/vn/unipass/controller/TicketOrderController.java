@@ -42,7 +42,7 @@ public class TicketOrderController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed, or the Idempotency-Key is missing or longer than 70 characters (IDEMPOTENCY_KEY_INVALID)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks the TICKET:PURCHASE permission or does not own this transit account (UNAUTHORIZED)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such transit account (WALLET_NOT_FOUND), product (TICKET_PRODUCT_NOT_FOUND) or price (TICKET_PRICE_NOT_FOUND)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS); or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The transit account is not ACTIVE (WALLET_NOT_ACTIVE), or the product is not sold yet (TICKET_PRODUCT_NOT_SELLABLE).")
     })
     @PreAuthorize("hasAuthority('TICKET:PURCHASE')")
@@ -72,7 +72,7 @@ public class TicketOrderController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The method is not WALLET (PAYMENT_METHOD_NOT_SUPPORTED), or the Idempotency-Key is missing or too long (IDEMPOTENCY_KEY_INVALID)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The caller lacks the TICKET:PURCHASE permission or is not the buyer of this order (UNAUTHORIZED)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No such order (TICKET_ORDER_NOT_FOUND)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), or the key was used for another command or is still running (IDEMPOTENCY_CONFLICT)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT), or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING)."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The wallet balance is too low (INSUFFICIENT_BALANCE), or the account is not ACTIVE (WALLET_NOT_ACTIVE).")
     })
     @PreAuthorize("hasAuthority('TICKET:PURCHASE')")

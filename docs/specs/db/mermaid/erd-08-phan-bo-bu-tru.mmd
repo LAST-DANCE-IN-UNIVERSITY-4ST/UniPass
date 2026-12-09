@@ -169,8 +169,6 @@ erDiagram
     timestamptz UpdatedAt
     uuid UpdatedBy FK
     integer RowVersion
-    bigint RefundedVnd
-    date RefundEffectiveFrom "NULL"
   }
   tblPassengerTicket ||--o{ tblPassAllocation : has
   tblSettlementRun ||--o{ tblPassAllocation : has

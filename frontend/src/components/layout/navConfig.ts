@@ -12,7 +12,6 @@ import {
   CompassOutlined,
   NodeIndexOutlined,
   WalletOutlined,
-  FileDoneOutlined,
   UserOutlined,
   SafetyCertificateOutlined,
   RobotOutlined,
@@ -189,14 +188,6 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.verifyIdentity",
     fallbackLabel: "Xác thực căn cước",
     icon: SafetyCertificateOutlined,
-    hidden: true,
-  },
-  {
-    key: "refund-receipts",
-    href: "/receipts",
-    labelKey: "nav.refundReceipts",
-    fallbackLabel: "Hóa đơn hoàn tiền",
-    icon: FileDoneOutlined,
     hidden: true,
   },
 ]

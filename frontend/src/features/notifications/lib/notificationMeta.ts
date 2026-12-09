@@ -24,7 +24,6 @@ export interface NotificationMeta {
 const META_BY_CODE: Record<string, NotificationMeta> = {
   WALLET_TOPUP: { Icon: WalletOutlined, tone: "success", categoryKey: "notifications.catWallet", categoryFallback: "Ví" },
   TICKET_PURCHASED: { Icon: ScheduleOutlined, tone: "success", categoryKey: "notifications.catTicket", categoryFallback: "Vé" },
-  TICKET_CONCESSION_REFUND: { Icon: WalletOutlined, tone: "success", categoryKey: "notifications.catWallet", categoryFallback: "Ví" },
   TICKET_CANCELLED: { Icon: ScheduleOutlined, tone: "warning", categoryKey: "notifications.catTicket", categoryFallback: "Vé" },
   WALLET_TOPUP_FAILED: { Icon: WalletOutlined, tone: "danger", categoryKey: "notifications.catWallet", categoryFallback: "Ví" },
   RIDE_CHARGED: { Icon: CarOutlined, tone: "info", categoryKey: "notifications.catRide", categoryFallback: "Chuyến đi" },

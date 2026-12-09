@@ -166,7 +166,81 @@ function assertArrowEnds(diagram, useCases, routes) {
   })
 }
 
+/**
+ * Tree layout for a detail use case diagram (`%% layout: tree`), the way it is drawn by hand: the actor on the left, the main
+ * use case next to it, and every include or extend child one column to the right of its parent, each relationship a straight
+ * line of its own with its own arrow head. A child's column is its depth from the use case the actor touches; siblings are
+ * stacked and the parent sits level with the middle of its children.
+ */
+function layoutTree(diagram) {
+  const links = diagram.links ?? []
+  const useCases = (diagram.useCases ?? []).map((uc) => ({ ...uc, ...useCaseSize(uc) }))
+  const byId = new Map(useCases.map((u) => [u.id, u]))
+  const actors = (diagram.actors ?? []).map((a) => ({ ...a, w: ACTOR_W, h: ACTOR_H, side: "left" }))
+  // include: base -> included is a child; extend: the extension (from) is a child of its base (to).
+  const children = new Map(useCases.map((u) => [u.id, []]))
+  for (const l of links) {
+    if (l.type === "include" && byId.has(l.from) && byId.has(l.to)) children.get(l.from).push(l.to)
+    if (l.type === "extend" && byId.has(l.from) && byId.has(l.to)) children.get(l.to).push(l.from)
+  }
+  const roots = [...new Set(links.filter((l) => l.type === "association" && byId.has(l.to)).map((l) => l.to))]
+  for (const u of useCases) if (!roots.includes(u.id) && ![...children.values()].some((c) => c.includes(u.id))) roots.push(u.id)
+  const depth = new Map()
+  const order = []
+  const visit = (id, d) => {
+    if (depth.has(id)) return
+    depth.set(id, d)
+    order.push(id)
+    for (const c of children.get(id)) visit(c, d + 1)
+  }
+  for (const r of roots) visit(r, 0)
+  const maxDepth = Math.max(0, ...depth.values())
+  const colW = Array.from({ length: maxDepth + 1 }, (_, d) => Math.max(0, ...useCases.filter((u) => depth.get(u.id) === d).map((u) => u.w)))
+  const leftReach = actors.length ? Math.max(ACTOR_W, ...actors.map((a) => textWidth(a.name))) / 2 : 0
+  const col0X = round(40 + (actors.length ? ACTOR_W + leftReach + ACTOR_GAP : 0))
+  const colX = [col0X]
+  for (let d = 1; d <= maxDepth; d++) colX.push(colX[d - 1] + colW[d - 1] + 110)
+  const top = 60
+  let nextY = top
+  // Post-order: a leaf takes the next free row, a parent sits at the middle of its children.
+  const place = (id) => {
+    const u = byId.get(id)
+    const kids = children.get(id).filter((c) => depth.get(c) === depth.get(id) + 1)
+    let cy
+    if (!kids.length) {
+      cy = nextY + u.h / 2
+      nextY += u.h + ROW_GAP
+    } else {
+      const centers = kids.map(place)
+      cy = (Math.min(...centers) + Math.max(...centers)) / 2
+      if (cy - u.h / 2 < top) cy = top + u.h / 2
+    }
+    const d = depth.get(id)
+    u.x = round(colX[d] + (colW[d] - u.w) / 2)
+    u.y = round(cy - u.h / 2)
+    return cy
+  }
+  for (const r of roots) place(r)
+  // Actors stand one above the other, ACTOR_STEP apart, centred on the use cases they touch, so two names never overlap.
+  const ACTOR_STEP = ACTOR_H + LABEL_H + 50
+  const partnerMid = actors.map((actor) => {
+    const partners = links.filter((l) => l.type === "association" && l.from === actor.id).map((l) => byId.get(l.to)).filter(Boolean)
+    return partners.length ? partners.reduce((sum, p) => sum + p.y + p.h / 2, 0) / partners.length : top
+  })
+  const mid = partnerMid.length ? partnerMid.reduce((a, b) => a + b, 0) / partnerMid.length : top
+  for (const [i, actor] of actors.entries()) {
+    actor.x = round(col0X - ACTOR_GAP - ACTOR_W)
+    actor.y = round(Math.max(top - 10, mid - ((actors.length - 1) * ACTOR_STEP) / 2 + i * ACTOR_STEP - ACTOR_H / 2))
+  }
+  const ucBottom = Math.max(...useCases.map((u) => u.y + u.h))
+  const ucRight = Math.max(...useCases.map((u) => u.x + u.w))
+  const actorBottom = Math.max(0, ...actors.map((a) => a.y + a.h + LABEL_H + 40))
+  const sysX = col0X - SYS_PAD_X
+  return { system: { x: sysX, y: 40, w: round(ucRight + SYS_PAD_X - sysX), h: round(Math.max(ucBottom + SYS_PAD_BOTTOM, actorBottom) - 40) }, actors, useCases, notes: [] }
+}
+
 function layout(diagram) {
+  if (diagram.layout === "tree") return layoutTree(diagram)
   if (diagram.layout !== "legacy" && canOrthogonal(diagram)) return layoutOrtho(diagram)
   const links = diagram.links ?? []
   const useCases = (diagram.useCases ?? []).map((uc) => ({ ...uc, ...useCaseSize(uc) }))
@@ -407,6 +481,8 @@ export function buildUseCaseDiagram(diagram, prefix, shared) {
       points: placed.routes?.get(i) ? placed.routes.get(i).points : [start, end],
       caption: placed.routes?.get(i) ? routeCaption(placed.routes.get(i).caption) : linkCaption(start, end),
       props: placed.routes?.get(i) ? ORTHO_CONNECTOR_PROPS : CONNECTOR_PROPS,
+      // Room around the line so the open arrow head is not clipped to a thin bounding box.
+      pad: 10,
     })
   })
 

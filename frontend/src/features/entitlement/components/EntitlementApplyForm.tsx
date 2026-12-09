@@ -970,6 +970,14 @@ export function EntitlementApplyForm({
                 <PrivacyConsent checked={consent} onChange={setConsent} disabled={saving} />
               </div>
             )}
+            {approvedRow ? null : (
+              <p role="note" className="m-0 mb-3 text-sm text-text-muted">
+                {t("entitlement.submitNoWithdraw", {
+                  fallback:
+                    "Sau khi nộp, bạn không tự hủy được hồ sơ. Bạn cần chờ nhân viên duyệt xong (tối đa 03 ngày làm việc) mới nộp được hồ sơ khác. Hãy kiểm tra kỹ thông tin và giấy tờ trước khi nộp.",
+                })}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button type="primary" htmlType="submit" loading={saving} disabled={ocrLoading || !consent}>
                 {approvedRow

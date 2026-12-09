@@ -52,4 +52,15 @@ public class EntitlementServiceImpl implements EntitlementService {
                 "passenger=" + passengerId + " entitled=" + entitled);
         return entitled;
     }
+
+    // A rider with an application waiting for staff cannot buy a month pass yet (UNI-90 SPECS 4e E2, E6).
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasPendingApplication(UUID passengerId) {
+        log.info("[EntitlementService.hasPendingApplication] passenger {}", passengerId);
+        boolean pending = passengerId != null && passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(passengerId, "PENDING");
+        log.info("[EntitlementService.hasPendingApplication] result={}", pending);
+        systemLogService.log("EntitlementService", "hasPendingApplication", "INFO", "passenger=" + passengerId + " pending=" + pending);
+        return pending;
+    }
 }

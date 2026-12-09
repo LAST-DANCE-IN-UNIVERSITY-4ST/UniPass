@@ -295,3 +295,86 @@ Backend: `service/calculator/TicketNumbers.java` (+ `refundReceiptNo`), `reposit
 Frontend: `types/refund.ts`, `services/refundReceiptService.ts`, `features/refund/components/RefundReceiptView.tsx`, `app/(dashboard)/receipts/[receiptId]/page.tsx`, `features/tickets/components/ConcessionRefundPolicyNote.tsx`, `components/layout/navConfig.ts` (hidden passenger item so staff cannot open the page), `PurchaseBenefitStep.tsx`, `OrderSummary.tsx`, vi and en dictionaries.
 Design choices: the mail button uses the first value of `CORS_ALLOWED_ORIGINS` as the web origin (no new variable). For a pass not yet tapped, `RefundEffectiveFrom` is left empty and means "from the activation day", because that day is not known yet.
 Added 17/11/2026: `db/migration/V50__entitlement_vietnamese_names.sql` and `database/EntitlementCatalogSeeder.java` (Vietnamese names for the seven groups instead of the code). The schema test then expects version 50.
+
+---
+
+# Phần C — Bỏ luồng hoàn chênh lệch và chặn mua vé tháng khi hồ sơ chờ duyệt (UNI-90, 08/12/2026)
+
+Nguồn: `SPECS.md` mục 4e (E1 đến E7, `approve 1` ngày 08/12/2026) và mục 5. Phần C **thay** phần B. Framework: Spring Boot (một backend), Next.js cho màn mua vé. Không có số tiền mới: mọi số mong đợi trích từ `SPECS.md` hoặc `CLAUDE.md`.
+
+## C1. Quy tắc chốt (trích SPECS 4e, không thêm gì)
+
+- Duyệt hồ sơ không còn hoàn tiền: không biên lai, không cộng ví, không thông báo `TICKET_CONCESSION_REFUND`. Phần còn lại của `approve` (`ValidFrom` theo ngày Việt Nam, `ENTITLEMENT_REVIEWED`) giữ nguyên (hành vi 1, 2).
+- Khách có hồ sơ miễn giảm `PENDING` thì **không đặt được đơn có vé tháng** (`DurationUnit = MONTH`, mọi hạng giá). Vé ngày, vé tuần, vé lượt không bị chặn. Lỗi: 409 `ENTITLEMENT_REVIEW_PENDING` (E6, E7).
+- Mở khóa ngay khi hồ sơ được duyệt, bị từ chối hoặc rút; không đặt hạn chờ riêng (E7). Vé đã mua trước đó giữ nguyên.
+- Thứ tự kiểm tra trong `createOrder`: khách `FREE` đang hiệu lực vẫn nhận `ACTIVE_FREE_ENTITLEMENT_EXISTS` trước (theo mẫu `refuseWhenFreeEntitled`).
+- Database bỏ: bảng `tblConcessionRefundReceipt`, `tblConcessionRefundLine`, sequence `SEQ_ConcessionRefundReceiptNo`, cột `RefundedVnd` và `RefundEffectiveFrom` của `tblPassengerTicket` và `CK_tblPassengerTicket_Refunded`, hai dòng mẫu `TICKET_CONCESSION_REFUND` (và các thông báo đã gửi theo mẫu đó, vì `tblNotification` có khóa ngoại tới mẫu). Giữ hoàn tiền khi hủy vé, chia doanh thu 4c, 4d, Ring 1.
+- Khoản hoàn đã cộng vào ví trước đây (nếu có trong cơ sở dữ liệu cục bộ) vẫn ở `tblPayment` và sổ cái: sổ cái không bị sửa. Chỉ biên lai và dòng hoàn mất.
+
+## C2. Functions
+
+| Function | Nơi | Việc |
+|---|---|---|
+| `EntitlementService.hasPendingApplication(passengerId)` (mới, mặc định `false`) | `service/EntitlementService`, `EntitlementServiceImpl`, `DenyAllEntitlementService` | True khi có hồ sơ `PENDING` (dùng `PassengerEntitlementRepository.existsByPassengerIdAndApprovalStatus`, đã có). Module Đo (Bảo) cung cấp, module Thu (Tuấn Anh) gọi, như `hasValidFreeEntitlement` |
+| `TicketOrderServiceImpl.refuseMonthlyPassWhenReviewPending` (mới, private) | `service/impl` | Trong `createOrder`, sau `refuseWhenFreeEntitled`: nếu có dòng vé tháng và `hasPendingApplication` thì ném `ENTITLEMENT_REVIEW_PENDING`, ghi `SystemLogService` WARN |
+| `TicketPriceServiceImpl` (kệ vé, sửa) | `service/impl` | Điền `blockedByPendingReview` cho từng vé trên kệ: true khi vé tháng và khách có hồ sơ chờ. Frontend chỉ đọc cờ, không tự quyết quy tắc |
+| `EntitlementReviewServiceImpl.approve` (sửa) | `service/impl` | Bỏ `refundAfterCommit`, `REFUND_ATTEMPTS`, phụ thuộc `ConcessionRefundService` |
+| `TicketOrderServiceImpl.cancelTicket` (sửa) | `service/impl` | Hoàn `PricePaidVnd`, bỏ `getRefundedVnd` và câu "đã được hoàn đủ trước đó" |
+| `PassAllocationServiceImpl`, `SalesQueryServiceImpl` (sửa) | `service/impl` | Bỏ đọc dòng hoàn và `TimePassForAllocation.refunds`; phân bổ như trước phần B |
+
+## C3. Files
+
+### C3.1 Backend (`server/src/main/java/vn/unipass/`)
+
+**Xóa** (người vận hành đã đồng ý xóa theo danh sách này; mỗi lần xóa vẫn dừng để xác nhận danh sách cụ thể):
+`controller/ConcessionRefundReceiptController.java`, `dto/response/refund/ConcessionRefundReceiptResponse.java`, `entity/ConcessionRefundLine.java`, `entity/ConcessionRefundReceipt.java`, `mapper/ConcessionRefundReceiptMapper.java`, `repository/ConcessionRefundLineRepository.java`, `repository/ConcessionRefundReceiptRepository.java`, `security/RefundReceiptMailTemplate.java`, `service/ConcessionRefundService.java`, `service/calculator/ConcessionRefundCalculator.java`, `service/impl/ConcessionRefundServiceImpl.java`, và `src/main/resources/mail/refund-receipt.html`.
+
+**Sửa:**
+- `entity/PassengerTicket.java` (bỏ hai cột), `service/impl/TicketOrderServiceImpl.java`, `service/TicketOrderService.java` (Javadoc), `controller/PassengerTicketController.java` (mô tả OpenAPI của hủy vé), `service/impl/EntitlementReviewServiceImpl.java`, `service/impl/PassAllocationServiceImpl.java`, `service/impl/SalesQueryServiceImpl.java`, `service/impl/NotificationDispatchServiceImpl.java` (bỏ nhánh mail hóa đơn), `service/calculator/NotificationDeepLink.java`, `enums/NotificationTemplateCode.java` (bỏ `TICKET_CONCESSION_REFUND`), `service/calculator/TicketNumbers.java` (bỏ `refundReceiptNo`), `repository/TicketNumberJdbcRepository.java` (bỏ `nextRefundReceiptSequence`), `constant/ResponseMessage.java` (bỏ `REFUND_RECEIPT_SUCCESS`), `exception/ErrorCode.java` (bỏ `REFUND_RECEIPT_NOT_FOUND`, thêm `ENTITLEMENT_REVIEW_PENDING` 409), `config/OpenApiConfig.java` (bỏ `/refund-receipts/**`), `service/EntitlementService.java`, `service/impl/EntitlementServiceImpl.java`, `service/impl/DenyAllEntitlementService.java`, `service/impl/TicketPriceServiceImpl.java`, `dto/response/ticket/TicketShelfPrice.java` (thêm `blockedByPendingReview`), `controller/TicketProductController.java` (chú thích OpenAPI cho cờ mới, nếu cần).
+- `TicketNumberJdbcRepository` còn dùng cho số vé khác thì chỉ bỏ phần hóa đơn; kiểm tra khi code.
+
+### C3.2 Migration (`server/src/main/resources/db/migration/`), số tiếp theo **V56**
+
+`V56__drop_concession_refund.sql`, thứ tự: (1) xóa `tblNotification` dùng mẫu `TICKET_CONCESSION_REFUND`, (2) xóa hai dòng mẫu, (3) `drop table tblConcessionRefundLine`, `drop table tblConcessionRefundReceipt`, `drop sequence SEQ_ConcessionRefundReceiptNo`, (4) `drop constraint CK_tblPassengerTicket_Refunded` rồi `drop column RefundedVnd`, `RefundEffectiveFrom`. Không sửa V49 (đã chạy). Ba cột `DeletedAt`, `CreatedBy`, `UpdatedBy` vẫn ở cuối bảng (quy tắc V48). Hibernate `validate`: entity xóa cùng lúc. Ứng dụng vẫn kết nối bằng `unipass_app`, không cần quyền mới.
+
+### C3.3 Frontend (`frontend/src/`)
+
+**Xóa:** `app/(dashboard)/receipts/[receiptId]/page.tsx`, `features/refund/components/RefundReceiptView.tsx`, `features/tickets/components/ConcessionRefundPolicyNote.tsx`, `services/refundReceiptService.ts`, `types/refund.ts`.
+**Sửa:** `features/tickets/components/PurchaseBenefitStep.tsx` và `OrderSummary.tsx` (bỏ khung hoàn tiền), `features/tickets/components/ProductPicker.tsx` (vé có `blockedByPendingReview` bị khóa chọn, hiện khung báo), `features/tickets/components/BuyTicketFlow.tsx` và `PendingPassNotice.tsx` (khung "chờ duyệt, chưa mua được vé tháng" theo E1, và hiện lỗi 409), `features/notifications/lib/notificationLink.ts`, `notificationMeta.ts`, `components/layout/navConfig.ts` (bỏ mục `refund-receipts`), `lib/i18n/dictionaries/vi.json` và `en.json` (bỏ khóa hoàn tiền, thêm khóa khung chờ duyệt, vi/en), `types/ticket.ts` (thêm `blockedByPendingReview` vào kiểu kệ vé), và bảng ánh xạ mã lỗi nếu có (xác nhận ở bước 3).
+Lời trên màn viết theo quy tắc: xưng "bạn", không gạch dài, giọng tự nhiên.
+
+### C3.4 Kiểm thử
+
+**Xóa** (người vận hành đồng ý theo danh sách): `ConcessionRefundServiceImplTest`, `ConcessionRefundCalculatorTest`, `EntitlementReviewRefundFailureTest`, `ConcessionRefundScenarioTest`, `ConcessionRefundAllocationScenarioTest`, `RefundReceiptMailTemplateTest`, `frontend/tests/components/refund/RefundReceiptView.test.tsx`, `frontend/tests/components/tickets/ConcessionRefundPolicyNote.test.tsx`.
+**Sửa:** `SchemaMigrationTest` (phiên bản 56, bỏ phần V49), `NotificationDeepLinkTest`, `NotificationUnitTest`, `SharedMailLayoutTest`, `EntitlementReviewSeniorTest` (bỏ mock hoàn), phép thử `notificationLink` của frontend.
+**Thêm:** theo `TEST.md` phần C (không tạo ở bước này).
+
+## C4. Mapper
+
+Không thêm mapper. `ConcessionRefundReceiptMapper` bị xóa cùng DTO. `TicketShelfPrice` là `record` dựng trong `TicketPriceServiceImpl`, như hiện nay.
+
+## C5. API docs (`unipass-api-docs`)
+
+- Bỏ `GET /refund-receipts/{id}` khỏi OpenAPI, `docs/api/thu.md`, `docs/api/openapi.json` (sinh lại, không sửa tay).
+- `POST` đặt đơn vé: thêm phản hồi 409 `ENTITLEMENT_REVIEW_PENDING` (chú thích tiếng Anh) trong `@ApiResponses` của controller đặt đơn.
+- `GET` kệ vé: mô tả trường mới `blockedByPendingReview`.
+- Cuối bước 4: `scripts/unipass.sh docs` đến khi `check=ok`, stage `docs/api/`.
+
+## C6. Lệnh kiểm thử (bước 4)
+
+Backend: `scripts/unipass.sh` chạy Maven với danh sách lớp chốt ở bước 3 (gồm lớp của đơn vé, duyệt hồ sơ, migration, thông báo, phân bổ), rồi toàn bộ một lần. Frontend: `npx tsc --noEmit` ở bước 3a; sau `approve ui`: `npm run lint`, `npx vitest run` trên các tệp liên quan, kiểm tra i18n và token thiết kế. Các ca cần Postgres dùng cơ sở `unipass_*_test`.
+
+## C7. Overview (viết ở bước 4)
+
+Viết lại ba trang cho đúng trạng thái "đã bỏ, thay bằng chặn mua": `docs/overview/chuong-1-co-so/tuan-anh/uni-90-hoan-tien-mien-giam.md`, `chuong-2-phan-tich-thiet-ke/tuan-anh/uni-90-hoan-tien-mien-giam.md`, `chuong-3-cai-dat-kiem-thu/tuan-anh/uni-90-hoan-tien-mien-giam.md`. Cập nhật thêm: `docs/database/06-ticket-sales.md` và `08-revenue-clearing.md` ("Nhật ký thay đổi thiết kế"), ERD và sơ đồ lớp trong `docs/specs/db/` (bỏ hai bảng), mục 6 của `SPECS.md` (dòng KHỚP SPEC phần B thành "đã thay bằng phần C"), `DELIVERY.md`, các trang `docs/report/` nhắc hai bảng (ghi ở `SESSION.md`), và ghi chú báo Tuấn Anh (chủ bảng).
+
+## C8. Chỉ thiết kế, chưa làm ("designed, not built")
+
+Hạn chờ cho việc chặn mua vé tháng (E7: không đặt hạn). Bù khi UniPass duyệt chậm quá 03 ngày làm việc (mẫu London 2024). Trần giá ngày và tuần (Sydney, London). Tính tiền theo chi tiêu cuối tháng (Seoul 2026). Hồi tố theo đợt chính sách. Cách B của TRAMOC (web, thẻ vật lý) không có bước chờ: UniPass chặn ở mọi kênh vì cùng đi qua `createOrder`.
+
+## C9. Rủi ro đã thấy khi lập kế hoạch
+
+- `tblNotification` tham chiếu `tblNotificationTemplate` (V39): phải xóa thông báo cũ trước khi xóa mẫu, nếu không migration lỗi. Việc này mất các thông báo hoàn tiền đã gửi (đã nêu ở SPECS mục 5).
+- `NotificationTemplateCode` mất `TICKET_CONCESSION_REFUND`: còn dòng cũ thì đọc enum sẽ lỗi; bước (1) của V56 xử lý.
+- `PassengerTicket` và các chỗ dựng vé bằng `builder` có thể đang dùng hai cột: tìm bằng biên dịch (`mvnw -o test-compile`) ở bước 3.
+- Mã lỗi mới `ENTITLEMENT_REVIEW_PENDING` và câu báo cho khách đã được người vận hành chốt ở E1, E7.

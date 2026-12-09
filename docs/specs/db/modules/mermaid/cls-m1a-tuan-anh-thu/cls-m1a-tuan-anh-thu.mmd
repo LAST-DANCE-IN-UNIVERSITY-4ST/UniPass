@@ -188,8 +188,6 @@ classDiagram
     -updatedAt: OffsetDateTime
     -updatedBy: UUID
     -rowVersion: Integer
-    -refundedVnd: Long
-    -refundEffectiveFrom: LocalDate
   }
   class Payment {
     -paymentId: UUID
@@ -357,43 +355,6 @@ classDiagram
     -scoreType: String
     -threshold: BigDecimal
   }
-  class ConcessionRefundReceipt {
-    -concessionRefundReceiptId: UUID
-    -receiptNo: String
-    -passengerId: UUID
-    -transitAccountId: UUID
-    -passengerEntitlementId: UUID
-    -totalRefundVnd: Long
-    -balanceAfterVnd: Long
-    -approvedAt: OffsetDateTime
-    -createdAt: OffsetDateTime
-    -updatedAt: OffsetDateTime
-    -rowVersion: Integer
-    -deletedAt: OffsetDateTime
-    -createdBy: UUID
-    -updatedBy: UUID
-  }
-  class ConcessionRefundLine {
-    -concessionRefundLineId: Long
-    -concessionRefundReceiptId: UUID
-    -passengerEntitlementId: UUID
-    -passengerTicketId: UUID
-    -paymentId: UUID
-    -lineNo: Short
-    -standardPriceVnd: Long
-    -concessionPriceVnd: Long
-    -differenceVnd: Long
-    -validityDays: Short
-    -refundDays: Short
-    -effectiveFrom: LocalDate
-    -refundVnd: Long
-    -createdAt: OffsetDateTime
-    -updatedAt: OffsetDateTime
-    -rowVersion: Integer
-    -deletedAt: OffsetDateTime
-    -createdBy: UUID
-    -updatedBy: UUID
-  }
   class TransportMode {
     -modeId: Short
   }
@@ -471,10 +432,3 @@ classDiagram
   Organization "1" *-- "0..*" PassAllocationLine : organizationId
   TransitAccount "1" *-- "0..*" WalletPin : transitAccountId
   AiModelRegistry "0..1" o-- "0..*" AiModelRegistry : parentModelId
-  Passenger "1" *-- "0..*" ConcessionRefundReceipt : passengerId
-  TransitAccount "1" *-- "0..*" ConcessionRefundReceipt : transitAccountId
-  PassengerEntitlement "1" *-- "0..*" ConcessionRefundReceipt : passengerEntitlementId
-  ConcessionRefundReceipt "1" *-- "0..*" ConcessionRefundLine : concessionRefundReceiptId
-  PassengerEntitlement "1" *-- "0..*" ConcessionRefundLine : passengerEntitlementId
-  PassengerTicket "1" *-- "0..*" ConcessionRefundLine : passengerTicketId
-  Payment "0..1" o-- "0..*" ConcessionRefundLine : paymentId

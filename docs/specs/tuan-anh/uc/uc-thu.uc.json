@@ -363,11 +363,6 @@
           "srs": "UP-SALE-01"
         },
         {
-          "id": "hoadon",
-          "name": "Xem hóa đơn hoàn tiền",
-          "srs": "UP-SALE-01"
-        },
-        {
           "id": "cccd",
           "name": "Xác thực căn cước công dân"
         },
@@ -389,11 +384,6 @@
         },
         {
           "from": "huy",
-          "to": "ve",
-          "type": "generalization"
-        },
-        {
-          "from": "hoadon",
           "to": "ve",
           "type": "generalization"
         },

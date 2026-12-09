@@ -101,7 +101,7 @@ Không miễn tiền, **vẫn mua vé**. Mục này chỉ để phân biệt v�
 |---|---|---|
 | 8 | Mua vé tháng `MULTI_MONTH` giá ưu tiên: hệ thống chọn hạng giá `PRIORITY` nếu quyền còn hiệu lực | `TicketPriceServiceImpl.getTimePassPrice`, `RiderClassSelector` |
 | 9 | Thanh toán bằng ví UniPass và PIN ví (Q15); thiếu tiền thì nạp ZaloPay rồi quay lại | UNI-90 Q15 |
-| 10 | Hồ sơ duyệt **sau** khi đã mua giá thường: hoàn chênh lệch | UNI-90 mục 4c, `ConcessionRefundCalculator` |
+| 10 | Hồ sơ còn chờ duyệt thì **không mua được vé tháng** (mọi hạng giá, cả lúc đặt đơn lẫn lúc thanh toán): máy chủ trả 409 `ENTITLEMENT_REVIEW_PENDING`, nên không có khoản chênh lệch nào phải hoàn sau này. Hệ thống không hoàn chênh lệch (bỏ ngày 08/12/2026, V56) | UNI-90 mục 4e |
 
 ### 4.4 Chuyến đi của người được miễn tiền (cả A và B)
 

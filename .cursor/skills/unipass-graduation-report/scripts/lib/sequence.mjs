@@ -1,4 +1,4 @@
-import { DIAGRAM_BACKGROUND_WHITE, LABEL_H, captionXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
+import { COLOR_WHITE, DIAGRAM_BACKGROUND_WHITE, LABEL_H, captionXml, fillXml, connectorXml, escapeXml, fail, round, textWidth, uniqueIds, watermarkSpacer } from "./xml.mjs"
 
 const TOP = 40
 const HEAD_H = 40
@@ -308,6 +308,16 @@ export function buildSequenceDiagram(diagram, prefix) {
   const spacer = watermarkSpacer(prefix, right, TOP + lifelineH)
   models += spacer.model
   shapes += spacer.shape
+  // The image is cut at the leftmost shape, not at an actor's caption, so a long actor name lost its first letters.
+  // A thin white note above the actor, as wide as the caption, keeps that space in the exported picture without covering a line.
+  participants.forEach((p, i) => {
+    if (p.kind !== "actor") return
+    const labelW = textWidth(p.name) + 10
+    const id = `${prefix}actorpad${i}`
+    models += `\t\t<Model id="${id}" modelType="NOTE" name=""><ModelProperties><StringProperty name="name" value=""/></ModelProperties></Model>\n`
+    // Put first so it lies under the actor and its caption.
+    shapes = `\t\t\t\t<Shape id="s_${id}" model="${id}" shapeType="NOTE" x="${X(geo.centers[i] - labelW / 2) - 6}" y="${TOP - 8}" width="${labelW + 12}" height="4"><Line cap="0" color="${COLOR_WHITE}" transparency="0" weight="1.0"><Stroke/></Line>${fillXml(COLOR_WHITE)}</Shape>\n` + shapes
+  })
   for (const note of placed.notes) {
     shapes += `\t\t\t\t<Shape id="s_${note.id}" model="${note.id}" shapeType="NOTE" x="${X(note.x)}" y="${round(note.y)}" width="${note.w}" height="${note.h}">${captionXml(0, 0, note.w, note.h, "Center")}</Shape>\n`
   }
@@ -333,6 +343,8 @@ export function buildSequenceDiagram(diagram, prefix) {
       to: endShape(step.to),
       points,
       caption: captionXml(labelX, y - LABEL_H - 3, labelW, LABEL_H),
+      // A horizontal message has a 1-pixel bounding box and Visual Paradigm clips the arrow head to it (only its lower half shows).
+      pad: 10,
     })
   }
 

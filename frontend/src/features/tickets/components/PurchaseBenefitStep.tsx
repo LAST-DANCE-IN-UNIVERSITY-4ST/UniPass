@@ -7,7 +7,6 @@ import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { listMyEntitlements } from "../../../services/entitlementService"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { purchaseEntitlementGate } from "../lib/purchaseEntitlementGate"
-import { ConcessionRefundPolicyNote } from "./ConcessionRefundPolicyNote"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 import { EntitlementApplyForm } from "../../entitlement/components/EntitlementApplyForm"
 
@@ -110,7 +109,7 @@ export function PurchaseBenefitStep({ identityApproved, priorityOnly = false, on
           })}
           description={t("ticket.purchase.benefitPendingReviewHint", {
             fallback:
-              "Ảnh khuôn mặt đã nộp. Bạn có thể tiếp tục mua với giá phổ thông; giá ưu đãi áp dụng sau khi được duyệt.",
+              "Ảnh khuôn mặt đã nộp. Bạn có thể mua vé ngày và vé tuần với giá phổ thông; vé tháng tạm khóa đến khi hồ sơ được duyệt.",
           })}
         />
       </PurchaseStepShell>
@@ -152,7 +151,6 @@ export function PurchaseBenefitStep({ identityApproved, priorityOnly = false, on
             },
           ]}
         />
-      {wants === "YES" ? <ConcessionRefundPolicyNote /> : null}
       {wants === "YES" ? (
         <EntitlementApplyForm
           verificationUnlocked={identityApproved}
