@@ -146,6 +146,11 @@ public enum ErrorCode {
     SETTLEMENT_RUN_VOID_DISABLED(HttpStatus.FORBIDDEN, "Chức năng hủy kỳ quyết toán đang tắt"),
     SETTLEMENT_RUN_VOIDED(HttpStatus.UNPROCESSABLE_ENTITY, "Kỳ quyết toán đã bị hủy, không thao tác được"),
     SETTLEMENT_RUN_HAS_ADJUSTMENT(HttpStatus.UNPROCESSABLE_ENTITY, "Còn kỳ điều chỉnh trỏ về kỳ này, hãy hủy kỳ điều chỉnh trước"),
+    // UNI-99: state-paid revenue of riders who ride free (SPECS Q10, Q11).
+    FREE_SUBSIDY_COHORT_EMPTY(HttpStatus.UNPROCESSABLE_ENTITY, "Tháng có người đi miễn phí nhưng chưa có người dùng vé tháng, chưa tính được trợ giá"),
+    FREE_SUBSIDY_PRICE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Chưa có giá vé tháng ưu tiên của tháng này, chưa tính được trợ giá"),
+    RING1_SUBSIDY_RIDE_INCOMPLETE(HttpStatus.UNPROCESSABLE_ENTITY, "Có chuyến miễn phí Vành đai 1 thiếu cự ly hoặc đơn giá, chưa tính được trợ giá"),
+    SETTLEMENT_SUBSIDY_PERIOD_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Trợ giá chỉ tính cho kỳ của một tháng dương lịch"),
 
     // --- UNI-67: STATEMENTS & EVIDENCE ---
     STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),

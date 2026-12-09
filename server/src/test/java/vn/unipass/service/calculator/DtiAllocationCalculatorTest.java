@@ -39,6 +39,17 @@ class DtiAllocationCalculatorTest {
     }
 
     @Test
+    @DisplayName("UNI-99 U9 splitByWeight of 375,000 with weights 651,200 and 250,800 is 270,732 and 104,268, summing to 375,000 (08 §4.4 largest remainder: .7073 beats .2927)")
+    void u99_9_freeTicketTotalOver375k() {
+        List<RouteShare> shares = DtiAllocationCalculator.splitByWeight(375_000,
+                List.of(new RouteWeight(1, 651_200), new RouteWeight(2, 250_800)));
+
+        assertThat(shares).extracting(RouteShare::routeId, RouteShare::amountVnd)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, 270_732L), org.assertj.core.groups.Tuple.tuple(2, 104_268L));
+        assertThat(shares.stream().mapToLong(RouteShare::amountVnd).sum()).isEqualTo(375_000L);
+    }
+
+    @Test
     @DisplayName("U4 splitByWeight of 500,000 bus/metro weights is 209,924 and 290,076, summing to 500,000 (locked, Q17)")
     void u4_lockedFiveHundredThousand() {
         List<RouteShare> shares = DtiAllocationCalculator.splitByWeight(500_000,

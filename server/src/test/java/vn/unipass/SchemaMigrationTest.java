@@ -53,8 +53,8 @@ class SchemaMigrationTest {
         flyway.migrate();
         // UNI-23 TEST T1: every migration applied on an empty database (SPECS §1.1, §1.11); V19 added by UNI-30 (Q6),
         // V20 by UNI-64 (TEST T1, Q1), V21 by UNI-37 (tblAiModelRegistry), V22 route_operator (UNI-59),
-        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90), V51 AI model permissions (UNI-91 Q41), V52 journey datasets and model versions (UNI-91 phase 5).
-        assertEquals("52", flyway.info().current().getVersion().getVersion());
+        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90), V51 AI model permissions (UNI-91 Q41), V52 journey datasets and model versions (UNI-91 phase 5), V57 free-ticket and Ring 1 subsidy tables (UNI-99; V53 to V56 are on the UNI-97 branch).
+        assertEquals("57", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
         }

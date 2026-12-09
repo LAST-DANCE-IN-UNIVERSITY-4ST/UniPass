@@ -23,7 +23,9 @@ import vn.unipass.domain.clearing.SettlementCalculation.LineDraft;
 import vn.unipass.domain.clearing.SettlementCalculation.StatementFigures;
 import vn.unipass.domain.clearing.SettlementParty;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.clearing.SubsidyLine;
 import vn.unipass.enums.AllocationBucket;
+import vn.unipass.enums.FundingSource;
 import vn.unipass.enums.RevenueClass;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
@@ -234,6 +236,50 @@ class SettlementCalculatorTest {
     @DisplayName("U17 the temporary RideQuery answers with no fares and does not throw (Q3 (A))")
     void u17_notConnectedRideQueryIsEmpty() {
         assertThat(new NotConnectedRideQuery().singleRideFares(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("UNI-99 U10 a state-paid line is Subsidy, not Gross: gross 1,500 from two fares, subsidy 375,000, net 376,500, run subsidy 375,000 (08 §4.10)")
+    void u99_10_subsidyIsNotGross() {
+        UUID freeCalc = UUID.randomUUID();
+        List<SingleRideFare> fares = List.of(
+                new SingleRideFare(TRANSERCO, 1, OCTOBER_5, 1_000L, List.of(1L)),
+                new SingleRideFare(TRANSERCO, 1, OCTOBER_6, 500L, List.of(2L)));
+        List<SubsidyLine> subsidies = List.of(new SubsidyLine(TRANSERCO, 1, RevenueClass.FREE_IMPUTED, 375_000L, freeCalc, null));
+
+        SettlementCalculation calculation = SettlementCalculator.calculate(List.of(), fares, subsidies, PARTIES);
+
+        StatementFigures transerco = statementOf(calculation, TRANSERCO);
+        assertThat(transerco.grossRevenueVnd()).isEqualTo(1_500L);
+        assertThat(transerco.subsidyRevenueVnd()).isEqualTo(375_000L);
+        assertThat(transerco.netPayableVnd()).isEqualTo(376_500L);
+        assertThat(statementOf(calculation, METRO).subsidyRevenueVnd()).isZero();
+        assertThat(calculation.totalGrossRevenueVnd()).isEqualTo(1_500L);
+        assertThat(calculation.totalSubsidyVnd()).isEqualTo(375_000L);
+        assertThat(calculation.totalNetPayableVnd()).isEqualTo(376_500L);
+        assertThat(calculation.lines()).contains(new LineDraft(TRANSERCO, 1, RevenueClass.FREE_IMPUTED, 375_000L, null, null,
+                FundingSource.STATE_SUBSIDY, freeCalc, null));
+    }
+
+    @Test
+    @DisplayName("UNI-99 U11 a run with no subsidy line keeps subsidy 0 and the figures it had before (regression of UP-CLR-18)")
+    void u99_11_noSubsidyKeepsOldFigures() {
+        SettlementCalculation calculation = SettlementCalculator.calculate(windowsOf(allocations().with300kCase()), List.of(), PARTIES);
+
+        assertThat(calculation.totalSubsidyVnd()).isZero();
+        assertThat(statementOf(calculation, METRO).subsidyRevenueVnd()).isZero();
+        assertThat(statementOf(calculation, METRO).netPayableVnd()).isEqualTo(216_585L);
+    }
+
+    @Test
+    @DisplayName("UNI-99 U12 a subsidy line of an organization that is not a settlement party is refused with SETTLEMENT_PARTY_MISSING")
+    void u99_12_subsidyOfANonPartyIsRefused() {
+        List<SubsidyLine> subsidies = List.of(
+                new SubsidyLine(NOT_A_PARTY, 1, RevenueClass.RING1_SUBSIDY, 9_255L, null, UUID.randomUUID()));
+
+        assertThatThrownBy(() -> SettlementCalculator.calculate(List.of(), List.of(), subsidies, PARTIES))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode()).isEqualTo(ErrorCode.SETTLEMENT_PARTY_MISSING);
     }
 
     // Oracle of U15, U16: the JDK's SHA-256 of the text Q4 defines.

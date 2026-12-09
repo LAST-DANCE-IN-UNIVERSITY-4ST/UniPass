@@ -178,7 +178,8 @@ public class SettlementLineEnricher {
 
         // Default standard rates according to locked business rules (Metro: 8,000 + 850đ/km; Bus: 3,000 + 450đ/km)
         if (revenueClass == RevenueClass.SINGLE_RIDE || revenueClass == RevenueClass.PASS_PRORATA
-                || revenueClass == RevenueClass.PASS_DIRECT || revenueClass == RevenueClass.FREE_IMPUTED) {
+                || revenueClass == RevenueClass.PASS_DIRECT || revenueClass == RevenueClass.FREE_IMPUTED
+                || revenueClass == RevenueClass.RING1_SUBSIDY) {
             int defaultBase = isMetro ? 8_000 : 3_000;
             int defaultPerKm = isMetro ? 850 : 450;
             return String.format(Locale.GERMANY, "%s: %,dđ + %,dđ/km", modeLabel, defaultBase, defaultPerKm);
@@ -205,6 +206,8 @@ public class SettlementLineEnricher {
             return "Vé lượt điện tử";
         } else if (revenueClass == RevenueClass.FREE_IMPUTED) {
             return "Vé miễn phí / Ưu tiên";
+        } else if (revenueClass == RevenueClass.RING1_SUBSIDY) {
+            return "Miễn vé buýt Vành đai 1 (ngân sách thành phố)";
         }
         return "Vé tháng liên thông đa phương thức";
     }

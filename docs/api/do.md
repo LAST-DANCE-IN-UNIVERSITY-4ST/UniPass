@@ -402,9 +402,16 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/dashboard/exceptions` | Staff items to check |
+| GET | `/api/v1/dashboard/exceptions/filter-options` | Staff exception column filter values |
 | GET | `/api/v1/dashboard/journeys` | Staff journey list |
+| GET | `/api/v1/dashboard/journeys/filter-options` | Staff journey route filter values |
 | GET | `/api/v1/dashboard/journeys/{rideId}` | Staff journey detail |
 | GET | `/api/v1/dashboard/overview` | Staff tap analytics overview |
+| GET | `/api/v1/dashboard/routes` | Staff route statistics |
+| GET | `/api/v1/dashboard/routes/filter-options` | Staff route column filter values |
+| GET | `/api/v1/dashboard/stops/top` | Top busiest stops |
+| GET | `/api/v1/dashboard/stops/{stopId}/tap-trend` | Tap trend at one stop |
+| GET | `/api/v1/dashboard/stops/{stopId}/tap-trend/filter-options` | Stop tap trend filter values |
 | GET | `/api/v1/dashboard/tap-events` | Staff tap list |
 | GET | `/api/v1/dashboard/tap-stats` | Staff tap & ride stats |
 
@@ -412,7 +419,42 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Staff items to check**
 
-Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Newest first, at most 100. Read only: nothing can be changed here. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Paged with multi-select column filters (kind, routeCode, stopName, detail), optional occurredFrom/occurredTo (Vietnam date range within the dashboard period), legacy businessDate list, and sort. Read only. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `kind (query)` | string[] |  | TAP_DENIED, RIDE_OVERDUE, RIDE_EXIT_INFERRED, FRAUD_ALERT; repeat for many |
+| `routeCode (query)` | string[] |  | Route code; use __EMPTY__ for null |
+| `stopName (query)` | string[] |  | Stop name; use __EMPTY__ for null |
+| `detail (query)` | string[] |  | Detail text; use __EMPTY__ for null |
+| `businessDate (query)` | string date[] |  | Occurred date yyyy-MM-dd (Vietnam); repeat for many. Prefer occurredFrom/occurredTo |
+| `occurredFrom (query)` | string date |  | Narrow exceptions to occurredAt dates on or after this day (Vietnam), within the dashboard from/to |
+| `occurredTo (query)` | string date |  | Narrow exceptions to occurredAt dates on or before this day (Vietnam), within the dashboard from/to |
+| `sortBy (query)` | string |  | kind, occurredAt, routeCode, stopName or detail |
+| `sortDir (query)` | string |  | asc or desc; default desc |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/exceptions/filter-options`
+
+**Staff exception column filter values**
+
+Distinct route codes, stop names, details and business dates for multi-select column filters on GET /dashboard/exceptions. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -430,7 +472,20 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Status | Meaning |
 |---|---|
-| 400 | from is after to (INVALID_KEY). |
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffExceptionFilterOptionsResponse |  | Distinct column filter values for the exceptions table |
+| `data.businessDates` | string[] |  | Business dates (yyyy-MM-dd, Vietnam) of occurredAt |
+| `data.details` | string[] |  | Detail texts present in the exception list |
+| `data.kinds` | string[] |  | Exception kinds present in the list |
+| `data.routeCodes` | string[] |  | Route codes present in the exception list |
+| `data.stopNames` | string[] |  | Stop names present in the exception list |
+| `message` | string |  |  |
 
 ### GET `/api/v1/dashboard/journeys`
 
@@ -450,6 +505,9 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `routeIds (query)` | integer int32[] |  |  |
 | `stopId (query)` | integer int32 |  |  |
 | `status (query)` | string |  | COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; omit for all |
+| `passengerGroup (query)` | string |  | Entitlement or age bucket code (same as overview byPassengerGroup); limits to finished rides in that group |
+| `routeCode (query)` | string[] |  | Route code column filter; repeat for many |
+| `coverageType (query)` | string[] |  | CoverageType column filter; repeat for many |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -458,6 +516,39 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Status | Meaning |
 |---|---|
 | 400 | from is after to (INVALID_KEY). |
+
+### GET `/api/v1/dashboard/journeys/filter-options`
+
+**Staff journey route filter values**
+
+Distinct route codes for the journey list column filter in the same scope as GET /dashboard/journeys. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `passengerGroup (query)` | string |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | string[] |  |  |
+| `message` | string |  |  |
 
 ### GET `/api/v1/dashboard/journeys/{rideId}`
 
@@ -515,6 +606,15 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.byMode[].modeCode` | string |  |  |
 | `data.byMode[].modeName` | string |  |  |
 | `data.byMode[].rides` | integer int64 |  |  |
+| `data.byPassengerGroup` | PassengerGroupShare[] |  | Finished rides grouped by approved entitlement on the business date, else pay-as-you-go or pass type |
+| `data.byPassengerGroup[].groupCode` | string |  | EntitlementCode from tblEntitlementType, FREE_ELDERLY from DateOfBirth, or REGULAR |
+| `data.byPassengerGroup[].groupName` | string |  | Vietnamese label from seed or computed fallback |
+| `data.byPassengerGroup[].rides` | integer int64 |  |  |
+| `data.fareTrend` | FareTrendPoint[] |  | Recorded fare per bucket and mode on completed and inferred rides, VND integers |
+| `data.fareTrend[].bucket` | string |  | yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR |
+| `data.fareTrend[].fareVnd` | integer int64 |  |  |
+| `data.fareTrend[].modeCode` | string |  |  |
+| `data.fareTrend[].modeName` | string |  |  |
 | `data.from` | string date |  | First day of the period (Vietnam business date) |
 | `data.generatedAt` | string date-time |  | When this answer was computed |
 | `data.granularity` | string |  | HOUR for a one-day period, otherwise DAY |
@@ -577,11 +677,11 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.trend[].tapOut` | integer int64 |  |  |
 | `message` | string |  |  |
 
-### GET `/api/v1/dashboard/tap-events`
+### GET `/api/v1/dashboard/routes`
 
-**Staff tap list**
+**Staff route statistics**
 
-Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+Completed and inferred rides and fares per route, paged with column filters and sort. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -594,8 +694,215 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `mode (query)` | string |  |  |
 | `routeIds (query)` | integer int32[] |  |  |
 | `stopId (query)` | integer int32 |  |  |
-| `type (query)` | string |  | IN or OUT; omit for both |
-| `result (query)` | string |  | ALLOW or DENIED; omit for both |
+| `modeCode (query)` | string[] |  |  |
+| `routeCode (query)` | string[] |  |  |
+| `routeName (query)` | string[] |  |  |
+| `businessDate (query)` | string date[] |  | tblRide.BusinessDate yyyy-MM-dd; repeat for many (column filter) |
+| `businessDateFrom (query)` | string date |  | Narrow rides to BusinessDate on or after this day, within the dashboard from/to |
+| `businessDateTo (query)` | string date |  | Narrow rides to BusinessDate on or before this day, within the dashboard from/to |
+| `sortBy (query)` | string |  |  |
+| `sortDir (query)` | string |  |  |
+| `page (query)` | integer int32 |  |  |
+| `size (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | PageResponseRouteShare |  |  |
+| `data.items` | RouteShare[] |  |  |
+| `data.items[].fareVnd` | integer int64 |  |  |
+| `data.items[].modeCode` | string |  |  |
+| `data.items[].rides` | integer int64 |  |  |
+| `data.items[].routeCode` | string |  |  |
+| `data.items[].routeId` | integer int32 |  |  |
+| `data.items[].routeName` | string |  |  |
+| `data.page` | integer int32 |  |  |
+| `data.size` | integer int32 |  |  |
+| `data.totalElements` | integer int64 |  |  |
+| `data.totalPages` | integer int32 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/routes/filter-options`
+
+**Staff route column filter values**
+
+Distinct mode, route code and route name for GET /dashboard/routes. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffRouteFilterOptionsResponse |  | Distinct column filter values for GET /dashboard/routes |
+| `data.businessDates` | string[] |  | tblRide.BusinessDate values yyyy-MM-DD with completed or inferred rides |
+| `data.modeCodes` | string[] |  |  |
+| `data.routeCodes` | string[] |  |  |
+| `data.routeNames` | string[] |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/stops/top`
+
+**Top busiest stops**
+
+Accepted taps IN and OUT combined, busiest first. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopId (query)` | integer int32 |  |  |
+| `limit (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StopCount[] |  |  |
+| `data[].stopCode` | string |  |  |
+| `data[].stopId` | integer int32 |  |  |
+| `data[].stopName` | string |  |  |
+| `data[].taps` | integer int64 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/stops/{stopId}/tap-trend`
+
+**Tap trend at one stop**
+
+Tap-in and tap-out over time for the stop detail modal. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `stopId (path)` | integer int32 | yes |  |
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `dashboardStopId (query)` | integer int32 |  |  |
+| `type (query)` | string[] |  |  |
+| `businessDate (query)` | string date[] |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffStopTapTrendResponse |  | Tap-in and tap-out trend for one stop in the dashboard period |
+| `data.granularity` | string |  | HOUR or DAY |
+| `data.stopCode` | string |  |  |
+| `data.stopId` | integer int32 |  |  |
+| `data.stopName` | string |  |  |
+| `data.tapInTotal` | integer int64 |  |  |
+| `data.tapOutTotal` | integer int64 |  |  |
+| `data.trend` | TrendPoint[] |  |  |
+| `data.trend[].bucket` | string |  | yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR |
+| `data.trend[].tapIn` | integer int64 |  |  |
+| `data.trend[].tapOut` | integer int64 |  |  |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/stops/{stopId}/tap-trend/filter-options`
+
+**Stop tap trend filter values**
+
+Tap types and business dates for the stop detail modal. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `stopId (path)` | integer int32 | yes |  |
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `dashboardStopId (query)` | integer int32 |  |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | OK |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | StaffStopTapFilterOptionsResponse |  | Filter values for stop tap trend modal |
+| `data.businessDates` | string[] |  | Business dates yyyy-MM-dd with taps at this stop |
+| `data.tapTypes` | string[] |  | IN and/or OUT |
+| `message` | string |  |  |
+
+### GET `/api/v1/dashboard/tap-events`
+
+**Staff tap list**
+
+Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from (query)` | string date |  |  |
+| `to (query)` | string date |  |  |
+| `mode (query)` | string |  |  |
+| `routeIds (query)` | integer int32[] |  |  |
+| `stopIds (query)` | integer int32[] |  | Only taps at these stops |
+| `deviceIds (query)` | integer int32[] |  | Only taps on these AFC devices |
+| `type (query)` | string[] |  | IN and/or OUT; omit for both |
+| `result (query)` | string[] |  | ALLOW and/or DENIED; omit for both |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 

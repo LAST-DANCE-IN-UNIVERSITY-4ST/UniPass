@@ -328,19 +328,20 @@ Thay đổi 30/10/2026 (UNI-55): thêm `LEVEL_1_APPROVED` **[Q96]**; sao kê `DI
 | OperatorStatementId | uuid | NULL | FK, IX | Gán sau khi gom statement |
 | OrganizationId | int | NN | FK | |
 | RouteId | int | NULL | FK | NULL = dòng cấp org (khấu trừ chung) |
-| RevenueClass | varchar(25) | NN | | `SINGLE_RIDE`, `PASS_DIRECT`, `PASS_PRORATA`, `FREE_IMPUTED`, `ADJUSTMENT`, `DEDUCTION`, `CASH_OFFSET` |
+| RevenueClass | varchar(25) | NN | | `SINGLE_RIDE`, `PASS_DIRECT`, `PASS_PRORATA`, `FREE_IMPUTED`, `RING1_SUBSIDY`, `ADJUSTMENT`, `DEDUCTION`, `CASH_OFFSET` |
 | FundingSource | varchar(20) | NN | | `PASSENGER_FARE`, `STATE_SUBSIDY`, `OPERATOR_CASH_KEPT` |
 | Direction | char(2) | NN | | `CR` (org được hưởng), `DR` (trừ / nợ) |
 | AmountVnd | bigint | NN | | `> 0` |
 | SourcePassAllocationId | uuid | NULL | | |
 | SourceFreeCalcId | uuid | NULL | | |
+| SourceRing1CalcId | uuid | NULL | FK | Bản tính trợ giá Vành đai 1 sinh dòng `RING1_SUBSIDY` (UNI-99, V57) |
 | SourceRideBusinessDate | date | NULL | | Với `SINGLE_RIDE` có thể gom theo ngày+tuyến. P0: mỗi (tổ chức, tuyến, ngày vận hành) một dòng `SINGLE_RIDE`, cột này bắt buộc có **[Q83]** |
 | DeductionRuleId | int | NULL | FK | |
 | Description | varchar(300) | NULL | | |
 
 Index: `(SettlementRunId, RunVersion, OrganizationId, RevenueClass)`. Dòng chỉ thêm, không sửa, không xóa. Version cũ được giữ để đối chiếu.
 
-P0 chỉ sinh `SINGLE_RIDE` và `PASS_PRORATA`. Không sinh `CASH_OFFSET` **[Q11]**. `FREE_IMPUTED`, `DEDUCTION`, `ADJUSTMENT`, `PASS_DIRECT` để trên giấy.
+P0 sinh `SINGLE_RIDE` và `PASS_PRORATA`. Từ UNI-99 (V57) kỳ tháng còn sinh `FREE_IMPUTED` và `RING1_SUBSIDY`, cả hai có `FundingSource = STATE_SUBSIDY` và đúng một nguồn (`SourceFreeCalcId` hoặc `SourceRing1CalcId`). Không sinh `CASH_OFFSET` **[Q11]**. `DEDUCTION`, `ADJUSTMENT`, `PASS_DIRECT` để trên giấy.
 
 ### 4.10 `tblOperatorStatement` — sao kê nhà vận hành (AC-FULL)
 
@@ -571,3 +572,5 @@ Không bảng hay cột nào bị xóa hoặc đổi tên. Các dòng dưới đ
 | 04/11/2026 | UNI-73 | `tblStatementEvidence` | `OperatorStatementId` cho phép NULL; thêm `SettlementRunId`, `SettlementApprovalId`; CHECK đúng một chủ; `ContentType` `varchar(50)` → `varchar(100)`; thêm DOCX, XLSX, CSV; trigger khóa tệp đã gắn lượt duyệt (V26). Không đổi tên bảng | Q105: "Dùng chung chỗ lưu tệp ... tối ưu cho cả 2"; Q106: "Đồng ý" | Dùng chung một bảng (phương án C của Q4) | Bảng mới riêng cho người duyệt |
 | 04/11/2026 | UNI-73 | `tblOrganization`, `tblRole`, `tblStaff`, `tblUserAccount`, `tblMfaFactor` (dữ liệu seed) | Mã tổ chức `SXD` → `SGTVT`; tên "Sở Giao thông Vận tải thành phố Hà Nội"; mô tả vai trò `REGULATOR_APPROVER`; mã nhân viên `SGTVT-00n`; email `sgtvt.*` (V26, `StaffSeeder`). Không đổi cấu trúc bảng | Q102: "Đổi ở tất cả các tài liệu liên quan + tài khoản được seed trong server" | Đổi cả mã và tài khoản (phương án B của Q1) | Chỉ đổi tên hiển thị; giữ nguyên |
 | 17/11/2026 | UNI-90 | `tblPassAllocation.PricePaidVnd` (cách tính một cửa sổ), nguồn `tblConcessionRefundLine` (số tiền và ngày hiệu lực của từng lần hoàn) | Phần tháng của vé có khoản hoàn = giá chia theo ngày − phần hoàn của tháng đó; phần hoàn của tháng = tổng các lần hoàn, mỗi lần chia theo số ngày từ ngày hiệu lực của chính lần đó trở đi, số dư lớn nhất, hòa thì tháng sớm hơn. Tháng đã phân bổ trước ngày duyệt không đổi. Công thức DTi giữ nguyên | Khách mua vé tháng giá `STANDARD` rồi mới được duyệt miễn giảm được hoàn chênh lệch (SPECS UNI-90 4c). `PassAllocationServiceImpl` chia lại giá vé theo ngày cho mọi tháng ở mỗi lần chạy, nên trừ chung vào giá vé sẽ chia cả phần hoàn vào tháng đã chốt (ví dụ vượt 12.000đ) | Nhà vận hành chia trên số tiền khách thực trả (Hướng 2); phần ngân sách bù chênh lệch ngoài vé, "designed, not built" (NQ 07/2019 Điều 2 khoản 3, Điều 7 khoản 4) | Trừ chung vào `PricePaidVnd` (vượt chi, bỏ); Hướng 1: nhà nước bù để nhà xe giữ phần chia tính theo giá `STANDARD` (cần luồng trợ giá chưa có nguồn, bỏ); dòng điều chỉnh âm cho tháng đã chia (P0 chưa sinh `ADJUSTMENT`, "designed, not built") |
+| 09/12/2026 | UNI-99 | `tblFreeTicketMonthlyCalc` (+`TotalDistanceFreeM`, `TotalDistanceMonthPassM`, `MonthPassPersonsCount`), `tblFreeTicketAllocationLine`, `tblRing1SubsidyCalc`, `tblRing1SubsidyLine` (V57) | Bốn bảng vào P0 và được ghi dữ liệu. Hai bảng Vành đai 1 là bảng mới. Mỗi tháng chỉ một bản tính chưa `VOID` | Q2, Q3 (b), Q13: người vận hành duyệt 09/12/2026 | Thêm bảng, thêm cột | Dùng chung bảng một nhóm miễn; không lưu đầu vào |
+| 09/12/2026 | UNI-99 | `tblSettlementLine.RevenueClass`, `SourceRing1CalcId`, `SourceFreeCalcId` | Thêm giá trị `RING1_SUBSIDY`, cột `SourceRing1CalcId` (FK), FK cho `SourceFreeCalcId`, hai CHECK nguồn và nguồn tiền. Không xóa, không đổi tên cột | Q3b, Q11 | Thêm giá trị, cột, ràng buộc | Gộp Vành đai 1 vào `FREE_IMPUTED` |

@@ -75,6 +75,10 @@ public class SettlementLine {
     @Column(name = "SourceFreeCalcId")
     UUID sourceFreeCalcId;
 
+    // The Ring 1 month behind a RING1_SUBSIDY line (V57, UNI-99).
+    @Column(name = "SourceRing1CalcId")
+    UUID sourceRing1CalcId;
+
     // Business date of a SINGLE_RIDE line: one line per organization, route and day (UNI-55 Q83).
     @Column(name = "SourceRideBusinessDate")
     LocalDate sourceRideBusinessDate;
