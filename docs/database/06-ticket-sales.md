@@ -14,6 +14,19 @@ Vé phát hành (`tblPassengerTicket`) là đầu vào của:
 - Domain 07: xác thực khi quẹt (vé thời gian / vé lượt QR).
 - Domain 08: phân bổ doanh thu vé thời gian / vé miễn phí.
 
+### 1.1 Lưu ý thực tế — hệ thống vé điện tử Hà Nội (TRAMOC)
+
+Ghi nhận **07/12/2026** từ hướng dẫn vận hành Thẻ vé giao thông Hà Nội (app/website, tổng hợp nội bộ). Mục này **đối chiếu** thị trường và trải nghiệm khách, không thay thế quyết định thiết kế UniPass đã chốt ở §7.
+
+| Chủ đề | Thông lệ TRAMOC trực tuyến (lưu ý cho khách) | UniPass (demo / thiết kế đã ghi) |
+|---|---|---|
+| Vé định kỳ (ngày, tuần, tháng) mua hoặc gia hạn trực tuyến | **Không** hỗ trợ hoàn trả, rút tiền hay chuyển đổi sang loại vé khác dưới mọi hình thức; cần ghi rõ trước khi mua/gia hạn | UNI-75: hủy vé thời hạn trạng thái `ISSUED` (chưa quẹt kích hoạt) được hoàn phần còn lại (`PricePaidVnd − RefundedVnd`) về ví — **khác** TRAMOC; cần câu chữ UI phân biệt “hủy trước khi dùng” với “đã kích hoạt / không hoàn” |
+| Đã mua vé rồi mới được duyệt miễn giảm | Hệ thống trực tuyến **thường không** tự hoàn chênh lệch; trường hợp cụ thể liên hệ **Trung tâm Quản lý và Điều hành Giao thông TP Hà Nội** — Số **1 Kim Mã**, phường Giảng Võ; SĐT **0798.39.1998** | UNI-90: khi duyệt hồ sơ sau khi đã mua vé tháng, hoàn phần chênh lệch theo ngày từ ngày duyệt (`tblConcessionRefundReceipt`, `RefundedVnd` trên `tblPassengerTicket`) |
+| Tiền nạp vé lượt (ví, quẹt lên–xuống) | Tính theo cự ly thực tế; hoàn phần tạm giữ **thừa** cho từng chuyến | `FARE_HOLD` / `FARE_RELEASE` buýt điện tử; metro PAYG ví: `FARE_CHARGE` tại ga ra (`docs/database/05-account-wallet.md` §6) |
+| Duyệt đối tượng ưu tiên / miễn phí | Khoảng **2–5 ngày làm việc** sau xác thực CCCD gắn chip trên app Thẻ vé giao thông HN hoặc website; khuyến nghị **đăng ký và chờ duyệt trước** khi mua vé ưu tiên hoặc vé liên thông | Thông báo đăng trên trang Sở **28/08/2026** (xem `van-ban-can-cu.md` #6) nêu duyệt hồ sơ ưu tiên/miễn phí trong **3 ngày làm việc** (§4.6 bên dưới). UI UniPass nên hiển thị khoảng **2–5 ngày** khi chưa có văn bản chốt một con số |
+
+Khi hỗ trợ khách, cần hỏi thêm **loại vé đã mua** (vé tháng liên thông, vé lượt, gói khác) và **loại thẻ** (thẻ vật lý gắn chip hay thẻ ảo trên app) để chọn hướng xử lý đúng kênh (tự phục vụ, quầy Kim Mã, hotline).
+
 ### Sai lệch so với bản Notion cũ cần sửa
 
 | Bản cũ | Vấn đề | Thiết kế mới |
@@ -302,3 +315,4 @@ Không bảng hay cột nào bị xóa hoặc đổi tên. Người quyết đ�
 | 17/11/2026 | UNI-90 | `TicketOrderServiceImpl.cancelTicket` (không đổi cột) | Hủy vé `ISSUED` hoàn `PricePaidVnd − RefundedVnd` thay vì `PricePaidVnd` | Vé đã được hoàn chênh lệch mà hủy tiếp hoàn đủ giá gốc sẽ chi vượt số đã thu (rà soát UNI-90 B1) | Phần còn lại sau khi hoàn chênh lệch | Chặn hủy vé đã hoàn (khách mất quyền hủy, bỏ) |
 | 17/11/2026 | UNI-90 | `tblPassengerTicket.RefundedVnd` (nghĩa cộng dồn), `tblConcessionRefundLine` (nghĩa cột giá) | Vé có thể được hoàn nhiều lần khi khách có hai hồ sơ nâng hạng: `RefundedVnd` là tổng đã hoàn, dòng hoàn ghi giá khách đang chịu trước lần duyệt đó (`StandardPriceVnd`), giá nhóm mới và phần chênh lệch; hồ sơ có mức thấp hơn hoặc bằng không hoàn. `RefundEffectiveFrom` là ngày lần hoàn gần nhất, để trống với vé chưa quẹt (từ ngày kích hoạt) | Người vận hành chốt 17/11/2026 (REVIEW.md Q4, Q5) | Không đổi cột; phân bổ doanh thu đọc từng dòng hoàn | Một cột ngày duy nhất trên vé (không biểu diễn được hai ngày hiệu lực khác nhau, bỏ) |
 | 07/12/2026 | UNI-97 §4.15 (Q97, Q99) | `PassengerFareMediumServiceImpl.activateAppQr`, `TicketOrderServiceImpl.createOrder` (không đổi cột) | Mở mã QR (`APP_QR`) không còn kiểm số dư hay vé; 8.000đ vẫn được kiểm ở cổng metro. Vé ngày, tuần, tháng cần căn cước đã xác thực và ảnh mặt (quy định TRAMOC, số văn bản chưa có): lỗi 422 `PERIOD_PASS_IDENTITY_REQUIRED` | Người vận hành chọn hướng A cho Q97 và chốt Q99 ngày 07/12/2026; vé lượt không qua đơn nên không bị chặn. Người phụ trách: Tuấn Anh |
+| 07/12/2026 | — (tham chiếu vận hành, không đổi cột) | §1.1 bảng lưu ý TRAMOC | Ghi thông lệ vé định kỳ không hoàn/chuyển đổi trực tuyến, không tự hoàn chênh khi duyệt miễn giảm muộn, hotline Kim Mã, và đối chiếu với hoàn chênh UNI-90 / hủy vé UNI-75 | Người vận hành yêu cầu ghi vào docs ngày 07/12/2026 để copy lên UI và đào tạo CSKH | Chỉ tài liệu | Coi TRAMOC và UniPass giống hệt (sai — UniPass có hoàn chênh và hủy `ISSUED`) |
