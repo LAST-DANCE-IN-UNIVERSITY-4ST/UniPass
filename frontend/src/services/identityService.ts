@@ -1,5 +1,5 @@
 import { apiFormRequest, apiRequest, apiBasePath } from "../lib/api/apiClient"
-import { compressImageForUpload } from "../lib/images/compressImage"
+import { preparePhotoForUpload } from "../lib/images/preparePhotoForUpload"
 import type {
   CccdOcrDto,
   IdentityReviewDto,
@@ -28,13 +28,17 @@ export async function submitIdentityVerification(input: {
   idNumber: string
   photoFront: File
   photoBack: File
+  /** Version of the privacy policy the passenger agreed to (UNI-97 Q81). */
+  policyVersion: string
 }) {
   const [photoFront, photoBack] = await Promise.all([
-    compressImageForUpload(input.photoFront),
-    compressImageForUpload(input.photoBack),
+    preparePhotoForUpload(input.photoFront),
+    preparePhotoForUpload(input.photoBack),
   ])
   const form = new FormData()
   form.append("idNumber", input.idNumber)
+  form.append("policyAccepted", "true")
+  form.append("policyVersion", input.policyVersion)
   form.append("photoFront", photoFront)
   form.append("photoBack", photoBack)
   return apiFormRequest<PassengerIdentityStatusDto>("/passengers/me/identity", form)
@@ -43,8 +47,8 @@ export async function submitIdentityVerification(input: {
 /** OCR CCCD front+back; fills form fields. Requires FPT_AI_API_KEY on server. */
 export async function ocrCccdPhotos(input: { photoFront: File; photoBack: File }) {
   const [photoFront, photoBack] = await Promise.all([
-    compressImageForUpload(input.photoFront),
-    compressImageForUpload(input.photoBack),
+    preparePhotoForUpload(input.photoFront),
+    preparePhotoForUpload(input.photoBack),
   ])
   const form = new FormData()
   form.append("photoFront", photoFront)

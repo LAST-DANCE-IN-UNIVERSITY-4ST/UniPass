@@ -6,6 +6,7 @@ import { Footer } from "../common/Footer"
 import { AppHeader } from "./AppHeader"
 import { SidebarNavigation } from "./SidebarNavigation"
 import { BottomNav } from "./BottomNav"
+import { ShortBalanceToast } from "../../features/notifications/components/ShortBalanceToast"
 import { useAuthStore } from "../../stores/authStore"
 import { useTranslation } from "../../lib/i18n/i18nContext"
 
@@ -35,6 +36,7 @@ export function AppShell({ children }: AppShellProps) {
         onToggleCollapse={() => setCollapsed((c) => !c)}
         onOpenDrawer={() => setDrawerOpen(true)}
       />
+      {isPassenger ? <ShortBalanceToast /> : null}
 
       {/* Main Body with Ant Design Layout.Sider + Content */}
       <Layout hasSider className="flex-1 w-full bg-page">

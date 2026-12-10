@@ -11,7 +11,7 @@ import vn.unipass.enums.SubsidyCalcStatus;
 /**
  * One month of the Ring 1 waiver paid by the city budget: finished waived bus rides, their metres and electronic fare, and how many
  * rides were left out because the rider never tapped out. One live (not VOID) row per month; a recalculation marks the old row VOID
- * first. Source: V57 tblRing1SubsidyCalc; UNI-99 SPECS Q3a, Q3b; NQ 68/2026/NQ-HĐND Điều 8 khoản 1.
+ * first. Source: V59 tblRing1SubsidyCalc; UNI-99 SPECS Q3a, Q3b; NQ 68/2026/NQ-HĐND Điều 8 khoản 1.
  */
 @Getter
 @Setter

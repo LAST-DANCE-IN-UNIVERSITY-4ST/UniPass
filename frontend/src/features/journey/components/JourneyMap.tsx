@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react"
 import "leaflet/dist/leaflet.css"
 import type * as Leaflet from "leaflet"
+import { MapFullscreenFrame } from "../../gate/components/MapFullscreenFrame"
 import { boundsOf, drawablePoints } from "../../gate/lib/mapGeometry"
 import { TILE_ATTRIBUTION, TILE_URL, cssColor, escapeHtml, pinIcon, type LeafletModule } from "../lib/mapPins"
 import type { Journey, JourneyEndpoint } from "../types"
@@ -28,6 +29,7 @@ function journeyKey(journey: Journey): string {
  */
 export function JourneyMap({ journey, origin, destination, ariaLabel, walkLabel, className }: JourneyMapProps) {
   const holder = useRef<HTMLDivElement | null>(null)
+  const mapApi = useRef<{ invalidateSize: () => void } | null>(null)
   const geometry = journeyKey(journey)
   const labels = useRef({ walkLabel })
   // Keep the latest label for the map effect below without rebuilding the map when only the language changes.
@@ -106,9 +108,11 @@ export function JourneyMap({ journey, origin, destination, ariaLabel, walkLabel,
         .addTo(map)
 
       map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16 })
+      mapApi.current = map
       const refreshSize = window.setTimeout(() => map.invalidateSize(), 250)
       cleanup = () => {
         window.clearTimeout(refreshSize)
+        mapApi.current = null
         map.remove()
       }
     })
@@ -121,5 +125,12 @@ export function JourneyMap({ journey, origin, destination, ariaLabel, walkLabel,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geometry, origin.latitude, origin.longitude, destination.latitude, destination.longitude])
 
-  return <div ref={holder} role="img" aria-label={ariaLabel} className={className} />
+  return (
+    <MapFullscreenFrame
+      holderRef={holder}
+      ariaLabel={ariaLabel}
+      onLayout={() => mapApi.current?.invalidateSize()}
+      className={className ?? "h-56 w-full"}
+    />
+  )
 }

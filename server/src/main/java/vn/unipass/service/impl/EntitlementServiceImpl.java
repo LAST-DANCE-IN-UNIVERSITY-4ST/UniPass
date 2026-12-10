@@ -40,6 +40,32 @@ public class EntitlementServiceImpl implements EntitlementService {
         return entitled;
     }
 
+    // A FREE rider rides without a ticket; asked before a ticket order is placed (UNI-97, direction a).
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
+        log.info("[EntitlementService.hasValidFreeEntitlement] passenger {} on {}", passengerId, onDate);
+        if (passengerId == null) {
+            return false;
+        }
+        boolean entitled = !passengerEntitlementRepository.findActiveByPassengerAndClass(passengerId, "FREE", onDate).isEmpty();
+        log.info("[EntitlementService.hasValidFreeEntitlement] result={}", entitled);
+        systemLogService.log("EntitlementService", "hasValidFreeEntitlement", "INFO",
+                "passenger=" + passengerId + " entitled=" + entitled);
+        return entitled;
+    }
+
+    // A rider with an application waiting for staff cannot buy a month pass yet (UNI-90 SPECS 4e E2, E6).
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasPendingApplication(UUID passengerId) {
+        log.info("[EntitlementService.hasPendingApplication] passenger {}", passengerId);
+        boolean pending = passengerId != null && passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(passengerId, "PENDING");
+        log.info("[EntitlementService.hasPendingApplication] result={}", pending);
+        systemLogService.log("EntitlementService", "hasPendingApplication", "INFO", "passenger=" + passengerId + " pending=" + pending);
+        return pending;
+    }
+
     // The entitlement codes in force for the passenger behind a login; empty when the user is not a passenger. Source: UNI-91 SPECS 1.50.
     @Override
     @Transactional(readOnly = true)

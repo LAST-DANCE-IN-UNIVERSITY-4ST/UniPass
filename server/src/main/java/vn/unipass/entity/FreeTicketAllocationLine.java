@@ -9,7 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * The share of one month's free-ticket revenue that goes to one route and its operator, split by the DTi weight of the free rides
- * on the route (UNI-99 Q9). Paid by the state (STATE_SUBSIDY). Source: V57 tblFreeTicketAllocationLine,
+ * on the route (UNI-99 Q9). Paid by the state (STATE_SUBSIDY). Source: V59 tblFreeTicketAllocationLine,
  * docs/database/08-revenue-clearing.md §4.6.
  */
 @Getter

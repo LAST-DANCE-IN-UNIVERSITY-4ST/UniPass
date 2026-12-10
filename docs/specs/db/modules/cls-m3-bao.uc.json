@@ -123,55 +123,10 @@
           ]
         },
         {
-          "id": "fraudalert",
-          "name": "FraudAlert",
-          "attributes": [
-            "-fraudAlertId: UUID",
-            "-modelId: Integer",
-            "-alertType: String",
-            "-severity: String",
-            "-riskScore: BigDecimal",
-            "-fareMediumId: UUID",
-            "-transitAccountId: UUID",
-            "-passengerId: UUID",
-            "-explanation: Map",
-            "-status: String",
-            "-reviewedBy: UUID",
-            "-reviewedAt: OffsetDateTime",
-            "-resolutionAction: String",
-            "-createdAt: OffsetDateTime",
-            "-createdBy: UUID",
-            "-updatedAt: OffsetDateTime",
-            "-updatedBy: UUID",
-            "-rowVersion: Integer"
-          ]
-        },
-        {
           "id": "useraccount",
           "name": "UserAccount",
           "attributes": [
             "-userAccountId: UUID"
-          ]
-        },
-        {
-          "id": "staff",
-          "name": "Staff",
-          "attributes": [
-            "-staffId: UUID"
-          ]
-        },
-        {
-          "id": "faremedium",
-          "name": "FareMedium",
-          "attributes": [
-            "-fareMediumId: UUID"
-          ]
-        },
-        {
-          "id": "transitaccount",
-          "name": "TransitAccount",
-          "attributes": [
-            "-transitAccountId: UUID"
           ]
         }
       ],
@@ -185,20 +140,12 @@
           "name": "userAccountId"
         },
         {
-          "type": "association",
-          "from": "passengeridentity",
-          "to": "passenger",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "passenger",
+          "to": "passengeridentity",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "passengerId"
-        },
-        {
-          "type": "association",
-          "from": "passengeridentity",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
-          "name": "verifiedBy"
         },
         {
           "type": "composition",
@@ -209,52 +156,20 @@
           "name": "passengerId"
         },
         {
-          "type": "association",
-          "from": "passengerentitlement",
-          "to": "entitlementtype",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "entitlementtype",
+          "to": "passengerentitlement",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "entitlementTypeId"
         },
         {
-          "type": "association",
+          "type": "composition",
           "from": "passengerentitlement",
-          "to": "staff",
-          "fromMult": "0..*",
-          "toMult": "0..1",
-          "name": "reviewedBy"
-        },
-        {
-          "type": "association",
-          "from": "entitlementevidence",
-          "to": "passengerentitlement",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "to": "entitlementevidence",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "passengerEntitlementId"
-        },
-        {
-          "type": "association",
-          "from": "fraudalert",
-          "to": "faremedium",
-          "fromMult": "0..*",
-          "toMult": "0..1",
-          "name": "fareMediumId"
-        },
-        {
-          "type": "association",
-          "from": "fraudalert",
-          "to": "transitaccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
-          "name": "transitAccountId"
-        },
-        {
-          "type": "association",
-          "from": "fraudalert",
-          "to": "useraccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
-          "name": "reviewedBy"
         }
       ]
     }

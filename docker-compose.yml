@@ -144,6 +144,27 @@ services:
       JOURNEY_PRIORITY_SAVER_PCT: ${JOURNEY_PRIORITY_SAVER_PCT}
       JOURNEY_LOW_WALLET_COST_PCT: ${JOURNEY_LOW_WALLET_COST_PCT}
       JOURNEY_RANKING_MODE: ${JOURNEY_RANKING_MODE}
+      GUARD_ALERTS_PER_RUN_BUS: ${GUARD_ALERTS_PER_RUN_BUS}
+      GUARD_ALERTS_PER_RUN_METRO: ${GUARD_ALERTS_PER_RUN_METRO}
+      GUARD_COST_FN: ${GUARD_COST_FN}
+      GUARD_COST_FP: ${GUARD_COST_FP}
+      GUARD_HIGH_SCORE: ${GUARD_HIGH_SCORE}
+      GUARD_RANDOM_SAMPLES_PER_RUN: ${GUARD_RANDOM_SAMPLES_PER_RUN}
+      GUARD_SHADOW_MIN_DAYS: ${GUARD_SHADOW_MIN_DAYS}
+      GUARD_MIN_NEW_LABELS: ${GUARD_MIN_NEW_LABELS}
+      GUARD_RECALL_MIN: ${GUARD_RECALL_MIN}
+      GUARD_PRECISION_AT_K_MIN: ${GUARD_PRECISION_AT_K_MIN}
+      GUARD_GROUP_RATIO_MAX: ${GUARD_GROUP_RATIO_MAX}
+      GUARD_BUS_CEILING_KMH: ${GUARD_BUS_CEILING_KMH}
+      GUARD_METRO_CEILING_KMH: ${GUARD_METRO_CEILING_KMH}
+      UNIPASS_FRAUD_DUPLICATE_TAP_SECONDS: ${UNIPASS_FRAUD_DUPLICATE_TAP_SECONDS}
+      GUARD_CARD_RULE_FAIL_SHORT: ${GUARD_CARD_RULE_FAIL_SHORT}
+      GUARD_CARD_RULE_SHORT_MINUTES: ${GUARD_CARD_RULE_SHORT_MINUTES}
+      GUARD_CARD_RULE_FAIL_LONG: ${GUARD_CARD_RULE_FAIL_LONG}
+      GUARD_CARD_RULE_LONG_MINUTES: ${GUARD_CARD_RULE_LONG_MINUTES}
+      GUARD_SIM_NORMAL_CARDS: ${GUARD_SIM_NORMAL_CARDS}
+      GUARD_SIM_FRAUD_CARDS: ${GUARD_SIM_FRAUD_CARDS}
+      GUARD_SIM_SEED: ${GUARD_SIM_SEED}
       JOURNEY_RESULT_SIGNING_KEY: ${JOURNEY_RESULT_SIGNING_KEY:?Set JOURNEY_RESULT_SIGNING_KEY in .env (node scripts/init-env.mjs)}
       JOURNEY_REAL_RETENTION_MONTHS: ${JOURNEY_REAL_RETENTION_MONTHS:-12}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -177,14 +198,15 @@ services:
       retries: 12
       start_period: 60s
 
-  # Ticket-recommendation scorer (FastAPI). Switched off: the ticket suggestion screens are removed, so it only starts with `--profile ai`.
-  # It never reads or writes money; the server falls back to a neutral score if it is down.
+  # FastAPI AI service: the ticket-recommendation scorer and the AI Guard trainer and scorer (UNI-97). It never reads or writes money or the database.
+  # The AI Guard versions are kept in a volume so a rebuild of the image does not lose the versions the registry points to.
   ai:
-    profiles: ["ai"]
     build:
       context: ./api
       dockerfile: Dockerfile
     image: unipass-ai:local
+    volumes:
+      - unipass_ai_guard:/app/models/guard
     ports:
       - "127.0.0.1:8000:8000"
 
@@ -247,4 +269,5 @@ services:
         condition: service_healthy
 
 volumes:
+  unipass_ai_guard:
   unipass_pg:

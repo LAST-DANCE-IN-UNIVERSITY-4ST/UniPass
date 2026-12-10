@@ -60,9 +60,14 @@ function TicketsTabs() {
           children: (
             <div className="flex flex-col gap-4">
               <div>
-                <Link href="/home#buy">
-                  <Button type="primary">{t("ticket.buyAnother", { fallback: "Mua vé khác" })}</Button>
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/wallet?tab=topup">
+                    <Button type="primary">{t("ticket.singleRide", { fallback: "Vé lượt" })}</Button>
+                  </Link>
+                  <Link href="/home#buy">
+                    <Button>{t("ticket.buyAnother", { fallback: "Mua vé khác" })}</Button>
+                  </Link>
+                </div>
               </div>
               <MyTicketsList />
             </div>

@@ -54,11 +54,11 @@ public class PassengerFacePhotoController {
         return image(passengerFacePhotoService.downloadGatePortrait(passengerEntitlementId, evidenceId));
     }
 
-    @Operation(summary = "Download the citizen ID photo of the rider behind an application", description = "Needs ENTITLEMENT:REVIEW. side is front or back.")
+    @Operation(summary = "Download the citizen ID photo of the rider behind an application", description = "Needs ENTITLEMENT:REVIEW. side is front or back. Only while the application is PENDING (404 EVIDENCE_NOT_FOUND otherwise); every download is written to tblSystemLog. UNI-97 SPECS §4.18 Q135.")
     @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
     @GetMapping("/entitlements/{passengerEntitlementId}/id-photo/{side}")
     public ResponseEntity<Resource> downloadId(@PathVariable UUID passengerEntitlementId, @PathVariable String side) {
-        return image(passengerFacePhotoService.downloadIdPhoto(passengerEntitlementId, side));
+        return image(passengerFacePhotoService.downloadIdPhoto(passengerEntitlementId, side, currentUserService.currentUserId()));
     }
 
     private static ResponseEntity<Resource> image(DownloadedEvidence evidence) {

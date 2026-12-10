@@ -432,6 +432,92 @@
           ]
         },
         {
+          "id": "tblfraudalert",
+          "name": "tblFraudAlert",
+          "columns": [
+            "FraudAlertId uuid PK",
+            "ModelId integer",
+            "AlertType varchar(30)",
+            "Severity varchar(10)",
+            "RiskScore numeric(6,5)",
+            "FareMediumId uuid FK NULL",
+            "TransitAccountId uuid FK NULL",
+            "PassengerId uuid NULL",
+            "Explanation jsonb",
+            "Status varchar(15)",
+            "ReviewedBy uuid FK NULL",
+            "ReviewedAt timestamptz NULL",
+            "ResolutionAction varchar(30) NULL",
+            "CreatedAt timestamptz",
+            "CreatedBy uuid FK",
+            "UpdatedAt timestamptz",
+            "UpdatedBy uuid FK",
+            "RowVersion integer"
+          ]
+        },
+        {
+          "id": "tblfraudalertride",
+          "name": "tblFraudAlertRide",
+          "columns": [
+            "FraudAlertId uuid PK FK",
+            "RideId bigint PK FK",
+            "RideBusinessDate date PK FK",
+            "RoleInAlert varchar(20)",
+            "CreatedAt timestamptz",
+            "UpdatedAt timestamptz",
+            "RowVersion integer",
+            "DeletedAt timestamptz NULL",
+            "CreatedBy uuid FK",
+            "UpdatedBy uuid FK"
+          ]
+        },
+        {
+          "id": "tblaifeaturesnapshot",
+          "name": "tblAiFeatureSnapshot",
+          "columns": [
+            "FeatureSnapshotId bigint PK",
+            "BusinessDate date PK",
+            "SubjectType varchar(20)",
+            "SubjectId varchar(40)",
+            "FeatureVector jsonb",
+            "ModelId integer FK",
+            "CreatedAt timestamptz",
+            "UpdatedAt timestamptz",
+            "RowVersion integer",
+            "DeletedAt timestamptz NULL",
+            "CreatedBy uuid FK",
+            "UpdatedBy uuid FK"
+          ]
+        },
+        {
+          "id": "tblailabel",
+          "name": "tblAiLabel",
+          "columns": [
+            "LabelId bigint PK",
+            "SubjectType varchar(20)",
+            "SubjectId varchar(40)",
+            "Label smallint NULL",
+            "LabelSource varchar(20)",
+            "FraudAlertId uuid FK NULL",
+            "LabeledBy uuid FK NULL",
+            "LabeledAt timestamptz NULL",
+            "CreatedAt timestamptz",
+            "UpdatedAt timestamptz",
+            "RowVersion integer",
+            "DeletedAt timestamptz NULL",
+            "CreatedBy uuid FK",
+            "UpdatedBy uuid FK"
+          ]
+        },
+        {
+          "id": "tbluseraccount",
+          "name": "tblUserAccount",
+          "columns": [
+            "UserAccountId uuid PK"
+          ],
+          "partial": true
+        },
+        {
           "id": "tblfaremedium",
           "name": "tblFareMedium",
           "columns": [
@@ -478,6 +564,14 @@
             "StaffId uuid PK FK"
           ],
           "partial": true
+        },
+        {
+          "id": "tblaimodelregistry",
+          "name": "tblAiModelRegistry",
+          "columns": [
+            "ModelId integer PK"
+          ],
+          "partial": true
         }
       ],
       "relations": [
@@ -488,6 +582,30 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblorganization",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblorganization",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroute",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroute",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblrouteoperator",
           "parent": "tblroute",
           "parentMult": "1",
@@ -500,8 +618,32 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblrouteoperator",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrouteoperator",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblroutevariant",
           "parent": "tblroute",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariant",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariant",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
@@ -509,6 +651,18 @@
           "child": "tblstop",
           "parent": "tblstop",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstop",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstop",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -520,6 +674,18 @@
         {
           "child": "tblroutevariantstop",
           "parent": "tblstop",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariantstop",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblroutevariantstop",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
@@ -539,6 +705,18 @@
           "child": "tblafcdevice",
           "parent": "tblvehicle",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblafcdevice",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblafcdevice",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -638,6 +816,18 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblvehicle",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblvehicle",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblvehicleassignment",
           "parent": "tblvehicle",
           "parentMult": "1",
@@ -656,8 +846,44 @@
           "childMult": "0..*"
         },
         {
+          "child": "tbltransportmode",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltransportmode",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltimetablenotice",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltimetablenotice",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblrouteservicewindow",
           "parent": "tbltimetablenotice",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrouteservicewindow",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrouteservicewindow",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
@@ -668,8 +894,44 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblterminaldeparture",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblterminaldeparture",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrolinesnapshot",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrolinesnapshot",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblmetrostationsnapshot",
           "parent": "tblmetrolinesnapshot",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrostationsnapshot",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrostationsnapshot",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
@@ -680,8 +942,134 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblmetrostationdeparture",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmetrostationdeparture",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblpublishedroutestop",
           "parent": "tblrouteservicewindow",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpublishedroutestop",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpublishedroutestop",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tblfaremedium",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tbltransitaccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalert",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalertride",
+          "parent": "tblfraudalert",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalertride",
+          "parent": "tblride",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalertride",
+          "parent": "tblride",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalertride",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfraudalertride",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblaifeaturesnapshot",
+          "parent": "tblaimodelregistry",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblaifeaturesnapshot",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblaifeaturesnapshot",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblailabel",
+          "parent": "tblfraudalert",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblailabel",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblailabel",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblailabel",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         }

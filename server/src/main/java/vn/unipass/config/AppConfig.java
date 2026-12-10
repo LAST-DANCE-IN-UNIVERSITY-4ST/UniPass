@@ -34,7 +34,8 @@ import org.springframework.web.client.RestTemplate;
         PaymentProperties.class,
         NotificationProperties.class,
         MailProperties.class,
-        JourneyProperties.class
+        JourneyProperties.class,
+        AiGuardProperties.class
 })
 public class AppConfig {
 

@@ -72,7 +72,6 @@ import vn.unipass.repository.TicketProductRepository;
 import vn.unipass.repository.TransitAccountRepository;
 import vn.unipass.service.FareMediumService;
 import vn.unipass.service.FareService;
-import vn.unipass.service.FraudTravelAlertService;
 import vn.unipass.service.NetworkQuery;
 import vn.unipass.service.RideWalletService;
 import vn.unipass.domain.notification.NotificationEvent;
@@ -110,7 +109,6 @@ public class TapServiceImpl implements TapService {
     RideWalletService rideWalletService;
     FareService fareService;
     NetworkQuery networkQuery;
-    FraudTravelAlertService fraudTravelAlertService;
     TapEventJdbcRepository tapEventJdbcRepository;
     RideJdbcRepository rideJdbcRepository;
     RouteRepository routeRepository;
@@ -208,7 +206,6 @@ public class TapServiceImpl implements TapService {
         }
 
         FareMediumLookup medium = fareMediumService.findByQr(request.getQrCode().strip());
-        Optional<TapRecord> priorAllow = tapEventJdbcRepository.findLastAllowByMedium(medium.fareMediumId());
 
         TapType tapType = "ALIGHT".equalsIgnoreCase(request.getDirection()) ? TapType.OUT : TapType.IN;
         TapResponse response = tapType == TapType.IN
@@ -220,7 +217,6 @@ public class TapServiceImpl implements TapService {
                         + " result=" + response.resultCode()
                         + (response.rideId() == null ? "" : " ride=" + response.rideId()));
         if (response.allowed() && !response.repeatTap()) {
-            fraudTravelAlertService.checkAfterTap(medium, tappedAt, priorAllow);
             signalRideChangedAfterCommit(medium.transitAccountId());
         }
         return response.allowed() ? withGatePortrait(response, medium, businessDate) : response;
@@ -424,8 +420,7 @@ public class TapServiceImpl implements TapService {
                 } catch (AppException ex) {
                     if (ex.getErrorCode() == ErrorCode.INSUFFICIENT_BALANCE) {
                         // The tap-in rolls back, so the notice is saved in its own transaction (UNI-87).
-                        tapDenialNotifier.insufficientBalance(passengerId, route.getRouteName(), stopName(stop.getStopId()),
-                                NotificationFormats.dateTime(tappedAt), currentBalanceOrNull(medium.transitAccountId()));
+                        notifyInsufficientBalance(ex, passengerId, route.getRouteName(), stopName(stop.getStopId()), tappedAt);
                     }
                     throw ex;
                 }
@@ -763,7 +758,7 @@ public class TapServiceImpl implements TapService {
         long required = minEntryVnd != null ? minEntryVnd.longValue() : 0L;
         if (balance < required) {
             tapDenialNotifier.insufficientBalance(passengerId, route.getRouteName(), stopName(stop.getStopId()),
-                    NotificationFormats.dateTime(tappedAt), balance);
+                    NotificationFormats.dateTime(tappedAt), balance, required);
             throw new AppException(
                     ErrorCode.INSUFFICIENT_BALANCE,
                     ErrorCode.INSUFFICIENT_BALANCE.getMessage(),
@@ -783,8 +778,7 @@ public class TapServiceImpl implements TapService {
                     transitAccountId, open.rideId(), open.businessDate(), routeVariantId, fromSeqNo, toSeqNo, open.businessDate()));
         } catch (AppException ex) {
             if (ex.getErrorCode() == ErrorCode.INSUFFICIENT_BALANCE) {
-                tapDenialNotifier.insufficientBalance(open.passengerId(), route.getRouteName(), stopName(alight.getStopId()),
-                        NotificationFormats.dateTime(tappedAt), currentBalanceOrNull(transitAccountId));
+                notifyInsufficientBalance(ex, open.passengerId(), route.getRouteName(), stopName(alight.getStopId()), tappedAt);
             }
             throw ex;
         }
@@ -796,6 +790,19 @@ public class TapServiceImpl implements TapService {
         return tapEventJdbcRepository.insert(businessDate, request.getDeviceId(), request.getDeviceSeq(), tappedAt, receivedAt,
                 false, tapType, medium.fareMediumId(), medium.transitAccountId(), ticketId, request.getStopId(), routeVariantId,
                 result, denyReason, vehicleReader == null ? null : vehicleReader.device().getVehicleId(), tripKey, repeat);
+    }
+
+    // The refused tap rolls back; the notice is saved in its own transaction and names the rounded top-up (UNI-87).
+    private void notifyInsufficientBalance(AppException ex, UUID passengerId, String routeName, String stopName,
+            OffsetDateTime tappedAt) {
+        Long balance = null;
+        Long required = null;
+        if (ex.getData() instanceof InsufficientBalanceData data) {
+            balance = data.getBalanceVnd();
+            required = data.getRequiredAmountVnd();
+        }
+        tapDenialNotifier.insufficientBalance(passengerId, routeName, stopName, NotificationFormats.dateTime(tappedAt),
+                balance, required);
     }
 
     // After the tap commits, tells the passenger's open QR screen to reload its ride (display signal only, never fails the tap).

@@ -380,6 +380,18 @@
       ],
       "relations": [
         {
+          "child": "tbluseraccount",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbluseraccount",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblstaff",
           "parent": "tbluseraccount",
           "parentMult": "1",
@@ -388,6 +400,42 @@
         {
           "child": "tblstaff",
           "parent": "tblorganization",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstaff",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblstaff",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrole",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblrole",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpermission",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpermission",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
@@ -428,6 +476,30 @@
           "childMult": "0..*"
         },
         {
+          "child": "tbluserrole",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbluserrole",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmfafactor",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblmfafactor",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblmfafactor",
           "parent": "tbluseraccount",
           "parentMult": "1",
@@ -443,6 +515,18 @@
           "child": "tblsettlementrun",
           "parent": "tblsettlementrun",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementrun",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblsettlementrun",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -496,6 +580,18 @@
         {
           "child": "tbloperatorstatement",
           "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbloperatorstatement",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbloperatorstatement",
+          "parent": "tbluseraccount",
           "parentMult": "0..1",
           "childMult": "0..*"
         },
@@ -520,6 +616,18 @@
         {
           "child": "tblsettlementapproval",
           "parent": "tblapprovalpolicy",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblapprovalpolicy",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblapprovalpolicy",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },

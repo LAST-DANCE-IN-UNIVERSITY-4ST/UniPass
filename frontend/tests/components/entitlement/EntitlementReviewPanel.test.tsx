@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { App } from "antd"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EntitlementReviewPanel } from "../../../src/features/entitlement/components/EntitlementReviewPanel"
@@ -16,9 +16,9 @@ describe("EntitlementReviewPanel", () => {
     vi.unstubAllEnvs()
   })
 
-  it("T12 lists PENDING applications with approve and reject controls", async () => {
+  it("T-PR8 lists PENDING applications and opens one in three frames judged on their own, without an intro sentence", async () => {
     installFakeApi({
-      "GET /api/v1/entitlements?approvalStatus=PENDING": ok([
+      "GET /api/v1/entitlements": ok([
         {
           passengerEntitlementId: "11111111-1111-4111-8111-111111111111",
           passengerId: "22222222-2222-4222-8222-222222222222",
@@ -30,8 +30,10 @@ describe("EntitlementReviewPanel", () => {
           sourceChannel: "APP",
           issuerName: "Đại học Bách khoa Hà Nội",
           issuerReference: "SV2024001",
+          passengerIdentityReviewStatus: "PENDING",
           evidenceFiles: [
             { evidenceId: 1, documentType: "STUDENT_CARD", sha256: "ab", uploadedAt: "2026-11-05T00:00:00Z" },
+            { evidenceId: 2, documentType: "FACE_PHOTO", sha256: "cd", uploadedAt: "2026-11-05T00:00:00Z" },
           ],
         },
       ]),
@@ -44,19 +46,14 @@ describe("EntitlementReviewPanel", () => {
       </I18nProvider>,
     )
 
-    // Ant Table + evidence modal mount can thrash jsdom act(); assert on HTML after paint.
-    await waitFor(
-      () => {
-        expect(container.innerHTML.includes("Nguyen Van A")).toBe(true)
-      },
-      { timeout: 10_000 },
-    )
-    expect(container.innerHTML.includes("Duyệt")).toBe(true)
-    expect(container.innerHTML.includes("Từ chối")).toBe(true)
-    expect(container.innerHTML.includes("Xem minh chứng")).toBe(true)
-    expect(container.innerHTML.includes("Xem chi tiết")).toBe(true)
-    expect(container.innerHTML.includes("Xem ảnh CCCD")).toBe(false)
-    expect(container.innerHTML.includes("Sinh viên / học sinh")).toBe(true)
+    const listItem = await screen.findByRole("button", { name: /Nguyen Van A/ }, { timeout: 10_000 })
+    fireEvent.click(listItem)
+
+    await waitFor(() => expect(screen.getAllByRole("radio", { name: "Đạt" })).toHaveLength(3), { timeout: 10_000 })
+    expect(screen.getByRole("heading", { name: "Căn cước" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Giấy tờ minh chứng" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Ảnh khuôn mặt" })).toBeTruthy()
     expect(container.innerHTML.includes("SV2024001")).toBe(true)
-  }, 15_000)
+    expect(container.innerHTML.includes("luôn do nhân viên kiểm tra")).toBe(false)
+  }, 20_000)
 })

@@ -42,7 +42,7 @@ import vn.unipass.service.SystemLogService;
 public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
     static final Map<String, String> DOCUMENT_TYPES = Map.of(
             "PRIORITY_STUDENT", "STUDENT_CARD",
             "FREE_POOR", "POOR_HOUSEHOLD_CERT",

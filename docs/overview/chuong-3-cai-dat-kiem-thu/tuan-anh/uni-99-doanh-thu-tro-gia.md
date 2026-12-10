@@ -10,7 +10,7 @@ Chương này nêu cách cài đặt, kết quả kiểm thử đối chiếu v�
 
 ## 3.1. Cách triển khai
 
-Hai bộ công thức thuần số nguyên nằm ở `FreeTicketRevenueCalculator` và `Ring1SubsidyCalculator`. `FreeTicketSubsidyImpl` đọc dữ liệu chuyến bằng `SubsidyJdbcRepository`, ghi bốn bảng của V57 và trả danh sách `SubsidyLine`. `SettlementRunServiceImpl` gọi giao diện `FreeTicketSubsidy` khi tính hoặc tính lại kỳ tháng và khi hủy kỳ. `SettlementCalculator` cộng dòng trợ giá vào cột trợ giá, không vào doanh thu gộp.
+Hai bộ công thức thuần số nguyên nằm ở `FreeTicketRevenueCalculator` và `Ring1SubsidyCalculator`. `FreeTicketSubsidyImpl` đọc dữ liệu chuyến bằng `SubsidyJdbcRepository`, ghi bốn bảng của V59 và trả danh sách `SubsidyLine`. `SettlementRunServiceImpl` gọi giao diện `FreeTicketSubsidy` khi tính hoặc tính lại kỳ tháng và khi hủy kỳ. `SettlementCalculator` cộng dòng trợ giá vào cột trợ giá, không vào doanh thu gộp.
 
 ## 3.2. Giao diện và giao tiếp
 
@@ -26,7 +26,7 @@ Không thêm đường dẫn API hay màn hình. Giá trị `RING1_SUBSIDY` thê
 | Sao kê, trợ giá không vào doanh thu gộp | `SettlementCalculatorTest` | Đạt 19/19 |
 | Dữ liệu thật, T1 đến T10, T12, T14, T15 | `FreeTicketSubsidyScenarioTest` | Đạt 12/12 |
 | Kỳ tháng, sao kê, bước Sở Tài chính (T11, T13, T14, T16) | `SettlementRunSubsidyScenarioTest` | Đạt 3/3 |
-| Cấu trúc dữ liệu V57 | `SchemaMigrationTest`, `ClearingEnumsTest` | Đạt |
+| Cấu trúc dữ liệu V59 | `SchemaMigrationTest`, `ClearingEnumsTest` | Đạt |
 
 ## 3.4. Kết quả đối chiếu với đặc tả
 
@@ -43,7 +43,7 @@ Kết luận đối chiếu: chưa nói khớp spec. Bốn câu hỏi quan trọ
 
 ## 3.6. Tham chiếu mã nguồn
 
-`server/src/main/resources/db/migration/V57__free_ticket_subsidy.sql`; `server/src/main/java/vn/unipass/service/impl/FreeTicketSubsidyImpl.java`; `service/calculator/FreeTicketRevenueCalculator.java`; `service/calculator/Ring1SubsidyCalculator.java`; `service/impl/SettlementRunServiceImpl.java`.
+`server/src/main/resources/db/migration/V59__free_ticket_subsidy.sql`; `server/src/main/java/vn/unipass/service/impl/FreeTicketSubsidyImpl.java`; `service/calculator/FreeTicketRevenueCalculator.java`; `service/calculator/Ring1SubsidyCalculator.java`; `service/impl/SettlementRunServiceImpl.java`.
 
 **Kết đoạn.** Chương này nêu cách cài đặt, các ca kiểm thử của chức năng ghi đạt, và các giới hạn cùng câu hỏi mở còn lại.
 

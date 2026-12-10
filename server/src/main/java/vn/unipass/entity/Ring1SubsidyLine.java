@@ -9,7 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * The Ring 1 subsidy of one route and its operator for one month: the sum of the electronic fares of the waived rides on the route.
- * Source: V57 tblRing1SubsidyLine; UNI-99 SPECS Q3a, Q3b-3.
+ * Source: V59 tblRing1SubsidyLine; UNI-99 SPECS Q3a, Q3b-3.
  */
 @Getter
 @Setter

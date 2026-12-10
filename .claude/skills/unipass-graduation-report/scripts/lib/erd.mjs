@@ -40,11 +40,39 @@ function nativeType(type) {
   return { type: base, length: match[2] ? Number(match[2]) : null, scale: match[3] ? Number(match[3]) : null }
 }
 
-function columnXml(id, column, native) {
-  const typeXml = native
-    ? `<StringProperty name="type" value="${native.type}"/>${native.length ? `<IntegerProperty name="length" value="${native.length}"/>` : ""}${native.scale !== null ? `<IntegerProperty name="scale" value="${native.scale}"/>` : ""}`
-    : ""
-  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.label)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.label)}"/>${typeXml}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="foreignKey" value="${Boolean(column.fk)}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
+/**
+ * PostgreSQL types that Visual Paradigm 18.1 does not know. VP keeps a fixed list of generic types in `type` (anything else
+ * silently becomes "integer"), so each one gets the closest generic type to draw. The exact PostgreSQL name is always kept in
+ * the `typeName` property and in the column description, so it survives every edit in VP and nothing is lost.
+ */
+const GENERIC_FOR = {
+  uuid: { type: "char", length: 36 },
+  text: { type: "clob" },
+  boolean: { type: "bit" },
+  bool: { type: "bit" },
+  timestamptz: { type: "timestamp" },
+  jsonb: { type: "clob" },
+  json: { type: "clob" },
+  bytea: { type: "blob" },
+  inet: { type: "varchar", length: 45 },
+}
+
+/** The generic type to store for a column: its own when native, else the closest one from GENERIC_FOR (or varchar). */
+function storedType(column) {
+  const native = nativeType(column.type)
+  if (native) return native
+  const base = column.type.toLowerCase().replace(/\(.*$/, "")
+  const g = GENERIC_FOR[base] ?? { type: "varchar" }
+  return { type: g.type, length: g.length ?? null, scale: null }
+}
+
+function columnXml(id, column) {
+  const t = storedType(column)
+  const exact = nativeType(column.type) ? "" : `<StringProperty name="typeName" value="${escapeXml(column.type)}"/>`
+  const note = `PostgreSQL: ${column.type}`
+  const doc = `<HTMLProperty name="documentation" plainTextValue="${escapeXml(note)}" value="${escapeXml(note)}"/>`
+  const typeXml = `<StringProperty name="type" value="${t.type}"/>${t.length ? `<IntegerProperty name="length" value="${t.length}"/>` : ""}${t.scale !== null ? `<IntegerProperty name="scale" value="${t.scale}"/>` : ""}${exact}`
+  return `\t\t\t\t<Model id="${id}" modelType="DBColumn" name="${escapeXml(column.name)}"><ModelProperties><StringProperty name="name" value="${escapeXml(column.name)}"/>${typeXml}${doc}<BooleanProperty name="primaryKey" value="${column.pk}"/><BooleanProperty name="foreignKey" value="${Boolean(column.fk)}"/><BooleanProperty name="nullable" value="${column.nullable}"/><BooleanProperty name="unique" value="${column.unique}"/></ModelProperties></Model>\n`
 }
 
 function layout(tables) {
@@ -62,6 +90,82 @@ function layout(tables) {
   }
 }
 
+
+/**
+ * Layout "clusters" for a large ERD: the tables of each group (a module) are laid out on their own with the square router, so a
+ * module reads as one block; blocks stand side by side in rows. A key inside a block keeps its square route; a key between two
+ * blocks has no route here and is drawn by boxRoute. Returns the same shape as orthoLayoutBoxes.
+ */
+function clusterLayout(tables, relations, groups) {
+  const order = [...new Set(tables.map((t) => groups[t.id] ?? "zz"))]
+  const nodes = new Map()
+  const routes = new Map()
+  const GAP = 160
+  const ROW_W = 4200
+  let x0 = 40
+  let y0 = 40
+  let rowH = 0
+  for (const g of order) {
+    const members = tables.filter((t) => (groups[t.id] ?? "zz") === g)
+    const ids = new Set(members.map((t) => t.id))
+    const inside = relations.map((r, i) => ({ r, i })).filter(({ r }) => ids.has(r.parent) && ids.has(r.child))
+    const laid = orthoLayoutBoxes(members.map((t) => ({ id: t.id, w: t.w, h: t.h })), inside.map(({ r }) => ({ parent: r.parent, child: r.child })), { margin: 0 })
+    let w = 0
+    let h = 0
+    for (const n of laid.nodes.values()) { w = Math.max(w, n.x + n.w); h = Math.max(h, n.y + n.h) }
+    for (const r of laid.routes.values()) for (const q of r.points) { w = Math.max(w, q.x); h = Math.max(h, q.y) }
+    if (x0 > 40 && x0 + w > ROW_W) { x0 = 40; y0 += rowH + GAP; rowH = 0 }
+    for (const [id, n] of laid.nodes) nodes.set(id, { ...n, x: Math.round(n.x + x0), y: Math.round(n.y + y0) })
+    inside.forEach(({ i }, k) => {
+      const r = laid.routes.get(k)
+      if (r) routes.set(i, { points: r.points.map((q) => ({ x: Math.round(q.x + x0), y: Math.round(q.y + y0) })), flipped: r.flipped })
+    })
+    x0 += w + GAP
+    rowH = Math.max(rowH, h)
+  }
+  return { nodes, routes, crossCluster: true }
+}
+
+/** A square line between two clusters: out of the parent's side at its key row, along a vertical lane, into the child's side at
+ *  the foreign key row. Lanes are spread so two lines never share the same vertical segment. */
+function elbowRoute(parent, child, relation, lane) {
+  const py = rowY(parent, parent.columns.findIndex((c) => c.pk)) ?? parent.y + parent.h / 2
+  const cy = rowY(child, child.columns.findIndex((c) => relation.column && c.name.toLowerCase() === relation.column.toLowerCase())) ?? child.y + child.h / 2
+  const rightward = parent.x + parent.w / 2 <= child.x + child.w / 2
+  const sx = rightward ? parent.x + parent.w : parent.x
+  const ex = rightward ? child.x : child.x + child.w
+  const offset = ((lane % 24) - 12) * 6
+  let midX = Math.round((sx + ex) / 2 + offset)
+  if (rightward && (midX <= sx + 12 || midX >= ex - 12)) midX = Math.round(Math.max(sx, ex) + 30 + (lane % 24) * 6)
+  if (!rightward && (midX >= sx - 12 || midX <= ex + 12)) midX = Math.round(Math.min(sx, ex) - 30 - (lane % 24) * 6)
+  // Never left of the picture: a lane that would leave the left edge goes round on the right of both tables instead.
+  if (midX < 16) midX = Math.round(Math.max(parent.x + parent.w, child.x + child.w) + 30 + (lane % 24) * 6)
+  const sxFix = midX > Math.max(parent.x + parent.w, child.x + child.w) ? parent.x + parent.w : sx
+  const exFix = midX > Math.max(parent.x + parent.w, child.x + child.w) ? child.x + child.w : ex
+  return [{ x: Math.round(sxFix), y: Math.round(py) }, { x: midX, y: Math.round(py) }, { x: midX, y: Math.round(cy) }, { x: Math.round(exFix), y: Math.round(cy) }]
+}
+
+/** Middle of a column row in a drawn table, or null when the column is not shown. */
+function rowY(table, index) {
+  return index < 0 ? null : table.y + HEADER_H + index * ROW_H + ROW_H / 2
+}
+
+/** Moves the end segments of a square route to the given rows (start = parent PK, end = child FK); keeps every segment square. */
+function attachToRows(points, startY, endY) {
+  const n = points.length
+  if (n === 2 && points[0].y === points[1].y) {
+    const midX = Math.round((points[0].x + points[1].x) / 2)
+    const a = { ...points[0], y: startY ?? points[0].y }
+    const b = { ...points[1], y: endY ?? points[1].y }
+    return a.y === b.y ? [a, b] : [a, { x: midX, y: a.y }, { x: midX, y: b.y }, b]
+  }
+  if (n >= 3) {
+    if (startY != null && points[0].y === points[1].y && points[1].x === points[2].x) { points[0].y = startY; points[1].y = startY }
+    if (endY != null && points[n - 1].y === points[n - 2].y && points[n - 2].x === points[n - 3].x) { points[n - 1].y = endY; points[n - 2].y = endY }
+  }
+  return points.map((q) => ({ x: Math.round(q.x), y: Math.round(q.y) }))
+}
+
 export function buildErDiagram(diagram, prefix, shared) {
   const where = `ER diagram "${diagram.id}"`
   const specTables = diagram.tables ?? []
@@ -73,9 +177,9 @@ export function buildErDiagram(diagram, prefix, shared) {
     columns: (t.columns ?? []).map((c) => parseColumn(c, `${where} table "${t.id}"`)),
   }))
   // One type Visual Paradigm cannot draw switches the whole diagram to "Name : type" labels, so no column shows a wrong type.
-  const typesInName = tables.some((t) => t.columns.some((c) => !nativeType(c.type)))
+  const typesInName = false
   for (const table of tables) {
-    for (const column of table.columns) column.label = typesInName ? `${column.name} : ${column.type}` : column.name
+    for (const column of table.columns) column.label = column.name
     const nameW = Math.max(textWidth(table.name) + 20, ...table.columns.map((c) => textWidth(c.label)))
     const typeW = typesInName ? 0 : Math.max(0, ...table.columns.map((c) => textWidth(c.type))) + 20
     table.w = round(nameW + typeW + 80)
@@ -86,7 +190,7 @@ export function buildErDiagram(diagram, prefix, shared) {
     if (!ids.has(r.child) || !ids.has(r.parent)) fail(`${where}: relation needs a known child and parent table`)
   }
   // layout "ortho": square lines from the layered router (ucroute.mjs); the old grid stays for the diagrams that do not ask for it
-  const ortho = diagram.layout === "ortho" ? orthoLayoutBoxes(tables.map((t) => ({ id: t.id, w: t.w, h: t.h })), relations.map((r) => ({ parent: r.parent, child: r.child }))) : null
+  const ortho = diagram.layout === "clusters" && diagram.groups ? clusterLayout(tables, relations, diagram.groups) : diagram.layout === "ortho" ? orthoLayoutBoxes(tables.map((t) => ({ id: t.id, w: t.w, h: t.h })), relations.map((r) => ({ parent: r.parent, child: r.child }))) : null
   if (ortho) for (const t of tables) Object.assign(t, ortho.nodes.get(t.id))
   else layout(tables)
 
@@ -95,7 +199,7 @@ export function buildErDiagram(diagram, prefix, shared) {
   for (const table of tables) {
     const signature = JSON.stringify({ table: specTables.find((t) => t.id === table.id), typesInName })
     shared.add(modelId(table.id), signature, () => {
-      const columns = table.columns.map((c, i) => columnXml(`${modelId(table.id)}_c${i}`, c, typesInName ? null : nativeType(c.type))).join("")
+      const columns = table.columns.map((c, i) => columnXml(`${modelId(table.id)}_c${i}`, c)).join("")
       return `\t\t<Model id="${modelId(table.id)}" modelType="DBTable" name="${escapeXml(table.name)}">\n\t\t\t<ModelProperties><StringProperty name="name" value="${escapeXml(table.name)}"/></ModelProperties>\n${columns ? `\t\t\t<ChildModels>\n${columns}\t\t\t</ChildModels>\n` : ""}\t\t</Model>\n`
     })
   }
@@ -105,6 +209,7 @@ export function buildErDiagram(diagram, prefix, shared) {
   let connectors = ""
   let bottom = Math.max(...tables.map((t) => t.y + t.h))
   const lanes = new Map()
+  let crossLane = 0
   relations.forEach((r, i) => {
     const relId = `${prefix}fk${i}`
     // Visual Paradigm stores a foreign key from the referenced (parent) table to the referencing (child) table.
@@ -112,7 +217,10 @@ export function buildErDiagram(diagram, prefix, shared) {
     const child = byId.get(r.child)
     models += `\t\t<Model id="m_${relId}" modelType="DBForeignKey"><ModelProperties><ModelRefProperty name="from"><ModelRef id="${modelId(parent.id)}"/></ModelRefProperty><ModelRefProperty name="to"><ModelRef id="${modelId(child.id)}"/></ModelRefProperty><StringProperty name="fromMultiplicity" value="${escapeXml(r.parentMult ?? "1")}"/><StringProperty name="toMultiplicity" value="${escapeXml(r.childMult ?? "0..*")}"/></ModelProperties></Model>\n`
     const routed = ortho?.routes.get(i)
-    const points = routed ? (routed.flipped ? [...routed.points].reverse() : routed.points) : boxRoute(parent, child, tables, lanes)
+    let points = routed ? (routed.flipped ? [...routed.points].reverse() : routed.points) : ortho?.crossCluster ? elbowRoute(parent, child, r, crossLane++) : boxRoute(parent, child, tables, lanes)
+    // A foreign key line leaves the parent at its primary key row and enters the child at the foreign key column's row, as a
+    // hand-drawn ERD does. Only the first and the last horizontal segment move; the route stays square.
+    if (routed) points = attachToRows(points.map((q) => ({ ...q })), rowY(parent, parent.columns.findIndex((c) => c.pk)), rowY(child, child.columns.findIndex((c) => r.column && c.name.toLowerCase() === r.column.toLowerCase())))
     bottom = Math.max(bottom, ...points.map((p) => p.y))
     connectors += connectorXml({
       id: `c_${relId}`,
@@ -121,6 +229,8 @@ export function buildErDiagram(diagram, prefix, shared) {
       from: shapeId(parent.id),
       to: shapeId(child.id),
       points,
+      // Crow's foot and bar are cut to the connector's bounding box; a horizontal line has a 1-pixel box (see SKILL.md "Arrow format").
+      pad: 10,
     })
   })
 

@@ -1,15 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { App, Tag } from "antd"
+import { App, Input, Tag } from "antd"
 import { CheckCircleFilled, ExclamationCircleFilled } from "@ant-design/icons"
-import { AuthenticatedEvidenceImages } from "../../../components/review/AuthenticatedEvidenceImages"
 import { ReviewInfoGrid } from "../../../components/review/ReviewInfoGrid"
 import { ReviewWorkbench, type ReviewItem } from "../../../components/review/ReviewWorkbench"
-import type { EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { apiBasePath, ensureCsrfToken } from "../../../lib/api/apiClient"
-import { approveEntitlement, listReviewEntitlements, rejectEntitlement } from "../../../services/entitlementService"
+import { ApiError, ensureCsrfToken } from "../../../lib/api/apiClient"
+import { entitlementDisplayName } from "../lib/entitlementDisplayName"
+import { approveEntitlement, listReviewEntitlements, rejectEntitlement, type ReviewPart } from "../../../services/entitlementService"
+import { EntitlementDecision } from "./EntitlementDecision"
 import { useNotificationStore } from "../../../stores/notificationStore"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 
@@ -47,36 +47,6 @@ function MatchNote({ note }: { note: string }) {
 /** DocumentType of a face photo kept as evidence of an application. */
 const FACE_PHOTO = "FACE_PHOTO"
 
-/**
- * The portrait on the citizen ID next to the face photos kept as evidence of the application, so the staff compare the two by eye.
- * The photos are stored, no software matches them (UNI-90).
- */
-function FaceCompare({ row }: { row: EntitlementApplicationDto }) {
-  const { t } = useTranslation()
-  const base = `${apiBasePath()}/entitlements/${row.passengerEntitlementId}`
-  const idImages: EvidenceImageItem[] = [
-    { url: `${base}/id-photo/front`, signed: true, label: t("review.idPortrait", { fallback: "Ảnh trên căn cước" }) },
-  ]
-  const faceImages: EvidenceImageItem[] = (row.evidenceFiles ?? [])
-    .filter((file) => file.documentType === FACE_PHOTO)
-    .map((file, index) => ({
-      url: `${base}/evidence/${file.evidenceId}/download`,
-      signed: true,
-      label: `${t("review.faceUploaded", { fallback: "Ảnh khách tải lên" })} ${index + 1}`,
-    }))
-  if (faceImages.length === 0) return null
-
-  return (
-    <section>
-      <h4 className="m-0 text-sm font-bold text-text">{t("review.faceCompareTitle", { fallback: "Đối chiếu khuôn mặt" })}</h4>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <AuthenticatedEvidenceImages images={idImages} />
-        <AuthenticatedEvidenceImages images={faceImages} />
-      </div>
-    </section>
-  )
-}
-
 /** Staff review of fare concession applications (free or reduced fares): the proof photos decide, so these always wait for a person. */
 export function EntitlementReviewPanel() {
   const { t, locale } = useTranslation()
@@ -84,6 +54,8 @@ export function EntitlementReviewPanel() {
   const [rows, setRows] = useState<EntitlementApplicationDto[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  // Date of birth the reviewer typed for a FREE_ELDERLY application, by application id (yyyy-MM-dd).
+  const [dobEdits, setDobEdits] = useState<Record<string, string>>({})
   const liveTick = useNotificationStore((s) => s.liveTick)
   const prevPending = useRef<number | null>(null)
 
@@ -132,7 +104,7 @@ export function EntitlementReviewPanel() {
     (row: EntitlementApplicationDto) => row.passengerFullName?.trim() || t("review.noName", { fallback: "Chưa có họ tên" }),
     [t],
   )
-  const groupOf = useCallback((code: string) => t(`entitlement.code.${code}`, { fallback: code }), [t])
+  const groupOf = useCallback((code: string) => entitlementDisplayName(code, t), [t])
 
   const describe = useCallback(
     (row: EntitlementApplicationDto): ReviewItem => ({
@@ -148,13 +120,6 @@ export function EntitlementReviewPanel() {
     }),
     [formatDay, groupOf, nameOf, t],
   )
-
-  const evidenceOf = (row: EntitlementApplicationDto): EvidenceImageItem[] =>
-    (row.evidenceFiles ?? []).filter((file) => file.documentType !== FACE_PHOTO).map((file, index) => ({
-      url: `${apiBasePath()}/entitlements/${row.passengerEntitlementId}/evidence/${file.evidenceId}/download`,
-      signed: true,
-      label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${index + 1} (${file.documentType})`,
-    }))
 
   const renderDetail = (row: EntitlementApplicationDto) => (
     <>
@@ -179,21 +144,34 @@ export function EntitlementReviewPanel() {
           { label: t("entitlement.applicationId", { fallback: "Mã hồ sơ" }), value: row.passengerEntitlementId, wide: true },
         ]}
       />
-      <FaceCompare row={row} />
-      <section>
-        <h4 className="m-0 text-sm font-bold text-text">{t("review.proofTitle", { fallback: "Giấy tờ minh chứng" })}</h4>
-        {evidenceOf(row).length > 0 ? (
-          <AuthenticatedEvidenceImages images={evidenceOf(row)} />
-        ) : (
-          <p className="m-0 mt-1 text-sm text-text-muted">{t("review.noEvidence", { fallback: "Hồ sơ này không có ảnh." })}</p>
-        )}
-      </section>
+      {row.entitlementCode === "FREE_ELDERLY" && row.approvalStatus === "PENDING" ? (
+        <section className="flex flex-col gap-1">
+          <label htmlFor={`dob-${row.passengerEntitlementId}`} className="text-sm font-bold text-text">
+            {t("review.seniorDobLabel", { fallback: "Ngày sinh theo căn cước" })}
+          </label>
+          <Input
+            id={`dob-${row.passengerEntitlementId}`}
+            type="date"
+            className="max-w-56"
+            value={dobEdits[row.passengerEntitlementId] ?? row.passengerDateOfBirth ?? ""}
+            onChange={(event) => setDobEdits((current) => ({ ...current, [row.passengerEntitlementId]: event.target.value }))}
+          />
+          <p className="m-0 text-sm text-text-muted">
+            {t("review.seniorDobHint", {
+              fallback: "Đối chiếu với ảnh căn cước. Nếu hệ thống đọc sai thì sửa lại. Phải đủ 60 tuổi tính đến hôm nay; nếu chưa đủ, hãy từ chối hồ sơ.",
+            })}
+          </p>
+        </section>
+      ) : null}
+      {row.approvalStatus !== "PENDING" ? <EntitlementDecision row={row} readOnly /> : null}
     </>
   )
 
   const onApprove = async (row: EntitlementApplicationDto) => {
     try {
-      await approveEntitlement(row.passengerEntitlementId)
+      const typed = dobEdits[row.passengerEntitlementId]
+      const confirmed = row.entitlementCode === "FREE_ELDERLY" && typed && typed !== row.passengerDateOfBirth ? typed : undefined
+      await approveEntitlement(row.passengerEntitlementId, confirmed)
       toast.success(t("review.approveDone", { fallback: "Đã duyệt hồ sơ của {{name}}.", name: nameOf(row) }))
       await load()
     } catch {
@@ -201,16 +179,37 @@ export function EntitlementReviewPanel() {
     }
   }
 
-  const onReject = async (row: EntitlementApplicationDto, reason: string) => {
+  const [acting, setActing] = useState(false)
+
+  // Rejects part by part; a 409 or 422 says what changed or what is missing, so its own sentence is shown (SPECS 4.18 Q125).
+  const rejectParts = async (row: EntitlementApplicationDto, parts: { part: ReviewPart; reason: string }[]) => {
+    setActing(true)
     try {
-      await rejectEntitlement(row.passengerEntitlementId, reason)
+      await rejectEntitlement(row.passengerEntitlementId, parts)
       toast.success(t("review.rejectDone", { fallback: "Đã từ chối hồ sơ của {{name}}.", name: nameOf(row) }))
-      await load()
     } catch (err) {
-      toast.error(t("review.actionFailed", { fallback: "Chưa xử lý được hồ sơ. Vui lòng thử lại." }))
-      throw err
+      toast.error(
+        err instanceof ApiError && (err.status === 409 || err.status === 422) && err.message
+          ? err.message
+          : t("review.actionFailed", { fallback: "Chưa xử lý được hồ sơ. Vui lòng thử lại." }),
+      )
+    } finally {
+      setActing(false)
+      await load()
     }
   }
+
+  const approveRow = async (row: EntitlementApplicationDto) => {
+    setActing(true)
+    try {
+      await onApprove(row)
+    } finally {
+      setActing(false)
+    }
+  }
+
+  // The whole-application reason box is not used: every pending application is judged part by part below.
+  const onReject = async () => undefined
 
   return (
     <ReviewWorkbench<EntitlementApplicationDto>
@@ -219,13 +218,19 @@ export function EntitlementReviewPanel() {
       loadError={loadError}
       describe={describe}
       renderDetail={renderDetail}
-      hint={t("review.entitlementHint", {
-        fallback:
-          "Hồ sơ miễn, giảm giá vé luôn do nhân viên kiểm tra giấy tờ minh chứng rồi duyệt. Duyệt xong, hành khách được áp dụng mức miễn hoặc giảm theo nhóm đối tượng.",
-      })}
       rejectHint={t("review.entitlementRejectHint", { fallback: "Lý do này được gửi tới hành khách để họ nộp lại giấy tờ." })}
       onApprove={onApprove}
       onReject={onReject}
+      renderFooter={(row, item) => (
+        <EntitlementDecision
+          key={row.passengerEntitlementId}
+          row={row}
+          approveBlockedReason={item.approveBlockedReason}
+          acting={acting}
+          onApprove={() => void approveRow(row)}
+          onReject={(parts) => void rejectParts(row, parts)}
+        />
+      )}
     />
   )
 }

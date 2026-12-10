@@ -7,7 +7,7 @@ const RELATION_TYPES = new Set([...Object.keys(AGGREGATION_KIND), "generalizatio
 
 /** Same connector, but Visual Paradigm keeps the route given (no rebuild). */
 const ORTHO_ASSOCIATION_PROPS =
-  '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="false"/><BooleanProperty name="requestResetCaption" value="false"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties>'
+  '<DiagramElementProperties><IntegerProperty name="connectorStyle" value="1"/><BooleanProperty name="requestRebuild" value="true"/><BooleanProperty name="requestResetCaption" value="false"/><BooleanProperty name="requestResetCaptionSize" value="true"/><BooleanProperty name="showStereotypes" value="true"/></DiagramElementProperties>'
 
 const ROW_H = 18
 const NAME_H = 26
@@ -179,6 +179,7 @@ export function buildClassDiagram(diagram, prefix, shared) {
         to: shapeId(child.id),
         points: route(parent, child),
         props: STRAIGHT_CONNECTOR,
+        pad: 10,
       })
       return
     }
@@ -202,6 +203,7 @@ export function buildClassDiagram(diagram, prefix, shared) {
       points,
       caption: relName ? captionXml((start.x + stop.x) / 2 - textWidth(relName) / 2, (start.y + stop.y) / 2 - 20, textWidth(relName) + 10, 15) : "",
       props: ortho ? ORTHO_ASSOCIATION_PROPS : STRAIGHT_CONNECTOR,
+      pad: 10,
     })
   })
 

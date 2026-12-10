@@ -54,7 +54,7 @@ export function LoginBanner() {
           BUS - METRO HÀ NỘI
         </div>
         <p className="text-xs sm:text-sm text-white/85 max-w-md m-0 leading-relaxed drop-shadow-md hidden sm:block">
-          {t("auth.banner.tagline", { fallback: "Kết nối giao thông công cộng — Minh bạch doanh thu — Phục vụ người dân tốt hơn" })}
+          {t("auth.banner.tagline", { fallback: "Kết nối giao thông công cộng, minh bạch doanh thu, phục vụ người dân tốt hơn" })}
         </p>
       </div>
 

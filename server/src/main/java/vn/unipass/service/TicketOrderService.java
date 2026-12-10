@@ -36,7 +36,7 @@ public interface TicketOrderService {
     PageResponse<PassengerTicketResponse> listMyTickets(int page, int size);
 
     /**
-     * Cancels the logged-in rider's own ticket and refunds what is still paid (PricePaidVnd minus RefundedVnd) to the wallet, in one transaction.
+     * Cancels the logged-in rider's own ticket and refunds the price paid (PricePaidVnd) to the wallet, in one transaction.
      * Needs a non-blank Idempotency-Key; a repeat with the same key returns the first result and does not refund twice.
      * Only a ticket in ISSUED status (never activated) may be cancelled, PASSENGER_TICKET_NOT_FOUND if it does not exist or
      * is not the caller's own, TICKET_NOT_CANCELLABLE if its status is other than ISSUED, TICKET_ALLOCATION_LOCKED if its

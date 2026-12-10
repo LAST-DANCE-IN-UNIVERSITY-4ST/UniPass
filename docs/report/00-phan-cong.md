@@ -23,6 +23,8 @@ Bảo giữ nguyên module Đo.
 
 **Đổi ngày 16/11/2026 (UNI-90, câu Q25, theo lời người vận hành):** Tuấn Anh đảm nhận module Đo (tuyến, điểm dừng, quẹt vào, quẹt ra, chuyến đi). Bảo chỉ còn phần xác minh (xác thực căn cước, duyệt đối tượng miễn giảm), màn staff thống kê quẹt vào quẹt ra và tìm chuyến đi. Câu Q26 cùng ngày: Bảo giữ thêm phần hành khách và đối tượng miễn giảm, cảnh báo gian lận, và màn tìm tuyến, điểm dừng cho khách.
 
+**Đổi ngày 02/12/2026 (UNI-97, câu Q3 a, theo lời người vận hành):** phần cảnh báo gian lận (luật, chấm điểm AI UniPass Guard, registry model, màn duyệt cảnh báo và màn AI) do Tuấn Anh làm. Bảo giữ các phần còn lại của Đo và Xác minh như ở Q25, Q26. `TapRideScenarioTest` T8 của Bảo đổi theo: quẹt lặp không còn sinh cảnh báo lúc quẹt (UNI-97 Q44 a). **Cần báo Bảo.**
+
 Chi tiết từng module ở `docs/specs/<người>/00-module-*.md`. Giao diện giữa ba module: [03-giao-dien-module.md](../specs/architecture/03-giao-dien-module.md).
 
 ## Báo cáo gồm những file nào

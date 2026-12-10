@@ -123,30 +123,6 @@
           ]
         },
         {
-          "id": "tblfraudalert",
-          "name": "tblFraudAlert",
-          "columns": [
-            "FraudAlertId uuid PK",
-            "ModelId integer",
-            "AlertType varchar(30)",
-            "Severity varchar(10)",
-            "RiskScore numeric(6,5)",
-            "FareMediumId uuid FK NULL",
-            "TransitAccountId uuid FK NULL",
-            "PassengerId uuid NULL",
-            "Explanation jsonb",
-            "Status varchar(15)",
-            "ReviewedBy uuid FK NULL",
-            "ReviewedAt timestamptz NULL",
-            "ResolutionAction varchar(30) NULL",
-            "CreatedAt timestamptz",
-            "CreatedBy uuid FK",
-            "UpdatedAt timestamptz",
-            "UpdatedBy uuid FK",
-            "RowVersion integer"
-          ]
-        },
-        {
           "id": "tbluseraccount",
           "name": "tblUserAccount",
           "columns": [
@@ -161,22 +137,6 @@
             "StaffId uuid PK FK"
           ],
           "partial": true
-        },
-        {
-          "id": "tblfaremedium",
-          "name": "tblFareMedium",
-          "columns": [
-            "FareMediumId uuid PK"
-          ],
-          "partial": true
-        },
-        {
-          "id": "tbltransitaccount",
-          "name": "tblTransitAccount",
-          "columns": [
-            "TransitAccountId uuid PK"
-          ],
-          "partial": true
         }
       ],
       "relations": [
@@ -184,6 +144,18 @@
           "child": "tblpassenger",
           "parent": "tbluseraccount",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassenger",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassenger",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -196,6 +168,30 @@
           "child": "tblpassengeridentity",
           "parent": "tbluseraccount",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengeridentity",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengeridentity",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblentitlementtype",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblentitlementtype",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -217,27 +213,21 @@
           "childMult": "0..*"
         },
         {
-          "child": "tblentitlementevidence",
-          "parent": "tblpassengerentitlement",
+          "child": "tblpassengerentitlement",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
         {
-          "child": "tblfraudalert",
-          "parent": "tblfaremedium",
-          "parentMult": "0..1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblfraudalert",
-          "parent": "tbltransitaccount",
-          "parentMult": "0..1",
-          "childMult": "0..*"
-        },
-        {
-          "child": "tblfraudalert",
+          "child": "tblpassengerentitlement",
           "parent": "tbluseraccount",
-          "parentMult": "0..1",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblentitlementevidence",
+          "parent": "tblpassengerentitlement",
+          "parentMult": "1",
           "childMult": "0..*"
         }
       ]

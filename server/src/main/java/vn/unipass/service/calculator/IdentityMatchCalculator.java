@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -70,5 +71,36 @@ public final class IdentityMatchCalculator {
         String[] parts = normalized.split(",");
         String last = parts[parts.length - 1].strip();
         return last.replaceFirst("^(tinh|thanh pho|tp)\\s+", "").strip();
+    }
+
+    /**
+     * Field-level mismatches between CCCD facts and what was read from a concession proof. Unreadable proof name is
+     * {@code NAME_UNREADABLE}; missing birth or place on the proof is not a mismatch. Source: UNI-90 Q28.
+     */
+    public static List<String> proofAgainstCccdMismatches(
+            String cccdFullName,
+            LocalDate cccdDateOfBirth,
+            String cccdPlaceOfOrigin,
+            String proofFullName,
+            String proofDateOfBirthText,
+            String proofPlaceOrAddress) {
+        List<String> mismatches = new ArrayList<>();
+        if (proofFullName == null || proofFullName.isBlank()) {
+            mismatches.add("NAME_UNREADABLE");
+        } else if (!sameName(cccdFullName, proofFullName)) {
+            mismatches.add("FULL_NAME");
+        }
+        Optional<LocalDate> proofBirth = parseDate(proofDateOfBirthText);
+        if (proofBirth.isPresent() && cccdDateOfBirth != null && !proofBirth.get().equals(cccdDateOfBirth)) {
+            mismatches.add("DATE_OF_BIRTH");
+        }
+        if (proofPlaceOrAddress != null
+                && !proofPlaceOrAddress.isBlank()
+                && cccdPlaceOfOrigin != null
+                && !cccdPlaceOfOrigin.isBlank()
+                && !samePlace(cccdPlaceOfOrigin, proofPlaceOrAddress)) {
+            mismatches.add("PLACE_OF_ORIGIN");
+        }
+        return List.copyOf(mismatches);
     }
 }

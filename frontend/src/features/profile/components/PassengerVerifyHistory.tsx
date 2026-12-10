@@ -1,45 +1,30 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Alert, Button, Card, Descriptions, Modal, Tabs, Typography } from "antd"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { Alert, Button, Card, Modal, Space, Tabs, Typography } from "antd"
+import { EyeOutlined, FileProtectOutlined } from "@ant-design/icons"
 import { ReviewStatusTag } from "../../../components/review/ReviewStatusTag"
-import { AuthenticatedEvidenceImages } from "../../../components/review/AuthenticatedEvidenceImages"
-import type { EvidenceImageItem } from "../../../components/review/EvidenceImageModal"
 import { ApiError } from "../../../lib/api/apiClient"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { listMyEntitlements, myEntitlementEvidenceDownloadUrl } from "../../../services/entitlementService"
-import { listMyIdentities, myIdentityPhotoDownloadUrl } from "../../../services/identityService"
+import { listMyEntitlements } from "../../../services/entitlementService"
+import { listMyIdentities } from "../../../services/identityService"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import type { PassengerIdentityApplicationDto } from "../../../types/identity"
+import { PurchaseFaceStep } from "../../tickets/components/PurchaseFaceStep"
+import { ProfileEntitlementDetailModal } from "./ProfileEntitlementDetailModal"
+import { ProfileEntitlementHistoryTable } from "./ProfileEntitlementHistoryTable"
+import { ProfileIdentityDetailModal } from "./ProfileIdentityDetailModal"
 
 type Props = {
   /** Bump to reload both history tabs after submit / status change. */
   refreshKey?: number
+  /** On profile: always show the card even when both lists are empty. */
+  alwaysShow?: boolean
+  className?: string
 }
 
-/** User-facing date/time: `11/11/2026 09:32` (Asia/Ho_Chi_Minh). Date-only stays `11/11/2026`. */
-function formatUserWhen(raw?: string | null): string {
-  if (!raw) return "—"
-  const value = raw.trim()
-  if (!value) return "—"
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const [y, m, d] = value.split("-")
-    return `${d}/${m}/${y}`
-  }
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-}
-
-export function PassengerVerifyHistory({ refreshKey = 0 }: Props) {
+export function PassengerVerifyHistory({ refreshKey = 0, alwaysShow = false, className }: Props) {
   const { t } = useTranslation()
   const [identityRows, setIdentityRows] = useState<PassengerIdentityApplicationDto[]>([])
   const [entitlementRows, setEntitlementRows] = useState<EntitlementApplicationDto[]>([])
@@ -47,6 +32,8 @@ export function PassengerVerifyHistory({ refreshKey = 0 }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [identityDetail, setIdentityDetail] = useState<PassengerIdentityApplicationDto | null>(null)
   const [entitlementDetail, setEntitlementDetail] = useState<EntitlementApplicationDto | null>(null)
+  const [facePhotoFor, setFacePhotoFor] = useState<string | null>(null)
+  const [entitlementReload, setEntitlementReload] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -86,48 +73,26 @@ export function PassengerVerifyHistory({ refreshKey = 0 }: Props) {
     return () => {
       cancelled = true
     }
-  }, [refreshKey, t])
+  }, [refreshKey, entitlementReload, t])
 
-  const identityImages = useMemo<EvidenceImageItem[]>(() => {
-    if (!identityDetail) return []
-    const images: EvidenceImageItem[] = []
-    if (identityDetail.hasPhotoFront) {
-      images.push({
-        url: myIdentityPhotoDownloadUrl(identityDetail.passengerIdentityId, "front"),
-        label: t("identity.photoFront", { fallback: "Ảnh CCCD mặt trước" }),
-      })
-    }
-    if (identityDetail.hasPhotoBack) {
-      images.push({
-        url: myIdentityPhotoDownloadUrl(identityDetail.passengerIdentityId, "back"),
-        label: t("identity.photoBack", { fallback: "Ảnh CCCD mặt sau" }),
-      })
-    }
-    return images
-  }, [identityDetail, t])
-
-  const entitlementImages = useMemo<EvidenceImageItem[]>(() => {
-    if (!entitlementDetail) return []
-    return (entitlementDetail.evidenceFiles ?? []).map((f, i) => ({
-      url: myEntitlementEvidenceDownloadUrl(entitlementDetail.passengerEntitlementId, f.evidenceId),
-      signed: true,
-      label: `${t("entitlement.evidence", { fallback: "Minh chứng" })} ${i + 1} (${f.documentType})`,
-    }))
-  }, [entitlementDetail, t])
-
-  if (!loading && !error && identityRows.length === 0 && entitlementRows.length === 0) {
+  if (!alwaysShow && !loading && !error && identityRows.length === 0 && entitlementRows.length === 0) {
     return null
   }
 
   return (
     <>
       <Card
-        size="small"
-        className="rounded-lg border-border bg-surface w-full"
+        id="passenger-verify-history"
+        className={`rounded-lg border-border bg-surface w-full [&_.ant-card-body]:px-4 [&_.ant-card-body]:py-4 sm:[&_.ant-card-body]:px-6 ${className ?? ""}`}
         title={
-          <span className="font-semibold text-text">
-            {t("profile.verifyHistoryTitle", { fallback: "Lịch sử" })}
-          </span>
+          <Space size={8}>
+            <FileProtectOutlined className="text-base text-primary" />
+            <span className="font-semibold text-text">
+              {t("profile.documentsSectionTitle", {
+                fallback: "Ảnh & minh chứng đã nộp",
+              })}
+            </span>
+          </Space>
         }
         loading={loading}
       >
@@ -158,147 +123,51 @@ export function PassengerVerifyHistory({ refreshKey = 0 }: Props) {
             {
               key: "entitlement",
               label: t("profile.verifyHistoryEntitlementTab", { fallback: "Miễn giảm / Ưu tiên" }),
-              children: (
-                <HistoryList
-                  emptyText={t("profile.verifyHistoryEntitlementEmpty", {
-                    fallback: "Chưa có hồ sơ miễn giảm.",
-                  })}
-                  rows={entitlementRows.map((row) => ({
-                    key: row.passengerEntitlementId,
-                    title: t(`entitlement.code.${row.entitlementCode}`, {
-                      fallback: row.entitlementCode,
-                    }),
-                    status: row.approvalStatus,
-                    rejectReason: row.rejectReason,
-                    createdAt: row.validFrom,
-                    onView: () => setEntitlementDetail(row),
-                  }))}
-                  viewLabel={t("profile.verifyHistoryViewDetail", { fallback: "Xem chi tiết" })}
-                />
-              ),
+              children:
+                entitlementRows.length === 0 ? (
+                  <div className="flex flex-col gap-3">
+                    <Typography.Text type="secondary">
+                      {t("profile.benefits.empty", {
+                        fallback:
+                          "Chưa có hồ sơ miễn giảm. Nộp hồ sơ khi mua vé trên trang chủ.",
+                      })}
+                    </Typography.Text>
+                    <Link href="/home#buy">
+                      <Button type="primary" size="small">
+                        {t("profile.benefits.apply", { fallback: "Đăng ký trên Trang chủ" })}
+                      </Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <ProfileEntitlementHistoryTable rows={entitlementRows} onViewDetail={setEntitlementDetail} />
+                ),
             },
           ]}
         />
       </Card>
 
-      {identityDetail ? (
-        <Modal
-          open
-          title={t("profile.verifyHistoryIdentityDetailTitle", {
-            fallback: "Chi tiết hồ sơ danh tính",
-          })}
-          footer={null}
-          onCancel={() => setIdentityDetail(null)}
-          width={720}
-          destroyOnHidden
-        >
-          <Descriptions
-            column={1}
-            bordered
-            size="small"
-            styles={{ label: { width: "11rem", fontWeight: 500 } }}
-          >
-            <Descriptions.Item label={t("identity.identityType", { fallback: "Loại giấy tờ" })}>
-              {identityDetail.identityType}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.idNumber", { fallback: "Số CCCD" })}>
-              ····{identityDetail.idNumberLast4}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("identity.status", { fallback: "Trạng thái" })}>
-              <ReviewStatusTag status={identityDetail.reviewStatus} />
-            </Descriptions.Item>
-            {identityDetail.createdAt ? (
-              <Descriptions.Item label={t("identity.createdAt", { fallback: "Nộp lúc" })}>
-                {formatUserWhen(identityDetail.createdAt)}
-              </Descriptions.Item>
-            ) : null}
-            {identityDetail.verifiedAt ? (
-              <Descriptions.Item label={t("identity.verifiedAt", { fallback: "Xác thực lúc" })}>
-                {formatUserWhen(identityDetail.verifiedAt)}
-              </Descriptions.Item>
-            ) : null}
-            {identityDetail.verifiedMethod ? (
-              <Descriptions.Item label={t("identity.verifiedMethod", { fallback: "Phương thức" })}>
-                {identityDetail.verifiedMethod}
-              </Descriptions.Item>
-            ) : null}
-            {identityDetail.rejectReason ? (
-              <Descriptions.Item label={t("identity.rejectReason", { fallback: "Lý do từ chối" })}>
-                {identityDetail.rejectReason}
-              </Descriptions.Item>
-            ) : null}
-            <Descriptions.Item label={t("identity.applicationId", { fallback: "Mã hồ sơ" })}>
-              <Typography.Text copyable className="text-xs">
-                {identityDetail.passengerIdentityId}
-              </Typography.Text>
-            </Descriptions.Item>
-          </Descriptions>
-          <AuthenticatedEvidenceImages images={identityImages} />
-        </Modal>
-      ) : null}
-
-      {entitlementDetail ? (
-        <Modal
-          open
-          title={t("profile.verifyHistoryEntitlementDetailTitle", {
-            fallback: "Chi tiết hồ sơ miễn giảm",
-          })}
-          footer={null}
-          onCancel={() => setEntitlementDetail(null)}
-          width={720}
-          destroyOnHidden
-        >
-          <Descriptions
-            column={1}
-            bordered
-            size="small"
-            styles={{ label: { width: "11rem", fontWeight: 500 } }}
-          >
-            <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>
-              {t(`entitlement.code.${entitlementDetail.entitlementCode}`, {
-                fallback: entitlementDetail.entitlementCode,
-              })}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.class", { fallback: "Nhóm" })}>
-              {entitlementDetail.entitlementClass}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.issuer", { fallback: "Nơi cấp / trường" })}>
-              {entitlementDetail.issuerName?.trim() || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.issuerReference", { fallback: "Mã / số giấy tờ" })}>
-              {entitlementDetail.issuerReference?.trim() || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.documentExpiry", { fallback: "Hạn giấy tờ" })}>
-              {entitlementDetail.documentExpiry?.trim() || "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.validFrom", { fallback: "Hiệu lực từ" })}>
-              {formatUserWhen(entitlementDetail.validFrom)}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.validTo", { fallback: "Hiệu lực đến" })}>
-              {formatUserWhen(entitlementDetail.validTo)}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("entitlement.status", { fallback: "Trạng thái" })}>
-              <ReviewStatusTag status={entitlementDetail.approvalStatus} />
-            </Descriptions.Item>
-            {entitlementDetail.reviewedAt ? (
-              <Descriptions.Item label={t("entitlement.reviewedAt", { fallback: "Duyệt lúc" })}>
-                {formatUserWhen(entitlementDetail.reviewedAt)}
-              </Descriptions.Item>
-            ) : null}
-            {entitlementDetail.rejectReason ? (
-              <Descriptions.Item label={t("entitlement.rejectReason", { fallback: "Lý do từ chối" })}>
-                {entitlementDetail.rejectReason}
-              </Descriptions.Item>
-            ) : null}
-            <Descriptions.Item label={t("entitlement.applicationId", { fallback: "Mã hồ sơ" })}>
-              <Typography.Text copyable className="text-xs">
-                {entitlementDetail.passengerEntitlementId}
-              </Typography.Text>
-            </Descriptions.Item>
-          </Descriptions>
-          <AuthenticatedEvidenceImages images={entitlementImages} />
-        </Modal>
-      ) : null}
+      <ProfileIdentityDetailModal detail={identityDetail} onClose={() => setIdentityDetail(null)} />
+      <ProfileEntitlementDetailModal
+        detail={entitlementDetail}
+        faceOnFile={entitlementRows.some(
+          (row) =>
+            row.approvalStatus !== "REJECTED" &&
+            (row.evidenceFiles ?? []).some((file) => file.documentType === "FACE_PHOTO"),
+        )}
+        onClose={() => setEntitlementDetail(null)}
+        onAddFace={setFacePhotoFor}
+      />
+      <Modal open={facePhotoFor !== null} footer={null} width={720} destroyOnHidden onCancel={() => setFacePhotoFor(null)}>
+        {facePhotoFor ? (
+          <PurchaseFaceStep
+            passengerEntitlementId={facePhotoFor}
+            onContinue={() => {
+              setFacePhotoFor(null)
+              setEntitlementReload((n) => n + 1)
+            }}
+          />
+        ) : null}
+      </Modal>
     </>
   )
 }
@@ -326,25 +195,27 @@ function HistoryList({
   }
 
   return (
-    <ul className="list-none space-y-2 p-0 text-sm text-text">
+    <ul className="m-0 list-none divide-y divide-border p-0" role="list">
       {rows.map((row) => (
-        <li
-          key={row.key}
-          className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2"
-        >
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {row.title}
-            <ReviewStatusTag status={row.status} />
-            {row.rejectReason ? (
-              <span className="text-text-muted">({row.rejectReason})</span>
-            ) : null}
-            {row.createdAt ? (
-              <span className="text-xs text-text-muted">{formatUserWhen(row.createdAt)}</span>
+        <li key={row.key} className="flex items-start gap-2 py-3 first:pt-0">
+          <span className="min-w-0 flex-1 text-sm font-medium text-text">
+            <span className="block truncate">{row.title}</span>
+            {row.status === "REJECTED" && row.rejectReason ? (
+              <span className="mt-1 block whitespace-normal text-xs font-normal text-danger">
+                {row.rejectReason}
+              </span>
             ) : null}
           </span>
-          <Button size="small" onClick={row.onView}>
-            {viewLabel}
-          </Button>
+          <ReviewStatusTag status={row.status} />
+          <Button
+            type="text"
+            size="large"
+            icon={<EyeOutlined className="text-base" />}
+            aria-label={viewLabel}
+            title={viewLabel}
+            className="!h-10 !w-10 shrink-0 !text-primary"
+            onClick={row.onView}
+          />
         </li>
       ))}
     </ul>

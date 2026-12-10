@@ -31,7 +31,7 @@ function prepare(text, file) {
     if (end > 0) start = end + 1
   }
   const body = []
-  const directives = { srs: {}, source: {}, entity: {}, side: {}, partial: new Set(), kind: {} }
+  const directives = { srs: {}, source: {}, entity: {}, side: {}, partial: new Set(), kind: {}, group: {} }
   const meta = {}
   for (let i = start; i < lines.length; i++) {
     const raw = lines[i]
@@ -41,7 +41,7 @@ function prepare(text, file) {
     if (d) {
       const key = d[1]
       const val = d[2].trim()
-      if (["srs", "source", "entity", "side", "kind"].includes(key)) {
+      if (["srs", "source", "entity", "side", "kind", "group"].includes(key)) {
         for (const pair of val.split(",")) {
           const m = /^\s*([\w-]+)\s*=\s*(.+?)\s*$/.exec(pair)
           if (!m) fail(file, i + 1, `directive "${key}" needs id=value pairs, got "${val}"`)
@@ -241,16 +241,16 @@ function parseEr(body, file, directives) {
       tables.set(m[1], open)
       continue
     }
-    m = /^(\w+)\s+(\|\||\|o|o\||\}o|\}\|)(?:--|\.\.)(\|\||o\||\|o|o\{|\|\{)\s+(\w+)\s*(?::\s*.*)?$/.exec(t)
+    m = /^(\w+)\s+(\|\||\|o|o\||\}o|\}\|)(?:--|\.\.)(\|\||o\||\|o|o\{|\|\{)\s+(\w+)\s*(?::\s*(.*))?$/.exec(t)
     if (m) {
-      const [, left, lTok, rTok, right] = m
+      const [, left, lTok, rTok, right, label] = m
       if (ER_MANY.has(lTok) && ER_MANY.has(rTok)) fail(file, n, `${left} and ${right}: many-to-many has no foreign key; add the junction table`)
       const leftIsParent = !ER_MANY.has(lTok)
       const parent = leftIsParent ? left : right
       const child = leftIsParent ? right : left
       const parentTok = leftIsParent ? lTok : rTok
       const childTok = leftIsParent ? rTok : lTok
-      relations.push({ child: child.toLowerCase(), parent: parent.toLowerCase(), parentMult: erMult(parentTok), childMult: erMult(childTok) })
+      relations.push({ child: child.toLowerCase(), parent: parent.toLowerCase(), parentMult: erMult(parentTok), childMult: erMult(childTok), ...(label && /^\w+$/.test(label.trim()) ? { column: label.trim() } : {}) })
       continue
     }
     fail(file, n, `cannot read ER line: ${t}`)
@@ -261,7 +261,9 @@ function parseEr(body, file, directives) {
   for (const r of relations) {
     for (const side of [r.child, r.parent]) if (!list.some((tb) => tb.id === side)) fail(file, null, `relation names table "${side}" that is not declared`)
   }
-  return { type: "erd", tables: list, ...(relations.length ? { relations } : {}) }
+  // %% group: tblX=m1, tblY=m2 puts each table in a cluster (layout "clusters").
+  const groups = Object.fromEntries(Object.entries(directives.group).map(([k, v]) => [k.toLowerCase(), v]))
+  return { type: "erd", tables: list, ...(relations.length ? { relations } : {}), ...(Object.keys(groups).length ? { groups } : {}) }
 }
 
 /* ---------- use case (flowchart convention) ---------- */
@@ -354,7 +356,7 @@ export function convertMermaid(text, file) {
   if (!/^[a-z0-9-]+$/.test(id)) fail(file, null, `id "${id}" must be lowercase ascii, digits, dashes; add "%% id: ..." at the top`)
   const name = meta.name ?? id
   if (/[\\/:*?"<>|]/.test(name)) fail(file, null, `name "${name}" is not a valid file name`)
-  return { id, name, ...(meta.layout ? { layout: meta.layout } : {}), ...diagram }
+  return { id, name, ...(meta.layout ? { layout: meta.layout } : {}), ...(meta.level ? { level: meta.level } : {}), ...diagram }
 }
 
 function collect(inputs) {

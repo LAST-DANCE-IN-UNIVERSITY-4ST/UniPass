@@ -18,7 +18,6 @@ class NotificationDeepLinkTest {
 
     private static final String RUN = "11111111-2222-3333-4444-555555555555";
     private static final String STATEMENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-    private static final String RECEIPT = "99999999-8888-7777-6666-555555555555";
 
     private static String payload(NotificationTemplateCode code, String... pairs) {
         StringBuilder json = new StringBuilder("{\"code\":\"" + code.name() + "\"");
@@ -44,12 +43,10 @@ class NotificationDeepLinkTest {
                 Arguments.of("STATEMENT_DISPUTED", payload(NotificationTemplateCode.SETTLEMENT_STATEMENT_DISPUTED, "operatorStatementId", STATEMENT), "Xem sao kê", "/statements/" + STATEMENT),
                 Arguments.of("WALLET_TOPUP", payload(NotificationTemplateCode.WALLET_TOPUP), "Mở ví", "/wallet"),
                 Arguments.of("WALLET_TOPUP_FAILED", payload(NotificationTemplateCode.WALLET_TOPUP_FAILED), "Mở ví", "/wallet"),
-                Arguments.of("TAP_DENIED", payload(NotificationTemplateCode.TAP_DENIED_INSUFFICIENT_BALANCE), "Mở ví", "/wallet"),
+                Arguments.of("TAP_DENIED", payload(NotificationTemplateCode.TAP_DENIED_INSUFFICIENT_BALANCE), "Nạp tiền", "/wallet?tab=topup"),
                 Arguments.of("TICKET_PURCHASED", payload(NotificationTemplateCode.TICKET_PURCHASED), "Xem vé", "/tickets"),
                 Arguments.of("TICKET_ACTIVATED", payload(NotificationTemplateCode.TICKET_ACTIVATED), "Xem vé", "/tickets"),
                 Arguments.of("TICKET_CANCELLED", payload(NotificationTemplateCode.TICKET_CANCELLED), "Xem vé", "/tickets"),
-                Arguments.of("REFUND with receipt", payload(NotificationTemplateCode.TICKET_CONCESSION_REFUND, "refundReceiptId", RECEIPT), "Xem hóa đơn hoàn tiền", "/receipts/" + RECEIPT),
-                Arguments.of("REFUND without receipt", payload(NotificationTemplateCode.TICKET_CONCESSION_REFUND), "Xem vé", "/tickets"),
                 Arguments.of("RIDE_CHARGED", payload(NotificationTemplateCode.RIDE_CHARGED), "Xem chuyến đi", "/trips"),
                 Arguments.of("IDENTITY_REVIEWED", payload(NotificationTemplateCode.IDENTITY_REVIEWED), "Xem hồ sơ", "/profile"),
                 Arguments.of("IDENTITY_RECEIVED", payload(NotificationTemplateCode.IDENTITY_RECEIVED), "Xem hồ sơ", "/profile"),
@@ -104,5 +101,13 @@ class NotificationDeepLinkTest {
     @DisplayName("U6 a null payload gives no button")
     void u6_nullPayload() {
         assertThat(NotificationDeepLink.of(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A short balance of 9,765 suggests a top-up of 10,000 already filled on the wallet form")
+    void shortBalanceOpensTopUpWithRoundedAmount() {
+        String json = "{\"code\":\"TAP_DENIED_INSUFFICIENT_BALANCE\",\"topUpVnd\":10000}";
+
+        assertThat(NotificationDeepLink.of(json)).contains(new Link("Nạp tiền", "/wallet?tab=topup&amount=10000"));
     }
 }

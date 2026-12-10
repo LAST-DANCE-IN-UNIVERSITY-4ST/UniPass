@@ -75,7 +75,7 @@ public class SettlementLine {
     @Column(name = "SourceFreeCalcId")
     UUID sourceFreeCalcId;
 
-    // The Ring 1 month behind a RING1_SUBSIDY line (V57, UNI-99).
+    // The Ring 1 month behind a RING1_SUBSIDY line (V59, UNI-99).
     @Column(name = "SourceRing1CalcId")
     UUID sourceRing1CalcId;
 

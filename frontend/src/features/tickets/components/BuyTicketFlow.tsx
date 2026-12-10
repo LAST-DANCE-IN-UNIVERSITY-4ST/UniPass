@@ -1,83 +1,143 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Alert, Spin } from "antd"
-import { useEffect, useMemo, useState } from "react"
+import { Alert, Button, Spin } from "antd"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { generateUUID } from "../../../lib/util/uuid"
-import { StepperNav } from "../../../components/layout/StepperNav"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
-import { payTicketOrder, placeTicketOrder } from "../../../services/ticketOrderService"
-import type { PayTicketOrderResult, TicketOrder } from "../../../types/ticket"
+import { listMyTickets, listTicketShelf, payTicketOrder, placeTicketOrder } from "../../../services/ticketOrderService"
+import type { PassengerTicket, PayTicketOrderResult, TicketOrder, TicketShelfPrice } from "../../../types/ticket"
+import type { ProductCode } from "./ProductPicker"
+import { ticketGroupOf } from "../lib/ticketGrouping"
 import { ticketErrorCode, ticketErrorMessage } from "../lib/ticketErrorMessage"
 import { OrderSummary } from "./OrderSummary"
 import { getMyIdentityStatus } from "../../../services/identityService"
 import { listMyEntitlements } from "../../../services/entitlementService"
-import { ProductPicker, type ProductCode } from "./ProductPicker"
-import { PurchaseBenefitStep } from "./PurchaseBenefitStep"
+import type { EntitlementApplicationDto } from "../../../types/entitlement"
+import type { PassengerIdentityStatusDto } from "../../../types/identity"
+import { activeFreeRow, purchaseEntitlementGate } from "../lib/purchaseEntitlementGate"
+import { hasExpiredConcession, pickExpressConcession } from "../lib/purchaseExpressConcession"
+import { FreeRideNotice } from "./FreeRideNotice"
+import { PendingPurchaseNotice } from "./PendingPurchaseNotice"
+import { ConcessionExpressBanner } from "./ConcessionExpressBanner"
+import { ProductPicker } from "./ProductPicker"
 import { PurchaseFaceStep } from "./PurchaseFaceStep"
 import { PurchaseIdentityStep } from "./PurchaseIdentityStep"
+import type { CarriedCccd } from "../../identity/lib/carriedCccd"
+import { TicketFlowCard } from "./TicketFlowCard"
+import { PriorityPurchaseStatus } from "./PriorityPurchaseStatus"
 
-function TicketFlowCard({
-  steps,
-  current,
-  children,
-}: {
-  steps: { label: string }[]
-  current: number
-  children: ReactNode
-}) {
-  return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
-      <div className="border-b border-border px-5 py-4 sm:px-7">
-        <StepperNav steps={steps} current={current} />
-      </div>
-      <div className="px-5 py-5 sm:px-7 sm:py-6">{children}</div>
-    </div>
+function identityVerified(status: PassengerIdentityStatusDto): boolean {
+  return status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED"
+}
+
+function hasFacePhoto(rows: EntitlementApplicationDto[]): boolean {
+  return rows.some(
+    (row) => row.approvalStatus !== "REJECTED" && (row.evidenceFiles ?? []).some((file) => file.documentType === "FACE_PHOTO"),
   )
+}
+
+/** A live concession file that can keep a face photo. Null on a standard ticket with no file. */
+function faceHostId(rows: EntitlementApplicationDto[]): string | null {
+  const host = rows.find((row) => row.approvalStatus === "PENDING" || row.approvalStatus === "APPROVED")
+  return host?.passengerEntitlementId ?? null
+}
+
+const CHECKOUT_KEY = "unipass.ticketCheckout.v1"
+
+type CheckoutDraft = {
+  transitAccountId: string
+  chosen: { productCode: ProductCode; idempotencyKey: string }
+  order: TicketOrder
+}
+
+function readCheckoutDraft(): CheckoutDraft | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as CheckoutDraft
+    if (!parsed.order?.ticketOrderId || !parsed.chosen?.productCode || !parsed.transitAccountId) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeCheckoutDraft(draft: CheckoutDraft) {
+  sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(draft))
+}
+
+function clearCheckoutDraft() {
+  sessionStorage.removeItem(CHECKOUT_KEY)
 }
 
 type Step = { name: "loadingAccount" } | { name: "picking"; transitAccountId: string } | { name: "accountError" }
 
-/**
- * Where the buyer is: pick the ticket, citizen ID, benefit (Có/Không), face photos, confirm the order, pay with the wallet PIN
- * (UNI-90 Q10 to Q17). A buyer whose ID or benefit is already approved skips that step (Q11).
- */
-type Phase = "pick" | "identity" | "benefit" | "face" | "confirm"
+type Phase = "pick" | "identity" | "face" | "confirm" | "free" | "priorityReady" | "passHold"
 
-/** T16a: mua vé và thanh toán (L, phụ thuộc T8). Mỗi số tiền hiện trên màn hình đến từ response API, không tính ở đây. */
+/** Mua vé: căn cước trước, chọn vé, thanh toán (đăng ký quyền lợi là luồng riêng trên Trang chủ). */
 export function BuyTicketFlow({
   onPurchased,
   onBusyChange,
   onIdentityVerified,
+  onBack,
+  skipEkycConsent = false,
+  onSwitchToFreePass,
 }: {
   onPurchased?: () => void
   onBusyChange?: (busy: boolean) => void
-  /** Called once the citizen ID is verified: the QR card is activated then, a ticket is not needed first (UNI-90). */
   onIdentityVerified?: () => void
+  onBack?: () => void
+  skipEkycConsent?: boolean
+  onSwitchToFreePass?: (draft: CarriedCccd) => void
 }) {
   const { t } = useTranslation()
+  const restored = useRef(readCheckoutDraft())
   const [step, setStep] = useState<Step>({ name: "loadingAccount" })
-  const [phase, setPhase] = useState<Phase>("pick")
+  const [phase, setPhase] = useState<Phase>(restored.current ? "confirm" : "identity")
   const [facePhotoApplicationId, setFacePhotoApplicationId] = useState<string | null>(null)
-  const [chosen, setChosen] = useState<{ productCode: ProductCode; idempotencyKey: string } | null>(null)
-  const [identityApproved, setIdentityApproved] = useState(false)
+  const [chosen, setChosen] = useState<{ productCode: ProductCode; idempotencyKey: string } | null>(
+    restored.current?.chosen ?? null,
+  )
   const [placing, setPlacing] = useState(false)
-  const [order, setOrder] = useState<TicketOrder | null>(null)
+  const [order, setOrder] = useState<TicketOrder | null>(restored.current?.order ?? null)
   const [paying, setPaying] = useState(false)
   const [payResult, setPayResult] = useState<PayTicketOrderResult | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [insufficientBalance, setInsufficientBalance] = useState(false)
-  // One key per order, stable across retried pay() clicks for the SAME order; a new order (buy another) gets a new
-  // key (auto-review round 1 R1) — reusing it is what makes the server's own replay protection work on a retry.
+  const [expressConcession, setExpressConcession] = useState<EntitlementApplicationDto | null>(null)
+  const [fullWizard, setFullWizard] = useState(false)
+  const [concessionExpired, setConcessionExpired] = useState(false)
+  const [freeEntitlement, setFreeEntitlement] = useState<EntitlementApplicationDto | null>(null)
+  const [pendingApplication, setPendingApplication] = useState<EntitlementApplicationDto | null>(null)
+  const [resolvingCheckout, setResolvingCheckout] = useState(true)
+  const [shelf, setShelf] = useState<TicketShelfPrice[] | null>(null)
+  const [livePass, setLivePass] = useState<PassengerTicket | null>(null)
+  const expressBooted = useRef(false)
   const payIdempotencyKey = useMemo(() => (order ? generateUUID() : null), [order])
 
-  // The home page hides the QR card from the first step after picking a ticket until the purchase is done (UNI-90).
+  const steps = [
+    { label: t("ticket.purchase.stepIdentity", { fallback: "Căn cước" }) },
+    { label: t("ticket.stepChoose", { fallback: "Chọn loại vé" }) },
+    { label: t("ticket.purchase.stepFace", { fallback: "Ảnh mặt" }) },
+    { label: t("ticket.stepConfirm", { fallback: "Xác nhận & thanh toán" }) },
+  ]
+  const phaseIndex: Record<Phase, number> = {
+    identity: 0,
+    pick: 1,
+    face: 2,
+    confirm: 3,
+    free: 3,
+    priorityReady: 1,
+    passHold: 1,
+  }
+
   useEffect(() => {
-    onBusyChange?.(phase !== "pick" && !payResult)
+    onBusyChange?.(phase !== "pick" && phase !== "free" && phase !== "priorityReady" && phase !== "passHold" && !payResult)
   }, [phase, payResult, onBusyChange])
 
-  // The home page activates the QR card once the last step is done (UNI-90: verify, then pay, then the QR).
   useEffect(() => {
     if (payResult) onPurchased?.()
   }, [payResult, onPurchased])
@@ -86,7 +146,16 @@ export function BuyTicketFlow({
     let cancelled = false
     fetchMyTransitAccount()
       .then((account) => {
-        if (!cancelled) setStep({ name: "picking", transitAccountId: account.transitAccountId })
+        if (cancelled) return
+        const draft = restored.current
+        if (draft && draft.transitAccountId !== account.transitAccountId) {
+          clearCheckoutDraft()
+          restored.current = null
+          setChosen(null)
+          setOrder(null)
+          setPhase("identity")
+        }
+        setStep({ name: "picking", transitAccountId: account.transitAccountId })
       })
       .catch(() => {
         if (!cancelled) setStep({ name: "accountError" })
@@ -96,34 +165,7 @@ export function BuyTicketFlow({
     }
   }, [])
 
-  // After the ticket is picked: skip the ID step when the ID is approved already (Q11).
-  const afterPick = (productCode: ProductCode, idempotencyKey: string) => {
-    setChosen({ productCode, idempotencyKey })
-    setErrorMessage(null)
-    void getMyIdentityStatus()
-      .then((status) => {
-        const approved = status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED"
-        setIdentityApproved(approved)
-        if (approved) onIdentityVerified?.()
-        setPhase(approved ? "benefit" : "identity")
-      })
-      .catch(() => setPhase("identity"))
-  }
-
-  const afterIdentity = () => {
-    setIdentityApproved(true)
-    onIdentityVerified?.()
-    void listMyEntitlements()
-      .then((rows) => {
-        const now = Date.now()
-        const approved = rows.some(
-          (row) => row.approvalStatus === "APPROVED" && (row.validTo == null || new Date(row.validTo).getTime() > now),
-        )
-        if (approved) toConfirm()
-        else setPhase("benefit")
-      })
-      .catch(() => setPhase("benefit"))
-  }
+  const hideStepper = expressConcession !== null && !fullWizard && !payResult
 
   const continueToOrder = (transitAccountId: string, productCode: ProductCode, idempotencyKey: string) => {
     setPlacing(true)
@@ -132,6 +174,124 @@ export function BuyTicketFlow({
       .then(setOrder)
       .catch((err: unknown) => setErrorMessage(ticketErrorMessage(err, t)))
       .finally(() => setPlacing(false))
+  }
+
+  const applyPostPickGate = (rows: EntitlementApplicationDto[], pick: { productCode: ProductCode; idempotencyKey: string }) => {
+    const gate = purchaseEntitlementGate(rows)
+    if (gate.action === "free") {
+      setFreeEntitlement(activeFreeRow(rows))
+      setPhase("free")
+      return
+    }
+    if (gate.action === "face") {
+      setFacePhotoApplicationId(gate.passengerEntitlementId)
+      setPhase("face")
+      return
+    }
+    setFacePhotoApplicationId(null)
+    toConfirm(pick)
+  }
+
+  useEffect(() => {
+    if (step.name !== "picking" || expressBooted.current || fullWizard || payResult) return
+    let cancelled = false
+    void Promise.all([getMyIdentityStatus(), listMyEntitlements(), listMyTickets(0, 20)])
+      .then(([status, rows, tickets]) => {
+        if (cancelled || expressBooted.current) return
+        const currentPass = tickets.items.find((ticket) => ticketGroupOf(ticket, Date.now()) === "current") ?? null
+        setLivePass(currentPass)
+        const approvedFree = activeFreeRow(rows)
+        if (approvedFree) {
+          expressBooted.current = true
+          setFreeEntitlement(approvedFree)
+          setExpressConcession(null)
+          setPhase("free")
+          return
+        }
+        // A filed application never blocks a purchase: the rider pays the standard price and sees a short notice (SPECS 4.16 Q110).
+        setPendingApplication(rows.find((row) => row.approvalStatus === "PENDING") ?? null)
+        if (restored.current) return
+        const identityOk = identityVerified(status)
+        if (identityOk) onIdentityVerified?.()
+        const express = identityOk ? pickExpressConcession(rows) : null
+        if (currentPass) {
+          expressBooted.current = true
+          setExpressConcession(express)
+          setPhase("passHold")
+          return
+        }
+        if (express) {
+          expressBooted.current = true
+          setExpressConcession(express)
+          setFullWizard(false)
+          setPhase("priorityReady")
+          void listTicketShelf().then((shelfRows) => {
+            if (!cancelled) setShelf(shelfRows)
+          })
+          return
+        }
+        if (hasExpiredConcession(rows)) setConcessionExpired(true)
+        setPhase(identityOk ? "pick" : "identity")
+      })
+      .catch(() => {
+        if (!cancelled) setPhase("identity")
+      })
+      .finally(() => {
+        if (!cancelled) setResolvingCheckout(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [step, fullWizard, payResult, onIdentityVerified])
+
+  const toConfirm = (pick?: { productCode: ProductCode; idempotencyKey: string }) => {
+    const product = pick ?? chosen
+    setPhase("confirm")
+    if (!product || step.name !== "picking") return
+    if (pick || !order) continueToOrder(step.transitAccountId, product.productCode, product.idempotencyKey)
+  }
+
+  const continuePeriodPass = (pick: { productCode: ProductCode; idempotencyKey: string }) => {
+    void Promise.all([getMyIdentityStatus(), listMyEntitlements()])
+      .then(([status, rows]) => {
+        if (!identityVerified(status)) {
+          setPhase("identity")
+          return
+        }
+        onIdentityVerified?.()
+        if (!hasFacePhoto(rows)) {
+          setFacePhotoApplicationId(faceHostId(rows))
+          setPhase("face")
+          return
+        }
+        applyPostPickGate(rows, pick)
+      })
+      .catch(() => setPhase("identity"))
+  }
+
+  const afterPick = (productCode: ProductCode, idempotencyKey: string) => {
+    const pick = { productCode, idempotencyKey }
+    setChosen(pick)
+    setOrder(null)
+    setErrorMessage(null)
+    setFacePhotoApplicationId(null)
+    continuePeriodPass(pick)
+  }
+
+  const afterIdentity = () => {
+    if (!chosen) {
+      setPhase("pick")
+      return
+    }
+    continuePeriodPass(chosen)
+  }
+
+  const afterFace = () => {
+    if (!chosen) {
+      setPhase("pick")
+      return
+    }
+    toConfirm(chosen)
   }
 
   const pay = (pin: string) => {
@@ -149,13 +309,48 @@ export function BuyTicketFlow({
   }
 
   const reset = () => {
-    setPhase("pick")
+    expressBooted.current = false
+    restored.current = null
+    clearCheckoutDraft()
     setChosen(null)
     setOrder(null)
     setPayResult(null)
     setErrorMessage(null)
     setInsufficientBalance(false)
+    setPhase("pick")
   }
+
+  useEffect(() => {
+    if (payResult) clearCheckoutDraft()
+  }, [payResult])
+
+  useEffect(() => {
+    if (phase !== "confirm" || !order || !chosen || step.name !== "picking" || payResult) return
+    writeCheckoutDraft({ transitAccountId: step.transitAccountId, chosen, order })
+  }, [phase, order, chosen, step, payResult])
+
+  const beginConcessionRenewal = () => {
+    setFullWizard(true)
+    setConcessionExpired(false)
+    setExpressConcession(null)
+    expressBooted.current = false
+  }
+
+  const backBar =
+    onBack && phase !== "confirm" && !payResult ? (
+      <div className="mb-3">
+        <Button type="link" className="!px-0" onClick={onBack}>
+          {t("home.backToChooser", { fallback: "← Quay lại lựa chọn" })}
+        </Button>
+      </div>
+    ) : null
+
+  const wrap = (node: ReactNode) => (
+    <div>
+      {backBar}
+      {node}
+    </div>
+  )
 
   if (step.name === "loadingAccount") {
     return (
@@ -169,73 +364,110 @@ export function BuyTicketFlow({
     return <Alert type="error" showIcon message={t("ticket.genericError", { fallback: "Có lỗi xảy ra, vui lòng thử lại" })} />
   }
 
-  const steps = [
-    { label: t("ticket.stepChoose", { fallback: "Chọn loại vé" }) },
-    { label: t("ticket.purchase.stepIdentity", { fallback: "Căn cước" }) },
-    { label: t("ticket.purchase.stepBenefit", { fallback: "Miễn giảm" }) },
-    { label: t("ticket.purchase.stepFace", { fallback: "Ảnh khuôn mặt" }) },
-    { label: t("ticket.stepConfirm", { fallback: "Xác nhận & thanh toán" }) },
-  ]
-  const phaseIndex: Record<Phase, number> = { pick: 0, identity: 1, benefit: 2, face: 3, confirm: 4 }
-
-  // The order is placed when the buyer reaches the confirm step, so the price already knows an approved benefit (Q11, Q12).
-  const toConfirm = () => {
-    setPhase("confirm")
-    if (!order && chosen) continueToOrder(step.transitAccountId, chosen.productCode, chosen.idempotencyKey)
-  }
-
-  // Face photos belong to a concession application: with no pending one the buyer goes straight to the confirm step.
-  const afterBenefit = (pendingApplicationId: string | null) => {
-    setFacePhotoApplicationId(pendingApplicationId)
-    if (pendingApplicationId) setPhase("face")
-    else toConfirm()
-  }
-
-  if (phase === "pick") {
+  if (step.name === "picking" && resolvingCheckout && !fullWizard && (phase === "pick" || phase === "identity")) {
     return (
-      <TicketFlowCard steps={steps} current={0}>
-        {errorMessage && <Alert type="error" showIcon message={errorMessage} className="mb-4" />}
-        <ProductPicker loading={false} onContinue={afterPick} />
-      </TicketFlowCard>
+      <div className="flex justify-center rounded-2xl border border-border bg-surface p-10 shadow-card">
+        <Spin />
+      </div>
     )
+  }
+
+  if (phase === "passHold" && livePass) {
+    return wrap(
+      <PriorityPurchaseStatus concession={expressConcession} pass={livePass} mode="hold" />,
+    )
+  }
+
+  if (phase === "priorityReady" && expressConcession) {
+    return wrap(
+      <PriorityPurchaseStatus
+        concession={expressConcession}
+        pass={livePass}
+        mode="ready"
+        onChoosePass={() => setPhase("pick")}
+      />,
+    )
+  }
+
+  if (phase === "free") {
+    return wrap(<FreeRideNotice entitlement={freeEntitlement} pass={livePass} />)
   }
   if (phase === "identity") {
-    return (
-      <TicketFlowCard steps={steps} current={phaseIndex.identity}>
-        <PurchaseIdentityStep onContinue={afterIdentity} />
-      </TicketFlowCard>
+    return wrap(
+      <TicketFlowCard steps={steps} current={phaseIndex.identity} hideStepper={hideStepper}>
+        <PurchaseIdentityStep skipEkycConsent={skipEkycConsent} onContinue={afterIdentity} onSwitchToFreePass={onSwitchToFreePass} />
+      </TicketFlowCard>,
     )
   }
-  if (phase === "benefit") {
-    return (
-      <TicketFlowCard steps={steps} current={phaseIndex.benefit}>
-        <PurchaseBenefitStep identityApproved={identityApproved} onContinue={afterBenefit} />
-      </TicketFlowCard>
+  if (phase === "pick") {
+    return wrap(
+      <TicketFlowCard steps={steps} current={phaseIndex.pick} hideStepper={hideStepper}>
+        {concessionExpired ? (
+          <Alert
+            type="warning"
+            showIcon
+            className="mb-4"
+            title={t("ticket.purchase.concessionExpiredTitle", {
+              fallback: "Miễn giảm đã hết hiệu lực",
+            })}
+            description={t("ticket.purchase.concessionExpiredHint", {
+              fallback: "Nộp lại hồ sơ tại mục Đăng ký quyền lợi trên Trang chủ. Bạn vẫn có thể mua vé phổ thông.",
+            })}
+            action={
+              <Button size="small" onClick={beginConcessionRenewal}>
+                {t("profile.benefits.resubmit", { fallback: "Nộp lại hồ sơ" })}
+              </Button>
+            }
+          />
+        ) : null}
+        {pendingApplication ? <PendingPurchaseNotice application={pendingApplication} /> : null}
+        {expressConcession ? (
+          <Alert
+            type="success"
+            showIcon
+            className="mb-4"
+            message={t("ticket.purchase.priorityBanner", { fallback: "Đã duyệt ưu tiên. Vé tháng đã tính giá giảm." })}
+          />
+        ) : null}
+        {errorMessage && <Alert type="error" showIcon message={errorMessage} className="mb-4" />}
+        <ProductPicker loading={false} shelf={expressConcession ? shelf : null} onContinue={afterPick} />
+      </TicketFlowCard>,
     )
   }
   if (phase === "face") {
-    return (
-      <TicketFlowCard steps={steps} current={phaseIndex.face}>
-        {facePhotoApplicationId ? <PurchaseFaceStep passengerEntitlementId={facePhotoApplicationId} onContinue={toConfirm} /> : null}
-      </TicketFlowCard>
+    return wrap(
+      <TicketFlowCard steps={steps} current={phaseIndex.face} hideStepper={hideStepper}>
+        <PurchaseFaceStep passengerEntitlementId={facePhotoApplicationId} onContinue={afterFace} />
+      </TicketFlowCard>,
     )
   }
 
   if (!order) {
-    return (
-      <TicketFlowCard steps={steps} current={phaseIndex.confirm}>
+    const retryPlace = () => {
+      if (chosen) continueToOrder(step.transitAccountId, chosen.productCode, chosen.idempotencyKey)
+    }
+    return wrap(
+      <TicketFlowCard steps={steps} current={phaseIndex.confirm} hideStepper={hideStepper}>
+        {expressConcession ? <ConcessionExpressBanner concession={expressConcession} /> : null}
         {errorMessage ? <Alert type="error" showIcon message={errorMessage} className="mb-4" /> : null}
-        <div className="flex justify-center p-10">
-          <Spin spinning={placing || !errorMessage} />
+        <div className="flex flex-col items-center gap-4 p-10">
+          <Spin spinning={placing && !errorMessage} />
+          {errorMessage && !placing ? (
+            <Button type="primary" onClick={retryPlace}>
+              {t("common.refresh", { fallback: "Tải lại" })}
+            </Button>
+          ) : null}
         </div>
-      </TicketFlowCard>
+      </TicketFlowCard>,
     )
   }
 
-  return (
-    <TicketFlowCard steps={steps} current={payResult ? 5 : phaseIndex.confirm}>
+  return wrap(
+    <TicketFlowCard steps={steps} current={payResult ? steps.length : phaseIndex.confirm} hideStepper={hideStepper}>
+      {expressConcession && !payResult ? <ConcessionExpressBanner concession={expressConcession} /> : null}
       <OrderSummary
         order={order}
+        listPriceVnd={shelf?.find((row) => row.productCode === order.lines[0]?.productCode)?.standardPriceVnd}
         transitAccountId={step.transitAccountId}
         paying={paying}
         payResult={payResult}
@@ -245,6 +477,6 @@ export function BuyTicketFlow({
         onChangeSelection={reset}
         onBuyAnother={reset}
       />
-    </TicketFlowCard>
+    </TicketFlowCard>,
   )
 }

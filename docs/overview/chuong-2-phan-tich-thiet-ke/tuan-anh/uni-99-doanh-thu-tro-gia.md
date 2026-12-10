@@ -39,7 +39,7 @@ Kỳ ngày hoặc kỳ không đủ một tháng lịch bị từ chối với `
 
 ## 2.4. Dữ liệu liên quan
 
-Bốn bảng mới (V57): `tblFreeTicketMonthlyCalc`, `tblFreeTicketAllocationLine`, `tblRing1SubsidyCalc`, `tblRing1SubsidyLine`. Bảng `tblSettlementLine` thêm cột `SourceRing1CalcId` và loại `RING1_SUBSIDY`.
+Bốn bảng mới (V59): `tblFreeTicketMonthlyCalc`, `tblFreeTicketAllocationLine`, `tblRing1SubsidyCalc`, `tblRing1SubsidyLine`. Bảng `tblSettlementLine` thêm cột `SourceRing1CalcId` và loại `RING1_SUBSIDY`.
 
 ## 2.5. Điểm chưa chốt
 

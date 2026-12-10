@@ -6,81 +6,81 @@
       "name": "Lop thuc the module Thu, Đo và phân bổ của Tuấn Anh",
       "type": "class",
       "edition": "ce",
-      "specSha256": "a0151b2637bebf02eda01377cd53d2d533e4a18c6140972dc49e55a97626fe74",
-      "pngSha256": "9f51b2dd411c704b5e2afa096836cfc29a7d899ffbf3aedddd578f778b0e8526",
-      "renderedAt": "2026-11-19T12:42:02.405Z"
+      "specSha256": "a4342e0fdab8d07be3ef43508319790388d12806366ffe5828456f81b52a8fa7",
+      "pngSha256": "7dc796a1903ae5a4a8e4430bb7a6cb98edce4d8b760b370a571b5b24f130fb6e",
+      "renderedAt": "2026-12-03T11:47:14.981Z"
     },
     "cls-m2-kien": {
       "name": "Lop thuc the module Đăng nhập, Chia và Duyệt của Kiên",
       "type": "class",
       "edition": "ce",
-      "specSha256": "4862bb6f2d8fc13e43a2f933ff0a8f71a54f58b5783b866f149b9f54ba629eb2",
-      "pngSha256": "a8794479cc66972a307d37690f27e09af1a931d352bc6a0c0abaef86a5470520",
-      "renderedAt": "2026-11-19T12:40:41.751Z"
+      "specSha256": "828b748794b7eb71e1a9a1d0ff2e741d2d7c6edcfc9af2a4363a962fec40e936",
+      "pngSha256": "47f5c3ccb1eb6d51a3637ceeb64760010239923b214a00453070ba3cfcf2bd6d",
+      "renderedAt": "2026-12-03T11:47:50.320Z"
     },
     "cls-m3-bao": {
       "name": "Lop thuc the module Xác minh và giám sát của Bảo",
       "type": "class",
       "edition": "ce",
-      "specSha256": "6bee6d730a0a5c14d791cabefe6b5e37f6ee6ac9fd0075e5822cfc2e79f28910",
-      "pngSha256": "9cd2f180ac6d7179f3127456930cfe0873cc426b4c1f4dda219806eebf2fcb22",
-      "renderedAt": "2026-11-19T12:40:31.921Z"
+      "specSha256": "04d905da74694cb7e548bcac73b8e234c37ac174e79ae8b4e05f4455554c963a",
+      "pngSha256": "eb6c0265ef91dc8b0ba34b6c763eef2f38c33ea6851c5acc4b412848c5293e4b",
+      "renderedAt": "2026-12-03T11:47:58.470Z"
     },
     "erd-m1-tuan-anh": {
       "name": "ERD module Thu, Đo và phân bổ của Tuấn Anh",
       "type": "erd",
       "edition": "ce",
-      "specSha256": "c940df98e951c1131f9cd45b9000c954d067e405864916ede88a0faed62f0f21",
-      "pngSha256": "db291378a7de701bbb55e7f9c2a5b9393c38d0a539477ed2e009d79bd9f4ce44",
-      "renderedAt": "2026-11-19T11:51:59.729Z"
+      "specSha256": "3e747bc8da19f5244283361a9995942494f9aa0315333837d3c4f455398e730d",
+      "pngSha256": "5f4af691714ec6306b85055c8fc877b81172fb493098fc245fa3899d29fc9585",
+      "renderedAt": "2026-12-03T11:51:06.278Z"
     },
     "erd-m2-kien": {
       "name": "ERD module Đăng nhập, Chia và Duyệt của Kiên",
       "type": "erd",
       "edition": "ce",
-      "specSha256": "5793fd0653882a7d5fd61be5a495bb7e4a42e0ec39071d10f71040999226044c",
-      "pngSha256": "573b868e53e142bfd71a463a63af068e7429185bb82f972ba8877a29daaa45ab",
-      "renderedAt": "2026-11-19T11:52:09.359Z"
+      "specSha256": "7fa5c58132453087f3b8aca9ed9aa05946269e91ad1daebc7d0748f6a15a2f1c",
+      "pngSha256": "6a391cdfced19653849d4b34615761d2b9285f31c1115a9248b74df41ea6e8ff",
+      "renderedAt": "2026-12-03T11:52:04.538Z"
     },
     "erd-m3-bao": {
       "name": "ERD module Xác minh và giám sát của Bảo",
       "type": "erd",
       "edition": "ce",
-      "specSha256": "adf60d4b503fe26518a729de246efc3a7ce40f9a93f8a21ac3489dc1c5fccc49",
-      "pngSha256": "11d72bf576ebfe4bf5f9062929451db3f42d3a700b09c275c034afa46a7d4e27",
-      "renderedAt": "2026-11-19T11:49:39.723Z"
+      "specSha256": "a56dd9d22cb07200ee8d66eec9532883a4d6174151551804c754636c166950e8",
+      "pngSha256": "29f58d178c8e0bfa924b2c6939a0f104c9d970bc0fd2b2143bd0159b2ac96122",
+      "renderedAt": "2026-12-03T11:52:12.844Z"
     },
     "cls-m1a-tuan-anh-thu": {
       "name": "Lop thuc the module Thu và phân bổ của Tuấn Anh",
       "type": "class",
       "edition": "ce",
-      "specSha256": "9358bb149ab7d9daf762f86e669523e1fd56a590ed8f0e5aa66f968998615d62",
-      "pngSha256": "d8aa2a81a643a60b841ffce20574c13f4743a083ba53fa8daa14346ba718078f",
-      "renderedAt": "2026-11-19T11:55:22.868Z"
+      "specSha256": "a760cca83e188e536c50f7531c3e6a288e5d6f430645d931593bd95d6de9b088",
+      "pngSha256": "cf4785db196c2f2f9f9675b95f8b81484a1110d6530b07ba413f334b7182a5a2",
+      "renderedAt": "2026-12-03T11:47:30.643Z"
     },
     "cls-m1b-tuan-anh-do": {
       "name": "Lop thuc the module Đo của Tuấn Anh",
       "type": "class",
       "edition": "ce",
-      "specSha256": "0cbcb4658c9da96a2b661692e131b22c3c578ab646ffc855a395e8ec0c8ec86a",
-      "pngSha256": "e4d46f8dd537ca0286933f7307ad603bd8aa2a0a9a8bb746d40f9445d5ce4213",
-      "renderedAt": "2026-11-19T11:55:32.635Z"
+      "specSha256": "6494796da8c890103bddd9a93e190546aba6a4b50533654552e6a8f96d0a0e4b",
+      "pngSha256": "4e8300544dea490b0a7d6878a989fc3daa13e9f811fc4db97d0589f2d0569863",
+      "renderedAt": "2026-12-03T11:47:41.345Z"
     },
     "erd-m1a-tuan-anh-thu": {
       "name": "ERD module Thu và phân bổ của Tuấn Anh",
       "type": "erd",
       "edition": "ce",
-      "specSha256": "3c0e7f28163b258e69b901fe82aba9a8d2375d47daccfb3e1adb53b170363c19",
-      "pngSha256": "7f6d9dccf986bd7bb7a41e08fd28e700aba08fbf32e30522f5c36b2512ce502b",
-      "renderedAt": "2026-11-19T11:55:51.012Z"
+      "specSha256": "81d70234475a3308b4a2081d64bb4483a85bcfed39091e1fc1204a178bf7a5fb",
+      "pngSha256": "19022ed35aa2a015412519b996b8695f5137083b54820272bb9e23644a852e46",
+      "renderedAt": "2026-12-03T11:51:38.849Z"
     },
     "erd-m1b-tuan-anh-do": {
       "name": "ERD module Đo của Tuấn Anh",
       "type": "erd",
       "edition": "ce",
-      "specSha256": "0496e4d9681ab276fae768f322a0bf35abe89b73abc37d035278d54ff365621c",
-      "pngSha256": "f86f2ac7521618c3adfa62718c9d7470658e84de0ff0437aaa82b9424a0d1a5c",
-      "renderedAt": "2026-11-19T11:56:01.083Z"
+      "specSha256": "a6d85c23d6d1e099e7d57e6c2c475e9c6b1bee7a840309ff2c3838d5cab08c2e",
+      "pngSha256": "4b3af066d1c3453a30263f6e4f58c3ab3dbbd4258939540cd1ec8e29064431a8",
+      "renderedAt": "2026-12-03T11:51:54.574Z"
     }
   }
 }

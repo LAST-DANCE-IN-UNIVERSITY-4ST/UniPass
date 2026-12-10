@@ -9,17 +9,20 @@ import {
 } from "../../../src/components/layout/navConfig"
 
 describe("navConfig unit tests", () => {
-  it("U1 getNavItemsForUserType returns 7 items for STAFF with correct routes", () => {
+  it("U1 getNavItemsForUserType returns all 10 STAFF entries with correct routes (two share /fraud-alerts: hidden FRAUD:VIEW and the OPERATOR_STAFF review, UNI-97 Q19)", () => {
     const items = getNavItemsForUserType("STAFF")
-    expect(items).toHaveLength(7)
+    expect(items).toHaveLength(10)
     expect(items.map((i) => i.href)).toEqual([
       "/dashboard",
       "/settlement",
       "/statements",
       "/approvals",
       "/staff",
+      "/ai-models",
       "/gate",
       "/fraud-alerts",
+      "/fraud-alerts",
+      "/entitlements/review",
     ])
   })
 
@@ -130,14 +133,15 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/gate", user)).toBe(false)
     })
 
-    it("U9 OPERATOR_STAFF (Nhân viên quầy/ga nhà vận hành) sees only dashboard, gate", () => {
+    it("U9 OPERATOR_STAFF (Nhân viên quầy/ga nhà vận hành) sees dashboard, gate and the fraud alerts to review (UNI-97 Q19)", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["OPERATOR_STAFF"],
-        permissions: ["GATE:TAP", "TICKET:SELL_COUNTER"],
+        permissions: ["GATE:TAP", "TICKET:SELL_COUNTER", "AI:FRAUD_REVIEW"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/gate"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/gate", "/fraud-alerts"])
+      expect(canAccessRoute("/fraud-alerts", user)).toBe(true)
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)
       expect(canAccessRoute("/gate", user)).toBe(true)
@@ -167,5 +171,24 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/statements", user)).toBe(false)
       expect(canAccessRoute("/approvals", user)).toBe(false)
     })
+  })
+})
+
+describe("AI accounts (UNI-97 Q39 a)", () => {
+  it("U20 AI_TRAINER sees only the AI model screen: no overview, no card pages", () => {
+    const user = { userType: "STAFF" as const, roles: ["AI_TRAINER"], permissions: ["AI:READ", "AI:MODEL_TRAIN"] }
+    expect(getNavItemsForUser(user).map((i) => i.href)).toEqual(["/ai-models"])
+    expect(canAccessRoute("/dashboard", user)).toBe(false)
+    expect(canAccessRoute("/ai-models/guard/3", user)).toBe(true)
+  })
+
+  it("U21 AI_APPROVER sees only the AI model screen", () => {
+    const user = { userType: "STAFF" as const, roles: ["AI_APPROVER"], permissions: ["AI:READ", "AI:MODEL_PROMOTE"] }
+    expect(getNavItemsForUser(user).map((i) => i.href)).toEqual(["/ai-models"])
+  })
+
+  it("U22 a staff account without AI:FRAUD_REVIEW cannot open the fraud alert review page", () => {
+    const user = { userType: "STAFF" as const, roles: ["CLEARING_OPERATOR"], permissions: ["SETTLEMENT:RUN"] }
+    expect(canAccessRoute("/fraud-alerts", user)).toBe(false)
   })
 })

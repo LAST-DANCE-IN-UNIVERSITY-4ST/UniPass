@@ -22,6 +22,11 @@ def journey_models_dir() -> str:
     return os.environ.get("AI_JOURNEY_MODELS_DIR", JOURNEY_DEFAULT_MODELS_DIR)
 
 
+def guard_models_dir() -> str:
+    """The folder that holds models/guard/versions/ (AI Guard versions); AI_GUARD_MODELS_DIR moves it (UNI-97)."""
+    return os.environ.get("AI_GUARD_MODELS_DIR", JOURNEY_DEFAULT_MODELS_DIR)
+
+
 def journey_data_dir() -> str:
     """The folder that holds datasets/builtin and candidates.csv (read only); AI_JOURNEY_DATA_DIR moves it."""
     return os.environ.get("AI_JOURNEY_DATA_DIR", JOURNEY_DEFAULT_DATA_DIR)

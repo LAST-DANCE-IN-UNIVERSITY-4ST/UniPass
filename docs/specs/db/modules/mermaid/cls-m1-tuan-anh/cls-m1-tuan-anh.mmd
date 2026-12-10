@@ -188,8 +188,6 @@ classDiagram
     -updatedAt: OffsetDateTime
     -updatedBy: UUID
     -rowVersion: Integer
-    -refundedVnd: Long
-    -refundEffectiveFrom: LocalDate
   }
   class Payment {
     -paymentId: UUID
@@ -348,43 +346,14 @@ classDiagram
     -updatedAt: OffsetDateTime
     -updatedBy: UUID
     -rowVersion: Integer
-  }
-  class ConcessionRefundReceipt {
-    -concessionRefundReceiptId: UUID
-    -receiptNo: String
-    -passengerId: UUID
-    -transitAccountId: UUID
-    -passengerEntitlementId: UUID
-    -totalRefundVnd: Long
-    -balanceAfterVnd: Long
+    -trainType: String
+    -parentModelId: Integer
+    -trainedBy: UUID
+    -approvedBy: UUID
     -approvedAt: OffsetDateTime
-    -createdAt: OffsetDateTime
-    -updatedAt: OffsetDateTime
-    -rowVersion: Integer
-    -deletedAt: OffsetDateTime
-    -createdBy: UUID
-    -updatedBy: UUID
-  }
-  class ConcessionRefundLine {
-    -concessionRefundLineId: Long
-    -concessionRefundReceiptId: UUID
-    -passengerEntitlementId: UUID
-    -passengerTicketId: UUID
-    -paymentId: UUID
-    -lineNo: Short
-    -standardPriceVnd: Long
-    -concessionPriceVnd: Long
-    -differenceVnd: Long
-    -validityDays: Short
-    -refundDays: Short
-    -effectiveFrom: LocalDate
-    -refundVnd: Long
-    -createdAt: OffsetDateTime
-    -updatedAt: OffsetDateTime
-    -rowVersion: Integer
-    -deletedAt: OffsetDateTime
-    -createdBy: UUID
-    -updatedBy: UUID
+    -artifactSha256: String
+    -scoreType: String
+    -threshold: BigDecimal
   }
   class Organization {
     -organizationId: Integer
@@ -729,6 +698,68 @@ classDiagram
     -updatedBy: UUID
     -rowVersion: Integer
   }
+  class FraudAlert {
+    -fraudAlertId: UUID
+    -modelId: Integer
+    -alertType: String
+    -severity: String
+    -riskScore: BigDecimal
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -explanation: Map
+    -status: String
+    -reviewedBy: UUID
+    -reviewedAt: OffsetDateTime
+    -resolutionAction: String
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class FraudAlertRide {
+    -fraudAlertId: UUID
+    -rideId: Long
+    -rideBusinessDate: LocalDate
+    -roleInAlert: String
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
+  class AiFeatureSnapshot {
+    -featureSnapshotId: Long
+    -businessDate: LocalDate
+    -subjectType: String
+    -subjectId: String
+    -featureVector: Map
+    -modelId: Integer
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
+  class AiLabel {
+    -labelId: Long
+    -subjectType: String
+    -subjectId: String
+    -label: Short
+    -labelSource: String
+    -fraudAlertId: UUID
+    -labeledBy: UUID
+    -labeledAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
   class Passenger {
     -passengerId: UUID
   }
@@ -744,94 +775,95 @@ classDiagram
   class SettlementRun {
     -settlementRunId: UUID
   }
-  FareRule "0..*" --> "1" TransportMode : modeId
-  FareRule "0..*" --> "1" LegalDocument : legalDocumentId
+  TransportMode "1" *-- "0..*" FareRule : modeId
+  LegalDocument "1" *-- "0..*" FareRule : legalDocumentId
   TicketProduct "1" *-- "1..*" TicketPrice : ticketProductId
-  TicketPrice "0..*" --> "1" LegalDocument : legalDocumentId
+  LegalDocument "1" *-- "0..*" TicketPrice : legalDocumentId
   Passenger "0..1" o-- "0..*" TransitAccount : passengerId
   TransitAccount "1" *-- "1" AccountBalance : transitAccountId
   TransitAccount "0..1" o-- "0..*" FareMedium : transitAccountId
-  FareMedium "0..*" --> "0..1" Organization : issuedByOrganizationId
+  Organization "0..1" o-- "0..*" FareMedium : issuedByOrganizationId
   TransitAccount "1" *-- "0..*" LedgerEntry : transitAccountId
-  LedgerEntry "0..*" --> "0..1" TicketOrder : ticketOrderId
-  LedgerEntry "0..*" --> "0..1" Payment : paymentId
-  TicketOrder "0..*" --> "0..1" TransitAccount : buyerTransitAccountId
-  TicketOrder "0..*" --> "0..1" Passenger : holderPassengerId
-  TicketOrder "0..*" --> "0..1" Staff : soldByStaffId
+  TicketOrder "0..1" o-- "0..*" LedgerEntry : ticketOrderId
+  Payment "0..1" o-- "0..*" LedgerEntry : paymentId
+  TransitAccount "0..1" o-- "0..*" TicketOrder : buyerTransitAccountId
+  Passenger "0..1" o-- "0..*" TicketOrder : holderPassengerId
+  Staff "0..1" o-- "0..*" TicketOrder : soldByStaffId
   TicketOrder "1" -- "0..*" TicketOrderLine : ticketOrderId
   TicketProduct "1" -- "0..*" TicketOrderLine : ticketProductId
-  TicketOrderLine "0..*" --> "0..1" TicketPrice : ticketPriceId
-  TicketOrderLine "0..*" --> "0..1" Route : scopeRouteId
-  TicketOrderLine "0..*" --> "0..1" Stop : originStopId
-  TicketOrderLine "0..*" --> "0..1" Stop : destinationStopId
-  TicketOrderLine "0..*" --> "0..1" PassengerEntitlement : passengerEntitlementId
-  TicketOrderLine "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
-  PassengerTicket "0..*" --> "0..1" TicketOrderLine : ticketOrderLineId
-  PassengerTicket "0..*" --> "1" TicketProduct : ticketProductId
-  PassengerTicket "0..*" --> "0..1" TransitAccount : transitAccountId
-  PassengerTicket "0..*" --> "0..1" Passenger : passengerId
-  PassengerTicket "0..*" --> "0..1" FareMedium : fareMediumId
-  PassengerTicket "0..*" --> "0..1" Route : scopeRouteId
-  PassengerTicket "0..*" --> "0..1" Stop : originStopId
-  PassengerTicket "0..*" --> "0..1" Stop : destinationStopId
-  PassengerTicket "0..*" --> "0..1" PassengerTicket : supplementOfTicketId
-  Payment "0..*" --> "0..1" TicketOrder : ticketOrderId
-  Payment "0..*" --> "0..1" TransitAccount : transitAccountId
-  Payment "0..*" --> "0..1" Organization : collectedByOrganizationId
-  PhysicalCardRequest "0..*" --> "0..1" Passenger : passengerId
-  PhysicalCardRequest "0..*" --> "0..1" PassengerEntitlement : passengerEntitlementId
-  PhysicalCardRequest "0..*" --> "0..1" TicketOrder : ticketOrderId
-  PhysicalCardRequest "0..*" --> "0..1" FareMedium : fareMediumId
-  IdempotencyKey "0..*" --> "0..1" UserAccount : userAccountId
-  TicketRecommendation "0..*" --> "1" TransitAccount : transitAccountId
-  TicketRecommendation "0..*" --> "0..1" Passenger : passengerId
-  TicketRecommendation "0..*" --> "1" AiModelRegistry : modelId
-  TicketRecommendation "0..*" --> "1" TicketProduct : recommendedProductId
-  PassAllocation "0..*" --> "1" PassengerTicket : passengerTicketId
-  PassAllocation "0..*" --> "0..1" SettlementRun : settlementRunId
+  TicketPrice "0..1" o-- "0..*" TicketOrderLine : ticketPriceId
+  Route "0..1" o-- "0..*" TicketOrderLine : scopeRouteId
+  Stop "0..1" o-- "0..*" TicketOrderLine : originStopId
+  Stop "0..1" o-- "0..*" TicketOrderLine : destinationStopId
+  PassengerEntitlement "0..1" o-- "0..*" TicketOrderLine : passengerEntitlementId
+  PassengerTicket "0..1" o-- "0..*" TicketOrderLine : supplementOfTicketId
+  TicketOrderLine "0..1" o-- "0..*" PassengerTicket : ticketOrderLineId
+  TicketProduct "1" *-- "0..*" PassengerTicket : ticketProductId
+  TransitAccount "0..1" o-- "0..*" PassengerTicket : transitAccountId
+  Passenger "0..1" o-- "0..*" PassengerTicket : passengerId
+  FareMedium "0..1" o-- "0..*" PassengerTicket : fareMediumId
+  Route "0..1" o-- "0..*" PassengerTicket : scopeRouteId
+  Stop "0..1" o-- "0..*" PassengerTicket : originStopId
+  Stop "0..1" o-- "0..*" PassengerTicket : destinationStopId
+  PassengerTicket "0..1" o-- "0..*" PassengerTicket : supplementOfTicketId
+  TicketOrder "0..1" o-- "0..*" Payment : ticketOrderId
+  TransitAccount "0..1" o-- "0..*" Payment : transitAccountId
+  Organization "0..1" o-- "0..*" Payment : collectedByOrganizationId
+  Passenger "0..1" o-- "0..*" PhysicalCardRequest : passengerId
+  PassengerEntitlement "0..1" o-- "0..*" PhysicalCardRequest : passengerEntitlementId
+  TicketOrder "0..1" o-- "0..*" PhysicalCardRequest : ticketOrderId
+  FareMedium "0..1" o-- "0..*" PhysicalCardRequest : fareMediumId
+  UserAccount "0..1" o-- "0..*" IdempotencyKey : userAccountId
+  TransitAccount "1" *-- "0..*" TicketRecommendation : transitAccountId
+  Passenger "0..1" o-- "0..*" TicketRecommendation : passengerId
+  AiModelRegistry "1" *-- "0..*" TicketRecommendation : modelId
+  TicketProduct "1" *-- "0..*" TicketRecommendation : recommendedProductId
+  PassengerTicket "1" *-- "0..*" PassAllocation : passengerTicketId
+  SettlementRun "0..1" o-- "0..*" PassAllocation : settlementRunId
   PassAllocation "1" *-- "0..*" PassAllocationLine : passAllocationId
-  PassAllocationLine "0..*" --> "1" Route : routeId
-  PassAllocationLine "0..*" --> "1" Organization : organizationId
-  WalletPin "0..*" --> "1" TransitAccount : transitAccountId
-  ConcessionRefundReceipt "0..*" --> "1" Passenger : passengerId
-  ConcessionRefundReceipt "0..*" --> "1" TransitAccount : transitAccountId
-  ConcessionRefundReceipt "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
-  ConcessionRefundLine "0..*" --> "1" ConcessionRefundReceipt : concessionRefundReceiptId
-  ConcessionRefundLine "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
-  ConcessionRefundLine "0..*" --> "1" PassengerTicket : passengerTicketId
-  ConcessionRefundLine "0..*" --> "0..1" Payment : paymentId
-  Organization "0..*" --> "0..1" Organization : parentOrganizationId
+  Route "1" *-- "0..*" PassAllocationLine : routeId
+  Organization "1" *-- "0..*" PassAllocationLine : organizationId
+  TransitAccount "1" *-- "0..*" WalletPin : transitAccountId
+  AiModelRegistry "0..1" o-- "0..*" AiModelRegistry : parentModelId
+  Organization "0..1" o-- "0..*" Organization : parentOrganizationId
   Route "1" -- "0..*" RouteOperator : routeId
   Organization "1" -- "0..*" RouteOperator : organizationId
   Route "1" *-- "1..*" RouteVariant : routeId
-  Stop "0..*" --> "0..1" Stop : parentStopId
+  Stop "0..1" o-- "0..*" Stop : parentStopId
   RouteVariant "1" -- "0..*" RouteVariantStop : routeVariantId
   Stop "1" -- "0..*" RouteVariantStop : stopId
-  AfcDevice "0..*" --> "1" Organization : organizationId
-  AfcDevice "0..*" --> "0..1" Stop : stopId
-  AfcDevice "0..*" --> "0..1" Vehicle : vehicleId
-  TapEvent "0..*" --> "1" FareMedium : fareMediumId
-  TapEvent "0..*" --> "0..1" TransitAccount : transitAccountId
-  TapEvent "0..*" --> "0..1" PassengerTicket : presentedTicketId
-  TapEvent "0..*" --> "0..1" Stop : stopId
-  TapEvent "0..*" --> "0..1" RouteVariant : routeVariantId
-  Ride "0..*" --> "1" FareMedium : fareMediumId
-  Ride "0..*" --> "0..1" TransitAccount : transitAccountId
-  Ride "0..*" --> "0..1" Passenger : passengerId
-  Ride "0..*" --> "0..1" PassengerTicket : passengerTicketId
-  Ride "0..*" --> "1" Route : routeId
-  Ride "0..*" --> "0..1" RouteVariant : routeVariantId
-  Ride "0..*" --> "1" Organization : organizationId
-  Ride "0..*" --> "0..1" Stop : originStopId
-  Ride "0..*" --> "0..1" Stop : destinationStopId
-  Ride "0..*" --> "0..1" FareRule : fareRuleId
-  Vehicle "0..*" --> "1" Organization : organizationId
-  VehicleAssignment "0..*" --> "1" Vehicle : vehicleId
-  VehicleAssignment "0..*" --> "1" RouteVariant : routeVariantId
-  VehicleAssignment "0..*" --> "0..1" Staff : driverStaffId
-  RouteServiceWindow "0..*" --> "1" TimetableNotice : timetableNoticeId
-  TerminalDeparture "0..*" --> "1" RouteServiceWindow : routeServiceWindowId
-  MetroStationSnapshot "0..*" --> "1" MetroLineSnapshot : metroLineSnapshotId
-  MetroStationDeparture "0..*" --> "1" MetroStationSnapshot : metroStationSnapshotId
-  PublishedRouteStop "0..*" --> "1" RouteServiceWindow : routeServiceWindowId
+  Organization "1" *-- "0..*" AfcDevice : organizationId
+  Stop "0..1" o-- "0..*" AfcDevice : stopId
+  Vehicle "0..1" o-- "0..*" AfcDevice : vehicleId
+  FareMedium "1" *-- "0..*" TapEvent : fareMediumId
+  TransitAccount "0..1" o-- "0..*" TapEvent : transitAccountId
+  PassengerTicket "0..1" o-- "0..*" TapEvent : presentedTicketId
+  Stop "0..1" o-- "0..*" TapEvent : stopId
+  RouteVariant "0..1" o-- "0..*" TapEvent : routeVariantId
+  FareMedium "1" *-- "0..*" Ride : fareMediumId
+  TransitAccount "0..1" o-- "0..*" Ride : transitAccountId
+  Passenger "0..1" o-- "0..*" Ride : passengerId
+  PassengerTicket "0..1" o-- "0..*" Ride : passengerTicketId
+  Route "1" *-- "0..*" Ride : routeId
+  RouteVariant "0..1" o-- "0..*" Ride : routeVariantId
+  Organization "1" *-- "0..*" Ride : organizationId
+  Stop "0..1" o-- "0..*" Ride : originStopId
+  Stop "0..1" o-- "0..*" Ride : destinationStopId
+  FareRule "0..1" o-- "0..*" Ride : fareRuleId
+  Organization "1" *-- "0..*" Vehicle : organizationId
+  Vehicle "1" *-- "0..*" VehicleAssignment : vehicleId
+  RouteVariant "1" *-- "0..*" VehicleAssignment : routeVariantId
+  Staff "0..1" o-- "0..*" VehicleAssignment : driverStaffId
+  TimetableNotice "1" *-- "0..*" RouteServiceWindow : timetableNoticeId
+  RouteServiceWindow "1" *-- "0..*" TerminalDeparture : routeServiceWindowId
+  MetroLineSnapshot "1" *-- "0..*" MetroStationSnapshot : metroLineSnapshotId
+  MetroStationSnapshot "1" *-- "0..*" MetroStationDeparture : metroStationSnapshotId
+  RouteServiceWindow "1" *-- "0..*" PublishedRouteStop : routeServiceWindowId
+  FareMedium "0..1" o-- "0..*" FraudAlert : fareMediumId
+  TransitAccount "0..1" o-- "0..*" FraudAlert : transitAccountId
+  FraudAlert "1" *-- "0..*" FraudAlertRide : fraudAlertId
+  Ride "1" *-- "0..*" FraudAlertRide : rideId
+  Ride "1" *-- "0..*" FraudAlertRide : rideBusinessDate
+  AiModelRegistry "1" *-- "0..*" AiFeatureSnapshot : modelId
+  FraudAlert "0..1" o-- "0..*" AiLabel : fraudAlertId
   Ride "1" o-- "1..2" TapEvent : tripKey

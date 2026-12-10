@@ -84,6 +84,16 @@ export interface TicketSuggestion {
   generatedAt?: string
 }
 
+/** One row of GET /ticket-products/shelf. Amounts are server prices; the screen does not halve them. */
+export type TicketShelfPrice = {
+  productCode: string
+  allowsPriorityPrice: boolean
+  standardPriceVnd: number
+  priorityPriceVnd: number | null
+  appliedRiderClass: RiderClass
+  appliedPriceVnd: number
+}
+
 /** A legal document a ticket price rests on (tblLegalDocument). */
 export type LegalDocumentDto = {
   documentCode: string

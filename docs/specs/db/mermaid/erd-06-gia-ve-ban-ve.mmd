@@ -154,45 +154,6 @@ erDiagram
     timestamptz UpdatedAt
     uuid UpdatedBy FK
     integer RowVersion
-    bigint RefundedVnd
-    date RefundEffectiveFrom "NULL"
-  }
-  tblConcessionRefundReceipt {
-    uuid ConcessionRefundReceiptId PK
-    varchar(30) ReceiptNo UK
-    uuid PassengerId FK
-    uuid TransitAccountId FK
-    uuid PassengerEntitlementId FK, UK
-    bigint TotalRefundVnd
-    bigint BalanceAfterVnd
-    timestamptz ApprovedAt
-    timestamptz CreatedAt
-    timestamptz UpdatedAt
-    integer RowVersion
-    timestamptz DeletedAt "NULL"
-    uuid CreatedBy FK
-    uuid UpdatedBy FK
-  }
-  tblConcessionRefundLine {
-    bigint ConcessionRefundLineId PK
-    uuid ConcessionRefundReceiptId FK
-    uuid PassengerEntitlementId FK
-    uuid PassengerTicketId FK
-    uuid PaymentId FK "NULL"
-    smallint LineNo
-    bigint StandardPriceVnd
-    bigint ConcessionPriceVnd
-    bigint DifferenceVnd
-    smallint ValidityDays
-    smallint RefundDays
-    date EffectiveFrom
-    bigint RefundVnd
-    timestamptz CreatedAt
-    timestamptz UpdatedAt
-    integer RowVersion
-    timestamptz DeletedAt "NULL"
-    uuid CreatedBy FK
-    uuid UpdatedBy FK
   }
   tblTransportMode ||--o{ tblFareRule : has
   tblLegalDocument ||--o{ tblFareRule : has
@@ -205,5 +166,3 @@ erDiagram
   tblTicketOrderLine ||--o{ tblPassengerTicket : has
   tblTicketProduct ||--o{ tblPassengerTicket : has
   tblPassengerTicket ||--o{ tblPassengerTicket : has
-  tblConcessionRefundReceipt ||--o{ tblConcessionRefundLine : has
-  tblPassengerTicket ||--o{ tblConcessionRefundLine : has

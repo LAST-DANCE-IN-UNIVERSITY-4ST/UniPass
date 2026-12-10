@@ -72,6 +72,10 @@ Thiết bị ở cổng cần khóa công khai nhưng chưa có lời gọi côn
 
 Kích hoạt và khóa thẻ vật lý, căn cước của nhân viên quầy chưa có lời gọi qua HTTP vì chưa có quyền riêng cho nhân viên [3][6].
 
+## 2.7. Cập nhật ngày 07/12/2026: mở mã QR không kiểm số dư
+
+Người phụ trách quyết định bỏ hai điều kiện trước đây khi mở thẻ ảo: căn cước đã được duyệt và số dư tối thiểu [7]. Thẻ ảo mở được khi tài khoản giao thông đang hoạt động, kể cả khi số dư bằng 0 [7]. Lý do: mã QR được mở trước khi hành khách chọn tuyến, trong khi mức tiền tối thiểu phụ thuộc phương tiện (xe buýt tạm giữ cước đến cuối tuyến, tàu điện từ 8.000 đồng khi vào ga), nên không có một mức chung để kiểm lúc mở [7]. Mỗi lần quẹt vẫn kiểm số dư theo phương tiện, và quy tắc một thẻ đang dùng không đổi [7][1]. Tài khoản bị khóa vẫn bị từ chối với lỗi 422, và mở lần hai khi đã có thẻ đang dùng vẫn bị từ chối với lỗi 409 [7][8]. Điều kiện "căn cước đã duyệt" của yêu cầu UP-WAL-02 không còn áp dụng theo quyết định này; nguồn văn bản thay thế chưa có [7].
+
 **Kết đoạn.** Mục 2.1 đến 2.6 nêu yêu cầu của thẻ và mã QR, vòng đời thẻ và thời hạn mã QR cùng ví dụ có số, năm bước của luồng thẻ ảo, dữ liệu liên quan, bốn giá trị cấu hình và bốn điểm chưa chốt.
 
 ## Tài liệu tham chiếu
@@ -82,3 +86,5 @@ Kích hoạt và khóa thẻ vật lý, căn cước của nhân viên quầy ch
 [4] Bản ghi kiểm thử của nhiệm vụ thẻ và mã QR, các ca về cấp mã, tra mã và nhật ký, kết quả ngày 28/10/2026 (`.vibe/UNI-28/TEST.md`).
 [5] Kế hoạch triển khai nhiệm vụ thẻ và mã QR, mục 3, quyết định về khóa và cấu hình (`.vibe/UNI-28/PLAN.md`).
 [6] Bản đặc tả nhiệm vụ thẻ và mã QR, mục 6, các đề xuất bổ sung (`.vibe/UNI-28/SPECS.md`).
+[7] Bản đặc tả mục 4.15 của nhiệm vụ UNI-97, các câu trả lời của người phụ trách ngày 07/12/2026 về việc mở mã QR không kiểm số dư (`.vibe/UNI-97/SPECS.md`).
+[8] Bản ghi kiểm thử mục 4.15 của nhiệm vụ UNI-97, ba ca mở mã QR, ngày 07/12/2026 (`.vibe/UNI-97/TEST.md`).

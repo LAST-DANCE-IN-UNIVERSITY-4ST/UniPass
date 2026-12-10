@@ -43,7 +43,7 @@ class ClearingEnumsTest {
     @DisplayName("U5 revenue class keeps the seven values of 08 §4.9, CASH_OFFSET included (Q11), and RING1_SUBSIDY of UNI-99 Q3b-3")
     void u5_revenueClass() {
         assertThat(names(RevenueClass.values())).containsExactlyInAnyOrder("SINGLE_RIDE", "PASS_DIRECT", "PASS_PRORATA",
-                "FREE_IMPUTED", "RING1_SUBSIDY", "ADJUSTMENT", "DEDUCTION", "CASH_OFFSET"); // 08 §4.9, V57
+                "FREE_IMPUTED", "RING1_SUBSIDY", "ADJUSTMENT", "DEDUCTION", "CASH_OFFSET"); // 08 §4.9, V59
     }
 
     @Test

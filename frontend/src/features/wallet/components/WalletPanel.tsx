@@ -11,8 +11,6 @@ import { ApiError } from "../../../lib/api/apiClient"
 import { fetchMyTransitAccount } from "../../../services/transitAccountService"
 import { getWalletBalance } from "../../../services/walletService"
 import type { TopUpChannel } from "../../../types/wallet"
-import { IdentityRequiredNotice } from "../../identity/components/IdentityRequiredNotice"
-import { useIdentityVerified } from "../../identity/hooks/useIdentityVerified"
 import { formatVnd } from "../lib/ledgerLabel"
 import { WalletLedgerList } from "./WalletLedgerList"
 import { WalletTopUpForm } from "./WalletTopUpForm"
@@ -24,16 +22,23 @@ export function walletTabOf(value: string | null): WalletTab {
   return value === "topup" ? "topup" : "ledger"
 }
 
+/** A top-up amount from a notification link: a multiple of 1,000 from 10,000 to 20,000,000. */
+export function suggestedTopUpVnd(raw: string | null): number | undefined {
+  if (!raw || !/^\d+$/.test(raw)) return undefined
+  const amount = Number(raw)
+  if (!Number.isSafeInteger(amount) || amount < 10_000 || amount > 20_000_000 || amount % 1_000 !== 0) return undefined
+  return amount
+}
+
 /** Balance card, then two tabs: top up, and the statement (UNI-80 Q2, Q6, Q7). */
 export function WalletPanel() {
   const { t } = useTranslation()
   const router = useRouter()
   const params = useSearchParams()
   const active = walletTabOf(params.get("tab"))
-  const identityVerified = useIdentityVerified()
+  const suggestedAmount = suggestedTopUpVnd(params.get("amount"))
   const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
   const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
-  const [openHoldVnd, setOpenHoldVnd] = useState<number | null>(null)
   const [channel, setChannel] = useState<TopUpChannel>("NONE")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +49,6 @@ export function WalletPanel() {
       try {
         const balance = await getWalletBalance(accountId)
         setBalanceVnd(balance.balanceVnd)
-        setOpenHoldVnd(balance.openHoldVnd ?? 0)
         setChannel(balance.topUpChannel ?? "NONE")
       } catch (err) {
         setError(err instanceof ApiError && err.message ? err.message : t("wallet.loadError", { fallback: "Không tải được thông tin ví" }))
@@ -77,22 +81,33 @@ export function WalletPanel() {
     }
   }, [loadBalance, t])
 
-  const openTab = (tab: WalletTab) => router.replace(`/wallet?tab=${tab}`)
+  const rawReturn = params.get("returnTo")
+  const returnTo = rawReturn && rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : null
+  const openTab = (tab: WalletTab) => {
+    const query = new URLSearchParams({ tab })
+    if (returnTo) query.set("returnTo", returnTo)
+    router.replace(`/wallet?${query.toString()}`)
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHero
         compact
-        title={t("wallet.title", { fallback: "Ví" })}
+        title={t("wallet.title", { fallback: "Nạp tiền vé" })}
         subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })}
         icon={WalletOutlined}
       />
 
-      <Link href="/spending" className="self-start text-sm font-semibold text-primary">
-        {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
-      </Link>
-
-      {identityVerified === false ? <IdentityRequiredNotice /> : null}
+      <div className="flex flex-wrap gap-4">
+        {returnTo ? (
+          <Link href={returnTo} className="text-sm font-semibold text-primary">
+            {t("wallet.backToOrder", { fallback: "Quay lại xác nhận đơn" })}
+          </Link>
+        ) : null}
+        <Link href="/spending" className="text-sm font-semibold text-primary">
+          {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
+        </Link>
+      </div>
 
       {error ? <Alert type="error" showIcon title={error} /> : null}
 
@@ -107,12 +122,6 @@ export function WalletPanel() {
             <div className="min-w-0">
               <p className="m-0 text-xs font-medium text-text-muted">{t("wallet.balanceCaption", { fallback: "Số dư" })}</p>
               <p className="m-0 text-3xl font-bold tabular-nums text-primary">{balanceVnd != null ? formatVnd(balanceVnd) : "—"}</p>
-              {openHoldVnd != null && openHoldVnd > 0 ? (
-                <p className="m-0 mt-1 text-sm text-text-muted">
-                  {t("wallet.openHoldLabel", { fallback: "Đang tạm giữ" })}: <span className="font-semibold tabular-nums text-text">{formatVnd(openHoldVnd)}</span>
-                  <span className="block text-xs">{t("wallet.openHoldHint", { fallback: "Quên quẹt xuống thì khoản này không được hoàn." })}</span>
-                </p>
-              ) : null}
             </div>
             {active !== "topup" && transitAccountId ? (
               <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => openTab("topup")}>
@@ -138,10 +147,10 @@ export function WalletPanel() {
                     <WalletTopUpForm
                       transitAccountId={transitAccountId}
                       channel={channel}
+                      initialAmountVnd={suggestedAmount}
                       onDone={() => openTab("ledger")}
                       onCredited={(posted) => {
                         setBalanceVnd(posted.balanceVnd)
-                        setOpenHoldVnd(posted.openHoldVnd ?? 0)
                         setRefreshToken((n) => n + 1)
                       }}
                     />

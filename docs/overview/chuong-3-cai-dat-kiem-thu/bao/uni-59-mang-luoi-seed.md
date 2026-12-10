@@ -57,6 +57,8 @@ Mục tiêu 1 (bảng tuyến - nhà vận hành và dữ liệu mẫu đúng s�
 
 Kết quả ghi nhận ngày 02/11/2026. Về sau bộ dữ liệu mẫu được thay đổi theo nhật ký thiết kế, và bản ghi kiểm thử không có lần chạy sau ngày đó [3] [5]. Việc tạo biến thể lộ trình mới khi đổi điểm dừng và màn hình quản trị mạng lưới chưa xây dựng [4].
 
+Cập nhật 07/12/2026 (UNI-97, câu hỏi Q92 đến Q96). Bảng tuyến chỉ nhận mã phương tiện có trong bảng phương tiện: bản di chuyển `V55__route_mode_fk.sql` thêm khóa ngoại `FK_tblRoute_Mode` từ cột mã phương tiện của tuyến đến bảng phương tiện, chặn xóa phương tiện đang có tuyến, và thêm chỉ mục `IX_tblRoute_Mode`. Không đổi cột hay bảng nào, và bản di chuyển `V03` giữ nguyên. Thiết kế đã có quan hệ này từ trước, nhưng `V03` chưa tạo (`docs/database/02-organization-network.md`, mục 5 và nhật ký thiết kế ngày 07/12/2026). Chỉ bảng tuyến được thêm; ba bảng chuyến đi, phương tiện và dòng phân bổ vé tháng cũng thiếu khóa này và còn để mở (`.vibe/UNI-97/SPECS.md`, G-FK2). Kết quả kiểm thử của thay đổi này nằm ở `.vibe/UNI-97/TEST.md` (T-FK1 đến T-FK6, đạt); ngày chạy 07/12/2026 không nằm trong bảng 16 ca ở mục 3.3.
+
 ## 3.6. Tham chiếu mã nguồn
 
 | Khái niệm | Tên trong mã | Vị trí |

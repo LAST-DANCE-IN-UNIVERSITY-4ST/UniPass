@@ -276,18 +276,32 @@ erDiagram
   tblPassenger {
     uuid PassengerId PK
   }
+  tblUserAccount ||--o{ tblUserAccount : CreatedBy
+  tblUserAccount ||--o{ tblUserAccount : UpdatedBy
   tblUserAccount ||--o{ tblStaff : StaffId
   tblOrganization ||--o{ tblStaff : OrganizationId
+  tblUserAccount ||--o{ tblStaff : CreatedBy
+  tblUserAccount ||--o{ tblStaff : UpdatedBy
+  tblUserAccount ||--o{ tblRole : CreatedBy
+  tblUserAccount ||--o{ tblRole : UpdatedBy
+  tblUserAccount ||--o{ tblPermission : CreatedBy
+  tblUserAccount ||--o{ tblPermission : UpdatedBy
   tblRole ||--o{ tblRolePermission : RoleId
   tblPermission ||--o{ tblRolePermission : PermissionId
   tblUserAccount ||--o{ tblUserRole : UserAccountId
   tblRole ||--o{ tblUserRole : RoleId
   tblOrganization |o--o{ tblUserRole : OrganizationId
   tblUserAccount ||--o{ tblUserRole : GrantedBy
+  tblUserAccount ||--o{ tblUserRole : CreatedBy
+  tblUserAccount ||--o{ tblUserRole : UpdatedBy
   tblUserAccount ||--o{ tblMfaFactor : UserAccountId
+  tblUserAccount ||--o{ tblMfaFactor : CreatedBy
+  tblUserAccount ||--o{ tblMfaFactor : UpdatedBy
   tblUserSession ||--o{ tblUserSession_ATTRIBUTES : SESSION_PRIMARY_ID
   tblSettlementRun |o--o{ tblSettlementRun : AdjustsRunId
   tblUserAccount ||--o{ tblSettlementRun : CalculatedBy
+  tblUserAccount ||--o{ tblSettlementRun : CreatedBy
+  tblUserAccount ||--o{ tblSettlementRun : UpdatedBy
   tblSettlementRun ||--o{ tblSettlementLine : SettlementRunId
   tblOperatorStatement |o--o{ tblSettlementLine : OperatorStatementId
   tblOrganization ||--o{ tblSettlementLine : OrganizationId
@@ -295,11 +309,15 @@ erDiagram
   tblPassAllocation |o--o{ tblSettlementLine : SourcePassAllocationId
   tblSettlementRun ||--o{ tblOperatorStatement : SettlementRunId
   tblOrganization ||--o{ tblOperatorStatement : OrganizationId
+  tblUserAccount ||--o{ tblOperatorStatement : CreatedBy
+  tblUserAccount ||--o{ tblOperatorStatement : UpdatedBy
   tblUserAccount |o--o{ tblOperatorStatement : ConfirmedBy
   tblSettlementRun ||--o{ tblSettlementApproval : SettlementRunId
   tblApprovalPolicy ||--o{ tblSettlementApproval : StepNo
   tblUserAccount ||--o{ tblSettlementApproval : DecidedBy
   tblApprovalPolicy ||--o{ tblSettlementApproval : ApprovalPolicyId
+  tblUserAccount ||--o{ tblApprovalPolicy : CreatedBy
+  tblUserAccount ||--o{ tblApprovalPolicy : UpdatedBy
   tblOperatorStatement |o--o{ tblStatementEvidence : OperatorStatementId
   tblUserAccount ||--o{ tblStatementEvidence : UploadedBy
   tblSettlementRun |o--o{ tblStatementEvidence : SettlementRunId

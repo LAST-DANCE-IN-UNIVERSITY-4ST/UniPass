@@ -12,7 +12,7 @@ import vn.unipass.enums.SubsidyCalcStatus;
  * One month of free-ticket revenue: who rode free and who rode on a month pass, how far, the average priority month price, and the
  * resulting value per free rider and total, all whole numbers so the month can be rebuilt. The id is assigned by the code. One live
  * (not VOID) row per month; a recalculation marks the old row VOID first (UNI-99 Q11).
- * Source: V57 tblFreeTicketMonthlyCalc, docs/database/08-revenue-clearing.md §4.5.
+ * Source: V59 tblFreeTicketMonthlyCalc, docs/database/08-revenue-clearing.md §4.5.
  */
 @Getter
 @Setter

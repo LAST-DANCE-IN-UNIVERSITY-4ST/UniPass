@@ -38,7 +38,8 @@ describe("SidebarNavigation", () => {
     expect(screen.getByText("Duyệt bù trừ")).toBeDefined()
     expect(screen.getByText("Quản lý nhân viên")).toBeDefined()
     expect(screen.getByText("Cổng soát vé")).toBeDefined()
-    expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
+    // UNI-97 Q19: this user holds OPERATOR_STAFF, whose fraud alert review page is now in the menu.
+    expect(screen.getByText("Cảnh báo gian lận")).toBeDefined()
 
     // Does not render passenger items
     expect(screen.queryByText("Vé của tôi")).toBeNull()
@@ -116,7 +117,7 @@ describe("SidebarNavigation", () => {
 
     expect(screen.getByText("Trang chủ")).toBeDefined()
     expect(screen.getByText("Vé")).toBeDefined()
-    expect(screen.getByText("Ví")).toBeDefined()
+    expect(screen.getByText("Nạp tiền vé")).toBeDefined()
     expect(screen.getByText("Chuyến đi")).toBeDefined()
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
 

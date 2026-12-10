@@ -15,7 +15,7 @@ public interface PassengerFacePhotoService {
     int saveApplicationPhotos(UUID userAccountId, UUID passengerEntitlementId, List<MultipartFile> photos);
 
     /** The front or back photo of the rider's approved citizen ID, for the staff who review an application. */
-    DownloadedEvidence downloadIdPhoto(UUID passengerEntitlementId, String side);
+    DownloadedEvidence downloadIdPhoto(UUID passengerEntitlementId, String side, UUID reviewerUserAccountId);
 
     /** One face photo of an approved concession, for the staff at the gate who check the person who tapped. */
     DownloadedEvidence downloadGatePortrait(UUID passengerEntitlementId, Long evidenceId);

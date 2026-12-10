@@ -3,14 +3,10 @@ package vn.unipass.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.unipass.domain.auth.OtpPurpose;
-import vn.unipass.dto.response.refund.ConcessionRefundReceiptResponse;
 
 /** UNI-98 TEST.md T1–T3, T13: the OTP, top-up receipt and refund mails use the shared frame and keep their wording and values (SPECS B1, B7, B8). */
 class SharedMailLayoutTest {
@@ -40,20 +36,6 @@ class SharedMailLayoutTest {
 
         assertThat(mail.subject()).isEqualTo("[UniPass] Biên lai nạp tiền thành công");
         assertThat(mail.html()).contains(BRAND, FOOTER, "100.000đ", "250.000đ", "L-1", "ACC-1", "Nguyễn Văn An").doesNotContain("<a href").doesNotContain("{{");
-    }
-
-    @Test
-    @DisplayName("T3 the refund mail is in the shared frame with the button 'Xem hóa đơn hoàn tiền' to the given address, the amount and the receipt number as before")
-    void t3_refundMail() {
-        ConcessionRefundReceiptResponse.Line line = new ConcessionRefundReceiptResponse.Line("TK-202610-0000001", "MULTI_MONTH", 200_000, 100_000, 100_000,
-                30, 9, LocalDate.parse("2026-11-10"), 30_000);
-        ConcessionRefundReceiptResponse receipt = new ConcessionRefundReceiptResponse(UUID.randomUUID(), "HT-202611-000001", "Học sinh, sinh viên",
-                "Nguyễn Văn An", "NQ 07/2019/NQ-HĐND", OffsetDateTime.parse("2026-11-10T10:00:00+07:00"), 30_000, 530_000, List.of(line));
-
-        RefundReceiptMailTemplate.RefundMail mail = RefundReceiptMailTemplate.fromClasspath().render(receipt, "https://unipass.example/receipts/R1");
-
-        assertThat(mail.html()).contains(BRAND, FOOTER, "+30.000đ", "HT-202611-000001", "href=\"https://unipass.example/receipts/R1\"").doesNotContain("{{");
-        assertThat(count(mail.html(), ">Xem hóa đơn hoàn tiền</a>")).isEqualTo(1);
     }
 
     @Test

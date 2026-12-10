@@ -40,6 +40,7 @@ export type CccdOcrDto = {
   placeOfOrigin?: string | null
   placeOfResidence?: string | null
   issueDate?: string | null
+  placeOfIssue?: string | null
   expiryDate?: string | null
   features?: string | null
   documentTypeFront?: string | null

@@ -51,3 +51,4 @@ Ghi chú cổng: hook `.cursor/hooks/gate-step.mjs` đọc `CLAUDE_PROJECT_DIR` 
 | 2026-12-09 | 4 | verify done | Test của UNI-99 đạt; REVIEW.md, REVIEW-2.md (1/3 trước khi R1–R4 được trả lời); R1–R4 "theo đề xuất"; `docs/api/` sinh lại |
 | 2026-12-09 | 4 | approve 4 | Người vận hành gõ `approve 4` |
 | 2026-12-09 | 5 | deliver | `DELIVERY.md` viết, file đã stage, chờ người vận hành commit và `approve 5` |
+| 2026-12-10 | merge | merge develop vào feat/UNI-99: hai migration cùng số V57 (UNI-97 short_balance_notice đã chung, UNI-99 free_ticket_subsidy); đổi migration của UNI-99 thành V59__free_ticket_subsidy.sql, sửa chú thích và tài liệu, SchemaMigrationTest chờ phiên bản 59 |

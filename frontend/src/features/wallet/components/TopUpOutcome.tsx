@@ -20,6 +20,8 @@ export interface TopUpOutcomeProps {
   balanceVnd?: number | null
   /** "Về ví". */
   onBackToWallet: () => void
+  /** "Hiện mã QR lên xe ngay" after a credit, so the rider can board. */
+  onShowQr?: () => void
   /** "Nạp thêm": back to the amount form. */
   onTopUpMore?: () => void
   /** "Xem biên lai", only when a receipt can be built. */
@@ -131,15 +133,14 @@ export function TopUpOutcome(props: TopUpOutcomeProps) {
             {t("wallet.scan.restart", { fallback: "Tạo mã mới" })}
           </Button>
         ) : null}
-        {kind === "paid" ? (
-          <Button type="primary" size="large" block onClick={props.onBackToWallet}>
-            {t("wallet.scan.backToWallet", { fallback: "Về ví" })}
+        {kind === "paid" && props.onShowQr ? (
+          <Button type="primary" size="large" block onClick={props.onShowQr}>
+            {t("wallet.showBoardingQr", { fallback: "Hiện mã QR lên xe ngay" })}
           </Button>
-        ) : (
-          <Button size="large" block onClick={props.onBackToWallet}>
-            {t("wallet.scan.backToWallet", { fallback: "Về ví" })}
-          </Button>
-        )}
+        ) : null}
+        <Button type={kind === "paid" && props.onShowQr ? "default" : kind === "paid" ? "primary" : "default"} size="large" block onClick={props.onBackToWallet}>
+          {t("wallet.scan.backToWallet", { fallback: "Về ví" })}
+        </Button>
         {kind === "paid" && props.onReceipt ? (
           <Button size="large" block onClick={props.onReceipt}>
             {t("wallet.result.viewReceipt", { fallback: "Xem biên lai" })}
