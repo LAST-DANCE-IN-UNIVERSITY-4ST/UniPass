@@ -151,6 +151,7 @@ public enum ErrorCode {
     FREE_SUBSIDY_PRICE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Chưa có giá vé tháng ưu tiên của tháng này, chưa tính được trợ giá"),
     RING1_SUBSIDY_RIDE_INCOMPLETE(HttpStatus.UNPROCESSABLE_ENTITY, "Có chuyến miễn phí Vành đai 1 thiếu cự ly hoặc đơn giá, chưa tính được trợ giá"),
     SETTLEMENT_SUBSIDY_PERIOD_UNSUPPORTED(HttpStatus.UNPROCESSABLE_ENTITY, "Trợ giá chỉ tính cho kỳ của một tháng dương lịch"),
+    STATEMENT_REVENUE_PASS_UNIT_UNKNOWN(HttpStatus.UNPROCESSABLE_ENTITY, "Có dòng vé thời gian có sản phẩm không thuộc loại ngày, tuần hoặc tháng, chưa chia được doanh thu theo loại vé"),
 
     // --- UNI-67: STATEMENTS & EVIDENCE ---
     STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sao kê"),

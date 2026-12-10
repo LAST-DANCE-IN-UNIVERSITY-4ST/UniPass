@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.domain.auth.RoleGrantValidity;
+import vn.unipass.domain.clearing.StatementRevenueBreakdown;
 import vn.unipass.domain.clearing.PassAllocationWindow;
 import vn.unipass.domain.clearing.SettlementCalculation;
 import vn.unipass.domain.clearing.SettlementCalculation.LineDraft;
@@ -138,6 +139,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
     SettlementLineEnricher settlementLineEnricher;
+    StatementRevenueReader statementRevenueReader;
     Clock clock;
     SettlementNotifier settlementNotifier;
 
@@ -432,9 +434,10 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .findAllById(statements.stream().map(OperatorStatement::getOrganizationId).toList()).stream()
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
 
+        Map<Integer, StatementRevenueBreakdown> revenue = statementRevenueReader.ofRunVersion(settlementRunId, targetVersion);
         return statements.stream()
                 .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
-                        deadlineOf(run, statement)))
+                        deadlineOf(run, statement), StatementRevenueReader.breakdownOf(revenue, statement.getOrganizationId())))
                 .toList();
     }
 
@@ -509,11 +512,12 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         List<SettlementLine> lines = settlementLineRepository
                 .findBySettlementRunIdAndRunVersionAndOrganizationIdOrderBySettlementLineId(run.getSettlementRunId(),
                         run.getRunVersion(), organizationId);
+        Map<Integer, StatementRevenueBreakdown> revenue = statementRevenueReader.ofRunVersion(run.getSettlementRunId(), run.getRunVersion());
         return SettlementRunDetailResponse.builder()
                 .run(settlementRunMapper.toHeader(run))
                 .statements(statements.stream()
                         .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
-                                deadlineOf(run, statement)))
+                                deadlineOf(run, statement), StatementRevenueReader.breakdownOf(revenue, statement.getOrganizationId())))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
                 .voidable(isVoidable(run))
@@ -535,11 +539,12 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
         List<SettlementLine> lines = settlementLineRepository
                 .findBySettlementRunIdAndRunVersionOrderBySettlementLineId(run.getSettlementRunId(), run.getRunVersion());
+        Map<Integer, StatementRevenueBreakdown> revenue = statementRevenueReader.ofRunVersion(run.getSettlementRunId(), run.getRunVersion());
         return SettlementRunDetailResponse.builder()
                 .run(settlementRunMapper.toSummary(run))
                 .statements(statements.stream()
                         .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
-                                deadlineOf(run, statement)))
+                                deadlineOf(run, statement), StatementRevenueReader.breakdownOf(revenue, statement.getOrganizationId())))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
                 .voidable(isVoidable(run))

@@ -20,6 +20,61 @@ import { PrintReportButton } from "./PrintReportButton"
 import { buildBreakdownReportDoc } from "../lib/runReportDocs"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 
+const PAGE_SIZE_OPTIONS = ["5", "10", "20", "50", "100"]
+const DEFAULT_PAGE_SIZE = 5
+const MIN_PAGE_SIZE = Number(PAGE_SIZE_OPTIONS[0])
+
+// A line belongs to the scoped organization (all lines when the table is not scoped). Shared by the table and the ticket count.
+function isLineInScope(line: SettlementLine, isScoped: boolean, normalizedScopedOrg: string): boolean {
+  if (!isScoped) return true
+  const lineOrg = (line.organizationCode || "").toUpperCase()
+  if (lineOrg && lineOrg === normalizedScopedOrg) return true
+
+  const isMetroScope = normalizedScopedOrg.includes("METRO")
+  if (isMetroScope) {
+    return (
+      lineOrg === "METRO" ||
+      line.routeCode === "2A" ||
+      line.routeId === 20 ||
+      Boolean(line.routeName && line.routeName.toLowerCase().includes("metro"))
+    )
+  }
+  return (
+    lineOrg === "TRANSERCO" ||
+    line.routeCode === "01" ||
+    line.routeCode === "02" ||
+    Boolean(line.routeName && line.routeName.toLowerCase().includes("bác cổ")) ||
+    Boolean(line.routeName && line.routeName.toLowerCase().includes("gia lâm"))
+  )
+}
+
+// The ticket code a line is grouped under: the API ticket number, else one made from the allocation or the ride date.
+function ticketCodeOf(line: SettlementLine, idx: number): string {
+  const code = line.ticketNo || line.ticketCode
+  if (code) return code
+  if (line.sourcePassAllocationId) {
+    return `TK-${line.sourcePassAllocationId.slice(0, 8).toUpperCase()}`
+  }
+  if (line.sourceRideBusinessDate) {
+    return `VL-${line.sourceRideBusinessDate.replace(/-/g, "").slice(2)}`
+  }
+  return `TK-202610-${String(idx + 1).padStart(3, "0")}`
+}
+
+/**
+ * The number of root ticket rows the table shows for these lines, the same figure as "N vé gốc được thanh quyết toán" at the foot of
+ * the table: one per ticket code, a day of single rides counting as one (UNI-99-ui SPECS §1C, "Tổng số vé").
+ */
+export function countRootTickets(lines: SettlementLine[], scopedOrgCode?: string): number {
+  const normalizedScopedOrg = (scopedOrgCode || "").toUpperCase()
+  const isScoped = Boolean(normalizedScopedOrg)
+  return new Set(
+    lines
+      .filter((line) => isLineInScope(line, isScoped, normalizedScopedOrg))
+      .map((line, idx) => ticketCodeOf(line, idx))
+  ).size
+}
+
 export interface SettlementBreakdownTreeTableProps {
   lines?: SettlementLine[]
   scopedOrgCode?: string
@@ -29,6 +84,8 @@ export interface SettlementBreakdownTreeTableProps {
   extraActions?: React.ReactNode
   showOperatorFilter?: boolean
   showRouteFilter?: boolean
+  /** Hiện nút in báo cáo ở đầu bảng; mặc định có, màn sao kê đơn vị tắt vì đã có nút in của cả sao kê (UNI-99-ui §1G). */
+  showPrintButton?: boolean
   emptyDescription?: string
 }
 
@@ -76,6 +133,7 @@ export function SettlementBreakdownTreeTable({
   extraActions,
   showOperatorFilter = true,
   showRouteFilter = true,
+  showPrintButton = true,
   emptyDescription,
 }: SettlementBreakdownTreeTableProps) {
   const { t } = useTranslation()
@@ -85,6 +143,20 @@ export function SettlementBreakdownTreeTable({
   const [selectedOperator, setSelectedOperator] = useState<string>("ALL")
   const [selectedRoute, setSelectedRoute] = useState<string>("ALL")
   const [selectedTicketType, setSelectedTicketType] = useState<string>("ALL")
+  const [page, setPage] = useState({ current: 1, pageSize: DEFAULT_PAGE_SIZE })
+
+  // Đổi bộ lọc hoặc từ khóa: quay về trang 1 (UNI-99-ui SPECS §1.4)
+  const changeFilter =
+    <T,>(setter: (value: T) => void) =>
+    (value: T) => {
+      setter(value)
+      setPage((prev) => ({ ...prev, current: 1 }))
+    }
+
+  // Lật trang hoặc đổi cỡ trang; đổi cỡ trang thì về trang 1 (UNI-99-ui SPECS §1.2, §1.3)
+  const changePage = (current: number, pageSize: number) => {
+    setPage((prev) => ({ current: pageSize === prev.pageSize ? current : 1, pageSize }))
+  }
 
   const normalizedScopedOrg = (scopedOrgCode || "").toUpperCase()
   const isScoped = Boolean(normalizedScopedOrg)
@@ -96,29 +168,7 @@ export function SettlementBreakdownTreeTable({
     }
 
     // Filter by scoped organization if provided
-    const sourceLines = lines.filter((line) => {
-      if (!isScoped) return true
-      const lineOrg = (line.organizationCode || "").toUpperCase()
-      if (lineOrg && lineOrg === normalizedScopedOrg) return true
-
-      const isMetroScope = normalizedScopedOrg.includes("METRO")
-      if (isMetroScope) {
-        return (
-          lineOrg === "METRO" ||
-          line.routeCode === "2A" ||
-          line.routeId === 20 ||
-          (line.routeName && line.routeName.toLowerCase().includes("metro"))
-        )
-      } else {
-        return (
-          lineOrg === "TRANSERCO" ||
-          line.routeCode === "01" ||
-          line.routeCode === "02" ||
-          (line.routeName && line.routeName.toLowerCase().includes("bác cổ")) ||
-          (line.routeName && line.routeName.toLowerCase().includes("gia lâm"))
-        )
-      }
-    })
+    const sourceLines = lines.filter((line) => isLineInScope(line, isScoped, normalizedScopedOrg))
 
     if (sourceLines.length === 0) {
       return []
@@ -143,16 +193,7 @@ export function SettlementBreakdownTreeTable({
       })
 
       // Đọc Mã vé từ API (ticketNo hoặc ticketCode)
-      let ticketCode = line.ticketNo || line.ticketCode
-      if (!ticketCode) {
-        if (line.sourcePassAllocationId) {
-          ticketCode = `TK-${line.sourcePassAllocationId.slice(0, 8).toUpperCase()}`
-        } else if (line.sourceRideBusinessDate) {
-          ticketCode = `VL-${line.sourceRideBusinessDate.replace(/-/g, "").slice(2)}`
-        } else {
-          ticketCode = `TK-202610-${String(idx + 1).padStart(3, "0")}`
-        }
-      }
+      const ticketCode = ticketCodeOf(line, idx)
 
       let ticketType = t("clearing.ticketPassProrata", { fallback: "Vé tháng liên thông" })
       const ticketTypeCode = line.revenueClass || "PASS_PRORATA"
@@ -775,23 +816,25 @@ export function SettlementBreakdownTreeTable({
 
           <div className="flex items-center gap-2 flex-wrap">
             {extraActions}
-            <PrintReportButton
-              fileName={isScoped ? `Sao_ke_${scopedOrgCode}` : "Chi_tiet_tinh_toan_DTi"}
-              buildDefinition={(meta, tr) =>
-                buildBreakdownReportDoc(
-                  {
-                    title: isScoped
-                      ? `${tr("report.operatorStatement", { fallback: "Sao kê của" })} ${scopedOrgName ?? scopedOrgCode}`
-                      : tr("report.breakdownTitle", { fallback: "CHI TIẾT TÍNH TOÁN DOANH THU THEO VÉ VÀ TUYẾN" }),
-                    lines: isScoped
-                      ? lines.filter((line) => (line.organizationCode || "").toUpperCase() === normalizedScopedOrg)
-                      : lines,
-                    meta,
-                  },
-                  tr
-                )
-              }
-            />
+            {showPrintButton && (
+              <PrintReportButton
+                fileName={isScoped ? `Sao_ke_${scopedOrgCode}` : "Chi_tiet_tinh_toan_DTi"}
+                buildDefinition={(meta, tr) =>
+                  buildBreakdownReportDoc(
+                    {
+                      title: isScoped
+                        ? `${tr("report.operatorStatement", { fallback: "Sao kê của" })} ${scopedOrgName ?? scopedOrgCode}`
+                        : tr("report.breakdownTitle", { fallback: "CHI TIẾT TÍNH TOÁN DOANH THU THEO VÉ VÀ TUYẾN" }),
+                      lines: isScoped
+                        ? lines.filter((line) => (line.organizationCode || "").toUpperCase() === normalizedScopedOrg)
+                        : lines,
+                      meta,
+                    },
+                    tr
+                  )
+                }
+              />
+            )}
           </div>
         </div>
       )}
@@ -816,7 +859,7 @@ export function SettlementBreakdownTreeTable({
               })}
               prefix={<SearchOutlined className="text-text-muted" />}
               value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
+              onChange={(e) => changeFilter(setSearchKeyword)(e.target.value)}
               allowClear
               size="middle"
               className="text-xs"
@@ -829,7 +872,7 @@ export function SettlementBreakdownTreeTable({
               <Select
                 className="w-full text-xs"
                 value={selectedOperator}
-                onChange={setSelectedOperator}
+                onChange={changeFilter(setSelectedOperator)}
                 options={operatorOptions}
                 size="middle"
                 placeholder={t("clearing.selectOperator", { fallback: "Chọn đơn vị vận hành" })}
@@ -843,7 +886,7 @@ export function SettlementBreakdownTreeTable({
               <Select
                 className="w-full text-xs"
                 value={selectedRoute}
-                onChange={setSelectedRoute}
+                onChange={changeFilter(setSelectedRoute)}
                 options={routeOptions}
                 size="middle"
                 placeholder={t("clearing.selectRoute", { fallback: "Chọn tuyến" })}
@@ -856,7 +899,7 @@ export function SettlementBreakdownTreeTable({
             <Select
               className="w-full text-xs"
               value={selectedTicketType}
-              onChange={setSelectedTicketType}
+              onChange={changeFilter(setSelectedTicketType)}
               options={ticketTypeOptions}
               size="middle"
               placeholder={t("clearing.selectTicketType", { fallback: "Chọn loại vé" })}
@@ -881,6 +924,7 @@ export function SettlementBreakdownTreeTable({
                 setSelectedOperator("ALL")
                 setSelectedRoute("ALL")
                 setSelectedTicketType("ALL")
+                setPage((prev) => ({ ...prev, current: 1 }))
               }}
               className="text-xs"
             >
@@ -907,10 +951,23 @@ export function SettlementBreakdownTreeTable({
           columns={columns}
           dataSource={filteredTreeItems}
           rowKey="key"
-          pagination={false}
+          pagination={{
+            current: page.current,
+            pageSize: page.pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: PAGE_SIZE_OPTIONS,
+            hideOnSinglePage: filteredTreeItems.length <= MIN_PAGE_SIZE,
+            showTotal: (total, range) =>
+              t("clearing.paginationDisplay", {
+                from: range[0],
+                to: range[1],
+                total,
+                fallback: `Hiển thị ${range[0]}–${range[1]} / ${total} kết quả`,
+              }),
+            onChange: changePage,
+          }}
           size="middle"
           indentSize={28}
-          defaultExpandAllRows
           tableLayout="fixed"
           scroll={{ x: 1720 }}
           rowClassName={(record) =>

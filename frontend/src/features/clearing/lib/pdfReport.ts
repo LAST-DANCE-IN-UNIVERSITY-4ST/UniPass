@@ -24,6 +24,7 @@ export async function loadReportBranding(): Promise<ReportBranding> {
     line: readToken("--color-border") || "lightgray",
     soft: readToken("--color-primary-soft") || "whitesmoke",
     zebra: readToken("--color-surface-muted") || "whitesmoke",
+    chart: [1, 2, 3, 4, 5].map((n) => readToken(`--color-chart-${n}`)),
   }
 }
 

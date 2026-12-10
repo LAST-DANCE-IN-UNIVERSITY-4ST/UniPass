@@ -69,12 +69,13 @@ describe("reportDocs & runReportDocs (UNI-78 T30..T34)", () => {
   it("T30 buildStatementReportDoc includes statement number, operator name, boardings, distance and amount", () => {
     const input: StatementReportInput = {
       statement: mockStatement,
-      routeItems: [
+      routeTotals: [
         {
           routeId: 101,
           routeCode: "DEMO-BUS-01",
           routeName: "Tuyến xe buýt mẫu 01",
           boardingsCount: 20,
+          totalDistanceM: 50_000,
           totalDistanceKm: 50,
           amountVnd: 209924,
         },
@@ -124,7 +125,7 @@ describe("reportDocs & runReportDocs (UNI-78 T30..T34)", () => {
 
     const input: StatementReportInput = {
       statement: incompleteStatement,
-      routeItems: [],
+      routeTotals: [],
       lines: incompleteLine,
       meta: mockMeta,
     }
@@ -221,7 +222,7 @@ describe("reportDocs & runReportDocs (UNI-78 T30..T34)", () => {
   it("T34 creates real PDF definition and verifies valid doc structure", () => {
     const input: StatementReportInput = {
       statement: mockStatement,
-      routeItems: [],
+      routeTotals: [],
       lines: mockLines,
       meta: mockMeta,
     }

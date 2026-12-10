@@ -46,7 +46,7 @@ const serialize = (doc: unknown): string => JSON.stringify(doc)
 
 describe("statement report (T27, T36)", () => {
   it("T27 the status is printed in words, with the deadline, the confirmer, the comment and the files; no raw code", () => {
-    const doc = serialize(buildStatementReportDoc({ statement: statement(), evidenceFiles: [evidence], routeItems: [], lines: [], meta }, t))
+    const doc = serialize(buildStatementReportDoc({ statement: statement(), evidenceFiles: [evidence], routeTotals: [], lines: [], meta }, t))
 
     expect(doc).toContain("Đã xác nhận")
     expect(doc).not.toContain("CONFIRMED")
@@ -59,7 +59,7 @@ describe("statement report (T27, T36)", () => {
   it("T27 a statement the system confirmed says so, and one with no net figure prints a dash for it, not the gross", () => {
     const doc = serialize(
       buildStatementReportDoc(
-        { statement: statement({ status: "AUTO_CONFIRMED", autoConfirmed: true, grossRevenueVnd: 777_777, netPayableVnd: undefined }), routeItems: [], lines: [], meta },
+        { statement: statement({ status: "AUTO_CONFIRMED", autoConfirmed: true, grossRevenueVnd: 777_777, netPayableVnd: undefined }), routeTotals: [], lines: [], meta },
         t
       )
     )
@@ -69,8 +69,8 @@ describe("statement report (T27, T36)", () => {
   })
 
   it("T36 the files come from the evidence next to the statement, and a statement with none prints a dash for them", () => {
-    const withFiles = serialize(buildStatementReportDoc({ statement: statement(), evidenceFiles: [evidence], routeItems: [], lines: [], meta }, t))
-    const without = serialize(buildStatementReportDoc({ statement: statement(), routeItems: [], lines: [], meta }, t))
+    const withFiles = serialize(buildStatementReportDoc({ statement: statement(), evidenceFiles: [evidence], routeTotals: [], lines: [], meta }, t))
+    const without = serialize(buildStatementReportDoc({ statement: statement(), routeTotals: [], lines: [], meta }, t))
 
     expect(withFiles).toContain("doi-chieu.pdf")
     expect(without).not.toContain("doi-chieu.pdf")
@@ -128,7 +128,7 @@ describe("debit lines (T30)", () => {
   ]
 
   it("T30 the credit total and the debit line are printed apart, in the statement, the operator page and the breakdown", () => {
-    const statementDoc = serialize(buildStatementReportDoc({ statement: statement(), routeItems: [], lines, meta }, t))
+    const statementDoc = serialize(buildStatementReportDoc({ statement: statement(), routeTotals: [], lines, meta }, t))
     const runDoc = serialize(buildRunReportDoc({ run: run({ lines }), meta }, t))
     const breakdown = serialize(buildBreakdownReportDoc({ title: "Chi tiết", lines, meta }, t))
 

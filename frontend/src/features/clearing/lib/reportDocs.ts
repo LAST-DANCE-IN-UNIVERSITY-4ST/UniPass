@@ -5,10 +5,11 @@ import type {
   SettlementLine,
   StatementEvidence,
   StatementProgress,
-  StatementRouteItem,
+  StatementRouteTotal,
 } from "../../../types/clearing"
 import type { Translate } from "../../../lib/i18n/i18nContext"
 import { basisSection } from "./reportBasis"
+import { routeShareChart, seriesColors, shareChart, type ShareRow, type ShareSlice } from "./reportCharts"
 import {
   formatDateTime,
   formatMoneyVnd,
@@ -43,6 +44,8 @@ export interface ReportBranding {
   soft?: string
   /** Very light grey, for the figure cards. Falls back to `line`. */
   zebra?: string
+  /** The five series colors of the charts (tokens --color-chart-1..5). Falls back to plain names. */
+  chart?: string[]
 }
 
 export interface ReportMeta {
@@ -56,7 +59,10 @@ export interface StatementReportInput {
   statement: OperatorStatementSummary
   /** The evidence files of the statement; the statement detail sends them next to the statement, not inside it. */
   evidenceFiles?: StatementEvidence[]
-  routeItems: StatementRouteItem[]
+  /** Boardings, distance and money per route over all the revenue lines of the operator (UNI-99-ui SPECS §1C.2). */
+  routeTotals: StatementRouteTotal[]
+  /** The number of root ticket rows of the breakdown table, the "Tổng số vé" of the screen (UNI-99-ui SPECS §1C.7). */
+  totalTickets?: number
   lines: SettlementLine[]
   progress?: StatementProgress
   meta: ReportMeta
@@ -413,11 +419,11 @@ export function lineTable(lines: SettlementLine[], t: Translate, branding?: Repo
 
 /** The statement of one operator: header, figures, route summary and the detail lines. Source: UNI-78 SPECS Q16; UNI-98 Q16, G1, G2, G4, G6. */
 export function buildStatementReportDoc(input: StatementReportInput, t: Translate): PdfDocDefinition {
-  const { statement, evidenceFiles, routeItems, lines, progress, meta } = input
+  const { statement, evidenceFiles, routeTotals, totalTickets, lines, progress, meta } = input
   const { branding } = meta
-  const boardings = routeItems.reduce((acc, r) => acc + r.boardingsCount, 0)
-  const distanceKm = routeItems.reduce((acc, r) => acc + (r.totalDistanceKm ?? 0), 0)
-  const amount = routeItems.reduce((acc, r) => acc + (r.amountVnd ?? 0), 0)
+  const boardings = routeTotals.reduce((acc, r) => acc + r.boardingsCount, 0)
+  const distanceKm = routeTotals.reduce((acc, r) => acc + r.totalDistanceM, 0) / 1000
+  const amount = routeTotals.reduce((acc, r) => acc + r.amountVnd, 0)
 
   const confirmed = progress?.statements.filter((s) => s.status === "CONFIRMED" || s.status === "AUTO_CONFIRMED").length
   const confirmer = statement.autoConfirmed || statement.status === "AUTO_CONFIRMED"
@@ -441,25 +447,59 @@ export function buildStatementReportDoc(input: StatementReportInput, t: Translat
       }`,
     ])
   }
+  if (totalTickets !== undefined) {
+    info.push([t("report.totalTickets", { fallback: "Tổng số vé" }), String(totalTickets)])
+  }
   info.push([t("report.evidenceFiles", { fallback: "Tệp bằng chứng" }), evidenceList(evidenceFiles ?? statement.evidenceFiles)])
 
-  const routeRows = routeItems.map((r) => [
-    cell(text(r.routeCode)),
-    cell(text(r.routeName)),
-    cell(text(r.modeName ?? r.transportMode)),
-    cell(String(r.boardingsCount), "right"),
-    cell(km(r.totalDistanceKm, r.totalDistanceM), "right"),
-    cell(money(r.amountVnd), "right"),
-  ])
-  const fill = softOf(branding)
-  routeRows.push([
-    cell(t("report.total", { fallback: "Tổng cộng" }), "left", true, fill),
-    cell("", "left", false, fill),
-    cell("", "left", false, fill),
-    cell(String(boardings), "right", true, fill),
-    cell(km(distanceKm), "right", true, fill),
-    cell(money(amount), "right", true, fill),
-  ])
+  const colors = seriesColors(branding)
+  const kindRows: ShareRow[] = [
+    { label: t("report.revenueSingleRide", { fallback: "Vé lượt" }), value: statement.singleRideRevenueVnd ?? 0, color: colors[0] },
+    { label: t("report.revenueDayPass", { fallback: "Vé ngày" }), value: statement.dayPassRevenueVnd ?? 0, color: colors[1] },
+    { label: t("report.revenueWeekPass", { fallback: "Vé tuần" }), value: statement.weekPassRevenueVnd ?? 0, color: colors[2] },
+    { label: t("report.revenueMonthPass", { fallback: "Vé tháng" }), value: statement.monthPassRevenueVnd ?? 0, color: colors[3] },
+    { label: t("report.revenueFree", { fallback: "Vé miễn phí" }), value: statement.freeRevenueVnd ?? 0, color: colors[4] },
+  ]
+  const kindChart = shareChart({
+    total: statement.totalRevenueVnd ?? kindRows.reduce((acc, r) => acc + r.value, 0),
+    totalLabel: t("report.revenueTotal", { fallback: "Tổng doanh thu" }),
+    slices: kindRows.map<ShareSlice>((r) => ({ name: r.label, value: r.value, color: r.color })),
+    rows: kindRows,
+    branding,
+  })
+
+  // Routes: the donut folds the smallest into one grey slice when there are more than five; the list always shows every route
+  // from the most revenue to the least (UNI-99-ui SPECS §1G.5, §1G.6).
+  const rankedRoutes = [...routeTotals].sort((a, b) => b.amountVnd - a.amountVnd)
+  const folds = rankedRoutes.length > colors.length
+  const separate = folds ? colors.length - 1 : rankedRoutes.length
+  const tripsUnit = t("report.unitTrips", { fallback: "lượt" })
+  const routeRows = rankedRoutes.map<ShareRow>((r, index) => ({
+    rank: index + 1,
+    label:
+      r.routeId === null || r.routeId === undefined
+        ? t("report.routeUnassigned", { fallback: "Chưa gắn tuyến" })
+        : `${text(r.routeCode)} ${r.routeName ?? ""}`.trim(),
+    sub: `${r.boardingsCount} ${tripsUnit} • ${km(undefined, r.totalDistanceM)}`,
+    value: r.amountVnd,
+    color: colors[index < separate ? index : colors.length - 1],
+  }))
+  const routeSlices = routeRows.slice(0, separate).map<ShareSlice>((r) => ({ name: r.label, value: r.value, color: r.color }))
+  let otherNote: string | undefined
+  if (folds) {
+    const restValue = routeRows.slice(separate).reduce((acc, r) => acc + r.value, 0)
+    const othersLabel = t("report.routeOthers", { count: routeRows.length - separate, fallback: `Tuyến khác (${routeRows.length - separate} tuyến)` })
+    routeSlices.push({ name: othersLabel, value: restValue, color: colors[colors.length - 1] })
+    otherNote = `${othersLabel}: ${amount > 0 ? (Math.round((restValue * 1000) / amount) / 10).toLocaleString("vi-VN") : "0"}%`
+  }
+  const routeChart = routeShareChart({
+    total: amount,
+    totalLabel: t("report.revenueTotal", { fallback: "Tổng doanh thu" }),
+    slices: routeSlices,
+    rows: routeRows,
+    otherNote,
+    branding,
+  })
 
   const content: PdfContent[] = [
     { text: t("report.statementTitle", { fallback: "BÁO CÁO CHI TIẾT SAO KÊ ĐƠN VỊ VẬN HÀNH" }), style: "title" },
@@ -481,20 +521,31 @@ export function buildStatementReportDoc(input: StatementReportInput, t: Translat
       branding
     ),
     keepTogether([
-      section(t("report.routeSummary", { fallback: "Thống kê theo tuyến" }), branding),
+      section(t("report.revenueByTicket", { fallback: "Doanh thu theo loại vé" }), branding),
       table(
-        [70, "*", 90, 50, 70, 90],
+        ["*", "*", "*", "*", "*", "*"],
         [
-          headerCell(t("report.routeCode", { fallback: "Mã tuyến" })),
-          headerCell(t("report.routeName", { fallback: "Tên tuyến" })),
-          headerCell(t("report.mode", { fallback: "Loại hình" })),
-          headerCell(t("report.boardings", { fallback: "Lượt" }), "right"),
-          headerCell(t("report.distance", { fallback: "Cự ly" }), "right"),
-          headerCell(t("report.amount", { fallback: "Số tiền" }), "right"),
+          headerCell(t("report.revenueSingleRide", { fallback: "Vé lượt" }), "right"),
+          headerCell(t("report.revenueDayPass", { fallback: "Vé ngày" }), "right"),
+          headerCell(t("report.revenueWeekPass", { fallback: "Vé tuần" }), "right"),
+          headerCell(t("report.revenueMonthPass", { fallback: "Vé tháng" }), "right"),
+          headerCell(t("report.revenueFree", { fallback: "Vé miễn phí" }), "right"),
+          headerCell(t("report.revenueTotal", { fallback: "Tổng doanh thu" }), "right"),
         ],
-        routeRows
+        [
+          [
+            cell(money(statement.singleRideRevenueVnd), "right"),
+            cell(money(statement.dayPassRevenueVnd), "right"),
+            cell(money(statement.weekPassRevenueVnd), "right"),
+            cell(money(statement.monthPassRevenueVnd), "right"),
+            cell(money(statement.freeRevenueVnd), "right"),
+            cell(money(statement.totalRevenueVnd), "right", true),
+          ],
+        ]
       ),
+      ...(kindChart ? [section(t("report.chartRevenueByKind", { fallback: "Biểu đồ doanh thu theo loại vé" }), branding), kindChart] : []),
     ]),
+    ...(routeChart ? [section(t("report.routeSummary", { fallback: "Doanh thu theo tuyến" }), branding), routeChart] : []),
   ]
   if (lines.length > 0) {
     content.push(section(t("report.lineDetail", { fallback: "Chi tiết theo vé và tuyến" }), branding), lineTable(lines, t, branding))

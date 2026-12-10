@@ -39,24 +39,15 @@ export function StatementRouteBreakdownTable({
     </div>
   )
 
-  const subtitleNode = (
-    <span>
-      Dữ liệu phân cấp Cha (Mã vé) • Con (Tuyến lùi vào trong) - Chỉ bao gồm các tuyến vận hành của{" "}
-      <span className="font-semibold text-text">
-        {orgName || (isMetroOrg ? "Hà Nội Metro" : "Transerco")}
-      </span>
-    </span>
-  )
-
   return (
     <SettlementBreakdownTreeTable
       lines={lines}
       scopedOrgCode={orgCode}
       scopedOrgName={orgName}
       title={titleNode}
-      subtitle={subtitleNode}
       showOperatorFilter={false}
       showRouteFilter={true}
+      showPrintButton={false}
       emptyDescription={`Đơn vị ${orgName || orgCode || ""} chưa có dữ liệu phân bổ tuyến trong kỳ thanh toán này.`}
     />
   )

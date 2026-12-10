@@ -29,6 +29,11 @@ export interface NavItem {
   permission?: string
   /** Allowed roles (matched against CurrentUser.roles) */
   roles?: readonly string[]
+  /**
+   * Roles whose holders still reach the route but do not see it in the sidebar. A user whose matching roles are all listed here gets
+   * no menu entry (UNI-99-ui SPECS §1D); a user who also holds another matching role keeps it.
+   */
+  menuExcludedRoles?: readonly string[]
   /** When true, omit from the sidebar and block direct URL access */
   hidden?: boolean
 }
@@ -66,6 +71,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
       "FINANCE_VIEWER",
       "AUDITOR",
     ],
+    // The three approvers open a statement from the approval screens, not from the menu (UNI-99-ui SPECS §1D)
+    menuExcludedRoles: ["CLEARING_APPROVER", "REGULATOR_APPROVER", "FINANCE_APPROVER"],
   },
   {
     key: "approvals",
@@ -246,10 +253,22 @@ export function holds(user: NavUser, item: NavItem): boolean {
   return false
 }
 
-/** Menu items of the user type that the user's role and permissions reach. */
+// True when every role that gives the user this item is one the item keeps out of the menu (UNI-99-ui SPECS §1D).
+function isExcludedFromMenu(user: NavUser, item: NavItem): boolean {
+  if (!item.menuExcludedRoles || !item.roles || !user.roles) {
+    return false
+  }
+  const grantingRoles = item.roles.filter((role) => user.roles?.includes(role))
+  return (
+    grantingRoles.length > 0 &&
+    grantingRoles.every((role) => item.menuExcludedRoles?.includes(role))
+  )
+}
+
+/** Menu items of the user type that the user's role and permissions reach and the menu shows. */
 export function getNavItemsForUser(user: NavUser): readonly NavItem[] {
   return getNavItemsForUserType(user.userType).filter(
-    (item) => !item.hidden && holds(user, item)
+    (item) => !item.hidden && holds(user, item) && !isExcludedFromMenu(user, item)
   )
 }
 

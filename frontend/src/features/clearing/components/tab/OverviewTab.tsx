@@ -1,8 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from "react"
-import { Table, Tag, Timeline, Select, Spin } from "antd"
-import type { TableColumnsType } from "antd"
+import { Tag, Timeline, Select, Spin } from "antd"
 import {
   WarningOutlined,
   InfoCircleOutlined,
@@ -28,23 +27,13 @@ import {
   formatStaffDisplayName,
 } from "../../lib/clearingFormat"
 import { getSettlementStatements, getOperatorStatement } from "../../../../services/clearingService"
+import { OrgRevenueTable } from "../OrgRevenueTable"
 import { useAuthStore } from "../../../../stores/authStore"
 import { useTranslation } from "../../../../lib/i18n/i18nContext"
 
 interface OverviewTabProps {
   run: SettlementRunDetail
   onTabChange?: (tabKey: string) => void
-}
-
-interface OrgRevenueRow {
-  key: string
-  orgCode: string
-  orgName: string
-  grossVnd: number
-  adjustVnd: number
-  subsidyVnd: number
-  netVnd: number
-  diffVnd: number
 }
 
 interface ActionTimelineEvent {
@@ -199,79 +188,8 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
     }
   }, [run.settlementRunId, run.runVersion])
 
-  // Build rows for each operator in current version
-  const rows: OrgRevenueRow[] = currentStatements.map((st) => ({
-    key: String(st.operatorStatementId),
-    orgCode: st.organizationCode,
-    orgName: st.organizationName || st.organizationCode,
-    grossVnd: st.grossRevenueVnd ?? 0,
-    adjustVnd: st.deductionVnd ?? 0,
-    subsidyVnd: st.subsidyVnd ?? 0,
-    netVnd: st.netPayableVnd ?? st.grossRevenueVnd ?? 0,
-    diffVnd: 0,
-  }))
-
-  const columns: TableColumnsType<OrgRevenueRow> = [
-    {
-      title: t("clearing.colOperator", { fallback: "Đơn vị vận hành" }),
-      dataIndex: "orgName",
-      key: "orgName",
-      render: (val: string, record) => (
-        <div className="flex items-center gap-2">
-          <div
-            className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-              record.orgCode === "METRO"
-                ? "bg-purple-100 text-purple-700"
-                : "bg-amber-100 text-amber-700"
-            }`}
-          >
-            {record.orgCode.charAt(0)}
-          </div>
-          <span className="font-semibold text-text">{val}</span>
-        </div>
-      ),
-    },
-    {
-      title: t("clearing.colGrossRevenue", { fallback: "Doanh thu gốc" }),
-      dataIndex: "grossVnd",
-      key: "grossVnd",
-      align: "right",
-      render: (val: number) => <span className="font-medium">{formatMoneyVnd(val)}</span>,
-    },
-    {
-      title: t("clearing.colAdjustment", { fallback: "Điều chỉnh" }),
-      dataIndex: "adjustVnd",
-      key: "adjustVnd",
-      align: "right",
-      render: (val: number) => <span className="text-text-muted">{formatMoneyVnd(val)}</span>,
-    },
-    {
-      title: t("clearing.colSubsidy", { fallback: "Trợ giá" }),
-      dataIndex: "subsidyVnd",
-      key: "subsidyVnd",
-      align: "right",
-      render: (val: number) => <span className="text-text-muted">{formatMoneyVnd(val)}</span>,
-    },
-    {
-      title: t("clearing.colNetRevenue", { fallback: "Tổng phân bổ" }),
-      dataIndex: "netVnd",
-      key: "netVnd",
-      align: "right",
-      render: (val: number) => <span className="font-bold text-primary">{formatMoneyVnd(val)}</span>,
-    },
-    {
-      title: t("clearing.colDifference", { fallback: "Chênh lệch" }),
-      dataIndex: "diffVnd",
-      key: "diffVnd",
-      align: "right",
-      render: (val: number) => <span className="text-text-muted">{formatMoneyVnd(val)}</span>,
-    },
-  ]
-
   // Total summary row
   const sumGross = currentStatements.reduce((acc, s) => acc + (s.grossRevenueVnd ?? 0), 0)
-  const sumAdjust = currentStatements.reduce((acc, s) => acc + (s.deductionVnd ?? 0), 0)
-  const sumSubsidy = currentStatements.reduce((acc, s) => acc + (s.subsidyVnd ?? 0), 0)
   const sumNet = currentStatements.reduce((acc, s) => acc + (s.netPayableVnd ?? s.grossRevenueVnd ?? 0), 0)
 
   const totalGross =
@@ -282,10 +200,6 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
       : sumNet > 0
       ? sumNet
       : totalGross
-  const totalSubsidy =
-    run.totalSubsidyVnd && run.totalSubsidyVnd > 0 ? run.totalSubsidyVnd : sumSubsidy
-  const totalDeduction =
-    run.totalDeductionVnd && run.totalDeductionVnd > 0 ? run.totalDeductionVnd : sumAdjust
 
   const disputedStatements = currentStatements.filter((s) => s.status === "DISPUTED")
   const disputedOrgNames = Array.from(
@@ -579,36 +493,7 @@ export function OverviewTab({ run, onTabChange }: OverviewTabProps) {
             <h3 className="text-sm font-bold text-text mb-3">
               {t("clearing.revenueAllocationResult", { fallback: "Kết quả phân bổ doanh thu" })}
             </h3>
-            <Table<OrgRevenueRow>
-              columns={columns}
-              dataSource={rows}
-              pagination={false}
-              size="small"
-              summary={() => (
-                <Table.Summary fixed>
-                  <Table.Summary.Row className="bg-surface-muted/60 font-bold">
-                    <Table.Summary.Cell index={0}>
-                      {t("clearing.totalSummary", { fallback: "Tổng cộng" })}
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={1} align="right">
-                      {formatMoneyVnd(totalGross)}
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={2} align="right">
-                      {formatMoneyVnd(totalDeduction)}
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={3} align="right">
-                      {formatMoneyVnd(totalSubsidy)}
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={4} align="right" className="text-primary">
-                      {formatMoneyVnd(totalNet)}
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={5} align="right">
-                      {formatMoneyVnd(0)}
-                    </Table.Summary.Cell>
-                  </Table.Summary.Row>
-                </Table.Summary>
-              )}
-            />
+            <OrgRevenueTable statements={currentStatements} />
           </div>
 
           {/* Cảnh báo tranh chấp nếu có */}

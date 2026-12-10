@@ -6,6 +6,9 @@ import java.util.Map;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import vn.unipass.domain.clearing.StatementRevenueBreakdown;
+import vn.unipass.domain.clearing.StatementRouteTotal;
+import vn.unipass.dto.response.clearing.StatementRouteTotalResponse;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
 import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementLineResponse;
@@ -55,8 +58,17 @@ public interface SettlementRunMapper {
     @Mapping(target = "confirmDeadlineAt", source = "confirmDeadlineAt")
     @Mapping(target = "autoConfirmed",
             expression = "java(statement.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED)")
+    @Mapping(target = "singleRideRevenueVnd", source = "revenue.singleRideVnd")
+    @Mapping(target = "dayPassRevenueVnd", source = "revenue.dayPassVnd")
+    @Mapping(target = "weekPassRevenueVnd", source = "revenue.weekPassVnd")
+    @Mapping(target = "monthPassRevenueVnd", source = "revenue.monthPassVnd")
+    @Mapping(target = "freeRevenueVnd", source = "revenue.freeVnd")
+    @Mapping(target = "totalRevenueVnd", source = "revenue.totalVnd")
     OperatorStatementResponse toStatement(OperatorStatement statement, Organization organization,
-            OffsetDateTime confirmDeadlineAt);
+            OffsetDateTime confirmDeadlineAt, StatementRevenueBreakdown revenue);
+
+    // The totals of one route of a statement (UNI-99-ui SPECS §1C.2, Q11).
+    StatementRouteTotalResponse toRouteTotal(StatementRouteTotal total);
 
     // One line of a run version (08 §4.9, UNI-66 Q11 (b)).
     @Mapping(target = "organizationCode", ignore = true)

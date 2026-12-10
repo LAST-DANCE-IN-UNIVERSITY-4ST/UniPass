@@ -1,4 +1,4 @@
-@theme {
+@theme static {
   --color-primary: #07965f;
   --color-primary-hover: #067d50;
   --color-primary-dark: #006b45;
@@ -26,6 +26,13 @@
   --color-warning-soft: #fff3d8;
   --color-danger: #d64545;
   --color-danger-soft: #fdeaea;
+
+  /* Categorical series of the statement charts: ticket kinds and measures. None of them is the Bus amber or the Metro green (UNI-99-ui) */
+  --color-chart-1: #1686d9;
+  --color-chart-2: #7b61c9;
+  --color-chart-3: #14a8b8;
+  --color-chart-4: #d9558a;
+  --color-chart-5: #6b7f99;
 
   --radius-sm: 8px;
   --radius-md: 12px;
