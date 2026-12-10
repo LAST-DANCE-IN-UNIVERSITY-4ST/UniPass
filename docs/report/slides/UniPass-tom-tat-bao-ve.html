@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UniPass — Tóm tắt bảo vệ</title>
+  <link rel="stylesheet" href="tom-tat-slides.css" />
+</head>
+<body>
+  <div class="deck-chrome" aria-hidden="true">
+    <button type="button" class="btn-fs" id="btn-fullscreen">Toàn màn hình (F)</button>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <span class="page-pill" id="page-pill">01 / 21</span>
+  </div>
+  <div class="tap-prev" aria-hidden="true"></div>
+  <div class="tap-next" aria-hidden="true"></div>
+
+  <main class="deck">
+      <section class="slide slide--title" data-slide>
+        <div class="slide-hero-bg" aria-hidden="true"></div>
+        <div class="slide-frame slide-frame--hero">
+          <div class="badge-row">
+            <span class="badge">Học viện Công nghệ Bưu chính Viễn thông</span>
+            <span class="badge">Khoa Công nghệ Thông tin</span>
+          </div>
+          <span class="transit-tag">Bus · Metro · BRT Hà Nội</span>
+          <h1>XÂY DỰNG HỆ THỐNG VÉ THEO TÀI KHOẢN LIÊN THÔNG<br />VÀ BÙ TRỪ DOANH THU CHO GIAO THÔNG CÔNG CỘNG HÀ NỘI</h1>
+          <p class="brand">UniPass</p>
+          <div class="meta-card">
+            <p class="meta-advisor"><span>Giáo viên hướng dẫn</span><strong>Trịnh Thị Vân Anh</strong></p>
+            <div class="meta-divider" aria-hidden="true"></div>
+            <p class="meta-label">Sinh viên thực hiện</p>
+            <ul class="meta-students">
+              <li>Ngô Tuấn Anh: <strong>B22DCCN024</strong></li>
+              <li>Đặng Quân Bảo: <strong>B22DCCN060</strong></li>
+              <li>Phạm Trung Kiên: <strong>B22DCCN439</strong></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Tổng quan</span>Cấu trúc đề tài</h2></header>
+          <div class="slide-body">
+            <div class="chapters">
+              <article class="chapter-card"><div class="ch-num">Chương I</div><div class="ch-title">Tổng quan đề tài</div><p>Vì sao chọn đề tài, nhóm muốn làm được gì, làm đến đâu và dùng công nghệ nào.</p></article>
+              <article class="chapter-card"><div class="ch-num">Chương II</div><div class="ch-title">Phân tích yêu cầu</div><p>Các tác nhân, use case và luồng nghiệp vụ của ba module <strong>Thu, Đo, Chia &amp; Duyệt</strong>.</p></article>
+              <article class="chapter-card"><div class="ch-num">Chương III</div><div class="ch-title">Thiết kế hệ thống</div><p>Kiến trúc, biểu đồ lớp, biểu đồ tuần tự và cơ sở dữ liệu theo từng module.</p></article>
+              <article class="chapter-card"><div class="ch-num">Chương IV</div><div class="ch-title">Cài đặt &amp; kiểm thử</div><p>Cách triển khai, các màn hình chính và kết quả chạy các ca kiểm thử bắt buộc.</p></article>
+              <article class="chapter-card"><div class="ch-num">Chương V</div><div class="ch-title">Kết luận</div><p>Những gì đã làm được, khó khăn gặp phải, bài học và hướng làm tiếp.</p></article>
+            </div>
+            <div class="row-note">
+              <div class="box box--ok"><strong>Thuận lợi:</strong> Hà Nội đã công bố <strong>QĐ 3316/QĐ-UBND</strong> với công thức và bảng giá cụ thể, nên nhóm có thể đối chiếu từng con số mình tính ra.</div>
+              <div class="box box--warn"><strong>Khó khăn:</strong> Quy định thay đổi trong lúc làm, và quy trình thực tế của Trung tâm khác với cách nhóm hiểu ban đầu, nên phải sửa thiết kế nhiều lần.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương I</span>Bài toán và lý do chọn đề tài</h2></header>
+          <div class="slide-body">
+            <ul>
+            <li>Từ <strong>01/09/2026</strong>, Hà Nội cho dùng chung <strong>vé ngày, vé tuần, vé tháng</strong> trên toàn bộ xe buýt có trợ giá và hai tuyến metro <strong>2A</strong> (Cát Linh – Hà Đông), <strong>3.1</strong> (Nhổn – Cầu Giấy).</li>
+            <li>Hành khách chỉ trả <strong>một lần</strong>, nhưng tiền đó thuộc về <strong>nhiều đơn vị vận hành</strong> khác nhau. Vậy phải biết khách là ai, đi tuyến nào, bao xa, rồi mới chia tiền được.</li>
+            <li>Giá vé lượt tính theo công thức: buýt <strong>3.000đ + 450đ/km</strong>, metro <strong>8.000đ + 850đ/km</strong>. Trả điện tử tính đúng số km, trả tiền mặt thì làm tròn lên hàng nghìn.</li>
+            <li>Nhóm chọn mô hình <strong>vé theo tài khoản</strong>: tiền và vé nằm trong tài khoản, còn thẻ hay mã QR chỉ là cách chạm vào tài khoản đó. Mỗi tài khoản chỉ có <strong>một thẻ đang dùng</strong>, mã QR đổi sau <strong>30 giây</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương I</span>Mục tiêu và các con số phải đúng</h2></header>
+          <div class="slide-body">
+            <ul>
+            <li><strong>Mục tiêu chung:</strong> một người dân có một hồ sơ, một thẻ, đi được cả buýt lẫn metro. Cuối tháng, tiền vé được chia đúng cho từng đơn vị và được hai cấp duyệt.</li>
+            <li><strong>Thu tiền:</strong> tính giá vé ở đúng một chỗ, ví ghi sổ chỉ thêm không sửa, bán ba loại vé liên thông, bấm thanh toán hai lần cũng không bị trừ tiền hai lần.</li>
+            <li><strong>Đo chuyến đi:</strong> ghi lại mỗi lần quẹt lên, quẹt xuống, ghép thành chuyến, biết khách đã đi bao nhiêu lần, bao nhiêu km trên từng tuyến.</li>
+            <li><strong>Chia và duyệt:</strong> chia tiền vé thời gian cho các tuyến, lập sao kê cho từng đơn vị, rồi qua hai cấp duyệt, người lập kỳ không được tự duyệt.</li>
+            <li>Các con số phải ra đúng: metro ga 1 đến ga 2 là <em class="kpi">8.595đ</em>, ga 1 đến ga 12 là <em class="kpi">18.625đ</em>, buýt tiền mặt 1 km là <em class="kpi">4.000đ</em>, vé 300.000đ chia thành <em class="kpi">216.585đ</em> và <em class="kpi">83.415đ</em>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--arch" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương III</span>Kiến trúc hệ thống</h2></header>
+          <div class="slide-body arch arch--simple">
+            <div class="arch-tier arch-tier--clients">
+              <span class="arch-tier-label">Người dùng</span>
+              <div class="arch-node arch-node--client"><b>Web</b><em class="arch-stack">Next.js 16 · Ant Design 6 · Tailwind 4</em><small>Hành khách, nhân viên, cổng soát vé</small></div>
+              <div class="arch-node arch-node--client"><b>App điện thoại</b><em class="arch-stack">Expo SDK 58 · React Native</em><small>Hành khách</small></div>
+            </div>
+
+            <div class="arch-link"><span>REST API</span></div>
+
+            <div class="arch-middle">
+              <div class="arch-side">
+                <div class="arch-node arch-node--ext"><b>ZaloPay</b><em class="arch-stack">Cổng thanh toán · REST</em><small>Nạp tiền vào ví</small></div>
+                <div class="arch-node arch-node--ext"><b>Email</b><em class="arch-stack">SMTP · Mailpit</em><small>Gửi mã OTP</small></div>
+              </div>
+              <div class="arch-server">
+                <div class="arch-server-title">Server<small>Spring Boot 3.4 · Java 21</small></div>
+                <div class="arch-tech">
+                  <span>Spring Web (REST)</span>
+                  <span>Spring Security</span>
+                  <span>Spring Data JPA · Hibernate</span>
+                </div>
+              </div>
+              <div class="arch-side">
+                <div class="arch-node arch-node--ai"><b>Dịch vụ AI</b><em class="arch-stack">Python 3.12 · FastAPI</em><small>Gợi ý vé phù hợp</small></div>
+              </div>
+            </div>
+
+            <div class="arch-link"><span>Lưu trữ</span></div>
+
+            <div class="arch-tier arch-tier--data">
+              <span class="arch-tier-label">Dữ liệu</span>
+              <div class="arch-node arch-node--db"><b>PostgreSQL</b><em class="arch-stack">PostgreSQL 16 · Flyway</em><small>Cơ sở dữ liệu chính</small></div>
+              <div class="arch-node arch-node--db"><b>Redis</b><em class="arch-stack">Redis 8 · Pub/Sub · SSE</em><small>Thông báo thời gian thực</small></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--dense" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương II</span>Ba module theo đường đi của đồng tiền</h2></header>
+          <div class="slide-body slide-body--split">
+            <ul>
+              <li><strong>Module Thu:</strong> nơi tiền đi vào. Khách nạp ví, mua vé, quẹt thẻ thì hệ thống tính cước, giữ tiền, hoàn tiền và ghi vào sổ cái.</li>
+              <li><strong>Module Đo:</strong> ghi lại khách đi những đâu. Mỗi chuyến lưu tuyến, điểm lên, điểm xuống, số km, và chuyến đó thuộc đơn vị vận hành nào.</li>
+              <li><strong>Module Chia &amp; Duyệt:</strong> nơi tiền đi ra. Mỗi tháng lập một kỳ bù trừ, làm sao kê cho từng đơn vị, sau đó trình hai cấp duyệt.</li>
+              <li>Ba module chạy chung trong <strong>một máy chủ Java</strong>. Web và app điện thoại chỉ hiển thị số máy chủ trả về, không tự tính tiền.</li>
+            </ul>
+            <div class="formula-card">
+              <h3>Công thức DTi <span>QĐ 3316, Phụ lục I, mục 3.4</span></h3>
+              <div class="formula">
+                <span class="f-lhs">DT<sub>i</sub></span>
+                <span class="f-eq">=</span>
+                <span class="f-frac">
+                  <span class="f-num">a<sub>i</sub> × G<sub>mở cửa</sub> + b<sub>i</sub> × G<sub>1 km</sub></span>
+                  <span class="f-den">Σ<sub>j</sub> (a<sub>j</sub> × G<sub>mở cửa</sub> + b<sub>j</sub> × G<sub>1 km</sub>)</span>
+                </span>
+                <span class="f-eq">×</span>
+                <span class="f-lhs">Giá vé</span>
+              </div>
+              <ul class="formula-legend">
+                <li><strong>DT<sub>i</sub></strong>: phần tiền vé chia cho tuyến <strong>i</strong></li>
+                <li><strong>a<sub>i</sub></strong>: số lần khách lên xe trên tuyến i</li>
+                <li><strong>b<sub>i</sub></strong>: tổng số km khách đi trên tuyến i</li>
+                <li><strong>G<sub>mở cửa</sub>, G<sub>1 km</sub></strong>: giá mở cửa và giá mỗi km của tuyến đó (buýt 3.000đ và 450đ, metro 8.000đ và 850đ)</li>
+                <li>Mẫu số là tổng trọng số của <strong>mọi tuyến</strong> khách đã đi trong thời hạn vé</li>
+              </ul>
+              <p class="formula-example">Ví dụ: vé <strong>300.000đ</strong>, trọng số metro <strong>651.200</strong>, buýt <strong>250.800</strong>, chia được metro <em class="kpi">216.585đ</em> và buýt <em class="kpi">83.415đ</em>. Cộng lại đúng <em class="kpi">300.000đ</em>.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--grid" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Module Thu</span>Ví, thẻ và vé của hành khách</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Ví điện tử</h3>
+              <ul>
+                <li>Nạp tiền vào ví qua <strong>ZaloPay</strong>, xem <strong>số dư</strong> và <strong>lịch sử giao dịch</strong>.</li>
+                <li>Đặt <strong>mã PIN ví</strong> trước khi thanh toán, xem <strong>thống kê chi tiêu</strong> theo thời gian.</li>
+                <li>Sổ cái <strong>chỉ ghi thêm</strong>: mỗi lần giữ, trừ, hoàn tiền là một dòng mới, không sửa dòng cũ.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Thẻ và mã QR</h3>
+              <ul>
+                <li>Kích hoạt <strong>thẻ ảo</strong> trên điện thoại, mã QR tự đổi sau <strong>30 giây</strong>.</li>
+                <li><strong>Khóa thẻ</strong> hoặc <strong>báo mất thẻ</strong>, gửi hồ sơ <strong>xin cấp thẻ cứng</strong>.</li>
+                <li>Mỗi tài khoản chỉ có <strong>một thẻ đang dùng</strong>, thẻ ảo hoặc thẻ cứng.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Mua vé thời gian</h3>
+              <ul>
+                <li>Ba loại vé liên thông: <strong>vé ngày 50.000đ</strong>, <strong>vé tuần 200.000đ</strong>, <strong>vé tháng 500.000đ</strong> (đối tượng ưu tiên <strong>250.000đ</strong>).</li>
+                <li>Thanh toán bằng ví, bấm lại nhiều lần cũng <strong>chỉ trừ tiền một lần</strong>.</li>
+                <li><strong>Hủy vé</strong> chưa dùng và nhận lại tiền vào ví, có <strong>biên lai hoàn tiền</strong>.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Gợi ý vé</h3>
+              <ul>
+                <li>Dựa vào <strong>lịch sử chuyến đi</strong>, hệ thống gợi ý loại vé tiết kiệm hơn cho khách.</li>
+                <li>Phần gợi ý chỉ <strong>đề xuất</strong>, không bao giờ tự ghi số tiền.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--grid" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Module Thu</span>Tính cước khi đi xe và chia tiền vé</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Xe buýt trả bằng ví</h3>
+              <ul>
+                <li>Lúc lên xe, hệ thống <strong>tạm giữ</strong> tiền cước tính đến <strong>cuối tuyến</strong>.</li>
+                <li>Lúc xuống xe, tính cước thật theo số km rồi <strong>hoàn lại phần thừa</strong>.</li>
+                <li>Nếu khách <strong>quên quẹt xuống</strong>, tiền đã giữ được giữ nguyên, không hoàn.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Metro trả bằng ví</h3>
+              <ul>
+                <li>Vào ga chưa biết ga xuống, nên chỉ kiểm tra ví còn hoạt động và số dư tối thiểu <em class="kpi">8.000đ</em>.</li>
+                <li>Ra ga mới <strong>trừ một lần</strong> đúng giá của cặp ga đã đi.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Vé thời gian và miễn cước</h3>
+              <ul>
+                <li>Có vé ngày, tuần, tháng thì quẹt lên <strong>chỉ kiểm tra hạn</strong>, quẹt xuống <strong>không trừ ví</strong>, chuyến vẫn được ghi để chia tiền.</li>
+                <li>Chuyến buýt có trợ giá đi <strong>trọn trong Vành đai 1</strong> được miễn cước từ <strong>01/07/2026 đến 30/06/2027</strong>.</li>
+                <li>Trả tiền mặt tính đến cuối tuyến và làm tròn lên: buýt 1 km là <em class="kpi">4.000đ</em>.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Phân bổ doanh thu</h3>
+              <ul>
+                <li>Cuối kỳ chạy <strong>phân bổ DTi</strong>: chia giá vé thời gian cho từng tuyến theo số lần lên và số km.</li>
+                <li>Vé kéo dài qua hai tháng thì chia tiếp theo <strong>từng tháng</strong>, ví dụ vé 500.000đ kích hoạt ngày 15/10 chia <em class="kpi">283.333đ</em> và <em class="kpi">216.667đ</em>.</li>
+                <li>Tổng các phần chia luôn <strong>bằng đúng giá vé</strong> đã bán.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--grid" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Module Đo</span>Mạng lưới tuyến và chuyến đi</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Mạng lưới</h3>
+              <ul>
+                <li>Quản lý <strong>tuyến buýt, tuyến metro</strong>, thứ tự <strong>điểm dừng và nhà ga</strong>, đánh dấu điểm nằm trong <strong>Vành đai 1</strong>.</li>
+                <li>Mỗi tuyến gắn với <strong>đơn vị vận hành</strong> để biết tiền chuyến đó thuộc về ai.</li>
+                <li>Danh sách <strong>thiết bị soát vé</strong> đặt trên xe và ở cổng ga.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Tra cứu cho hành khách</h3>
+              <ul>
+                <li>Xem <strong>danh sách tuyến</strong>, <strong>bản đồ tuyến</strong>, <strong>lịch xe buýt</strong> và <strong>lịch tàu metro</strong>.</li>
+                <li><strong>Tìm đường</strong>: nhập điểm đi, điểm đến, hệ thống gợi ý hành trình.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Quẹt thẻ</h3>
+              <ul>
+                <li>Cổng soát vé đọc mã QR bằng <strong>camera</strong>, hoặc dán mã khi camera lỗi.</li>
+                <li>Quẹt lên mở một chuyến, quẹt xuống đóng chuyến. Gửi lại cùng một lần quẹt <strong>không tạo thêm</strong> lần quẹt mới.</li>
+                <li>Mỗi thẻ chỉ có <strong>một chuyến đang mở</strong> tại một thời điểm.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Chuyến đi và ca xe</h3>
+              <ul>
+                <li>Mỗi chuyến lưu <strong>số km tính bằng mét</strong>, cước, số tiền đã giữ và đã hoàn.</li>
+                <li>Khách xem <strong>lịch sử chuyến đi</strong>, lọc theo ngày, loại phương tiện, tên tuyến.</li>
+                <li>Tài xế <strong>mở ca</strong> và <strong>kết thúc ca</strong> xe trên thiết bị.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--grid" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Module Đo</span>Hành khách, miễn giảm và cảnh báo gian lận</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Hồ sơ hành khách</h3>
+              <ul>
+                <li>Đăng ký tài khoản bằng email, xác thực bằng <strong>mã OTP</strong>.</li>
+                <li>Mỗi người có <strong>một hồ sơ</strong>, số giấy tờ được <strong>mã hóa</strong> và <strong>che bớt</strong> khi hiển thị.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Xác minh và miễn giảm</h3>
+              <ul>
+                <li>Khách gửi <strong>căn cước</strong> để xác thực, nhân viên kiểm tra và duyệt.</li>
+                <li>Khách gửi hồ sơ <strong>đối tượng ưu tiên</strong>: người từ <strong>đủ 60 tuổi</strong>, hộ nghèo, học sinh, sinh viên…</li>
+                <li>Hồ sơ được duyệt thì khách mua được <strong>vé tháng ưu tiên 250.000đ</strong> hoặc được miễn vé.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Cảnh báo gian lận</h3>
+              <ul>
+                <li>Hai lần quẹt của cùng một thẻ cách nhau <strong>quá gần</strong> về thời gian nhưng <strong>quá xa</strong> về khoảng cách thì hệ thống đưa ra cảnh báo.</li>
+                <li>Cảnh báo chỉ để nhân viên <strong>xem xét</strong>, hệ thống không tự trừ hay hoàn tiền.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Thống kê cho nhân viên</h3>
+              <ul>
+                <li>Màn <strong>thống kê quẹt thẻ và chuyến đi</strong>: lọc theo loại vé, xem chi tiết từng chuyến.</li>
+                <li>Xem lại dòng thời gian quẹt lên, quẹt xuống, tiền đã giữ, đã hoàn, và <strong>xuất file CSV</strong>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--grid" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Module Chia &amp; Duyệt</span>Đăng nhập, kỳ bù trừ, sao kê và duyệt</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Đăng nhập và phân quyền</h3>
+              <ul>
+                <li>Nhân viên đăng nhập bằng <strong>mật khẩu và mã OTP</strong> gửi qua email, có <strong>quên mật khẩu</strong>.</li>
+                <li>Mỗi người chỉ làm được việc của <strong>vai trò</strong> mình, và chỉ thấy dữ liệu của <strong>tổ chức</strong> mình.</li>
+                <li>Mỗi tài khoản nhân viên chỉ có <strong>một phiên đăng nhập</strong> tại một thời điểm.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Kỳ bù trừ</h3>
+              <ul>
+                <li>Mỗi tháng một <strong>kỳ bù trừ</strong>. Kỳ gom các dòng phân bổ vé thời gian và tiền <strong>vé lượt</strong> của từng tuyến.</li>
+                <li>Mỗi lần tính lại tạo <strong>phiên bản mới</strong>, có thể <strong>so sánh hai phiên bản</strong> với nhau.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Sao kê</h3>
+              <ul>
+                <li>Mỗi đơn vị vận hành như Transerco, Metro Hà Nội có <strong>một sao kê</strong> riêng.</li>
+                <li>Đơn vị <strong>xác nhận</strong> hoặc <strong>từ chối</strong> sao kê, từ chối phải ghi lý do và <strong>đính kèm tệp</strong>.</li>
+                <li>Quá <strong>5 ngày</strong> không trả lời thì hệ thống <strong>tự xác nhận</strong>.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Duyệt hai cấp</h3>
+              <ul>
+                <li>Cấp 1 là <strong>Trung tâm QL&amp;ĐH GT</strong>, cấp 2 là <strong>Sở GTVT</strong>. <strong>Người lập kỳ không được tự duyệt</strong>.</li>
+                <li>Bị từ chối thì kỳ phải <strong>tính lại</strong>. Duyệt xong thì <strong>khóa số liệu</strong>.</li>
+                <li>Có <strong>thông báo</strong> trong app và qua email, <strong>danh sách việc chờ</strong> theo vai trò, và <strong>nhật ký hệ thống</strong>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--grid" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương IV</span>Công nghệ sử dụng</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Máy chủ</h3>
+              <ul>
+                <li><strong>Spring Boot 3.4, Java 21</strong>, chia lớp controller, service, repository.</li>
+                <li>Mọi công thức tính tiền nằm ở đây, kiểm thử bằng <strong>JUnit 5</strong>.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Cơ sở dữ liệu</h3>
+              <ul>
+                <li><strong>PostgreSQL 16</strong>, quản lý thay đổi bằng <strong>Flyway</strong>.</li>
+                <li><strong>Redis</strong> báo cho người dùng khi có thông báo mới.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Giao diện</h3>
+              <ul>
+                <li>Web <strong>Next.js 16</strong>, <strong>Ant Design 6</strong>, <strong>Tailwind 4</strong>, có hai ngôn ngữ <strong>tiếng Việt và tiếng Anh</strong>.</li>
+                <li>App điện thoại cho hành khách viết bằng <strong>Expo (React Native)</strong>.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Triển khai</h3>
+              <ul>
+                <li><strong>Docker Compose</strong> chạy cả hệ thống trên một máy: Postgres, máy chủ, Redis, Mailpit, trang xem nhật ký.</li>
+                <li>Nạp tiền qua <strong>cổng ZaloPay</strong> môi trường thử nghiệm.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--image" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương IV</span>Giao diện trang chủ và mã QR đi xe</h2></header>
+          <div class="slide-body">
+            <img src="images/ui-home.png" alt="Giao diện trang chủ và mã QR đi xe" />
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--image" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương IV</span>Giao diện ví điện tử</h2></header>
+          <div class="slide-body">
+            <img src="images/ui-wallet.png" alt="Giao diện ví điện tử" />
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--image" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương IV</span>Giao diện chuyến đi và tra cứu</h2></header>
+          <div class="slide-body">
+            <img src="images/ui-trips.png" alt="Giao diện chuyến đi và tra cứu" />
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--image" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương IV</span>Giao diện chốt kỳ bù trừ</h2></header>
+          <div class="slide-body">
+            <img src="images/ui-clearing.png" alt="Giao diện chốt kỳ bù trừ" />
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương V</span>Kết quả đạt được</h2></header>
+          <div class="slide-body">
+            <ul>
+            <li>Cả <strong>bốn mục tiêu</strong> đã chạy thông suốt từ đầu đến cuối: thu tiền, đo chuyến đi, phân bổ doanh thu, chốt kỳ và duyệt.</li>
+            <li>Một hành khách đi trọn quy trình: <strong>đăng ký, nạp ví hoặc mua vé, quẹt lên, quẹt xuống</strong>, sau đó tiền được <strong>phân bổ</strong> và kỳ được <strong>duyệt hai cấp</strong>.</li>
+            <li>Các con số bắt buộc đều ra đúng: <em class="kpi">8.595đ</em>, <em class="kpi">18.625đ</em>, <em class="kpi">4.000đ</em>, và vé 300.000đ chia thành <em class="kpi">216.585đ</em> + <em class="kpi">83.415đ</em>.</li>
+            <li>Nhóm thiết kế khoảng <strong>91 bảng</strong> cho toàn hệ thống, trong đó đã cài đặt khoảng <strong>39 bảng</strong> quan trọng nhất.</li>
+            <li>Phần đã thiết kế nhưng chưa làm: <strong>tiền mặt thu hộ</strong> trong kỳ, <strong>chi trả qua Kho bạc</strong>, <strong>khiếu nại</strong>, <strong>báo cáo</strong>, thẻ ngân hàng <strong>EMV</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--dense" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương V</span>Khó khăn và cách nhóm xử lý</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Về quy trình và quy định</h3>
+              <ul>
+                <li>Thiết kế đầu tiên <strong>không khớp</strong> cách Hà Nội đang bán vé: nhóm tưởng buýt trừ tiền lúc xuống, một ví dùng nhiều thẻ. Nhóm <strong>sửa thiết kế trước khi viết code</strong>: giữ cước đến cuối tuyến, mỗi tài khoản một thẻ, thêm hồ sơ thẻ cứng.</li>
+                <li><strong>Vành đai 1</strong> có hai cách hiểu: xét điểm lên, hay xét cả hành trình. Nhóm <strong>không tự chọn</strong> mà hỏi lại, đến <strong>16/11/2026</strong> chốt là cả điểm lên và điểm xuống phải nằm trong Vành đai 1.</li>
+                <li>Quy trình duyệt <strong>đổi giữa chừng</strong>, cơ quan duyệt cấp hai đổi tên thành <strong>Sở GTVT</strong>. Nhóm chuyển các bước duyệt thành <strong>cấu hình</strong> và ghi lại mọi thay đổi.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Về kỹ thuật và kiểm thử</h3>
+              <ul>
+                <li><strong>Metro trả bằng ví</strong> không giữ cước được vì lúc vào ga chưa biết ga xuống. Nhóm đổi thành kiểm tra số dư tối thiểu <em class="kpi">8.000đ</em> khi vào và trừ tiền khi ra.</li>
+                <li>Rà soát lại thấy có ca kiểm thử ghi <strong>“Đạt”</strong> nhưng chưa kiểm đủ. Nhóm bổ sung ràng buộc <strong>mỗi thẻ chỉ một chuyến đang mở</strong>.</li>
+                <li>Một cột trong bảng thanh toán <strong>quá ngắn</strong> nên không ghi được giá trị hoàn tiền. Nhóm sửa bằng một <strong>bản cập nhật cơ sở dữ liệu</strong> mới và ghi lý do.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--dense" data-slide>
+        <div class="slide-frame">
+        <header class="slide-head"><h2><span>Chương V</span>Bài học và hướng phát triển</h2></header>
+          <div class="slide-body slide-body--groups">
+            <div class="content-group">
+              <h3>Bài học</h3>
+              <ul>
+                <li>Gặp quy định <strong>hiểu được hai cách</strong> thì hỏi lại, ghi câu trả lời vào tài liệu, không tự đoán.</li>
+                <li>Nên <strong>đối chiếu với quy trình thực tế</strong> càng sớm càng tốt, phát hiện sau khi viết code thì sửa tốn hơn nhiều.</li>
+                <li>Mỗi công thức tính tiền <strong>chỉ để ở một chỗ</strong>, nên web và app không bao giờ hiển thị lệch nhau.</li>
+                <li>Ca kiểm thử chỉ tính là <strong>“Đạt”</strong> khi nó kiểm đúng hành vi cần kiểm. Đổi cơ sở dữ liệu phải có người quyết định và có ghi chép.</li>
+              </ul>
+            </div>
+            <div class="content-group">
+              <h3>Hướng phát triển</h3>
+              <ul>
+                <li>Tự động <strong>đóng chuyến</strong> khi khách quên quẹt xuống quá lâu.</li>
+                <li>Đưa <strong>tiền mặt thu hộ</strong> vào kỳ bù trừ, làm bước <strong>chi trả qua Kho bạc</strong> sau khi duyệt.</li>
+                <li>Thêm <strong>khiếu nại</strong>, <strong>báo cáo tổng hợp</strong>, và <strong>trợ lý hỏi đáp</strong> tra giá vé, tuyến, điểm dừng.</li>
+                <li>Hỗ trợ thẻ ngân hàng <strong>EMV</strong>, bản đồ <strong>PostGIS</strong>, và <strong>đo hiệu năng</strong> khi số người dùng tăng.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide slide--closing" data-slide>
+        <div class="slide-frame">
+          <h2>KẾT LUẬN</h2>
+          <p class="closing-text">
+            <strong>UniPass</strong> cho thấy Hà Nội có thể dùng <strong>vé theo tài khoản</strong> cho cả xe buýt lẫn metro:
+            tính cước đúng theo quy định, ghi lại từng chuyến đi, <strong>chia tiền vé đúng đến từng đồng</strong>
+            cho các đơn vị vận hành và <strong>duyệt qua hai cấp</strong> trước khi chốt.
+          </p>
+        </div>
+      </section>
+
+      <section class="slide slide--thanks" data-slide>
+        <div class="slide-hero-bg" aria-hidden="true"></div>
+        <div class="slide-frame slide-frame--hero">
+          <h2 class="thanks-title">Em xin chân thành cảm ơn!</h2>
+          <p class="thanks-sub">Cảm ơn quý thầy cô trong Hội đồng và cô <strong>Trịnh Thị Vân Anh</strong> đã lắng nghe và hướng dẫn nhóm.</p>
+          <p class="thanks-sub">Nhóm rất mong nhận được góp ý của thầy cô.</p>
+        </div>
+      </section>
+  </main>
+
+  <script src="tom-tat-deck.js"></script>
+</body>
+</html>
