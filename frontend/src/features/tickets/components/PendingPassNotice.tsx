@@ -6,6 +6,7 @@ import { QrcodeOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import type { PassengerTicket } from "../../../types/ticket"
+import { FiledApplicationViewButton } from "../../entitlement/components/FiledApplication"
 import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
 import { formatUserWhen } from "../../profile/lib/formatUserWhen"
 import { productLabel } from "../lib/productLabel"
@@ -94,46 +95,46 @@ export function PendingPassNotice({ application, pass, priority }: Props) {
         </section>
       ) : null}
 
-      <Alert
-        type="info"
-        showIcon
-        message={t("ticket.purchase.pendingReviewTitle", {
-          subject,
-          fallback: "Đang xét duyệt hồ sơ miễn phí: {{subject}}",
-        })}
-        description={
-          <div className="flex flex-col gap-2">
-            <span className="font-semibold">
-              {t("ticket.purchase.pendingReviewWindow", { fallback: "Thời gian xử lý: 1–3 ngày làm việc" })}
-            </span>
-            {filed ? (
-              <span>
-                {t("ticket.purchase.pendingReviewFiled", {
-                  date: formatUserWhen(filed),
-                  fallback: "Nộp ngày {{date}}",
-                })}
+      <div className="relative">
+        <FiledApplicationViewButton application={application} className="!absolute right-3 top-3 z-10" />
+        <Alert
+          type="info"
+          showIcon
+          message={t("ticket.purchase.pendingReviewTitle", {
+            subject,
+            fallback: "Đang xét duyệt hồ sơ miễn phí: {{subject}}",
+          })}
+          description={
+            <div className="flex flex-col gap-2 pr-8">
+              <span className="font-semibold">
+                {t("ticket.purchase.pendingReviewWindow", { fallback: "Thời gian xử lý: 1–3 ngày làm việc" })}
               </span>
-            ) : null}
-            <span>
-              {pass
-                ? t("ticket.purchase.pendingReviewKeep", {
-                    subject,
-                    until,
-                    fallback:
-                      "Trong thời gian chờ duyệt hồ sơ {{subject}}, vé hiện tại của quý khách vẫn dùng được{{until}}. Quý khách không cần mua thêm vé lúc này. Quyền lợi miễn phí sẽ áp dụng khi hồ sơ được duyệt.",
-                  })
-                : t("ticket.purchase.pendingReviewNoPass", {
-                    subject,
-                    fallback:
-                      "Chưa có vé tháng đang dùng. Hồ sơ {{subject}} đang chờ duyệt. Miễn vé có hiệu lực sau khi được duyệt.",
+              {filed ? (
+                <span>
+                  {t("ticket.purchase.pendingReviewFiled", {
+                    date: formatUserWhen(filed),
+                    fallback: "Nộp ngày {{date}}",
                   })}
-            </span>
-            <Link href="/profile#passenger-verify-history" className="font-semibold text-primary">
-              {t("ticket.purchase.viewFiled", { fallback: "Xem chi tiết hồ sơ đã nộp" })}
-            </Link>
-          </div>
-        }
-      />
+                </span>
+              ) : null}
+              <span>
+                {pass
+                  ? t("ticket.purchase.pendingReviewKeep", {
+                      subject,
+                      until,
+                      fallback:
+                        "Trong thời gian chờ duyệt hồ sơ {{subject}}, vé hiện tại của quý khách vẫn dùng được{{until}}. Quý khách không cần mua thêm vé lúc này. Quyền lợi miễn phí sẽ áp dụng khi hồ sơ được duyệt.",
+                    })
+                  : t("ticket.purchase.pendingReviewNoPass", {
+                      subject,
+                      fallback:
+                        "Chưa có vé tháng đang dùng. Hồ sơ {{subject}} đang chờ duyệt. Miễn vé có hiệu lực sau khi được duyệt.",
+                    })}
+              </span>
+            </div>
+          }
+        />
+      </div>
     </div>
   )
 }

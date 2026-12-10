@@ -18,6 +18,7 @@ import { ApiError } from "../../../lib/api/apiClient"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { activeFreeRow, purchaseEntitlementGate, resolvePurchaseStepAfterBenefit } from "../../tickets/lib/purchaseEntitlementGate"
 import { FreeRideNotice } from "../../tickets/components/FreeRideNotice"
+import { PriorityApprovedNotice } from "../../tickets/components/PriorityApprovedNotice"
 import { FreeEntitlementRegistrationStep } from "./FreeEntitlementRegistrationStep"
 import { PurchaseFaceStep } from "../../tickets/components/PurchaseFaceStep"
 import { PurchaseIdentityStep } from "../../tickets/components/PurchaseIdentityStep"
@@ -42,7 +43,7 @@ function hasFacePhoto(rows: EntitlementApplicationDto[]): boolean {
   )
 }
 
-type Phase = "boot" | "identity" | "benefit" | "face" | "free" | "done" | "seniorHold"
+type Phase = "boot" | "identity" | "benefit" | "face" | "free" | "priority" | "done" | "seniorHold"
 
 /** After staff rejected some parts: which parts are sent again, and the notes staff wrote (UNI-97 SPECS 4.18 Q129). */
 type Resubmit = {
@@ -58,6 +59,8 @@ type Props = {
   onIdentityVerified?: () => void
   onBusyChange?: (busy: boolean) => void
   onBack?: () => void
+  /** Approved priority: leave this screen and open the ticket shop. */
+  onBuyTicket?: () => void
   skipEkycConsent?: boolean
   /** Buy ticket just scanned a 60+ CCCD and handed the file over. Do not ask for another scan. */
   seniorFromBuy?: boolean
@@ -66,7 +69,7 @@ type Props = {
 }
 
 /** Luồng đăng ký quyền lợi: căn cước → hồ sơ → ảnh mặt → hoàn tất (không chọn vé). */
-export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, onBack, skipEkycConsent = false, seniorFromBuy = false, carriedCccd = null }: Props) {
+export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, onBack, onBuyTicket, skipEkycConsent = false, seniorFromBuy = false, carriedCccd = null }: Props) {
   const { t } = useTranslation()
   const { message: toast } = App.useApp()
   const liveTick = useNotificationStore((s) => s.liveTick)
@@ -77,6 +80,7 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
   const [identityApproved, setIdentityApproved] = useState(false)
   const [facePhotoApplicationId, setFacePhotoApplicationId] = useState<string | null>(null)
   const [freeEntitlement, setFreeEntitlement] = useState<EntitlementApplicationDto | null>(null)
+  const [priorityEntitlement, setPriorityEntitlement] = useState<EntitlementApplicationDto | null>(null)
   const [latestRows, setLatestRows] = useState<EntitlementApplicationDto[]>([])
   const [skipProof, setSkipProof] = useState(seniorFromBuy)
   const [includeFace, setIncludeFace] = useState<boolean | null>(null)
@@ -120,7 +124,7 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
   const benefitIndex = skipProof ? Math.max(stepCursor, 0) : ++stepCursor
   const faceIndex = showFaceStep ? ++stepCursor : Math.max(stepCursor, 0)
   const doneIndex = ++stepCursor
-  const phaseIndex: Record<Exclude<Phase, "boot" | "free" | "seniorHold">, number> = {
+  const phaseIndex: Record<Exclude<Phase, "boot" | "free" | "priority" | "seniorHold">, number> = {
     identity: identityIndex,
     benefit: benefitIndex,
     face: faceIndex,
@@ -128,7 +132,7 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
   }
 
   useEffect(() => {
-    onBusyChange?.(phase !== "done" && phase !== "free")
+    onBusyChange?.(phase !== "done" && phase !== "free" && phase !== "priority")
   }, [phase, onBusyChange])
 
   useEffect(() => {
@@ -192,9 +196,21 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
           setPhase("done")
           return
         }
-        // A finished registration (already approved, face on file) is not started again.
+        // Approved priority uses the same confirmation card as an approved free ride: status, validity, and the eye.
         if (gate.action === "confirm") {
           if (userAccountId) void clearRegistrationDraft(userAccountId)
+          const now = Date.now()
+          const approvedPriority = rows.find(
+            (row) =>
+              row.entitlementClass === "PRIORITY" &&
+              row.approvalStatus === "APPROVED" &&
+              (row.validTo == null || new Date(row.validTo).getTime() > now),
+          )
+          if (approvedPriority) {
+            setPriorityEntitlement(approvedPriority)
+            setPhase("priority")
+            return
+          }
           const filed = rows.find((row) => row.approvalStatus === "PENDING" || row.approvalStatus === "APPROVED")
           if (filed?.entitlementCode === "FREE_ELDERLY") setSkipProof(true)
           setAwaitingFile(false)
@@ -576,6 +592,15 @@ export function EntitlementRegistrationFlow({ onIdentityVerified, onBusyChange, 
       <div>
         {backBar}
         <FreeRideNotice entitlement={freeEntitlement} />
+      </div>
+    )
+  }
+
+  if (phase === "priority") {
+    return (
+      <div>
+        {backBar}
+        <PriorityApprovedNotice entitlement={priorityEntitlement} onBuyTicket={onBuyTicket} />
       </div>
     )
   }

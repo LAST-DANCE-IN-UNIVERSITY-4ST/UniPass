@@ -165,7 +165,7 @@ export function BuyTicketFlow({
     }
   }, [])
 
-  const hideStepper = expressConcession !== null && !fullWizard && !payResult
+  const hideStepper = false
 
   const continueToOrder = (transitAccountId: string, productCode: ProductCode, idempotencyKey: string) => {
     setPlacing(true)
@@ -208,26 +208,32 @@ export function BuyTicketFlow({
           setPhase("free")
           return
         }
-        // A filed application never blocks a purchase: the rider pays the standard price and sees a short notice (SPECS 4.16 Q110).
-        setPendingApplication(rows.find((row) => row.approvalStatus === "PENDING") ?? null)
-        if (restored.current) return
         const identityOk = identityVerified(status)
         if (identityOk) onIdentityVerified?.()
+        // The application card is only for a priority file that is still waiting. An approved file buys a ticket.
+        const pendingPriority = rows.find((row) => row.entitlementClass === "PRIORITY" && row.approvalStatus === "PENDING") ?? null
+        setPendingApplication(pendingPriority)
+        if (restored.current) return
         const express = identityOk ? pickExpressConcession(rows) : null
-        if (currentPass) {
+        if (pendingPriority) {
           expressBooted.current = true
-          setExpressConcession(express)
+          setExpressConcession(null)
+          setPhase(identityOk ? "pick" : "identity")
+          return
+        }
+        if (currentPass && !express) {
+          expressBooted.current = true
+          setExpressConcession(null)
           setPhase("passHold")
           return
         }
         if (express) {
           expressBooted.current = true
           setExpressConcession(express)
-          setFullWizard(false)
-          setPhase("priorityReady")
           void listTicketShelf().then((shelfRows) => {
             if (!cancelled) setShelf(shelfRows)
           })
+          setPhase("pick")
           return
         }
         if (hasExpiredConcession(rows)) setConcessionExpired(true)
@@ -476,6 +482,7 @@ export function BuyTicketFlow({
         onPay={pay}
         onChangeSelection={reset}
         onBuyAnother={reset}
+        onHome={onBack}
       />
     </TicketFlowCard>,
   )

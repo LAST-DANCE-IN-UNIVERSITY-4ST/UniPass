@@ -843,9 +843,14 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                                 approvals.stream().map(SettlementApproval::getSettlementApprovalId).toList()).stream()
                         .collect(Collectors.groupingBy(StatementEvidence::getSettlementApprovalId,
                                 Collectors.mapping(settlementRunMapper::toEvidence, Collectors.toList())));
+        // The role each decision satisfied, so the screen can tell which authority of step 2 has decided (UNI-99-ui §1K).
+        Map<Short, String> roleByPolicy = approvalPolicyRepository.findAllById(
+                        approvals.stream().map(SettlementApproval::getApprovalPolicyId).filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(ApprovalPolicy::getApprovalPolicyId, ApprovalPolicy::getRequiredRoleCode));
         return approvals.stream().map(approval -> {
             SettlementApprovalResponse response = settlementRunMapper.toApproval(approval);
             response.setEvidenceFiles(filesByApproval.getOrDefault(approval.getSettlementApprovalId(), List.of()));
+            response.setRequiredRoleCode(roleByPolicy.get(approval.getApprovalPolicyId()));
             return response;
         }).toList();
     }

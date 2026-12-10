@@ -130,6 +130,7 @@ public interface SettlementRunMapper {
 
     // One approval log record of a run (08 §4.12, UNI-68). The files are added by the service (UNI-73).
     @Mapping(target = "evidenceFiles", ignore = true)
+    @Mapping(target = "requiredRoleCode", ignore = true)
     SettlementApprovalResponse toApproval(SettlementApproval approval);
 
     // One statement's answer state in the run progress (08 §4.10, UNI-78 Q8).

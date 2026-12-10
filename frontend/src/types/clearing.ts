@@ -203,6 +203,8 @@ export interface SettlementApproval {
   settlementRunId: string
   stepNo: number
   approvalLevel: string
+  // The role the policy required: tells which authority of step 2 (regulator or finance) made this decision.
+  requiredRoleCode?: string
   runVersion: number
   decision: "APPROVED" | "REJECTED"
   decidedBy: string

@@ -23,9 +23,15 @@ export function EvidenceImageFrame({ source, alt, imageClassName, onLoad, onErro
           {source.label}
         </Typography.Text>
       ) : null}
-      <div className="overflow-hidden rounded border border-border bg-surface">
-        {source.status === "loading" ? (
+      <div className="relative overflow-hidden rounded border border-border bg-surface">
+        {source.status === "loading" && source.src === null ? (
           <div className="flex min-h-[10rem] flex-col items-center justify-center gap-2 p-4" role="status">
+            <Spin />
+            <span className="text-xs text-text-muted">{t("common.loading", { fallback: "Đang tải..." })}</span>
+          </div>
+        ) : null}
+        {source.status === "loading" && source.src !== null ? (
+          <div className="absolute inset-0 z-10 flex min-h-[10rem] flex-col items-center justify-center gap-2 p-4" role="status">
             <Spin />
             <span className="text-xs text-text-muted">{t("common.loading", { fallback: "Đang tải..." })}</span>
           </div>
@@ -44,7 +50,7 @@ export function EvidenceImageFrame({ source, alt, imageClassName, onLoad, onErro
             alt={alt}
             onLoad={() => onLoad(source.key)}
             onError={() => onError(source.key)}
-            className={source.status === "loaded" ? imageClassName : "hidden"}
+            className={source.status === "loaded" ? imageClassName : `${imageClassName} invisible`}
           />
         ) : null}
       </div>

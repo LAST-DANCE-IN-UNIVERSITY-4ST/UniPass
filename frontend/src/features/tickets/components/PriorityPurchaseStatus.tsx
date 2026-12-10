@@ -7,6 +7,7 @@ import type { Translate } from "../../../lib/i18n/i18nContext"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import type { PassengerTicket } from "../../../types/ticket"
+import { FiledApplicationViewButton } from "../../entitlement/components/FiledApplication"
 import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
 import { formatUserWhen } from "../../profile/lib/formatUserWhen"
 import { productLabel, ticketStatusLabel } from "../lib/productLabel"
@@ -66,8 +67,6 @@ export function PriorityPurchaseStatus({ concession = null, pass, mode, onChoose
           })
         : product
 
-  const proofHref = `/profile#passenger-verify-history`
-
   const ownedPass = Boolean(pass && mode === "hold")
 
   return (
@@ -118,8 +117,9 @@ export function PriorityPurchaseStatus({ concession = null, pass, mode, onChoose
       ) : null}
 
       {concession ? (
-      <section className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <section className="relative rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <FiledApplicationViewButton application={concession} className="!absolute right-3 top-3" />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 pr-10">
           <h2 className="m-0 text-base font-bold text-text">
             {t("ticket.purchase.priorityProfileTitle", { fallback: "Hồ sơ ưu tiên" })}
           </h2>
@@ -133,9 +133,6 @@ export function PriorityPurchaseStatus({ concession = null, pass, mode, onChoose
             {concessionRange(concession, t)}
           </Descriptions.Item>
         </Descriptions>
-        <Link href={proofHref} className="mt-3 inline-block text-sm font-semibold text-primary">
-          {t("ticket.purchase.viewPriorityProof", { fallback: "Xem minh chứng đã nộp" })}
-        </Link>
       </section>
       ) : null}
 
