@@ -1,7 +1,7 @@
 %% id: cls-m1b-tuan-anh-do
 %% name: Lop thuc the module Đo của Tuấn Anh
 %% layout: ortho
-%% partial: FareMedium,TransitAccount,PassengerTicket,Passenger,FareRule,Staff
+%% partial: FareMedium,TransitAccount,PassengerTicket,Passenger,FareRule,Staff,AiModelRegistry
 classDiagram
   class Organization {
     -organizationId: Integer
@@ -346,6 +346,68 @@ classDiagram
     -updatedBy: UUID
     -rowVersion: Integer
   }
+  class FraudAlert {
+    -fraudAlertId: UUID
+    -modelId: Integer
+    -alertType: String
+    -severity: String
+    -riskScore: BigDecimal
+    -fareMediumId: UUID
+    -transitAccountId: UUID
+    -passengerId: UUID
+    -explanation: Map
+    -status: String
+    -reviewedBy: UUID
+    -reviewedAt: OffsetDateTime
+    -resolutionAction: String
+    -createdAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedAt: OffsetDateTime
+    -updatedBy: UUID
+    -rowVersion: Integer
+  }
+  class FraudAlertRide {
+    -fraudAlertId: UUID
+    -rideId: Long
+    -rideBusinessDate: LocalDate
+    -roleInAlert: String
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
+  class AiFeatureSnapshot {
+    -featureSnapshotId: Long
+    -businessDate: LocalDate
+    -subjectType: String
+    -subjectId: String
+    -featureVector: Map
+    -modelId: Integer
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
+  class AiLabel {
+    -labelId: Long
+    -subjectType: String
+    -subjectId: String
+    -label: Short
+    -labelSource: String
+    -fraudAlertId: UUID
+    -labeledBy: UUID
+    -labeledAt: OffsetDateTime
+    -createdAt: OffsetDateTime
+    -updatedAt: OffsetDateTime
+    -rowVersion: Integer
+    -deletedAt: OffsetDateTime
+    -createdBy: UUID
+    -updatedBy: UUID
+  }
   class FareMedium {
     -fareMediumId: UUID
   }
@@ -364,38 +426,48 @@ classDiagram
   class Staff {
     -staffId: UUID
   }
-  Organization "0..*" --> "0..1" Organization : parentOrganizationId
+  class AiModelRegistry {
+    -modelId: Integer
+  }
+  Organization "0..1" o-- "0..*" Organization : parentOrganizationId
   Route "1" -- "0..*" RouteOperator : routeId
   Organization "1" -- "0..*" RouteOperator : organizationId
   Route "1" *-- "1..*" RouteVariant : routeId
-  Stop "0..*" --> "0..1" Stop : parentStopId
+  Stop "0..1" o-- "0..*" Stop : parentStopId
   RouteVariant "1" -- "0..*" RouteVariantStop : routeVariantId
   Stop "1" -- "0..*" RouteVariantStop : stopId
-  AfcDevice "0..*" --> "1" Organization : organizationId
-  AfcDevice "0..*" --> "0..1" Stop : stopId
-  AfcDevice "0..*" --> "0..1" Vehicle : vehicleId
-  TapEvent "0..*" --> "1" FareMedium : fareMediumId
-  TapEvent "0..*" --> "0..1" TransitAccount : transitAccountId
-  TapEvent "0..*" --> "0..1" PassengerTicket : presentedTicketId
-  TapEvent "0..*" --> "0..1" Stop : stopId
-  TapEvent "0..*" --> "0..1" RouteVariant : routeVariantId
-  Ride "0..*" --> "1" FareMedium : fareMediumId
-  Ride "0..*" --> "0..1" TransitAccount : transitAccountId
-  Ride "0..*" --> "0..1" Passenger : passengerId
-  Ride "0..*" --> "0..1" PassengerTicket : passengerTicketId
-  Ride "0..*" --> "1" Route : routeId
-  Ride "0..*" --> "0..1" RouteVariant : routeVariantId
-  Ride "0..*" --> "1" Organization : organizationId
-  Ride "0..*" --> "0..1" Stop : originStopId
-  Ride "0..*" --> "0..1" Stop : destinationStopId
-  Ride "0..*" --> "0..1" FareRule : fareRuleId
-  Vehicle "0..*" --> "1" Organization : organizationId
-  VehicleAssignment "0..*" --> "1" Vehicle : vehicleId
-  VehicleAssignment "0..*" --> "1" RouteVariant : routeVariantId
-  VehicleAssignment "0..*" --> "0..1" Staff : driverStaffId
-  RouteServiceWindow "0..*" --> "1" TimetableNotice : timetableNoticeId
-  TerminalDeparture "0..*" --> "1" RouteServiceWindow : routeServiceWindowId
-  MetroStationSnapshot "0..*" --> "1" MetroLineSnapshot : metroLineSnapshotId
-  MetroStationDeparture "0..*" --> "1" MetroStationSnapshot : metroStationSnapshotId
-  PublishedRouteStop "0..*" --> "1" RouteServiceWindow : routeServiceWindowId
+  Organization "1" *-- "0..*" AfcDevice : organizationId
+  Stop "0..1" o-- "0..*" AfcDevice : stopId
+  Vehicle "0..1" o-- "0..*" AfcDevice : vehicleId
+  FareMedium "1" *-- "0..*" TapEvent : fareMediumId
+  TransitAccount "0..1" o-- "0..*" TapEvent : transitAccountId
+  PassengerTicket "0..1" o-- "0..*" TapEvent : presentedTicketId
+  Stop "0..1" o-- "0..*" TapEvent : stopId
+  RouteVariant "0..1" o-- "0..*" TapEvent : routeVariantId
+  FareMedium "1" *-- "0..*" Ride : fareMediumId
+  TransitAccount "0..1" o-- "0..*" Ride : transitAccountId
+  Passenger "0..1" o-- "0..*" Ride : passengerId
+  PassengerTicket "0..1" o-- "0..*" Ride : passengerTicketId
+  Route "1" *-- "0..*" Ride : routeId
+  RouteVariant "0..1" o-- "0..*" Ride : routeVariantId
+  Organization "1" *-- "0..*" Ride : organizationId
+  Stop "0..1" o-- "0..*" Ride : originStopId
+  Stop "0..1" o-- "0..*" Ride : destinationStopId
+  FareRule "0..1" o-- "0..*" Ride : fareRuleId
+  Organization "1" *-- "0..*" Vehicle : organizationId
+  Vehicle "1" *-- "0..*" VehicleAssignment : vehicleId
+  RouteVariant "1" *-- "0..*" VehicleAssignment : routeVariantId
+  Staff "0..1" o-- "0..*" VehicleAssignment : driverStaffId
+  TimetableNotice "1" *-- "0..*" RouteServiceWindow : timetableNoticeId
+  RouteServiceWindow "1" *-- "0..*" TerminalDeparture : routeServiceWindowId
+  MetroLineSnapshot "1" *-- "0..*" MetroStationSnapshot : metroLineSnapshotId
+  MetroStationSnapshot "1" *-- "0..*" MetroStationDeparture : metroStationSnapshotId
+  RouteServiceWindow "1" *-- "0..*" PublishedRouteStop : routeServiceWindowId
+  FareMedium "0..1" o-- "0..*" FraudAlert : fareMediumId
+  TransitAccount "0..1" o-- "0..*" FraudAlert : transitAccountId
+  FraudAlert "1" *-- "0..*" FraudAlertRide : fraudAlertId
+  Ride "1" *-- "0..*" FraudAlertRide : rideId
+  Ride "1" *-- "0..*" FraudAlertRide : rideBusinessDate
+  AiModelRegistry "1" *-- "0..*" AiFeatureSnapshot : modelId
+  FraudAlert "0..1" o-- "0..*" AiLabel : fraudAlertId
   Ride "1" o-- "1..2" TapEvent : tripKey

@@ -1,7 +1,9 @@
 package vn.unipass.service.impl;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,7 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.identity.IdentityReviewResponse;
+import vn.unipass.entity.EntitlementType;
 import vn.unipass.entity.Passenger;
+import vn.unipass.entity.PassengerEntitlement;
 import vn.unipass.entity.PassengerIdentity;
 import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.domain.notification.NotificationEvent;
@@ -26,6 +30,8 @@ import vn.unipass.enums.PassengerVerificationLevel;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.PassengerIdentityMapper;
+import vn.unipass.repository.EntitlementTypeRepository;
+import vn.unipass.repository.PassengerEntitlementRepository;
 import vn.unipass.repository.PassengerIdentityRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.StaffRepository;
@@ -51,6 +57,9 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
     SystemLogService systemLogService;
     Clock clock;
     NotificationPublisher notificationPublisher;
+    EntitlementDerivationServiceImpl entitlementDerivationService;
+    PassengerEntitlementRepository passengerEntitlementRepository;
+    EntitlementTypeRepository entitlementTypeRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -134,17 +143,35 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         identity.setPrimary(true);
         passengerIdentityRepository.saveAndFlush(identity);
 
+        boolean profileChanged = false;
+        if (identity.getIdFullName() != null && !identity.getIdFullName().equals(passenger.getFullName())) {
+            passenger.setFullName(identity.getIdFullName());
+            profileChanged = true;
+        }
+        if (passenger.getDateOfBirth() == null && identity.getIdDateOfBirth() != null) {
+            passenger.setDateOfBirth(identity.getIdDateOfBirth());
+            profileChanged = true;
+        }
         if (passenger.getVerificationLevel() != PassengerVerificationLevel.EKYC_ID) {
             passenger.setVerificationLevel(PassengerVerificationLevel.COUNTER_VERIFIED);
+            profileChanged = true;
+        }
+        if (profileChanged) {
             passenger.setUpdatedBy(reviewerUserAccountId);
             passengerRepository.saveAndFlush(passenger);
         }
+        LocalDate today = LocalDate.now(clock);
+        entitlementDerivationService.deriveForPassengerId(passenger.getPassengerId(), today);
+        int ageYears = passenger.getDateOfBirth() == null ? -1 : Period.between(passenger.getDateOfBirth(), today).getYears();
+        String nextStep = ageYears >= 60
+                ? "Bạn được miễn tiền vé. Không cần mua vé. Quẹt thẻ khi lên xe và xuống xe."
+                : "Bạn đã có thể nộp hồ sơ miễn giảm trên ứng dụng.";
 
         // Tells the passenger the review result (UNI-81 Q5, B15).
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
                 Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
                         "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
-                        "nextStep", "Bạn đã có thể nộp hồ sơ miễn giảm trên ứng dụng."),
+                        "nextStep", nextStep),
                 Map.of(), Map.of("passengerIdentityId", passengerIdentityId)));
         systemLogService.log("IdentityReviewService", "approve", "INFO",
                 "identity=" + passengerIdentityId + " passenger=" + passenger.getPassengerId());
@@ -168,6 +195,7 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         identity.setRejectReason(rejectReason.strip());
         identity.setUpdatedBy(reviewerUserAccountId);
         passengerIdentityRepository.saveAndFlush(identity);
+        rejectApplicationsWaitingOnIdentity(identity.getPassengerId(), reviewerUserAccountId, rejectReason.strip());
 
         // Tells the passenger the review result and the reason (UNI-81 Q5, B15).
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, identity.getPassengerId(),
@@ -179,6 +207,38 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         systemLogService.log("IdentityReviewService", "reject", "INFO", "identity=" + passengerIdentityId);
         log.info("[IdentityReviewService.reject] done {}", passengerIdentityId);
         return toResponse(identity);
+    }
+
+    // A rejected citizen ID leaves no concession application waiting on it, so the passenger is never stuck on the waiting
+    // screen and files again from the citizen ID. Source: UNI-97 SPECS §4.17 Q123.
+    private void rejectApplicationsWaitingOnIdentity(UUID passengerId, UUID reviewerUserAccountId, String reason) {
+        List<PassengerEntitlement> waiting = passengerEntitlementRepository.findByPassengerIdAndApprovalStatus(passengerId, "PENDING");
+        if (waiting.isEmpty()) {
+            return;
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        for (PassengerEntitlement application : waiting) {
+            application.setApprovalStatus("REJECTED");
+            application.setRejectReason(reason);
+            application.setReviewedBy(reviewerUserAccountId);
+            application.setReviewedAt(now);
+            application.setUpdatedBy(reviewerUserAccountId);
+        }
+        passengerEntitlementRepository.saveAllAndFlush(waiting);
+        Map<Short, String> names = new java.util.HashMap<>();
+        entitlementTypeRepository.findAllById(waiting.stream().map(PassengerEntitlement::getEntitlementTypeId).distinct().toList())
+                .forEach(type -> names.put(type.getEntitlementTypeId(), type.getEntitlementName()));
+        for (PassengerEntitlement application : waiting) {
+            notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, passengerId,
+                    Map.of("entitlementName", names.getOrDefault(application.getEntitlementTypeId(), ""), "result", "từ chối",
+                            "reviewedAt", NotificationFormats.dateTime(now),
+                            "reasonLine", " Lý do: " + reason + ".",
+                            "detailLine", " Căn cước bị từ chối. Vui lòng chụp lại căn cước và nộp lại hồ sơ."), Map.of(),
+                    Map.of("passengerEntitlementId", application.getPassengerEntitlementId().toString())));
+        }
+        log.info("[IdentityReviewService.reject] {} pending concession application(s) of passenger {} rejected with the citizen ID", waiting.size(), passengerId);
+        systemLogService.log("IdentityReviewService", "reject", "INFO",
+                "passenger=" + passengerId + " concession applications rejected with the citizen ID: " + waiting.size());
     }
 
     private IdentityReviewResponse toResponse(PassengerIdentity identity) {
@@ -220,6 +280,9 @@ public class IdentityReviewServiceImpl implements IdentityReviewService {
         String lower = key.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".png")) {
             return "image/png";
+        }
+        if (lower.endsWith(".webp")) {
+            return "image/webp";
         }
         return "image/jpeg";
     }

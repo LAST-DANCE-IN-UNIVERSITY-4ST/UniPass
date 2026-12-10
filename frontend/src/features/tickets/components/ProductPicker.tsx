@@ -1,6 +1,7 @@
 "use client"
 
 import type { ComponentType } from "react"
+import Link from "next/link"
 import {
   ArrowRightOutlined,
   CalendarOutlined,
@@ -13,6 +14,7 @@ import { useMemo, useState } from "react"
 import { generateUUID } from "../../../lib/util/uuid"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { PRODUCT_CODES as ALL_PRODUCT_CODES, productHint, productLabel } from "../lib/productLabel"
+import type { TicketShelfPrice } from "../../../types/ticket"
 
 export type ProductCode = "MULTI_DAY" | "MULTI_WEEK" | "MULTI_MONTH"
 const PRODUCT_CODES = ALL_PRODUCT_CODES as ProductCode[]
@@ -32,30 +34,37 @@ const PASS_FACE: Record<ProductCode, { span: string; unitKey: string; unitFallba
 export interface ProductPickerProps {
   loading: boolean
   onContinue: (productCode: ProductCode, idempotencyKey: string) => void
+  /** Server prices. When the applied class is PRIORITY, the standard price is shown struck through. */
+  shelf?: readonly TicketShelfPrice[] | null
 }
 
 /**
  * Step 1 of mua vé: three catalog cards (UNI-38 Q4, one product per order). Layout follows `assets/image.png`.
  * Native radio stays in the label for keyboard and tests; the card is the visible control.
  */
-export function ProductPicker({ loading, onContinue }: ProductPickerProps) {
+function vnd(amount: number): string {
+  return `${amount.toLocaleString("vi-VN")}đ`
+}
+
+export function ProductPicker({ loading, onContinue, shelf = null }: ProductPickerProps) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<ProductCode>("MULTI_MONTH")
-  const idempotencyKey = useMemo(() => `${selected}-${generateUUID()}`, [selected])
+  const effective: ProductCode = selected
+  const idempotencyKey = useMemo(() => `${effective}-${generateUUID()}`, [effective])
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-6">
       <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-3" role="radiogroup" aria-label={t("ticket.shopTitle", { fallback: "Chọn thẻ vé" })}>
         {PRODUCT_CODES.map((code) => {
-          const isSelected = selected === code
+          const isSelected = effective === code
           const face = PASS_FACE[code]
           const Icon = PRODUCT_ICON[code]
+          const price = shelf?.find((row) => row.productCode === code) ?? null
+          const priorityPrice = price?.appliedRiderClass === "PRIORITY" && price.allowsPriorityPrice
           return (
             <label
               key={code}
-              className={`relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 bg-surface text-center shadow-card transition-all ${
-                isSelected ? "border-primary shadow-popover" : "border-border hover:border-primary-border"
-              }`}
+              className={`relative flex flex-col overflow-hidden rounded-2xl border-2 bg-surface text-center shadow-card transition-all cursor-pointer ${isSelected ? "border-primary shadow-popover" : "border-border hover:border-primary-border"}`}
             >
               <input
                 type="radio"
@@ -80,7 +89,21 @@ export function ProductPicker({ loading, onContinue }: ProductPickerProps) {
                   {t("ticket.passScope", { fallback: "Buýt + Metro" })}
                 </span>
                 <span className="text-lg font-bold leading-snug text-text">{productLabel(t, code)}</span>
-                <span className="text-sm leading-snug text-text-muted">{productHint(t, code)}</span>
+                {price ? (
+                  <span className="flex flex-col items-center gap-0.5">
+                    {priorityPrice ? (
+                      <span className="text-sm text-text-muted line-through">{vnd(price.standardPriceVnd)}</span>
+                    ) : null}
+                    <span className="text-xl font-bold tabular-nums text-text">{vnd(price.appliedPriceVnd)}</span>
+                    <span className="text-xs font-semibold text-primary">
+                      {priorityPrice
+                        ? t("ticket.purchase.priorityTag", { fallback: "Ưu tiên" })
+                        : t("ticket.purchase.standardTag", { fallback: "Giá phổ thông" })}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-sm leading-snug text-text-muted">{productHint(t, code)}</span>
+                )}
                 <span className="mt-auto pt-3">
                   {isSelected ? (
                     <CheckCircleFilled className="text-2xl text-primary" aria-hidden />
@@ -99,12 +122,15 @@ export function ProductPicker({ loading, onContinue }: ProductPickerProps) {
         size="large"
         loading={loading}
         aria-label={t("ticket.continue", { fallback: "Xem giá và tiếp tục" })}
-        onClick={() => onContinue(selected, idempotencyKey)}
+        onClick={() => onContinue(effective, idempotencyKey)}
         className="h-12 min-w-64 rounded-full px-8 font-semibold"
       >
         <ArrowRightOutlined aria-hidden />
         {t("ticket.continue", { fallback: "Xem giá và tiếp tục" })}
       </Button>
+      <Link href="/wallet?tab=topup" className="text-center text-sm font-semibold text-primary">
+        {t("ticket.singleRide", { fallback: "Vé lượt" })}
+      </Link>
     </div>
   )
 }

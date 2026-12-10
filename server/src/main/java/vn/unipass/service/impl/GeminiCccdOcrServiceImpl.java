@@ -41,7 +41,7 @@ import vn.unipass.service.SystemLogService;
 public class GeminiCccdOcrServiceImpl implements CccdOcrService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
     private static final String PROMPT = """
             You classify and read a Vietnamese citizen ID card (CCCD / Căn cước công dân / Căn cước).
             Image 1 is the FRONT slot. Image 2 is the BACK slot.
@@ -53,10 +53,11 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
 
             Only when image1Side is FRONT AND image2Side is BACK, extract the fields.
             Return ONLY one JSON object (no markdown) with keys:
-            image1Side, image2Side, idNumber, fullName, dateOfBirth, sex, nationality, placeOfOrigin, placeOfResidence, issueDate, expiryDate, features.
+            image1Side, image2Side, idNumber, fullName, dateOfBirth, sex, nationality, placeOfOrigin, placeOfResidence, issueDate, placeOfIssue, expiryDate, features.
             Use null for missing fields. Keep Vietnamese diacritics. Dates as printed (often dd/MM/yyyy).
             idNumber is 9 or 12 digits. placeOfOrigin = Quê quán. placeOfResidence = Nơi thường trú.
             features = Đặc điểm nhận dạng from the back. issueDate = Ngày cấp from the back.
+            placeOfIssue = Nơi cấp from the back, the authority that issued the card.
             """;
 
     GeminiOcrProperties geminiOcrProperties;
@@ -99,6 +100,7 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
                     .placeOfOrigin(text(fields, "placeOfOrigin"))
                     .placeOfResidence(text(fields, "placeOfResidence"))
                     .issueDate(text(fields, "issueDate"))
+                    .placeOfIssue(text(fields, "placeOfIssue"))
                     .expiryDate(text(fields, "expiryDate"))
                     .features(text(fields, "features"))
                     .documentTypeFront(image1Side)

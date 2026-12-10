@@ -93,7 +93,8 @@ class EntitlementApplicationUnitTest {
                 phoneEncryptor,
                 systemLogService,
                 CLOCK,
-                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class),
+                org.mockito.Mockito.mock(vn.unipass.service.impl.EntitlementFacePhotoReuse.class));
     }
 
     @Test
@@ -129,8 +130,8 @@ class EntitlementApplicationUnitTest {
     }
 
     @Test
-    @DisplayName("U3 PDF file → ENTITLEMENT_EVIDENCE_IMAGE_ONLY")
-    void u3_pdfRejected() {
+    @DisplayName("U3 text file → ENTITLEMENT_EVIDENCE_IMAGE_ONLY")
+    void u3_textRejected() {
         UUID userId = UUID.randomUUID();
         when(passengerRepository.findByUserAccountId(userId))
                 .thenReturn(Optional.of(passenger(userId, PassengerVerificationLevel.COUNTER_VERIFIED, null)));
@@ -139,9 +140,9 @@ class EntitlementApplicationUnitTest {
         when(passengerEntitlementRepository.existsByPassengerIdAndApprovalStatus(any(), eq("PENDING")))
                 .thenReturn(false);
         when(passengerEntitlementRepository.existsActiveApproved(any(), anyShort(), any())).thenReturn(false);
-        MockMultipartFile pdf = new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1, 2, 3});
+        MockMultipartFile text = new MockMultipartFile("file", "a.txt", "text/plain", new byte[] {1, 2, 3});
         assertThatThrownBy(() -> service.submitApplication(
-                        userId, "FREE_POOR", "A", LocalDate.of(1990, 1, 1), "0901", "UBND phường A", null, null, pdf, png()))
+                        userId, "FREE_POOR", "A", LocalDate.of(1990, 1, 1), "0901", "UBND phường A", null, null, text, png()))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);

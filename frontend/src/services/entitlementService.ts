@@ -1,5 +1,5 @@
 import { apiBasePath, apiFormRequest, apiRequest, ensureCsrfToken } from "../lib/api/apiClient"
-import { compressImageForUpload } from "../lib/images/compressImage"
+import { preparePhotoForUpload } from "../lib/images/preparePhotoForUpload"
 import type {
   EntitlementApplicationDto,
   EntitlementOcrDto,
@@ -14,6 +14,11 @@ export function listMyEntitlements(): Promise<EntitlementApplicationDto[]> {
   return apiRequest<EntitlementApplicationDto[]>("/passengers/me/entitlements")
 }
 
+/** Person aged 60 or older: open the staff file that only needs the citizen ID plus a face photo. */
+export function openSeniorFaceReview(): Promise<EntitlementApplicationDto> {
+  return apiRequest<EntitlementApplicationDto>("/passengers/me/entitlements/senior-face", { method: "POST" })
+}
+
 export type SubmitEntitlementInput = {
   entitlementCode: string
   fullName: string
@@ -24,16 +29,22 @@ export type SubmitEntitlementInput = {
   documentExpiry?: string
   photoEvidence: File
   photoExtra?: File
+  /** Version of the privacy policy the passenger agreed to (UNI-97 Q81). */
+  policyVersion: string
+  /** Rejected application whose passed face photos are copied (UNI-97 SPECS 4.18 Q129). */
+  reuseFromEntitlementId?: string
 }
 
 /** The proof photos are shrunk at the same time before they are sent (UNI-86 Q6). */
 export async function submitEntitlementApplication(input: SubmitEntitlementInput): Promise<EntitlementApplicationDto> {
   const [photoEvidence, photoExtra] = await Promise.all([
-    compressImageForUpload(input.photoEvidence),
-    input.photoExtra ? compressImageForUpload(input.photoExtra) : Promise.resolve(undefined),
+    preparePhotoForUpload(input.photoEvidence),
+    input.photoExtra ? preparePhotoForUpload(input.photoExtra) : Promise.resolve(undefined),
   ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
+  form.append("policyAccepted", "true")
+  form.append("policyVersion", input.policyVersion)
   form.append("fullName", input.fullName)
   form.append("dateOfBirth", input.dateOfBirth)
   form.append("phoneNumber", input.phoneNumber)
@@ -42,6 +53,7 @@ export async function submitEntitlementApplication(input: SubmitEntitlementInput
   if (input.documentExpiry) form.append("documentExpiry", input.documentExpiry)
   form.append("photoEvidence", photoEvidence)
   if (photoExtra) form.append("photoExtra", photoExtra)
+  if (input.reuseFromEntitlementId) form.append("reuseFromEntitlementId", input.reuseFromEntitlementId)
   return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 
@@ -52,8 +64,8 @@ export async function ocrEntitlementEvidence(input: {
   photoExtra?: File
 }): Promise<EntitlementOcrDto> {
   const [photoEvidence, photoExtra] = await Promise.all([
-    compressImageForUpload(input.photoEvidence),
-    input.photoExtra ? compressImageForUpload(input.photoExtra) : Promise.resolve(undefined),
+    preparePhotoForUpload(input.photoEvidence),
+    input.photoExtra ? preparePhotoForUpload(input.photoExtra) : Promise.resolve(undefined),
   ])
   const form = new FormData()
   form.append("entitlementCode", input.entitlementCode)
@@ -71,15 +83,40 @@ export function getReviewEntitlement(id: string): Promise<EntitlementApplication
   return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}`)
 }
 
-export function approveEntitlement(id: string): Promise<EntitlementApplicationDto> {
-  return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}/approve`, { method: "POST" })
+/** Approves an application; for FREE_ELDERLY the reviewer may send the date of birth (yyyy-MM-dd) confirmed from the card. */
+export function approveEntitlement(id: string, confirmedDateOfBirth?: string): Promise<EntitlementApplicationDto> {
+  return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}/approve`, {
+    method: "POST",
+    body: confirmedDateOfBirth ? { confirmedDateOfBirth } : undefined,
+  })
 }
 
-export function rejectEntitlement(id: string, rejectReason: string): Promise<EntitlementApplicationDto> {
+/** A part of an application that staff judge on its own (UNI-97 SPECS 4.18 Q125). */
+export type ReviewPart = "IDENTITY" | "PROOF" | "FACE"
+
+/** Staff turn an application down part by part, each part with its own note; parts not listed passed. */
+export function rejectEntitlement(id: string, parts: { part: ReviewPart; reason: string }[]): Promise<EntitlementApplicationDto> {
   return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}/reject`, {
     method: "POST",
-    body: { rejectReason },
+    body: { parts },
   })
+}
+
+/**
+ * Files again after a part-by-part rejection when the proof passed: the server copies the passed proof and face photos from the
+ * rejected application (UNI-97 SPECS 4.18 Q129).
+ */
+export function resubmitKeepingProof(input: {
+  entitlementCode: string
+  reuseFromEntitlementId: string
+  policyVersion: string
+}): Promise<EntitlementApplicationDto> {
+  const form = new FormData()
+  form.append("entitlementCode", input.entitlementCode)
+  form.append("policyAccepted", "true")
+  form.append("policyVersion", input.policyVersion)
+  form.append("reuseFromEntitlementId", input.reuseFromEntitlementId)
+  return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 
 /** Absolute URL for staff evidence download (cookie session). */

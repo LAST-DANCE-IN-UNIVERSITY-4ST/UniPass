@@ -92,6 +92,45 @@ class LocalPhotoStorageServiceTest {
         assertThat(storage.storeCalls).isZero();
     }
 
+    private static MockMultipartFile webp(String declaredType, byte[] header) {
+        return new MockMultipartFile("photo", "x.webp", declaredType, header);
+    }
+
+    private static byte[] riff(String formType) {
+        byte[] bytes = new byte[16];
+        byte[] riff = "RIFF".getBytes(StandardCharsets.US_ASCII);
+        byte[] tag = formType.getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(riff, 0, bytes, 0, 4);
+        System.arraycopy(tag, 0, bytes, 8, 4);
+        return bytes;
+    }
+
+    @Test
+    @DisplayName("UNI-97 Q52 a real WEBP (RIFF....WEBP) is stored under a .webp key")
+    void webpIsStoredWithItsExtension() {
+        List<String> keys = service.storeAll(List.of(webp("image/webp", riff("WEBP"))));
+
+        assertThat(keys).hasSize(1);
+        assertThat(keys.get(0)).endsWith(".webp");
+    }
+
+    @Test
+    @DisplayName("UNI-97 Q52 a RIFF file that is not WEBP (a WAV) is refused: INVALID_PHOTO_FORMAT")
+    void riffThatIsNotWebpIsRefused() {
+        assertThatThrownBy(() -> service.storeAll(List.of(webp("image/webp", riff("WAVE")))))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_PHOTO_FORMAT);
+        assertThat(storage.storeCalls).isZero();
+    }
+
+    @Test
+    @DisplayName("UNI-97 Q52 a file that claims image/webp but is too short to carry the header is refused")
+    void shortWebpIsRefused() {
+        assertThatThrownBy(() -> service.storeAll(List.of(webp("image/webp", "RIFF".getBytes(StandardCharsets.US_ASCII)))))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_PHOTO_FORMAT);
+    }
+
     /** An in-memory store that records what it was asked to do; a photo whose bytes contain FAIL cannot be stored. */
     private static class RecordingStorage implements EvidenceStorage {
         final Map<String, byte[]> stored = new ConcurrentHashMap<>();

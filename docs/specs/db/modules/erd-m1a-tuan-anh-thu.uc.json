@@ -231,9 +231,7 @@
             "CreatedBy uuid FK",
             "UpdatedAt timestamptz",
             "UpdatedBy uuid FK",
-            "RowVersion integer",
-            "RefundedVnd bigint",
-            "RefundEffectiveFrom date NULL"
+            "RowVersion integer"
           ]
         },
         {
@@ -427,52 +425,15 @@
             "CreatedBy uuid FK",
             "UpdatedAt timestamptz",
             "UpdatedBy uuid FK",
-            "RowVersion integer"
-          ]
-        },
-        {
-          "id": "tblconcessionrefundreceipt",
-          "name": "tblConcessionRefundReceipt",
-          "columns": [
-            "ConcessionRefundReceiptId uuid PK",
-            "ReceiptNo varchar(30) U",
-            "PassengerId uuid FK",
-            "TransitAccountId uuid FK",
-            "PassengerEntitlementId uuid FK U",
-            "TotalRefundVnd bigint",
-            "BalanceAfterVnd bigint",
-            "ApprovedAt timestamptz",
-            "CreatedAt timestamptz",
-            "UpdatedAt timestamptz",
             "RowVersion integer",
-            "DeletedAt timestamptz NULL",
-            "CreatedBy uuid FK",
-            "UpdatedBy uuid FK"
-          ]
-        },
-        {
-          "id": "tblconcessionrefundline",
-          "name": "tblConcessionRefundLine",
-          "columns": [
-            "ConcessionRefundLineId bigint PK",
-            "ConcessionRefundReceiptId uuid FK",
-            "PassengerEntitlementId uuid FK",
-            "PassengerTicketId uuid FK",
-            "PaymentId uuid FK NULL",
-            "LineNo smallint",
-            "StandardPriceVnd bigint",
-            "ConcessionPriceVnd bigint",
-            "DifferenceVnd bigint",
-            "ValidityDays smallint",
-            "RefundDays smallint",
-            "EffectiveFrom date",
-            "RefundVnd bigint",
-            "CreatedAt timestamptz",
-            "UpdatedAt timestamptz",
-            "RowVersion integer",
-            "DeletedAt timestamptz NULL",
-            "CreatedBy uuid FK",
-            "UpdatedBy uuid FK"
+            "TrainType varchar(10) NULL",
+            "ParentModelId integer FK NULL",
+            "TrainedBy uuid FK NULL",
+            "ApprovedBy uuid FK NULL",
+            "ApprovedAt timestamptz NULL",
+            "ArtifactSha256 char(64) NULL",
+            "ScoreType varchar(20) NULL",
+            "Threshold numeric(7,6) NULL"
           ]
         },
         {
@@ -480,6 +441,14 @@
           "name": "tblTransportMode",
           "columns": [
             "ModeId smallint PK"
+          ],
+          "partial": true
+        },
+        {
+          "id": "tbluseraccount",
+          "name": "tblUserAccount",
+          "columns": [
+            "UserAccountId uuid PK"
           ],
           "partial": true
         },
@@ -532,14 +501,6 @@
           "partial": true
         },
         {
-          "id": "tbluseraccount",
-          "name": "tblUserAccount",
-          "columns": [
-            "UserAccountId uuid PK"
-          ],
-          "partial": true
-        },
-        {
           "id": "tblsettlementrun",
           "name": "tblSettlementRun",
           "columns": [
@@ -562,6 +523,30 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblfarerule",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfarerule",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketproduct",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketproduct",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblticketprice",
           "parent": "tblticketproduct",
           "parentMult": "1",
@@ -574,9 +559,33 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblticketprice",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketprice",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tbltransitaccount",
           "parent": "tblpassenger",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltransitaccount",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tbltransitaccount",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -595,6 +604,18 @@
           "child": "tblfaremedium",
           "parent": "tblorganization",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfaremedium",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblfaremedium",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -631,6 +652,18 @@
           "child": "tblticketorder",
           "parent": "tblstaff",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorder",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorder",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -679,6 +712,18 @@
           "child": "tblticketorderline",
           "parent": "tblpassengerticket",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketorderline",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -736,6 +781,18 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblpassengerticket",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassengerticket",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblpayment",
           "parent": "tblticketorder",
           "parentMult": "0..1",
@@ -751,6 +808,18 @@
           "child": "tblpayment",
           "parent": "tblorganization",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpayment",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpayment",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -775,6 +844,18 @@
           "child": "tblphysicalcardrequest",
           "parent": "tblfaremedium",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblphysicalcardrequest",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblphysicalcardrequest",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -808,6 +889,18 @@
           "childMult": "0..*"
         },
         {
+          "child": "tblticketrecommendation",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblticketrecommendation",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
           "child": "tblpassallocation",
           "parent": "tblpassengerticket",
           "parentMult": "1",
@@ -817,6 +910,18 @@
           "child": "tblpassallocation",
           "parent": "tblsettlementrun",
           "parentMult": "0..1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocation",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
+          "childMult": "0..*"
+        },
+        {
+          "child": "tblpassallocation",
+          "parent": "tbluseraccount",
+          "parentMult": "1",
           "childMult": "0..*"
         },
         {
@@ -844,44 +949,44 @@
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tblpassenger",
+          "child": "tbllegaldocument",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tbltransitaccount",
+          "child": "tbllegaldocument",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundreceipt",
-          "parent": "tblpassengerentitlement",
+          "child": "tblaimodelregistry",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundline",
-          "parent": "tblconcessionrefundreceipt",
+          "child": "tblaimodelregistry",
+          "parent": "tbluseraccount",
           "parentMult": "1",
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundline",
-          "parent": "tblpassengerentitlement",
-          "parentMult": "1",
+          "child": "tblaimodelregistry",
+          "parent": "tblaimodelregistry",
+          "parentMult": "0..1",
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundline",
-          "parent": "tblpassengerticket",
-          "parentMult": "1",
+          "child": "tblaimodelregistry",
+          "parent": "tbluseraccount",
+          "parentMult": "0..1",
           "childMult": "0..*"
         },
         {
-          "child": "tblconcessionrefundline",
-          "parent": "tblpayment",
+          "child": "tblaimodelregistry",
+          "parent": "tbluseraccount",
           "parentMult": "0..1",
           "childMult": "0..*"
         }

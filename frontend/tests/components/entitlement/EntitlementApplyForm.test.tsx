@@ -1,8 +1,18 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EntitlementApplyForm } from "../../../src/features/entitlement/components/EntitlementApplyForm"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { installFakeApi, ok, setCsrfCookie } from "../../support/fakeApi"
+
+const profileOk = ok({
+  fullName: "Nguyễn Văn A",
+  dateOfBirth: "1990-05-15",
+  gender: "MALE",
+  email: "passenger@unipass.local",
+  phoneMasked: "09****5678",
+  preferredLanguage: "vi",
+  verificationLevel: "EKYC_ID",
+})
 
 function renderForm(verificationUnlocked = true) {
   return render(
@@ -42,11 +52,22 @@ describe("EntitlementApplyForm", () => {
         },
       ]),
       "GET /api/v1/passengers/me/entitlements": ok([]),
+      "GET /api/v1/passengers/me/profile": profileOk,
     })
     renderForm(true)
     expect(await screen.findByText("Đối tượng")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Nộp hồ sơ" })).toBeTruthy()
-    expect(screen.getByText("Ngày sinh")).toBeTruthy()
+    // UNI-97 Q81 + UNI-90 E8: privacy and submit-terms boxes start unticked; submit waits for both.
+    const checkboxes = screen.getAllByRole("checkbox")
+    expect(checkboxes).toHaveLength(2)
+    expect((screen.getByRole("button", { name: "Nộp hồ sơ" }) as HTMLButtonElement).disabled).toBe(true)
+    for (const box of checkboxes) {
+      fireEvent.click(box)
+    }
+    expect((screen.getByRole("button", { name: "Nộp hồ sơ" }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByText("Ngày sinh")).toBeNull()
+    expect(screen.getByText("Họ và tên")).toBeTruthy()
+    expect(screen.getByText(/Ngày sinh lấy từ CCCD/i)).toBeTruthy()
     expect(screen.getByText(/minh chứng/i)).toBeTruthy()
   })
 
@@ -72,10 +93,11 @@ describe("EntitlementApplyForm", () => {
           sourceChannel: "APP",
         },
       ]),
+      "GET /api/v1/passengers/me/profile": profileOk,
     })
     renderForm(true)
     await waitFor(() => {
-      expect(screen.getByText(/PENDING/)).toBeTruthy()
+      expect(screen.getByText("Chờ duyệt")).toBeTruthy()
     })
     expect(screen.getByText("Đang chờ duyệt hồ sơ")).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Nộp hồ sơ" })).toBeNull()
@@ -103,6 +125,7 @@ describe("EntitlementApplyForm", () => {
           sourceChannel: "APP",
         },
       ]),
+      "GET /api/v1/passengers/me/profile": profileOk,
     })
     renderForm(true)
     await waitFor(() => {

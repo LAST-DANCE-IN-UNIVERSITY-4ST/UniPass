@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router"
 import { useEffect, useRef, useState } from "react"
-import { Pressable, StyleSheet, View } from "react-native"
+import { Pressable, StyleSheet, View, type TextInput } from "react-native"
 import { AlertBox, Button, Card, Skeleton, Text, TextField } from "../../components/ui"
 import { ApiError } from "../../lib/api/apiClient"
 import { useTranslation } from "../../lib/i18n/i18nContext"
@@ -16,7 +16,7 @@ import { TopUpOutcome } from "./TopUpOutcome"
 const MIN_AMOUNT_VND = 10_000
 const MAX_AMOUNT_VND = 20_000_000
 const AMOUNT_STEP_VND = 1_000
-const QUICK_AMOUNTS_VND = [50_000, 100_000, 200_000, 500_000]
+const QUICK_AMOUNTS_VND = [20_000, 50_000, 100_000, 200_000, 500_000]
 
 function digitsOf(text: string): number {
   const digits = text.replace(/\D/g, "")
@@ -55,6 +55,7 @@ export function TopUpForm({
   // One key per amount entered, stable across retries of the same attempt, so a lost answer never adds the money twice (UNI-72 Q8).
   const attempt = useRef<{ amountVnd: number; key: string } | null>(null)
   const handledRestart = useRef<number | null>(null)
+  const amountField = useRef<TextInput>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -150,6 +151,7 @@ export function TopUpForm({
           paidAt={direct.updatedAt}
           balanceVnd={direct.balanceVnd}
           sandbox={false}
+          onShowQr={() => router.replace("/tickets")}
           onBackToWallet={() => {
             setDirect(null)
             onDone()
@@ -191,7 +193,7 @@ export function TopUpForm({
 
   return (
     <Card style={{ gap: 14 }}>
-      <Text variant="heading">{t("wallet.topUpTitle", { fallback: "Nạp tiền vào ví" })}</Text>
+      <Text variant="heading">{t("wallet.singleRideTitle", { fallback: "Nạp tiền vé" })}</Text>
       {channel === "NONE" ? (
         <AlertBox kind="warning" message={t("wallet.channelNone", { fallback: "Nạp tiền hiện chưa khả dụng. Vui lòng thử lại sau." })} />
       ) : (
@@ -200,25 +202,47 @@ export function TopUpForm({
             <PendingTopUps transitAccountId={transitAccountId} refreshToken={pendingRefresh} onResume={openQr} />
           ) : null}
           <View style={styles.chips}>
-            {QUICK_AMOUNTS_VND.map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: amount === value }}
-                onPress={() => {
-                  setAmountText(String(value))
-                  setAmountError(null)
-                }}
-                style={[styles.chip, amount === value ? styles.chipOn : null]}
+            {QUICK_AMOUNTS_VND.map((value) => {
+              const on = amount === value
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    setAmountText(String(value))
+                    setAmountError(null)
+                  }}
+                  style={[styles.chip, on ? styles.chipOn : null]}
+                >
+                  <Text variant="body" color={on ? colors.textInverse : colors.text} style={{ fontWeight: "600", fontVariant: ["tabular-nums"] }}>
+                    {formatVnd(value)}
+                  </Text>
+                </Pressable>
+              )
+            })}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: amount > 0 && !QUICK_AMOUNTS_VND.includes(amount) }}
+              onPress={() => {
+                setAmountText("")
+                setAmountError(null)
+                amountField.current?.focus()
+              }}
+              style={[styles.chip, amount > 0 && !QUICK_AMOUNTS_VND.includes(amount) ? styles.chipOn : null]}
+            >
+              <Text
+                variant="body"
+                color={amount > 0 && !QUICK_AMOUNTS_VND.includes(amount) ? colors.textInverse : colors.text}
+                style={{ fontWeight: "600" }}
               >
-                <Text variant="body" color={amount === value ? colors.textInverse : colors.text} style={{ fontWeight: "600", fontVariant: ["tabular-nums"] }}>
-                  {formatVnd(value)}
-                </Text>
-              </Pressable>
-            ))}
+                {t("wallet.customAmount", { fallback: "Số khác" })}
+              </Text>
+            </Pressable>
           </View>
           <TextField
-            label={t("wallet.amountPlaceholder", { fallback: "Nhập số tiền cần nạp" })}
+            ref={amountField}
+            label={t("wallet.amountLabel", { fallback: "Số tiền" })}
             value={amount ? amount.toLocaleString("vi-VN") : ""}
             onChangeText={(text) => {
               setAmountText(text)
@@ -226,10 +250,23 @@ export function TopUpForm({
             }}
             error={amountError}
             keyboardType="number-pad"
-            placeholder="0"
+            placeholder={t("wallet.amountPlaceholder", { fallback: "Nhập số tiền cần nạp" })}
             maxLength={12}
           />
-          <Button kind="primary" title={t("wallet.topUpButton", { fallback: "Nạp tiền" })} onPress={() => startPin(amount)} />
+          <View style={styles.policy}>
+            <Text variant="muted">
+              {t("wallet.policy", { fallback: "Số dư sau khi nạp không rút ra tiền mặt. Quẹt mã QR lúc lên xe và lúc xuống xe để chỉ trả đúng quãng đã đi." })}
+            </Text>
+          </View>
+          <Button
+            kind="primary"
+            title={
+              amount > 0
+                ? t("wallet.confirmTopUp", { amount: formatVnd(amount), fallback: "Xác nhận và nạp {{amount}}" })
+                : t("wallet.topUpButton", { fallback: "Nạp tiền" })
+            }
+            onPress={() => startPin(amount)}
+          />
         </>
       )}
       <PinConfirmSheet
@@ -245,7 +282,19 @@ export function TopUpForm({
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: "row", gap: 8 },
-  chip: { flex: 1, minHeight: MIN_TOUCH - 4, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    flexBasis: "30%",
+    flexGrow: 1,
+    minHeight: MIN_TOUCH,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+    paddingHorizontal: 4,
+  },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  policy: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12, backgroundColor: colors.surfaceMuted },
 })

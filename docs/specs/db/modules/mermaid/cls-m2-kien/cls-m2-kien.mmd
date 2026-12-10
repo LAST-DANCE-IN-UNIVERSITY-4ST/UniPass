@@ -283,28 +283,23 @@ classDiagram
   UserAccount "1" -- "0..*" UserRole : userAccountId
   Role "1" -- "0..*" UserRole : roleId
   Organization "0..1" -- "0..*" UserRole : organizationId
-  UserRole "0..*" --> "1" UserAccount : grantedBy
-  MfaFactor "0..*" --> "1" UserAccount : userAccountId
-  UserSessionATTRIBUTES "0..*" --> "1" UserSession : sESSION_PRIMARY_ID
-  SettlementRun "0..*" --> "0..1" SettlementRun : adjustsRunId
-  SettlementRun "0..*" --> "1" UserAccount : calculatedBy
+  UserAccount "1" *-- "0..*" MfaFactor : userAccountId
+  UserSession "1" *-- "0..*" UserSessionATTRIBUTES : sESSION_PRIMARY_ID
+  SettlementRun "0..1" o-- "0..*" SettlementRun : adjustsRunId
   SettlementRun "1" *-- "0..*" SettlementLine : settlementRunId
-  SettlementLine "0..*" --> "0..1" OperatorStatement : operatorStatementId
-  SettlementLine "0..*" --> "1" Organization : organizationId
-  SettlementLine "0..*" --> "0..1" Route : routeId
-  SettlementLine "0..*" --> "0..1" PassAllocation : sourcePassAllocationId
+  OperatorStatement "0..1" o-- "0..*" SettlementLine : operatorStatementId
+  Organization "1" *-- "0..*" SettlementLine : organizationId
+  Route "0..1" o-- "0..*" SettlementLine : routeId
+  PassAllocation "0..1" o-- "0..*" SettlementLine : sourcePassAllocationId
   SettlementRun "1" *-- "0..*" OperatorStatement : settlementRunId
-  OperatorStatement "0..*" --> "1" Organization : organizationId
-  OperatorStatement "0..*" --> "0..1" UserAccount : confirmedBy
+  Organization "1" *-- "0..*" OperatorStatement : organizationId
   SettlementRun "1" *-- "0..*" SettlementApproval : settlementRunId
-  SettlementApproval "0..*" --> "1" ApprovalPolicy : stepNo
-  SettlementApproval "0..*" --> "1" UserAccount : decidedBy
-  SettlementApproval "0..*" --> "1" ApprovalPolicy : approvalPolicyId
-  StatementEvidence "0..*" --> "0..1" OperatorStatement : operatorStatementId
-  StatementEvidence "0..*" --> "1" UserAccount : uploadedBy
-  StatementEvidence "0..*" --> "0..1" SettlementRun : settlementRunId
-  StatementEvidence "0..*" --> "0..1" SettlementApproval : settlementApprovalId
-  Notification "0..*" --> "1" NotificationTemplate : notificationTemplateId
-  Notification "0..*" --> "0..1" Passenger : passengerId
-  Notification "0..*" --> "0..1" UserAccount : userAccountId
-  NotificationPreference "0..*" --> "1" Passenger : passengerId
+  ApprovalPolicy "1" *-- "0..*" SettlementApproval : stepNo
+  ApprovalPolicy "1" *-- "0..*" SettlementApproval : approvalPolicyId
+  OperatorStatement "0..1" o-- "0..*" StatementEvidence : operatorStatementId
+  SettlementRun "0..1" o-- "0..*" StatementEvidence : settlementRunId
+  SettlementApproval "0..1" o-- "0..*" StatementEvidence : settlementApprovalId
+  NotificationTemplate "1" *-- "0..*" Notification : notificationTemplateId
+  Passenger "0..1" o-- "0..*" Notification : passengerId
+  UserAccount "0..1" o-- "0..*" Notification : userAccountId
+  Passenger "1" *-- "0..*" NotificationPreference : passengerId

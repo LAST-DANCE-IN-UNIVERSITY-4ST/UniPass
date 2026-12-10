@@ -16,7 +16,6 @@ import vn.unipass.config.MailProperties;
 import vn.unipass.config.NotificationProperties;
 import vn.unipass.domain.ledger.LedgerBusinessDate;
 import vn.unipass.domain.notification.NextAttempt;
-import vn.unipass.dto.response.refund.ConcessionRefundReceiptResponse;
 import vn.unipass.entity.Notification;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.UserAccount;
@@ -25,8 +24,6 @@ import vn.unipass.repository.NotificationRepository;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.security.NotificationMailTemplate;
-import vn.unipass.security.RefundReceiptMailTemplate;
-import vn.unipass.service.ConcessionRefundService;
 import vn.unipass.service.NotificationDispatchService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.NotificationRetryPolicy;
@@ -50,9 +47,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
     PassengerRepository passengerRepository;
     UserAccountRepository userAccountRepository;
     EmailNotificationSender emailSender;
-    ConcessionRefundService concessionRefundService;
     MailProperties mailProperties;
-    RefundReceiptMailTemplate refundMailTemplate = RefundReceiptMailTemplate.fromClasspath();
     NotificationMailTemplate notificationMailTemplate = NotificationMailTemplate.fromClasspath();
     SystemLogService systemLogService;
     NotificationProperties properties;
@@ -92,9 +87,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
         row.setAttemptCount((short) (row.getAttemptCount() + 1));
         try {
             String to = emailOf(row).orElseThrow(() -> new IllegalStateException("Người nhận không có địa chỉ email"));
-            String messageId = refundReceiptIdOf(row)
-                    .map(receiptId -> sendRefundMail(to, receiptId))
-                    .orElseGet(() -> sendNotificationMail(to, row));
+            String messageId = sendNotificationMail(to, row);
             row.setStatus(NotificationStatus.SENT);
             row.setSentAt(now);
             row.setProviderMsgId(truncate(messageId, 80));
@@ -113,27 +106,6 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
                         row.getAttemptCount(), next.nextAt());
             }
         }
-    }
-
-    // The refund bill id the notification carries in its JSON payload, when it is a refund notification. Source: UNI-90 SPECS 4b R8.
-    private Optional<UUID> refundReceiptIdOf(Notification row) {
-        if (row.getPayload() == null || !row.getPayload().contains("refundReceiptId")) {
-            return Optional.empty();
-        }
-        try {
-            com.fasterxml.jackson.databind.JsonNode id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(row.getPayload()).get("refundReceiptId");
-            return id == null || !id.isTextual() ? Optional.empty() : Optional.of(UUID.fromString(id.asText()));
-        } catch (java.io.IOException | IllegalArgumentException e) {
-            log.warn("[NotificationDispatchService.refundReceiptIdOf] payload of {} is not readable", row.getNotificationId());
-            return Optional.empty();
-        }
-    }
-
-    // Sends the refund bill as an HTML mail with a button to the bill page on WEB_BASE_URL. Source: UNI-90 SPECS 4b R8, UNI-98 Q2 A.
-    private String sendRefundMail(String to, UUID receiptId) {
-        ConcessionRefundReceiptResponse receipt = concessionRefundService.getReceiptForMail(receiptId);
-        RefundReceiptMailTemplate.RefundMail mail = refundMailTemplate.render(receipt, mailProperties.pageUrl("/receipts/" + receiptId));
-        return emailSender.sendHtml(to, mail.subject(), mail.html(), mail.text());
     }
 
     // Sends an ordinary notification as an HTML mail in the shared frame, with the button of its event when it has one. Source: UNI-98 B1–B4, Q1 A.

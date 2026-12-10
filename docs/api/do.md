@@ -581,7 +581,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Staff tap list**
 
-Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
+Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -593,9 +593,10 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `to (query)` | string date |  |  |
 | `mode (query)` | string |  |  |
 | `routeIds (query)` | integer int32[] |  |  |
-| `stopId (query)` | integer int32 |  |  |
-| `type (query)` | string |  | IN or OUT; omit for both |
-| `result (query)` | string |  | ALLOW or DENIED; omit for both |
+| `stopIds (query)` | integer int32[] |  | Only taps at these stops |
+| `deviceIds (query)` | integer int32[] |  | Only taps on these AFC devices |
+| `type (query)` | string[] |  | IN and/or OUT; omit for both |
+| `result (query)` | string[] |  | ALLOW and/or DENIED; omit for both |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -691,6 +692,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | GET | `/api/v1/passengers/me/entitlements` | List my entitlement applications |
 | POST | `/api/v1/passengers/me/entitlements` | Submit an entitlement application with proof image(s) |
 | POST | `/api/v1/passengers/me/entitlements/ocr` | OCR entitlement proof image(s) |
+| POST | `/api/v1/passengers/me/entitlements/senior-face` | Open the senior face-photo file for staff |
 | GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download` | Download my entitlement evidence image |
 | GET | `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download-url` | Get a signed URL of my entitlement evidence image |
 
@@ -754,14 +756,18 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data[].evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data[].evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data[].evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data[].evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data[].evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data[].issuerName` | string |  |  |
 | `data[].issuerReference` | string |  |  |
 | `data[].matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data[].passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
+| `data[].passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data[].rejectReason` | string |  |  |
 | `data[].reviewedAt` | string date-time |  |  |
 | `data[].reviewedBy` | string uuid |  |  |
@@ -804,14 +810,18 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -824,7 +834,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Approve a pending entitlement application**
 
-Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.
+Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. For FREE_ELDERLY the optional body may carry the date of birth the reviewer confirmed from the card; the person must be 60 on the approval day (422 ENTITLEMENT_SENIOR_UNDER_AGE otherwise) and a pending citizen ID is approved with it. Source: UNI-102 Q8 b, Q9 a; UNI-97 SPECS §4.15 Q104.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -834,6 +844,12 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 |---|---|---|---|
 | `passengerEntitlementId (path)` | string uuid | yes |  |
 
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirmedDateOfBirth` | string date |  | Date of birth the reviewer confirmed from the citizen ID card when the OCR misread it. Only used for FREE_ELDERLY; empty keeps the stored date. example `"1962-05-20"` |
+
 **Responses**
 
 | Status | Meaning |
@@ -841,6 +857,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 200 | Approved application. |
 | 404 | Not found. |
 | 409 | Not PENDING (ENTITLEMENT_NOT_PENDING). |
+| 422 | FREE_ELDERLY and the person is not 60 on the approval day (ENTITLEMENT_SENIOR_UNDER_AGE). |
 
 **Response data (200)**
 
@@ -855,14 +872,18 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -934,7 +955,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Reject a pending entitlement application**
 
-Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.
+Needs ENTITLEMENT:REVIEW. Send parts (IDENTITY, PROOF, FACE), each with its own note; parts not listed pass. Older clients send one rejectReason. Source: UNI-102 Q8 b; UNI-97 SPECS §4.18.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -948,15 +969,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `rejectReason` | string | yes | length >= 0. length <= 300. example `"Ảnh thẻ sinh viên không rõ"` |
+| `parts` | RejectPart[] |  | The parts staff found wrong (IDENTITY, PROOF, FACE), each with its note. Parts not listed passed |
+| `parts[].part` | enum (IDENTITY, PROOF, FACE) | yes | example `"PROOF"` |
+| `parts[].reason` | string | yes | length >= 0. length <= 300. example `"Thẻ sinh viên đã hết hạn"` |
+| `rejectReason` | string |  | One reason for the whole application. Used only when parts is empty (older clients). length >= 0. length <= 300. example `"Ảnh thẻ sinh viên không rõ"` |
 
 **Responses**
 
 | Status | Meaning |
 |---|---|
 | 200 | Rejected application. |
-| 400 | Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED). |
-| 409 | Not PENDING (ENTITLEMENT_NOT_PENDING). |
+| 400 | No parts and no reason (ENTITLEMENT_REJECT_REASON_REQUIRED). |
+| 409 | Not PENDING (ENTITLEMENT_NOT_PENDING), or the IDENTITY part while the citizen ID is not PENDING (ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING). |
+| 422 | A part has no file in this application, is listed twice or has no note (ENTITLEMENT_REJECT_PART_INVALID). |
 
 **Response data (200)**
 
@@ -971,14 +996,18 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -1015,14 +1044,18 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data[].evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data[].evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data[].evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data[].evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data[].evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data[].issuerName` | string |  |  |
 | `data[].issuerReference` | string |  |  |
 | `data[].matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data[].passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
+| `data[].passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data[].rejectReason` | string |  |  |
 | `data[].reviewedAt` | string date-time |  |  |
 | `data[].reviewedBy` | string uuid |  |  |
@@ -1044,18 +1077,21 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `entitlementCode (query)` | string | yes | EntitlementCode from the catalog |
-| `fullName (query)` | string | yes | Full name |
-| `dateOfBirth (query)` | string date | yes | Date of birth (ISO) |
-| `phoneNumber (query)` | string | yes | Contact phone |
+| `fullName (query)` | string |  | Full name. May be left out only with reuseFromEntitlementId |
+| `dateOfBirth (query)` | string date |  | Date of birth (ISO). May be left out only with reuseFromEntitlementId |
+| `phoneNumber (query)` | string |  | Contact phone. May be left out only with reuseFromEntitlementId |
 | `issuerName (query)` | string |  | School / UBND / company name |
 | `issuerReference (query)` | string |  | Student id, certificate number, or employee code |
 | `documentExpiry (query)` | string |  | Expiry printed on the proof (student card / worker confirm / …) |
+| `policyAccepted (query)` | boolean |  | True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED) |
+| `policyVersion (query)` | string |  | Version of the policy that was shown, like 2026.1. Required |
+| `reuseFromEntitlementId (query)` | string uuid |  | The passenger's rejected application whose passed parts are copied. UNI-97 SPECS §4.18 Q129 |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoEvidence` | string binary |  | Primary proof JPEG/PNG/WEBP. May be left out only with reuseFromEntitlementId when the old proof passed |
 | `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
@@ -1065,7 +1101,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 201 | PENDING application created. |
 | 404 | Passenger or type missing. |
 | 409 | Pending or active APPROVED already exists (ENTITLEMENT_PENDING_EXISTS / ENTITLEMENT_ACTIVE_EXISTS). |
-| 422 | Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY). |
+| 422 | Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY), or the old proof cannot be reused (ENTITLEMENT_REUSE_INVALID). |
 
 **Response data (201)**
 
@@ -1080,14 +1116,18 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
 | `data.issuerReference` | string |  |  |
 | `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -1114,7 +1154,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG |
+| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG/WEBP |
 | `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
@@ -1148,6 +1188,54 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.issuerReference` | string |  |  |
 | `data.issuingAuthority` | string |  |  |
 | `data.meritCategory` | string |  |  |
+| `message` | string |  |  |
+
+### POST `/api/v1/passengers/me/entitlements/senior-face`
+
+**Open the senior face-photo file for staff**
+
+Rider aged 60 or older with a filed citizen ID. No paper proof. Returns the pending FREE_ELDERLY application the face photo is stored on.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 200 | Pending or already approved senior application. |
+| 422 | Not a senior, or the citizen ID is not filed (ENTITLEMENT_SENIOR_ONLY). |
+
+**Response data (200)**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `code` | integer int32 |  |  |
+| `data` | EntitlementApplicationResponse |  | Passenger entitlement application with evidence metadata (UNI-102) |
+| `data.approvalStatus` | string | yes | example `"PENDING"` |
+| `data.documentExpiry` | string |  | Expiry printed on the proof document (student card, worker confirm, …). Not UniPass ValidTo |
+| `data.entitlementClass` | string | yes | example `"PRIORITY"` |
+| `data.entitlementCode` | string | yes | example `"PRIORITY_STUDENT"` |
+| `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
+| `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
+| `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
+| `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
+| `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
+| `data.issuerName` | string |  |  |
+| `data.issuerReference` | string |  |  |
+| `data.matchNote` | string |  | Result of comparing the proof with the citizen ID, one line per check; null when it was not compared |
+| `data.passengerDateOfBirth` | string date |  | Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104 |
+| `data.passengerEntitlementId` | string uuid | yes |  |
+| `data.passengerFullName` | string |  | Passenger display name at review time |
+| `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
+| `data.rejectReason` | string |  |  |
+| `data.reviewedAt` | string date-time |  |  |
+| `data.reviewedBy` | string uuid |  |  |
+| `data.sourceChannel` | string | yes | example `"APP"` |
+| `data.validFrom` | string date | yes |  |
+| `data.validTo` | string date |  |  |
 | `message` | string |  |  |
 
 ### GET `/api/v1/passengers/me/entitlements/{passengerEntitlementId}/evidence/{evidenceId}/download`
@@ -1213,17 +1301,20 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 ## Fraud
 
-Đo (Measure): fraud alerts from tap rules
+Fraud alerts of the AI Guard and the tap rules: list, detail and the staff decision (UNI-100, UNI-97). Staff only; a decision never blocks a card and never touches money.
 
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/fraud-alerts` | List fraud alerts |
+| POST | `/api/v1/fraud-alerts/dismiss` | Dismiss many alerts |
+| GET | `/api/v1/fraud-alerts/{alertId}` | One fraud alert |
+| PUT | `/api/v1/fraud-alerts/{alertId}/review` | Decide on an alert |
 
 ### GET `/api/v1/fraud-alerts`
 
 **List fraud alerts**
 
-Newest first, paged. Requires FRAUD:VIEW.
+Newest first, paged, optionally one status. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -1231,6 +1322,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
+| `status (query)` | string |  | NEW, UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED; omit for all |
 | `page (query)` | integer int32 |  |  |
 | `size (query)` | integer int32 |  |  |
 
@@ -1238,7 +1330,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Status | Meaning |
 |---|---|
-| 200 | OK |
+| 200 | A page of alerts. |
+| 403 | The caller holds neither permission. |
 
 **Response data (200)**
 
@@ -1252,8 +1345,13 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.items[].explanation` | string |  | JSON explanation from the model |
 | `data.items[].fareMediumId` | string uuid |  |  |
 | `data.items[].fraudAlertId` | string uuid |  | Alert id |
+| `data.items[].modeId` | integer int32 |  | Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride |
 | `data.items[].modelId` | integer int32 |  | Model that raised the alert |
+| `data.items[].organizationId` | integer int32 |  | Operator organization that handles the alert; null means only the REGULATOR sees it |
 | `data.items[].passengerId` | string uuid |  |  |
+| `data.items[].resolutionAction` | string |  | What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5) |
+| `data.items[].reviewedAt` | string date-time |  |  |
+| `data.items[].reviewedBy` | string uuid |  |  |
 | `data.items[].riskScore` | number |  | Risk score 0–1 |
 | `data.items[].severity` | string |  | Severity band |
 | `data.items[].status` | string |  | Workflow status |
@@ -1263,6 +1361,77 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.totalElements` | integer int64 |  |  |
 | `data.totalPages` | integer int32 |  |  |
 | `message` | string |  |  |
+
+### POST `/api/v1/fraud-alerts/dismiss`
+
+**Dismiss many alerts**
+
+Closes the chosen alerts as DISMISSED in one step, all or none. DISMISSED makes no training label. Requires AI:FRAUD_REVIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `alertIds` | string uuid[] | yes | Ids of the alerts to dismiss, at most 200 |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:FRAUD_REVIEW. |
+| 404 | One of the alerts does not exist. |
+| 422 | One of the alerts is already in a final status. |
+
+### GET `/api/v1/fraud-alerts/{alertId}`
+
+**One fraud alert**
+
+The alert with its reasons, the seven features in the explanation, the evidence rides (route and the two stops) and the card's taps in the previous 24 hours. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `alertId (path)` | string uuid | yes |  |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller holds neither permission. |
+| 404 | No alert with this id. |
+
+### PUT `/api/v1/fraud-alerts/{alertId}/review`
+
+**Decide on an alert**
+
+Moves the alert to UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED. A final status never changes again. CONFIRMED and FALSE_POSITIVE also make a training label (1 and 0). No card is blocked. Requires AI:FRAUD_REVIEW.
+
+Authentication: cookie `SESSION` (`sessionCookie`)
+
+**Parameters**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `alertId (path)` | string uuid | yes |  |
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | string | yes | New status: UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED. length >= 1. pattern `UNDER_REVIEW\|CONFIRMED\|FALSE_POSITIVE\|DISMISSED`. example `"CONFIRMED"` |
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| 403 | The caller lacks AI:FRAUD_REVIEW. |
+| 404 | No alert with this id. |
+| 422 | FRAUD_ALERT_STATUS_INVALID: the move is not allowed. |
 
 ## Identity
 
@@ -1319,13 +1488,15 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `idNumber (query)` | string | yes | CCCD number, 9 or 12 digits |
+| `policyAccepted (query)` | boolean |  | True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED) |
+| `policyVersion (query)` | string |  | Version of the policy that was shown, like 2026.1. Required |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoBack` | string binary | yes | CCCD back (JPEG/PNG, max 5 MB) |
-| `photoFront` | string binary | yes | CCCD front (JPEG/PNG, max 5 MB) |
+| `photoBack` | string binary | yes | CCCD back (JPEG/PNG/WEBP, max 5 MB) |
+| `photoFront` | string binary | yes | CCCD front (JPEG/PNG/WEBP, max 5 MB) |
 
 **Responses**
 
@@ -1421,6 +1592,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.idNumber` | string |  | CCCD/CMND number |
 | `data.issueDate` | string |  | Issue date (mặt sau) |
 | `data.nationality` | string |  | Nationality |
+| `data.placeOfIssue` | string |  | Issuing authority printed on the back (nơi cấp) |
 | `data.placeOfOrigin` | string |  | Place of origin (quê quán) |
 | `data.placeOfResidence` | string |  | Place of residence (thường trú) |
 | `data.sex` | string |  | Sex / gender |
@@ -1889,7 +2061,7 @@ None.
 
 **Download the citizen ID photo of the rider behind an application**
 
-Needs ENTITLEMENT:REVIEW. side is front or back.
+Needs ENTITLEMENT:REVIEW. side is front or back. Only while the application is PENDING (404 EVIDENCE_NOT_FOUND otherwise); every download is written to tblSystemLog. UNI-97 SPECS §4.18 Q135.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 

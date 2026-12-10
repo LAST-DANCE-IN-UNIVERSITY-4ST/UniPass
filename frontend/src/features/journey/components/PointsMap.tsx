@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react"
 import "leaflet/dist/leaflet.css"
 import type * as Leaflet from "leaflet"
+import { MapFullscreenFrame } from "../../gate/components/MapFullscreenFrame"
 import { HANOI_CENTER, TILE_ATTRIBUTION, TILE_URL, cssColor, pinIcon, type LeafletModule } from "../lib/mapPins"
 
 export type MapPoint = { latitude: number; longitude: number; label: string }
@@ -101,7 +102,15 @@ export function PointsMap({ origin, destination, picking = null, onPick, focus =
     if (container) container.style.cursor = picking ? "crosshair" : ""
   }, [picking])
 
-  return <div ref={holder} role="application" aria-label={ariaLabel} className={className} />
+  return (
+    <MapFullscreenFrame
+      holderRef={holder}
+      role="application"
+      ariaLabel={ariaLabel}
+      onLayout={() => mapRef.current?.invalidateSize()}
+      className={className ?? "relative h-64 w-full"}
+    />
+  )
 }
 
 function syncPins(

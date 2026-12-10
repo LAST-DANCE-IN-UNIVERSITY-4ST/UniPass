@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { CheckCircleFilled, DownloadOutlined } from "@ant-design/icons"
 import { useState } from "react"
 import { Button, Modal } from "antd"
@@ -132,7 +133,12 @@ export function TopUpReceipt({ posted, onClose, direct = false, reference: refer
       {saveError ? (
         <p className="m-0 mt-2 text-sm text-danger">{t("wallet.receiptDownloadError", { fallback: "Không tạo được biên lai PDF. Vui lòng thử lại." })}</p>
       ) : null}
-      <Button type="primary" size="large" block onClick={onClose} className="mt-3">
+      <Link href="/tickets" className="mt-3 block">
+        <Button type="primary" size="large" block>
+          {t("wallet.showBoardingQr", { fallback: "Hiện mã QR lên xe ngay" })}
+        </Button>
+      </Link>
+      <Button size="large" block onClick={onClose} className="mt-2">
         {t("wallet.receiptDone", { fallback: "Hoàn tất" })}
       </Button>
     </Modal>

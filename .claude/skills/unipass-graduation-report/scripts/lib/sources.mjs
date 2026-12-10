@@ -151,6 +151,11 @@ export function loadDatabase(root) {
       const t = table(db, head[1])
       for (const clause of splitTop(head[2])) {
         const add = clause.match(/^add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?([\s\S]+)$/i)
+        const drop = clause.match(/^drop\s+column\s+(?:if\s+exists\s+)?"?(\w+)"?/i)
+        if (drop) {
+          t.columns.delete(drop[1].toLowerCase())
+          continue
+        }
         const alter = clause.match(/^alter\s+column\s+"?(\w+)"?\s+(.+)$/i)
         if (add && TABLE_CONSTRAINT.test(add[1])) applyTableConstraint(t, add[1])
         else if (add && /^add\s+primary/i.test(clause)) applyTableConstraint(t, add[1])
@@ -165,9 +170,16 @@ export function loadDatabase(root) {
         }
       }
     }
+    for (const gone of sql.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?"?(\w+)"?/gi)) db.tables.delete(gone[1].toLowerCase())
     for (const index of sql.matchAll(/create\s+unique\s+index\s+\w+\s+on\s+"?(\w+)"?\s*\(\s*(\w+)\s*\)([^;]*)/gi)) {
       if (/\bwhere\b/i.test(index[3])) continue // a partial unique index (for example one ACTIVE card per account) is not a unique column
       db.tables.get(index[1].toLowerCase())?.uniqueColumns.add(index[2].toLowerCase())
+    }
+    // V48 adds DeletedAt to every existing table inside a DO block, which stripSql does not read: apply its documented effect.
+    if (/deleted_at_and_audit_columns/i.test(file)) {
+      for (const t of db.tables.values()) {
+        if (!t.columns.has("deletedat")) t.columns.set("deletedat", { name: "DeletedAt", type: "timestamptz", pk: false, notNull: false, unique: false, ref: null })
+      }
     }
   }
   return db

@@ -7,7 +7,6 @@ import type { NotificationDto } from "../../../src/types/notification"
 
 const RUN = "11111111-2222-3333-4444-555555555555"
 const STATEMENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-const RECEIPT = "99999999-8888-7777-6666-555555555555"
 
 function notification(code: string, ids: Record<string, string> = {}): NotificationDto {
   return {
@@ -37,12 +36,10 @@ describe("notificationHref (T19, T20)", () => {
     ["SETTLEMENT_STATEMENT_DISPUTED", { operatorStatementId: STATEMENT }, `/statements/${STATEMENT}`],
     ["WALLET_TOPUP", {}, "/wallet"],
     ["WALLET_TOPUP_FAILED", {}, "/wallet"],
-    ["TAP_DENIED_INSUFFICIENT_BALANCE", {}, "/wallet"],
+    ["TAP_DENIED_INSUFFICIENT_BALANCE", {}, "/wallet?tab=topup"],
     ["TICKET_PURCHASED", {}, "/tickets"],
     ["TICKET_ACTIVATED", {}, "/tickets"],
     ["TICKET_CANCELLED", {}, "/tickets"],
-    ["TICKET_CONCESSION_REFUND", { refundReceiptId: RECEIPT }, `/receipts/${RECEIPT}`],
-    ["TICKET_CONCESSION_REFUND", {}, "/tickets"],
     ["RIDE_CHARGED", {}, "/trips"],
     ["IDENTITY_REVIEWED", {}, "/profile"],
     ["IDENTITY_RECEIVED", {}, "/profile"],
@@ -52,6 +49,12 @@ describe("notificationHref (T19, T20)", () => {
     ["ENTITLEMENT_SUBMITTED", {}, "/entitlements/review"],
   ])("T19 T20 %s %j opens %s", (code, ids, expected) => {
     expect(notificationHref(notification(code, ids))).toBe(expected)
+  })
+
+  it("a short balance opens the top-up form with 10,000 filled", () => {
+    const item = notification("TAP_DENIED_INSUFFICIENT_BALANCE")
+    item.payload = JSON.stringify({ code: "TAP_DENIED_INSUFFICIENT_BALANCE", topUpVnd: 10000 })
+    expect(notificationHref(item)).toBe("/wallet?tab=topup&amount=10000")
   })
 
   it("T19 a payload with no readable code has no page", () => {

@@ -3,6 +3,11 @@ package vn.unipass.service.impl;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -12,13 +17,17 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
+import vn.unipass.dto.response.ticket.TicketShelfPrice;
+import vn.unipass.entity.Passenger;
 import vn.unipass.entity.TicketPrice;
 import vn.unipass.entity.TicketProduct;
 import vn.unipass.enums.RiderClass;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
+import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.TicketPriceRepository;
 import vn.unipass.repository.TicketProductRepository;
+import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EntitlementService;
 import vn.unipass.service.SystemLogService;
 import vn.unipass.service.TicketPriceService;
@@ -37,6 +46,8 @@ public class TicketPriceServiceImpl implements TicketPriceService {
     TicketPriceRepository ticketPriceRepository;
     ObjectProvider<EntitlementService> entitlementServices;
     SystemLogService systemLogService;
+    CurrentUserService currentUserService;
+    PassengerRepository passengerRepository;
     Clock clock;
 
     /** Looks up the price of a time pass for the passenger on the day. Source: srs-04 UP-FARE-05, srs-06 UP-SALE-03, 06 §6 mục 1. */
@@ -69,6 +80,60 @@ public class TicketPriceServiceImpl implements TicketPriceService {
                 .priceVnd(price.getPriceVnd())
                 .onDate(day)
                 .build();
+    }
+
+    // Standard and priority prices of each sellable pass, the class this passenger pays today, a rider whose application is still pending pays STANDARD. Source: 06 §6 mục 1; 04 §4.5; UNI-97 SPECS 4.16 Q110.
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketShelfPrice> listShelf(UUID passengerId) {
+        LocalDate day = LocalDate.now(clock.withZone(VIETNAM));
+        log.info("[TicketPriceService.listShelf] passenger={} onDate={}", passengerId, day);
+        List<TicketProduct> products = ticketProductRepository.findByIsActiveTrue().stream()
+                .filter(product -> "TIME_PASS".equals(product.getProductGroup()) && !Boolean.TRUE.equals(product.getRequiresScopeRoute()))
+                .sorted(Comparator.comparing(product -> product.getValidityDays() == null ? 0 : product.getValidityDays()))
+                .toList();
+        Map<String, Long> prices = new HashMap<>();
+        if (!products.isEmpty()) {
+            ticketPriceRepository.findActiveForProducts(products.stream().map(TicketProduct::getTicketProductId).toList(), day)
+                    .forEach(row -> prices.put(priceKey(row.getTicketProductId(), row.getRiderClass().name()), row.getPriceVnd()));
+        }
+        boolean anyPriority = products.stream().anyMatch(product -> Boolean.TRUE.equals(product.getAllowsPriorityPrice()));
+        boolean entitled = anyPriority && isEntitled(true, null, passengerId, day);
+        List<TicketShelfPrice> shelf = new ArrayList<>();
+        for (TicketProduct product : products) {
+            boolean allows = Boolean.TRUE.equals(product.getAllowsPriorityPrice());
+            long standard = requirePrice(prices, product, RiderClass.STANDARD);
+            Long priority = allows ? requirePrice(prices, product, RiderClass.PRIORITY) : null;
+            RiderClass applied = RiderClassSelector.select(null, allows, entitled);
+            shelf.add(new TicketShelfPrice(product.getProductCode(), allows, standard, priority, applied.name(),
+                    applied == RiderClass.PRIORITY ? priority : standard));
+        }
+        systemLogService.log("TicketPriceService", "listShelf", "INFO", "passenger=" + passengerId + " products=" + shelf.size());
+        return shelf;
+    }
+
+    // The shelf for the signed-in user. Source: 06-ticket-sales.md §6 mục 1.
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketShelfPrice> listShelfForCurrentUser() {
+        UUID userId = currentUserService.currentUserId();
+        log.info("[TicketPriceService.listShelfForCurrentUser] user={}", userId);
+        UUID passengerId = passengerRepository.findByUserAccountId(userId).map(Passenger::getPassengerId).orElse(null);
+        return listShelf(passengerId);
+    }
+
+    // Key of one price in the batched lookup: product id and rider class. Source: UNI-97 SPECS §4.15 C13.
+    private static String priceKey(Integer productId, String riderClass) {
+        return productId + "|" + riderClass;
+    }
+
+    // The active price of a product for a rider class, or the domain error when the catalog has none. Source: docs/database/06-ticket-sales.md §6.
+    private long requirePrice(Map<String, Long> prices, TicketProduct product, RiderClass riderClass) {
+        Long price = prices.get(priceKey(product.getTicketProductId(), riderClass.name()));
+        if (price == null) {
+            throw new AppException(ErrorCode.TICKET_PRICE_NOT_FOUND);
+        }
+        return price;
     }
 
     // The active product with the code, else TICKET_PRODUCT_NOT_FOUND (an inactive product cannot be sold).

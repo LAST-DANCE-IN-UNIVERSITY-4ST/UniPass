@@ -24,7 +24,8 @@ public final class EvidenceValidator {
             ".csv", Set.of("text/csv", "application/vnd.ms-excel"),
             ".png", Set.of("image/png"),
             ".jpg", Set.of("image/jpeg"),
-            ".jpeg", Set.of("image/jpeg"));
+            ".jpeg", Set.of("image/jpeg"),
+            ".webp", Set.of("image/webp"));
 
     private EvidenceValidator() {}
 

@@ -6,7 +6,7 @@ import { colors } from "../../../src/theme/tokens"
 const TABS: { name: string; labelKey: string; fallback: string; icon: IconName }[] = [
   { name: "home", labelKey: "nav.home", fallback: "Trang chủ", icon: "home" },
   { name: "tickets", labelKey: "nav.tickets", fallback: "Vé", icon: "schedule" },
-  { name: "wallet", labelKey: "nav.wallet", fallback: "Ví", icon: "wallet" },
+  { name: "wallet", labelKey: "nav.wallet", fallback: "Nạp tiền vé", icon: "wallet" },
   { name: "trips", labelKey: "nav.trips", fallback: "Chuyến đi", icon: "compass" },
   { name: "profile", labelKey: "nav.profile", fallback: "Hồ sơ", icon: "user" },
 ]

@@ -48,22 +48,45 @@ public class EntitlementDerivationServiceImpl {
     public void deriveFor(LocalDate asOf) {
         log.info("[EntitlementDerivationService.deriveFor] asOf={}", asOf);
         EntitlementType elderly = entitlementTypeRepository.findByEntitlementCode("FREE_ELDERLY").orElse(null);
-        if (elderly == null) {
-            log.warn("[EntitlementDerivationService.deriveFor] Missing FREE_ELDERLY, skip");
+        EntitlementType child = entitlementTypeRepository.findByEntitlementCode("FREE_CHILD_UNDER6").orElse(null);
+        if (elderly == null || child == null) {
+            log.warn("[EntitlementDerivationService.deriveFor] Missing entitlement types, skip");
             return;
         }
         List<Passenger> passengers = passengerRepository.findAll();
         int grants = 0;
         for (Passenger passenger : passengers) {
-            if (passenger.getDateOfBirth() == null || !identityVerifiedForConcession(passenger)) {
-                continue;
-            }
-            int age = Period.between(passenger.getDateOfBirth(), asOf).getYears();
-            if (age >= 60) {
-                grants += grantIfMissing(passenger.getPassengerId(), elderly.getEntitlementTypeId(), asOf);
-            }
+            grants += deriveForPassenger(passenger, elderly, child, asOf);
         }
         systemLogService.log("EntitlementDerivationService", "deriveFor", "INFO", "grants=" + grants + " asOf=" + asOf);
+    }
+
+    /** Runs right after eKYC / counter verify so the profile wizard does not wait for the daily job. Source: 03 §6.1; UNI-90. */
+    @Transactional
+    public void deriveForPassengerId(UUID passengerId, LocalDate asOf) {
+        EntitlementType elderly = entitlementTypeRepository.findByEntitlementCode("FREE_ELDERLY").orElse(null);
+        EntitlementType child = entitlementTypeRepository.findByEntitlementCode("FREE_CHILD_UNDER6").orElse(null);
+        if (elderly == null || child == null) {
+            return;
+        }
+        passengerRepository.findById(passengerId).ifPresent(p -> deriveForPassenger(p, elderly, child, asOf));
+    }
+
+    private int deriveForPassenger(Passenger passenger, EntitlementType elderly, EntitlementType child, LocalDate asOf) {
+        if (passenger.getDateOfBirth() == null || !identityVerifiedForConcession(passenger)) {
+            return 0;
+        }
+        int grants = 0;
+        int age = Period.between(passenger.getDateOfBirth(), asOf).getYears();
+        if (age >= 60) {
+            grants += grantIfMissing(passenger.getPassengerId(), elderly.getEntitlementTypeId(), asOf);
+        }
+        if (age < 6) {
+            grants += grantIfMissing(passenger.getPassengerId(), child.getEntitlementTypeId(), asOf);
+        } else {
+            closeChild(passenger.getPassengerId(), child.getEntitlementTypeId(), asOf);
+        }
+        return grants;
     }
 
     /** Auto FREE_* from DOB only when CCCD/counter identity is verified (03 §4.1 action table). */
@@ -73,7 +96,21 @@ public class EntitlementDerivationServiceImpl {
                 || level == PassengerVerificationLevel.COUNTER_VERIFIED;
     }
 
+    private void closeChild(UUID passengerId, short typeId, LocalDate asOf) {
+        passengerEntitlementRepository.findByPassengerIdAndApprovalStatus(passengerId, "APPROVED").stream()
+                .filter(pe -> pe.getEntitlementTypeId().equals(typeId) && pe.getValidTo() == null)
+                .forEach(pe -> {
+                    pe.setValidTo(asOf.minusDays(1));
+                    pe.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
+                    passengerEntitlementRepository.save(pe);
+                });
+    }
+
     private int grantIfMissing(UUID passengerId, short typeId, LocalDate asOf) {
+        if (passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
+                passengerId, typeId, "PENDING")) {
+            return 0;
+        }
         List<PassengerEntitlement> active = passengerEntitlementRepository.findActiveByPassengerAndClass(passengerId, "FREE", asOf);
         boolean has = active.stream().anyMatch(pe -> pe.getEntitlementTypeId().equals(typeId));
         if (has) {

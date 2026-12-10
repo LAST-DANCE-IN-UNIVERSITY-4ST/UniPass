@@ -44,8 +44,6 @@
   "tblTicketOrder": "Đơn mua vé, có trạng thái từ chờ thanh toán đến đã phát hành.",
   "tblTicketOrderLine": "Dòng của đơn mua vé: loại vé, đơn giá và số lượng.",
   "tblPassengerTicket": "Vé của hành khách: số vé, trạng thái, thời hạn và trạng thái phân bổ doanh thu.",
-  "tblConcessionRefundReceipt": "Hóa đơn hoàn tiền chênh lệch khi hồ sơ miễn giảm được duyệt sau lúc mua vé.",
-  "tblConcessionRefundLine": "Dòng chi tiết của hóa đơn hoàn tiền, mỗi dòng một vé.",
   "tblTapAttempt": "Lần quẹt bị từ chối trước khi ghi thành lượt quẹt.",
   "tblTapEvent": "Lượt quẹt thẻ đã được chấp nhận hoặc từ chối, chỉ thêm, không sửa.",
   "tblRide": "Chuyến đi ghép từ lượt quẹt lên và quẹt xuống, kèm cự ly và cước.",

@@ -12,7 +12,6 @@ import {
   CompassOutlined,
   NodeIndexOutlined,
   WalletOutlined,
-  FileDoneOutlined,
   UserOutlined,
   SafetyCertificateOutlined,
   RobotOutlined,
@@ -29,9 +28,14 @@ export interface NavItem {
   permission?: string
   /** Allowed roles (matched against CurrentUser.roles) */
   roles?: readonly string[]
+  /** A user holding any of these roles never sees the item, whatever else they hold (UNI-97: AI accounts see only their own pages) */
+  excludeRoles?: readonly string[]
   /** When true, omit from the sidebar and block direct URL access */
   hidden?: boolean
 }
+
+/** The two AI accounts (UNI-97 Q39 a): they work on the model screen and need no card or revenue overview. */
+export const AI_ONLY_ROLES: readonly string[] = ["AI_TRAINER", "AI_APPROVER"]
 
 export const STAFF_NAV_ITEMS: readonly NavItem[] = [
   {
@@ -40,6 +44,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.dashboard",
     fallbackLabel: "Tổng quan",
     icon: DashboardOutlined,
+    excludeRoles: AI_ONLY_ROLES,
   },
   {
     key: "settlement",
@@ -92,7 +97,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     fallbackLabel: "Mô hình AI",
     icon: RobotOutlined,
     permission: "AI:READ",
-    roles: ["SYS_ADMIN"],
+    roles: ["SYS_ADMIN", "AI_TRAINER", "AI_APPROVER"],
   },
   {
     key: "gate",
@@ -112,6 +117,15 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     permission: "FRAUD:VIEW",
     roles: ["CLEARING_APPROVER", "REGULATOR_APPROVER", "SUPPORT_AGENT", "AUDITOR"],
     hidden: true,
+  },
+  {
+    key: "fraud-review",
+    href: "/fraud-alerts",
+    labelKey: "nav.fraudAlerts",
+    fallbackLabel: "Cảnh báo gian lận",
+    icon: AlertOutlined,
+    permission: "AI:FRAUD_REVIEW",
+    roles: ["OPERATOR_STAFF"],
   },
   {
     key: "entitlement-review",
@@ -151,7 +165,7 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     key: "wallet",
     href: "/wallet",
     labelKey: "nav.wallet",
-    fallbackLabel: "Ví",
+    fallbackLabel: "Nạp tiền vé",
     icon: WalletOutlined,
   },
   {
@@ -174,14 +188,6 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.verifyIdentity",
     fallbackLabel: "Xác thực căn cước",
     icon: SafetyCertificateOutlined,
-    hidden: true,
-  },
-  {
-    key: "refund-receipts",
-    href: "/receipts",
-    labelKey: "nav.refundReceipts",
-    fallbackLabel: "Hóa đơn hoàn tiền",
-    icon: FileDoneOutlined,
     hidden: true,
   },
 ]
@@ -228,6 +234,9 @@ export type NavUser = Pick<CurrentUser, "userType"> &
   Partial<Pick<CurrentUser, "permissions" | "roles">>
 
 export function holds(user: NavUser, item: NavItem): boolean {
+  if (item.excludeRoles && user.roles && item.excludeRoles.some((r) => user.roles?.includes(r))) {
+    return false
+  }
   // If neither permission nor roles is specified, all users of this userType can see it
   if (!item.permission && (!item.roles || item.roles.length === 0)) {
     return true
@@ -283,16 +292,15 @@ export function canAccessRoute(pathname: string, user: NavUser): boolean {
   }
 
   if (user.userType === "STAFF") {
-    const page = STAFF_NAV_ITEMS.find(
+    // Several items may share one href (UNI-97: the hidden FRAUD:VIEW entry and the OPERATOR_STAFF review entry on /fraud-alerts);
+    // the route opens when a visible one is held.
+    const pages = STAFF_NAV_ITEMS.filter(
       (item) => pathname === item.href || pathname.startsWith(item.href + "/")
     )
-    if (page === undefined) {
+    if (pages.length === 0) {
       return true
     }
-    if (page.hidden) {
-      return false
-    }
-    return holds(user, page)
+    return pages.some((page) => !page.hidden && holds(user, page))
   }
 
   return true

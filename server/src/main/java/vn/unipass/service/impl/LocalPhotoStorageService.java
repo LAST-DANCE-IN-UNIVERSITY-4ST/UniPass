@@ -37,8 +37,10 @@ public class LocalPhotoStorageService implements PhotoStorageService {
     private static final String KEY_PREFIX = "photos/";
     private static final Map<String, byte[]> MAGIC_BYTES = Map.of(
             "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
-            "image/png", new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47});
-    private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", ".jpg", "image/png", ".png");
+            "image/png", new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47},
+            "image/webp", new byte[] {'R', 'I', 'F', 'F'});
+    private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", ".jpg", "image/png", ".png", "image/webp", ".webp");
+    private static final int WEBP_HEADER_LENGTH = 12;
 
     EvidenceStorage evidenceStorage;
     ExecutorService storageExecutor;
@@ -113,13 +115,18 @@ public class LocalPhotoStorageService implements PhotoStorageService {
         if (signature == null) {
             throw new AppException(ErrorCode.INVALID_PHOTO_FORMAT);
         }
+        boolean webp = "image/webp".equals(file.getContentType());
         byte[] header;
         try (InputStream in = file.getInputStream()) {
-            header = in.readNBytes(signature.length);
+            header = in.readNBytes(webp ? WEBP_HEADER_LENGTH : signature.length);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        if (!Arrays.equals(signature, header)) {
+        if (header.length < signature.length || !Arrays.equals(signature, Arrays.copyOf(header, signature.length))) {
+            throw new AppException(ErrorCode.INVALID_PHOTO_FORMAT);
+        }
+        // A WEBP file is RIFF at 0..3 and the tag WEBP at 8..11; RIFF alone is also WAV or AVI.
+        if (webp && !(header.length == WEBP_HEADER_LENGTH && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P')) {
             throw new AppException(ErrorCode.INVALID_PHOTO_FORMAT);
         }
     }

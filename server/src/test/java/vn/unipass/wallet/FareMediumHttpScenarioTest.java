@@ -30,6 +30,8 @@ class FareMediumHttpScenarioTest extends WalletScenarioSupport {
     void t16_riderManagesOwnCard() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Wallet b = newWallet("ACTIVE");
+        topUpThroughLedger(a.transitAccountId(), 8_000);
+        topUpThroughLedger(b.transitAccountId(), 8_000);
         Cookie sessionA = loginAs(a);
         Cookie sessionB = loginAs(b);
 

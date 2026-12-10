@@ -68,6 +68,8 @@ class IdentityVerificationUnitTest {
     StaffRepository staffRepository;
     @Mock
     vn.unipass.service.CccdOcrService cccdOcrService;
+    @Mock
+    vn.unipass.service.impl.EntitlementDerivationServiceImpl entitlementDerivationService;
 
     IdNumberHasher idNumberHasher;
     IdNumberEncryptor idNumberEncryptor;
@@ -97,6 +99,7 @@ class IdentityVerificationUnitTest {
                 systemLogService,
                 org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class),
                 cccdOcrService,
+                entitlementDerivationService,
                 CLOCK);
         reviewService = new IdentityReviewServiceImpl(
                 passengerIdentityRepository,
@@ -106,7 +109,10 @@ class IdentityVerificationUnitTest {
                 passengerIdentityMapper,
                 systemLogService,
                 CLOCK,
-                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class));
+                org.mockito.Mockito.mock(vn.unipass.service.NotificationPublisher.class),
+                entitlementDerivationService,
+                org.mockito.Mockito.mock(vn.unipass.repository.PassengerEntitlementRepository.class),
+                org.mockito.Mockito.mock(vn.unipass.repository.EntitlementTypeRepository.class));
     }
 
     @Test

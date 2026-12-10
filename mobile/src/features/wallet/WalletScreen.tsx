@@ -15,6 +15,9 @@ import { TopUpForm } from "./TopUpForm"
 
 type Tab = "ledger" | "topup"
 
+/** Metro electronic flag fall. A wallet QR opens at this balance. Same figure as the web qrPassGate (V18 METRO_ELECTRONIC_2025). */
+const METRO_FLAG_FALL_VND = 8_000
+
 /** Balance card, then two tabs: the statement and top-up (UNI-80 Q2, Q6, Q7). Pull down to refresh. */
 export function WalletScreen() {
   const { t } = useTranslation()
@@ -77,7 +80,7 @@ export function WalletScreen() {
   const restart = params.restartAmount ? Number(params.restartAmount) : null
 
   return (
-    <Screen title={t("wallet.title", { fallback: "Ví" })} subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })} icon="wallet" onRefresh={refresh} refreshing={refreshing}>
+    <Screen title={t("wallet.title", { fallback: "Nạp tiền vé" })} subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })} icon="wallet" onRefresh={refresh} refreshing={refreshing}>
       {identityVerified === false ? (
         <Card>
           <AlertBox
@@ -102,6 +105,19 @@ export function WalletScreen() {
               <Text variant="title" color={colors.primary} style={styles.amount}>
                 {balanceVnd != null ? formatVnd(balanceVnd) : "—"}
               </Text>
+              <Text variant="caption">{t("wallet.balanceUse", { fallback: "Đi vé lượt và trả vé ngày, tuần, tháng." })}</Text>
+              {balanceVnd != null ? (
+                <View style={[styles.badge, balanceVnd >= METRO_FLAG_FALL_VND ? styles.badgeReady : styles.badgeLow]}>
+                  <Text variant="caption" color={balanceVnd >= METRO_FLAG_FALL_VND ? colors.success : colors.text}>
+                    {balanceVnd >= METRO_FLAG_FALL_VND
+                      ? t("wallet.readyToRide", { fallback: "Sẵn sàng đi xe" })
+                      : t("wallet.lowBalance", {
+                          amount: formatVnd(METRO_FLAG_FALL_VND),
+                          fallback: "Số dư dưới {{amount}}. Bạn cần nạp thêm để qua cổng metro.",
+                        })}
+                  </Text>
+                </View>
+              ) : null}
               {openHoldVnd > 0 ? (
                 <Text variant="caption">{`${t("wallet.openHoldLabel", { fallback: "Đang tạm giữ" })}: ${formatVnd(openHoldVnd)}. ${t("wallet.openHoldHint", { fallback: "Quên quẹt xuống thì khoản này không được hoàn." })}`}</Text>
               ) : null}
@@ -143,4 +159,7 @@ export function WalletScreen() {
 const styles = StyleSheet.create({
   balance: { flexDirection: "row", alignItems: "center", gap: 12 },
   amount: { fontSize: 30, fontVariant: ["tabular-nums"] },
+  badge: { alignSelf: "flex-start", marginTop: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  badgeReady: { backgroundColor: colors.successSoft },
+  badgeLow: { backgroundColor: colors.warningSoft },
 })

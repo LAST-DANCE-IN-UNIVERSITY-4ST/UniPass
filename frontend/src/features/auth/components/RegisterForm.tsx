@@ -4,7 +4,7 @@ import React, { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Alert, Button, Form, Input, Steps } from "antd"
-import { LockOutlined, MailOutlined, UserOutlined } from "@ant-design/icons"
+import { LockOutlined, MailOutlined } from "@ant-design/icons"
 import { LanguageSwitcher } from "../../../components/LanguageSwitcher"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { register, resendRegistrationOtp, verifyRegistration } from "../../../services/authService"
@@ -19,11 +19,10 @@ type Step = "account" | "code"
 
 const STEP_INDEX: Record<Step, number> = { account: 0, code: 1 }
 
-/** Full name and email are at most 150 characters (`PassengerRegisterRequest.java`). */
+/** Email is at most 150 characters (`PassengerRegisterRequest.java`). */
 const MAX_FIELD_LENGTH = 150
 
 interface AccountValues {
-  fullName: string
   email: string
   password: string
   confirmPassword: string
@@ -41,7 +40,8 @@ function sameEmail(a: string, b: string): boolean {
 }
 
 /**
- * Passenger self sign-up in two steps: name, email and password → emailed code (srs-01 UP-IAM-18; UNI-14 SPECS §1.6, Q16).
+ * Passenger self sign-up in two steps: email and password → emailed code (srs-01 UP-IAM-18; UNI-14 SPECS §1.6, Q16).
+ * The legal name is not typed here. It is copied from the citizen ID when that card is filed.
  * Never creates a staff account: the request has no account-type field (UP-IAM-17).
  */
 export function RegisterForm() {
@@ -55,7 +55,7 @@ export function RegisterForm() {
   const password = Form.useWatch("password", accountForm) ?? ""
   // The email box as typed; set again from the pending sign-up when the user comes back to step 1.
   const [typedEmail, setTypedEmail] = useState<string>("")
-  // Back on step 1 with the same email: the pending sign-up is kept, only the name may change (SPECS §6.1 R3).
+  // Back on step 1 with the same email: the pending sign-up is kept (SPECS §6.1 R3).
   const keepsPendingEmail = pending !== null && sameEmail(typedEmail, pending.email)
 
   const run = async (action: () => Promise<void>): Promise<boolean> => {
@@ -73,11 +73,12 @@ export function RegisterForm() {
   }
 
   // Step 1: the server emails a REGISTER code; 409 when the email already belongs to an account (SPECS §1.6 mục 25).
-  // The same email again would get 409 from its own pending sign-up, so only the name is updated: it is sent at
-  // verify, and the password of the first send stays (UNI-13 Q80; SPECS §6.1 R3).
+  // The same email again would get 409 from its own pending sign-up, so the password of the first send stays
+  // (UNI-13 Q80; SPECS §6.1 R3). The account name is the email until the citizen ID replaces it.
   const submitAccount = (values: AccountValues) =>
     run(async () => {
-      const signUp = { fullName: values.fullName.trim(), email: values.email.trim() }
+      const email = values.email.trim()
+      const signUp = { fullName: email, email }
       if (pending && sameEmail(signUp.email, pending.email)) {
         setPending({ ...pending, fullName: signUp.fullName })
       } else {
@@ -141,25 +142,6 @@ export function RegisterForm() {
             initialValues={pending ?? undefined}
             requiredMark={false}
           >
-            <Form.Item
-              name="fullName"
-              label={t("auth.register.fullNameLabel", { fallback: "Họ và tên" })}
-              rules={[
-                { required: true, whitespace: true, message: t("auth.register.fullNameRequired", { fallback: "Nhập họ và tên" }) },
-                {
-                  max: MAX_FIELD_LENGTH,
-                  message: t("auth.register.fullNameTooLong", { max: MAX_FIELD_LENGTH, fallback: "Tối đa {{max}} ký tự" }),
-                },
-              ]}
-            >
-              <Input
-                size="large"
-                prefix={<UserOutlined className="text-text-muted" aria-hidden />}
-                autoComplete="name"
-                className="min-h-12"
-              />
-            </Form.Item>
-
             <Form.Item
               name="email"
               label={t("auth.register.emailLabel", { fallback: "Email" })}

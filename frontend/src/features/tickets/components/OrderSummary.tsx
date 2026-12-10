@@ -5,7 +5,6 @@ import { Alert, Button, Descriptions, Input, Modal, Tag } from "antd"
 import { CheckCircleOutlined } from "@ant-design/icons"
 import Link from "next/link"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
-import { ConcessionRefundPolicyNote } from "./ConcessionRefundPolicyNote"
 import { PurchaseStepShell } from "./PurchaseStepShell"
 import { PurchaseSuccess } from "./PurchaseSuccess"
 import { productLabel } from "../lib/productLabel"
@@ -18,6 +17,8 @@ import { WalletSetupRequiredModal } from "../../wallet/components/WalletSetupReq
 
 export interface OrderSummaryProps {
   order: TicketOrder
+  /** Standard catalog price of the chosen product, when the server sent one and it is higher than the amount due. */
+  listPriceVnd?: number
   /** The account that pays; its wallet PIN is read here so a missing PIN can be set without leaving the step (UNI-91 Q25). */
   transitAccountId: string
   paying: boolean
@@ -37,6 +38,7 @@ const RIDER_CLASS_LABEL: Record<string, { key: string; fallback: string }> = {
 /** T16a step 2-3: the server-fixed price, pay, and the result — every amount shown is server data, nothing is computed here. */
 export function OrderSummary({
   order,
+  listPriceVnd,
   transitAccountId,
   paying,
   payResult,
@@ -162,6 +164,9 @@ export function OrderSummary({
         <article className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
           <header className="bg-primary px-5 py-5 text-text-inverse">
             <p className="m-0 text-xs font-semibold">{t("ticket.passScope", { fallback: "Buýt + Metro" })}</p>
+            {listPriceVnd != null && listPriceVnd > order.totalAmountVnd ? (
+              <p className="m-0 mt-2 text-sm line-through opacity-80">{listPriceVnd.toLocaleString("vi-VN")}đ</p>
+            ) : null}
             <p className="m-0 mt-2 text-4xl font-bold tabular-nums leading-none">{order.totalAmountVnd.toLocaleString("vi-VN")}đ</p>
             <p className="m-0 mt-2 text-sm">{t("ticket.priceLabel", { fallback: "Số tiền cần trả" })}</p>
           </header>
@@ -227,8 +232,6 @@ export function OrderSummary({
         ) : null}
       </section>
 
-      <ConcessionRefundPolicyNote />
-
       {needsPinSetup ? (
         <>
           <Alert
@@ -254,7 +257,7 @@ export function OrderSummary({
           title={isInsufficientBalance ? t("ticket.insufficientBalance", { fallback: errorMessage }) : errorMessage}
           action={
             isInsufficientBalance ? (
-              <Link href="/wallet" className="font-medium text-primary">
+              <Link href="/wallet?tab=topup&returnTo=%2Fhome%23buy" className="font-medium text-primary">
                 {t("ticket.goToWallet", { fallback: "Nạp tiền vào ví" })}
               </Link>
             ) : undefined

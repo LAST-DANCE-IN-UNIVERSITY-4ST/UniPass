@@ -1,22 +1,25 @@
-Trạng thái dán: Chưa chạy test đầy đủ (xem chương 3 mục 3.5)
+Trạng thái dán: Chưa khớp spec (xem chương 3 mục 3.4 và 3.5)
 Phân hệ / Module: Thu (Collect) - Tuấn Anh; chạm điểm duyệt hồ sơ của module Đo - Bảo
 Người phụ trách: Tuấn Anh
-Mã Jira: UNI-90
-Nguồn tham chiếu: Tài liệu phân tích yêu cầu của chức năng, mục 4b và 4c; thiết kế cơ sở dữ liệu nhóm bán vé và nhóm doanh thu bù trừ, nhật ký thay đổi thiết kế (xem danh sách cuối file)
+Mã Jira: UNI-90 (phần C, mở lại 08/12/2026; thay phần B hoàn tiền của 17/11/2026)
+Nguồn tham chiếu: Tài liệu phân tích yêu cầu của chức năng, mục 4e; thiết kế cơ sở dữ liệu nhóm bán vé và nhóm doanh thu bù trừ, nhật ký thay đổi thiết kế dòng 08/12/2026 (xem danh sách cuối file). Tên file giữ nguyên "hoàn tiền miễn giảm" vì đổi tên cần người vận hành quyết; nội dung đã đổi.
 
-# Chương 2 — Phân tích và thiết kế: hoàn tiền khi hồ sơ miễn giảm được duyệt sau khi đã mua vé tháng
+> **Cập nhật 10/12/2026 (UNI-97 mục 4.16, Q110):** quy tắc chặn mua vé tháng khi hồ sơ chờ duyệt trong trang này **đã bị bỏ**. Hồ sơ chờ duyệt vẫn mua được mọi vé giá phổ thông; vé đó dùng đến hết hạn, không hoàn, không đổi giá lùi. Xem `uni-97-dang-ky-mien-giam.md`. Phần còn lại của trang giữ như lúc viết (08/12/2026). Các tên `ENTITLEMENT_REVIEW_PENDING`, `blockedByPendingReview`, `refuseWhenReviewPending`, `refuseMonthlyPassWhenReviewPending` nhắc trong trang này **đã gỡ khỏi mã** (`.vibe/UNI-97/PLAN.md` mục 16.1; kiểm bằng `docs/api`, không còn trường `blockedByPendingReview`). Hồ sơ nộp có thêm duyệt từng phần, xem `uni-97-dang-ky-mien-giam.md`.
 
-Chương này nêu tác nhân và yêu cầu, quy tắc hoàn tiền kèm ba ví dụ có số, luồng xử lý, dữ liệu liên quan, điều khoản cho khách, công thức trong bù trừ doanh thu và các điểm chưa chốt.
+# Chương 2 — Phân tích và thiết kế: không hoàn chênh lệch, chặn mua vé tháng khi hồ sơ miễn giảm đang chờ duyệt
+
+Chương này nêu tác nhân và yêu cầu, quy tắc chặn mua kèm hai ví dụ có số, luồng xử lý, dữ liệu bị bỏ và dữ liệu giữ lại, câu chữ cho khách, việc chia doanh thu và các điểm chưa chốt.
 
 ## 2.1. Tác nhân và yêu cầu
 
 | Yêu cầu | Mô tả | Tác nhân | Căn cứ |
 |---|---|---|---|
-| Hoàn chênh lệch | Hoàn phần chênh lệch giá về ví khi hồ sơ miễn giảm được duyệt | Nhân viên duyệt hồ sơ, hệ thống | [1] |
-| Hóa đơn hoàn tiền | Mỗi lần duyệt có một hóa đơn nội bộ, mỗi vé một dòng | Hành khách | [1] |
-| Thông báo | Thông báo trong ứng dụng và thư điện tử, có nút xem hóa đơn | Hành khách | [1] |
-| Chia doanh thu | Phần hoàn gắn vào từng tháng từ ngày duyệt, khi chạy phân bổ doanh thu | Cán bộ chạy phân bổ | [1] |
-| Điều khoản | Nêu rõ chính sách và công thức hoàn khi chọn miễn giảm và khi xác nhận đơn | Hành khách | [1] |
+| Chặn vé tháng khi chờ duyệt | Khách có hồ sơ miễn giảm chờ duyệt không đặt và không thanh toán được đơn có vé tháng | Hành khách, hệ thống | Quyết định của người vận hành 08/12/2026; tham chiếu [1][2] |
+| Báo rõ trên màn mua vé | Vé tháng bị khóa chọn kèm một câu giải thích. Vé ngày và vé tuần chọn được | Hành khách | Quyết định của người vận hành 08/12/2026 |
+| Một hồ sơ chờ tại một thời điểm | Khách đang có hồ sơ chờ không nộp thêm hồ sơ khác | Hành khách | Quyết định thiết kế vận hành 08/12/2026, chưa có văn bản quy phạm riêng |
+| Duyệt không hoàn tiền | Việc duyệt hồ sơ chỉ đặt ngày hiệu lực và gửi thông báo đã duyệt | Nhân viên duyệt hồ sơ, hệ thống | Quyết định của người vận hành 08/12/2026; các nguồn không có điều khoản hoàn [3][4] |
+| Hủy vé hoàn giá đã trả | Giữ nguyên chức năng có từ trước | Hành khách | Chức năng có sẵn |
+| Chia doanh thu giữ nguyên | Bỏ bước trừ phần hoàn, không đổi kết quả chia | Cán bộ chạy phân bổ | Số khóa của dự án |
 
 Bảng 2.1. Yêu cầu của chức năng
 
@@ -24,86 +27,86 @@ Bảng 2.1. Yêu cầu của chức năng
 
 | Quy tắc | Nội dung | Căn cứ |
 |---|---|---|
-| Vé được xét | Vé tháng, kể cả vé tháng đa phương thức, ở trạng thái đã phát hành hoặc đang dùng, còn hiệu lực đến ngày duyệt, mua theo giá phổ thông, mua sau lúc khách nộp hồ sơ và trước lúc duyệt. Vé ngày, vé tuần, vé lượt không hoàn. Vé hết hạn hoặc đã hủy không hoàn | [1] |
-| Hiệu lực miễn giảm | Từ lúc hồ sơ được duyệt, không tính lùi về ngày mua | [1] |
-| Giá của nhóm miễn giảm | Hồ sơ ưu tiên: giá ưu tiên của sản phẩm tại ngày mua. Hồ sơ miễn phí: 0 | [1] |
-| Chênh lệch | Giá phổ thông đã trả trừ giá của nhóm miễn giảm | [1] |
-| Số tiền hoàn | Vé chưa quẹt: toàn bộ chênh lệch. Vé đang dùng: chênh lệch nhân số ngày hiệu lực từ ngày duyệt (tính cả ngày duyệt) chia tổng số ngày hiệu lực, làm tròn xuống đến đồng | [1] |
-| Hoàn về đâu | Về ví UniPass, tự động ngay sau khi việc duyệt đã lưu, như khi hủy vé | [1] |
-| Lỗi khi hoàn | Việc duyệt vẫn thành công, lỗi chỉ được ghi nhật ký | [1] |
-| Chống hoàn hai lần | Mỗi cặp (vé, hồ sơ) chỉ hoàn một lần | [1] |
-| Ai chịu | Nhà vận hành chia doanh thu trên số tiền khách thực trả. Phần ngân sách bù chênh lệch nằm ngoài vé | [1][2] |
+| Hồ sơ nào khóa | Mọi hồ sơ miễn giảm đang chờ duyệt, thuộc loại nào cũng khóa, kể cả loại miễn phí | Quyết định của người vận hành 08/12/2026 |
+| Vé nào bị chặn | Mọi vé tháng ở mọi hạng giá, gồm vé tháng đa phương thức. Vé ngày, vé tuần, vé lượt không bị chặn. Lý do: chỉ chặn vé tháng ưu đãi thì khách chờ duyệt vẫn mua được vé tháng giá phổ thông rồi mất khoản chênh, đúng ca không có hoàn | Quyết định của người vận hành 08/12/2026; tham chiếu [2]; vé ngày và vé tuần một giá [3] |
+| Đơn hỗn hợp | Đơn có một vé tháng cùng vé ngày hoặc vé tuần bị từ chối cả đơn, không tạo dòng nào | Quyết định của người vận hành 08/12/2026 |
+| Hai thời điểm chặn | Lúc đặt đơn, và lúc thanh toán một đơn có vé tháng đã đặt từ trước khi khách nộp hồ sơ. Đơn đã đặt vẫn giữ, thanh toán được sau khi hồ sơ được xử lý | Quyết định của người vận hành 08/12/2026 |
+| Thứ tự kiểm tra | Khách đang có quyền miễn phí còn hiệu lực nhận thông báo riêng rằng không cần mua vé, kiểm tra này đi trước | Quy tắc có sẵn của dự án, quyền miễn phí không mua vé |
+| Khi nào mở khóa | Ngay khi hồ sơ được duyệt hoặc bị từ chối. Không đặt hạn chờ riêng: hồ sơ quá 03 ngày làm việc chưa duyệt vẫn khóa, và đó là lỗi xử lý của nhân viên | Quyết định của người vận hành 08/12/2026; hạn 03 ngày [1] |
+| Rút hồ sơ | Đã thiết kế, chưa xây dựng: code chưa có chức năng khách rút hồ sơ chờ | Quyết định của người vận hành 08/12/2026 |
+| Vé đã mua | Giữ nguyên, quẹt vào ra như thường. Chỉ việc mua vé tháng mới bị chặn | Lời của người vận hành 08/12/2026, chưa có văn bản quy phạm riêng |
+| Duyệt hồ sơ | Hiệu lực từ lúc duyệt, ngày tính theo giờ Việt Nam. Không hoàn tiền | Quyết định của người vận hành 08/12/2026 |
+| Hủy vé | Hoàn giá đã trả về ví | Chức năng có sẵn |
 
-Bảng 2.2. Quy tắc hoàn tiền
+Bảng 2.2. Quy tắc chặn mua vé tháng
 
-Quy ước đã dùng và còn chờ người phụ trách xác nhận [1]: "còn hiệu lực" tính theo 30 ngày lịch từ ngày kích hoạt, nên vé có hạn muộn hơn nửa ngày vẫn có thể có số ngày còn lại bằng 0 và không hoàn. "Ngày nộp hồ sơ" là ngày tạo hồ sơ đang được duyệt, nên hồ sơ nộp lại sau khi bị từ chối mở một mốc mới.
+Ví dụ một. Khách nộp hồ sơ sinh viên và đang chờ. Khách muốn mua vé tháng đa phương thức, giá phổ thông 500.000đ [1]. Hệ thống từ chối đơn, ví không bị trừ. Khi hồ sơ được duyệt, khách đặt lại và nhận giá ưu tiên 250.000đ [1]. Khoản chênh không phát sinh, nên không cần hoàn.
 
-**Hai hồ sơ nâng hạng.** Người phụ trách chốt ngày 17/11/2026: mỗi khách hưởng mức cao nhất tại một thời điểm [1]. Duyệt hồ sơ thứ hai có mức cao hơn thì hoàn tiếp phần chênh lệch mới phát sinh, bằng giá khách đang chịu trừ giá của nhóm mới, nhân số ngày còn lại từ ngày duyệt thứ hai chia tổng số ngày hiệu lực [1]. Khoản này cộng dồn vào tổng đã hoàn, tổng không vượt giá đã trả [1]. Hồ sơ có mức thấp hơn hoặc bằng thì không hoàn [1]. Giá khách đang chịu lấy từ dòng hoàn gần nhất của vé [1][3]. Việc chặn nộp nhiều hồ sơ cùng lúc thuộc biểu mẫu nộp hồ sơ và chưa làm [1].
-
-**Ba ví dụ.** Các số trong ba ví dụ này là số giả định của đặc tả: giá phổ thông 200.000đ, giá ưu tiên 100.000đ, vé 30 ngày. Chúng không phải giá thật và không phải số khóa của dự án [1]. Giá thật của vé tháng đa phương thức là 500.000đ và 250.000đ [4].
-
-Ví dụ A, vé đã quẹt, hiệu lực từ 20/10 đến 18/11, hồ sơ duyệt ngày 10/11. Chênh lệch là 100.000đ. Số ngày còn lại từ ngày duyệt là 9 trên tổng 30 ngày. Khoản hoàn là 100.000 × 9 ÷ 30 = 30.000đ [1]. Tháng 10 có 12 ngày, đã chia, giữ 80.000đ. Tháng 11 có 18 ngày, từ 120.000đ xuống còn 90.000đ. Tổng nhà vận hành nhận 170.000đ, bằng số tiền khách thực trả [1].
-
-Ví dụ B, hiệu lực từ 25/10 đến 23/11, hồ sơ duyệt ngày 28/10. Còn 27 ngày, khoản hoàn là 90.000đ. Khoản này chia theo ngày thành 13.333đ cho tháng 10 (4 ngày) và 76.667đ cho tháng 11 (23 ngày). Phần dư được chia theo quy tắc số dư lớn nhất, hòa thì tháng sớm hơn [1].
-
-Ví dụ C, vé chưa quẹt. Hoàn đủ chênh lệch 100.000đ. Khoản hoàn chia vào cả hai tháng của vé theo số ngày, khi vé được kích hoạt. Với vé mua ngày 5/11, duyệt ngày 8/11 và quẹt lần đầu ngày 12/11, hiệu lực từ 12/11 đến 11/12, tháng 11 có 19 ngày và tháng 12 có 11 ngày [1].
-
-Lý do không trừ khoản hoàn chung vào tổng giá vé: phân bổ doanh thu chia lại giá vé theo ngày cho mọi tháng ở mỗi lần chạy, nên phần hoàn sẽ bị chia cả vào tháng đã chốt. Ở ví dụ A, trừ chung cho tháng 11 là 170.000 × 18 ÷ 30 = 102.000đ, cộng tháng 10 là 80.000đ, tổng 182.000đ, vượt tiền thực thu 12.000đ. Vì vậy khoản hoàn được gắn vào từng tháng từ ngày duyệt [1][3].
+Ví dụ hai. Cũng khách đó chọn vé ngày. Vé ngày và vé tuần chỉ có một giá [3], nên khách mua bình thường dù hồ sơ còn chờ.
 
 ## 2.3. Luồng xử lý
 
-1. Nhân viên duyệt hồ sơ miễn giảm [1].
-2. Sau khi việc duyệt đã lưu, hệ thống hoàn tiền trong một giao dịch riêng: tìm vé đủ điều kiện, hoàn từng vé vào ví, ghi hóa đơn. Lỗi tạm thời được thử lại tối đa 3 lần, lỗi khác chỉ ghi nhật ký và không hủy việc duyệt [1].
-3. Hệ thống phát thông báo trong ứng dụng kèm mã hóa đơn, và thông báo thư điện tử dạng HTML có nút "Xem hóa đơn" [1].
-4. Khách bấm thông báo, mở trang hóa đơn. Chỉ chủ hóa đơn xem được, người khác nhận lỗi không tìm thấy [1].
-5. Hủy một vé đã được hoàn chênh lệch chỉ hoàn phần còn lại, bằng giá đã trả trừ tổng đã hoàn [1][3].
-6. Khi chạy phân bổ doanh thu, phần tháng của vé bằng giá chia theo ngày trừ phần hoàn của tháng đó. Công thức chia theo trọng số giữa các tuyến giữ nguyên [1][5].
-
-Chưa có nút chạy lại việc hoàn khi lỗi. Việc hoàn chỉ có khóa chống lặp. Phần chạy lại được ghi là đã thiết kế nhưng chưa xây dựng [1].
+1. Khách nộp hồ sơ miễn giảm. Từ lúc này đến khi nhân viên xử lý, khách bị khóa nộp thêm hồ sơ khác. Nhân viên xử lý trong tối đa 03 ngày làm việc [1].
+2. Màn mua vé đọc kệ vé từ máy chủ. Mỗi vé có một cờ cho biết vé đó có bị khóa không. Màn chỉ đọc cờ, không tự quyết quy tắc.
+3. Khi khách đặt đơn, máy chủ kiểm tra theo thứ tự: quyền miễn phí còn hiệu lực, rồi hồ sơ chờ. Đơn có vé tháng mà khách có hồ sơ chờ bị từ chối với lỗi xung đột.
+4. Khi khách thanh toán một đơn đã đặt, máy chủ kiểm tra lại cùng điều kiện, để bao cả đơn đặt trước khi nộp hồ sơ.
+5. Nhân viên duyệt hoặc từ chối hồ sơ. Việc duyệt đặt ngày hiệu lực và gửi thông báo đã duyệt, không hoàn tiền. Khóa mở ngay.
+6. Khách đặt lại đơn. Nếu hồ sơ đã được duyệt, giá theo nhóm đã duyệt như luồng giá hiện có.
 
 ## 2.4. Dữ liệu liên quan
 
-Chức năng chỉ thêm dữ liệu, không bỏ hay đổi tên cột hoặc bảng nào. Người phụ trách duyệt thay đổi này ngày 17/11/2026 và nó được ghi trong nhật ký thay đổi thiết kế [3].
+Người vận hành chọn bỏ hẳn các đối tượng dữ liệu của luồng hoàn ngày 08/12/2026, sau khi đã được hỏi các phương án giữ nguyên, giữ nhưng không dùng, thay bằng thứ khác, hoặc bỏ kèm phần mất. Lý do người vận hành nêu: không cần thiết nữa, vì luồng không có căn cứ chính thức và việc chặn mua làm không còn ca nào phải hoàn. Thay đổi được ghi trong nhật ký thay đổi thiết kế của hai nhóm dữ liệu liên quan [5][6].
 
-- Vé đã phát hành thêm hai thông tin: tổng số tiền đã hoàn (mặc định 0, không vượt giá đã trả) và ngày hiệu lực của lần hoàn gần nhất. Ngày này để trống với vé chưa quẹt, nghĩa là tính từ ngày kích hoạt [1][3].
-- Hóa đơn hoàn tiền: một hóa đơn cho mỗi lần duyệt, gồm số hóa đơn riêng, tổng hoàn và số dư ví sau hoàn [3].
-- Dòng hóa đơn: một dòng cho mỗi vé, ghi giá khách đang chịu, giá của nhóm mới và phần chênh lệch. Mỗi cặp (vé, hồ sơ) chỉ có một dòng [3].
-- Mẫu thông báo hoàn tiền, gửi qua ứng dụng và thư điện tử [1].
-- Tên tiếng Việt của từng nhóm miễn giảm thay cho mã trong giao diện và thông báo [1].
+Đã bỏ:
 
-Một vé có thể có nhiều dòng hoàn khi khách có hai hồ sơ nâng hạng, và mỗi hóa đơn có nhiều dòng, mỗi dòng thuộc một vé [3].
+- bảng hóa đơn hoàn tiền và bảng dòng hóa đơn, cùng dãy số hóa đơn;
+- hai cột của vé đã phát hành: tổng đã hoàn và ngày hiệu lực của lần hoàn, cùng ràng buộc của chúng;
+- hai mẫu thông báo hoàn tiền (trong ứng dụng và thư điện tử) và các thông báo đã gửi theo mẫu đó.
 
-## 2.5. Điều khoản cho khách
+Phần mất: chức năng hoàn chênh lệch và các ca kiểm thử của nó, mọi hóa đơn và dòng hoàn đã tạo trong cơ sở dữ liệu cục bộ hoặc demo, và khả năng bật lại bằng cờ.
 
-Ở bước chọn miễn giảm và bước xác nhận đơn có khung nêu rõ các điểm sau [1]:
+Không mất: hoàn tiền khi hủy vé, các dòng thanh toán và sổ cái đã ghi. Ba cột kiểm toán vẫn nằm cuối bảng vé. Chức năng không thêm bảng hay cột nào, chỉ thêm một mã lỗi và một trường cờ trong phản hồi kệ vé [5][6].
 
-- miễn giảm có hiệu lực từ lúc hồ sơ được duyệt;
-- công thức hoàn và việc làm tròn xuống;
-- vé chưa quẹt hoàn đủ chênh lệch;
-- phần đã đi trước lúc duyệt không hoàn [1].
+## 2.5. Câu chữ cho khách
 
-## 2.6. Công thức trong bù trừ doanh thu
+Câu chữ viết theo quy tắc của dự án: xưng "bạn", giọng tự nhiên, không gạch dài.
 
-Với vé đã được hoàn, phần tháng chia cho các tuyến bằng giá chia theo ngày trừ tổng các lần hoàn của tháng đó. Mỗi lần hoàn chia theo số ngày từ ngày hiệu lực của chính lần đó trở đi, theo quy tắc số dư lớn nhất, hòa thì tháng sớm hơn [3][5]. Tháng đã phân bổ trước ngày duyệt không đổi [5].
+- Khung trên màn mua vé khi có hồ sơ chờ: "Hồ sơ đang chờ duyệt (tối đa 03 ngày làm việc), tạm thời chưa thể mua vé tháng." Khung hứa hoàn tiền của phần B không còn [1].
+- Khi máy chủ từ chối đơn có vé tháng, câu lỗi trùng câu trên.
+- Khi nộp thêm hồ sơ lúc đang có hồ sơ chờ: "Bạn đang có một hồ sơ ưu đãi chờ duyệt. Vui lòng đợi xử lý xong trước khi gửi hồ sơ mới." Màn nộp hồ sơ ghi chú rằng hồ sơ đã nộp không tự hủy được.
+
+Chưa đối chiếu hết: một câu ở bước chọn miễn giảm vẫn nói khách "có thể tiếp tục mua với giá phổ thông" khi hồ sơ chờ duyệt. Câu này đúng với vé ngày và vé tuần, chưa đúng với vé tháng. Việc sửa câu thuộc phần mã nguồn và đang chờ xử lý (xem mục 3.5).
+
+## 2.6. Chia doanh thu
+
+Phần chia doanh thu quay về chia giá đã trả theo ngày cho từng tháng, không còn bước trừ phần hoàn, vì dòng hoàn đã bị bỏ. Số khóa của dự án giữ nguyên: vé 300.000đ, trọng số metro 651.200 và xe buýt 250.800, chia 216.585 và 83.415, tổng 300.000 [5][6].
 
 ## 2.7. Điểm chưa chốt
 
-- Quy ước 30 ngày lịch và mốc ngày nộp hồ sơ ở 2.2 chờ người phụ trách xác nhận [1].
-- Cửa sổ phân bổ và việc hoàn cùng tính ngày theo giờ Việt Nam. Người phụ trách đã chốt dùng giờ Việt Nam cho cả ngày hiệu lực của hồ sơ và việc hoàn [1].
-- Luật chỉ mở và phân bổ kỳ của tháng đã kết thúc đã được người phụ trách và cán bộ phụ trách bù trừ đồng ý ngày 17/11/2026. Mã chưa sửa, nên tháng hiện tại vẫn mở được. Khi luật được áp dụng, ca hiếm "tháng chứa ngày duyệt đã bị chia" không còn. Hiện ca đó được xử lý bằng việc vẫn hoàn tiền cho khách, ghi nhật ký và không tạo dòng điều chỉnh [1].
-- Chưa xây dựng: dòng điều chỉnh âm cho kỳ bù trừ, luồng trợ giá của ngân sách cho phần chênh lệch của vé ưu tiên, hóa đơn và thông báo trên ứng dụng di động, tải hóa đơn dạng PDF, nút chạy lại việc hoàn [1].
-- Chưa xây dựng, hai nhóm miễn giảm mới. Nhóm cán bộ, nhân viên văn phòng cần luồng mua theo tổ chức và hạng giá thứ ba, và đòi đổi một ràng buộc của bảng giá. Nhóm người có tài năng cần quyết định phê duyệt của Chủ tịch Ủy ban nhân dân Thành phố và quy định giấy tờ, thời hạn. Năm câu hỏi về hai nhóm này còn mở [1][2].
+- Rút hồ sơ chờ chưa có. Khách bị khóa đến khi nhân viên xử lý. Hướng phát triển: cho khách rút khi nhân viên chưa tiếp nhận.
+- Không có hạn chờ cho việc chặn. Hướng phát triển: hạn chờ, bù khi duyệt chậm quá 03 ngày, tham khảo London năm 2024 [7].
+- Tên Sở duyệt cấp hai chờ văn bản đổi tên.
+- Sơ đồ thực thể và sơ đồ lớp của cơ sở dữ liệu còn mô tả hai bảng đã bỏ. Hai sơ đồ này được sinh tự động và ghi là việc tiếp theo.
+- Hai nhóm miễn giảm mới (nhóm văn phòng cần mua theo tổ chức và hạng giá thứ ba, nhóm người có tài năng cần quyết định phê duyệt của Chủ tịch Ủy ban nhân dân Thành phố) chưa xây dựng [8][9].
 
-**Kết đoạn.** Chương này nêu năm yêu cầu, chín quy tắc hoàn tiền cùng ba ví dụ có số, sáu bước xử lý, dữ liệu thêm vào, điều khoản cho khách, công thức trong bù trừ doanh thu và các điểm chưa chốt.
+**Kết đoạn.** Chương này nêu sáu yêu cầu, mười quy tắc chặn mua cùng hai ví dụ, sáu bước xử lý, dữ liệu đã bỏ và dữ liệu giữ lại, câu chữ cho khách, việc chia doanh thu và các điểm chưa chốt.
 
 ## Tài liệu tham chiếu
 
-[1] Tài liệu phân tích yêu cầu của chức năng, mục 4b (câu hỏi R1 đến R15 và câu trả lời ngày 17/11/2026, ghi chú sau rà soát), mục 4c (cách chia doanh thu, ba ví dụ) và các câu trả lời trong biên bản rà soát ngày 17/11/2026. (.vibe/UNI-90/SPECS.md)
+[1] Trung tâm Quản lý và Điều hành giao thông Hà Nội, thông báo thực hiện liên thông hệ thống vé điện tử đa phương thức giao thông công cộng thành phố Hà Nội, mục 3 và mục 5, đăng 28/08/2026. Nguồn: https://soxaydung.hanoi.gov.vn/quan-ly-giao-thong-van-tai/thuc-hien-lien-thong-he-thong-ve-dien-tu-da-phuong-thuc-giao-thong-cong-cong-thanh-pho-ha-noi-2661260828171045134.htm
 
-[2] Căn cứ giá vé QĐ 3316, mục 2.5 (nguồn tiền của phần miễn, giảm theo Nghị quyết 07/2019/NQ-HĐND và hướng triển khai tiếp cho hai nhóm mới). (docs/database/can-cu-qd-3316.md)
+[2] Tham khảo thiết kế quốc tế, không phải quy định của Hà Nội: Singapore, SimplyGo, thẻ ưu đãi phải kích hoạt trước khi mua vé tháng ưu đãi. Nguồn: https://simplygo.com.sg/workfare-transport-concession-card/ ; Seoul, Climate Card, từ tháng 7/2024 nạp thẳng giá giảm sau khi xác thực. Nguồn: https://mediahub.seoul.go.kr/archives/2011019
 
-[3] Thiết kế cơ sở dữ liệu nhóm bán vé, mục 7 (nhật ký thay đổi thiết kế, các dòng ngày 17/11/2026). (docs/database/06-ticket-sales.md)
+[3] Quyết định 3316/QĐ-UBND ngày 27/06/2025 của Ủy ban nhân dân Thành phố Hà Nội về giá vé (vé tháng có hai hạng giá, vé ngày và vé tuần một giá). (docs/database/can-cu-qd-3316.md, mục 2.5)
 
-[4] Thiết kế cơ sở dữ liệu nhóm danh mục sản phẩm và giá vé, mục 4.5 (giá vé tháng đa phương thức). (docs/database/04-fare-product-catalog.md)
+[4] Nghị quyết 07/2019/NQ-HĐND của Hội đồng nhân dân Thành phố Hà Nội ngày 10/07/2019, theo toàn văn do người vận hành cung cấp ngày 17/11/2026 (không có điều khoản hoàn tiền hay hiệu lực lùi). (docs/database/can-cu-qd-3316.md)
 
-[5] Thiết kế cơ sở dữ liệu nhóm doanh thu bù trừ, nhật ký thay đổi thiết kế, dòng ngày 17/11/2026 về cách tính một cửa sổ phân bổ. (docs/database/08-revenue-clearing.md)
+[5] Thiết kế cơ sở dữ liệu nhóm bán vé, mục 7 (nhật ký thay đổi thiết kế, dòng ngày 08/12/2026). (docs/database/06-ticket-sales.md)
+
+[6] Thiết kế cơ sở dữ liệu nhóm doanh thu bù trừ, nhật ký thay đổi thiết kế, dòng ngày 08/12/2026. (docs/database/08-revenue-clearing.md)
+
+[7] Transport for London, thông cáo tháng 12/2024 về hoàn các chuyến trả theo lượt cho người nộp đơn bị chậm do sự cố mạng. Nguồn: https://tigris.tfl.gov.uk/info-for/media/press-releases/2024/december/contactless-journey-history-and-refunds-restored
+
+[8] Nghị quyết 92/2026/NQ-HĐND ngày 27/01/2026, Quy định Điều 9 khoản 4. (docs/database/van-ban-can-cu.md)
+
+[9] Nghị quyết 07/2019/NQ-HĐND, Điều 2 khoản 3 điểm d, và Quyết định 5290/QĐ-UBND ngày 09/10/2024, Phụ lục mục b (vé tháng tập thể từ 30 người). (docs/database/can-cu-qd-3316.md, mục 2.5)

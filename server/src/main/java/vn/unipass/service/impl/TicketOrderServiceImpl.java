@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
+import vn.unipass.service.EntitlementService;
+import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -31,6 +34,8 @@ import vn.unipass.dto.response.ticket.PassengerTicketResponse;
 import vn.unipass.dto.response.ticket.PayTicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketOrderResponse;
 import vn.unipass.dto.response.ticket.TicketPriceQuote;
+import vn.unipass.entity.Passenger;
+import vn.unipass.entity.PassengerIdentity;
 import vn.unipass.entity.PassengerTicket;
 import vn.unipass.entity.Payment;
 import vn.unipass.entity.TicketOrder;
@@ -42,7 +47,9 @@ import vn.unipass.enums.AllocationStatus;
 import vn.unipass.enums.IdempotencyScope;
 import vn.unipass.enums.LedgerDirection;
 import vn.unipass.enums.LedgerEntryType;
+import vn.unipass.enums.IdentityReviewStatus;
 import vn.unipass.enums.OrderChannel;
+import vn.unipass.enums.PassengerVerificationLevel;
 import vn.unipass.enums.PassengerTicketStatus;
 import vn.unipass.enums.PaymentDirection;
 import vn.unipass.enums.PaymentMethod;
@@ -53,6 +60,10 @@ import vn.unipass.enums.TransitAccountStatus;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.mapper.TicketOrderMapper;
+import vn.unipass.repository.EntitlementEvidenceRepository;
+import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerIdentityRepository;
+import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.PassengerTicketRepository;
 import vn.unipass.repository.PaymentRepository;
 import vn.unipass.repository.TicketNumberJdbcRepository;
@@ -90,6 +101,10 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     private static final String TIME_PASS = "TIME_PASS";
 
     TransitAccountRepository transitAccountRepository;
+    PassengerRepository passengerRepository;
+    PassengerIdentityRepository passengerIdentityRepository;
+    PassengerEntitlementRepository passengerEntitlementRepository;
+    EntitlementEvidenceRepository entitlementEvidenceRepository;
     TicketProductRepository ticketProductRepository;
     TicketPriceRepository ticketPriceRepository;
     TicketOrderRepository ticketOrderRepository;
@@ -108,6 +123,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
     TicketOrderMapper ticketOrderMapper;
     Clock clock;
     NotificationPublisher notificationPublisher;
+    ObjectProvider<EntitlementService> entitlementServices;
 
     /** A requested line after its price has been fixed. */
     private record PricedLine(TicketProduct product, TicketPriceQuote quote, int quantity, long lineAmountVnd) {}
@@ -118,6 +134,8 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         UUID userId = currentUserService.currentUserId();
         log.info("[TicketOrderService.createOrder] user={}, account={}, lines={}", userId, request.getTransitAccountId(), request.getLines().size());
         TransitAccount account = requireOwnedActiveAccount(userId, request.getTransitAccountId());
+        refuseWhenFreeEntitled(userId, account);
+        requireVerifiedIdentityAndFace(userId);
 
         List<TicketOrderCalculator.Line> lines = request.getLines().stream()
                 .map(line -> new TicketOrderCalculator.Line(line.getProductCode(), line.getQuantity()))
@@ -125,6 +143,51 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         IdempotencyRequest idempotency = new IdempotencyRequest(IdempotencyScope.TICKET_ORDER, userId, idempotencyKey,
                 TicketOrderCalculator.createFingerprint(account.getTransitAccountId(), lines), HttpStatus.CREATED.value());
         return idempotencyService.execute(idempotency, TicketOrderResponse.class, () -> placeOrder(userId, account, request, idempotencyKey));
+    }
+
+    // A day, week or month pass needs a verified citizen ID and a face on file; a face only counts from an approved identity or an approved
+    // priority application, never a pending one. A single ride does not use this order. Source: UNI-97 SPECS §4.15 Q99 to Q101 (TRAMOC rule).
+    private void requireVerifiedIdentityAndFace(UUID userId) {
+        Passenger passenger = passengerRepository.findByUserAccountId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        PassengerIdentity identity = passengerIdentityRepository
+                .findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .orElse(null);
+        boolean verified = passenger.getVerificationLevel() == PassengerVerificationLevel.EKYC_ID
+                || passenger.getVerificationLevel() == PassengerVerificationLevel.COUNTER_VERIFIED
+                || (identity != null && identity.getReviewStatus() == IdentityReviewStatus.APPROVED);
+        boolean face = hasFaceOnFile(passenger.getPassengerId(), identity);
+        if (!verified || !face) {
+            log.warn("[TicketOrderService.createOrder] user {} has no verified identity and face for a period pass", userId);
+            throw new AppException(ErrorCode.PERIOD_PASS_IDENTITY_REQUIRED);
+        }
+    }
+
+    // A face is on file when the approved citizen ID has its photo, or an approved and still valid priority application has a face photo. Source: UNI-97 SPECS §4.15 Q101, Q108.
+    private boolean hasFaceOnFile(UUID passengerId, PassengerIdentity identity) {
+        LocalDate today = LocalDate.now(clock.withZone(VIETNAM));
+        if (identity != null && identity.getReviewStatus() == IdentityReviewStatus.APPROVED
+                && identity.getPhotoStorageKey() != null && !identity.getPhotoStorageKey().isBlank()) {
+            return true;
+        }
+        return passengerEntitlementRepository.findByPassengerIdOrderByCreatedAtDesc(passengerId).stream()
+                .filter(row -> "APPROVED".equals(row.getApprovalStatus()))
+                .filter(row -> row.getValidTo() == null || !row.getValidTo().isBefore(today))
+                .anyMatch(row -> entitlementEvidenceRepository
+                        .findByPassengerEntitlementIdOrderByEvidenceIdAsc(row.getPassengerEntitlementId())
+                        .stream()
+                        .anyMatch(file -> "FACE_PHOTO".equals(file.getDocumentType())));
+    }
+
+    // A rider with a FREE entitlement in force needs no ticket, so no order is placed (UNI-97, UNI-90 Q16/Q17 follow-up).
+    private void refuseWhenFreeEntitled(UUID userId, TransitAccount account) {
+        LocalDate today = LocalDate.now(clock.withZone(VIETNAM));
+        EntitlementService entitlement = entitlementServices.getIfAvailable(DenyAllEntitlementService::new);
+        if (entitlement.hasValidFreeEntitlement(account.getPassengerId(), today)) {
+            log.warn("[TicketOrderService.createOrder] user {} holds an active FREE entitlement, order refused", userId);
+            systemLogService.log("TicketOrderService", "createOrder", "WARN", "Order refused, user " + userId + " holds an active FREE entitlement");
+            throw new AppException(ErrorCode.ACTIVE_FREE_ENTITLEMENT_EXISTS);
+        }
     }
 
     // Pays an order from the wallet and issues its tickets. Source: srs-06 UP-SALE-05; 06 §3, §4.2, §4.4, §4.5; UNI-30 Q1, Q8.
@@ -353,7 +416,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
                 .collect(Collectors.toMap(TicketProduct::getTicketProductId, TicketProduct::getProductCode));
     }
 
-    // Cancels the caller's own ISSUED ticket and refunds what is still paid (PricePaidVnd minus RefundedVnd). Source: UNI-75 Q1, Q2, Q3; UNI-90 SPECS 4c.
+    // Cancels the caller's own ISSUED ticket and refunds the price paid (PricePaidVnd). Source: UNI-75 Q1, Q2, Q3.
     @Override
     public IdempotentResult<PassengerTicketResponse> cancelTicket(UUID passengerTicketId, String idempotencyKey) {
         UUID userId = currentUserService.currentUserId();
@@ -381,9 +444,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
             throw new AppException(ErrorCode.TICKET_ALLOCATION_LOCKED);
         }
 
-        // A pass already refunded the concession difference gets back only what is still paid, so the wallet never receives more than was
-        // collected (UNI-90 review B1; SPECS 4c).
-        long amount = ticket.getPricePaidVnd() - ticket.getRefundedVnd();
+        long amount = ticket.getPricePaidVnd();
         OffsetDateTime now = OffsetDateTime.now(clock);
         Long ledgerEntryId = null;
         Long balanceAfter = null;
@@ -421,7 +482,7 @@ public class TicketOrderServiceImpl implements TicketOrderService {
         // Tells the ticket owner the ticket is cancelled and what came back to the wallet (UNI-81, request of 2026-11-11).
         String refundLine = amount > 0
                 ? " Đã hoàn " + NotificationRenderer.formatMoney(amount) + " vào ví. Số dư hiện tại: " + NotificationRenderer.formatMoney(balanceAfter) + "."
-                : ticket.getRefundedVnd() > 0 ? " Vé đã được hoàn đủ trước đó nên không còn khoản hoàn." : " Vé miễn phí nên không có khoản hoàn.";
+                : " Vé miễn phí nên không có khoản hoàn.";
         String cancelledProduct = ticketProductRepository.findById(ticket.getTicketProductId()).map(TicketProduct::getProductCode).orElse("vé");
         transitAccountRepository.findById(transitAccountId).map(TransitAccount::getPassengerId).ifPresent(passengerId ->
                 notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.TICKET_CANCELLED, passengerId,

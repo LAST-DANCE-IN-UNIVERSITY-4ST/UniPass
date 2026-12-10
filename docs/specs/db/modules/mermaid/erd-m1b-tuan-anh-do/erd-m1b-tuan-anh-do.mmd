@@ -1,7 +1,7 @@
 %% id: erd-m1b-tuan-anh-do
 %% name: ERD module Đo của Tuấn Anh
 %% layout: ortho
-%% partial: tblFareMedium,tblTransitAccount,tblPassengerTicket,tblPassenger,tblFareRule,tblStaff
+%% partial: tblUserAccount,tblFareMedium,tblTransitAccount,tblPassengerTicket,tblPassenger,tblFareRule,tblStaff,tblAiModelRegistry
 erDiagram
   tblOrganization {
     integer OrganizationId PK
@@ -346,6 +346,71 @@ erDiagram
     uuid UpdatedBy FK
     integer RowVersion
   }
+  tblFraudAlert {
+    uuid FraudAlertId PK
+    integer ModelId
+    varchar(30) AlertType
+    varchar(10) Severity
+    numeric(6,5) RiskScore
+    uuid FareMediumId FK "NULL"
+    uuid TransitAccountId FK "NULL"
+    uuid PassengerId "NULL"
+    jsonb Explanation
+    varchar(15) Status
+    uuid ReviewedBy FK "NULL"
+    timestamptz ReviewedAt "NULL"
+    varchar(30) ResolutionAction "NULL"
+    timestamptz CreatedAt
+    uuid CreatedBy FK
+    timestamptz UpdatedAt
+    uuid UpdatedBy FK
+    integer RowVersion
+  }
+  tblFraudAlertRide {
+    uuid FraudAlertId PK, FK
+    bigint RideId PK, FK
+    date RideBusinessDate PK, FK
+    varchar(20) RoleInAlert
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblAiFeatureSnapshot {
+    bigint FeatureSnapshotId PK
+    date BusinessDate PK
+    varchar(20) SubjectType
+    varchar(40) SubjectId
+    jsonb FeatureVector
+    integer ModelId FK
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblAiLabel {
+    bigint LabelId PK
+    varchar(20) SubjectType
+    varchar(40) SubjectId
+    smallint Label "NULL"
+    varchar(20) LabelSource
+    uuid FraudAlertId FK "NULL"
+    uuid LabeledBy FK "NULL"
+    timestamptz LabeledAt "NULL"
+    timestamptz CreatedAt
+    timestamptz UpdatedAt
+    integer RowVersion
+    timestamptz DeletedAt "NULL"
+    uuid CreatedBy FK
+    uuid UpdatedBy FK
+  }
+  tblUserAccount {
+    uuid UserAccountId PK
+  }
   tblFareMedium {
     uuid FareMediumId PK
   }
@@ -364,16 +429,33 @@ erDiagram
   tblStaff {
     uuid StaffId PK, FK
   }
+  tblAiModelRegistry {
+    integer ModelId PK
+  }
   tblOrganization |o--o{ tblOrganization : ParentOrganizationId
+  tblUserAccount ||--o{ tblOrganization : CreatedBy
+  tblUserAccount ||--o{ tblOrganization : UpdatedBy
+  tblUserAccount ||--o{ tblRoute : CreatedBy
+  tblUserAccount ||--o{ tblRoute : UpdatedBy
   tblRoute ||--o{ tblRouteOperator : RouteId
   tblOrganization ||--o{ tblRouteOperator : OrganizationId
+  tblUserAccount ||--o{ tblRouteOperator : CreatedBy
+  tblUserAccount ||--o{ tblRouteOperator : UpdatedBy
   tblRoute ||--o{ tblRouteVariant : RouteId
+  tblUserAccount ||--o{ tblRouteVariant : CreatedBy
+  tblUserAccount ||--o{ tblRouteVariant : UpdatedBy
   tblStop |o--o{ tblStop : ParentStopId
+  tblUserAccount ||--o{ tblStop : CreatedBy
+  tblUserAccount ||--o{ tblStop : UpdatedBy
   tblRouteVariant ||--o{ tblRouteVariantStop : RouteVariantId
   tblStop ||--o{ tblRouteVariantStop : StopId
+  tblUserAccount ||--o{ tblRouteVariantStop : CreatedBy
+  tblUserAccount ||--o{ tblRouteVariantStop : UpdatedBy
   tblOrganization ||--o{ tblAfcDevice : OrganizationId
   tblStop |o--o{ tblAfcDevice : StopId
   tblVehicle |o--o{ tblAfcDevice : VehicleId
+  tblUserAccount ||--o{ tblAfcDevice : CreatedBy
+  tblUserAccount ||--o{ tblAfcDevice : UpdatedBy
   tblFareMedium ||--o{ tblTapEvent : FareMediumId
   tblTransitAccount |o--o{ tblTapEvent : TransitAccountId
   tblPassengerTicket |o--o{ tblTapEvent : PresentedTicketId
@@ -390,11 +472,46 @@ erDiagram
   tblStop |o--o{ tblRide : DestinationStopId
   tblFareRule |o--o{ tblRide : FareRuleId
   tblOrganization ||--o{ tblVehicle : OrganizationId
+  tblUserAccount ||--o{ tblVehicle : CreatedBy
+  tblUserAccount ||--o{ tblVehicle : UpdatedBy
   tblVehicle ||--o{ tblVehicleAssignment : VehicleId
   tblRouteVariant ||--o{ tblVehicleAssignment : RouteVariantId
   tblStaff |o--o{ tblVehicleAssignment : DriverStaffId
+  tblUserAccount ||--o{ tblTransportMode : CreatedBy
+  tblUserAccount ||--o{ tblTransportMode : UpdatedBy
+  tblUserAccount ||--o{ tblTimetableNotice : CreatedBy
+  tblUserAccount ||--o{ tblTimetableNotice : UpdatedBy
   tblTimetableNotice ||--o{ tblRouteServiceWindow : TimetableNoticeId
+  tblUserAccount ||--o{ tblRouteServiceWindow : CreatedBy
+  tblUserAccount ||--o{ tblRouteServiceWindow : UpdatedBy
   tblRouteServiceWindow ||--o{ tblTerminalDeparture : RouteServiceWindowId
+  tblUserAccount ||--o{ tblTerminalDeparture : CreatedBy
+  tblUserAccount ||--o{ tblTerminalDeparture : UpdatedBy
+  tblUserAccount ||--o{ tblMetroLineSnapshot : CreatedBy
+  tblUserAccount ||--o{ tblMetroLineSnapshot : UpdatedBy
   tblMetroLineSnapshot ||--o{ tblMetroStationSnapshot : MetroLineSnapshotId
+  tblUserAccount ||--o{ tblMetroStationSnapshot : CreatedBy
+  tblUserAccount ||--o{ tblMetroStationSnapshot : UpdatedBy
   tblMetroStationSnapshot ||--o{ tblMetroStationDeparture : MetroStationSnapshotId
+  tblUserAccount ||--o{ tblMetroStationDeparture : CreatedBy
+  tblUserAccount ||--o{ tblMetroStationDeparture : UpdatedBy
   tblRouteServiceWindow ||--o{ tblPublishedRouteStop : RouteServiceWindowId
+  tblUserAccount ||--o{ tblPublishedRouteStop : CreatedBy
+  tblUserAccount ||--o{ tblPublishedRouteStop : UpdatedBy
+  tblFareMedium |o--o{ tblFraudAlert : FareMediumId
+  tblTransitAccount |o--o{ tblFraudAlert : TransitAccountId
+  tblUserAccount |o--o{ tblFraudAlert : ReviewedBy
+  tblUserAccount ||--o{ tblFraudAlert : CreatedBy
+  tblUserAccount ||--o{ tblFraudAlert : UpdatedBy
+  tblFraudAlert ||--o{ tblFraudAlertRide : FraudAlertId
+  tblRide ||--o{ tblFraudAlertRide : RideId
+  tblRide ||--o{ tblFraudAlertRide : RideBusinessDate
+  tblUserAccount ||--o{ tblFraudAlertRide : CreatedBy
+  tblUserAccount ||--o{ tblFraudAlertRide : UpdatedBy
+  tblAiModelRegistry ||--o{ tblAiFeatureSnapshot : ModelId
+  tblUserAccount ||--o{ tblAiFeatureSnapshot : CreatedBy
+  tblUserAccount ||--o{ tblAiFeatureSnapshot : UpdatedBy
+  tblFraudAlert |o--o{ tblAiLabel : FraudAlertId
+  tblUserAccount |o--o{ tblAiLabel : LabeledBy
+  tblUserAccount ||--o{ tblAiLabel : CreatedBy
+  tblUserAccount ||--o{ tblAiLabel : UpdatedBy

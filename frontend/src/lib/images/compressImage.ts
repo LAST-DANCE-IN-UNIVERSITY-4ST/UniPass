@@ -3,13 +3,35 @@
  * (PDF, DOCX, XLSX, CSV) and photos the browser cannot decode (for example HEIC) are returned unchanged, never an error.
  */
 
+import { mimeFromExtension } from "./sniffImageMime"
+
 const MAX_EDGE = 1600
 const JPEG_QUALITY = 0.82
 
+function shouldRasterEncode(file: File): boolean {
+  const type = file.type.toLowerCase()
+  if (type === "application/pdf") return false
+  if (type === "image/jpeg" || type === "image/jpg" || type === "image/png" || type === "image/pjpeg" || type === "image/webp" || type === "image/x-webp") {
+    return true
+  }
+  const fromName = mimeFromExtension(file.name)
+  if (fromName) return true
+  if (
+    !type ||
+    type === "application/octet-stream" ||
+    type === "binary/octet-stream" ||
+    type === "application/download"
+  ) {
+    return fromName != null
+  }
+  return /\.(jpe?g|png|webp)$/i.test(file.name)
+}
+
 export async function compressImageForUpload(file: File): Promise<File> {
-  if (file.type !== "image/jpeg" && file.type !== "image/jpg" && file.type !== "image/png") return file
+  if (!shouldRasterEncode(file)) return file
+  const type = file.type.toLowerCase()
   // Already small enough — keep original.
-  if (file.size <= 400_000 && (file.type === "image/jpeg" || file.type === "image/jpg")) {
+  if (file.size <= 400_000 && (type === "image/jpeg" || type === "image/jpg" || type === "image/pjpeg")) {
     return file
   }
 

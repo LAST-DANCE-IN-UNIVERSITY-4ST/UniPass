@@ -179,7 +179,7 @@ class PhysicalCardRequestScenarioTest extends TicketSalesScenarioSupport {
                 "not-a-real-jpeg".getBytes());
 
         submit(request, maliciousFront).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Ảnh phải là JPEG hoặc PNG"));
+                .andExpect(jsonPath("$.message").value("Ảnh phải là JPEG, PNG hoặc WEBP"));
 
         assertThat(Files.exists(Path.of("/tmp/evil.jpg"))).isFalse();
     }

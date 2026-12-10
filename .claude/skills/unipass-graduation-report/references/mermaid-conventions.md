@@ -54,6 +54,7 @@ sequenceDiagram
 - Fragments: `alt/else`, `opt`, `loop`, `par/and`, `break`, `critical/option`, closed by `end`. Notes: `Note over X: text`.
 - Not supported: `activate`, `create`, `destroy`, `rect`, `box`, nested activation. The tool draws one activation bar per lifeline.
 - Give participants meaningful names (`as RideService`): the explanation text uses them.
+- **Analysis level for the thesis.** Put `%% level: analysis` under `%% name:` to draw the main flow only (actor, screen, "Máy chủ UniPass", outside system, entities). Calls are short business operations (`placeOrder(productCode)`, `createTicketOrder(...)`, `debit(amount)`), returns are plain Vietnamese, repetition is a `loop`, a choice is `alt`. A call to an entity lifeline is then an analysis operation and is not looked up in the Java class; the entity itself must still exist. Keep it under about 15 messages. The thesis does not use this level any more: on 09/12/2026 the user chose the design level of Kiên's section 3.3.3 (screen, controller, service, repository, entity with its `Entity()` self call, one numbered step per message). Keep `level: analysis` for drafts only.
 
 ## Class (analysis entities, chapter 3, split by group)
 

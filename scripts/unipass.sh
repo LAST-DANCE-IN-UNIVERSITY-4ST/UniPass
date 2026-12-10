@@ -110,8 +110,8 @@ cmd_start() {
     port="$want"
   fi
   export SERVER_PORT="$port"
-  say "building and starting postgres, mailpit and server (docker compose) ..."
-  (cd "$ROOT" && docker compose up -d --build --wait --wait-timeout 600 postgres mailpit server) \
+  say "building and starting postgres, mailpit, ai and server (docker compose) ..."
+  (cd "$ROOT" && docker compose up -d --build --wait --wait-timeout 600 postgres mailpit ai server) \
     || die "docker compose did not reach healthy; check: docker compose logs server"
   say "ready:"
   say "  API      http://localhost:$port$( [ -n "${API_BASE_PATH:-}" ] && printf '%s' "$API_BASE_PATH" )"

@@ -5,7 +5,7 @@
 | Mã tài liệu | `UP-SRS-10B` |
 | Phiên bản | 0.2 |
 | Trạng thái | `DRAFT` |
-| Người phụ trách | Bảo. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md) |
+| Người phụ trách | Bảo. Tách từ `UP-SRS-10` của Kiên ngày 11/10/2026, xem [module Đo](00-module-do.md). **Từ 02/12/2026 (UNI-97, Q3 a): Tuấn Anh** làm phần cảnh báo gian lận, chấm điểm AI và màn duyệt cảnh báo |
 | Chuẩn mục | ISO/IEC/IEEE 29148:2018, mục SRS, viết tắt |
 | Nguồn thiết kế | [10-ai.md](../../database/10-ai.md) |
 | Phạm vi code | P0 đến 20/11/2026 |
@@ -33,7 +33,7 @@ Cảnh báo liên quan đến bù trừ: lần quẹt giả làm sai số lần 
 
 ### 1.4 Giới hạn
 
-Không code: kho mô hình, Isolation Forest, tự khóa thẻ.
+Không code: tự khóa thẻ. **Đổi 02/12/2026 (UNI-97):** kho phiên bản model và Isolation Forest đã được làm trong UniPass Guard (`docs/specs/tuan-anh/uni-97-huong-dan-tong-hop.md`); AI chỉ chấm điểm sau khi quẹt và không bao giờ chặn thẻ.
 
 ### 1.5 Định nghĩa
 
@@ -86,4 +86,4 @@ Tắt phần này thì quẹt vẫn chạy. Bật phần này không đổi số
 
 ### 5.2 Ngoài phạm vi
 
-Isolation Forest. Tự khóa thẻ. Đẩy danh sách chặn xuống thiết bị.
+Tự khóa thẻ. Đẩy danh sách chặn xuống thiết bị. (Isolation Forest đã chuyển vào phạm vi từ UNI-97, xem §1.4.)

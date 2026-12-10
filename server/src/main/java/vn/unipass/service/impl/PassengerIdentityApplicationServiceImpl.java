@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.OffsetDateTime;
 import java.time.LocalDate;
 import java.time.Clock;
+import java.time.Period;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -60,7 +61,7 @@ import vn.unipass.service.SystemLogService;
 public class PassengerIdentityApplicationServiceImpl implements PassengerIdentityApplicationService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
     PassengerRepository passengerRepository;
     PassengerIdentityRepository passengerIdentityRepository;
@@ -71,6 +72,7 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
     SystemLogService systemLogService;
     NotificationPublisher notificationPublisher;
     CccdOcrService cccdOcrService;
+    EntitlementDerivationServiceImpl entitlementDerivationService;
     Clock clock;
 
     @Override
@@ -134,7 +136,10 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             UUID userAccountId, String idNumber, MultipartFile photoFront, MultipartFile photoBack) {
         log.info("[PassengerIdentityApplicationService.submit] user={}", userAccountId);
         Passenger passenger = requirePassenger(userAccountId);
-        if (isVerifiedEnough(passenger.getVerificationLevel())) {
+        boolean cardOnFile = passengerIdentityRepository
+                .findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .isPresent();
+        if (isVerifiedEnough(passenger.getVerificationLevel()) && cardOnFile) {
             throw new AppException(ErrorCode.IDENTITY_ALREADY_VERIFIED);
         }
         if (passengerIdentityRepository.existsByPassengerIdAndReviewStatus(
@@ -209,7 +214,29 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
             throw new AppException(ErrorCode.IDENTITY_ID_NUMBER_TAKEN);
         }
 
+        // OCR photos are not a chip read or VNeID. A rider aged 60 or older stays PENDING for staff
+        // to compare the portrait and the card (1 to 3 working days) before FREE_ELDERLY is granted.
+        if (seniorFromCard(card)) {
+            return holdForStaffReview(passenger, identity);
+        }
         return approveByEkyc(passenger, identity, userAccountId, card);
+    }
+
+    private boolean seniorFromCard(CccdOcrResponse card) {
+        return IdentityMatchCalculator.parseDate(card.getDateOfBirth())
+                .map(dob -> Period.between(dob, LocalDate.now(clock)).getYears() >= 60)
+                .orElse(false);
+    }
+
+    private PassengerIdentityStatusResponse holdForStaffReview(Passenger passenger, PassengerIdentity identity) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_RECEIVED, passenger.getPassengerId(),
+                Map.of("idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
+                        "submittedAt", NotificationFormats.dateTime(now)),
+                Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
+        systemLogService.log("PassengerIdentityApplicationService", "holdForStaffReview", "INFO",
+                "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
+        return toStatus(passenger, identity);
     }
 
     // Reads both photos on the server (the browser's values are not trusted): the number must equal the one typed and the card must
@@ -261,10 +288,16 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         }
         passenger.setUpdatedBy(userAccountId);
         passengerRepository.saveAndFlush(passenger);
+        LocalDate today = LocalDate.now(clock);
+        entitlementDerivationService.deriveForPassengerId(passenger.getPassengerId(), today);
+        int ageYears = passenger.getDateOfBirth() == null ? -1 : Period.between(passenger.getDateOfBirth(), today).getYears();
+        String nextStep = ageYears >= 60
+                ? "Bạn thuộc đối tượng miễn 100% giá vé (người cao tuổi). Bạn không cần mua vé, chỉ cần quẹt thẻ khi đi xe."
+                : "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm.";
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_REVIEWED, passenger.getPassengerId(),
                 Map.of("result", "duyệt", "idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
                         "reviewedAt", NotificationFormats.dateTime(now), "reasonLine", "",
-                        "nextStep", "Bạn đã có thể mua vé và nộp hồ sơ miễn giảm."),
+                        "nextStep", nextStep),
                 Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
         systemLogService.log("PassengerIdentityApplicationService", "approveByEkyc", "INFO",
                 "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
@@ -354,6 +387,9 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         String lower = storageKey.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".png")) {
             return "image/png";
+        }
+        if (lower.endsWith(".webp")) {
+            return "image/webp";
         }
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
             return "image/jpeg";

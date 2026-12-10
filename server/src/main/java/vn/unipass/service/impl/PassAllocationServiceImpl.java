@@ -37,7 +37,6 @@ import vn.unipass.service.PassAllocationService;
 import vn.unipass.service.RideQuery;
 import vn.unipass.service.SalesQuery;
 import vn.unipass.service.SystemLogService;
-import vn.unipass.service.calculator.ConcessionRefundCalculator;
 import vn.unipass.service.calculator.DtiAllocationCalculator;
 import vn.unipass.service.calculator.DtiAllocationCalculator.MonthShare;
 import vn.unipass.service.calculator.DtiAllocationCalculator.MonthWindow;
@@ -82,7 +81,7 @@ public class PassAllocationServiceImpl implements PassAllocationService {
             List<MonthWindow> windows = DtiAllocationCalculator.monthlyWindows(
                     ticket.activatedAt().atZoneSameInstant(LedgerBusinessDate.VIETNAM).toOffsetDateTime(), ticket.validityDays());
             List<MonthShare> priceShares = DtiAllocationCalculator.splitByDays(ticket.pricePaidVnd(), windows);
-            List<MonthShare> shares = netOfRefund(ticket, windows, priceShares);
+            List<MonthShare> shares = priceShares;
             for (MonthShare share : shares) {
                 if (share.windowEnd().isAfter(asOf)) {
                     continue;
@@ -98,33 +97,6 @@ public class PassAllocationServiceImpl implements PassAllocationService {
         systemLogService.log("PassAllocationService", "allocateDueWindows", "INFO",
                 windowsAllocated + " window(s) allocated as of " + asOf);
         log.info("[PassAllocationService.allocateDueWindows] {} window(s) allocated", windowsAllocated);
-    }
-
-    // Takes each month's part of a concession refund off that month's share of the price, so a month allocated before the refund keeps
-    // its amount. Source: .vibe/UNI-90/SPECS.md section 4c rules 4 and 5 (R12).
-    private List<MonthShare> netOfRefund(TimePassForAllocation ticket, List<MonthWindow> windows, List<MonthShare> priceShares) {
-        if (ticket.refunds().isEmpty()) {
-            return priceShares;
-        }
-        long[] refundByWindow = new long[priceShares.size()];
-        for (TimePassForAllocation.RefundPart part : ticket.refunds()) {
-            List<MonthShare> partShares = ConcessionRefundCalculator.refundShareByWindow(part.amountVnd(), windows, part.effectiveFrom());
-            for (int i = 0; i < refundByWindow.length; i++) {
-                refundByWindow[i] += partShares.get(i).amountVnd();
-            }
-        }
-        List<MonthShare> net = new java.util.ArrayList<>();
-        for (int i = 0; i < priceShares.size(); i++) {
-            MonthShare price = priceShares.get(i);
-            long refund = refundByWindow[i];
-            if (refund > price.amountVnd()) {
-                log.warn("[PassAllocationService.allocateDueWindows] Ticket {} window {}..{}: refund share {} is above the window amount {}, cut",
-                        ticket.passengerTicketId(), price.windowStart(), price.windowEnd(), refund, price.amountVnd());
-            }
-            net.add(new MonthShare(price.windowStart(), price.windowEnd(),
-                    ConcessionRefundCalculator.netWindowAmountVnd(price.amountVnd(), refund)));
-        }
-        return net;
     }
 
     // One (ticket, window) pair: reads rides, computes weights, writes the allocation and its lines.

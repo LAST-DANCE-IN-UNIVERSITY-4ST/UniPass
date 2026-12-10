@@ -1,7 +1,7 @@
 %% id: cls-m3-bao
 %% name: Lop thuc the module Xác minh và giám sát của Bảo
 %% layout: ortho
-%% partial: UserAccount,Staff,FareMedium,TransitAccount
+%% partial: UserAccount
 classDiagram
   class Passenger {
     -passengerId: UUID
@@ -97,45 +97,11 @@ classDiagram
     -retentionUntil: LocalDate
     -createdAt: OffsetDateTime
   }
-  class FraudAlert {
-    -fraudAlertId: UUID
-    -modelId: Integer
-    -alertType: String
-    -severity: String
-    -riskScore: BigDecimal
-    -fareMediumId: UUID
-    -transitAccountId: UUID
-    -passengerId: UUID
-    -explanation: Map
-    -status: String
-    -reviewedBy: UUID
-    -reviewedAt: OffsetDateTime
-    -resolutionAction: String
-    -createdAt: OffsetDateTime
-    -createdBy: UUID
-    -updatedAt: OffsetDateTime
-    -updatedBy: UUID
-    -rowVersion: Integer
-  }
   class UserAccount {
     -userAccountId: UUID
   }
-  class Staff {
-    -staffId: UUID
-  }
-  class FareMedium {
-    -fareMediumId: UUID
-  }
-  class TransitAccount {
-    -transitAccountId: UUID
-  }
   UserAccount "0..1" o-- "0..1" Passenger : userAccountId
-  PassengerIdentity "0..*" --> "1" Passenger : passengerId
-  PassengerIdentity "0..*" --> "0..1" UserAccount : verifiedBy
+  Passenger "1" *-- "0..*" PassengerIdentity : passengerId
   Passenger "1" *-- "0..*" PassengerEntitlement : passengerId
-  PassengerEntitlement "0..*" --> "1" EntitlementType : entitlementTypeId
-  PassengerEntitlement "0..*" --> "0..1" Staff : reviewedBy
-  EntitlementEvidence "0..*" --> "1" PassengerEntitlement : passengerEntitlementId
-  FraudAlert "0..*" --> "0..1" FareMedium : fareMediumId
-  FraudAlert "0..*" --> "0..1" TransitAccount : transitAccountId
-  FraudAlert "0..*" --> "0..1" UserAccount : reviewedBy
+  EntitlementType "1" *-- "0..*" PassengerEntitlement : entitlementTypeId
+  PassengerEntitlement "1" *-- "0..*" EntitlementEvidence : passengerEntitlementId

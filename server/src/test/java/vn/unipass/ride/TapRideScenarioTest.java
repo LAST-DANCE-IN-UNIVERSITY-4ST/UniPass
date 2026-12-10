@@ -197,7 +197,7 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
     }
 
     @Test
-    @DisplayName("UNI-100 T8 two taps under 60s raises IMPOSSIBLE_TRAVEL fraud alert")
+    @DisplayName("UNI-100 T8 as changed by UNI-97 Q44 (a): two taps under 60s raise no alert at tap time (the AI Guard scores it as F12)")
     void T8() {
         String qr = activatePax02Qr();
         UUID cardId = fareMediumRepository.findActiveCard(WalletDemoSeeder.transitAccountId(2)).orElseThrow()
@@ -225,13 +225,8 @@ class TapRideScenarioTest extends NetworkScenarioSupport {
         long after = fraudAlertRepository.findAll().stream()
                 .filter(a -> cardId.equals(a.getFareMediumId()))
                 .count();
-        assertThat(after).isEqualTo(before + 1);
-        assertThat(fraudAlertRepository.findAll().stream()
-                .filter(a -> cardId.equals(a.getFareMediumId()))
-                .findFirst()
-                .orElseThrow()
-                .getAlertType())
-                .isEqualTo("IMPOSSIBLE_TRAVEL");
+        // UNI-97 Q44 (a): the duplicate-tap alert is no longer raised at tap time; the AI Guard batch scores it as feature F12 instead.
+        assertThat(after).isEqualTo(before);
     }
 
     @Test

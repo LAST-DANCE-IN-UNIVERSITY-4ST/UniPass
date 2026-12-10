@@ -432,6 +432,84 @@
           ]
         },
         {
+          "id": "fraudalert",
+          "name": "FraudAlert",
+          "attributes": [
+            "-fraudAlertId: UUID",
+            "-modelId: Integer",
+            "-alertType: String",
+            "-severity: String",
+            "-riskScore: BigDecimal",
+            "-fareMediumId: UUID",
+            "-transitAccountId: UUID",
+            "-passengerId: UUID",
+            "-explanation: Map",
+            "-status: String",
+            "-reviewedBy: UUID",
+            "-reviewedAt: OffsetDateTime",
+            "-resolutionAction: String",
+            "-createdAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedAt: OffsetDateTime",
+            "-updatedBy: UUID",
+            "-rowVersion: Integer"
+          ]
+        },
+        {
+          "id": "fraudalertride",
+          "name": "FraudAlertRide",
+          "attributes": [
+            "-fraudAlertId: UUID",
+            "-rideId: Long",
+            "-rideBusinessDate: LocalDate",
+            "-roleInAlert: String",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "aifeaturesnapshot",
+          "name": "AiFeatureSnapshot",
+          "attributes": [
+            "-featureSnapshotId: Long",
+            "-businessDate: LocalDate",
+            "-subjectType: String",
+            "-subjectId: String",
+            "-featureVector: Map",
+            "-modelId: Integer",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
+          "id": "ailabel",
+          "name": "AiLabel",
+          "attributes": [
+            "-labelId: Long",
+            "-subjectType: String",
+            "-subjectId: String",
+            "-label: Short",
+            "-labelSource: String",
+            "-fraudAlertId: UUID",
+            "-labeledBy: UUID",
+            "-labeledAt: OffsetDateTime",
+            "-createdAt: OffsetDateTime",
+            "-updatedAt: OffsetDateTime",
+            "-rowVersion: Integer",
+            "-deletedAt: OffsetDateTime",
+            "-createdBy: UUID",
+            "-updatedBy: UUID"
+          ]
+        },
+        {
           "id": "faremedium",
           "name": "FareMedium",
           "attributes": [
@@ -472,15 +550,22 @@
           "attributes": [
             "-staffId: UUID"
           ]
+        },
+        {
+          "id": "aimodelregistry",
+          "name": "AiModelRegistry",
+          "attributes": [
+            "-modelId: Integer"
+          ]
         }
       ],
       "relations": [
         {
-          "type": "association",
+          "type": "aggregation",
           "from": "organization",
           "to": "organization",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "parentOrganizationId"
         },
         {
@@ -508,11 +593,11 @@
           "name": "routeId"
         },
         {
-          "type": "association",
+          "type": "aggregation",
           "from": "stop",
           "to": "stop",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "parentStopId"
         },
         {
@@ -532,220 +617,276 @@
           "name": "stopId"
         },
         {
-          "type": "association",
-          "from": "afcdevice",
-          "to": "organization",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "organization",
+          "to": "afcdevice",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "organizationId"
         },
         {
-          "type": "association",
-          "from": "afcdevice",
-          "to": "stop",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "stop",
+          "to": "afcdevice",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "stopId"
         },
         {
-          "type": "association",
-          "from": "afcdevice",
-          "to": "vehicle",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "vehicle",
+          "to": "afcdevice",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "vehicleId"
         },
         {
-          "type": "association",
-          "from": "tapevent",
-          "to": "faremedium",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "faremedium",
+          "to": "tapevent",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "fareMediumId"
         },
         {
-          "type": "association",
-          "from": "tapevent",
-          "to": "transitaccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "transitaccount",
+          "to": "tapevent",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "transitAccountId"
         },
         {
-          "type": "association",
-          "from": "tapevent",
-          "to": "passengerticket",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "passengerticket",
+          "to": "tapevent",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "presentedTicketId"
         },
         {
-          "type": "association",
-          "from": "tapevent",
-          "to": "stop",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "stop",
+          "to": "tapevent",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "stopId"
         },
         {
-          "type": "association",
-          "from": "tapevent",
-          "to": "routevariant",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "routevariant",
+          "to": "tapevent",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "routeVariantId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "faremedium",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "faremedium",
+          "to": "ride",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "fareMediumId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "transitaccount",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "transitaccount",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "transitAccountId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "passenger",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "passenger",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "passengerId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "passengerticket",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "passengerticket",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "passengerTicketId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "route",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "route",
+          "to": "ride",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "routeId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "routevariant",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "routevariant",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "routeVariantId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "organization",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "organization",
+          "to": "ride",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "organizationId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "stop",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "stop",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "originStopId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "stop",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "stop",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "destinationStopId"
         },
         {
-          "type": "association",
-          "from": "ride",
-          "to": "farerule",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "farerule",
+          "to": "ride",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "fareRuleId"
         },
         {
-          "type": "association",
-          "from": "vehicle",
-          "to": "organization",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "organization",
+          "to": "vehicle",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "organizationId"
         },
         {
-          "type": "association",
-          "from": "vehicleassignment",
-          "to": "vehicle",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "vehicle",
+          "to": "vehicleassignment",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "vehicleId"
         },
         {
-          "type": "association",
-          "from": "vehicleassignment",
-          "to": "routevariant",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "routevariant",
+          "to": "vehicleassignment",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "routeVariantId"
         },
         {
-          "type": "association",
-          "from": "vehicleassignment",
-          "to": "staff",
-          "fromMult": "0..*",
-          "toMult": "0..1",
+          "type": "aggregation",
+          "from": "staff",
+          "to": "vehicleassignment",
+          "fromMult": "0..1",
+          "toMult": "0..*",
           "name": "driverStaffId"
         },
         {
-          "type": "association",
-          "from": "routeservicewindow",
-          "to": "timetablenotice",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "timetablenotice",
+          "to": "routeservicewindow",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "timetableNoticeId"
         },
         {
-          "type": "association",
-          "from": "terminaldeparture",
-          "to": "routeservicewindow",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "routeservicewindow",
+          "to": "terminaldeparture",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "routeServiceWindowId"
         },
         {
-          "type": "association",
-          "from": "metrostationsnapshot",
-          "to": "metrolinesnapshot",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "metrolinesnapshot",
+          "to": "metrostationsnapshot",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "metroLineSnapshotId"
         },
         {
-          "type": "association",
-          "from": "metrostationdeparture",
-          "to": "metrostationsnapshot",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "metrostationsnapshot",
+          "to": "metrostationdeparture",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "metroStationSnapshotId"
         },
         {
-          "type": "association",
-          "from": "publishedroutestop",
-          "to": "routeservicewindow",
-          "fromMult": "0..*",
-          "toMult": "1",
+          "type": "composition",
+          "from": "routeservicewindow",
+          "to": "publishedroutestop",
+          "fromMult": "1",
+          "toMult": "0..*",
           "name": "routeServiceWindowId"
+        },
+        {
+          "type": "aggregation",
+          "from": "faremedium",
+          "to": "fraudalert",
+          "fromMult": "0..1",
+          "toMult": "0..*",
+          "name": "fareMediumId"
+        },
+        {
+          "type": "aggregation",
+          "from": "transitaccount",
+          "to": "fraudalert",
+          "fromMult": "0..1",
+          "toMult": "0..*",
+          "name": "transitAccountId"
+        },
+        {
+          "type": "composition",
+          "from": "fraudalert",
+          "to": "fraudalertride",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "fraudAlertId"
+        },
+        {
+          "type": "composition",
+          "from": "ride",
+          "to": "fraudalertride",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "rideId"
+        },
+        {
+          "type": "composition",
+          "from": "ride",
+          "to": "fraudalertride",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "rideBusinessDate"
+        },
+        {
+          "type": "composition",
+          "from": "aimodelregistry",
+          "to": "aifeaturesnapshot",
+          "fromMult": "1",
+          "toMult": "0..*",
+          "name": "modelId"
+        },
+        {
+          "type": "aggregation",
+          "from": "fraudalert",
+          "to": "ailabel",
+          "fromMult": "0..1",
+          "toMult": "0..*",
+          "name": "fraudAlertId"
         },
         {
           "type": "aggregation",

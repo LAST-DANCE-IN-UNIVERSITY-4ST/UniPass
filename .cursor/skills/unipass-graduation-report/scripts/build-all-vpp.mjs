@@ -27,6 +27,7 @@ const SPECS = [
   ["docs/specs/db/modules/cls-m1-tuan-anh.uc.json", "07 Lớp thực thể Tuấn Anh"],
   ["docs/specs/db/modules/cls-m2-kien.uc.json", "08 Lớp thực thể Kiên"],
   ["docs/specs/db/modules/cls-m3-bao.uc.json", "09 Lớp thực thể Bảo"],
+  ["docs/specs/db/modules/erd-00-tong-quan.uc.json", "10a ERD tổng quan cơ sở dữ liệu"],
   ["docs/specs/db/modules/erd-m1-tuan-anh.uc.json", "10 ERD Tuấn Anh"],
   ["docs/specs/db/modules/erd-m2-kien.uc.json", "11 ERD Kiên"],
   ["docs/specs/db/modules/erd-m3-bao.uc.json", "12 ERD Bảo"],

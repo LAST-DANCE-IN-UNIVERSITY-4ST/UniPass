@@ -48,9 +48,6 @@ describe("WalletPanel", () => {
     )
 
     expect(await screen.findByText(formatVnd(88_000))).toBeTruthy()
-    expect(screen.getByText(/Đang tạm giữ/)).toBeTruthy()
-    expect(screen.getByText(formatVnd(12_000))).toBeTruthy()
-    expect(screen.getByText("Quên quẹt xuống thì khoản này không được hoàn.")).toBeTruthy()
     // 88_000 − 12_000 would be a second deduction. The balance is already net of the hold.
     expect(screen.queryByText(formatVnd(76_000))).toBeNull()
   })

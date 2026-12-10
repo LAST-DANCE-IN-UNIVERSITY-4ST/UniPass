@@ -35,9 +35,13 @@ function topUpCallsOf(calls: RecordedCall[]): RecordedCall[] {
   return calls.filter((c) => c.url.endsWith("/top-up-requests"))
 }
 
+function topUpSubmitButton() {
+  return latest(screen.getAllByRole("button", { name: /^(Nạp tiền|Xác nhận và nạp )/ }))
+}
+
 async function submitAmountAndPin(amount: string, pin = PIN) {
   fillAmount(amount)
-  fireEvent.click(latest(screen.getAllByRole("button", { name: "Nạp tiền" })))
+  fireEvent.click(topUpSubmitButton())
   await screen.findByText("Xác nhận bằng mã PIN")
   const otpGroup = latest(Array.from(document.querySelectorAll<HTMLElement>(".ant-otp")))
   typeOtp(otpGroup.parentElement ?? document.body, pin)
@@ -115,7 +119,7 @@ describe("WalletTopUpForm", () => {
     await screen.findByPlaceholderText("Nhập số tiền cần nạp")
 
     fillAmount("10500")
-    fireEvent.click(screen.getByRole("button", { name: "Nạp tiền" }))
+    fireEvent.click(topUpSubmitButton())
 
     await screen.findByText("Số tiền nạp phải là bội số của 1.000đ")
     expect(topUpCallsOf(calls)).toHaveLength(0)

@@ -18,6 +18,22 @@ public interface EntitlementService {
     boolean hasValidPriorityEntitlement(UUID passengerId, LocalDate onDate);
 
     /**
+     * True when the passenger has a FREE entitlement in force on the day (same window rule as the priority one, class FREE).
+     * A FREE rider needs no ticket, so a ticket order is refused (UNI-97, UNI-90 Q16/Q17 follow-up).
+     */
+    default boolean hasValidFreeEntitlement(UUID passengerId, LocalDate onDate) {
+        return false;
+    }
+
+    /**
+     * True when the passenger has a concession application waiting for staff (ApprovalStatus = PENDING). It no longer blocks a purchase
+     * (UNI-97 SPECS 4.16 Q110, replacing UNI-90 E2, E6); the query stays for callers that need to know. Source: .vibe/UNI-97/SPECS.md section 4.16.
+     */
+    default boolean hasPendingApplication(UUID passengerId) {
+        return false;
+    }
+
+    /**
      * EntitlementCode of every APPROVED entitlement in force on the day for the passenger behind a login (a PRIORITY or FREE type),
      * in code order. Empty for a user who is not a passenger. Read only. Source: .vibe/UNI-91 SPECS 1.50, 1.56.
      */

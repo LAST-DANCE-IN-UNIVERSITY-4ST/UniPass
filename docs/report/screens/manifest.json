@@ -1,0 +1,267 @@
+[
+  {
+    "id": "ui-01-dang-nhap",
+    "role": "public",
+    "route": "/login",
+    "title": "Hình 4.1. Giao diện trang đăng nhập",
+    "out": "docs/report/screens/ui-01-dang-nhap.png"
+  },
+  {
+    "id": "ui-02-dang-ky",
+    "role": "public",
+    "route": "/register",
+    "title": "Hình 4.2. Giao diện trang đăng ký",
+    "out": "docs/report/screens/ui-02-dang-ky.png"
+  },
+  {
+    "id": "ui-03-trang-chu-mua-ve",
+    "role": "passenger",
+    "route": "/home",
+    "title": "Hình 4.3. Giao diện trang chủ và chọn thẻ vé",
+    "steps": [
+      {
+        "waitFor": "text=Chọn thẻ vé",
+        "optional": true
+      }
+    ],
+    "out": "docs/report/screens/ui-03-trang-chu-mua-ve.png",
+    "fullPage": true
+  },
+  {
+    "id": "ui-04-vi",
+    "role": "passenger",
+    "route": "/wallet",
+    "title": "Hình 4.4. Giao diện ví: số dư và lịch sử giao dịch",
+    "steps": [
+      {
+        "click": "text=Giao dịch",
+        "optional": true
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "out": "docs/report/screens/ui-04-vi.png"
+  },
+  {
+    "id": "ui-05-nap-tien",
+    "role": "passenger",
+    "route": "/wallet",
+    "title": "Hình 4.5. Giao diện nạp tiền vào ví",
+    "steps": [
+      {
+        "click": "role=tab[name='Nạp tiền']",
+        "optional": true
+      },
+      {
+        "waitFor": "text=Nạp tiền vào ví",
+        "optional": true
+      }
+    ],
+    "out": "docs/report/screens/ui-05-nap-tien.png"
+  },
+  {
+    "id": "ui-06-ma-qr",
+    "role": "passenger",
+    "route": "/tickets",
+    "title": "Hình 4.6. Giao diện mã QR của thẻ ảo",
+    "steps": [
+      {
+        "wait": 1500
+      }
+    ],
+    "out": "docs/report/screens/ui-06-ma-qr.png"
+  },
+  {
+    "id": "ui-07-ve-da-mua",
+    "role": "passenger",
+    "route": "/tickets?tab=bought",
+    "title": "Hình 4.7. Giao diện các vé đã mua",
+    "steps": [
+      {
+        "wait": 800
+      }
+    ],
+    "out": "docs/report/screens/ui-07-ve-da-mua.png"
+  },
+  {
+    "id": "ui-08-tim-chuyen",
+    "role": "passenger",
+    "route": "/trips",
+    "title": "Hình 4.8. Giao diện tìm giờ chạy và tuyến",
+    "steps": [
+      {
+        "wait": 800
+      }
+    ],
+    "out": "docs/report/screens/ui-08-tim-chuyen.png"
+  },
+  {
+    "id": "ui-09-tuyen-ban-do",
+    "role": "passenger",
+    "route": "/trips",
+    "title": "Hình 4.9. Giao diện tra cứu tuyến và bản đồ",
+    "steps": [
+      {
+        "click": "text=Tuyến & bản đồ",
+        "optional": true
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-09-tuyen-ban-do.png"
+  },
+  {
+    "id": "ui-10-lich-su-chuyen",
+    "role": "passenger",
+    "route": "/trips",
+    "title": "Hình 4.10. Giao diện lịch sử chuyến đi",
+    "steps": [
+      {
+        "click": "text=Đã đi",
+        "optional": true
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-10-lich-su-chuyen.png"
+  },
+  {
+    "id": "ui-11-tim-duong",
+    "role": "passenger",
+    "route": "/journey",
+    "title": "Hình 4.11. Giao diện tìm đường và gợi ý hành trình",
+    "steps": [
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-11-tim-duong.png"
+  },
+  {
+    "id": "ui-12-thong-ke-chi-tieu",
+    "role": "passenger",
+    "route": "/spending",
+    "title": "Hình 4.12. Giao diện thống kê chi tiêu",
+    "steps": [
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-12-thong-ke-chi-tieu.png",
+    "fullPage": true
+  },
+  {
+    "id": "ui-13-ho-so",
+    "role": "passenger",
+    "route": "/profile",
+    "title": "Hình 4.13. Giao diện hồ sơ cá nhân",
+    "steps": [
+      {
+        "wait": 800
+      }
+    ],
+    "out": "docs/report/screens/ui-13-ho-so.png",
+    "fullPage": true
+  },
+  {
+    "id": "ui-14-xac-thuc-can-cuoc",
+    "role": "passenger",
+    "route": "/verify-identity",
+    "title": "Hình 4.14. Giao diện xác thực căn cước và nộp hồ sơ miễn giảm",
+    "steps": [
+      {
+        "wait": 800
+      }
+    ],
+    "out": "docs/report/screens/ui-14-xac-thuc-can-cuoc.png",
+    "fullPage": true
+  },
+  {
+    "id": "ui-15-cong-soat-ve",
+    "role": "gate",
+    "route": "/gate",
+    "title": "Hình 4.15. Giao diện cổng soát vé và quẹt thẻ",
+    "steps": [
+      {
+        "wait": 2000
+      }
+    ],
+    "out": "docs/report/screens/ui-15-cong-soat-ve.png"
+  },
+  {
+    "id": "ui-16-duyet-danh-tinh",
+    "role": "review",
+    "route": "/identity/review",
+    "title": "Hình 4.16. Giao diện duyệt hồ sơ căn cước",
+    "steps": [
+      {
+        "wait": 1000
+      }
+    ],
+    "out": "docs/report/screens/ui-16-duyet-danh-tinh.png"
+  },
+  {
+    "id": "ui-17-duyet-mien-giam",
+    "role": "review",
+    "route": "/entitlements/review",
+    "title": "Hình 4.17. Giao diện duyệt hồ sơ miễn giảm",
+    "steps": [
+      {
+        "wait": 1000
+      }
+    ],
+    "out": "docs/report/screens/ui-17-duyet-mien-giam.png"
+  },
+  {
+    "id": "ui-18-thong-ke-quet-the",
+    "role": "review",
+    "route": "/dashboard",
+    "title": "Hình 4.18. Giao diện thống kê quẹt thẻ và chuyến đi",
+    "steps": [
+      {
+        "wait": 1500
+      }
+    ],
+    "out": "docs/report/screens/ui-18-thong-ke-quet-the.png",
+    "fullPage": true
+  },
+  {
+    "id": "ui-19-chot-ky-bu-tru",
+    "role": "clearing",
+    "route": "/settlement",
+    "title": "Hình 4.19. Giao diện chốt kỳ bù trừ",
+    "steps": [
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-19-chot-ky-bu-tru.png"
+  },
+  {
+    "id": "ui-20-sao-ke",
+    "role": "clearing",
+    "route": "/statements",
+    "title": "Hình 4.20. Giao diện sao kê của đơn vị vận hành",
+    "steps": [
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-20-sao-ke.png"
+  },
+  {
+    "id": "ui-21-duyet-bu-tru",
+    "role": "clearing",
+    "route": "/approvals",
+    "title": "Hình 4.21. Giao diện duyệt kỳ bù trừ",
+    "steps": [
+      {
+        "wait": 1200
+      }
+    ],
+    "out": "docs/report/screens/ui-21-duyet-bu-tru.png"
+  }
+]

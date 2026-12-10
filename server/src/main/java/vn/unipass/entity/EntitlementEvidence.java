@@ -50,4 +50,12 @@ public class EntitlementEvidence {
     /** Set when the row is deleted softly; null while it is live. The column exists on every table (V48, UNI-90). */
     @Column(name = "DeletedAt")
     OffsetDateTime deletedAt;
+
+    /** ACCEPTED or REJECTED by staff; null until reviewed (V58, UNI-97 SPECS §4.18 Q128). */
+    @Column(name = "ReviewStatus", length = 10)
+    String reviewStatus;
+
+    /** The reviewer's note for this part when it was rejected (V58). */
+    @Column(name = "RejectReason", length = 300)
+    String rejectReason;
 }
