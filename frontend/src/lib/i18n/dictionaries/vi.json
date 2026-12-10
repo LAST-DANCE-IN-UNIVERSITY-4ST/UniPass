@@ -2312,10 +2312,10 @@
     "colModeUnitPrice": "Đơn giá theo mode",
     "colTicketType": "Loại vé",
     "colTripCount": "Số lần",
-    "ticketPassProrata": "Vé tháng liên thông",
+    "ticketPassProrata": "Vé tháng",
     "ticketSingleRide": "Vé lượt",
     "ticketDayPass": "Vé ngày",
-    "ticketFreeRide": "Vé ưu tiên / Miễn phí",
+    "ticketFreeRide": "Vé miễn phí",
     "colRides": "Số lượt đi",
     "colDistance": "Cự ly (km)",
     "colSubsidy": "Trợ giá",
@@ -2495,7 +2495,8 @@
     "calcSingleTermRevenue": "Doanh thu của đơn vị vận hành",
     "calcSingleTermRevenueDesc": "Đơn vị vận hành tuyến của chuyến đi, Hanoi Metro hoặc Transerco, nhận toàn bộ cước.",
     "calcSingleTermFare": "Cước vé lượt thực thu",
-    "calcSingleTermFareDesc": "Cước chặng (metro) hoặc cước tuyến (buýt) đã thu của hành khách cho chuyến đi."
+    "calcSingleTermFareDesc": "Cước chặng (metro) hoặc cước tuyến (buýt) đã thu của hành khách cho chuyến đi.",
+    "ticketWeekPass": "Vé tuần"
   },
   "report": {
     "printPdf": "In báo cáo PDF",

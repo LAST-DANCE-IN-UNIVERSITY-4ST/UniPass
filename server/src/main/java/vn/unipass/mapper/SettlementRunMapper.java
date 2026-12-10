@@ -77,6 +77,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "routeName", ignore = true)
     @Mapping(target = "ticketNo", ignore = true)
     @Mapping(target = "ticketName", ignore = true)
+    @Mapping(target = "ticketProductCode", ignore = true)
     @Mapping(target = "passengerName", ignore = true)
     @Mapping(target = "passengerNames", ignore = true)
     @Mapping(target = "passengerCount", ignore = true)
@@ -102,6 +103,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "routeName", source = "routeName")
     @Mapping(target = "ticketNo", source = "ticketNo")
     @Mapping(target = "ticketName", source = "ticketName")
+    @Mapping(target = "ticketProductCode", source = "ticketProductCode")
     @Mapping(target = "passengerName", source = "passengerName")
     @Mapping(target = "passengerNames", source = "passengerNames")
     @Mapping(target = "passengerCount", source = "passengerCount")
@@ -115,6 +117,7 @@ public interface SettlementRunMapper {
             String routeName,
             String ticketNo,
             String ticketName,
+            String ticketProductCode,
             String passengerName,
             List<String> passengerNames,
             Integer passengerCount,

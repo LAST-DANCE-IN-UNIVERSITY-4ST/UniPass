@@ -1,120 +1,155 @@
-"use client"
+"use client";
 
-import React, { useState, useMemo } from "react"
-import { Table, Tag, Input, Select, Button, Empty } from "antd"
-import type { TableColumnsType } from "antd"
+import React, { useState, useMemo } from "react";
+import { Table, Tag, Input, Select, Button, Empty } from "antd";
+import type { TableColumnsType } from "antd";
 import {
   SearchOutlined,
   ReloadOutlined,
   FilterOutlined,
-} from "@ant-design/icons"
-import type { SettlementLine } from "../../../types/clearing"
+} from "@ant-design/icons";
+import type { SettlementLine } from "../../../types/clearing";
 import {
   formatMoneyVnd,
   formatDistanceKm,
   resolveRouteDisplayName,
-} from "../lib/clearingFormat"
-import { lineDistanceKm, riderSummary, sumKnown, sumKnownKm } from "../lib/lineMetrics"
-import type { RiderSummary } from "../lib/lineMetrics"
-import { PrintReportButton } from "./PrintReportButton"
-import { buildBreakdownReportDoc } from "../lib/runReportDocs"
-import { useTranslation } from "../../../lib/i18n/i18nContext"
+} from "../lib/clearingFormat";
+import {
+  lineDistanceKm,
+  riderSummary,
+  mergeRiders,
+  sumKnown,
+  lineDistanceM,
+  kmFromMetres,
+} from "../lib/lineMetrics";
+import type { RiderSummary } from "../lib/lineMetrics";
+import { PrintReportButton } from "./PrintReportButton";
+import { buildBreakdownReportDoc } from "../lib/runReportDocs";
+import { useTranslation } from "../../../lib/i18n/i18nContext";
 
-const PAGE_SIZE_OPTIONS = ["5", "10", "20", "50", "100"]
-const DEFAULT_PAGE_SIZE = 5
-const MIN_PAGE_SIZE = Number(PAGE_SIZE_OPTIONS[0])
+const PAGE_SIZE_OPTIONS = ["5", "10", "20", "50", "100"];
+const DEFAULT_PAGE_SIZE = 5;
+const MIN_PAGE_SIZE = Number(PAGE_SIZE_OPTIONS[0]);
+const MAX_OWNER_NAMES = 3; // names listed on a ticket row before "and N others"
 
 // A line belongs to the scoped organization (all lines when the table is not scoped). Shared by the table and the ticket count.
-function isLineInScope(line: SettlementLine, isScoped: boolean, normalizedScopedOrg: string): boolean {
-  if (!isScoped) return true
-  const lineOrg = (line.organizationCode || "").toUpperCase()
-  if (lineOrg && lineOrg === normalizedScopedOrg) return true
+function isLineInScope(
+  line: SettlementLine,
+  isScoped: boolean,
+  normalizedScopedOrg: string,
+): boolean {
+  if (!isScoped) return true;
+  const lineOrg = (line.organizationCode || "").toUpperCase();
+  if (lineOrg && lineOrg === normalizedScopedOrg) return true;
 
-  const isMetroScope = normalizedScopedOrg.includes("METRO")
+  const isMetroScope = normalizedScopedOrg.includes("METRO");
   if (isMetroScope) {
     return (
       lineOrg === "METRO" ||
       line.routeCode === "2A" ||
       line.routeId === 20 ||
       Boolean(line.routeName && line.routeName.toLowerCase().includes("metro"))
-    )
+    );
   }
   return (
     lineOrg === "TRANSERCO" ||
     line.routeCode === "01" ||
     line.routeCode === "02" ||
-    Boolean(line.routeName && line.routeName.toLowerCase().includes("bác cổ")) ||
+    Boolean(
+      line.routeName && line.routeName.toLowerCase().includes("bác cổ"),
+    ) ||
     Boolean(line.routeName && line.routeName.toLowerCase().includes("gia lâm"))
-  )
+  );
 }
 
 // The ticket code a line is grouped under: the API ticket number, else one made from the allocation or the ride date.
 function ticketCodeOf(line: SettlementLine, idx: number): string {
-  const code = line.ticketNo || line.ticketCode
-  if (code) return code
+  const code = line.ticketNo || line.ticketCode;
+  if (code) return code;
   if (line.sourcePassAllocationId) {
-    return `TK-${line.sourcePassAllocationId.slice(0, 8).toUpperCase()}`
+    return `TK-${line.sourcePassAllocationId.slice(0, 8).toUpperCase()}`;
   }
   if (line.sourceRideBusinessDate) {
-    return `VL-${line.sourceRideBusinessDate.replace(/-/g, "").slice(2)}`
+    return `VL-${line.sourceRideBusinessDate.replace(/-/g, "").slice(2)}`;
   }
-  return `TK-202610-${String(idx + 1).padStart(3, "0")}`
+  return `LN-${line.settlementLineId ?? idx + 1}`;
+}
+
+// The kind a line is shown and filtered under: single ride, direct pass, free ticket (also the Ring 1 waiver), or a pass by its product.
+function ticketKindOf(line: SettlementLine): string {
+  switch (line.revenueClass) {
+    case "SINGLE_RIDE":
+      return "SINGLE_RIDE";
+    case "PASS_DIRECT":
+      return "PASS_DIRECT";
+    case "FREE_IMPUTED":
+    case "RING1_SUBSIDY":
+      return "FREE_IMPUTED";
+    default:
+      if (line.ticketProductCode === "MULTI_DAY") return "DAY_PASS";
+      if (line.ticketProductCode === "MULTI_WEEK") return "WEEK_PASS";
+      return "PASS_PRORATA";
+  }
 }
 
 /**
  * The number of root ticket rows the table shows for these lines, the same figure as "N vé gốc được thanh quyết toán" at the foot of
  * the table: one per ticket code, a day of single rides counting as one (UNI-99-ui SPECS §1C, "Tổng số vé").
  */
-export function countRootTickets(lines: SettlementLine[], scopedOrgCode?: string): number {
-  const normalizedScopedOrg = (scopedOrgCode || "").toUpperCase()
-  const isScoped = Boolean(normalizedScopedOrg)
+export function countRootTickets(
+  lines: SettlementLine[],
+  scopedOrgCode?: string,
+): number {
+  const normalizedScopedOrg = (scopedOrgCode || "").toUpperCase();
+  const isScoped = Boolean(normalizedScopedOrg);
   return new Set(
     lines
       .filter((line) => isLineInScope(line, isScoped, normalizedScopedOrg))
-      .map((line, idx) => ticketCodeOf(line, idx))
-  ).size
+      .map((line, idx) => ticketCodeOf(line, idx)),
+  ).size;
 }
 
 export interface SettlementBreakdownTreeTableProps {
-  lines?: SettlementLine[]
-  scopedOrgCode?: string
-  scopedOrgName?: string
-  title?: React.ReactNode
-  subtitle?: React.ReactNode
-  extraActions?: React.ReactNode
-  showOperatorFilter?: boolean
-  showRouteFilter?: boolean
+  lines?: SettlementLine[];
+  scopedOrgCode?: string;
+  scopedOrgName?: string;
+  title?: React.ReactNode;
+  subtitle?: React.ReactNode;
+  extraActions?: React.ReactNode;
+  showOperatorFilter?: boolean;
+  showRouteFilter?: boolean;
   /** Hiện nút in báo cáo ở đầu bảng; mặc định có, màn sao kê đơn vị tắt vì đã có nút in của cả sao kê (UNI-99-ui §1G). */
-  showPrintButton?: boolean
-  emptyDescription?: string
+  showPrintButton?: boolean;
+  emptyDescription?: string;
 }
 
 export interface TreeTableDetailItem {
-  key: string
-  isParent: boolean
-  lineId?: number
-  ticketCode: string // Mã vé (ticketNo đọc từ API)
-  ticketName?: string // Tên vé / Tên sản phẩm vé
-  passengerName?: string // Tên chủ sở hữu vé / Hành khách
-  riders?: RiderSummary | null // Vé lượt: tên người đi và số người chưa liệt kê (UNI-84)
-  ticketType: string // Nhãn loại vé hiển thị: "Vé tháng liên thông"
-  ticketTypeCode: string // Mã phân loại: "PASS_PRORATA" | "SINGLE_RIDE" | "DAY_PASS" | "FREE_IMPUTED"
-  routeId?: number
-  routeCode?: string
-  routeName?: string
-  transportMode?: "BUS" | "METRO" | "MULTIMODAL"
-  modeName?: string
-  orgCode?: string
-  orgName?: string
-  aiBoardings: number | null // a_i (Số lần lên xe); null khi API không có số liệu (UNI-84)
-  biDistanceKm: number | null // b_i (Cự ly km); null khi API không có số liệu (UNI-84)
-  unitPriceModeText: string // Đơn giá theo mode
-  baseFareVnd?: number
-  perKmFareVnd?: number
-  amountVnd: number // DT_i hoặc Số tiền trực tiếp
-  fundingSource?: string
-  businessDate?: string
-  children?: TreeTableDetailItem[]
+  key: string;
+  isParent: boolean;
+  lineId?: number;
+  ticketCode: string; // Mã vé (ticketNo đọc từ API)
+  ticketName?: string; // Tên vé / Tên sản phẩm vé
+  passengerName?: string; // Tên chủ sở hữu vé / Hành khách
+  riders?: RiderSummary | null; // Vé lượt: tên người đi và số người chưa liệt kê (UNI-84)
+  ticketType: string; // Nhãn loại vé hiển thị: "Vé tháng"
+  ticketTypeCode: string; // Mã phân loại: "PASS_PRORATA" (vé tháng) | "WEEK_PASS" | "DAY_PASS" | "SINGLE_RIDE" | "PASS_DIRECT" | "FREE_IMPUTED"
+  routeId?: number;
+  routeCode?: string;
+  routeName?: string;
+  transportMode?: "BUS" | "METRO" | "MULTIMODAL";
+  modeName?: string;
+  orgCode?: string;
+  orgName?: string;
+  aiBoardings: number | null; // a_i (Số lần lên xe); null khi API không có số liệu (UNI-84)
+  biDistanceKm: number | null; // b_i (Cự ly km); null khi API không có số liệu (UNI-84)
+  biDistanceM: number | null; // b_i tính bằng mét, để cộng tổng không lệch do làm tròn km từng dòng (UNI-99-ui §1J)
+  unitPriceModeText: string; // Đơn giá theo mode
+  baseFareVnd?: number;
+  perKmFareVnd?: number;
+  amountVnd: number; // DT_i hoặc Số tiền trực tiếp
+  fundingSource?: string;
+  businessDate?: string;
+  children?: TreeTableDetailItem[];
 }
 
 /**
@@ -136,53 +171,66 @@ export function SettlementBreakdownTreeTable({
   showPrintButton = true,
   emptyDescription,
 }: SettlementBreakdownTreeTableProps) {
-  const { t } = useTranslation()
+  const { t } = useTranslation();
 
   // Filters state
-  const [searchKeyword, setSearchKeyword] = useState<string>("")
-  const [selectedOperator, setSelectedOperator] = useState<string>("ALL")
-  const [selectedRoute, setSelectedRoute] = useState<string>("ALL")
-  const [selectedTicketType, setSelectedTicketType] = useState<string>("ALL")
-  const [page, setPage] = useState({ current: 1, pageSize: DEFAULT_PAGE_SIZE })
+  const [searchKeyword, setSearchKeyword] = useState<string>("");
+  const [selectedOperator, setSelectedOperator] = useState<string>("ALL");
+  const [selectedRoute, setSelectedRoute] = useState<string>("ALL");
+  const [selectedTicketType, setSelectedTicketType] = useState<string>("ALL");
+  const [page, setPage] = useState({ current: 1, pageSize: DEFAULT_PAGE_SIZE });
 
   // Đổi bộ lọc hoặc từ khóa: quay về trang 1 (UNI-99-ui SPECS §1.4)
   const changeFilter =
     <T,>(setter: (value: T) => void) =>
     (value: T) => {
-      setter(value)
-      setPage((prev) => ({ ...prev, current: 1 }))
-    }
+      setter(value);
+      setPage((prev) => ({ ...prev, current: 1 }));
+    };
+
+  // Đổi đơn vị vận hành: bỏ tuyến đang chọn vì tuyến đó có thể thuộc đơn vị khác, rồi về trang 1
+  const changeOperator = (value: string) => {
+    setSelectedOperator(value);
+    setSelectedRoute("ALL");
+    setPage((prev) => ({ ...prev, current: 1 }));
+  };
 
   // Lật trang hoặc đổi cỡ trang; đổi cỡ trang thì về trang 1 (UNI-99-ui SPECS §1.2, §1.3)
   const changePage = (current: number, pageSize: number) => {
-    setPage((prev) => ({ current: pageSize === prev.pageSize ? current : 1, pageSize }))
-  }
+    setPage((prev) => ({
+      current: pageSize === prev.pageSize ? current : 1,
+      pageSize,
+    }));
+  };
 
-  const normalizedScopedOrg = (scopedOrgCode || "").toUpperCase()
-  const isScoped = Boolean(normalizedScopedOrg)
+  const normalizedScopedOrg = (scopedOrgCode || "").toUpperCase();
+  const isScoped = Boolean(normalizedScopedOrg);
 
   // Build hierarchical Tree Data directly from API lines
   const treeItems: TreeTableDetailItem[] = useMemo(() => {
     if (!lines || lines.length === 0) {
-      return []
+      return [];
     }
 
     // Filter by scoped organization if provided
-    const sourceLines = lines.filter((line) => isLineInScope(line, isScoped, normalizedScopedOrg))
+    const sourceLines = lines.filter((line) =>
+      isLineInScope(line, isScoped, normalizedScopedOrg),
+    );
 
     if (sourceLines.length === 0) {
-      return []
+      return [];
     }
 
     // Transform into flat child items
     const flatItems: TreeTableDetailItem[] = sourceLines.map((line, idx) => {
       const orgCode =
-        line.organizationCode || (line.organizationId === 1 ? "TRANSERCO" : "METRO")
+        line.organizationCode ||
+        (line.organizationId === 1 ? "TRANSERCO" : "METRO");
       const isMetro =
         orgCode === "METRO" ||
         (line.routeName && line.routeName.toLowerCase().includes("metro")) ||
         line.routeId === 20 ||
-        line.routeId === 2
+        line.routeId === 2;
 
       const routeResolved = resolveRouteDisplayName({
         routeName: line.routeName,
@@ -190,40 +238,51 @@ export function SettlementBreakdownTreeTable({
         routeId: line.routeId,
         orgCode,
         orgName: line.organizationName || scopedOrgName,
-      })
+      });
 
       // Đọc Mã vé từ API (ticketNo hoặc ticketCode)
-      const ticketCode = ticketCodeOf(line, idx)
+      const ticketCode = ticketCodeOf(line, idx);
 
-      let ticketType = t("clearing.ticketPassProrata", { fallback: "Vé tháng liên thông" })
-      const ticketTypeCode = line.revenueClass || "PASS_PRORATA"
-      const isSingleRide = ticketTypeCode === "SINGLE_RIDE"
+      let ticketType = t("clearing.ticketPassProrata", {
+        fallback: "Vé tháng",
+      });
+      const ticketTypeCode = ticketKindOf(line);
+      const isSingleRide = ticketTypeCode === "SINGLE_RIDE";
 
       if (isSingleRide) {
-        ticketType = t("clearing.ticketSingleRide", { fallback: "Vé lượt" })
-      } else if (line.revenueClass === "PASS_DIRECT") {
-        ticketType = t("clearing.ticketSingleRoutePass", { fallback: "Vé tháng một tuyến" })
-      } else if (line.revenueClass === "DAY_PASS") {
-        ticketType = t("clearing.ticketDayPass", { fallback: "Vé ngày" })
-      } else if (line.revenueClass === "FREE_RIDE" || line.revenueClass === "FREE_IMPUTED") {
-        ticketType = t("clearing.ticketFreeRide", { fallback: "Vé ưu tiên / Miễn phí" })
+        ticketType = t("clearing.ticketSingleRide", { fallback: "Vé lượt" });
+      } else if (ticketTypeCode === "PASS_DIRECT") {
+        ticketType = t("clearing.ticketSingleRoutePass", {
+          fallback: "Vé tháng một tuyến",
+        });
+      } else if (ticketTypeCode === "DAY_PASS") {
+        ticketType = t("clearing.ticketDayPass", { fallback: "Vé ngày" });
+      } else if (ticketTypeCode === "WEEK_PASS") {
+        ticketType = t("clearing.ticketWeekPass", { fallback: "Vé tuần" });
+      } else if (ticketTypeCode === "FREE_IMPUTED") {
+        ticketType = t("clearing.ticketFreeRide", { fallback: "Vé miễn phí" });
       }
 
-      const baseFareVnd = isMetro ? 8000 : 3000
-      const perKmFareVnd = isMetro ? 850 : 450
+      const baseFareVnd = isMetro ? 8000 : 3000;
+      const perKmFareVnd = isMetro ? 850 : 450;
       const defaultModeText = isSingleRide
-        ? (isMetro ? "Vé lượt Metro (theo chặng)" : "Vé lượt Bus (theo tuyến)")
-        : (isMetro ? "Metro: 8.000đ + 850đ/km" : "Bus: 3.000đ + 450đ/km")
-      const unitPriceModeText = line.unitPriceModeText || defaultModeText
+        ? isMetro
+          ? "Vé lượt Metro (theo chặng)"
+          : "Vé lượt Bus (theo tuyến)"
+        : isMetro
+          ? "Metro: 8.000đ + 850đ/km"
+          : "Bus: 3.000đ + 450đ/km";
+      const unitPriceModeText = line.unitPriceModeText || defaultModeText;
 
-      const aiBoardings = line.aiBoardings ?? null
-      const biDistanceKm = lineDistanceKm(line)
+      const aiBoardings = line.aiBoardings ?? null;
+      const biDistanceKm = lineDistanceKm(line);
+      const biDistanceM = lineDistanceM(line);
 
       const passengerName =
         line.passengerName ||
         (isSingleRide
           ? t("clearing.guestPassenger", { fallback: "Khách vé lượt" })
-          : "Hành khách UniPass")
+          : "Hành khách UniPass");
 
       return {
         key: `child-${line.settlementLineId ?? idx}`,
@@ -236,53 +295,66 @@ export function SettlementBreakdownTreeTable({
         ticketType,
         ticketTypeCode,
         routeId: line.routeId,
-        routeCode: line.routeCode || routeResolved.routeCode || (isMetro ? "2A" : "01"),
+        routeCode:
+          line.routeCode || routeResolved.routeCode || (isMetro ? "2A" : "01"),
         routeName: line.routeName || routeResolved.displayName,
         transportMode: isMetro ? "METRO" : "BUS",
         modeName: isMetro ? "Đường sắt đô thị (Metro)" : "Xe buýt đô thị (Bus)",
         orgCode,
-        orgName: line.organizationName || scopedOrgName || (isMetro ? "Hà Nội Metro" : "Transerco"),
+        orgName:
+          line.organizationName ||
+          scopedOrgName ||
+          (isMetro ? "Hà Nội Metro" : "Transerco"),
         aiBoardings,
         biDistanceKm,
+        biDistanceM,
         unitPriceModeText,
         baseFareVnd,
         perKmFareVnd,
         amountVnd: line.amountVnd ?? 0,
         fundingSource: line.fundingSource,
         businessDate: line.sourceRideBusinessDate,
-      }
-    })
+      };
+    });
 
     // Group items by ticketCode into Parent -> Children hierarchy
-    const groupMap = new Map<string, TreeTableDetailItem[]>()
+    const groupMap = new Map<string, TreeTableDetailItem[]>();
     flatItems.forEach((item) => {
-      const code = item.ticketCode
+      const code = item.ticketCode;
       if (!groupMap.has(code)) {
-        groupMap.set(code, [])
+        groupMap.set(code, []);
       }
-      groupMap.get(code)!.push(item)
-    })
+      groupMap.get(code)!.push(item);
+    });
 
-    const result: TreeTableDetailItem[] = []
+    const result: TreeTableDetailItem[] = [];
     groupMap.forEach((children, ticketCode) => {
-      const first = children[0]
-      const isSingle = first.ticketTypeCode === "SINGLE_RIDE"
-      const totalAmount = children.reduce((acc, c) => acc + c.amountVnd, 0)
-      const totalAi = sumKnown(children.map((c) => c.aiBoardings))
-      const totalBi = sumKnownKm(children.map((c) => c.biDistanceKm))
+      const first = children[0];
+      const totalAmount = children.reduce((acc, c) => acc + c.amountVnd, 0);
+      const totalAi = sumKnown(children.map((c) => c.aiBoardings));
+      const totalBiM = sumKnown(children.map((c) => c.biDistanceM));
+      const totalBi = kmFromMetres(totalBiM);
 
-      const orgNames = Array.from(new Set(children.map((c) => c.orgName).filter(Boolean)))
-      const orgCodeDisplay = orgNames.length > 1 ? "MULTI_ORG" : first.orgCode
+      const orgNames = Array.from(
+        new Set(children.map((c) => c.orgName).filter(Boolean)),
+      );
+      const orgCodeDisplay = orgNames.length > 1 ? "MULTI_ORG" : first.orgCode;
       const orgNameDisplay =
         orgNames.length > 1
-          ? t("clearing.multimodalBusMetro", { fallback: "Liên thông đa đơn vị (Metro + Bus)" })
-          : first.orgName
+          ? t("clearing.multimodalBusMetro", {
+              fallback: "Liên thông đa đơn vị (Metro + Bus)",
+            })
+          : first.orgName;
 
-      const modes = Array.from(new Set(children.map((c) => c.transportMode).filter(Boolean)))
-      const isMultimodal = modes.length > 1
+      const modes = Array.from(
+        new Set(children.map((c) => c.transportMode).filter(Boolean)),
+      );
+      const isMultimodal = modes.length > 1;
       const modeText = isMultimodal
-        ? t("clearing.multimodalBusMetro", { fallback: "Đa phương thức (Bus + Metro)" })
-        : first.unitPriceModeText
+        ? t("clearing.multimodalBusMetro", {
+            fallback: "Đa phương thức (Bus + Metro)",
+          })
+        : first.unitPriceModeText;
 
       const routeNameDisplay = isScoped
         ? t("clearing.routesUnitCount", {
@@ -292,7 +364,7 @@ export function SettlementBreakdownTreeTable({
         : t("clearing.routesCount", {
             count: children.length,
             fallback: `${children.length} tuyến vận hành`,
-          })
+          });
 
       result.push({
         key: `parent-${ticketCode}`,
@@ -300,6 +372,10 @@ export function SettlementBreakdownTreeTable({
         ticketCode,
         ticketName: first.ticketName,
         passengerName: first.passengerName,
+        riders:
+          first.ticketTypeCode === "SINGLE_RIDE"
+            ? mergeRiders(children.map((c) => c.riders ?? null))
+            : null,
         ticketType: first.ticketType,
         ticketTypeCode: first.ticketTypeCode,
         routeName: routeNameDisplay,
@@ -311,44 +387,55 @@ export function SettlementBreakdownTreeTable({
         orgName: orgNameDisplay,
         aiBoardings: totalAi,
         biDistanceKm: totalBi,
+        biDistanceM: totalBiM,
         unitPriceModeText: modeText,
         amountVnd: totalAmount,
         children,
-      })
-    })
+      });
+    });
 
-    return result
-  }, [lines, isScoped, normalizedScopedOrg, scopedOrgName, t])
+    return result;
+  }, [lines, isScoped, normalizedScopedOrg, scopedOrgName, t]);
 
   // Filter options for Operator (when not scoped)
   const operatorOptions = useMemo(() => {
-    const map = new Map<string, string>()
+    const map = new Map<string, string>();
     treeItems.forEach((p) => {
       p.children?.forEach((c) => {
         if (c.orgCode && c.orgName) {
-          map.set(c.orgCode, c.orgName)
+          map.set(c.orgCode, c.orgName);
         }
-      })
-    })
+      });
+    });
     return [
-      { value: "ALL", label: t("clearing.allOperators", { fallback: "Tất cả đơn vị vận hành" }) },
+      {
+        value: "ALL",
+        label: t("clearing.allOperators", {
+          fallback: "Tất cả đơn vị vận hành",
+        }),
+      },
       ...Array.from(map.entries()).map(([code, name]) => ({
         value: code,
         label: `${name} (${code})`,
       })),
-    ]
-  }, [treeItems, t])
+    ];
+  }, [treeItems, t]);
 
   // Filter options for Routes
   const routeOptions = useMemo(() => {
-    const map = new Map<string, string>()
+    const map = new Map<string, string>();
+    const onlyOperator =
+      !isScoped && showOperatorFilter && selectedOperator !== "ALL"
+        ? selectedOperator
+        : null;
     treeItems.forEach((p) => {
       p.children?.forEach((c) => {
+        if (onlyOperator && c.orgCode !== onlyOperator) return;
         if (c.routeCode && c.routeName) {
-          map.set(c.routeCode, c.routeName)
+          map.set(c.routeCode, c.routeName);
         }
-      })
-    })
+      });
+    });
     return [
       {
         value: "ALL",
@@ -360,44 +447,65 @@ export function SettlementBreakdownTreeTable({
         value: code,
         label: `Tuyến ${code} (${name})`,
       })),
-    ]
-  }, [treeItems, isScoped, t])
+    ];
+  }, [treeItems, isScoped, showOperatorFilter, selectedOperator, t]);
 
   // Filter options for Ticket Types
   const ticketTypeOptions = useMemo(() => {
-    const map = new Map<string, string>()
+    const map = new Map<string, string>();
     treeItems.forEach((p) => {
-      map.set(p.ticketTypeCode, p.ticketType)
-    })
+      map.set(p.ticketTypeCode, p.ticketType);
+    });
     return [
-      { value: "ALL", label: t("clearing.allTicketTypes", { fallback: "Tất cả loại vé" }) },
+      {
+        value: "ALL",
+        label: t("clearing.allTicketTypes", { fallback: "Tất cả loại vé" }),
+      },
       ...Array.from(map.entries()).map(([code, label]) => ({
         value: code,
         label,
       })),
-    ]
-  }, [treeItems, t])
+    ];
+  }, [treeItems, t]);
 
   // Filtered Tree Items
   const filteredTreeItems = useMemo((): TreeTableDetailItem[] => {
-    const result: TreeTableDetailItem[] = []
+    const result: TreeTableDetailItem[] = [];
 
     treeItems.forEach((parent) => {
       const matchingChildren = (parent.children || []).filter((child) => {
         if (searchKeyword.trim()) {
-          const kw = searchKeyword.trim().toLowerCase()
+          const kw = searchKeyword.trim().toLowerCase();
           const matchKw =
             parent.ticketCode.toLowerCase().includes(kw) ||
             parent.ticketType.toLowerCase().includes(kw) ||
-            Boolean(parent.passengerName && parent.passengerName.toLowerCase().includes(kw)) ||
-            Boolean(parent.ticketName && parent.ticketName.toLowerCase().includes(kw)) ||
-            Boolean(child.passengerName && child.passengerName.toLowerCase().includes(kw)) ||
-            Boolean(child.riders?.names.some((name) => name.toLowerCase().includes(kw))) ||
-            Boolean(child.routeName && child.routeName.toLowerCase().includes(kw)) ||
-            Boolean(child.routeCode && child.routeCode.toLowerCase().includes(kw)) ||
-            Boolean(child.orgName && child.orgName.toLowerCase().includes(kw)) ||
-            Boolean(child.orgCode && child.orgCode.toLowerCase().includes(kw))
-          if (!matchKw) return false
+            Boolean(
+              parent.passengerName &&
+              parent.passengerName.toLowerCase().includes(kw),
+            ) ||
+            Boolean(
+              parent.ticketName && parent.ticketName.toLowerCase().includes(kw),
+            ) ||
+            Boolean(
+              child.passengerName &&
+              child.passengerName.toLowerCase().includes(kw),
+            ) ||
+            Boolean(
+              child.riders?.names.some((name) =>
+                name.toLowerCase().includes(kw),
+              ),
+            ) ||
+            Boolean(
+              child.routeName && child.routeName.toLowerCase().includes(kw),
+            ) ||
+            Boolean(
+              child.routeCode && child.routeCode.toLowerCase().includes(kw),
+            ) ||
+            Boolean(
+              child.orgName && child.orgName.toLowerCase().includes(kw),
+            ) ||
+            Boolean(child.orgCode && child.orgCode.toLowerCase().includes(kw));
+          if (!matchKw) return false;
         }
 
         if (
@@ -406,24 +514,35 @@ export function SettlementBreakdownTreeTable({
           selectedOperator !== "ALL" &&
           child.orgCode !== selectedOperator
         ) {
-          return false
+          return false;
         }
 
-        if (showRouteFilter && selectedRoute !== "ALL" && child.routeCode !== selectedRoute) {
-          return false
+        if (
+          showRouteFilter &&
+          selectedRoute !== "ALL" &&
+          child.routeCode !== selectedRoute
+        ) {
+          return false;
         }
 
-        if (selectedTicketType !== "ALL" && parent.ticketTypeCode !== selectedTicketType) {
-          return false
+        if (
+          selectedTicketType !== "ALL" &&
+          parent.ticketTypeCode !== selectedTicketType
+        ) {
+          return false;
         }
 
-        return true
-      })
+        return true;
+      });
 
       if (matchingChildren.length > 0) {
-        const totalAmount = matchingChildren.reduce((acc, c) => acc + c.amountVnd, 0)
-        const totalAi = sumKnown(matchingChildren.map((c) => c.aiBoardings))
-        const totalBi = sumKnownKm(matchingChildren.map((c) => c.biDistanceKm))
+        const totalAmount = matchingChildren.reduce(
+          (acc, c) => acc + c.amountVnd,
+          0,
+        );
+        const totalAi = sumKnown(matchingChildren.map((c) => c.aiBoardings));
+        const totalBiM = sumKnown(matchingChildren.map((c) => c.biDistanceM));
+        const totalBi = kmFromMetres(totalBiM);
 
         const routeNameDisplay = isScoped
           ? t("clearing.routesUnitCount", {
@@ -433,20 +552,21 @@ export function SettlementBreakdownTreeTable({
           : t("clearing.routesCount", {
               count: matchingChildren.length,
               fallback: `${matchingChildren.length} tuyến vận hành`,
-            })
+            });
 
         result.push({
           ...parent,
           amountVnd: totalAmount,
           aiBoardings: totalAi,
           biDistanceKm: totalBi,
+          biDistanceM: totalBiM,
           routeName: routeNameDisplay,
           children: matchingChildren,
-        })
+        });
       }
-    })
+    });
 
-    return result
+    return result;
   }, [
     treeItems,
     searchKeyword,
@@ -457,13 +577,17 @@ export function SettlementBreakdownTreeTable({
     showOperatorFilter,
     showRouteFilter,
     t,
-  ])
-
+  ]);
 
   // Summary calculations
-  const totalBoardings = sumKnown(filteredTreeItems.map((p) => p.aiBoardings))
-  const totalDistance = sumKnownKm(filteredTreeItems.map((p) => p.biDistanceKm))
-  const totalAmount = filteredTreeItems.reduce((acc, p) => acc + p.amountVnd, 0)
+  const totalBoardings = sumKnown(filteredTreeItems.map((p) => p.aiBoardings));
+  const totalDistance = kmFromMetres(
+    sumKnown(filteredTreeItems.map((p) => p.biDistanceM)),
+  );
+  const totalAmount = filteredTreeItems.reduce(
+    (acc, p) => acc + p.amountVnd,
+    0,
+  );
 
   // Columns definition
   const columns: TableColumnsType<TreeTableDetailItem> = [
@@ -479,7 +603,7 @@ export function SettlementBreakdownTreeTable({
                 {record.ticketCode}
               </span>
             </div>
-          )
+          );
         }
         return (
           <div className="flex items-center gap-1.5 text-slate-400 pl-4">
@@ -488,7 +612,7 @@ export function SettlementBreakdownTreeTable({
               {t("clearing.childTraveledRoute", { fallback: "Tuyến đi" })}
             </span>
           </div>
-        )
+        );
       },
     },
     {
@@ -496,46 +620,60 @@ export function SettlementBreakdownTreeTable({
       key: "passengerName",
       width: 170,
       render: (_, record) => {
-        if (record.isParent) {
-          const isSingle = record.ticketTypeCode === "SINGLE_RIDE"
+        // The owner shows once, on the ticket row; the route lines under it show a dash like a monthly ticket.
+        if (!record.isParent) {
+          return <span className="text-text-muted text-xs pl-2">—</span>;
+        }
+        const isSingle = record.ticketTypeCode === "SINGLE_RIDE";
+        const riders = record.riders;
+        if (
+          isSingle &&
+          riders &&
+          (riders.names.length > 0 || riders.others > 0)
+        ) {
+          const shown = riders.names.slice(0, MAX_OWNER_NAMES);
+          const more = riders.names.length - shown.length + riders.others;
           return (
             <div>
               <div className="font-semibold text-xs text-slate-800">
-                {record.passengerName ||
-                  (isSingle ? t("clearing.guestPassenger", { fallback: "Khách vé lượt" }) : "Hành khách UniPass")}
+                {shown.length > 0
+                  ? shown.join(", ")
+                  : t("clearing.guestRider", { fallback: "Khách vãng lai" })}
               </div>
               <div className="text-[10px] text-text-muted">
-                {isSingle
-                  ? t("clearing.guestPassenger", { fallback: "Khách vãng lai / lượt" })
-                  : t("clearing.registeredOwner", { fallback: "Chủ thẻ định danh" })}
+                {more > 0
+                  ? t("clearing.andOtherRiders", {
+                      count: more,
+                      fallback: `và ${more} người khác`,
+                    })
+                  : t("clearing.registeredOwner", {
+                      fallback: "Chủ thẻ định danh",
+                    })}
               </div>
             </div>
-          )
-        }
-        const riders = record.riders
-        if (!riders || (riders.names.length === 0 && riders.others === 0)) {
-          return <span className="text-text-muted text-xs pl-2">—</span>
-        }
-        if (riders.names.length === 0) {
-          return (
-            <div className="text-xs text-text pl-2">
-              {t("clearing.guestRider", { fallback: "Khách vãng lai" })}
-            </div>
-          )
+          );
         }
         return (
-          <div className="pl-2">
-            <div className="text-xs font-medium text-text">{riders.names.join(", ")}</div>
-            {riders.others > 0 && (
-              <div className="text-[10px] text-text-muted">
-                {t("clearing.andOtherRiders", {
-                  count: riders.others,
-                  fallback: `và ${riders.others} người khác`,
-                })}
-              </div>
-            )}
+          <div>
+            <div className="font-semibold text-xs text-slate-800">
+              {record.passengerName ||
+                (isSingle
+                  ? t("clearing.guestPassenger", {
+                      fallback: "Khách vé lượt",
+                    })
+                  : "Hành khách UniPass")}
+            </div>
+            <div className="text-[10px] text-text-muted">
+              {isSingle
+                ? t("clearing.guestPassenger", {
+                    fallback: "Khách vãng lai / lượt",
+                  })
+                : t("clearing.registeredOwner", {
+                    fallback: "Chủ thẻ định danh",
+                  })}
+            </div>
           </div>
-        )
+        );
       },
     },
     {
@@ -544,57 +682,79 @@ export function SettlementBreakdownTreeTable({
       width: 200,
       render: (_, record) => {
         if (!record.isParent) {
-          return <span className="text-text-muted text-xs pl-2">—</span>
+          return <span className="text-text-muted text-xs pl-2">—</span>;
         }
 
-        const isSingle = record.ticketTypeCode === "SINGLE_RIDE"
-        const isPassProrata = record.ticketTypeCode === "PASS_PRORATA"
+        const isSingle = record.ticketTypeCode === "SINGLE_RIDE";
+        const isPassProrata =
+          record.ticketTypeCode === "PASS_PRORATA" ||
+          record.ticketTypeCode === "WEEK_PASS" ||
+          record.ticketTypeCode === "DAY_PASS";
 
         if (isSingle) {
           return (
             <div className="space-y-0.5">
-              <Tag color="emerald" className="!text-xs !font-bold !px-2 !py-0.5 !m-0">
-                {t("clearing.singleRideDirectTag", { fallback: "Vé lượt (Cước 100%)" })}
+              <Tag
+                color="emerald"
+                className="!text-xs !font-bold !px-2 !py-0.5 !m-0"
+              >
+                {t("clearing.singleRideDirectTag", {
+                  fallback: "Vé lượt (Cước 100%)",
+                })}
               </Tag>
               <div className="text-[10px] text-emerald-700 font-medium">
-                {t("clearing.singleRideDirectNote", { fallback: "• Trực tiếp, không chia DTi" })}
+                {t("clearing.singleRideDirectNote", {
+                  fallback: "• Trực tiếp, không chia DTi",
+                })}
               </div>
             </div>
-          )
+          );
         }
 
         if (isPassProrata) {
           return (
             <div className="space-y-0.5">
-              <Tag color="blue" className="!text-xs !font-bold !px-2 !py-0.5 !m-0">
+              <Tag
+                color="blue"
+                className="!text-xs !font-bold !px-2 !py-0.5 !m-0"
+              >
                 {record.ticketType}
               </Tag>
-              <Tag color="warning" className="!text-[10px] !font-semibold !m-0 !px-1.5 !py-0">
-                {t("clearing.prorataNote", { fallback: "Phân bổ theo tỷ trọng DTi" })}
+              <Tag
+                color="warning"
+                className="!text-[10px] !font-semibold !m-0 !px-1.5 !py-0"
+              >
+                {t("clearing.prorataNote", {
+                  fallback: "Phân bổ theo tỷ trọng DTi",
+                })}
               </Tag>
             </div>
-          )
+          );
         }
 
-        let tagColor = "blue"
-        if (record.ticketTypeCode === "DAY_PASS") tagColor = "gold"
-        if (record.ticketTypeCode === "FREE_RIDE" || record.ticketTypeCode === "FREE_IMPUTED")
-          tagColor = "purple"
-        if (record.ticketTypeCode === "PASS_DIRECT") tagColor = "cyan"
+        let tagColor = "blue";
+        if (record.ticketTypeCode === "DAY_PASS") tagColor = "gold";
+        if (record.ticketTypeCode === "WEEK_PASS") tagColor = "geekblue";
+        if (record.ticketTypeCode === "FREE_IMPUTED") tagColor = "purple";
+        if (record.ticketTypeCode === "PASS_DIRECT") tagColor = "cyan";
 
         return (
           <div className="space-y-0.5">
-            <Tag color={tagColor} className="!text-xs !font-bold !px-2 !py-0.5 !m-0">
+            <Tag
+              color={tagColor}
+              className="!text-xs !font-bold !px-2 !py-0.5 !m-0"
+            >
               {record.ticketType}
             </Tag>
-            {(record.ticketTypeCode === "FREE_RIDE" ||
-              record.ticketTypeCode === "FREE_IMPUTED") && (
+            {record.ticketTypeCode === "FREE_IMPUTED" && (
               <div className="text-[10px] text-purple-700 font-medium">
-                {t("clearing.ticketSubsidizedNote", { fallback: "• Ngân sách cấp bù trợ giá" })}
+                {t("clearing.ticketSubsidizedNote", {
+                  fallback: "• Ngân sách cấp bù trợ giá",
+                })}
               </div>
             )}
           </div>
-        )
+        );
       },
     },
     {
@@ -604,13 +764,16 @@ export function SettlementBreakdownTreeTable({
       render: (_, record) => {
         if (record.isParent) {
           return (
-            <Tag color="geekblue" className="!text-xs !font-semibold !px-2 !py-0.5 !m-0">
+            <Tag
+              color="geekblue"
+              className="!text-xs !font-semibold !px-2 !py-0.5 !m-0"
+            >
               {record.routeName}
             </Tag>
-          )
+          );
         }
 
-        const isMetro = record.transportMode === "METRO"
+        const isMetro = record.transportMode === "METRO";
         return (
           <div className="space-y-1 pl-3 border-l-2 border-slate-200">
             <div className="flex items-center gap-1.5">
@@ -624,9 +787,11 @@ export function SettlementBreakdownTreeTable({
                 {isMetro ? "Metro" : "Bus"}
               </Tag>
             </div>
-            <div className="font-medium text-text text-xs leading-snug">{record.routeName}</div>
+            <div className="font-medium text-text text-xs leading-snug">
+              {record.routeName}
+            </div>
           </div>
-        )
+        );
       },
     },
     {
@@ -639,25 +804,31 @@ export function SettlementBreakdownTreeTable({
             <div className="text-xs font-semibold text-text-secondary truncate">
               {record.orgName}
             </div>
-          )
+          );
         }
 
-        const isMetro = record.transportMode === "METRO"
+        const isMetro = record.transportMode === "METRO";
         return (
           <div className="flex items-center gap-2 pl-3">
             <div
               className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${
-                isMetro ? "bg-purple-100 text-purple-700" : "bg-amber-100 text-amber-700"
+                isMetro
+                  ? "bg-purple-100 text-purple-700"
+                  : "bg-amber-100 text-amber-700"
               }`}
             >
               {record.orgCode?.charAt(0) || "O"}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-medium text-text truncate">{record.orgName}</div>
-              <div className="text-[10px] text-text-muted font-mono">Mã: {record.orgCode}</div>
+              <div className="text-xs font-medium text-text truncate">
+                {record.orgName}
+              </div>
+              <div className="text-[10px] text-text-muted font-mono">
+                Mã: {record.orgCode}
+              </div>
             </div>
           </div>
-        )
+        );
       },
     },
     {
@@ -669,7 +840,7 @@ export function SettlementBreakdownTreeTable({
       sorter: (a, b) => (a.aiBoardings ?? -1) - (b.aiBoardings ?? -1),
       render: (val: number | null, record) => {
         if (val === null) {
-          return <div className="text-text-muted text-xs">—</div>
+          return <div className="text-text-muted text-xs">—</div>;
         }
         if (record.isParent) {
           return (
@@ -679,7 +850,7 @@ export function SettlementBreakdownTreeTable({
                 {t("clearing.unitTrips", { fallback: "lượt" })}
               </span>
             </div>
-          )
+          );
         }
         return (
           <div className="text-text text-xs">
@@ -688,7 +859,7 @@ export function SettlementBreakdownTreeTable({
               {t("clearing.unitTrips", { fallback: "lượt" })}
             </span>
           </div>
-        )
+        );
       },
     },
     {
@@ -700,12 +871,16 @@ export function SettlementBreakdownTreeTable({
       sorter: (a, b) => (a.biDistanceKm ?? -1) - (b.biDistanceKm ?? -1),
       render: (val: number | null, record) => {
         if (val === null) {
-          return <div className="text-text-muted text-xs">—</div>
+          return <div className="text-text-muted text-xs">—</div>;
         }
         if (record.isParent) {
-          return <div className="font-bold text-text text-sm">{formatDistanceKm(val)}</div>
+          return (
+            <div className="font-bold text-text text-sm">
+              {formatDistanceKm(val)}
+            </div>
+          );
         }
-        return <div className="text-text text-xs">{formatDistanceKm(val)}</div>
+        return <div className="text-text text-xs">{formatDistanceKm(val)}</div>;
       },
     },
     {
@@ -713,17 +888,20 @@ export function SettlementBreakdownTreeTable({
       key: "unitPriceMode",
       width: 190,
       render: (_, record) => {
-        const isSingle = record.ticketTypeCode === "SINGLE_RIDE"
+        const isSingle = record.ticketTypeCode === "SINGLE_RIDE";
 
         if (record.isParent) {
           return (
-            <Tag color={isSingle ? "emerald" : "default"} className="!text-xs !font-medium !m-0">
+            <Tag
+              color={isSingle ? "emerald" : "default"}
+              className="!text-xs !font-medium !m-0"
+            >
               {record.unitPriceModeText}
             </Tag>
-          )
+          );
         }
 
-        const isMetro = record.transportMode === "METRO"
+        const isMetro = record.transportMode === "METRO";
         return (
           <div className="space-y-0.5 pl-2">
             <Tag
@@ -740,11 +918,13 @@ export function SettlementBreakdownTreeTable({
               </div>
             )}
           </div>
-        )
+        );
       },
     },
     {
-      title: t("clearing.colAllocatedAmount", { fallback: "Số tiền quyết toán (VND)" }),
+      title: t("clearing.colAllocatedAmount", {
+        fallback: "Số tiền quyết toán (VND)",
+      }),
       dataIndex: "amountVnd",
       key: "amountVnd",
       align: "right",
@@ -752,7 +932,7 @@ export function SettlementBreakdownTreeTable({
       sorter: (a, b) => a.amountVnd - b.amountVnd,
       defaultSortOrder: "descend",
       render: (val: number, record) => {
-        const isSingle = record.ticketTypeCode === "SINGLE_RIDE"
+        const isSingle = record.ticketTypeCode === "SINGLE_RIDE";
 
         if (record.isParent) {
           return (
@@ -767,18 +947,24 @@ export function SettlementBreakdownTreeTable({
               <div className="text-[10px] font-medium">
                 {isSingle ? (
                   <span className="text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200">
-                    {t("clearing.directFullFare", { fallback: "100% cước trực tiếp" })}
+                    {t("clearing.directFullFare", {
+                      fallback: "100% cước trực tiếp",
+                    })}
                   </span>
                 ) : (
                   <span className="text-blue-700 bg-blue-50 px-1 py-0.2 rounded border border-blue-200">
                     {isScoped
-                      ? t("clearing.operatorShare", { fallback: "Phần ĐVVH thụ hưởng" })
-                      : t("clearing.ticketTotalAllocated", { fallback: "Tổng phân bổ vé" })}
+                      ? t("clearing.operatorShare", {
+                          fallback: "Phần ĐVVH thụ hưởng",
+                        })
+                      : t("clearing.ticketTotalAllocated", {
+                          fallback: "Tổng phân bổ vé",
+                        })}
                   </span>
                 )}
               </div>
             </div>
-          )
+          );
         }
 
         return (
@@ -787,16 +973,16 @@ export function SettlementBreakdownTreeTable({
           >
             {formatMoneyVnd(val)}
           </span>
-        )
+        );
       },
     },
-  ]
+  ];
 
   const hasActiveFilters =
     Boolean(searchKeyword.trim()) ||
     (!isScoped && showOperatorFilter && selectedOperator !== "ALL") ||
     (showRouteFilter && selectedRoute !== "ALL") ||
-    selectedTicketType !== "ALL"
+    selectedTicketType !== "ALL";
 
   return (
     <div className="min-w-0 max-w-full space-y-4 rounded-xl border border-border bg-surface p-4 shadow-sm">
@@ -818,19 +1004,30 @@ export function SettlementBreakdownTreeTable({
             {extraActions}
             {showPrintButton && (
               <PrintReportButton
-                fileName={isScoped ? `Sao_ke_${scopedOrgCode}` : "Chi_tiet_tinh_toan_DTi"}
+                fileName={
+                  isScoped
+                    ? `Sao_ke_${scopedOrgCode}`
+                    : "Chi_tiet_tinh_toan_DTi"
+                }
                 buildDefinition={(meta, tr) =>
                   buildBreakdownReportDoc(
                     {
                       title: isScoped
                         ? `${tr("report.operatorStatement", { fallback: "Sao kê của" })} ${scopedOrgName ?? scopedOrgCode}`
-                        : tr("report.breakdownTitle", { fallback: "CHI TIẾT TÍNH TOÁN DOANH THU THEO VÉ VÀ TUYẾN" }),
+                        : tr("report.breakdownTitle", {
+                            fallback:
+                              "CHI TIẾT TÍNH TOÁN DOANH THU THEO VÉ VÀ TUYẾN",
+                          }),
                       lines: isScoped
-                        ? lines.filter((line) => (line.organizationCode || "").toUpperCase() === normalizedScopedOrg)
+                        ? lines.filter(
+                            (line) =>
+                              (line.organizationCode || "").toUpperCase() ===
+                              normalizedScopedOrg,
+                          )
                         : lines,
                       meta,
                     },
-                    tr
+                    tr,
                   )
                 }
               />
@@ -852,7 +1049,13 @@ export function SettlementBreakdownTreeTable({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {/* Search Input */}
-          <div className={!isScoped && showOperatorFilter ? "lg:col-span-1" : "lg:col-span-2"}>
+          <div
+            className={
+              !isScoped && showOperatorFilter
+                ? "lg:col-span-1"
+                : "lg:col-span-2"
+            }
+          >
             <Input
               placeholder={t("clearing.searchDetailedPlaceholder", {
                 fallback: "Tìm kiếm mã vé, tên vé, chủ thẻ, tên tuyến...",
@@ -872,10 +1075,12 @@ export function SettlementBreakdownTreeTable({
               <Select
                 className="w-full text-xs"
                 value={selectedOperator}
-                onChange={changeFilter(setSelectedOperator)}
+                onChange={changeOperator}
                 options={operatorOptions}
                 size="middle"
-                placeholder={t("clearing.selectOperator", { fallback: "Chọn đơn vị vận hành" })}
+                placeholder={t("clearing.selectOperator", {
+                  fallback: "Chọn đơn vị vận hành",
+                })}
               />
             </div>
           )}
@@ -889,7 +1094,9 @@ export function SettlementBreakdownTreeTable({
                 onChange={changeFilter(setSelectedRoute)}
                 options={routeOptions}
                 size="middle"
-                placeholder={t("clearing.selectRoute", { fallback: "Chọn tuyến" })}
+                placeholder={t("clearing.selectRoute", {
+                  fallback: "Chọn tuyến",
+                })}
               />
             </div>
           )}
@@ -902,7 +1109,9 @@ export function SettlementBreakdownTreeTable({
               onChange={changeFilter(setSelectedTicketType)}
               options={ticketTypeOptions}
               size="middle"
-              placeholder={t("clearing.selectTicketType", { fallback: "Chọn loại vé" })}
+              placeholder={t("clearing.selectTicketType", {
+                fallback: "Chọn loại vé",
+              })}
             />
           </div>
         </div>
@@ -920,11 +1129,11 @@ export function SettlementBreakdownTreeTable({
               size="small"
               icon={<ReloadOutlined />}
               onClick={() => {
-                setSearchKeyword("")
-                setSelectedOperator("ALL")
-                setSelectedRoute("ALL")
-                setSelectedTicketType("ALL")
-                setPage((prev) => ({ ...prev, current: 1 }))
+                setSearchKeyword("");
+                setSelectedOperator("ALL");
+                setSelectedRoute("ALL");
+                setSelectedTicketType("ALL");
+                setPage((prev) => ({ ...prev, current: 1 }));
               }}
               className="text-xs"
             >
@@ -940,94 +1149,97 @@ export function SettlementBreakdownTreeTable({
           description={
             emptyDescription ||
             t("clearing.calcTableEmpty", {
-              fallback: "Kỳ đối soát chưa có dữ liệu tính toán từ hệ thống quyết toán",
+              fallback:
+                "Kỳ đối soát chưa có dữ liệu tính toán từ hệ thống quyết toán",
             })
           }
           className="py-12"
         />
       ) : (
         <div className="w-full min-w-0 max-w-full">
-        <Table<TreeTableDetailItem>
-          columns={columns}
-          dataSource={filteredTreeItems}
-          rowKey="key"
-          pagination={{
-            current: page.current,
-            pageSize: page.pageSize,
-            showSizeChanger: true,
-            pageSizeOptions: PAGE_SIZE_OPTIONS,
-            hideOnSinglePage: filteredTreeItems.length <= MIN_PAGE_SIZE,
-            showTotal: (total, range) =>
-              t("clearing.paginationDisplay", {
-                from: range[0],
-                to: range[1],
-                total,
-                fallback: `Hiển thị ${range[0]}–${range[1]} / ${total} kết quả`,
-              }),
-            onChange: changePage,
-          }}
-          size="middle"
-          indentSize={28}
-          tableLayout="fixed"
-          scroll={{ x: 1720 }}
-          rowClassName={(record) =>
-            record.isParent
-              ? "bg-slate-50/80 font-semibold hover:bg-blue-50/40 transition-colors"
-              : "bg-white hover:bg-slate-50/60 transition-colors"
-          }
-          summary={() => (
-            <Table.Summary fixed>
-              <Table.Summary.Row className="bg-surface-muted font-bold text-xs">
-                <Table.Summary.Cell index={0} colSpan={5} className="!py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-text">
-                      {isScoped
-                        ? t("clearing.totalUnitBeneficiary", {
-                            fallback: "TỔNG CỘNG ĐƠN VỊ THỤ HƯỞNG",
-                          })
-                        : t("clearing.totalNetworkAllocated", {
-                            fallback: "TỔNG CỘNG TẤT CẢ VÉ PHÂN BỔ",
-                          })}
+          <Table<TreeTableDetailItem>
+            columns={columns}
+            dataSource={filteredTreeItems}
+            rowKey="key"
+            pagination={{
+              current: page.current,
+              pageSize: page.pageSize,
+              showSizeChanger: true,
+              pageSizeOptions: PAGE_SIZE_OPTIONS,
+              hideOnSinglePage: filteredTreeItems.length <= MIN_PAGE_SIZE,
+              showTotal: (total, range) =>
+                t("clearing.paginationDisplay", {
+                  from: range[0],
+                  to: range[1],
+                  total,
+                  fallback: `Hiển thị ${range[0]}–${range[1]} / ${total} kết quả`,
+                }),
+              onChange: changePage,
+            }}
+            size="middle"
+            indentSize={28}
+            tableLayout="fixed"
+            scroll={{ x: 1720 }}
+            rowClassName={(record) =>
+              record.isParent
+                ? "bg-slate-50/80 font-semibold hover:bg-blue-50/40 transition-colors"
+                : "bg-white hover:bg-slate-50/60 transition-colors"
+            }
+            summary={() => (
+              <Table.Summary fixed>
+                <Table.Summary.Row className="bg-surface-muted font-bold text-xs">
+                  <Table.Summary.Cell index={0} colSpan={5} className="!py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-text">
+                        {isScoped
+                          ? t("clearing.totalUnitBeneficiary", {
+                              fallback: "TỔNG CỘNG ĐƠN VỊ THỤ HƯỞNG",
+                            })
+                          : t("clearing.totalNetworkAllocated", {
+                              fallback: "TỔNG CỘNG TẤT CẢ VÉ PHÂN BỔ",
+                            })}
+                      </span>
+                      <span className="text-[11px] text-text-muted font-normal">
+                        {t("clearing.ticketsCountSettled", {
+                          count: filteredTreeItems.length,
+                          fallback: `(${filteredTreeItems.length} vé gốc được thanh quyết toán)`,
+                        })}
+                      </span>
+                    </div>
+                  </Table.Summary.Cell>
+                  <Table.Summary.Cell index={5} align="right" className="!py-3">
+                    <span className="text-text font-bold text-sm">
+                      {totalBoardings === null ? (
+                        "—"
+                      ) : (
+                        <>
+                          {totalBoardings.toLocaleString("vi-VN")}{" "}
+                          {t("clearing.unitTrips", { fallback: "lượt" })}
+                        </>
+                      )}
                     </span>
-                    <span className="text-[11px] text-text-muted font-normal">
-                      {t("clearing.ticketsCountSettled", {
-                        count: filteredTreeItems.length,
-                        fallback: `(${filteredTreeItems.length} vé gốc được thanh quyết toán)`,
-                      })}
+                  </Table.Summary.Cell>
+                  <Table.Summary.Cell index={6} align="right" className="!py-3">
+                    <span className="text-text font-bold text-sm">
+                      {totalDistance === null
+                        ? "—"
+                        : formatDistanceKm(totalDistance)}
                     </span>
-                  </div>
-                </Table.Summary.Cell>
-                <Table.Summary.Cell index={5} align="right" className="!py-3">
-                  <span className="text-text font-bold text-sm">
-                    {totalBoardings === null ? (
-                      "—"
-                    ) : (
-                      <>
-                        {totalBoardings.toLocaleString("vi-VN")}{" "}
-                        {t("clearing.unitTrips", { fallback: "lượt" })}
-                      </>
-                    )}
-                  </span>
-                </Table.Summary.Cell>
-                <Table.Summary.Cell index={6} align="right" className="!py-3">
-                  <span className="text-text font-bold text-sm">
-                    {totalDistance === null ? "—" : formatDistanceKm(totalDistance)}
-                  </span>
-                </Table.Summary.Cell>
-                <Table.Summary.Cell index={7} className="!py-3">
-                  <span className="text-text-muted text-[11px]">—</span>
-                </Table.Summary.Cell>
-                <Table.Summary.Cell index={8} align="right" className="!py-3">
-                  <span className="text-primary text-base font-black">
-                    {formatMoneyVnd(totalAmount)}
-                  </span>
-                </Table.Summary.Cell>
-              </Table.Summary.Row>
-            </Table.Summary>
-          )}
-        />
+                  </Table.Summary.Cell>
+                  <Table.Summary.Cell index={7} className="!py-3">
+                    <span className="text-text-muted text-[11px]">—</span>
+                  </Table.Summary.Cell>
+                  <Table.Summary.Cell index={8} align="right" className="!py-3">
+                    <span className="text-primary text-base font-black">
+                      {formatMoneyVnd(totalAmount)}
+                    </span>
+                  </Table.Summary.Cell>
+                </Table.Summary.Row>
+              </Table.Summary>
+            )}
+          />
         </div>
       )}
     </div>
-  )
+  );
 }

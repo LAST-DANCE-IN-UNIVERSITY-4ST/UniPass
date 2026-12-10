@@ -22,6 +22,7 @@ import vn.unipass.enums.SettlementDirection;
 import vn.unipass.mapper.SettlementRunMapper;
 import vn.unipass.mapper.SettlementRunMapperImpl;
 import vn.unipass.repository.PassAllocationJdbcRepository;
+import vn.unipass.repository.SubsidyJdbcRepository;
 import vn.unipass.service.impl.SettlementLineEnricher;
 
 class SettlementLineEnricherTest {
@@ -43,7 +44,7 @@ class SettlementLineEnricherTest {
             }
         };
         rideQuery = new FakeRideQuery();
-        enricher = new SettlementLineEnricher(settlementRunMapper, passAllocationJdbcRepository, rideQuery);
+        enricher = new SettlementLineEnricher(settlementRunMapper, passAllocationJdbcRepository, rideQuery, new SubsidyJdbcRepository(null));
     }
 
     @Test

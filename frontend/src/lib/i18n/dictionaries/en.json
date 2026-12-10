@@ -2312,10 +2312,10 @@
     "colModeUnitPrice": "Unit Fare by Mode",
     "colTicketType": "Ticket Type",
     "colTripCount": "Trips Count",
-    "ticketPassProrata": "Network Pass",
+    "ticketPassProrata": "Monthly ticket",
     "ticketSingleRide": "Single Ride",
-    "ticketDayPass": "Day Pass",
-    "ticketFreeRide": "Priority / Free Ticket",
+    "ticketDayPass": "Daily ticket",
+    "ticketFreeRide": "Free ticket",
     "colRides": "Rides Count",
     "colDistance": "Distance (km)",
     "colSubsidy": "Subsidy",
@@ -2495,7 +2495,8 @@
     "calcSingleTermRevenue": "Revenue of the operator",
     "calcSingleTermRevenueDesc": "The operator of the route of the ride, Hanoi Metro or Transerco, receives the whole fare.",
     "calcSingleTermFare": "Single-ride fare collected",
-    "calcSingleTermFareDesc": "The section fare (metro) or route fare (bus) collected from the passenger for the ride."
+    "calcSingleTermFareDesc": "The section fare (metro) or route fare (bus) collected from the passenger for the ride.",
+    "ticketWeekPass": "Weekly ticket"
   },
   "report": {
     "printPdf": "Print PDF report",

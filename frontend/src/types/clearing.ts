@@ -186,6 +186,8 @@ export interface SettlementLine {
   ticketNo?: string
   ticketCode?: string
   ticketName?: string
+  // Catalog code of the ticket product behind a pass line: MULTI_DAY, MULTI_WEEK or MULTI_MONTH (UNI-99-ui §1J)
+  ticketProductCode?: string
   passengerName?: string
   // Single-ride lines only (UNI-84): up to three rider names and how many riders the line has in all, a guest counting as one.
   passengerNames?: string[]
