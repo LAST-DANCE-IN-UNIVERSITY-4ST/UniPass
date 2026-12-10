@@ -10,7 +10,6 @@ export const TICKET_ERROR_MESSAGES = {
   TICKET_PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm vé đang bán",
   TICKET_PRICE_NOT_FOUND: "Không tìm thấy giá vé còn hiệu lực",
   TICKET_ORDER_NOT_PAYABLE: "Đơn mua vé không còn ở trạng thái chờ thanh toán",
-  ENTITLEMENT_REVIEW_PENDING: "Hồ sơ đang chờ duyệt (tối đa 03 ngày làm việc), tạm thời chưa thể mua vé tháng.",
 } as const
 
 export type TicketErrorCode = keyof typeof TICKET_ERROR_MESSAGES

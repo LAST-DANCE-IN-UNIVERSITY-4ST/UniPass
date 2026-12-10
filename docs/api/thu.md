@@ -429,7 +429,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 400 | Validation failed, or the Idempotency-Key is missing or longer than 70 characters (IDEMPOTENCY_KEY_INVALID). |
 | 403 | The caller lacks the TICKET:PURCHASE permission or does not own this transit account (UNAUTHORIZED). |
 | 404 | No such transit account (WALLET_NOT_FOUND), product (TICKET_PRODUCT_NOT_FOUND) or price (TICKET_PRICE_NOT_FOUND). |
-| 409 | The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS); or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING). |
+| 409 | The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS). |
 | 422 | The transit account is not ACTIVE (WALLET_NOT_ACTIVE), or the product is not sold yet (TICKET_PRODUCT_NOT_SELLABLE). |
 
 **Response data (201)**
@@ -489,7 +489,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 400 | The method is not WALLET (PAYMENT_METHOD_NOT_SUPPORTED), or the Idempotency-Key is missing or too long (IDEMPOTENCY_KEY_INVALID). |
 | 403 | The caller lacks the TICKET:PURCHASE permission or is not the buyer of this order (UNAUTHORIZED). |
 | 404 | No such order (TICKET_ORDER_NOT_FOUND). |
-| 409 | The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT), or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING). |
+| 409 | The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT). |
 | 422 | The wallet balance is too low (INSUFFICIENT_BALANCE), or the account is not ACTIVE (WALLET_NOT_ACTIVE). |
 
 **Response data (200)**

@@ -18,7 +18,7 @@ public interface PassengerIdentityApplicationService {
     /** Caller must own the identity row. side: front | back. */
     DownloadedEvidence downloadMyPhoto(UUID userAccountId, Long passengerIdentityId, String side);
 
-    /** Submit CCCD front and back photos for counter verification. */
+    /** Submit CCCD front and back photos; a card under 60 is approved by eKYC at once, a card of a rider aged 60 or more waits for staff. */
     PassengerIdentityStatusResponse submit(
             UUID userAccountId, String idNumber, MultipartFile photoFront, MultipartFile photoBack);
 }

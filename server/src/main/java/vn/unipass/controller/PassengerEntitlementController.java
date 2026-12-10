@@ -137,27 +137,31 @@ public class PassengerEntitlementController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "PENDING application created."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Passenger or type missing."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Pending or active APPROVED already exists (ENTITLEMENT_PENDING_EXISTS / ENTITLEMENT_ACTIVE_EXISTS)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY).")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY), or the old proof cannot be reused (ENTITLEMENT_REUSE_INVALID).")
     })
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping(value = "/passengers/me/entitlements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<EntitlementApplicationResponse> submit(
             @Parameter(description = "EntitlementCode from the catalog.") @RequestParam String entitlementCode,
-            @Parameter(description = "Full name.") @RequestParam String fullName,
-            @Parameter(description = "Date of birth (ISO).") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateOfBirth,
-            @Parameter(description = "Contact phone.") @RequestParam String phoneNumber,
+            @Parameter(description = "Full name. May be left out only with reuseFromEntitlementId.") @RequestParam(required = false) String fullName,
+            @Parameter(description = "Date of birth (ISO). May be left out only with reuseFromEntitlementId.") @RequestParam(required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateOfBirth,
+            @Parameter(description = "Contact phone. May be left out only with reuseFromEntitlementId.") @RequestParam(required = false) String phoneNumber,
             @Parameter(description = "School / UBND / company name.") @RequestParam(required = false) String issuerName,
             @Parameter(description = "Student id, certificate number, or employee code.") @RequestParam(required = false)
                     String issuerReference,
             @Parameter(description = "Expiry printed on the proof (student card / worker confirm / …).")
                     @RequestParam(required = false) String documentExpiry,
-            @Parameter(description = "Primary proof JPEG/PNG/WEBP.") @RequestParam("photoEvidence") MultipartFile photoEvidence,
+            @Parameter(description = "Primary proof JPEG/PNG/WEBP. May be left out only with reuseFromEntitlementId when the old proof passed.")
+                    @RequestParam(value = "photoEvidence", required = false) MultipartFile photoEvidence,
             @Parameter(description = "Optional second page (FREE_POOR).") @RequestParam(value = "photoExtra", required = false)
                     MultipartFile photoExtra,
             @Parameter(description = "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).")
                     @RequestParam(value = "policyAccepted", required = false) Boolean policyAccepted,
             @Parameter(description = "Version of the policy that was shown, like 2026.1. Required.")
-                    @RequestParam(value = "policyVersion", required = false) String policyVersion) {
+                    @RequestParam(value = "policyVersion", required = false) String policyVersion,
+            @Parameter(description = "The passenger's rejected application whose passed parts are copied. UNI-97 SPECS §4.18 Q129.")
+                    @RequestParam(value = "reuseFromEntitlementId", required = false) UUID reuseFromEntitlementId) {
         passengerConsentService.requirePrivacyConsent(policyAccepted, policyVersion);
         EntitlementApplicationResponse data = passengerEntitlementApplicationService.submitApplication(
                 currentUserService.currentUserId(),
@@ -169,7 +173,8 @@ public class PassengerEntitlementController {
                 issuerReference,
                 documentExpiry,
                 photoEvidence,
-                photoExtra);
+                photoExtra,
+                reuseFromEntitlementId);
         passengerConsentService.recordPrivacyConsent(currentUserService.currentUserId(), policyVersion);
         return ApiResponse.<EntitlementApplicationResponse>builder()
                 .code(HttpStatus.CREATED.value())

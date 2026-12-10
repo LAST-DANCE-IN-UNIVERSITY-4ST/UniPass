@@ -25,4 +25,10 @@ public class EntitlementEvidenceResponse {
 
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     OffsetDateTime uploadedAt;
+
+    @Schema(description = "ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128", example = "REJECTED")
+    String reviewStatus;
+
+    @Schema(description = "Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125", example = "Thẻ sinh viên đã hết hạn")
+    String rejectReason;
 }

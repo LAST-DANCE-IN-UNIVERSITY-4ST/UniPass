@@ -43,12 +43,12 @@ public class EntitlementFacePhotoReuse {
             if (prior.getPassengerEntitlementId().equals(passengerEntitlementId)) {
                 continue;
             }
-            if ("REJECTED".equals(prior.getApprovalStatus())) {
-                continue;
-            }
+            // A rejected application still lends the face photos staff passed on it (UNI-97 SPECS §4.18 Q129).
+            boolean rejectedPrior = "REJECTED".equals(prior.getApprovalStatus());
             List<EntitlementEvidence> faces = entitlementEvidenceRepository
                     .findByPassengerEntitlementIdOrderByEvidenceIdAsc(prior.getPassengerEntitlementId()).stream()
                     .filter(row -> FACE_PHOTO.equals(row.getDocumentType()) && row.getDeletedAt() == null)
+                    .filter(row -> rejectedPrior ? "ACCEPTED".equals(row.getReviewStatus()) : !"REJECTED".equals(row.getReviewStatus()))
                     .limit(MAX_PHOTOS)
                     .toList();
             if (!faces.isEmpty()) {

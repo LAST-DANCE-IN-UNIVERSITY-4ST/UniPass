@@ -116,18 +116,20 @@ public class EntitlementReviewController {
     }
 
     @Operation(summary = "Reject a pending entitlement application",
-            description = "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.")
+            description = "Needs ENTITLEMENT:REVIEW. Send parts (IDENTITY, PROOF, FACE), each with its own note; parts not listed pass. Older clients send one rejectReason. Source: UNI-102 Q8 b; UNI-97 SPECS §4.18.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Rejected application."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (ENTITLEMENT_NOT_PENDING).")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No parts and no reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Not PENDING (ENTITLEMENT_NOT_PENDING), or the IDENTITY part while the citizen ID is not PENDING (ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "A part has no file in this application, is listed twice or has no note (ENTITLEMENT_REJECT_PART_INVALID).")
     })
     @PreAuthorize("hasAuthority('ENTITLEMENT:REVIEW')")
     @PostMapping("/{passengerEntitlementId}/reject")
     public ApiResponse<EntitlementApplicationResponse> reject(
             @PathVariable UUID passengerEntitlementId, @Valid @RequestBody RejectEntitlementRequest request) {
         return ApiResponse.success(ResponseMessage.ENTITLEMENT_REJECT_SUCCESS,
-                entitlementReviewService.reject(
-                        passengerEntitlementId, currentUserService.currentUserId(), request.getRejectReason()));
+                request.getParts() == null || request.getParts().isEmpty()
+                        ? entitlementReviewService.reject(passengerEntitlementId, currentUserService.currentUserId(), request.getRejectReason())
+                        : entitlementReviewService.reject(passengerEntitlementId, currentUserService.currentUserId(), request.getParts()));
     }
 }

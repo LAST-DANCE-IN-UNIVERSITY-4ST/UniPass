@@ -4,6 +4,8 @@ Người phụ trách: Tuấn Anh
 Mã Jira: UNI-90 (phần C, mở lại 08/12/2026; thay phần B hoàn tiền của 17/11/2026)
 Nguồn tham chiếu: Thông báo của Trung tâm Quản lý và Điều hành giao thông (28/08/2026); Nghị quyết 07/2019/NQ-HĐND; Quyết định 3316/QĐ-UBND; Nghị quyết 92/2026/NQ-HĐND; tài liệu phân tích yêu cầu của chức năng, mục 4e (xem danh sách cuối file). Tên file giữ nguyên "hoàn tiền miễn giảm" vì đổi tên cần người vận hành quyết; nội dung đã đổi.
 
+> **Cập nhật 10/12/2026 (UNI-97 mục 4.16, Q110):** quy tắc chặn mua vé tháng khi hồ sơ chờ duyệt trong trang này **đã bị bỏ**. Hồ sơ chờ duyệt vẫn mua được mọi vé giá phổ thông; vé đó dùng đến hết hạn, không hoàn, không đổi giá lùi. Xem `uni-97-dang-ky-mien-giam.md`. Phần còn lại của trang giữ như lúc viết (08/12/2026). Các tên `ENTITLEMENT_REVIEW_PENDING`, `blockedByPendingReview`, `refuseWhenReviewPending`, `refuseMonthlyPassWhenReviewPending` nhắc trong trang này **đã gỡ khỏi mã** (`.vibe/UNI-97/PLAN.md` mục 16.1; kiểm bằng `docs/api`, không còn trường `blockedByPendingReview`). Hồ sơ nộp có thêm duyệt từng phần, xem `uni-97-dang-ky-mien-giam.md`.
+
 # Chương 1 — Cơ sở: không hoàn chênh lệch, chặn mua vé tháng khi hồ sơ miễn giảm đang chờ duyệt
 
 Chương này nêu bài toán của khách mua vé tháng trong lúc hồ sơ miễn giảm chờ duyệt, lý do bỏ việc hoàn tiền chênh lệch đã làm ngày 17/11/2026, căn cứ và tham chiếu của quy tắc chặn mua thay thế, năm mục tiêu và phạm vi.

@@ -11,6 +11,10 @@ export type EntitlementEvidenceDto = {
   documentType: string
   sha256: string
   uploadedAt: string
+  /** ACCEPTED or REJECTED by staff; null until reviewed (UNI-97 SPECS 4.18 Q128). */
+  reviewStatus?: "ACCEPTED" | "REJECTED" | null
+  /** Staff note for this part when it was rejected. */
+  rejectReason?: string | null
 }
 
 export type EntitlementApplicationDto = {
@@ -34,6 +38,8 @@ export type EntitlementApplicationDto = {
   matchNote?: string | null
   /** Date of birth on file (yyyy-MM-dd); only sent for FREE_ELDERLY in the review list so staff can confirm or correct it. */
   passengerDateOfBirth?: string | null
+  /** Newest citizen ID review status; only sent for a PENDING application in the staff list. */
+  passengerIdentityReviewStatus?: string | null
   evidenceFiles?: EntitlementEvidenceDto[] | null
 }
 

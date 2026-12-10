@@ -19,7 +19,7 @@ import type { PassengerIdentityStatusDto } from "../../../types/identity"
 import { activeFreeRow, purchaseEntitlementGate } from "../lib/purchaseEntitlementGate"
 import { hasExpiredConcession, pickExpressConcession } from "../lib/purchaseExpressConcession"
 import { FreeRideNotice } from "./FreeRideNotice"
-import { PendingReviewNotice } from "./PendingReviewNotice"
+import { PendingPurchaseNotice } from "./PendingPurchaseNotice"
 import { ConcessionExpressBanner } from "./ConcessionExpressBanner"
 import { ProductPicker } from "./ProductPicker"
 import { PurchaseFaceStep } from "./PurchaseFaceStep"
@@ -75,7 +75,7 @@ function clearCheckoutDraft() {
 
 type Step = { name: "loadingAccount" } | { name: "picking"; transitAccountId: string } | { name: "accountError" }
 
-type Phase = "pick" | "identity" | "face" | "confirm" | "free" | "priorityReady" | "passHold" | "pendingReview"
+type Phase = "pick" | "identity" | "face" | "confirm" | "free" | "priorityReady" | "passHold"
 
 /** Mua vé: căn cước trước, chọn vé, thanh toán (đăng ký quyền lợi là luồng riêng trên Trang chủ). */
 export function BuyTicketFlow({
@@ -111,7 +111,6 @@ export function BuyTicketFlow({
   const [fullWizard, setFullWizard] = useState(false)
   const [concessionExpired, setConcessionExpired] = useState(false)
   const [freeEntitlement, setFreeEntitlement] = useState<EntitlementApplicationDto | null>(null)
-  const [freePending, setFreePending] = useState(false)
   const [pendingApplication, setPendingApplication] = useState<EntitlementApplicationDto | null>(null)
   const [resolvingCheckout, setResolvingCheckout] = useState(true)
   const [shelf, setShelf] = useState<TicketShelfPrice[] | null>(null)
@@ -133,11 +132,10 @@ export function BuyTicketFlow({
     free: 3,
     priorityReady: 1,
     passHold: 1,
-    pendingReview: 1,
   }
 
   useEffect(() => {
-    onBusyChange?.(phase !== "pick" && phase !== "free" && phase !== "priorityReady" && phase !== "passHold" && phase !== "pendingReview" && !payResult)
+    onBusyChange?.(phase !== "pick" && phase !== "free" && phase !== "priorityReady" && phase !== "passHold" && !payResult)
   }, [phase, payResult, onBusyChange])
 
   useEffect(() => {
@@ -205,25 +203,14 @@ export function BuyTicketFlow({
         const approvedFree = activeFreeRow(rows)
         if (approvedFree) {
           expressBooted.current = true
-          setFreePending(false)
           setFreeEntitlement(approvedFree)
           setExpressConcession(null)
           setPhase("free")
           return
         }
-        const pendingFiled = rows.find((row) => row.approvalStatus === "PENDING") ?? null
-        if (pendingFiled) {
-          expressBooted.current = true
-          clearCheckoutDraft()
-          restored.current = null
-          setChosen(null)
-          setOrder(null)
-          setPendingApplication(pendingFiled)
-          setPhase("pendingReview")
-          return
-        }
+        // A filed application never blocks a purchase: the rider pays the standard price and sees a short notice (SPECS 4.16 Q110).
+        setPendingApplication(rows.find((row) => row.approvalStatus === "PENDING") ?? null)
         if (restored.current) return
-        setFreePending(false)
         const identityOk = identityVerified(status)
         if (identityOk) onIdentityVerified?.()
         const express = identityOk ? pickExpressConcession(rows) : null
@@ -385,10 +372,6 @@ export function BuyTicketFlow({
     )
   }
 
-  if (phase === "pendingReview") {
-    return wrap(<PendingReviewNotice application={pendingApplication} onLeave={onBack} />)
-  }
-
   if (phase === "passHold" && livePass) {
     return wrap(
       <PriorityPurchaseStatus concession={expressConcession} pass={livePass} mode="hold" />,
@@ -407,13 +390,7 @@ export function BuyTicketFlow({
   }
 
   if (phase === "free") {
-    return wrap(
-      freePending && freeEntitlement ? (
-        <PendingReviewNotice application={freeEntitlement} onLeave={onBack} />
-      ) : (
-        <FreeRideNotice entitlement={freeEntitlement} pass={livePass} />
-      ),
-    )
+    return wrap(<FreeRideNotice entitlement={freeEntitlement} pass={livePass} />)
   }
   if (phase === "identity") {
     return wrap(
@@ -443,10 +420,7 @@ export function BuyTicketFlow({
             }
           />
         ) : null}
-        {freePending && freeEntitlement ? (
-          <PendingReviewNotice application={freeEntitlement} onLeave={onBack} />
-        ) : (
-          <>
+        {pendingApplication ? <PendingPurchaseNotice application={pendingApplication} /> : null}
         {expressConcession ? (
           <Alert
             type="success"
@@ -457,8 +431,6 @@ export function BuyTicketFlow({
         ) : null}
         {errorMessage && <Alert type="error" showIcon message={errorMessage} className="mb-4" />}
         <ProductPicker loading={false} shelf={expressConcession ? shelf : null} onContinue={afterPick} />
-          </>
-        )}
       </TicketFlowCard>,
     )
   }

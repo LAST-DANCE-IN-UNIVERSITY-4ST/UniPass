@@ -92,8 +92,6 @@ export type TicketShelfPrice = {
   priorityPriceVnd: number | null
   appliedRiderClass: RiderClass
   appliedPriceVnd: number
-  /** True for the month pass while a concession application waits for staff (409 ENTITLEMENT_REVIEW_PENDING on buy). */
-  blockedByPendingReview: boolean
 }
 
 /** A legal document a ticket price rests on (tblLegalDocument). */

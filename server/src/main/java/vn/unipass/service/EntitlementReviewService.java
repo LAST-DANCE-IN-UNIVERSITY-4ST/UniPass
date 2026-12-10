@@ -29,4 +29,11 @@ public interface EntitlementReviewService {
     EntitlementApplicationResponse approve(UUID passengerEntitlementId, UUID reviewerUserAccountId, java.time.LocalDate confirmedDateOfBirth);
 
     EntitlementApplicationResponse reject(UUID passengerEntitlementId, UUID reviewerUserAccountId, String rejectReason);
+
+    /**
+     * Rejects part by part (IDENTITY, PROOF, FACE), each with its own note; parts not listed pass. A rejected citizen ID must still be
+     * PENDING (409 otherwise). Source: UNI-97 SPECS §4.18 Q125 to Q129.
+     */
+    EntitlementApplicationResponse reject(UUID passengerEntitlementId, UUID reviewerUserAccountId,
+            List<vn.unipass.dto.request.entitlement.RejectPart> parts);
 }

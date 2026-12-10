@@ -29,11 +29,13 @@ type Props<T> = {
   /** Everything under the header of the detail pane: the details and the evidence. */
   renderDetail: (row: T) => ReactNode
   /** One line of help under the title: who reaches this screen and why. */
-  hint: string
+  hint?: string
   /** Text under the reject reason box, e.g. who will read it. */
   rejectHint: string
   onApprove: (row: T) => Promise<void>
   onReject: (row: T, reason: string) => Promise<void>
+  /** When set, a pending application shows this decision area instead of the two buttons and the reason box. */
+  renderFooter?: (row: T, item: ReviewItem) => ReactNode
 }
 
 function initialOf(title: string): string {
@@ -46,7 +48,7 @@ function initialOf(title: string): string {
  * on the left and the chosen application on the right with its details, evidence and the two decisions. One layout for both
  * screens keeps them alike. Counters count the loaded rows; the filter and the search only narrow the list (UNI-90).
  */
-export function ReviewWorkbench<T>({ rows, loading, loadError, describe, renderDetail, hint, rejectHint, onApprove, onReject }: Props<T>) {
+export function ReviewWorkbench<T>({ rows, loading, loadError, describe, renderDetail, hint, rejectHint, onApprove, onReject, renderFooter }: Props<T>) {
   const { t } = useTranslation()
   const [filter, setFilter] = useState<StatusFilter>("PENDING")
   const [query, setQuery] = useState("")
@@ -108,7 +110,7 @@ export function ReviewWorkbench<T>({ rows, loading, loadError, describe, renderD
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-sm text-text-muted">{hint}</p>
+      {hint ? <p className="m-0 text-sm text-text-muted">{hint}</p> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {counters.map(({ key, icon: Icon, tone, label, value }) => (
@@ -201,7 +203,9 @@ export function ReviewWorkbench<T>({ rows, loading, loadError, describe, renderD
                 <ReviewStatusTag status={selected.item.status} />
               </header>
               <div className="flex flex-col gap-5 p-4 sm:p-5">{renderDetail(selected.row)}</div>
-              {selected.item.status === "PENDING" ? (
+              {selected.item.status === "PENDING" && renderFooter ? (
+                <div className="border-t border-border bg-surface-muted p-4 sm:px-5">{renderFooter(selected.row, selected.item)}</div>
+              ) : selected.item.status === "PENDING" ? (
                 <footer className="flex flex-wrap justify-end gap-3 border-t border-border bg-surface-muted p-4 sm:px-5">
                   <Button
                     danger

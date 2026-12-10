@@ -213,3 +213,77 @@ Mọi giá trị mong đợi lấy từ SPECS Q97 đến Q106 và PLAN §15.8; k
 | T-RG1 | Q99 | regression | `FareMedium*`, `TicketThenActivateAppQr*`, `TicketOrder*`, `TicketLifecycle*`, `PassAllocation*`, `ConcessionRefundAllocation*`, `SalesQuery*` | Qua; không sửa giá trị mong đợi | Đạt (9 lớp, 75 ca, 07/12/2026) |
 | T-FE1 | Q104, C14 | frontend | `npx tsc --noEmit` (web), `check-i18n`, `eslint` các file đổi | Không lỗi | Đạt (tsc, check-i18n 3090 khóa, eslint 0 lỗi); `npm run typecheck` của mobile có 2 lỗi cũ ở `TopUpForm.tsx` |
 | T-FE2 | | frontend | `EntitlementReviewPanel.test.tsx` T12 | Qua | **Không đạt, lỗi có từ trước**: cũng hỏng với bản panel gốc (`git show HEAD`), quá thời gian chờ 10 giây ở dòng 50 |
+
+## Bổ sung 10/12/2026: nháp đăng ký miễn giảm, `PENDING` vẫn mua vé (SPECS §4.16, PLAN §16)
+
+Không có con số khóa mới. Giá lấy từ dữ liệu seed của API, ca kiểm không tự tính.
+
+| Mã | Hành vi | Nguồn | Cách kiểm | Kết quả |
+|---|---|---|---|---|
+| T-DR1 | Lưu nháp rồi đọc lại cùng tài khoản trả đúng căn cước, minh chứng, ảnh mặt | Q109 | Vitest `registrationDraft` (IndexedDB giả trong jsdom) | Đạt |
+| T-DR2 | Nháp tài khoản khác không đọc được; nháp quá 7 ngày trả `null` và bị xóa | Q115 | Vitest | Đạt |
+| T-DR3 | `clearAllRegistrationDrafts` xóa hết (đăng xuất) | Q115 | Vitest | Đạt |
+| T-DR4 | Không có IndexedDB: lưu và đọc không ném lỗi, trả `null` | Q115 | Vitest | Đạt |
+| T-DR5 | Vào lại đăng ký khi có nháp và server chưa có hồ sơ: mở thẳng Confirm, có nút Quay lại | Q109 | Vitest component `EntitlementRegistrationFlow` | Chưa có ca tự động (kiểm bằng tay ở bước duyệt giao diện) |
+| T-DR6 | Server có hồ sơ `PENDING`: mở màn "đã nộp", không có nút Nộp, có nút "Về trang chủ", nháp cũ bị xóa | Q112 | Vitest component | Đạt |
+| T-DR7 | Nộp xong thì xóa nháp | Q109 | Vitest component | Chưa có ca tự động (kiểm bằng tay) |
+| T-PN1 | Hồ sơ `PENDING` (mọi nhóm): màn chọn vé hiện thẻ thông báo và cho bấm tiếp, vé tháng không bị khóa | Q110 | Vitest `ProductPicker`, `BuyTicketFlow` | Đạt |
+| T-PN2 | Thẻ thông báo không có chữ "hoàn" | Q113, Q116 | Vitest | Đạt |
+| T-PN3 | `FREE_*` `APPROVED`: màn miễn phí, không có bộ chọn vé | Q111 | Vitest `BuyTicketFlow` (đã có) | Đạt (ca BuyTicketFlow hiện có) |
+| T-PN4 | `PRIORITY_*` `APPROVED`: vẫn vào mua vé giá ưu tiên | Q111 | Vitest `BuyTicketFlow` (đã có) | Đạt ở server (T-SV1); mức màn chưa có ca cho hồ sơ `PRIORITY_*` `APPROVED` |
+| T-SV1 | Server: hồ sơ `PENDING`, đơn có vé tháng: tạo đơn 201, giá `STANDARD` | Q110 | `TicketOrderPendingReviewScenarioTest` (cần Postgres) | Đạt |
+| T-SV2 | Server: thanh toán đơn vé tháng khi `PENDING` thành công | Q110 | cùng lớp | Đạt |
+| T-SV3 | Server: `FREE_*` `APPROVED` tạo đơn: 409 `ACTIVE_FREE_ENTITLEMENT_EXISTS` | Q111 | cùng lớp | Đạt |
+| T-SV4 | Kệ giá không còn trường `blockedByPendingReview` | Q110 | `docs/api` xuất lại | Đạt |
+
+Screens (kiểm bằng mắt sau `approve ui`): Confirm (thẻ ảnh, nút sửa), "đã nộp", thẻ thông báo ở màn chọn vé (điện thoại 360px và máy tính).
+
+## Bổ sung 10/12/2026: staff chọn lỗi khi từ chối (SPECS §4.17, PLAN §17)
+
+| Mã | Hành vi | Nguồn | Cách kiểm | Kết quả |
+|---|---|---|---|---|
+| T-RJ1 | Từ chối với `PROOF`: hồ sơ `REJECTED`, căn cước `PENDING` giữ nguyên | Q118 | JUnit `EntitlementReviewServiceImpl` | Thay bởi T-PR (SPECS 4.18) |
+| T-RJ2 | Từ chối với `IDENTITY` hoặc `BOTH`: hồ sơ và căn cước `PENDING` mới nhất đều `REJECTED`, cùng lý do | Q118 | JUnit | Thay bởi T-PR |
+| T-RJ3 | `IDENTITY` hoặc `BOTH` khi căn cước đã `APPROVED`: 409 `ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING`, hồ sơ vẫn `PENDING` | Q119 | JUnit | Thay bởi T-PR |
+| T-RJ4 | Không gửi `rejectScope`: `FREE_ELDERLY` từ chối cả căn cước `PENDING`, loại khác chỉ hồ sơ | Q117 | JUnit (ca hiện có) | Thay bởi T-PR |
+| T-RJ5 | Màn staff: hai lựa chọn có căn cước bị khóa khi căn cước không `PENDING`; chọn lỗi rồi gửi đúng `rejectScope` | Q117, Q119 | Vitest `EntitlementReviewPanel` | Thay bởi T-PR8 |
+| T-RJ6 | Khách vào lại sau từ chối: căn cước `REJECTED` hiện form, căn cước đã duyệt hiện thẻ lý do và ảnh; màn mua vé không hiện thông báo từ chối | Q120 | Vitest `EntitlementRegistrationFlow`, `BuyTicketFlow` | Thay bởi T-PR8 |
+
+## Bổ sung 10/12/2026: duyệt từng phần (SPECS §4.18, PLAN §18). Thay T-RJ1 đến T-RJ6
+
+| Mã | Hành vi | Nguồn | Cách kiểm | Kết quả |
+|---|---|---|---|---|
+| T-PR1 | Từ chối với phần `PROOF`: file minh chứng `REJECTED` kèm ghi chú, ảnh mặt `ACCEPTED`, căn cước `PENDING` giữ nguyên, hồ sơ `REJECTED` | Q125, Q128, Q129 | JUnit `EntitlementReviewServiceImpl` | Đạt |
+| T-PR2 | Từ chối với phần `IDENTITY`: căn cước `PENDING` bị từ chối với ghi chú của khung căn cước | Q125 | JUnit | Đạt |
+| T-PR3 | Phần `IDENTITY` khi căn cước đã duyệt: 409, không đổi gì | Q127 | JUnit | Đạt |
+| T-PR4 | Phần `PROOF` cho `FREE_ELDERLY` hoặc phần thiếu ghi chú: 422 `ENTITLEMENT_REJECT_PART_INVALID` | Q125 | JUnit | Đạt |
+| T-PR5 | Duyệt khi căn cước `PENDING` (loại không phải `FREE_ELDERLY`): căn cước được duyệt, mọi file `ACCEPTED` | Q130 | JUnit | Đạt |
+| T-PR6 | Nộp lại với `reuseFromEntitlementId`, không gửi minh chứng: hồ sơ mới có minh chứng và ảnh mặt Đạt chép từ hồ sơ cũ; minh chứng cũ bị từ chối thì 422 | Q129 | Scenario (Postgres) | Đạt |
+| T-PR7 | Hồ sơ miễn giảm nộp được khi căn cước của người từ 60 tuổi còn `PENDING`, và duyệt hồ sơ thì duyệt luôn căn cước; chưa có căn cước thì 422 `ENTITLEMENT_VERIFICATION_REQUIRED` (`holdForReview` đã gỡ theo Q134) | Q130, Q134 | `EntitlementPartReviewScenarioTest` (2 ca) | Đạt |
+| T-PR8 | Màn staff: ba khung, Duyệt chỉ bật khi mọi khung Đạt, Không đạt đòi ghi chú, căn cước đã duyệt hiện "Đã xác thực"; màn khách mở đúng bước bị từ chối; nút con mắt mở hộp xem | Q125, Q127, Q129, Q131 | Vitest | Đạt |
+
+### Kết quả chạy lát 10/12/2026 (bước 4)
+
+| Lệnh | Kết quả |
+|---|---|
+| `bash scripts/unipass.sh test TicketOrderPendingReviewScenarioTest` | 8 ca, đạt |
+| `bash scripts/unipass.sh test EntitlementReviewPartsTest,EntitlementReviewSeniorTest,IdentityVerificationUnitTest` | 22 ca, đạt |
+| `bash scripts/unipass.sh test IdentityRejectCascadeTest` | 2 ca, đạt |
+| `bash scripts/unipass.sh test EntitlementPartReviewScenarioTest` | 5 ca, đạt |
+| `bash scripts/unipass.sh test SchemaMigrationTest` | 31 ca, đạt (V58 trên CSDL rỗng) |
+| `bash scripts/unipass.sh test` (toàn bộ) | 1532 ca; 8 hỏng và 4 không dựng được ngữ cảnh, đều ngoài lát này: `Uni95Journey*`, `TicketDemoSeedScenarioTest` (luật vé dài hạn cần căn cước đã xác thực). `SchemaMigrationTest` đã sửa kỳ vọng 56 thành 58 và đạt |
+| `npx vitest run` (toàn bộ) | 730 ca; 710 đạt, 20 hỏng ở 10 file, đều hỏng từ trước (cổng soát vé, menu, thông báo, đăng nhập, `IdentityReviewPanel`) |
+| `npx tsc --noEmit` | sạch |
+| `npm run build` | biên dịch, kiểm kiểu và sinh trang qua; dừng ở cảnh báo bảo mật phiên bản Next.js (ngoài lát này) |
+| `bash scripts/unipass.sh docs` | `export=ok`, `check=ok` |
+
+| Mã | Hành vi | Nguồn | Cách kiểm | Kết quả |
+|---|---|---|---|---|
+| T-RJ7 | Từ chối căn cước ở màn riêng thì hồ sơ miễn giảm `PENDING` bị từ chối theo cùng lý do (`IdentityRejectCascadeTest`, 2 ca). Hiện chỉ chạy qua service vì server chưa có controller `/identities` (REVIEW R1, câu hỏi Q-S2) | Q123 | JUnit | Đạt (mức service) |
+| T-RJ8 | Nhãn "Ảnh khuôn mặt / Chân dung" ở màn staff và câu thông báo "chụp lại ảnh khuôn mặt" cho `FREE_ELDERLY` | Q122 | | Chưa có ca tự động |
+| T-PR4b | Ghi chú dài hơn 300 ký tự bị từ chối | Q125 | `EntitlementReviewPartsTest` | Đạt |
+| T-PR6b | Nộp lại kèm minh chứng mới mà thiếu thông tin liên hệ bị từ chối | Q129 (REVIEW R4) | `EntitlementPartReviewScenarioTest` | Đạt |
+| T-ID1 | Hồ sơ `PENDING`: trả ảnh căn cước đang chờ duyệt đúng loại ảnh, mỗi lần tải ghi nhật ký có mã nhân viên | Q135 | `PassengerFacePhotoIdDownloadTest` | Đạt |
+| T-ID2 | Hồ sơ đã quyết định: 404, không đọc ảnh, không ghi nhật ký | Q135 | `PassengerFacePhotoIdDownloadTest` | Đạt |
+| T-ID3 | Căn cước `REJECTED` không bao giờ được trả | Q133 | `PassengerFacePhotoIdDownloadTest` | Đạt |
+| T-FL1 | Nộp dở: hồ sơ đã có trên server mà ảnh mặt chưa tới thì khách chỉ gửi lại ảnh, không bị kẹt (REVIEW R2) | Q112 | | Chưa có ca tự động |

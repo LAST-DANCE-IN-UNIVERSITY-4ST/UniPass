@@ -31,6 +31,8 @@ export type SubmitEntitlementInput = {
   photoExtra?: File
   /** Version of the privacy policy the passenger agreed to (UNI-97 Q81). */
   policyVersion: string
+  /** Rejected application whose passed face photos are copied (UNI-97 SPECS 4.18 Q129). */
+  reuseFromEntitlementId?: string
 }
 
 /** The proof photos are shrunk at the same time before they are sent (UNI-86 Q6). */
@@ -51,6 +53,7 @@ export async function submitEntitlementApplication(input: SubmitEntitlementInput
   if (input.documentExpiry) form.append("documentExpiry", input.documentExpiry)
   form.append("photoEvidence", photoEvidence)
   if (photoExtra) form.append("photoExtra", photoExtra)
+  if (input.reuseFromEntitlementId) form.append("reuseFromEntitlementId", input.reuseFromEntitlementId)
   return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 
@@ -88,11 +91,32 @@ export function approveEntitlement(id: string, confirmedDateOfBirth?: string): P
   })
 }
 
-export function rejectEntitlement(id: string, rejectReason: string): Promise<EntitlementApplicationDto> {
+/** A part of an application that staff judge on its own (UNI-97 SPECS 4.18 Q125). */
+export type ReviewPart = "IDENTITY" | "PROOF" | "FACE"
+
+/** Staff turn an application down part by part, each part with its own note; parts not listed passed. */
+export function rejectEntitlement(id: string, parts: { part: ReviewPart; reason: string }[]): Promise<EntitlementApplicationDto> {
   return apiRequest<EntitlementApplicationDto>(`/entitlements/${id}/reject`, {
     method: "POST",
-    body: { rejectReason },
+    body: { parts },
   })
+}
+
+/**
+ * Files again after a part-by-part rejection when the proof passed: the server copies the passed proof and face photos from the
+ * rejected application (UNI-97 SPECS 4.18 Q129).
+ */
+export function resubmitKeepingProof(input: {
+  entitlementCode: string
+  reuseFromEntitlementId: string
+  policyVersion: string
+}): Promise<EntitlementApplicationDto> {
+  const form = new FormData()
+  form.append("entitlementCode", input.entitlementCode)
+  form.append("policyAccepted", "true")
+  form.append("policyVersion", input.policyVersion)
+  form.append("reuseFromEntitlementId", input.reuseFromEntitlementId)
+  return apiFormRequest<EntitlementApplicationDto>("/passengers/me/entitlements", form)
 }
 
 /** Absolute URL for staff evidence download (cookie session). */

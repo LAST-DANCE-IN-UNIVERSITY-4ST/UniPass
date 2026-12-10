@@ -666,6 +666,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data[].evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data[].evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data[].evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data[].evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data[].evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data[].issuerName` | string |  |  |
@@ -675,6 +677,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
+| `data[].passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data[].rejectReason` | string |  |  |
 | `data[].reviewedAt` | string date-time |  |  |
 | `data[].reviewedBy` | string uuid |  |  |
@@ -717,6 +720,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
@@ -726,6 +731,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -776,6 +782,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
@@ -785,6 +793,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -856,7 +865,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 **Reject a pending entitlement application**
 
-Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.
+Needs ENTITLEMENT:REVIEW. Send parts (IDENTITY, PROOF, FACE), each with its own note; parts not listed pass. Older clients send one rejectReason. Source: UNI-102 Q8 b; UNI-97 SPECS §4.18.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 
@@ -870,15 +879,19 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `rejectReason` | string | yes | length >= 0. length <= 300. example `"Ảnh thẻ sinh viên không rõ"` |
+| `parts` | RejectPart[] |  | The parts staff found wrong (IDENTITY, PROOF, FACE), each with its note. Parts not listed passed |
+| `parts[].part` | enum (IDENTITY, PROOF, FACE) | yes | example `"PROOF"` |
+| `parts[].reason` | string | yes | length >= 0. length <= 300. example `"Thẻ sinh viên đã hết hạn"` |
+| `rejectReason` | string |  | One reason for the whole application. Used only when parts is empty (older clients). length >= 0. length <= 300. example `"Ảnh thẻ sinh viên không rõ"` |
 
 **Responses**
 
 | Status | Meaning |
 |---|---|
 | 200 | Rejected application. |
-| 400 | Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED). |
-| 409 | Not PENDING (ENTITLEMENT_NOT_PENDING). |
+| 400 | No parts and no reason (ENTITLEMENT_REJECT_REASON_REQUIRED). |
+| 409 | Not PENDING (ENTITLEMENT_NOT_PENDING), or the IDENTITY part while the citizen ID is not PENDING (ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING). |
+| 422 | A part has no file in this application, is listed twice or has no note (ENTITLEMENT_REJECT_PART_INVALID). |
 
 **Response data (200)**
 
@@ -893,6 +906,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
@@ -902,6 +917,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -938,6 +954,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data[].evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data[].evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data[].evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data[].evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data[].evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data[].evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data[].issuerName` | string |  |  |
@@ -947,6 +965,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data[].passengerEntitlementId` | string uuid | yes |  |
 | `data[].passengerFullName` | string |  | Passenger display name at review time |
 | `data[].passengerId` | string uuid | yes |  |
+| `data[].passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data[].rejectReason` | string |  |  |
 | `data[].reviewedAt` | string date-time |  |  |
 | `data[].reviewedBy` | string uuid |  |  |
@@ -968,20 +987,21 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `entitlementCode (query)` | string | yes | EntitlementCode from the catalog |
-| `fullName (query)` | string | yes | Full name |
-| `dateOfBirth (query)` | string date | yes | Date of birth (ISO) |
-| `phoneNumber (query)` | string | yes | Contact phone |
+| `fullName (query)` | string |  | Full name. May be left out only with reuseFromEntitlementId |
+| `dateOfBirth (query)` | string date |  | Date of birth (ISO). May be left out only with reuseFromEntitlementId |
+| `phoneNumber (query)` | string |  | Contact phone. May be left out only with reuseFromEntitlementId |
 | `issuerName (query)` | string |  | School / UBND / company name |
 | `issuerReference (query)` | string |  | Student id, certificate number, or employee code |
 | `documentExpiry (query)` | string |  | Expiry printed on the proof (student card / worker confirm / …) |
 | `policyAccepted (query)` | boolean |  | True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED) |
 | `policyVersion (query)` | string |  | Version of the policy that was shown, like 2026.1. Required |
+| `reuseFromEntitlementId (query)` | string uuid |  | The passenger's rejected application whose passed parts are copied. UNI-97 SPECS §4.18 Q129 |
 
 **Body**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `photoEvidence` | string binary | yes | Primary proof JPEG/PNG/WEBP |
+| `photoEvidence` | string binary |  | Primary proof JPEG/PNG/WEBP. May be left out only with reuseFromEntitlementId when the old proof passed |
 | `photoExtra` | string binary |  | Optional second page (FREE_POOR) |
 
 **Responses**
@@ -991,7 +1011,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | 201 | PENDING application created. |
 | 404 | Passenger or type missing. |
 | 409 | Pending or active APPROVED already exists (ENTITLEMENT_PENDING_EXISTS / ENTITLEMENT_ACTIVE_EXISTS). |
-| 422 | Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY). |
+| 422 | Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY), or the old proof cannot be reused (ENTITLEMENT_REUSE_INVALID). |
 
 **Response data (201)**
 
@@ -1006,6 +1026,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
@@ -1015,6 +1037,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -1105,6 +1128,8 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.evidenceFiles` | EntitlementEvidenceResponse[] |  |  |
 | `data.evidenceFiles[].documentType` | string | yes | example `"STUDENT_CARD"` |
 | `data.evidenceFiles[].evidenceId` | integer int64 | yes | example `1` |
+| `data.evidenceFiles[].rejectReason` | string |  | Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125. example `"Thẻ sinh viên đã hết hạn"` |
+| `data.evidenceFiles[].reviewStatus` | string |  | ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128. example `"REJECTED"` |
 | `data.evidenceFiles[].sha256` | string | yes | example `"ab12…"` |
 | `data.evidenceFiles[].uploadedAt` | string date-time | yes |  |
 | `data.issuerName` | string |  |  |
@@ -1114,6 +1139,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.passengerEntitlementId` | string uuid | yes |  |
 | `data.passengerFullName` | string |  | Passenger display name at review time |
 | `data.passengerId` | string uuid | yes |  |
+| `data.passengerIdentityReviewStatus` | string |  | Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119 |
 | `data.rejectReason` | string |  |  |
 | `data.reviewedAt` | string date-time |  |  |
 | `data.reviewedBy` | string uuid |  |  |
@@ -1476,6 +1502,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.idNumber` | string |  | CCCD/CMND number |
 | `data.issueDate` | string |  | Issue date (mặt sau) |
 | `data.nationality` | string |  | Nationality |
+| `data.placeOfIssue` | string |  | Issuing authority printed on the back (nơi cấp) |
 | `data.placeOfOrigin` | string |  | Place of origin (quê quán) |
 | `data.placeOfResidence` | string |  | Place of residence (thường trú) |
 | `data.sex` | string |  | Sex / gender |
@@ -1904,7 +1931,7 @@ None.
 
 **Download the citizen ID photo of the rider behind an application**
 
-Needs ENTITLEMENT:REVIEW. side is front or back.
+Needs ENTITLEMENT:REVIEW. side is front or back. Only while the application is PENDING (404 EVIDENCE_NOT_FOUND otherwise); every download is written to tblSystemLog. UNI-97 SPECS §4.18 Q135.
 
 Authentication: cookie `SESSION` (`sessionCookie`)
 

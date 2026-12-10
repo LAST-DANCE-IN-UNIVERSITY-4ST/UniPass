@@ -4,6 +4,8 @@ Người phụ trách: Tuấn Anh
 Mã Jira: UNI-90 (phần C, mở lại 08/12/2026; thay phần B hoàn tiền của 17/11/2026)
 Nguồn tham chiếu: Tài liệu phân tích yêu cầu của chức năng, mục 4e; thiết kế cơ sở dữ liệu nhóm bán vé và nhóm doanh thu bù trừ, nhật ký thay đổi thiết kế dòng 08/12/2026 (xem danh sách cuối file). Tên file giữ nguyên "hoàn tiền miễn giảm" vì đổi tên cần người vận hành quyết; nội dung đã đổi.
 
+> **Cập nhật 10/12/2026 (UNI-97 mục 4.16, Q110):** quy tắc chặn mua vé tháng khi hồ sơ chờ duyệt trong trang này **đã bị bỏ**. Hồ sơ chờ duyệt vẫn mua được mọi vé giá phổ thông; vé đó dùng đến hết hạn, không hoàn, không đổi giá lùi. Xem `uni-97-dang-ky-mien-giam.md`. Phần còn lại của trang giữ như lúc viết (08/12/2026). Các tên `ENTITLEMENT_REVIEW_PENDING`, `blockedByPendingReview`, `refuseWhenReviewPending`, `refuseMonthlyPassWhenReviewPending` nhắc trong trang này **đã gỡ khỏi mã** (`.vibe/UNI-97/PLAN.md` mục 16.1; kiểm bằng `docs/api`, không còn trường `blockedByPendingReview`). Hồ sơ nộp có thêm duyệt từng phần, xem `uni-97-dang-ky-mien-giam.md`.
+
 # Chương 2 — Phân tích và thiết kế: không hoàn chênh lệch, chặn mua vé tháng khi hồ sơ miễn giảm đang chờ duyệt
 
 Chương này nêu tác nhân và yêu cầu, quy tắc chặn mua kèm hai ví dụ có số, luồng xử lý, dữ liệu bị bỏ và dữ liệu giữ lại, câu chữ cho khách, việc chia doanh thu và các điểm chưa chốt.

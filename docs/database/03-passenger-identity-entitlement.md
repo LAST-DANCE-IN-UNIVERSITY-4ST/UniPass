@@ -201,6 +201,8 @@ Ràng buộc: `EX (PassengerId =, EntitlementTypeId =, daterange(ValidFrom, Vali
 | Sha256 | char(64) | NN | | Chống chỉnh sửa |
 | UploadedAt | timestamptz | NN | | |
 | RetentionUntil | date | NULL | | Hết hạn lưu trữ theo chính sách dữ liệu cá nhân |
+| ReviewStatus | varchar(10) | NULL | | `ACCEPTED`, `REJECTED`; rỗng khi chưa duyệt. Nhân viên chấm từng phần của hồ sơ (UNI-97 §4.18 Q128) |
+| RejectReason | varchar(300) | NULL | | Ghi chú của nhân viên khi phần này bị từ chối |
 
 ### 4.7 `tblPassengerConsent` (AC-MIN)
 
@@ -249,3 +251,4 @@ Gợi ý vé bằng AI (`tblTicketRecommendation`, domain 10) chỉ chạy khi c
 | 2026-12-04 | UNI-97 Q82 | `tblPassengerConsent` vào **code P0** (migration V53), đúng bảng §4.7, **không đổi cột**. Ghi một dòng `PRIVACY` mỗi lần hành khách gửi CCCD hoặc hồ sơ miễn giảm sau khi tích đồng ý chính sách | Người vận hành chọn "Đưa tblPassengerConsent vào P0" ngày 04/12/2026; cần bằng chứng đồng ý theo NĐ 13/2023/NĐ-CP. `WithdrawnAt` chưa có màn rút lại (designed, not built) |
 | 2026-12-07 | UNI-97 §4.15 (Q101, Q102, Q104) | **Không đổi lược đồ.** Ảnh mặt chỉ được tính khi nằm trên căn cước `APPROVED` hoặc hồ sơ ưu tiên `APPROVED`, không tính hồ sơ `PENDING`. Duyệt hồ sơ `FREE_ELDERLY` (nhân viên, cần ảnh mặt): đủ 60 tuổi tính đến ngày duyệt, nhân viên được sửa ngày sinh (ghi vào `tblPassengerIdentity.IdDateOfBirth` và `tblPassenger.DateOfBirth`, một dòng `tblSystemLog` nêu ngày cũ và mới), đồng thời duyệt căn cước `PENDING`; từ chối hồ sơ này cũng từ chối căn cước `PENDING` để khách nộp lại | Người vận hành chốt Q101, Q102, Q104 ngày 07/12/2026; hội đồng cần vết ai sửa ngày sinh. Người phụ trách bảng: Bảo |
 | 2026-12-07 | — (tham chiếu vận hành) | Quy tắc §6 mục 5 | Ghi SLA duyệt 2–5 ngày làm việc (TRAMOC) và khuyến nghị chờ duyệt trước khi mua vé ưu tiên/liên thông | Người vận hành yêu cầu ghi lưu ý hệ thống vé HN ngày 07/12/2026 | Chỉ tài liệu | — |
+| 2026-12-10 | UNI-97 §4.18 (Q125 đến Q131) | **Thêm hai cột** `ReviewStatus` (`ACCEPTED`, `REJECTED`, cho phép rỗng) và `RejectReason` (varchar(300)) vào `tblEntitlementEvidence` (migration V58, không xóa hay đổi tên cột nào). Nhân viên duyệt hồ sơ miễn giảm theo ba khung: căn cước, giấy tờ minh chứng, ảnh khuôn mặt, mỗi khung Đạt hoặc Không đạt kèm ghi chú riêng. Trạng thái từng phần nằm trên từng file; căn cước dùng cột `ReviewStatus`, `RejectReason` đã có của `tblPassengerIdentity`. Hồ sơ bị từ chối thì khách chỉ nộp lại phần Không đạt, server chép các file không bị từ chối sang hồ sơ mới | Người vận hành (Tuấn Anh) chọn "trạng thái trên từng file minh chứng" ngày 10/12/2026. Chức năng gốc (duyệt, từ chối kèm lý do, lưu minh chứng) giữ nguyên; thêm khả năng từ chối từng phần |

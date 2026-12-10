@@ -1,4 +1,37 @@
-# UNI-97 Delivery (bản nháp, chưa qua bước 5)
+# UNI-97 Delivery
+
+## Mục 4.16 đến 4.18: đăng ký miễn giảm không mất dữ liệu, hồ sơ chờ duyệt vẫn mua vé, nhân viên duyệt từng phần (10/12/2026)
+
+- **Có đổi lược đồ (thêm cột, không bỏ gì):** migration `V58__entitlement_evidence_review.sql` thêm `ReviewStatus` (`ACCEPTED`, `REJECTED`, cho phép rỗng, có CHECK) và `RejectReason` (varchar(300)) vào `tblEntitlementEvidence`. Không xóa hay đổi tên cột nào. Chức năng gốc (duyệt, từ chối kèm lý do, lưu minh chứng) giữ nguyên; thêm khả năng từ chối từng phần. Ghi ở `docs/database/03-passenger-identity-entitlement.md` §4.6 và §7.
+- **Hành vi:**
+  - Nháp đăng ký lưu trong IndexedDB của trình duyệt (khóa theo tài khoản, 7 ngày, xóa khi nộp xong, đăng xuất hoặc khi server đã có hồ sơ); vào lại mở thẳng màn xác nhận (Q109, Q115).
+  - Hồ sơ `PENDING` không chặn mua vé: bỏ chặn ở `createOrder`, `payOrder`, bỏ mã lỗi `ENTITLEMENT_REVIEW_PENDING` và cờ `blockedByPendingReview` của kệ giá; giá phổ thông không đổi. `FREE_*` `APPROVED` vẫn 409 `ACTIVE_FREE_ENTITLEMENT_EXISTS`. Thay quyết định UNI-90 E2, E6, E9 (Q110, Q111, Q113). Ghi ở `docs/database/06-ticket-sales.md` §1.1 và §7.
+  - Nhân viên chấm ba phần (căn cước, minh chứng, ảnh khuôn mặt), mỗi phần Đạt hoặc Không đạt kèm ghi chú riêng; duyệt khi mọi phần Đạt và duyệt luôn căn cước đang `PENDING`; từ chối theo `parts` (Q125 đến Q130).
+  - Khách nộp lại chỉ phần Không đạt; server chép file không bị từ chối (`reuseFromEntitlementId`, Q129, Q137). Nộp dở (hồ sơ có mà ảnh mặt chưa tới) thì chỉ gửi lại ảnh.
+  - Căn cước eKYC tự duyệt ở mọi luồng, người từ 60 tuổi chờ nhân viên (Q134). Từ chối căn cước ở mức service thì hồ sơ miễn giảm `PENDING` bị từ chối theo (Q123; chưa có đường HTTP vì không có controller `/identities`, Q136).
+  - Ảnh căn cước cho nhân viên: chỉ khi hồ sơ `PENDING`, mỗi lần tải ghi `tblSystemLog` (Q133, Q135).
+  - Giao diện: thông báo ngắn ở màn mua vé, nút con mắt xem hồ sơ đã nộp, màn đã nộp chỉ có trạng thái và nút "Về trang chủ", màn nhân viên ba khung; bỏ câu giới thiệu và hai dòng chữ ở màn chọn vé; mua vé tự sang chọn vé khi eKYC vừa duyệt căn cước.
+- **Endpoint đổi** (đã xuất `docs/api/`, `check=ok`): `POST /entitlements/{id}/reject` nhận `parts` (vẫn nhận `rejectReason` cho client cũ); `POST /passengers/me/entitlements` nhận `reuseFromEntitlementId`; `GET /ticket-products/shelf` bỏ `blockedByPendingReview`; `GET /entitlements/{id}/id-photo/{side}` chỉ cho hồ sơ `PENDING`; mã lỗi mới `ENTITLEMENT_REJECT_PART_INVALID` (422), `ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING` (409), `ENTITLEMENT_REUSE_INVALID` (422).
+- **Lệnh và kết quả (10/12/2026):**
+  - `bash scripts/unipass.sh test TicketOrderPendingReviewScenarioTest` 8 ca; `EntitlementReviewPartsTest,EntitlementReviewSeniorTest,EntitlementPartReviewScenarioTest,EntitlementApplicationScenarioTest,IdentityRejectCascadeTest` 35 ca; `PassengerFacePhotoIdDownloadTest` 3 ca; `SchemaMigrationTest` 31 ca (V58 trên CSDL rỗng): đạt.
+  - `bash scripts/unipass.sh test` toàn bộ: 1532 ca, còn 8 hỏng và 4 không dựng được ngữ cảnh, đều ngoài lát này (`Uni95Journey*`; `TicketDemoSeedScenarioTest` vì luật vé dài hạn cần căn cước đã xác thực của lát 4.15).
+  - Web: `npx tsc --noEmit` sạch; `check-i18n` OK (3123 khóa); Vitest các file mới và liên quan đạt; toàn bộ 710 đạt, 20 hỏng ở 10 file đã hỏng từ trước.
+  - `bash scripts/unipass.sh docs`: `export=ok`, `check=ok`.
+  - Review: `REVIEW.md` vòng 1 `KHÔNG KHỚP` ban đầu (2 Major), đã sửa R2, R4, R5, R7, R11, R12 và Q135; `REVIEW-2.md` điểm nhẹ 1/3, không Blocker hay Major, đã sửa N1 đến N3.
+- **Chưa có test tự động:** vào lại mở thẳng màn xác nhận (T-DR5), nộp xong xóa nháp (T-DR7), nhãn và thông báo của người cao tuổi (T-RJ8), phục hồi nộp dở (T-FL1), giá ưu tiên ở mức màn (T-PN4).
+- **Còn mở:** N4 (người từ 60 tuổi có căn cước còn chờ nhận `PERIOD_PASS_IDENTITY_REQUIRED` khi mua vé ngày, tuần, tháng, theo Q100; người vận hành xác nhận); R6 (nháp chỉ bị xóa khi đăng xuất, không khi phiên hết hạn); R13 (hai thông báo khi từ chối khung căn cước); quét chip căn cước bằng NFC trên app `mobile/` là hướng phát triển, chưa xây dựng.
+- **Rủi ro khi triển khai:** server phải chạy lại để Flyway áp V58 (chỉ thêm cột, dữ liệu cũ giữ nguyên). Không có biến môi trường mới. Hồ sơ cũ có `ReviewStatus` rỗng được coi là chưa chấm.
+- **Cảnh báo ngoài lát này:** `npm run build` biên dịch, kiểm kiểu và sinh trang đều qua rồi dừng vì Next.js 16.4.3 báo phiên bản có lỗ hổng bảo mật đã biết; nâng phiên bản là đổi thư viện nên cần người vận hành duyệt.
+- **Người sở hữu bảng cần biết:** Bảo (identity, entitlement) vì đổi cách duyệt hồ sơ và thêm cột `tblEntitlementEvidence`; Tuấn Anh (vé, kệ giá).
+- Ghi tại: `docs/database/03-passenger-identity-entitlement.md` §4.6 và §7, `06-ticket-sales.md` §1.1 và §7, `docs/specs/tuan-anh/flow-dang-ky-ve-va-duyet-mien-giam.md`, `dti-ve-mien-phi-nghiep-vu.md`, overview `uni-97-dang-ky-mien-giam.md` (ba chương) và ghi chú ở ba trang `uni-90-hoan-tien-mien-giam.md`, `.vibe/UNI-97/SPECS.md` §4.16 đến §4.18 và §6.7, tệp này.
+- **Còn phải làm bởi người sở hữu sơ đồ luận văn:** sơ đồ tuần tự `seq-thu-05`, `seq-thu-06` (và `.vpp`) còn vẽ lời gọi `hasPendingApplication` đã bỏ khỏi `createOrder`, `payOrder`; chưa vẽ lại vì ngoài phạm vi lát này.
+- **Không đưa vào commit này** (thuộc việc khác hoặc không phải của task): `docs/report/**`, `docs/specs/tuan-anh/seq/**` và `uc/**` (ảnh, `.vpp`), `.cursor/skills/unipass-graduation-report/**`, `docs/overview/**/kien/**`, `docs/overview/chuong-2-phan-tich-thiet-ke/tuan-anh/uni-97-unipass-guard.md`, `frontend/package-lock.json`, việc xóa `assets/`.
+
+### Câu commit đề xuất
+
+```text
+UNI-97: save the concession registration draft in the browser, let pending applicants buy tickets, review each part of an application on its own
+```
 
 ## Thêm khóa ngoại `tblRoute.ModeId` tới `tblTransportMode` (07/12/2026)
 

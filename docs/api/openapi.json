@@ -4319,7 +4319,7 @@
     },
     "/api/v1/entitlements/{passengerEntitlementId}/id-photo/{side}": {
       "get": {
-        "description": "Needs ENTITLEMENT:REVIEW. side is front or back.",
+        "description": "Needs ENTITLEMENT:REVIEW. side is front or back. Only while the application is PENDING (404 EVIDENCE_NOT_FOUND otherwise); every download is written to tblSystemLog. UNI-97 SPECS §4.18 Q135.",
         "operationId": "downloadId",
         "parameters": [
           {
@@ -4401,7 +4401,7 @@
     },
     "/api/v1/entitlements/{passengerEntitlementId}/reject": {
       "post": {
-        "description": "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.",
+        "description": "Needs ENTITLEMENT:REVIEW. Send parts (IDENTITY, PROOF, FACE), each with its own note; parts not listed pass. Older clients send one rejectReason. Source: UNI-102 Q8 b; UNI-97 SPECS §4.18.",
         "operationId": "reject",
         "parameters": [
           {
@@ -4443,7 +4443,7 @@
                 }
               }
             },
-            "description": "Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."
+            "description": "No parts and no reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."
           },
           "401": {
             "content": {
@@ -4473,7 +4473,17 @@
                 }
               }
             },
-            "description": "Not PENDING (ENTITLEMENT_NOT_PENDING)."
+            "description": "Not PENDING (ENTITLEMENT_NOT_PENDING), or the IDENTITY part while the citizen ID is not PENDING (ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
+                }
+              }
+            },
+            "description": "A part has no file in this application, is listed twice or has no note (ENTITLEMENT_REJECT_PART_INVALID)."
           },
           "500": {
             "content": {
@@ -6943,29 +6953,29 @@
             }
           },
           {
-            "description": "Full name.",
+            "description": "Full name. May be left out only with reuseFromEntitlementId.",
             "in": "query",
             "name": "fullName",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "description": "Date of birth (ISO).",
+            "description": "Date of birth (ISO). May be left out only with reuseFromEntitlementId.",
             "in": "query",
             "name": "dateOfBirth",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "format": "date"
             }
           },
           {
-            "description": "Contact phone.",
+            "description": "Contact phone. May be left out only with reuseFromEntitlementId.",
             "in": "query",
             "name": "phoneNumber",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -7014,6 +7024,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The passenger's rejected application whose passed parts are copied. UNI-97 SPECS §4.18 Q129.",
+            "in": "query",
+            "name": "reuseFromEntitlementId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
@@ -7025,17 +7045,14 @@
                   "photoEvidence": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Primary proof JPEG/PNG/WEBP."
+                    "description": "Primary proof JPEG/PNG/WEBP. May be left out only with reuseFromEntitlementId when the old proof passed."
                   },
                   "photoExtra": {
                     "type": "string",
                     "format": "binary",
                     "description": "Optional second page (FREE_POOR)."
                   }
-                },
-                "required": [
-                  "photoEvidence"
-                ]
+                }
               }
             }
           }
@@ -7109,7 +7126,7 @@
                 }
               }
             },
-            "description": "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY)."
+            "description": "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY), or the old proof cannot be reused (ENTITLEMENT_REUSE_INVALID)."
           },
           "500": {
             "content": {
@@ -10710,7 +10727,7 @@
                 }
               }
             },
-            "description": "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS); or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING)."
+            "description": "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS)."
           },
           "422": {
             "content": {
@@ -10833,7 +10850,7 @@
                 }
               }
             },
-            "description": "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT), or the order has a month pass while a concession application is pending (ENTITLEMENT_REVIEW_PENDING)."
+            "description": "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT)."
           },
           "422": {
             "content": {
@@ -14038,6 +14055,10 @@
             "type": "string",
             "description": "Nationality."
           },
+          "placeOfIssue": {
+            "type": "string",
+            "description": "Issuing authority printed on the back (nơi cấp)."
+          },
           "placeOfOrigin": {
             "type": "string",
             "description": "Place of origin (quê quán)."
@@ -14395,6 +14416,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "passengerIdentityReviewStatus": {
+            "type": "string",
+            "description": "Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119"
+          },
           "rejectReason": {
             "type": "string"
           },
@@ -14441,6 +14466,16 @@
             "type": "integer",
             "format": "int64",
             "example": 1
+          },
+          "rejectReason": {
+            "type": "string",
+            "description": "Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125",
+            "example": "Thẻ sinh viên đã hết hạn"
+          },
+          "reviewStatus": {
+            "type": "string",
+            "description": "ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128",
+            "example": "REJECTED"
           },
           "sha256": {
             "type": "string",
@@ -17411,17 +17446,49 @@
       },
       "RejectEntitlementRequest": {
         "type": "object",
-        "description": "Reject a pending entitlement application (UNI-102 Q8 b).",
+        "description": "Reject a pending entitlement application, part by part (UNI-102 Q8 b; UNI-97 SPECS §4.18).",
         "properties": {
+          "parts": {
+            "type": "array",
+            "description": "The parts staff found wrong (IDENTITY, PROOF, FACE), each with its note. Parts not listed passed.",
+            "items": {
+              "$ref": "#/components/schemas/RejectPart"
+            },
+            "maxItems": 3,
+            "minItems": 0
+          },
           "rejectReason": {
             "type": "string",
+            "description": "One reason for the whole application. Used only when parts is empty (older clients).",
             "example": "Ảnh thẻ sinh viên không rõ",
+            "maxLength": 300,
+            "minLength": 0
+          }
+        }
+      },
+      "RejectPart": {
+        "type": "object",
+        "description": "A part staff found wrong, with its own note shown to the passenger (UNI-97 SPECS §4.18 Q125).",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "IDENTITY",
+              "PROOF",
+              "FACE"
+            ],
+            "example": "PROOF"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Thẻ sinh viên đã hết hạn",
             "maxLength": 300,
             "minLength": 0
           }
         },
         "required": [
-          "rejectReason"
+          "part",
+          "reason"
         ]
       },
       "RejectSettlementRunRequest": {
@@ -19677,10 +19744,6 @@
           "appliedRiderClass": {
             "type": "string",
             "description": "STANDARD or PRIORITY, the class this passenger pays."
-          },
-          "blockedByPendingReview": {
-            "type": "boolean",
-            "description": "True when this is a month pass and the passenger has a concession application waiting for staff; the pass cannot be bought until it is approved or rejected."
           },
           "priorityPriceVnd": {
             "type": "integer",

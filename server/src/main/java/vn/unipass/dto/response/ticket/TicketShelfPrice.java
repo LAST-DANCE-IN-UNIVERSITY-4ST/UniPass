@@ -14,7 +14,5 @@ public record TicketShelfPrice(
         @Schema(description = "STANDARD price in VND.") long standardPriceVnd,
         @Schema(description = "PRIORITY price in VND, or null when this product has no priority price.") Long priorityPriceVnd,
         @Schema(description = "STANDARD or PRIORITY, the class this passenger pays.") String appliedRiderClass,
-        @Schema(description = "The price this passenger pays today, in VND.") long appliedPriceVnd,
-        @Schema(description = "True when this is a month pass and the passenger has a concession application waiting for staff; the pass cannot be bought until it is approved or rejected.")
-        boolean blockedByPendingReview) {
+        @Schema(description = "The price this passenger pays today, in VND.") long appliedPriceVnd) {
 }

@@ -1,65 +1,58 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
+import { PendingPurchaseNotice } from "../../../src/features/tickets/components/PendingPurchaseNotice"
 import { ProductPicker } from "../../../src/features/tickets/components/ProductPicker"
-import { ticketErrorMessage } from "../../../src/features/tickets/lib/ticketErrorMessage"
-import { ApiError } from "../../../src/lib/api/apiClient"
+import type { EntitlementApplicationDto } from "../../../src/types/entitlement"
 import type { TicketShelfPrice } from "../../../src/types/ticket"
 
-// UNI-90 SPECS 4e E1, E6, E7. The shelf flag comes from the server; the screen only shows it.
-const NOTICE = /Hồ sơ của bạn đang chờ duyệt \(tối đa 03 ngày làm việc\)/
+const PENDING: EntitlementApplicationDto = {
+  passengerEntitlementId: "e-pending",
+  passengerId: "p-1",
+  passengerFullName: "Nguyễn Văn A",
+  entitlementCode: "PRIORITY_STUDENT",
+  entitlementClass: "PRIORITY",
+  approvalStatus: "PENDING",
+  validFrom: "2026-12-10",
+  sourceChannel: "APP",
+  evidenceFiles: [],
+}
 
-function shelf(blockedMonth: boolean): TicketShelfPrice[] {
-  const row = (productCode: string, price: number, blocked: boolean): TicketShelfPrice => ({
+// UNI-97 SPECS 4.16 Q110, Q113: a pending application never blocks a purchase and the notice never promises a refund.
+function shelf(): TicketShelfPrice[] {
+  const row = (productCode: string, price: number): TicketShelfPrice => ({
     productCode,
     allowsPriorityPrice: productCode === "MULTI_MONTH",
     standardPriceVnd: price,
     priorityPriceVnd: productCode === "MULTI_MONTH" ? 250000 : null,
     appliedRiderClass: "STANDARD",
     appliedPriceVnd: price,
-    blockedByPendingReview: blocked,
   })
-  return [row("MULTI_DAY", 50000, false), row("MULTI_WEEK", 200000, false), row("MULTI_MONTH", 500000, blockedMonth)]
+  return [row("MULTI_DAY", 50000), row("MULTI_WEEK", 200000), row("MULTI_MONTH", 500000)]
 }
 
-function radios(): HTMLInputElement[] {
-  return screen.getAllByRole("radio") as HTMLInputElement[]
-}
+describe("ticket picker while a concession application is pending", () => {
+  it("T-PN1 every pass can be chosen, the month pass included", () => {
+    render(<ProductPicker loading={false} shelf={shelf()} onContinue={vi.fn()} />)
 
-describe("ProductPicker while a concession application is pending", () => {
-  it("TC-14 the month pass cannot be chosen, the notice shows, day and week stay choosable", () => {
-    render(<ProductPicker loading={false} shelf={shelf(true)} onContinue={vi.fn()} />)
-
-    const [day, week, month] = radios()
-    expect(month.disabled).toBe(true)
-    expect(day.disabled).toBe(false)
-    expect(week.disabled).toBe(false)
-    expect(screen.getByText(NOTICE)).toBeTruthy()
-    expect(screen.getByText("Đang chờ duyệt hồ sơ")).toBeTruthy()
+    const radios = screen.getAllByRole("radio") as HTMLInputElement[]
+    expect(radios.every((radio) => !radio.disabled)).toBe(true)
   })
 
-  it("TC-14 the default choice moves off the blocked month pass, so continuing sends a week pass", () => {
+  it("T-PN1 continuing sends the month pass, the default choice", () => {
     const onContinue = vi.fn()
-    render(<ProductPicker loading={false} shelf={shelf(true)} onContinue={onContinue} />)
+    render(<ProductPicker loading={false} shelf={shelf()} onContinue={onContinue} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Xem giá và tiếp tục" }))
 
     expect(onContinue).toHaveBeenCalledTimes(1)
-    expect(onContinue.mock.calls[0][0]).toBe("MULTI_WEEK")
+    expect(onContinue.mock.calls[0][0]).toBe("MULTI_MONTH")
   })
 
-  it("TC-16 with no pending application nothing is blocked, no notice, no refund note", () => {
-    render(<ProductPicker loading={false} shelf={shelf(false)} onContinue={vi.fn()} />)
+  it("T-PN2 the notice shows the standard-price line and says nothing about a refund", () => {
+    render(<PendingPurchaseNotice application={PENDING} />)
 
-    expect(radios().every((radio) => !radio.disabled)).toBe(true)
-    expect(screen.queryByText(NOTICE)).toBeNull()
+    expect(screen.getByText("Hồ sơ của bạn đang chờ duyệt")).toBeTruthy()
+    expect(screen.getByText("Vé mua bây giờ tính giá phổ thông.")).toBeTruthy()
     expect(screen.queryByText(/hoàn/)).toBeNull()
-  })
-
-  it("TC-15 a 409 ENTITLEMENT_REVIEW_PENDING from the server shows its Vietnamese text", () => {
-    const error = new ApiError(409, "Hồ sơ đang chờ duyệt (tối đa 03 ngày làm việc), tạm thời chưa thể mua vé tháng.")
-
-    expect(ticketErrorMessage(error, (_key, options) => String(options?.fallback ?? ""))).toBe(
-      "Hồ sơ đang chờ duyệt (tối đa 03 ngày làm việc), tạm thời chưa thể mua vé tháng.",
-    )
   })
 })

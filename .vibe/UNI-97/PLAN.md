@@ -526,3 +526,117 @@ Server đã mở QR không kiểm số dư (Q97) nhưng web còn khóa QR theo s
 | `frontend/tests/features/card/qrPassGate.test.ts` (mới) | Test T-QR4 |
 | `server/.../controller/EntitlementReviewController.java` | Thêm 422 vào `@ApiResponses` của `approve` (REVIEW-2 N3) |
 
+
+## 16. Đăng ký miễn giảm: nháp trên trình duyệt, hồ sơ chờ duyệt vẫn mua được vé (SPECS §4.16, Q109 đến Q116), 10/12/2026
+
+Không đổi schema, không có endpoint mới. Giá phía server không đổi (người chưa `APPROVED` đã trả giá `STANDARD` qua `RiderClassSelector`). Không chạm công thức tiền, giữ hoặc hoàn tiền, phân bổ.
+
+### 16.1 Backend: bỏ chặn khi `PENDING` (Q110, đảo UNI-90 E2, E6, E9)
+
+| File | Việc |
+|---|---|
+| `server/.../service/impl/TicketOrderServiceImpl.java` | Xóa `refuseMonthlyPassWhenReviewPending`, `refuseMonthlyOrderWhenReviewPending`, `refuseWhenReviewPending` và hai chỗ gọi; bỏ import hoặc trường không còn dùng. Giữ `refuseWhenFreeEntitled` (Q111) |
+| `server/.../exception/ErrorCode.java` | Xóa `ENTITLEMENT_REVIEW_PENDING` |
+| `server/.../service/impl/TicketPriceServiceImpl.java`, `dto/response/ticket/TicketShelfPrice.java` | Bỏ cờ `blockedByPendingReview` và phép gọi `hasPendingApplication` ở `listShelf` |
+| `server/.../service/EntitlementService.java`, `EntitlementServiceImpl.java` | Giữ `hasPendingApplication` (còn là truy vấn hợp lệ). Không xóa để khỏi sửa sơ đồ luận văn ngoài phạm vi; ghi vào SPECS §6.7 là chưa có chỗ gọi |
+| `server/.../controller/TicketOrderController.java` | Sửa chữ 409 ở `@ApiResponses` của createOrder, payOrder (bỏ ý "vé tháng khi hồ sơ chờ") |
+| `server/src/test/.../wallet/TicketOrderPendingReviewScenarioTest.java` | Viết lại: hồ sơ `PENDING` mua được vé tháng, ngày, tuần giá `STANDARD`; `payOrder` cũng qua; `FREE_*` `APPROVED` vẫn 409 `ACTIVE_FREE_ENTITLEMENT_EXISTS` |
+
+### 16.2 Frontend: nháp trên trình duyệt (Q109, Q112, Q115)
+
+| File | Việc |
+|---|---|
+| `frontend/src/lib/storage/registrationDraft.ts` (mới) | IndexedDB thuần, không thêm thư viện: `saveRegistrationDraft`, `loadRegistrationDraft`, `clearRegistrationDraft`, `clearAllRegistrationDrafts`. Khóa theo `userAccountId`, hạn 7 ngày, lưu `File` (structured clone). Không có IndexedDB hoặc lỗi thì trả `null`, im lặng |
+| `frontend/src/features/home/components/EntitlementRegistrationFlow.tsx` | Khi tới Confirm (`awaitingFile` và chưa `submitted`) thì lưu nháp (căn cước, minh chứng, ảnh mặt, `skipProof`, `includeFace`). Lúc khởi động, nếu server chưa có hồ sơ `PENDING`/`APPROVED` và có nháp còn hạn thì khôi phục và mở thẳng Confirm. Xóa nháp khi nộp xong. Server có hồ sơ `PENDING`/`APPROVED` thì xóa nháp cũ |
+| `frontend/src/services/authService.ts` | `logout` gọi `clearAllRegistrationDrafts()` |
+| `frontend/src/features/home/components/EntitlementRegistrationDone.tsx` | Màn Confirm gọn: thẻ ảnh có nút "sửa" từng mục, bỏ `Descriptions`, nút Quay lại và Nộp ở đáy. Màn "đã nộp": biểu tượng, một dòng, nút "Về trang chủ", không có nút Nộp (Q112) |
+
+### 16.3 Frontend: mua vé khi `PENDING` (Q110, Q111, Q113, Q116)
+
+| File | Việc |
+|---|---|
+| `frontend/src/features/tickets/components/PendingPurchaseNotice.tsx` (mới) | Thẻ thông báo ngắn ở đầu màn chọn vé: một dòng giá chuẩn, không hứa hoàn |
+| `frontend/src/features/tickets/components/BuyTicketFlow.tsx` | Bỏ pha `pendingReview`, `freePending`, nhánh `PendingReviewNotice`; hồ sơ `PENDING` thì vào màn chọn vé như thường kèm thẻ thông báo. `FREE_*` `APPROVED` vẫn ra màn miễn phí |
+| `frontend/src/features/tickets/components/ProductPicker.tsx` | Bỏ `blockedByPendingReview`, nhãn "Đang chờ duyệt hồ sơ", câu chặn vé tháng |
+| `frontend/src/types/ticket.ts`, `lib/ticketErrorMessage.ts` | Bỏ `blockedByPendingReview`, mã `ENTITLEMENT_REVIEW_PENDING` |
+| `frontend/src/features/tickets/components/PendingReviewNotice.tsx` | Chỉ còn dùng cho màn "đã nộp" của đăng ký (một dòng, nút về trang chủ) |
+| `frontend/src/lib/i18n/dictionaries/vi.json`, `en.json` | Khóa mới, bỏ khóa không còn dùng, câu ngắn, xưng "bạn", không gạch dài |
+
+### 16.4 Tài liệu (bước 4)
+
+`docs/database/06-ticket-sales.md` (dòng 24 và nhật ký thay đổi thiết kế), `docs/specs/tuan-anh/flow-dang-ky-ve-va-duyet-mien-giam.md` (dòng 10), `docs/specs/tuan-anh/dti-ve-mien-phi-nghiep-vu.md` (dòng 19), trang `docs/overview/` của UNI-90 và UNI-97, `.vibe/UNI-90/SPECS.md` (ghi E2/E6/E9 bị thay bởi UNI-97 Q110), `docs/api/` xuất lại, `DELIVERY.md`.
+
+### 16.5 API docs
+
+`@ApiResponses` của hai endpoint ở §16.1; xuất lại bằng `scripts/unipass.sh docs` (cần Postgres; nếu môi trường không có thì báo người vận hành chạy).
+
+- Bổ sung 10/12/2026 theo lời người vận hành: `frontend/src/features/identity/components/VerifiedIdentityPhotos.tsx` (mới), `IdentityVerifySection.tsx` (thêm ảnh căn cước vào thẻ đã xác thực), `EntitlementRegistrationFlow.tsx` (mở ở bước căn cước kèm lý do khi hồ sơ mới nhất bị từ chối).
+
+## 17. Staff chọn lỗi khi từ chối hồ sơ miễn giảm (SPECS §4.17, Q117 đến Q120), 10/12/2026
+
+Không đổi schema. Không chạm tiền.
+
+### 17.1 Backend
+
+| File | Việc |
+|---|---|
+| `server/.../dto/request/entitlement/EntitlementRejectScope.java` (mới) | Enum `IDENTITY`, `PROOF`, `BOTH` |
+| `server/.../dto/request/entitlement/RejectEntitlementRequest.java` | Thêm `rejectScope` tùy chọn |
+| `server/.../service/EntitlementReviewService.java`, `service/impl/EntitlementReviewServiceImpl.java` | `reject` nhận `scope`. A, C: căn cước `PENDING` mới nhất bị từ chối cùng lý do, nếu không có căn cước `PENDING` thì 409; B: không đụng căn cước. Không có `scope` thì cách cũ. Nội dung thông báo cho khách theo lựa chọn. Hồ sơ trả về có `passengerIdentityReviewStatus` |
+| `server/.../exception/ErrorCode.java` | `ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING` (409) |
+| `server/.../dto/response/entitlement/EntitlementApplicationResponse.java`, `mapper/PassengerEntitlementMapper.java` | Trường `passengerIdentityReviewStatus` (chỉ điền cho hồ sơ `PENDING`) để màn staff biết có cho chọn A, C |
+| `server/.../controller/EntitlementReviewController.java` | Truyền `rejectScope`; ghi 409 mới ở `@ApiResponses` |
+
+### 17.2 Frontend
+
+| File | Việc |
+|---|---|
+| `frontend/src/services/entitlementService.ts`, `types/entitlement.ts` | `rejectEntitlement(id, reason, scope)`, trường `passengerIdentityReviewStatus` |
+| `frontend/src/features/entitlement/components/EntitlementReviewPanel.tsx` | Ô chọn lỗi (căn cước, minh chứng, cả hai) trước ô ghi chú; hai lựa chọn có căn cước bị khóa khi căn cước không `PENDING` |
+| `frontend/src/features/home/components/EntitlementRegistrationFlow.tsx` | Hồ sơ mới nhất bị từ chối: căn cước `REJECTED` thì chỉ hiện form (không hiện thẻ vàng trùng lý do); căn cước đã duyệt thì hiện thẻ vàng lý do minh chứng. Không hiện ở luồng `seniorFromBuy` |
+| `frontend/src/lib/i18n/dictionaries/vi.json`, `en.json` | Nhãn ba lựa chọn |
+
+### 17.3 Tài liệu và kiểm (bước 4)
+
+Ca kiểm T-RJ1 đến T-RJ6 ở `TEST.md`; `docs/api/` xuất lại; trang `docs/overview/` UNI-97.
+
+- Bổ sung 10/12/2026 (rà §17): `frontend/src/features/identity/components/IdentityVerifySection.tsx` (prop `hideRejectNotice`), `frontend/src/features/tickets/components/PurchaseIdentityStep.tsx` (bật cho mua vé), `frontend/src/components/review/ReviewWorkbench.tsx` (ô chọn lỗi dùng chung, tùy chọn).
+
+- Bổ sung 10/12/2026 (Q122, Q123): `server/.../service/impl/IdentityReviewServiceImpl.java` (từ chối căn cước thì từ chối luôn hồ sơ miễn giảm `PENDING`; thêm `PassengerEntitlementRepository`, `EntitlementTypeRepository`, cùng tính năng hành khách), `EntitlementReviewServiceImpl.resubmitLine` (câu cho `FREE_ELDERLY`), `EntitlementReviewPanel.tsx` (nhãn `FREE_ELDERLY`), `server/src/test/.../passenger/IdentityVerificationUnitTest.java` (constructor). Ca kiểm thêm: T-RJ7 từ chối căn cước ở màn riêng thì hồ sơ `PENDING` thành `REJECTED`; T-RJ8 nhãn và câu thông báo `FREE_ELDERLY`.
+
+## 18. Duyệt từng phần, nộp lại phần bị từ chối (SPECS §4.18, Q125 đến Q131), 10/12/2026
+
+Thay §17 (bỏ `EntitlementRejectScope`, `ReviewWorkbench.rejectScopes`). Giữ phần Q123 ở `IdentityReviewServiceImpl`.
+
+### 18.1 Schema
+
+`server/src/main/resources/db/migration/V58__entitlement_evidence_review.sql`: thêm `ReviewStatus varchar(10) NULL CHECK (ReviewStatus IN ('ACCEPTED','REJECTED'))`, `RejectReason varchar(300) NULL` vào `tblEntitlementEvidence`. Không xóa hay đổi tên cột nào. Ghi nhật ký thay đổi thiết kế ở `docs/database/03-passenger-identity-entitlement.md` (bước 4).
+
+### 18.2 Backend
+
+| File | Việc |
+|---|---|
+| `entity/EntitlementEvidence.java`, `dto/response/entitlement/EntitlementEvidenceResponse.java` | Hai trường mới |
+| `dto/request/entitlement/RejectEntitlementRequest.java`, `RejectPart.java` (mới), `EntitlementRejectPart.java` (enum mới `IDENTITY`, `PROOF`, `FACE`); xóa `EntitlementRejectScope.java` | `parts` thay `rejectScope`; `rejectReason` thành tùy chọn khi có `parts` |
+| `service/EntitlementReviewService.java`, `service/impl/EntitlementReviewServiceImpl.java` | `reject(id, reviewer, parts)`: căn cước Không đạt thì căn cước `PENDING` bị từ chối (không `PENDING` thì 409); file minh chứng, ảnh mặt đánh `REJECTED` hoặc `ACCEPTED` kèm ghi chú; lý do gộp trên hồ sơ. `approve`: mọi file `ACCEPTED`, căn cước `PENDING` được duyệt cùng (mọi loại) |
+| `exception/ErrorCode.java` | `ENTITLEMENT_REJECT_PART_INVALID` (422, phần không có trong hồ sơ hoặc thiếu ghi chú); bỏ mã của §17 thay bằng `ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING` giữ nguyên |
+| `controller/PassengerIdentityController.java`, `service/PassengerIdentityApplicationService.java` và impl | Tham số `holdForReview`: căn cước vào `PENDING`, không eKYC tự duyệt (Q126) |
+| `controller/PassengerEntitlementController.java`, `service/impl/PassengerEntitlementApplicationServiceImpl.java` | Nộp được khi căn cước `PENDING`; tham số `reuseFromEntitlementId`: chép file Đạt (minh chứng, ảnh mặt) từ hồ sơ `REJECTED` của chính khách; không gửi minh chứng thì bắt buộc minh chứng cũ Đạt và cùng loại đối tượng; họ tên, ngày sinh, điện thoại lấy từ hồ sơ khách khi không gửi |
+| `service/impl/EntitlementFacePhotoReuse.java` | Không chép ảnh mặt đã `REJECTED` |
+
+### 18.3 Frontend
+
+| File | Việc |
+|---|---|
+| `features/entitlement/components/FiledApplication.tsx` (mới) | Xem hồ sơ đã nộp, nút con mắt |
+| `features/tickets/components/PendingReviewNotice.tsx`, `PendingPurchaseNotice.tsx`, `BuyTicketFlow.tsx` | Nút con mắt (Q131) |
+| `features/entitlement/components/EntitlementReviewPanel.tsx`, `EntitlementDecision.tsx` (mới), `components/review/ReviewWorkbench.tsx` | Ba khung Đạt / Không đạt, ghi chú riêng; workbench nhận `renderFooter` thay `rejectScopes` |
+| `services/entitlementService.ts`, `services/identityService.ts`, `types/entitlement.ts` | `rejectEntitlement(id, parts)`, `holdForReview`, `reuseFromEntitlementId`, trường mới của file |
+| `features/home/components/EntitlementRegistrationFlow.tsx`, `EntitlementRegistrationDone.tsx` | Sau từ chối từng phần: chỉ mở bước bị từ chối, lý do riêng ở đầu bước, Confirm ghi phần được giữ; nộp căn cước với `holdForReview` |
+| `lib/i18n/dictionaries/vi.json`, `en.json` | Nhãn mới |
+
+### 18.4 Kiểm (bước 4)
+
+T-PR1 đến T-PR8 ở `TEST.md`. `docs/api/` xuất lại.
+
+- Bổ sung 10/12/2026 (Q134): gỡ `holdForReview` (controller, service, `identityService.ts`, `EntitlementRegistrationFlow.tsx`, `IdentityVerifySection.tsx`) và `verifyHeldByEkyc` / `POST /passengers/me/identity/ekyc` (`BuyTicketFlow.identityForPurchase`, `IDENTITY_EKYC_NOT_ALLOWED`). Giữ `assertIdentityOnFile` (căn cước `PENDING` của người từ 60 tuổi vẫn nộp được, staff duyệt cùng hồ sơ) và `reviewableIdentity` (Q133). Ca kiểm T-PR7 đổi thành: nộp hồ sơ được khi căn cước `PENDING` của người từ 60 tuổi.

@@ -64,6 +64,7 @@ import vn.unipass.service.calculator.EvidenceValidator;
 public class PassengerEntitlementApplicationServiceImpl implements PassengerEntitlementApplicationService {
 
     private static final int MAX_AGE_YEARS = 120;
+    private static final String FACE_PHOTO = "FACE_PHOTO";
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
 
@@ -168,11 +169,13 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
             String issuerReference,
             String documentExpiry,
             MultipartFile photoEvidence,
-            MultipartFile photoExtra) {
-        log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {}", userAccountId, entitlementCode);
+            MultipartFile photoExtra,
+            UUID reuseFromEntitlementId) {
+        log.info("[PassengerEntitlementApplicationService.submitApplication] user {} code {} reuse {}", userAccountId, entitlementCode,
+                reuseFromEntitlementId);
         Passenger passenger = passengerRepository.findByUserAccountId(userAccountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        assertVerifiedEnough(passenger);
+        assertIdentityOnFile(passenger);
         EntitlementType type = entitlementTypeRepository.findByEntitlementCode(entitlementCode)
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
         if (!Boolean.TRUE.equals(type.getRequiresEvidence()) || Boolean.TRUE.equals(type.getAutoDerivedFromDob())) {
@@ -195,23 +198,45 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
         }
         // The citizen ID is the root: its name and date of birth replace what the form carried (UNI-90 Q27).
         PassengerIdentity card = passengerIdentityRepository.findByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId()).stream()
-                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.APPROVED && identity.getIdFullName() != null)
+                .filter(identity -> identity.getReviewStatus() != IdentityReviewStatus.REJECTED && identity.getIdFullName() != null)
                 .findFirst().orElse(null);
+        // Sending again after a part-by-part rejection: the parts that passed come from the rejected application (SPECS §4.18 Q129).
+        PassengerEntitlement reused = reuseFromEntitlementId == null ? null : requireOwnRejected(reuseFromEntitlementId, passenger);
+        boolean newProof = photoEvidence != null && !photoEvidence.isEmpty();
+        if (!newProof && reused == null) {
+            validateImage(photoEvidence);
+        }
+        List<EntitlementEvidence> keptProof = newProof ? List.of() : passedProofOf(reused, type);
+        boolean contactSent = fullName != null && !fullName.isBlank();
         String contactName = card != null ? card.getIdFullName() : fullName;
         LocalDate contactBirth = card != null && card.getIdDateOfBirth() != null ? card.getIdDateOfBirth() : dateOfBirth;
-        validateContact(contactName, contactBirth, phoneNumber, type.getEntitlementCode(), issuerName);
-        validateImage(photoEvidence);
+        // A new proof always carries the contact fields; only a reused proof may leave them out (REVIEW R4).
+        if (contactSent || reused == null || newProof) {
+            validateContact(contactName, contactBirth, phoneNumber, type.getEntitlementCode(), newProof ? issuerName : reused.getIssuerName());
+        }
+        if (newProof) {
+            validateImage(photoEvidence);
+        }
         boolean allowExtra = allowsSecondPage(type.getEntitlementCode());
         if (photoExtra != null && !photoExtra.isEmpty()) {
-            if (!allowExtra) {
+            if (!allowExtra || !newProof) {
                 throw new AppException(ErrorCode.ENTITLEMENT_EVIDENCE_IMAGE_ONLY);
             }
             validateImage(photoExtra);
         }
+        if (!newProof) {
+            issuerName = reused.getIssuerName();
+            issuerReference = reused.getIssuerReference();
+            documentExpiry = reused.getDocumentExpiry();
+        }
 
-        String matchNote = compareProof(card, type.getEntitlementCode(), photoEvidence, photoExtra, documentExpiry);
-        applyPassengerContact(passenger, contactName, contactBirth, phoneNumber, userAccountId);
-        passengerRepository.save(passenger);
+        String matchNote = newProof
+                ? compareProof(card, type.getEntitlementCode(), photoEvidence, photoExtra, documentExpiry)
+                : reused.getMatchNote();
+        if (contactSent || reused == null || newProof) {
+            applyPassengerContact(passenger, contactName, contactBirth, phoneNumber, userAccountId);
+            passengerRepository.save(passenger);
+        }
         PassengerEntitlement entitlement = PassengerEntitlement.builder()
                 .passengerId(passenger.getPassengerId())
                 .entitlementTypeId(type.getEntitlementTypeId())
@@ -230,14 +255,21 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
 
         String prefix = "entitlements/" + entitlement.getPassengerEntitlementId() + "/";
         OffsetDateTime uploadedAt = OffsetDateTime.now(clock);
-        EvidenceFileStore.StoredFile primaryStored = evidenceFileStore.validateAndStore(photoEvidence, 0, prefix);
-        entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
-                .passengerEntitlementId(entitlement.getPassengerEntitlementId())
-                .documentType(documentType)
-                .storageKey(primaryStored.storageKey())
-                .sha256(primaryStored.sha256())
-                .uploadedAt(uploadedAt)
-                .build());
+        if (newProof) {
+            EvidenceFileStore.StoredFile primaryStored = evidenceFileStore.validateAndStore(photoEvidence, 0, prefix);
+            entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
+                    .passengerEntitlementId(entitlement.getPassengerEntitlementId())
+                    .documentType(documentType)
+                    .storageKey(primaryStored.storageKey())
+                    .sha256(primaryStored.sha256())
+                    .uploadedAt(uploadedAt)
+                    .build());
+        } else {
+            copyFiles(keptProof, entitlement.getPassengerEntitlementId());
+        }
+        if (reused != null) {
+            copyFiles(passedFacesOf(reused), entitlement.getPassengerEntitlementId());
+        }
         if (photoExtra != null && !photoExtra.isEmpty()) {
             EvidenceFileStore.StoredFile extraStored = evidenceFileStore.validateAndStore(photoExtra, 1, prefix);
             entitlementEvidenceRepository.saveAndFlush(EntitlementEvidence.builder()
@@ -381,11 +413,74 @@ public class PassengerEntitlementApplicationServiceImpl implements PassengerEnti
                 .orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
     }
 
-    private void assertVerifiedEnough(Passenger passenger) {
+    // A concession application needs a citizen ID on file: verified, or waiting for staff (a rider aged 60 or more), in which case
+    // staff approve it with the application. Source: UNI-90; UNI-97 SPECS §4.18 Q130, Q134.
+    private void assertIdentityOnFile(Passenger passenger) {
         PassengerVerificationLevel level = passenger.getVerificationLevel();
-        if (level != PassengerVerificationLevel.EKYC_ID && level != PassengerVerificationLevel.COUNTER_VERIFIED) {
+        if (level == PassengerVerificationLevel.EKYC_ID || level == PassengerVerificationLevel.COUNTER_VERIFIED) {
+            return;
+        }
+        boolean waiting = passengerIdentityRepository.findFirstByPassengerIdOrderByCreatedAtDesc(passenger.getPassengerId())
+                .map(identity -> identity.getReviewStatus() == IdentityReviewStatus.PENDING)
+                .orElse(false);
+        if (!waiting) {
             throw new AppException(ErrorCode.ENTITLEMENT_VERIFICATION_REQUIRED);
         }
+    }
+
+    // The passenger's own rejected application whose passed parts are carried over. Source: UNI-97 SPECS §4.18 Q129.
+    private PassengerEntitlement requireOwnRejected(UUID passengerEntitlementId, Passenger passenger) {
+        PassengerEntitlement reused = passengerEntitlementRepository.findById(passengerEntitlementId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
+        if (!passenger.getPassengerId().equals(reused.getPassengerId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        if (!"REJECTED".equals(reused.getApprovalStatus())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_REUSE_INVALID);
+        }
+        return reused;
+    }
+
+    // The proof files of the rejected application when none of them was rejected (passed, or never judged because only the citizen
+    // ID was rejected) and it is the same type; otherwise the proof must be sent again. Source: UNI-97 SPECS §4.18 Q123, Q129.
+    private List<EntitlementEvidence> passedProofOf(PassengerEntitlement reused, EntitlementType type) {
+        if (reused == null || !type.getEntitlementTypeId().equals(reused.getEntitlementTypeId())) {
+            throw new AppException(ErrorCode.ENTITLEMENT_REUSE_INVALID);
+        }
+        List<EntitlementEvidence> proof = liveFilesOf(reused).stream().filter(file -> !FACE_PHOTO.equals(file.getDocumentType())).toList();
+        if (proof.isEmpty() || proof.stream().anyMatch(file -> "REJECTED".equals(file.getReviewStatus()))) {
+            throw new AppException(ErrorCode.ENTITLEMENT_REUSE_INVALID);
+        }
+        return proof;
+    }
+
+    // The face photos of the rejected application that staff did not reject. Source: UNI-97 SPECS §4.18 Q129.
+    private List<EntitlementEvidence> passedFacesOf(PassengerEntitlement reused) {
+        return liveFilesOf(reused).stream()
+                .filter(file -> FACE_PHOTO.equals(file.getDocumentType()) && !"REJECTED".equals(file.getReviewStatus()))
+                .toList();
+    }
+
+    // The files of an application that are not deleted.
+    private List<EntitlementEvidence> liveFilesOf(PassengerEntitlement application) {
+        return entitlementEvidenceRepository.findByPassengerEntitlementIdOrderByEvidenceIdAsc(application.getPassengerEntitlementId()).stream()
+                .filter(file -> file.getDeletedAt() == null)
+                .toList();
+    }
+
+    // Copies files onto a new application; the stored object is shared, nothing is uploaded again (as EntitlementFacePhotoReuse does).
+    private void copyFiles(List<EntitlementEvidence> files, UUID passengerEntitlementId) {
+        if (files.isEmpty()) {
+            return;
+        }
+        entitlementEvidenceRepository.saveAllAndFlush(files.stream().map(file -> EntitlementEvidence.builder()
+                .passengerEntitlementId(passengerEntitlementId)
+                .documentType(file.getDocumentType())
+                .storageKey(file.getStorageKey())
+                .sha256(file.getSha256())
+                .uploadedAt(file.getUploadedAt())
+                .retentionUntil(file.getRetentionUntil())
+                .build()).toList());
     }
 
     private void validateContact(

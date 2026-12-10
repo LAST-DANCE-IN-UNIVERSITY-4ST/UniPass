@@ -319,6 +319,66 @@ Lỗi code (không cần hỏi, sửa trong lát này):
 | C13 | `TicketPriceServiceImpl.listShelf` truy vấn giá trong vòng lặp từng sản phẩm (`unipass-backend` mục Database) | Gom truy vấn giá cho cả danh sách sản phẩm |
 | C14 | `METRO_FLAG_FALL_VND` viết cứng | Bỏ theo Q97 |
 
+### 4.16 Đăng ký miễn giảm: nháp trên trình duyệt, hồ sơ chờ duyệt vẫn mua được vé (10/12/2026)
+
+Nguồn: lời người vận hành (Tuấn Anh) 10/12/2026, gồm hai đoạn dán "vòng đời hồ sơ" và "ba nhóm đối tượng khi `PENDING`", và ba câu trả lời của họ. Nhận xét hiện trạng đọc từ code (`EntitlementRegistrationFlow.tsx`, `BuyTicketFlow.tsx`, `ProductPicker.tsx`, `TicketOrderServiceImpl.refuseMonthlyPassWhenReviewPending`, `TicketPriceServiceImpl.listShelf`).
+
+Hiện trạng: nháp (`identityDraft`, `entitlementDraft`, `faceDraft`) chỉ nằm trong state React, thoát màn là mất. Hồ sơ `PENDING` chặn vé tháng ở server (409 `ENTITLEMENT_REVIEW_PENDING`, quyết định UNI-90 E2/E6 ngày 08/12/2026) và `caab1c6` chặn cả màn mua vé. Giá phía server đã đúng: người chưa `APPROVED` trả giá `STANDARD` (`RiderClassSelector`), nên bỏ chặn là đủ, không cần đổi cách tính giá.
+
+Đảo ngược có chủ đích: **E2, E6 và E9 của UNI-90 bị thay** bằng Q110 dưới đây. Lý do E2 (tránh ca hoàn tiền) vẫn được giữ bằng cách khác: không hoàn, không áp giá ưu tiên lùi (Q113).
+
+| #   | Câu hỏi | Answer |
+| --- | --- | --- |
+| Q109 | Nháp chưa nộp (đã tới màn Confirm rồi thoát) lưu ở đâu để vào lại vẫn thấy màn Confirm? | **Trên trình duyệt** (IndexedDB), không đổi CSDL, không thêm trạng thái `DRAFT` (người vận hành, 10/12/2026). Vào lại "Đăng ký miễn giảm" thì mở thẳng màn Confirm, có nút Quay lại và sửa từng phần. `ApprovalStatus` giữ năm giá trị ở `03-passenger-identity-entitlement.md` dòng 177 |
+| Q110 | Hồ sơ đang `PENDING` mà bấm Mua vé thì sao? | **Vẫn mua như thường** (người vận hành, 10/12/2026), giá `STANDARD` lấy từ API, kèm một thông báo đẹp, ngắn khi vào màn mua vé. Áp cho cả ba nhóm: người thường, hồ sơ `PRIORITY_*`, hồ sơ `FREE_*`. Phải bỏ chặn ở server: `refuseMonthlyPassWhenReviewPending` (createOrder) và `refuseMonthlyOrderWhenReviewPending` (payOrder), mã lỗi `ENTITLEMENT_REVIEW_PENDING`, cờ `blockedByPendingReview` của kệ giá |
+| Q111 | Hồ sơ đã `APPROVED` thì sao? | `FREE_*`: **chặn mua vé** như đã khóa (409 `ACTIVE_FREE_ENTITLEMENT_EXISTS`, thẻ "miễn tiền vé, chỉ cần quẹt"). `PRIORITY_*`: **vẫn vào mua vé**, trả giá ưu tiên như hiện nay (người vận hành, 10/12/2026). Người từ 60 tuổi được cấp `APPROVED` ngay thì rơi vào nhánh `FREE_*` |
+| Q112 | Hồ sơ đã nộp (`PENDING`) có cho rút hoặc sửa không? | **Không, khóa hẳn** (người vận hành, 10/12/2026). Màn "đã nộp" chỉ có trạng thái và nút "Về trang chủ", không còn nút Nộp. Vào lại vẫn thấy màn này cho tới khi `APPROVED`, `REJECTED` hoặc `EXPIRED` |
+| Q113 | Vé tháng giá `STANDARD` mua lúc `PENDING`, khi hồ sơ được duyệt thì sao? | **Dùng bình thường đến hết hạn, không hoàn, không đổi giá lùi** (người vận hành, 10/12/2026). Khớp `06-ticket-sales.md` dòng 24 và V56. Thông báo ở màn mua vé **không** hứa hoàn tiền |
+| Q114 | Hồ sơ `REJECTED` hoặc `EXPIRED` thì sao? | Được đăng ký mới từ bước đầu, mua vé giá `STANDARD` (người vận hành, 10/12/2026, theo bảng vòng đời đã dán) |
+| Q115 | Nháp bị xóa khi nào, và tách theo tài khoản thế nào? | **Mặc định của UniBot, người vận hành duyệt cùng `approve 1`**: khóa nháp theo mã tài khoản, xóa khi nộp xong, khi đăng xuất, hoặc khi nháp cũ hơn 7 ngày. Không đưa lên server. Ảnh căn cước là dữ liệu nhạy cảm, nên không lưu quá 7 ngày và không lưu khi trình duyệt không có IndexedDB (lúc đó chỉ giữ trong phiên như hiện nay) |
+| Q116 | Chữ trên giao diện | Chỉ các màn thông báo có câu giải thích; các màn khác chỉ tiêu đề, ảnh, nút (người vận hành, 10/12/2026). Không có câu nào hứa hoàn tiền |
+
+Ngoài phạm vi: rút hồ sơ, trạng thái `DRAFT` ở server, hoàn chênh lệch giá, thay đổi giá vé.
+
+### 4.17 Staff chọn lỗi khi từ chối hồ sơ miễn giảm, khách nộp lại đúng phần bị lỗi (10/12/2026)
+
+Nguồn: lời người vận hành (Tuấn Anh) 10/12/2026 (đoạn dán "Phương án 3: staff chọn rõ lý do từ chối" và hai câu trả lời). Hiện trạng: `EntitlementReviewServiceImpl.reject` chỉ từ chối kèm căn cước `PENDING` khi hồ sơ là `FREE_ELDERLY` (Q105); `IdentityReviewServiceImpl.reject` chỉ nhận căn cước `PENDING`; `PassengerIdentityApplicationServiceImpl.submit` trả 409 `IDENTITY_ALREADY_VERIFIED` khi khách đã xác thực.
+
+| #   | Câu hỏi | Answer |
+| --- | --- | --- |
+| Q117 | Khi từ chối, staff chọn lỗi ở đâu? | **Ba lựa chọn bắt buộc** (người vận hành, 10/12/2026): (A) căn cước, (B) giấy tờ minh chứng, (C) cả hai; kèm ghi chú lý do (đã bắt buộc, tối đa 300 ký tự). API: trường `rejectScope` (`IDENTITY`, `PROOF`, `BOTH`). Không gửi `rejectScope` thì giữ cách cũ (`FREE_ELDERLY` từ chối cả căn cước `PENDING`, loại khác chỉ từ chối hồ sơ) để không vỡ client cũ |
+| Q118 | Hệ quả của từng lựa chọn? | A hoặc C: hồ sơ `REJECTED` **và** căn cước `PENDING` mới nhất chuyển `REJECTED` cùng lý do. B: chỉ hồ sơ `REJECTED`, căn cước giữ nguyên (người vận hành, 10/12/2026) |
+| Q119 | Staff chọn A hoặc C mà căn cước đã `APPROVED` (eKYC tự xác thực hoặc staff duyệt) thì sao? | **Không cho** (người vận hành, 10/12/2026): chỉ cho chọn A, C khi căn cước đang `PENDING`; căn cước đã `APPROVED` thì màn staff chỉ còn B, không thu hồi xác thực. Server từ chối lựa chọn A, C với 409 `ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING` |
+| Q120 | Khách vào lại đăng ký sau khi bị từ chối thì thấy gì? | Căn cước `REJECTED` (A, C): mở form tải ảnh căn cước như lần đầu, hiện lý do ở đầu trang. Căn cước đã duyệt (B): hiện thẻ "đã xác thực" kèm hai ảnh căn cước và lý do từ chối minh chứng, bấm Tiếp tục để nộp lại minh chứng. Khách **không** nộp lại được căn cước đã xác thực (giữ 409 `IDENTITY_ALREADY_VERIFIED`) (người vận hành, 10/12/2026). Màn mua vé **không** hiện thông báo từ chối |
+| Q121 | Staff chọn "Căn cước" (A) thì khách nộp lại những gì? | **Cả bộ** (người vận hành, 10/12/2026): hồ sơ `REJECTED`, khách đi lại từ đầu (căn cước và minh chứng), vì server không giữ file của hồ sơ đã bị từ chối |
+| Q122 | Hồ sơ `FREE_ELDERLY` không có giấy tờ, lựa chọn (B) nghĩa là gì? | Nhãn (B) đổi thành **"Ảnh khuôn mặt / Chân dung"**, (C) thành "Cả căn cước và ảnh khuôn mặt" khi hồ sơ là `FREE_ELDERLY`. Chọn (B) chỉ từ chối hồ sơ, căn cước giữ `PENDING` để lần nộp sau staff duyệt gộp một lần. Câu thông báo cho khách nói "chụp lại ảnh khuôn mặt" (người vận hành, 10/12/2026) |
+| Q123 | Staff từ chối căn cước ở màn duyệt căn cước riêng trong lúc hồ sơ miễn giảm còn `PENDING` thì khách kẹt ở màn chờ | **Sửa trong task này** (người vận hành, 10/12/2026): `IdentityReviewServiceImpl.reject` chuyển mọi hồ sơ miễn giảm `PENDING` của khách sang `REJECTED` cùng lý do, mỗi hồ sơ một thông báo "Căn cước bị từ chối. Vui lòng chụp lại căn cước và nộp lại hồ sơ." |
+| Q124 | Lấy trạng thái căn cước cho từng hồ sơ chờ ở màn staff (một truy vấn mỗi hồ sơ) | **Giữ nguyên** (người vận hành, 10/12/2026): hàng chờ nhỏ, không viết API gộp |
+
+Ngoài phạm vi: thu hồi căn cước đã `APPROVED`, gộp truy vấn trạng thái căn cước (Q124), lưu `rejectScope` vào CSDL (không đổi schema; hệ quả nằm ở trạng thái căn cước), màn duyệt căn cước riêng.
+
+### 4.18 Staff duyệt từng phần, khách chỉ nộp lại phần bị từ chối; xem hồ sơ đã nộp qua nút con mắt (10/12/2026)
+
+Nguồn: lời người vận hành (Tuấn Anh) 10/12/2026: "chia cccd, minh chứng, ảnh thẻ ra các khung riêng, từ chối cái nào thì cho up lại cái đó"; "căn cước cũng cần phải staff duyệt như những cái khác"; ba câu trả lời ở hộp hỏi. **Thay §4.17 Q117 đến Q122** (ba lựa chọn A, B, C và nộp lại cả bộ). Giữ Q119 (không thu hồi căn cước đã duyệt), Q123 (từ chối căn cước ở màn riêng thì hồ sơ `PENDING` bị từ chối theo), Q124.
+
+| #   | Câu hỏi | Answer |
+| --- | --- | --- |
+| Q125 | Màn staff duyệt hồ sơ miễn giảm thế nào? | **Ba khung riêng**: Căn cước, Giấy tờ minh chứng, Ảnh khuôn mặt (hồ sơ `FREE_ELDERLY` không có khung minh chứng). Mỗi khung có Đạt / Không đạt; Không đạt thì **ghi chú riêng của khung đó** (bắt buộc, tối đa 300 ký tự). "Duyệt" khi mọi khung Đạt; "Từ chối" khi có ít nhất một khung Không đạt (người vận hành, 10/12/2026) |
+| Q126 | Căn cước nộp kèm hồ sơ miễn giảm có còn eKYC tự duyệt không? | **Không**: căn cước nộp ở luồng đăng ký đối tượng ưu tiên vào `PENDING`, staff duyệt cùng hồ sơ. Căn cước nộp ở luồng mua vé vẫn eKYC tự duyệt như cũ (người vận hành, 10/12/2026). Hệ quả: nộp hồ sơ miễn giảm được khi căn cước đang `PENDING` (trước đây đòi `EKYC_ID` hoặc `COUNTER_VERIFIED`) |
+| Q127 | Căn cước đã duyệt từ trước thì khung Căn cước làm gì? | Hiện nhãn "Đã xác thực" và ảnh để xem, không có Đạt / Không đạt, không thu hồi (người vận hành, 10/12/2026; giữ Q119) |
+| Q128 | Server nhớ phần nào Đạt, phần nào Không đạt ở đâu? | **Trên từng file minh chứng** (người vận hành, 10/12/2026): thêm `ReviewStatus` (`ACCEPTED`, `REJECTED`) và `RejectReason` vào `tblEntitlementEvidence`. Căn cước dùng `tblPassengerIdentity.ReviewStatus`, `RejectReason` đã có |
+| Q129 | Từ chối thì khách nộp lại gì? | **Chỉ phần Không đạt** (người vận hành, 10/12/2026). Hồ sơ cũ thành `REJECTED`; hồ sơ nộp lại là hồ sơ mới, server chép các file Đạt từ hồ sơ cũ (cách đang chép ảnh mặt). Căn cước Không đạt thì khách chụp lại căn cước; căn cước Đạt nhưng hồ sơ bị từ chối thì căn cước giữ `PENDING`, lần sau staff duyệt gộp (theo Q122) |
+| Q130 | Duyệt hồ sơ khi căn cước đang `PENDING` | Duyệt luôn căn cước cùng lúc (mọi loại hồ sơ, trước đây chỉ `FREE_ELDERLY`). Mọi file minh chứng thành `ACCEPTED` |
+| Q131 | Hồ sơ đang chờ: xem lại hồ sơ đã nộp ở đâu? | Nút con mắt ở màn "đang chờ duyệt" của đăng ký và ở thẻ thông báo màn mua vé; bấm thì mở hộp xem, không hiện sẵn (người vận hành, 10/12/2026) |
+| Q132 | Khách đã nộp hồ sơ miễn giảm (căn cước đang chờ staff) rồi vào mua vé thì sao? | **Hai luồng khác nhau** (người vận hành, 10/12/2026): mua vé thì căn cước được xác thực luôn bằng eKYC (dùng dữ liệu đã đọc khi nộp: số khớp, còn hạn), không chờ staff. Người từ 60 tuổi vẫn do staff duyệt. Sau đó màn staff thấy căn cước "Đã xác thực". Endpoint `POST /passengers/me/identity/ekyc` |
+| Q133 | Staff không xem được ảnh căn cước của hồ sơ | Lỗi: `downloadIdPhoto` chỉ trả căn cước `APPROVED`. Sửa: trả căn cước mới nhất `APPROVED` hoặc `PENDING`, không trả căn cước `REJECTED` |
+| Q134 | Căn cước ở hồ sơ miễn giảm: staff duyệt hay eKYC tự duyệt? (Q126 và Q132 để khách lách được bằng cách mở màn Mua vé) | **Quay về eKYC tự duyệt ở mọi luồng** (người vận hành, 10/12/2026; **thay Q126, Q132**): số đọc khớp số khách nhập và căn cước còn hạn thì duyệt ngay; người từ 60 tuổi vẫn chờ staff (Q102). Màn staff giữ ba khung; khung Căn cước chỉ chấm Đạt / Không đạt khi căn cước còn `PENDING`, còn lại hiện "Đã xác thực". Gỡ `holdForReview` và `POST /passengers/me/identity/ekyc`. Giữ Q133 (staff xem được ảnh căn cước `PENDING`). Hướng phát triển (thiết kế, chưa xây dựng): đọc chip căn cước bằng NFC trên app `mobile/`, dữ liệu có chữ ký điện tử, khi đó không cần staff xem lại căn cước |
+| Q135 | (REVIEW Q-S1) Ai được tải ảnh căn cước của khách? | **Chỉ khi hồ sơ đang `PENDING`, và mỗi lần tải ghi một dòng `tblSystemLog` (nhân viên nào, hồ sơ nào, mặt nào)** (người vận hành, 10/12/2026). Hồ sơ đã quyết định thì trả 404 `EVIDENCE_NOT_FOUND`; căn cước `REJECTED` không bao giờ được trả. Cần quyền `ENTITLEMENT:REVIEW` như cũ |
+| Q136 | (REVIEW Q-S2) Màn duyệt căn cước riêng còn dùng không? | **Không dùng** (người vận hành, 10/12/2026): căn cước duyệt cùng hồ sơ, staff chấm ngay trong khung Căn cước. Q123 giữ ở mức service, **chưa có đường HTTP** vì server không có controller `/identities`; `IdentityReviewPanel` cũ không nối |
+| Q137 | (REVIEW Q-S3) Nộp lại giữ giấy tờ cũ có kiểm lại hạn và đối chiếu căn cước mới không? | **Giữ nguyên, staff tự đối chiếu** (người vận hành, 10/12/2026): server chép nguyên ghi chú đối chiếu và hạn của giấy tờ đã Đạt |
+
+Mặc định của UniBot (người vận hành có thể đổi): `tblPassengerEntitlement.RejectReason` ghi gộp các ghi chú ("Căn cước: ...; Minh chứng: ...; Ảnh khuôn mặt: ..."), cắt ở 300 ký tự; ghi chú đầy đủ nằm trên từng file và trên căn cước. API từ chối nhận `parts` (mỗi phần một `part` và `reason`); `rejectScope` của §4.17 chưa phát hành nên bỏ; client chỉ gửi `rejectReason` thì giữ cách cũ.
+
 ## 5. Gaps
 
 | # | Gap | Nguồn | Câu hỏi |
@@ -452,6 +512,49 @@ Kết luận: `KHÔNG KHỚP` (vòng 1) vì còn T-FE2 không đạt (lỗi có 
 Phát hiện và trạng thái sau khi sửa (chi tiết ở `REVIEW.md`, "Sau khi sửa"): D4, D5, D7 đã sửa; D1, D2, D6, D8, D9, D12 là rủi ro đã được người phụ trách chấp nhận (không phải lỗi); D3 còn mở (Minor, chưa có quyết định); D10, D11 là Nit chỉ ghi nhận.
 
 Đã sửa 07/12/2026: chú thích `@Operation` và `@ApiResponses` của `EntitlementReviewController.approve` nay ghi 422 `ENTITLEMENT_SENIOR_UNDER_AGE`, `docs/api/` đã xuất lại (`check=ok`). Dòng `do.md` 1092 là nhánh hành khách tự nộp nên giữ `ENTITLEMENT_SENIOR_ONLY`.
+
+### 6.7 Lát §16 đến §18: nháp, `PENDING` vẫn mua vé, duyệt từng phần (mục 4.16 đến 4.18, Q109 đến Q137), 10/12/2026
+
+Skill: `unipass-review`. Cập nhật bước 4 theo `REVIEW.md` mục "Vòng 1: lát §16 đến §18". Lát này không chạm công thức tiền, cước, giữ hoặc hoàn tiền, phân bổ; không có số cố định. Schema: `V58__entitlement_evidence_review.sql` (nhật ký ở `docs/database/03-passenger-identity-entitlement.md`). `docs/api/` đã xuất lại, `check=ok` (`TEST.md`, kết quả chạy lát 10/12/2026); không sửa tay.
+
+Kết luận: chưa có kết luận `KHỚP SPEC` (chưa có `approve 4`; `REVIEW.md` vòng 1 ghi `KHÔNG KHỚP`). §4.17 (Q117 đến Q122) bị §4.18 thay; Q126, Q132 bị Q134 thay.
+
+| Spec (câu hành vi) | Mã | Ca test | Kết quả |
+|---|---|---|---|
+| Q109, Q115: nháp trên trình duyệt, khóa theo tài khoản, 7 ngày, xóa khi đăng xuất, không có IndexedDB thì im lặng | `registrationDraft.ts`, `authService.logout` | T-DR1 đến T-DR4 | Đạt |
+| Q109: vào lại mở thẳng màn xác nhận; nộp xong xóa nháp | `EntitlementRegistrationFlow.tsx` | T-DR5, T-DR7 | Chưa có ca tự động |
+| Q112: hồ sơ `PENDING` khóa, màn "đã nộp" không có nút nộp | `EntitlementRegistrationDone.tsx`, `FiledApplication.tsx` | T-DR6 | Đạt |
+| Q110, Q113, Q116: `PENDING` vẫn mua vé giá `STANDARD`, thông báo không hứa hoàn | `TicketOrderServiceImpl` (bỏ chặn), `PendingPurchaseNotice.tsx` | T-SV1, T-SV2, T-PN1, T-PN2 | Đạt |
+| Q111: `FREE_*` `APPROVED` bị 409, `PRIORITY_*` `APPROVED` mua giá ưu tiên | `refuseWhenFreeEntitled`, `BuyTicketFlow.tsx` | T-SV3, T-PN3, T-PN4 | Đạt |
+| Q110: kệ giá bỏ `blockedByPendingReview` | `TicketPriceServiceImpl`, `TicketShelfPrice` | T-SV4 | Đạt (kiểm qua `docs/api`) |
+| Q125, Q128: từ chối theo `parts`, ghi chú riêng tối đa 300 ký tự, trạng thái trên từng file | `EntitlementReviewServiceImpl.reject`, V58 | T-PR1 đến T-PR4, T-PR4b | Đạt |
+| Q127: căn cước đã duyệt thì không chấm được (409) | `EntitlementReviewServiceImpl.reject` | T-PR3 | Đạt |
+| Q130: duyệt thì duyệt luôn căn cước `PENDING`, mọi file `ACCEPTED` (bỏ qua file đã xóa mềm) | `EntitlementReviewServiceImpl.approve` | T-PR5 | Đạt (kiểm file đã xóa mềm: không có ca riêng) |
+| Q129: nộp lại chép file Đạt, minh chứng cũ bị từ chối thì 422, giấy tờ mới phải có thông tin liên hệ | `PassengerEntitlementApplicationServiceImpl`, `EntitlementFacePhotoReuse` | T-PR6, T-PR6b | Đạt |
+| Q134: eKYC tự duyệt mọi luồng, người từ 60 tuổi chờ staff, nộp hồ sơ được khi căn cước `PENDING` | `PassengerIdentityApplicationServiceImpl` | T-PR7 | Đạt |
+| Q125, Q127, Q131: màn staff ba khung, nút con mắt | `EntitlementDecision.tsx`, `ReviewWorkbench.tsx` | T-PR8 | Đạt |
+| Q123, Q136: từ chối căn cước thì từ chối hồ sơ `PENDING`; chỉ mức service, không có route `/identities` | `IdentityReviewServiceImpl.reject` | T-RJ7 | Đạt (mức service) |
+| Q122: nhãn "Ảnh khuôn mặt / Chân dung", câu thông báo `FREE_ELDERLY` | `EntitlementReviewPanel.tsx`, `resubmitLine` | T-RJ8 | Chưa có ca tự động |
+| Q133, Q135: ảnh căn cước chỉ khi hồ sơ `PENDING`, ghi `tblSystemLog` mỗi lần tải, căn cước `REJECTED` không bao giờ trả | `PassengerFacePhotoServiceImpl.downloadIdPhoto`, `reviewableIdentity` | T-ID1 đến T-ID3 | Đạt |
+| Q112 (sửa R2): nộp dở thì chỉ gửi lại ảnh khuôn mặt | `EntitlementRegistrationFlow.tsx` (`recoverFaceFor`) | T-FL1 | Chưa có ca tự động |
+| Q137: nộp lại giữ giấy tờ cũ, chép nguyên ghi chú đối chiếu và hạn | `PassengerEntitlementApplicationServiceImpl` | T-PR6 (chỉ kiểm việc chép) | Theo thiết kế; chủ sở hữu chấp nhận (R3) |
+| Q124: một truy vấn trạng thái căn cước cho mỗi hồ sơ chờ | màn staff | không áp dụng | Chủ sở hữu chấp nhận |
+| V58 chạy trên CSDL rỗng | `V58__entitlement_evidence_review.sql` | `SchemaMigrationTest` (31 ca) | Đạt |
+
+Ghi chú mã không dùng: `EntitlementService.hasPendingApplication` còn trong mã và không còn chỗ gọi (PLAN §16.1; giữ để khỏi sửa sơ đồ luận văn).
+
+Phát hiện của `REVIEW.md` ở mục "Vòng 1: lát §16 đến §18":
+
+| # | Trạng thái |
+|---|---|
+| R1 (Major) | Chốt theo Q136: Q123 ở mức service, không thêm route. Không sửa mã |
+| R2 (Major) | Đã sửa (`SESSION.md`): nộp dở chỉ gửi lại ảnh khuôn mặt. Chưa có ca tự động (T-FL1) |
+| R3 | Chủ sở hữu chấp nhận (Q137), ghi ở chương 3 mục 3.5 |
+| R4, R5, R7, R11, R12 | Đã sửa theo `SESSION.md` (R4 có ca T-PR6b) |
+| R6 | Còn mở, Minor: nháp chỉ xóa khi đăng xuất, không xóa khi phiên hết hạn |
+| R8 đến R10 | Tài liệu và ca kiểm thiếu; chưa kiểm lại trong lượt này ngoài các dòng bổ sung ở `TEST.md` |
+| R13 | Còn mở, Nit: hai thông báo khi từ chối khung Căn cước |
+| Q-S1, Q-S2, Q-S3 | Đã có Answer: Q135, Q136, Q137 |
 
 ## 7. Review
 

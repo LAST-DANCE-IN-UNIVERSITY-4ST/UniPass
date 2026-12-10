@@ -187,7 +187,7 @@ describe("BuyTicketFlow", () => {
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/ticket-orders"))).toBe(false)
   }, 15_000)
 
-  it("PENDING FREE application shows the free registration, not the ticket picker", async () => {
+  it("T-PN1 a PENDING FREE application does not stop the purchase: the picker opens with the short notice (SPECS 4.16 Q110)", async () => {
     setCsrfCookie()
     const pendingFree: EntitlementApplicationDto = {
       ...approvedStudent,
@@ -199,8 +199,11 @@ describe("BuyTicketFlow", () => {
     installFakeApi(basePurchaseRoutes({ "GET /api/v1/passengers/me/entitlements": ok([pendingFree]) }))
     render(<BuyTicketFlow />)
 
-    await screen.findByText(/Đang xét duyệt hồ sơ miễn phí/, undefined, { timeout: 5000 })
-    expect(screen.queryByRole("button", { name: "Xem giá và tiếp tục" })).toBeNull()
+    await screen.findByText("Hồ sơ của bạn đang chờ duyệt", undefined, { timeout: 5000 })
+    expect(screen.getByText("Vé mua bây giờ tính giá phổ thông.")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Xem giá và tiếp tục" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Xem hồ sơ đã nộp" })).toBeTruthy()
+    expect(screen.queryByText("Quý khách được miễn tiền vé")).toBeNull()
   }, 15_000)
 
   it("an unverified rider sees the citizen-ID scan before any ticket", async () => {

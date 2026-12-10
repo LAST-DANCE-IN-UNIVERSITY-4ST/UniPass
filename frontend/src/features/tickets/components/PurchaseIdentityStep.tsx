@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Alert, Button } from "antd"
 import { IdcardOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
@@ -37,6 +37,29 @@ export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEky
   const [status, setStatus] = useState<PassengerIdentityStatusDto | null>(null)
   const [seniorBlocked, setSeniorBlocked] = useState(false)
   const [senior, setSenior] = useState(false)
+  // Verified or not when the step first read the status; null until then.
+  const firstVerified = useRef<boolean | null>(null)
+  const continueRef = useRef(onContinue)
+  useEffect(() => {
+    continueRef.current = onContinue
+  }, [onContinue])
+  // Buying a ticket: the moment eKYC approves the card just sent, go on to the passes without a Tiếp tục tap; the small
+  // "verified" toast stays. A card waiting for staff (aged 60 or more) stays on this step (owner, 10/12/2026).
+  const onStatus = useCallback(
+    (next: PassengerIdentityStatusDto) => {
+      setStatus(next)
+      const nowVerified = next.verifiedEnoughForEntitlement || next.reviewStatus === "APPROVED"
+      if (firstVerified.current === null) {
+        firstVerified.current = nowVerified
+        return
+      }
+      if (purpose === "purchase" && !firstVerified.current && nowVerified) {
+        firstVerified.current = true
+        continueRef.current()
+      }
+    },
+    [purpose],
+  )
   const verified = status !== null && (status.verifiedEnoughForEntitlement || status.reviewStatus === "APPROVED")
   const identityOnFile =
     status?.passengerIdentityId != null &&
@@ -82,6 +105,7 @@ export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEky
         seedDraft={seedDraft}
         skipEkycConsent={skipEkycConsent}
         collapseWhenAwaitingReview
+        hideRejectNotice={purpose === "purchase"}
         pendingContinueHint={
           purpose === "freeRegistration"
             ? senior
@@ -95,7 +119,7 @@ export function PurchaseIdentityStep({ onContinue, purpose = "purchase", skipEky
                 fallback: "Vé ngày, vé tuần và vé tháng chờ căn cước được xác thực. Vé lượt vẫn dùng được.",
               })
         }
-        onStatusChange={setStatus}
+        onStatusChange={onStatus}
       />
       {status?.reviewStatus === "PENDING" && !status.verifiedEnoughForEntitlement && purpose === "purchase" ? (
         <Alert

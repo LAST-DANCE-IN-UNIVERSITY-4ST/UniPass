@@ -29,3 +29,6 @@ api/*.egg-info/
 
 # Local-only thesis draft in the layout of the reference PDF (never pushed)
 docs/do-an-local/
+
+# Assets (screenshots, PDFs: may hold sensitive info)
+/assets/

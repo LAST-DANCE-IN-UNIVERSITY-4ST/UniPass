@@ -108,9 +108,18 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
 
     @Override
     @Transactional(readOnly = true)
-    public DownloadedEvidence downloadIdPhoto(UUID passengerEntitlementId, String side) {
-        UUID passengerId = requireEntitlement(passengerEntitlementId).getPassengerId();
-        PassengerIdentity identity = approvedIdentity(passengerId).orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
+    public DownloadedEvidence downloadIdPhoto(UUID passengerEntitlementId, String side, UUID reviewerUserAccountId) {
+        PassengerEntitlement application = requireEntitlement(passengerEntitlementId);
+        // Only while the application waits for staff, and every download is logged (SPECS §4.18 Q135).
+        if (!"PENDING".equals(application.getApprovalStatus())) {
+            log.warn("[PassengerFacePhotoService.downloadIdPhoto] {} is {}, citizen ID photo refused", passengerEntitlementId, application.getApprovalStatus());
+            throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
+        }
+        systemLogService.log("PassengerFacePhotoService", "downloadIdPhoto", "INFO",
+                "reviewer=" + reviewerUserAccountId + " entitlement=" + passengerEntitlementId
+                        + " side=" + ("back".equalsIgnoreCase(side) ? "back" : "front"));
+        UUID passengerId = application.getPassengerId();
+        PassengerIdentity identity = reviewableIdentity(passengerId).orElseThrow(() -> new AppException(ErrorCode.EVIDENCE_NOT_FOUND));
         String key = "back".equalsIgnoreCase(side) ? identity.getPhotoBackStorageKey() : identity.getPhotoStorageKey();
         if (key == null || key.isBlank()) {
             throw new AppException(ErrorCode.EVIDENCE_NOT_FOUND);
@@ -125,9 +134,13 @@ public class PassengerFacePhotoServiceImpl implements PassengerFacePhotoService 
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_APPLICATION_NOT_FOUND));
     }
 
-    private java.util.Optional<PassengerIdentity> approvedIdentity(UUID passengerId) {
+    // The newest citizen ID staff compare with the application: approved, or still waiting for staff (a rider aged 60 or more)
+    // (UNI-97 SPECS §4.18 Q133). A rejected card is not shown.
+    private java.util.Optional<PassengerIdentity> reviewableIdentity(UUID passengerId) {
         return passengerIdentityRepository.findByPassengerIdOrderByCreatedAtDesc(passengerId).stream()
-                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.APPROVED).findFirst();
+                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.APPROVED
+                        || identity.getReviewStatus() == IdentityReviewStatus.PENDING)
+                .findFirst();
     }
 
     // The content type a stored photo is served with, from its key extension: PNG, WEBP, otherwise JPEG.

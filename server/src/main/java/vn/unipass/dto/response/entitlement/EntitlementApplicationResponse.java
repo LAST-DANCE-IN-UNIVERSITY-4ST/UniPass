@@ -62,5 +62,8 @@ public class EntitlementApplicationResponse {
     @Schema(description = "Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104")
     LocalDate passengerDateOfBirth;
 
+    @Schema(description = "Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119")
+    String passengerIdentityReviewStatus;
+
     List<EntitlementEvidenceResponse> evidenceFiles;
 }

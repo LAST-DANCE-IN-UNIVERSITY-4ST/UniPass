@@ -28,6 +28,25 @@ public interface PassengerEntitlementApplicationService {
      * Submit with proof image(s) for the entitlement type (student card, poor-household cert, …).
      * {@code photoExtra} is optional (second page for FREE_POOR).
      */
+    default EntitlementApplicationResponse submitApplication(
+            UUID userAccountId,
+            String entitlementCode,
+            String fullName,
+            LocalDate dateOfBirth,
+            String phoneNumber,
+            String issuerName,
+            String issuerReference,
+            String documentExpiry,
+            MultipartFile photoEvidence,
+            MultipartFile photoExtra) {
+        return submitApplication(userAccountId, entitlementCode, fullName, dateOfBirth, phoneNumber, issuerName, issuerReference,
+                documentExpiry, photoEvidence, photoExtra, null);
+    }
+
+    /**
+     * Files an application. reuseFromEntitlementId names the passenger's rejected application: its passed proof (when no new proof
+     * is sent) and passed face photos are copied, and the contact fields may be left out. Source: UNI-97 SPECS §4.18 Q129.
+     */
     EntitlementApplicationResponse submitApplication(
             UUID userAccountId,
             String entitlementCode,
@@ -38,7 +57,8 @@ public interface PassengerEntitlementApplicationService {
             String issuerReference,
             String documentExpiry,
             MultipartFile photoEvidence,
-            MultipartFile photoExtra);
+            MultipartFile photoExtra,
+            UUID reuseFromEntitlementId);
 
     /** Own evidence only — ownership checked against the caller's passenger profile. */
     DownloadedEvidence downloadMyEvidence(UUID userAccountId, UUID passengerEntitlementId, Long evidenceId);

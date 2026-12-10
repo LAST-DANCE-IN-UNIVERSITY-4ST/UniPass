@@ -4,6 +4,8 @@ Người phụ trách: Tuấn Anh
 Mã Jira: UNI-90 (phần C, mở lại 08/12/2026; thay phần B hoàn tiền của 17/11/2026)
 Nguồn tham chiếu: Kế hoạch triển khai phần C; bảng kết quả kiểm thử phần C; biên bản rà soát phần C ngày 08/12/2026; tài liệu phân tích yêu cầu, mục 4e (xem danh sách cuối file). Tên file giữ nguyên "hoàn tiền miễn giảm" vì đổi tên cần người vận hành quyết; nội dung đã đổi.
 
+> **Cập nhật 10/12/2026 (UNI-97 mục 4.16, Q110):** quy tắc chặn mua vé tháng khi hồ sơ chờ duyệt trong trang này **đã bị bỏ**. Hồ sơ chờ duyệt vẫn mua được mọi vé giá phổ thông; vé đó dùng đến hết hạn, không hoàn, không đổi giá lùi. Xem `uni-97-dang-ky-mien-giam.md`. Phần còn lại của trang giữ như lúc viết (08/12/2026). Các tên `ENTITLEMENT_REVIEW_PENDING`, `blockedByPendingReview`, `refuseWhenReviewPending`, `refuseMonthlyPassWhenReviewPending` nhắc trong trang này **đã gỡ khỏi mã** (`.vibe/UNI-97/PLAN.md` mục 16.1; kiểm bằng `docs/api`, không còn trường `blockedByPendingReview`). Hồ sơ nộp có thêm duyệt từng phần, xem `uni-97-dang-ky-mien-giam.md`.
+
 # Chương 3 — Cài đặt và thử nghiệm: không hoàn chênh lệch, chặn mua vé tháng khi hồ sơ miễn giảm đang chờ duyệt
 
 Chương này mô tả cách triển khai ở máy chủ, giao diện và cơ sở dữ liệu, các lệnh gọi bị đổi, kết quả kiểm thử ghi ngày 08/12/2026 kể cả các hàng chưa chạy và các lỗi cũ chưa đối chiếu, kết quả đối chiếu với mục tiêu, các giới hạn và bảng tên khái niệm trong mã nguồn.
@@ -121,9 +123,9 @@ Chức năng chưa được đánh dấu khớp đặc tả vì các hàng chờ
 | Chặn lúc đặt đơn | TicketOrderServiceImpl, hàm refuseMonthlyPassWhenReviewPending (trong createOrder) | server, gói service/impl |
 | Chặn lúc thanh toán | TicketOrderServiceImpl, hàm payOrder | server, gói service/impl |
 | Câu hỏi "có hồ sơ chờ không" | EntitlementService, hàm hasPendingApplication; EntitlementServiceImpl; DenyAllEntitlementService | server, gói service và service/impl |
-| Mã lỗi chặn vé tháng (409) | ENTITLEMENT_REVIEW_PENDING | server, gói exception (ErrorCode) |
+| Mã lỗi chặn vé tháng (409) | ENTITLEMENT_REVIEW_PENDING (**đã xóa 10/12/2026, UNI-97**) | server, gói exception (ErrorCode) |
 | Mã lỗi một hồ sơ chờ (409, đổi câu chữ) | ENTITLEMENT_PENDING_EXISTS | server, gói exception (ErrorCode) |
-| Cờ khóa trên kệ vé | blockedByPendingReview (TicketShelfPrice, TicketPriceServiceImpl) | server, gói dto/response/ticket và service/impl |
+| Cờ khóa trên kệ vé | blockedByPendingReview (**đã xóa 10/12/2026, UNI-97**) | server, gói dto/response/ticket và service/impl |
 | Hủy vé hoàn giá đã trả | TicketOrderServiceImpl, hàm doCancelTicket | server, gói service/impl |
 | Duyệt hồ sơ không hoàn | EntitlementReviewServiceImpl, hàm approve | server, gói service/impl |
 | Tập lệnh bỏ luồng hoàn | V56__drop_concession_refund.sql | server/src/main/resources/db/migration |

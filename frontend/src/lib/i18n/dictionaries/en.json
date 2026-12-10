@@ -957,6 +957,16 @@
     "rejectTitle": "Reject application",
     "rejectReasonLabel": "Reason for rejection",
     "rejectReasonRequired": "Enter a reason.",
+    "partOk": "Pass",
+    "partBad": "Fail",
+    "partNote": "Note",
+    "partNotePlaceholder": "Note for the passenger: what is wrong and what to send again",
+    "partIdentity": "Citizen ID",
+    "partProof": "Proof paper",
+    "partFace": "Face photo",
+    "identityVerified": "Verified",
+    "judgeEveryPart": "Choose Pass or Fail for every part.",
+    "noteEveryFailed": "Add a note for every failed part.",
     "identityRejectHint": "The rider receives this reason and can submit again.",
     "entitlementRejectHint": "The rider receives this reason and can submit the documents again.",
     "loadError": "Unable to load the applications. Please try again.",
@@ -974,7 +984,6 @@
     "rejectDone": "Application of {{name}} rejected.",
     "actionFailed": "Unable to process the application. Please try again.",
     "identityHint": "ID applications the system could match are approved automatically. Only those it could not match (unclear photo, different number, expired card) wait here for staff.",
-    "entitlementHint": "Free and reduced fare applications are always checked by staff against the proof documents. Once approved, the rider gets the free or reduced fare of the group.",
     "faceMissing": "The rider has not added a face photo yet",
     "seniorDobLabel": "Date of birth on the citizen ID",
     "seniorDobHint": "Check it against the card photo and fix it if the system misread it. The person must be 60 today; if not, reject the application."
@@ -1407,6 +1416,8 @@
       "pendingReviewKeep": "While the {{subject}} application is reviewed, your current pass still works{{until}}. You do not need to buy another pass now. The free ride applies once the application is approved.",
       "pendingReviewNoPass": "You have no month pass in use. The {{subject}} application is under review. The free ride applies after it is approved.",
       "viewFiled": "View the application you filed",
+      "partRejectedTitle": "Staff asked you to send this part again",
+      "partKept": "Passed",
       "passHeldTitle": "Month pass still held",
       "freeRefundLine": "The month pass is not cancelled. The price difference from the approval day is returned to the wallet.",
       "priorityProfileTitle": "Priority profile",
@@ -1498,10 +1509,8 @@
     "genericError": "Something went wrong, please try again",
     "buyAnother": "Buy another ticket",
     "singleRide": "Single ride",
-    "singleRideHint": "Top up at least the metro flag fall (8,000 VND), then open the QR code.",
     "qrLockedTitle": "Buy a ticket or top up to unlock the QR code",
     "qrLockedBody": "Only a single ride works right away. Day, week and month passes need a verified citizen ID and a face photo.",
-    "periodPassRule": "Day, week and month passes need a verified citizen ID and a face photo.",
     "priorityLockedTitle": "Priority confirmed. Buy a discounted pass to unlock the QR code",
     "priorityBadge": "Priority pass",
     "freeBadge": "Free transit pass, valid",
@@ -1610,8 +1619,10 @@
       "openQr": "Open the QR code"
     },
     "riderClassFree": "Free",
-    "pendingMonthLocked": "Application under review",
-    "pendingMonthNotice": "Your application is under review (up to 3 working days), so month passes are on hold for now. Day and week passes can still be bought. Month passes open again as soon as the application is approved or rejected."
+    "pendingPurchase": {
+      "title": "Your application is under review",
+      "body": "Tickets bought now are charged the standard price."
+    }
   },
   "wallet": {
     "title": "Ticket top-up",
@@ -2728,6 +2739,10 @@
       "confirmBeforeSubmit": "Check the citizen ID, proof and face photo. You can still go back and edit. The file is sent only after you tick the agreement and tap Submit application.",
       "submitApplication": "Submit application",
       "returnHome": "Back to home",
+      "groupIdentity": "Citizen ID",
+      "groupProof": "Proof",
+      "groupFace": "Face photo",
+      "viewFiled": "View the filed application",
       "pendingReviewTitle": "Application waiting for review",
       "pendingReviewBody": "You already have a {{subject}} application waiting for review. It takes up to 3 working days.",
       "editIdentity": "Edit citizen ID",

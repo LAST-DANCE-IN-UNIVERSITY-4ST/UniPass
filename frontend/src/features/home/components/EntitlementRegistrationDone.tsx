@@ -2,16 +2,16 @@
 
 import Link from "next/link"
 import { Alert, Button, Checkbox, Descriptions } from "antd"
-import { CheckCircleFilled, QrcodeOutlined } from "@ant-design/icons"
+import { CheckCircleFilled, EditOutlined, QrcodeOutlined } from "@ant-design/icons"
 import { useEffect, useMemo, useState } from "react"
-import { EvidenceImageFrame } from "../../../components/review/EvidenceImageFrame"
-import { useEvidenceImageSources, type EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
+import { type EvidenceImageItem } from "../../../components/review/useEvidenceImageSources"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { listMyIdentities, myIdentityPhotoDownloadUrl } from "../../../services/identityService"
 import { myEntitlementEvidenceDownloadUrl } from "../../../services/entitlementService"
 import type { PassengerIdentityApplicationDto } from "../../../types/identity"
-import type { EntitlementApplicationDto, EntitlementEvidenceDto } from "../../../types/entitlement"
+import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
+import { DetailRows, FiledProof, InfoSection, StatusPill, proofLabel, type DetailRow } from "../../entitlement/components/FiledApplication"
 import { PurchaseStepShell } from "../../tickets/components/PurchaseStepShell"
 import { PendingReviewNotice } from "../../tickets/components/PendingReviewNotice"
 import { AutoElderlyConcessionPanel } from "../../profile/components/AutoElderlyConcessionPanel"
@@ -19,7 +19,15 @@ import { AutoElderlyConcessionPanel } from "../../profile/components/AutoElderly
 type LocalProof = {
   label: string
   file: File
+  group: "identity" | "proof" | "face"
 }
+
+type LocalImage = EvidenceImageItem & { group: LocalProof["group"] }
+
+// Defaults live outside the component: a new [] or {} on every render would restart the preview effect forever.
+const NO_PROOF: LocalProof[] = []
+const NO_DETAILS: Partial<Record<LocalProof["group"], DetailRow[]>> = {}
+const NO_KEPT: readonly LocalProof["group"][] = []
 
 type Props = {
   applications: EntitlementApplicationDto[]
@@ -30,9 +38,13 @@ type Props = {
   onFile?: () => void
   /** Still on the confirm screen: one step back, where the passenger can change what they entered. */
   onBack?: () => void
-  /** The application was just filed. The submit button is now the way back to the home page. */
-  submitted?: boolean
   onLeave?: () => void
+  /** The pencil on a group of photos on the confirm screen: go back to the step that holds them. */
+  onEdit?: (target: LocalProof["group"]) => void
+  /** Parts that passed staff review and are kept from the rejected application: shown as kept, not edited (SPECS 4.18 Q129). */
+  keptParts?: readonly LocalProof["group"][]
+  /** The text fields entered on each step, shown above the photos so the passenger can check them before filing. */
+  details?: Partial<Record<LocalProof["group"], DetailRow[]>>
   localProof?: LocalProof[]
   entitlementCode?: string
 }
@@ -45,35 +57,6 @@ function latestApplication(rows: EntitlementApplicationDto[]): EntitlementApplic
   return rows.find((row) => row.approvalStatus === "PENDING") ?? rows[0] ?? null
 }
 
-function proofLabel(file: EntitlementEvidenceDto, t: (key: string, options?: { fallback: string }) => string): string {
-  if (file.documentType === "FACE_PHOTO") {
-    return t("entitlement.proofFace", { fallback: "Ảnh khuôn mặt" })
-  }
-  if (file.documentType.endsWith("_EXTRA")) {
-    return t("entitlement.proofBack", { fallback: "Mặt sau giấy tờ" })
-  }
-  return t("entitlement.proofFront", { fallback: "Mặt trước giấy tờ" })
-}
-
-function FiledProof({ images }: { images: EvidenceImageItem[] }) {
-  const { sources, handleImageLoad, handleImageError } = useEvidenceImageSources(images, images.length > 0)
-  if (images.length === 0) return null
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {sources.map((img) => (
-        <EvidenceImageFrame
-          key={img.key}
-          source={img}
-          alt={img.label ?? ""}
-          imageClassName="h-40 w-full object-contain"
-          onLoad={handleImageLoad}
-          onError={handleImageError}
-        />
-      ))}
-    </div>
-  )
-}
-
 export function EntitlementRegistrationDone({
   applications,
   onRegisterAnother,
@@ -81,9 +64,11 @@ export function EntitlementRegistrationDone({
   filing = false,
   onFile,
   onBack,
-  submitted = false,
   onLeave,
-  localProof = [],
+  onEdit,
+  details = NO_DETAILS,
+  keptParts = NO_KEPT,
+  localProof = NO_PROOF,
   entitlementCode,
 }: Props) {
   const { t } = useTranslation()
@@ -106,99 +91,138 @@ export function EntitlementRegistrationDone({
     }
   }, [])
 
-  const [localImages, setLocalImages] = useState<EvidenceImageItem[]>([])
+  const [localImages, setLocalImages] = useState<LocalImage[]>([])
   useEffect(() => {
     // Create the preview addresses in this effect. Creating them during render and revoking them in an effect
     // drops the address before the picture loads (React runs the effect twice in development).
     const images = localProof.map((item) => ({
       url: URL.createObjectURL(item.file),
       label: item.label,
+      group: item.group,
     }))
     setLocalImages(images)
     return () => {
       for (const image of images) URL.revokeObjectURL(image.url)
     }
   }, [localProof])
-  const proofImages = useMemo<EvidenceImageItem[]>(() => {
-    const items: EvidenceImageItem[] = []
+  const filedImages = useMemo(() => {
+    const identityImages: EvidenceImageItem[] = []
+    const proof: EvidenceImageItem[] = []
+    const face: EvidenceImageItem[] = []
     if (identity?.hasPhotoFront) {
-      items.push({
+      identityImages.push({
         url: myIdentityPhotoDownloadUrl(identity.passengerIdentityId, "front"),
         label: t("entitlement.proofCccdFront", { fallback: "Căn cước mặt trước" }),
       })
     }
     if (identity?.hasPhotoBack) {
-      items.push({
+      identityImages.push({
         url: myIdentityPhotoDownloadUrl(identity.passengerIdentityId, "back"),
         label: t("entitlement.proofCccdBack", { fallback: "Căn cước mặt sau" }),
       })
     }
     for (const file of latest?.evidenceFiles ?? []) {
-      items.push({
+      const item = {
         url: myEntitlementEvidenceDownloadUrl(latest!.passengerEntitlementId, file.evidenceId),
         signed: true,
         label: proofLabel(file, t),
-      })
+      }
+      if (file.documentType === "FACE_PHOTO") face.push(item)
+      else proof.push(item)
     }
-    return items
+    return { identity: identityImages, proof, face }
   }, [identity, latest, t])
+  const proofImages = useMemo<EvidenceImageItem[]>(
+    () => [...filedImages.identity, ...filedImages.proof, ...filedImages.face],
+    [filedImages],
+  )
 
   const [submitTermsAccepted, setSubmitTermsAccepted] = useState(false)
 
   if (awaitingFile) {
     const chosenType = entitlementCode ? entitlementDisplayName(entitlementCode, t) : null
+    const groups = [
+      { key: "identity", title: t("home.freeFlow.groupIdentity", { fallback: "Căn cước" }) },
+      { key: "proof", title: t("home.freeFlow.groupProof", { fallback: "Minh chứng" }) },
+      { key: "face", title: t("home.freeFlow.groupFace", { fallback: "Ảnh khuôn mặt" }) },
+    ] as const
     return (
       <PurchaseStepShell
         icon={CheckCircleFilled}
         title={t("home.freeFlow.confirmTitle", { fallback: "Xác nhận hồ sơ" })}
         footer={
-          submitted ? (
-            <Button type="primary" size="large" className="h-12 rounded-full font-semibold" onClick={onLeave}>
-              {t("home.freeFlow.returnHome", { fallback: "Trở về" })}
-            </Button>
-          ) : (
-            <>
-              {onBack ? (
-                <Button type="default" size="large" disabled={filing} className="h-12 rounded-full font-semibold" onClick={onBack}>
-                  {t("common.back", { fallback: "Quay lại" })}
-                </Button>
-              ) : null}
-              <Button
-                type="primary"
-                size="large"
-                loading={filing}
-                disabled={!submitTermsAccepted}
-                className="h-12 rounded-full font-semibold"
-                onClick={onFile}
-              >
-                {t("home.freeFlow.submitApplication", { fallback: "Nộp hồ sơ" })}
+          <>
+            {onBack ? (
+              <Button type="default" size="large" disabled={filing} className="h-12 rounded-full font-semibold" onClick={onBack}>
+                {t("common.back", { fallback: "Quay lại" })}
               </Button>
-            </>
-          )
+            ) : null}
+            <Button
+              type="primary"
+              size="large"
+              loading={filing}
+              disabled={!submitTermsAccepted}
+              className="h-12 rounded-full font-semibold"
+              onClick={onFile}
+            >
+              {t("home.freeFlow.submitApplication", { fallback: "Nộp hồ sơ" })}
+            </Button>
+          </>
         }
       >
-        <Descriptions bordered size="small" column={1} className="rounded-xl">
-          {chosenType ? (
-            <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>{chosenType}</Descriptions.Item>
-          ) : null}
-          <Descriptions.Item label={t("home.freeFlow.proofUploaded", { fallback: "Minh chứng đã tải" })}>
-            {localImages.length > 0 ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {localImages.map((img) => (
-                  <div key={img.url} className="space-y-1">
-                    <p className="m-0 text-sm text-text-muted">{img.label}</p>
-                    {/* Local file preview. The evidence loader is for files already stored on the server. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img.url} alt={img.label ?? ""} className="h-40 w-full rounded border border-border object-contain" />
+        {chosenType ? (
+          <p className="m-0 inline-flex w-fit rounded-full bg-primary-soft px-3.5 py-1 text-sm font-semibold text-primary">{chosenType}</p>
+        ) : null}
+        {groups.map((group) => {
+          if (keptParts.includes(group.key)) {
+            return (
+              <InfoSection
+                key={group.key}
+                title={group.title}
+                right={
+                  <span className="inline-flex shrink-0 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+                    {t("home.freeFlow.partKept", { fallback: "Đã đạt" })}
+                  </span>
+                }
+              />
+            )
+          }
+          const items = localImages.filter((image) => image.group === group.key)
+          const rows = details[group.key] ?? []
+          const onServer = group.key === "identity" && items.length === 0 && identity !== null
+          if (items.length === 0 && rows.every((row) => !row.value) && !onServer) return null
+          const edit = onEdit ? (
+            <Button
+              type="text"
+              size="small"
+              icon={<EditOutlined />}
+              disabled={filing}
+              aria-label={`${t("common.edit", { fallback: "Sửa" })} ${group.title}`}
+              onClick={() => onEdit(group.key)}
+            />
+          ) : null
+          return (
+            <InfoSection key={group.key} title={group.title} right={edit}>
+              <DetailRows rows={rows} />
+              {onServer && identity ? (
+                <>
+                  <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+                    <span className="font-medium text-text">{`•••• ${identity.idNumberLast4}`}</span>
+                    <StatusPill status={identity.reviewStatus} />
                   </div>
+                  <FiledProof images={filedImages.identity} />
+                </>
+              ) : null}
+              <div className="flex gap-2 overflow-x-auto">
+                {items.map((img) => (
+                  // Local file preview. The evidence loader is for files already stored on the server.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={img.url} src={img.url} alt={img.label ?? ""} className="h-24 w-auto shrink-0 rounded-lg border border-border object-contain" />
                 ))}
               </div>
-            ) : (
-              t("home.freeFlow.proofOnFile", { fallback: "Căn cước và ảnh khuôn mặt đã chọn." })
-            )}
-          </Descriptions.Item>
-        </Descriptions>
-        {submitted ? null : (
+            </InfoSection>
+          )
+        })}
         <div className="rounded-xl border border-border bg-surface-muted p-3">
           <Checkbox
             checked={submitTermsAccepted}
@@ -213,7 +237,6 @@ export function EntitlementRegistrationDone({
             </span>
           </Checkbox>
         </div>
-        )}
       </PurchaseStepShell>
     )
   }

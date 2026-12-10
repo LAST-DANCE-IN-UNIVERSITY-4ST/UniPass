@@ -1,5 +1,6 @@
 "use client"
 
+import { VerifiedIdentityPhotos } from "./VerifiedIdentityPhotos"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Alert, App, Button, Card, Form, Input, Modal, Progress, Spin, Tag, Typography } from "antd"
 import type { UploadFile } from "antd/es/upload/interface"
@@ -78,6 +79,8 @@ type Props = {
   stepper?: boolean
   /** Embedded trong mua vé / đăng ký miễn phí: ẩn biểu mẫu dài khi đang chờ nhân viên duyệt CCCD. */
   collapseWhenAwaitingReview?: boolean
+  /** Buying a ticket: show a plain citizen-ID form, without the staff refusal banner (UNI-97 SPECS 4.17 Q120). */
+  hideRejectNotice?: boolean
   pendingContinueHint?: string
   /** Home already showed eKYC terms — only photos and ID fields here. */
   skipEkycConsent?: boolean
@@ -104,6 +107,7 @@ export function IdentityVerifySection({
   refreshKey = 0,
   stepper = false,
   collapseWhenAwaitingReview = false,
+  hideRejectNotice = false,
   pendingContinueHint,
   skipEkycConsent = false,
   interceptSeniorPurchase = false,
@@ -522,6 +526,7 @@ export function IdentityVerifySection({
             </span>
           ) : null}
         </div>
+        <VerifiedIdentityPhotos passengerIdentityId={status.passengerIdentityId} />
       </div>
       </div>
     )
@@ -668,7 +673,7 @@ export function IdentityVerifySection({
         />
       ) : null}
 
-      {rejected ? (
+      {rejected && !hideRejectNotice ? (
         <Alert
           type="warning"
           showIcon

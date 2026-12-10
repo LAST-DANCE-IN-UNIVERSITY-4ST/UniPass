@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.Period;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,6 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unipass.dto.request.entitlement.EntitlementRejectPart;
+import vn.unipass.dto.request.entitlement.RejectPart;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
 import vn.unipass.dto.response.storage.EvidenceUrlResponse;
 import vn.unipass.dto.response.entitlement.EntitlementApplicationResponse;
@@ -53,6 +56,7 @@ import vn.unipass.service.SystemLogService;
 public class EntitlementReviewServiceImpl implements EntitlementReviewService {
 
     private static final String FREE_ELDERLY = "FREE_ELDERLY";
+    private static final String FACE_PHOTO_TYPE = "FACE_PHOTO";
     /** FREE_ELDERLY starts at 60 completed years, not "above 60". Source: CLAUDE.md locked rules. */
     private static final int SENIOR_AGE_YEARS = 60;
 
@@ -149,7 +153,18 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
                 .orElseThrow(() -> new AppException(ErrorCode.ENTITLEMENT_TYPE_NOT_FOUND));
         if (FREE_ELDERLY.equals(type.getEntitlementCode())) {
             confirmSeniorAgeAndIdentity(entitlement, confirmedDateOfBirth, reviewerUserAccountId);
+        } else {
+            // A citizen ID still waiting for staff is approved with the application (SPECS §4.18 Q130).
+            pendingIdentityOf(entitlement.getPassengerId())
+                    .ifPresent(identity -> identityReviewService.approve(identity.getPassengerIdentityId(), reviewerUserAccountId));
         }
+        List<EntitlementEvidence> files = entitlementEvidenceRepository.findByPassengerEntitlementIdOrderByEvidenceIdAsc(passengerEntitlementId)
+                .stream().filter(file -> file.getDeletedAt() == null).toList();
+        files.forEach(file -> {
+            file.setReviewStatus("ACCEPTED");
+            file.setRejectReason(null);
+        });
+        entitlementEvidenceRepository.saveAllAndFlush(files);
         // The approval day is the Vietnam day.
         LocalDate today = vn.unipass.domain.ledger.LedgerBusinessDate.of(clock.instant());
         entitlement.setApprovalStatus("APPROVED");
@@ -175,41 +190,150 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         return toResponse(entitlement);
     }
 
-    // Staff refuse a pending application with a reason the rider sees; a FREE_ELDERLY refusal also refuses the pending citizen ID. Source: UNI-97 PLAN §15.8 D35.
+    // Rejects with one reason for the whole application, as older clients do: a FREE_ELDERLY application also rejects its pending
+    // citizen ID. Source: UNI-102 Q8 b; UNI-97 SPECS §4.15 Q105.
     @Override
     @Transactional
-    public EntitlementApplicationResponse reject(
-            UUID passengerEntitlementId, UUID reviewerUserAccountId, String rejectReason) {
+    public EntitlementApplicationResponse reject(UUID passengerEntitlementId, UUID reviewerUserAccountId, String rejectReason) {
         log.info("[EntitlementReviewService.reject] {} by {}", passengerEntitlementId, reviewerUserAccountId);
         ensureStaff(reviewerUserAccountId);
         if (rejectReason == null || rejectReason.isBlank()) {
             throw new AppException(ErrorCode.ENTITLEMENT_REJECT_REASON_REQUIRED);
         }
+        PassengerEntitlement entitlement = requirePending(passengerEntitlementId);
+        EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId()).orElse(null);
+        String reason = rejectReason.strip();
+        markRejected(entitlement, reviewerUserAccountId, reason);
+        if (type != null && FREE_ELDERLY.equals(type.getEntitlementCode())) {
+            pendingIdentityOf(entitlement.getPassengerId())
+                    .ifPresent(identity -> identityReviewService.reject(identity.getPassengerIdentityId(), reviewerUserAccountId, reason));
+        }
+        tellRejected(entitlement, type, reason, " Vui lòng kiểm tra lý do và nộp lại hồ sơ.");
+        systemLogService.log("EntitlementReviewService", "reject", "INFO", "entitlement=" + passengerEntitlementId);
+        return toResponse(entitlement);
+    }
+
+    // Rejects part by part: each part staff found wrong keeps its own note, the other files pass, a wrong citizen ID is rejected
+    // with its note and a citizen ID that passed stays PENDING for the next review. Source: UNI-97 SPECS §4.18 Q125 to Q129.
+    @Override
+    @Transactional
+    public EntitlementApplicationResponse reject(UUID passengerEntitlementId, UUID reviewerUserAccountId, List<RejectPart> parts) {
+        log.info("[EntitlementReviewService.reject] {} by {} parts={}", passengerEntitlementId, reviewerUserAccountId,
+                parts == null ? 0 : parts.size());
+        ensureStaff(reviewerUserAccountId);
+        Map<EntitlementRejectPart, String> notes = notesByPart(parts);
+        PassengerEntitlement entitlement = requirePending(passengerEntitlementId);
+        EntitlementType type = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId()).orElse(null);
+        List<EntitlementEvidence> files = entitlementEvidenceRepository
+                .findByPassengerEntitlementIdOrderByEvidenceIdAsc(passengerEntitlementId).stream()
+                .filter(file -> file.getDeletedAt() == null)
+                .toList();
+        boolean hasProof = files.stream().anyMatch(file -> !FACE_PHOTO_TYPE.equals(file.getDocumentType()));
+        boolean hasFace = files.stream().anyMatch(file -> FACE_PHOTO_TYPE.equals(file.getDocumentType()));
+        if ((notes.containsKey(EntitlementRejectPart.PROOF) && !hasProof) || (notes.containsKey(EntitlementRejectPart.FACE) && !hasFace)) {
+            log.warn("[EntitlementReviewService.reject] {} has no file for a rejected part", passengerEntitlementId);
+            throw new AppException(ErrorCode.ENTITLEMENT_REJECT_PART_INVALID);
+        }
+        PassengerIdentity identity = null;
+        if (notes.containsKey(EntitlementRejectPart.IDENTITY)) {
+            identity = pendingIdentityOf(entitlement.getPassengerId()).orElseThrow(() -> {
+                log.warn("[EntitlementReviewService.reject] {} citizen ID is not pending", passengerEntitlementId);
+                return new AppException(ErrorCode.ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING);
+            });
+        }
+        for (EntitlementEvidence file : files) {
+            EntitlementRejectPart part = FACE_PHOTO_TYPE.equals(file.getDocumentType()) ? EntitlementRejectPart.FACE : EntitlementRejectPart.PROOF;
+            String note = notes.get(part);
+            file.setReviewStatus(note == null ? "ACCEPTED" : "REJECTED");
+            file.setRejectReason(note);
+        }
+        entitlementEvidenceRepository.saveAllAndFlush(files);
+        String summary = rejectSummary(notes);
+        markRejected(entitlement, reviewerUserAccountId, summary);
+        if (identity != null) {
+            identityReviewService.reject(identity.getPassengerIdentityId(), reviewerUserAccountId, notes.get(EntitlementRejectPart.IDENTITY));
+        }
+        tellRejected(entitlement, type, summary, " Vui lòng nộp lại: " + partNames(notes) + ".");
+        systemLogService.log("EntitlementReviewService", "reject", "INFO",
+                "entitlement=" + passengerEntitlementId + " parts=" + notes.keySet());
+        return toResponse(entitlement);
+    }
+
+    // The notes by part; every part once, each with a note. Source: UNI-97 SPECS §4.18 Q125.
+    private static Map<EntitlementRejectPart, String> notesByPart(List<RejectPart> parts) {
+        if (parts == null || parts.isEmpty()) {
+            throw new AppException(ErrorCode.ENTITLEMENT_REJECT_REASON_REQUIRED);
+        }
+        Map<EntitlementRejectPart, String> notes = new EnumMap<>(EntitlementRejectPart.class);
+        for (RejectPart part : parts) {
+            if (part == null || part.getPart() == null || part.getReason() == null || part.getReason().isBlank()
+                    || part.getReason().strip().length() > 300 || notes.containsKey(part.getPart())) {
+                throw new AppException(ErrorCode.ENTITLEMENT_REJECT_PART_INVALID);
+            }
+            notes.put(part.getPart(), part.getReason().strip());
+        }
+        return notes;
+    }
+
+    // One line for the application and the notification, the part notes joined; the full notes stay on each file. Source: SPECS §4.18.
+    private static String rejectSummary(Map<EntitlementRejectPart, String> notes) {
+        StringBuilder line = new StringBuilder();
+        notes.forEach((part, note) -> {
+            if (line.length() > 0) {
+                line.append("; ");
+            }
+            line.append(partName(part)).append(": ").append(note);
+        });
+        return line.length() <= 300 ? line.toString() : line.substring(0, 299) + "…";
+    }
+
+    // The part names in the order staff see them, for the passenger's notice. Source: SPECS §4.18 Q129.
+    private static String partNames(Map<EntitlementRejectPart, String> notes) {
+        return String.join(", ", notes.keySet().stream().map(EntitlementReviewServiceImpl::partName).toList());
+    }
+
+    // The Vietnamese name of a part. Source: SPECS §4.18 Q125.
+    private static String partName(EntitlementRejectPart part) {
+        return switch (part) {
+            case IDENTITY -> "căn cước";
+            case PROOF -> "giấy tờ minh chứng";
+            case FACE -> "ảnh khuôn mặt";
+        };
+    }
+
+    // The application that staff may still decide on. Source: UNI-102 Q8 b.
+    private PassengerEntitlement requirePending(UUID passengerEntitlementId) {
         PassengerEntitlement entitlement = requireEntitlement(passengerEntitlementId);
         if (!"PENDING".equals(entitlement.getApprovalStatus())) {
             throw new AppException(ErrorCode.ENTITLEMENT_NOT_PENDING);
         }
+        return entitlement;
+    }
+
+    // The newest citizen ID of the passenger while it still waits for staff. Source: UNI-97 SPECS §4.17 Q119.
+    private java.util.Optional<PassengerIdentity> pendingIdentityOf(UUID passengerId) {
+        return passengerIdentityRepository.findFirstByPassengerIdOrderByCreatedAtDesc(passengerId)
+                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.PENDING);
+    }
+
+    // Writes the rejection on the application. Source: UNI-102 Q8 b.
+    private void markRejected(PassengerEntitlement entitlement, UUID reviewerUserAccountId, String reason) {
         entitlement.setApprovalStatus("REJECTED");
-        entitlement.setRejectReason(rejectReason.strip());
+        entitlement.setRejectReason(reason);
         entitlement.setReviewedBy(reviewerUserAccountId);
         entitlement.setReviewedAt(OffsetDateTime.now(clock));
         entitlement.setUpdatedBy(reviewerUserAccountId);
         passengerEntitlementRepository.saveAndFlush(entitlement);
-        // Tells the passenger the review result and the reason (UNI-81 Q5, B15).
-        EntitlementType rejectedType = entitlementTypeRepository.findById(entitlement.getEntitlementTypeId()).orElse(null);
-        String entitlementName = rejectedType == null ? "" : rejectedType.getEntitlementName();
-        if (rejectedType != null && FREE_ELDERLY.equals(rejectedType.getEntitlementCode())) {
-            rejectPendingIdentity(entitlement.getPassengerId(), reviewerUserAccountId, rejectReason.strip());
-        }
+    }
+
+    // Tells the passenger the result, the reason and what to send again. Source: UNI-81 Q5, B15.
+    private void tellRejected(PassengerEntitlement entitlement, EntitlementType type, String reason, String detailLine) {
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.ENTITLEMENT_REVIEWED, entitlement.getPassengerId(),
-                Map.of("entitlementName", entitlementName, "result", "từ chối",
+                Map.of("entitlementName", type == null ? "" : type.getEntitlementName(), "result", "từ chối",
                         "reviewedAt", NotificationFormats.dateTime(entitlement.getReviewedAt()),
-                        "reasonLine", " Lý do: " + rejectReason.strip() + ".",
-                        "detailLine", " Vui lòng kiểm tra lý do và nộp lại hồ sơ."), Map.of(),
-                Map.of("passengerEntitlementId", passengerEntitlementId.toString())));
-        systemLogService.log("EntitlementReviewService", "reject", "INFO",
-                "entitlement=" + passengerEntitlementId);
-        return toResponse(entitlement);
+                        "reasonLine", " Lý do: " + reason + ".",
+                        "detailLine", detailLine), Map.of(),
+                Map.of("passengerEntitlementId", entitlement.getPassengerEntitlementId().toString())));
     }
 
     // Staff confirm the age on the day of approval (the date they may have corrected) and approve the pending citizen ID with the face they compared. Source: UNI-97 SPECS §4.15 Q102, Q104; PLAN §15.8 D34.
@@ -242,13 +366,6 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
         if (identity != null && identity.getReviewStatus() == IdentityReviewStatus.PENDING) {
             identityReviewService.approve(identity.getPassengerIdentityId(), reviewerUserAccountId);
         }
-    }
-
-    // A refused senior application also refuses the pending citizen ID, so the rider can send it again. Source: UNI-97 SPECS §4.15; PLAN §15.8 D35.
-    private void rejectPendingIdentity(UUID passengerId, UUID reviewerUserAccountId, String reason) {
-        passengerIdentityRepository.findFirstByPassengerIdOrderByCreatedAtDesc(passengerId)
-                .filter(identity -> identity.getReviewStatus() == IdentityReviewStatus.PENDING)
-                .ifPresent(identity -> identityReviewService.reject(identity.getPassengerIdentityId(), reviewerUserAccountId, reason));
     }
 
     // The validity of an approved entitlement as a sentence; no end date means it does not expire (DefaultValidityMonths empty).
@@ -286,6 +403,12 @@ public class EntitlementReviewServiceImpl implements EntitlementReviewService {
                 entitlement, type.getEntitlementCode(), type.getEntitlementClass(), passengerName, evidence);
         if (response != null && FREE_ELDERLY.equals(type.getEntitlementCode())) {
             response.setPassengerDateOfBirth(storedDateOfBirth(entitlement.getPassengerId()));
+        }
+        if (response != null && "PENDING".equals(entitlement.getApprovalStatus())) {
+            response.setPassengerIdentityReviewStatus(passengerIdentityRepository
+                    .findFirstByPassengerIdOrderByCreatedAtDesc(entitlement.getPassengerId())
+                    .map(identity -> identity.getReviewStatus().name())
+                    .orElse(null));
         }
         return response;
     }

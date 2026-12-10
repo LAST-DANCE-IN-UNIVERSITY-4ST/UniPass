@@ -217,7 +217,7 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
         // OCR photos are not a chip read or VNeID. A rider aged 60 or older stays PENDING for staff
         // to compare the portrait and the card (1 to 3 working days) before FREE_ELDERLY is granted.
         if (seniorFromCard(card)) {
-            return holdSeniorForReview(passenger, identity);
+            return holdForStaffReview(passenger, identity);
         }
         return approveByEkyc(passenger, identity, userAccountId, card);
     }
@@ -228,13 +228,13 @@ public class PassengerIdentityApplicationServiceImpl implements PassengerIdentit
                 .orElse(false);
     }
 
-    private PassengerIdentityStatusResponse holdSeniorForReview(Passenger passenger, PassengerIdentity identity) {
+    private PassengerIdentityStatusResponse holdForStaffReview(Passenger passenger, PassengerIdentity identity) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         notificationPublisher.publish(NotificationEvent.forPassenger(NotificationTemplateCode.IDENTITY_RECEIVED, passenger.getPassengerId(),
                 Map.of("idMask", NotificationFormats.maskedId(identity.getIdNumberLast4()),
                         "submittedAt", NotificationFormats.dateTime(now)),
                 Map.of(), Map.of("passengerIdentityId", identity.getPassengerIdentityId())));
-        systemLogService.log("PassengerIdentityApplicationService", "holdSeniorForReview", "INFO",
+        systemLogService.log("PassengerIdentityApplicationService", "holdForStaffReview", "INFO",
                 "passenger=" + passenger.getPassengerId() + " identity=" + identity.getPassengerIdentityId());
         return toStatus(passenger, identity);
     }

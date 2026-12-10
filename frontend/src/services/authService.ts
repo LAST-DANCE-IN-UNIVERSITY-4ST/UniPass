@@ -1,3 +1,4 @@
+import { clearAllRegistrationDrafts } from "../lib/storage/registrationDraft"
 import { ApiError, apiRequest } from "../lib/api/apiClient"
 import type {
   ChangePasswordRequest,
@@ -102,7 +103,9 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 }
 
 /** Ends the server session at once (srs-01 UP-IAM-25). */
-export function logout(): Promise<void> {
+export async function logout(): Promise<void> {
+  // The photos of an unfiled registration must not stay on a shared browser (UNI-97 SPECS 4.16 Q115).
+  await clearAllRegistrationDrafts()
   return apiRequest<void>("/auth/logout", { method: "POST" })
 }
 
