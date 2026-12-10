@@ -54,6 +54,10 @@
       "name": "FareMedium"
     },
     {
+      "description": "Thu (Collect): the refund bill of a concession approved after month passes were bought.",
+      "name": "ConcessionRefundReceipt"
+    },
+    {
       "description": "Đo (Measure): published bus terminal departure times for trip suggestion",
       "name": "Timetable"
     },
@@ -110,6 +114,10 @@
       "name": "SettlementRun"
     },
     {
+      "description": "Đo (Measure): fraud alerts from tap rules (UNI-100 Q2 a). Staff FRAUD:VIEW only.",
+      "name": "Fraud"
+    },
+    {
       "description": "Đo (Measure): the logged-in passenger's own ride history",
       "name": "Ride"
     },
@@ -146,10 +154,6 @@
       "name": "Passenger"
     },
     {
-      "description": "Fraud alerts of the AI Guard and the tap rules: list, detail and the staff decision (UNI-100, UNI-97). Staff only; a decision never blocks a card and never touches money.",
-      "name": "Fraud"
-    },
-    {
       "description": "Đo (Measure): seeded routes, stops and AFC devices for the demo",
       "name": "Network"
     },
@@ -164,14 +168,6 @@
     {
       "description": "Đo (Measure): published Hanoi Metro station departure times",
       "name": "MetroTimetable"
-    },
-    {
-      "description": "Thu (Collect): today's ticket prices for the signed-in passenger. The screen shows these numbers and does not compute a fare.",
-      "name": "TicketProduct"
-    },
-    {
-      "description": "UniPass Guard (UNI-97): batch scoring, simulated data, labels and the life of the model versions (train, retrain, promote, rollback). Staff only. The Guard raises alerts only; it never touches money or blocks a card.",
-      "name": "AiGuard"
     },
     {
       "description": "Read-only staff view of tblSystemLog. No delete.",
@@ -552,987 +548,9 @@
         ]
       }
     },
-    "/api/v1/ai-guard/data-summary": {
-      "get": {
-        "description": "Simulated normal and fraud cards and staff labels. Requires AI:READ.",
-        "operationId": "dataSummary",
-        "parameters": [
-          {
-            "description": "BUS or METRO.",
-            "in": "query",
-            "name": "mode",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseDataSummaryResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:READ."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Labelled cards available",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models": {
-      "get": {
-        "description": "Every version of one mode (or of both), newest first, with status, trainer, approver and metrics. Requires AI:READ.",
-        "operationId": "models",
-        "parameters": [
-          {
-            "description": "BUS or METRO; every version, old FRAUD_GUARD included, when omitted.",
-            "in": "query",
-            "name": "mode",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:READ."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "List AI Guard versions",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/train": {
-      "post": {
-        "description": "Trains a new version of one mode (BUS or METRO) with the chosen algorithm, on that mode's labels. It is saved as SHADOW and records the caller as the trainer. Requires AI:MODEL_TRAIN.",
-        "operationId": "train_1",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrainGuardModelRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MODEL_TRAIN."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_GUARD_NO_TRAINING_DATA: not enough labelled cards."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_SCORER_UNAVAILABLE: the AI service is down."
-          }
-        },
-        "summary": "Train a version",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/train-progress": {
-      "get": {
-        "description": "Stage code and percent of the Train or Retrain that is running now; IDLE when none. Requires AI:READ.",
-        "operationId": "trainProgress",
-        "responses": {
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseMapStringObject"
-                }
-              }
-            },
-            "description": "The caller lacks AI:READ."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseMapStringObject"
-                }
-              }
-            },
-            "description": "AI_SCORER_UNAVAILABLE: the AI service is down."
-          }
-        },
-        "summary": "Progress of the running training",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/{modelId}": {
-      "get": {
-        "description": "The version with its metrics card. Requires AI:READ.",
-        "operationId": "model",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "modelId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:READ."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_FOUND."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "One AI Guard version",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/{modelId}/gates": {
-      "get": {
-        "description": "The six gates QG1 to QG6 as the caller would face them now. A preview only. Requires AI:READ.",
-        "operationId": "gates",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "modelId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListGateCheckResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:READ."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListGateCheckResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_FOUND."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Quality gates of a version",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/{modelId}/promote": {
-      "post": {
-        "description": "Makes a SHADOW version ACTIVE and retires the old ACTIVE one. The caller must not be the trainer and every quality gate QG1 to QG6 must pass. Requires AI:MODEL_PROMOTE.",
-        "operationId": "promote",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "modelId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_SAME_PERSON: the caller trained this version, or lacks AI:MODEL_PROMOTE."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_FOUND."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_SHADOW, or AI_MODEL_GATE_FAILED with the failed gates in data."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Promote a version",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/{modelId}/retrain": {
-      "post": {
-        "description": "Learns again with the algorithm and config of the parent version on the labels that exist now. Saved as SHADOW. Requires AI:MODEL_TRAIN.",
-        "operationId": "retrain",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "modelId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MODEL_TRAIN."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_FOUND: no such parent version."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_GUARD_NO_TRAINING_DATA or AI_MODEL_ARTIFACT_MISMATCH."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Retrain a version",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/models/{modelId}/rollback": {
-      "post": {
-        "description": "Puts a RETIRED version back as ACTIVE and retires the current ACTIVE one. Requires AI:MODEL_PROMOTE.",
-        "operationId": "rollback",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "modelId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MODEL_PROMOTE."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_FOUND."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseAiGuardModelResponse"
-                }
-              }
-            },
-            "description": "AI_MODEL_NOT_RETIRED."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Roll back to a retired version",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/random-samples": {
-      "get": {
-        "description": "Random cards below the threshold that wait for a staff label. Requires AI:FRAUD_REVIEW.",
-        "operationId": "samples",
-        "parameters": [
-          {
-            "description": "BUS or METRO; both when omitted.",
-            "in": "query",
-            "name": "mode",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListRandomSampleResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:FRAUD_REVIEW."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Random samples to label",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/random-samples/{labelId}": {
-      "put": {
-        "description": "Sets 1 (fraud) or 0 (normal) on one pending sample. Requires AI:FRAUD_REVIEW.",
-        "operationId": "labelSample",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "labelId",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LabelRandomSampleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "The caller lacks AI:FRAUD_REVIEW."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "AI_LABEL_NOT_FOUND: no such pending sample."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Label a random sample",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/retrain-suggestion": {
-      "get": {
-        "description": "True when enough new staff labels exist since the last version. A suggestion only. Requires AI:READ.",
-        "operationId": "retrainSuggestion",
-        "parameters": [
-          {
-            "description": "BUS or METRO.",
-            "in": "query",
-            "name": "mode",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseRetrainSuggestionResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:READ."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Whether a Retrain is suggested",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/scoring-runs": {
-      "post": {
-        "description": "Scores the cards active in the last 24 hours once per mode (BUS, METRO) with that mode's ACTIVE model, raises up to k alerts per mode, picks random cards for labelling, then runs the cross-mode and card rules. Returns one result per part. Requires AI:MODEL_TRAIN. Never changes a ride, a wallet or the ledger.",
-        "operationId": "scoreNow",
-        "responses": {
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListScoringRunResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MODEL_TRAIN."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListScoringRunResponse"
-                }
-              }
-            },
-            "description": "AI_GUARD_NO_ACTIVE_MODEL: promote a version first."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListScoringRunResponse"
-                }
-              }
-            },
-            "description": "AI_SCORER_UNAVAILABLE: the AI service is down."
-          }
-        },
-        "summary": "Score now",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
-    "/api/v1/ai-guard/simulation": {
-      "post": {
-        "description": "Creates the simulated cards of the demo for each mode, BUS and METRO, on that mode's own stops (counts per mode and seed from the environment); a mode that already has them is left alone. Requires AI:MODEL_TRAIN.",
-        "operationId": "simulate_1",
-        "responses": {
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListSimulationResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MODEL_TRAIN."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListSimulationResponse"
-                }
-              }
-            },
-            "description": "AI_GUARD_NO_NETWORK: there is no seeded network."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Create simulated data",
-        "tags": [
-          "AiGuard"
-        ]
-      }
-    },
     "/api/v1/ai-models/journey-ranking": {
       "get": {
-        "description": "Returns the version that answers /journeys/rank now: algorithm, dataset, weights or feature importance, and the held-out Top-1, MRR and NDCG@3 of four rankers. Requires AI:READ. Read only; never touches money.",
+        "description": "Returns the version that ranks journeys now (a trained one, or the base version of the AI image): dataset and date range trained on, weights (common and per entitlement) and the held-out Top-1, MRR and NDCG@3 of four rankers. Requires AI:READ. Read only; never touches money.",
         "operationId": "card",
         "responses": {
           "200": {
@@ -1583,7 +601,7 @@
                 }
               }
             },
-            "description": "The AI service is down or no version has been trained."
+            "description": "The AI service is down."
           }
         },
         "summary": "Card of the version in service",
@@ -1594,7 +612,7 @@
     },
     "/api/v1/ai-models/journey-ranking/datasets": {
       "get": {
-        "description": "The built-in dataset first, then the newest. Requires AI:READ.",
+        "description": "The real data, then the others newest first. The base set of the AI image is not listed. Requires AI:READ.",
         "operationId": "datasets",
         "responses": {
           "401": {
@@ -1626,16 +644,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "List datasets",
@@ -1644,101 +652,9 @@
         ]
       }
     },
-    "/api/v1/ai-models/journey-ranking/datasets/simulate": {
-      "post": {
-        "description": "Draws the chosen number of queries from the real candidates and lets four simulated passenger groups with the chosen shares pick one. The same seed gives the same dataset. Requires AI:MANAGE. At most 20 extra datasets. Never touches money.",
-        "operationId": "simulate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SimulateDatasetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:MANAGE."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "20 extra datasets already exist."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "More queries than are available, or the shares do not add up to 100."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
-          }
-        },
-        "summary": "Create a simulated dataset",
-        "tags": [
-          "AI model"
-        ]
-      }
-    },
     "/api/v1/ai-models/journey-ranking/datasets/upload": {
       "post": {
-        "description": "Sends a UTF-8 CSV (at most 5 MB and 20,000 rows) with the columns query_id, group, priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Every query needs two or more candidates and exactly one chosen row. The id is made by the system. Requires AI:MANAGE. Never touches money.",
+        "description": "Sends a UTF-8 CSV (at most 5 MB and 20,000 rows) with the columns query_id, searched_at (may be empty), entitlements (codes joined by |, may be empty), priority, has_period_ticket, wallet_low, candidate_id, in_vehicle_min, wait_min, walk_min, transfers, fare_vnd, chosen. Every query needs two or more journeys and exactly one chosen row. The id is made by the system. Requires AI:MANAGE. Never touches money.",
         "operationId": "upload_1",
         "parameters": [
           {
@@ -1808,7 +724,7 @@
                 }
               }
             },
-            "description": "20 extra datasets already exist."
+            "description": "20 datasets already exist, or the name is taken."
           },
           "422": {
             "content": {
@@ -1849,7 +765,7 @@
     },
     "/api/v1/ai-models/journey-ranking/datasets/{datasetId}": {
       "delete": {
-        "description": "Deletes a dataset and its files. The built-in dataset cannot be deleted. Versions already trained from the dataset are not changed. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "description": "Deletes a dataset and its rows. The base set and the real data cannot be deleted. Versions already trained from the dataset stay. Requires AI:MANAGE. Writes a business-log row with who did it.",
         "operationId": "deleteDataset",
         "parameters": [
           {
@@ -1910,7 +826,7 @@
                 }
               }
             },
-            "description": "The dataset is the built-in one."
+            "description": "The dataset is the base set or the real data."
           },
           "500": {
             "content": {
@@ -1921,8 +837,240 @@
               }
             },
             "description": "Unexpected server error"
+          }
+        },
+        "summary": "Delete a dataset",
+        "tags": [
+          "AI model"
+        ]
+      },
+      "patch": {
+        "description": "Changes only the name (at most 80 characters, unique) of a dataset; its rows do not change. The base set and the real data cannot be renamed. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "operationId": "renameDataset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "datasetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameDatasetRequest"
+              }
+            }
           },
-          "503": {
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MANAGE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
+                }
+              }
+            },
+            "description": "No such dataset."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetResponse"
+                }
+              }
+            },
+            "description": "The name is taken, or the dataset is the base set or the real data."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Rename a dataset",
+        "tags": [
+          "AI model"
+        ]
+      }
+    },
+    "/api/v1/ai-models/journey-ranking/datasets/{datasetId}/download": {
+      "get": {
+        "description": "The dataset, optionally only the queries searched between fromDate and toDate (Vietnam time, both days included), as a UTF-8 CSV that the upload accepts again. Requires AI:MANAGE.",
+        "operationId": "download_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "datasetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            },
+            "description": "The caller lacks AI:MANAGE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            },
+            "description": "No such dataset."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Download a dataset (CSV)",
+        "tags": [
+          "AI model"
+        ]
+      }
+    },
+    "/api/v1/ai-models/journey-ranking/datasets/{datasetId}/queries/{queryId}": {
+      "delete": {
+        "description": "Deletes every journey row of one query (all rows with that QueryId) from a dataset, for example a wrong query of the real data. The base set cannot be changed. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "operationId": "deleteQuery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "datasetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "queryId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1930,10 +1078,40 @@
                 }
               }
             },
-            "description": "The AI service is down."
+            "description": "The caller lacks AI:MANAGE."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "No such dataset or query."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The dataset is the base set."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
           }
         },
-        "summary": "Delete a dataset",
+        "summary": "Delete one query of a dataset",
         "tags": [
           "AI model"
         ]
@@ -1941,7 +1119,7 @@
     },
     "/api/v1/ai-models/journey-ranking/datasets/{datasetId}/rows": {
       "get": {
-        "description": "One page of the candidate rows of the dataset (minutes on the vehicle, waiting, walking, transfers, fare as the server computed it, and whether the passenger chose it), 20 per page by default, at most 100. Requires AI:READ.",
+        "description": "One page of the journey rows of the dataset (searched time, entitlement codes, minutes, transfers, fare as the server computed it, and whether it was chosen), newest query first, 20 per page by default, at most 100. fromDate and toDate (Vietnam time, both days included) keep only queries searched in that range; query keeps the queries whose id contains the text and entitlement those whose entitlement codes include that code (the total counts only the matching rows). Requires AI:READ.",
         "operationId": "datasetRows",
         "parameters": [
           {
@@ -1950,6 +1128,44 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toDate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "entitlement",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "minLength": 0
             }
           },
           {
@@ -1981,11 +1197,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetRowsResponse"
                 }
               }
             },
-            "description": "Invalid request: validation failed"
+            "description": "fromDate is after toDate."
           },
           "401": {
             "content": {
@@ -2026,16 +1242,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyDatasetRowsResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "Rows of a dataset",
@@ -2046,7 +1252,7 @@
     },
     "/api/v1/ai-models/journey-ranking/train": {
       "post": {
-        "description": "Trains the chosen algorithm (LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING) on the chosen dataset and saves a new version. The version in service does not change (the first version ever trained is put in service by itself). Requires AI:MANAGE. Writes a business-log row with who asked. Never touches money.",
+        "description": "Trains the LOGIT model (the only algorithm) on the chosen dataset, optionally only on queries searched between two days (Vietnam time, both days included), splits them by query into train and test (trainPercent 50 to 95, default 80), fits for at most maxIterations Newton steps (10 to 100, default 50) and saves a new version. Only queries with a chosen journey count. Fewer than 300 queries give a warning on the card; fewer than 10 are refused. The version in service does not change. Requires AI:MANAGE. Writes a business-log row with who asked. Never touches money.",
         "operationId": "train",
         "requestBody": {
           "content": {
@@ -2107,7 +1313,7 @@
                 }
               }
             },
-            "description": "Another training or change is running, or 20 versions already exist."
+            "description": "Another training is running, or 20 versions already exist."
           },
           "422": {
             "content": {
@@ -2117,7 +1323,7 @@
                 }
               }
             },
-            "description": "The dataset has too few queries."
+            "description": "The range has too few queries."
           },
           "500": {
             "content": {
@@ -2146,9 +1352,51 @@
         ]
       }
     },
+    "/api/v1/ai-models/journey-ranking/train/status": {
+      "get": {
+        "description": "The step the latest training run is on (LOAD_DATA, TRAIN, SAVE), each with its state and milliseconds, so the screen can show the process while a run is going on. IDLE when no run happened since the server started. Requires AI:READ. Read only.",
+        "operationId": "trainStatus",
+        "responses": {
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTrainingProgressResponse"
+                }
+              }
+            },
+            "description": "The caller lacks AI:READ."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Progress of the training run",
+        "tags": [
+          "AI model"
+        ]
+      }
+    },
     "/api/v1/ai-models/journey-ranking/versions": {
       "get": {
-        "description": "Every trained version, newest first, with `active` on the one in service. Requires AI:READ.",
+        "description": "Every trained version newest first, then the base version of the AI image (builtIn = true), with `active` on the one in service. Requires AI:READ.",
         "operationId": "versions",
         "responses": {
           "401": {
@@ -2180,16 +1428,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListJourneyModelCardResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "List versions",
@@ -2200,7 +1438,7 @@
     },
     "/api/v1/ai-models/journey-ranking/versions/{versionId}": {
       "delete": {
-        "description": "Deletes a version and its files. The version in service cannot be deleted: put another version in service first. A deleted version number is not given again. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "description": "Deletes a trained version. The version in service and the base version cannot be deleted. A deleted version number is not given again. Requires AI:MANAGE. Writes a business-log row with who did it.",
         "operationId": "deleteVersion",
         "parameters": [
           {
@@ -2261,7 +1499,7 @@
                 }
               }
             },
-            "description": "The version is in service."
+            "description": "The version is in service or is the base one."
           },
           "500": {
             "content": {
@@ -2272,16 +1510,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "Delete a version",
@@ -2290,7 +1518,7 @@
         ]
       },
       "patch": {
-        "description": "Changes only the display name (at most 80 characters) and the note (at most 300) of a version; the algorithm, dataset, weights and numbers do not change. Requires AI:MANAGE. Writes a business-log row with who did it.",
+        "description": "Changes only the display name (at most 80 characters, unique) and the note (at most 300) of a trained version; the dataset, weights and numbers do not change. The base version cannot be changed. Requires AI:MANAGE. Writes a business-log row with who did it.",
         "operationId": "updateVersion",
         "parameters": [
           {
@@ -2353,6 +1581,16 @@
             },
             "description": "No such version."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJourneyModelCardResponse"
+                }
+              }
+            },
+            "description": "The name is taken or the version is the base one."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2362,16 +1600,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseJourneyModelCardResponse"
-                }
-              }
-            },
-            "description": "The AI service is down."
           }
         },
         "summary": "Rename or annotate a version",
@@ -2382,7 +1610,7 @@
     },
     "/api/v1/ai-models/journey-ranking/versions/{versionId}/activate": {
       "post": {
-        "description": "Makes the version answer /journeys/rank from now on; choosing an older version goes back to it. Requires AI:MANAGE. Writes a business-log row with who did it. Never touches money.",
+        "description": "Makes the version rank journeys from now on; choosing the base version or an older one goes back to it. Requires AI:MANAGE. Writes a business-log row with who did it. Never touches money.",
         "operationId": "activate",
         "parameters": [
           {
@@ -2453,7 +1681,7 @@
                 }
               }
             },
-            "description": "The AI service is down."
+            "description": "The AI service is down (only when the base version is chosen)."
           }
         },
         "summary": "Put a version in service",
@@ -3550,7 +2778,7 @@
     },
     "/api/v1/dashboard/tap-events": {
       "get": {
-        "description": "Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "description": "Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
         "operationId": "tapEvents",
         "parameters": [
           {
@@ -3592,53 +2820,30 @@
             }
           },
           {
-            "description": "Only taps at these stops.",
             "in": "query",
-            "name": "stopIds",
+            "name": "stopId",
             "required": false,
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "format": "int32"
-              }
+              "type": "integer",
+              "format": "int32"
             }
           },
           {
-            "description": "Only taps on these AFC devices.",
-            "in": "query",
-            "name": "deviceIds",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "format": "int32"
-              }
-            }
-          },
-          {
-            "description": "IN and/or OUT; omit for both.",
+            "description": "IN or OUT; omit for both.",
             "in": "query",
             "name": "type",
             "required": false,
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "type": "string"
             }
           },
           {
-            "description": "ALLOW and/or DENIED; omit for both.",
+            "description": "ALLOW or DENIED; omit for both.",
             "in": "query",
             "name": "result",
             "required": false,
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "type": "string"
             }
           },
           {
@@ -3928,7 +3133,7 @@
     "/api/v1/entitlements/{passengerEntitlementId}": {
       "get": {
         "description": "Needs ENTITLEMENT:REVIEW. Includes evidence metadata. Source: UNI-102 Q3 b.",
-        "operationId": "get",
+        "operationId": "get_1",
         "parameters": [
           {
             "description": "PassengerEntitlementId.",
@@ -4011,7 +3216,7 @@
     },
     "/api/v1/entitlements/{passengerEntitlementId}/approve": {
       "post": {
-        "description": "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. For FREE_ELDERLY the optional body may carry the date of birth the reviewer confirmed from the card; the person must be 60 on the approval day (422 ENTITLEMENT_SENIOR_UNDER_AGE otherwise) and a pending citizen ID is approved with it. Source: UNI-102 Q8 b, Q9 a; UNI-97 SPECS §4.15 Q104.",
+        "description": "Needs ENTITLEMENT:REVIEW. Sets APPROVED and ValidFrom/ValidTo from DefaultValidityMonths. Source: UNI-102 Q8 b, Q9 a.",
         "operationId": "approve",
         "parameters": [
           {
@@ -4024,15 +3229,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApproveEntitlementRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "content": {
@@ -4093,16 +3289,6 @@
               }
             },
             "description": "Not PENDING (ENTITLEMENT_NOT_PENDING)."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
-                }
-              }
-            },
-            "description": "FREE_ELDERLY and the person is not 60 on the approval day (ENTITLEMENT_SENIOR_UNDER_AGE)."
           },
           "500": {
             "content": {
@@ -4319,7 +3505,7 @@
     },
     "/api/v1/entitlements/{passengerEntitlementId}/id-photo/{side}": {
       "get": {
-        "description": "Needs ENTITLEMENT:REVIEW. side is front or back. Only while the application is PENDING (404 EVIDENCE_NOT_FOUND otherwise); every download is written to tblSystemLog. UNI-97 SPECS §4.18 Q135.",
+        "description": "Needs ENTITLEMENT:REVIEW. side is front or back.",
         "operationId": "downloadId",
         "parameters": [
           {
@@ -4401,7 +3587,7 @@
     },
     "/api/v1/entitlements/{passengerEntitlementId}/reject": {
       "post": {
-        "description": "Needs ENTITLEMENT:REVIEW. Send parts (IDENTITY, PROOF, FACE), each with its own note; parts not listed pass. Older clients send one rejectReason. Source: UNI-102 Q8 b; UNI-97 SPECS §4.18.",
+        "description": "Needs ENTITLEMENT:REVIEW. RejectReason required. Source: UNI-102 Q8 b.",
         "operationId": "reject",
         "parameters": [
           {
@@ -4443,7 +3629,7 @@
                 }
               }
             },
-            "description": "No parts and no reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."
+            "description": "Missing reason (ENTITLEMENT_REJECT_REASON_REQUIRED)."
           },
           "401": {
             "content": {
@@ -4473,17 +3659,7 @@
                 }
               }
             },
-            "description": "Not PENDING (ENTITLEMENT_NOT_PENDING), or the IDENTITY part while the citizen ID is not PENDING (ENTITLEMENT_REJECT_IDENTITY_NOT_PENDING)."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
-                }
-              }
-            },
-            "description": "A part has no file in this application, is listed twice or has no note (ENTITLEMENT_REJECT_PART_INVALID)."
+            "description": "Not PENDING (ENTITLEMENT_NOT_PENDING)."
           },
           "500": {
             "content": {
@@ -4971,18 +4147,9 @@
     },
     "/api/v1/fraud-alerts": {
       "get": {
-        "description": "Newest first, paged, optionally one status. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.",
+        "description": "Newest first, paged. Requires FRAUD:VIEW.",
         "operationId": "list_2",
         "parameters": [
-          {
-            "description": "NEW, UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED; omit for all.",
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "in": "query",
             "name": "page",
@@ -5013,7 +4180,7 @@
                 }
               }
             },
-            "description": "A page of alerts."
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -5039,11 +4206,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResponseFraudAlertResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "The caller holds neither permission."
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "500": {
             "content": {
@@ -5062,173 +4229,17 @@
         ]
       }
     },
-    "/api/v1/fraud-alerts/dismiss": {
+    "/api/v1/journeys/queries/{queryId}/choice": {
       "post": {
-        "description": "Closes the chosen alerts as DISMISSED in one step, all or none. DISMISSED makes no training label. Requires AI:FRAUD_REVIEW.",
-        "operationId": "dismiss",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DismissFraudAlertsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListFraudAlertResponse"
-                }
-              }
-            },
-            "description": "The caller lacks AI:FRAUD_REVIEW."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListFraudAlertResponse"
-                }
-              }
-            },
-            "description": "One of the alerts does not exist."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListFraudAlertResponse"
-                }
-              }
-            },
-            "description": "One of the alerts is already in a final status."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Dismiss many alerts",
-        "tags": [
-          "Fraud"
-        ]
-      }
-    },
-    "/api/v1/fraud-alerts/{alertId}": {
-      "get": {
-        "description": "The alert with its reasons, the seven features in the explanation, the evidence rides (route and the two stops) and the card's taps in the previous 24 hours. Requires FRAUD:VIEW or AI:FRAUD_REVIEW.",
-        "operationId": "detail",
+        "description": "Called when a logged-in passenger opens a journey of a search. Checks the signed resultToken of POST /journeys/recommend, then saves every journey shown (at most five) with its features, the passenger's entitlement codes and the model that ranked, marking the opened one as chosen, into the dataset 'Dữ liệu thật'. No passenger id and no coordinates are saved. Opening another journey of the same search replaces the first choice. A search nobody opens is never saved. Never touches money. Source: UNI-91 SPECS 1.49 to 1.52.",
+        "operationId": "choose",
         "parameters": [
           {
             "in": "path",
-            "name": "alertId",
+            "name": "queryId",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request: validation failed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseFraudAlertDetailResponse"
-                }
-              }
-            },
-            "description": "The caller holds neither permission."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseFraudAlertDetailResponse"
-                }
-              }
-            },
-            "description": "No alert with this id."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "One fraud alert",
-        "tags": [
-          "Fraud"
-        ]
-      }
-    },
-    "/api/v1/fraud-alerts/{alertId}/review": {
-      "put": {
-        "description": "Moves the alert to UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED. A final status never changes again. CONFIRMED and FALSE_POSITIVE also make a training label (1 and 0). No card is blocked. Requires AI:FRAUD_REVIEW.",
-        "operationId": "review",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "alertId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           }
         ],
@@ -5236,62 +4247,52 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewFraudAlertRequest"
+                "$ref": "#/components/schemas/ChooseJourneyRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "The choice was saved."
+          },
           "400": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
-            "description": "Invalid request: validation failed"
+            "description": "The result is not signed by the server, was changed, belongs to another search, or the journey number was not shown."
           },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+            "description": "Nobody is logged in."
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseFraudAlertResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "The caller lacks AI:FRAUD_REVIEW."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseFraudAlertResponse"
-                }
-              }
-            },
-            "description": "No alert with this id."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseFraudAlertResponse"
-                }
-              }
-            },
-            "description": "FRAUD_ALERT_STATUS_INVALID: the move is not allowed."
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
           },
           "500": {
             "content": {
@@ -5304,15 +4305,15 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Decide on an alert",
+        "summary": "Save the journey a passenger opened",
         "tags": [
-          "Fraud"
+          "Journey"
         ]
       }
     },
     "/api/v1/journeys/recommend": {
       "post": {
-        "description": "Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to three, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. Source: UNI-91 SPECS.",
+        "description": "Takes a start and an end (a stop or a coordinate), finds the stops near each, plans bus and metro journeys with at most two transfers and returns up to five, best first, with exact fares in whole VND from the fare formula, estimated minutes, and step-by-step guidance. Public: a logged-in passenger with a usable time pass sees covered rides at 0 VND and a low wallet raises the weight of the fare in the ranking; a guest gets the general ranking. Read only: it never writes a ledger row, balance, ticket or price, and the coordinates of 'my location' are not stored. For a logged-in passenger the answer also carries a queryId and a signed resultToken; nothing about the search is saved until the passenger opens a journey. Source: UNI-91 SPECS.",
         "operationId": "recommend",
         "requestBody": {
           "content": {
@@ -6778,7 +5779,7 @@
     },
     "/api/v1/passenger-tickets/{passengerTicketId}/cancel": {
       "post": {
-        "description": "Cancels a ticket the logged-in passenger owns and refunds the price paid (PricePaidVnd) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.",
+        "description": "Cancels a ticket the logged-in passenger owns and refunds what is still paid (PricePaidVnd minus RefundedVnd, the whole price unless a concession refund was already paid) to the wallet, in one transaction. Needs a non-blank Idempotency-Key header; a repeat with the same key returns the first result and does not refund twice. Only an ISSUED ticket (never activated) may be cancelled, and only one not yet past PENDING in revenue allocation. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: docs/database/06-ticket-sales.md §4.2, §4.4; UNI-75 Q1, Q2, Q3, Q4.",
         "operationId": "cancel",
         "parameters": [
           {
@@ -6953,29 +5954,29 @@
             }
           },
           {
-            "description": "Full name. May be left out only with reuseFromEntitlementId.",
+            "description": "Full name.",
             "in": "query",
             "name": "fullName",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string"
             }
           },
           {
-            "description": "Date of birth (ISO). May be left out only with reuseFromEntitlementId.",
+            "description": "Date of birth (ISO).",
             "in": "query",
             "name": "dateOfBirth",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string",
               "format": "date"
             }
           },
           {
-            "description": "Contact phone. May be left out only with reuseFromEntitlementId.",
+            "description": "Contact phone.",
             "in": "query",
             "name": "phoneNumber",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7006,34 +6007,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "description": "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).",
-            "in": "query",
-            "name": "policyAccepted",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "description": "Version of the policy that was shown, like 2026.1. Required.",
-            "in": "query",
-            "name": "policyVersion",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "The passenger's rejected application whose passed parts are copied. UNI-97 SPECS §4.18 Q129.",
-            "in": "query",
-            "name": "reuseFromEntitlementId",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
           }
         ],
         "requestBody": {
@@ -7045,14 +6018,17 @@
                   "photoEvidence": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Primary proof JPEG/PNG/WEBP. May be left out only with reuseFromEntitlementId when the old proof passed."
+                    "description": "Primary proof JPEG/PNG."
                   },
                   "photoExtra": {
                     "type": "string",
                     "format": "binary",
                     "description": "Optional second page (FREE_POOR)."
                   }
-                }
+                },
+                "required": [
+                  "photoEvidence"
+                ]
               }
             }
           }
@@ -7126,7 +6102,7 @@
                 }
               }
             },
-            "description": "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY), or the old proof cannot be reused (ENTITLEMENT_REUSE_INVALID)."
+            "description": "Verification, type, or image rule (ENTITLEMENT_VERIFICATION_REQUIRED / ENTITLEMENT_TYPE_NOT_APPLYABLE / ENTITLEMENT_EVIDENCE_IMAGE_ONLY)."
           },
           "500": {
             "content": {
@@ -7169,7 +6145,7 @@
                   "photoEvidence": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Primary proof JPEG/PNG/WEBP."
+                    "description": "Primary proof JPEG/PNG."
                   },
                   "photoExtra": {
                     "type": "string",
@@ -7257,68 +6233,6 @@
           }
         },
         "summary": "OCR entitlement proof image(s)",
-        "tags": [
-          "Entitlement"
-        ]
-      }
-    },
-    "/api/v1/passengers/me/entitlements/senior-face": {
-      "post": {
-        "description": "Rider aged 60 or older with a filed citizen ID. No paper proof. Returns the pending FREE_ELDERLY application the face photo is stored on.",
-        "operationId": "openSeniorFace",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
-                }
-              }
-            },
-            "description": "Pending or already approved senior application."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseEntitlementApplicationResponse"
-                }
-              }
-            },
-            "description": "Not a senior, or the citizen ID is not filed (ENTITLEMENT_SENIOR_ONLY)."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Open the senior face-photo file for staff",
         "tags": [
           "Entitlement"
         ]
@@ -7708,24 +6622,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "description": "True when the passenger ticked the privacy policy. Required (400 POLICY_CONSENT_REQUIRED).",
-            "in": "query",
-            "name": "policyAccepted",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "description": "Version of the policy that was shown, like 2026.1. Required.",
-            "in": "query",
-            "name": "policyVersion",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -7737,12 +6633,12 @@
                   "photoBack": {
                     "type": "string",
                     "format": "binary",
-                    "description": "CCCD back (JPEG/PNG/WEBP, max 5 MB)."
+                    "description": "CCCD back (JPEG/PNG, max 5 MB)."
                   },
                   "photoFront": {
                     "type": "string",
                     "format": "binary",
-                    "description": "CCCD front (JPEG/PNG/WEBP, max 5 MB)."
+                    "description": "CCCD front (JPEG/PNG, max 5 MB)."
                   }
                 },
                 "required": [
@@ -8435,6 +7331,90 @@
         "summary": "Submit a physical card request",
         "tags": [
           "PhysicalCardRequest"
+        ]
+      }
+    },
+    "/api/v1/refund-receipts/{receiptId}": {
+      "get": {
+        "description": "Returns the refund bill the logged-in passenger opens from the refund notification: bill number, the concession, each refunded month pass with the standard price, the concession price, the days covered and the amount refunded (rounded down), the total and the wallet balance after. A bill of another passenger answers 404. No permission gate, the same 'mine' convention as GET /passenger-tickets/mine. Source: .vibe/UNI-90/SPECS.md 4b R6 to R9, 4c.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Refund bill id, carried in the notification payload as refundReceiptId.",
+            "in": "path",
+            "name": "receiptId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseConcessionRefundReceiptResponse"
+                }
+              }
+            },
+            "description": "The refund bill."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseConcessionRefundReceiptResponse"
+                }
+              }
+            },
+            "description": "No such bill, or it is not the caller's own (REFUND_RECEIPT_NOT_FOUND)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Read my refund bill",
+        "tags": [
+          "ConcessionRefundReceipt"
         ]
       }
     },
@@ -10727,7 +9707,7 @@
                 }
               }
             },
-            "description": "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT); the rider holds a FREE entitlement (ACTIVE_FREE_ENTITLEMENT_EXISTS)."
+            "description": "The key was used with other lines, or the first call is still running (IDEMPOTENCY_CONFLICT)."
           },
           "422": {
             "content": {
@@ -10850,7 +9830,7 @@
                 }
               }
             },
-            "description": "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), the key was used for another command or is still running (IDEMPOTENCY_CONFLICT)."
+            "description": "The order is not AWAITING_PAYMENT (TICKET_ORDER_NOT_PAYABLE), or the key was used for another command or is still running (IDEMPOTENCY_CONFLICT)."
           },
           "422": {
             "content": {
@@ -10876,58 +9856,6 @@
         "summary": "Pay an order from the wallet",
         "tags": [
           "TicketOrder"
-        ]
-      }
-    },
-    "/api/v1/ticket-products/shelf": {
-      "get": {
-        "description": "Standard price, priority price when the product allows it, and the price this passenger pays today. Requires TICKET:PURCHASE. Source: docs/database/06-ticket-sales.md §6; 04 §4.4, §4.5.",
-        "operationId": "shelf",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListTicketShelfPrice"
-                }
-              }
-            },
-            "description": "One row per sellable time pass."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListTicketShelfPrice"
-                }
-              }
-            },
-            "description": "The caller lacks TICKET:PURCHASE."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected server error"
-          }
-        },
-        "summary": "Ticket prices for me",
-        "tags": [
-          "TicketProduct"
         ]
       }
     },
@@ -12516,101 +11444,6 @@
           }
         }
       },
-      "AiGuardModelResponse": {
-        "type": "object",
-        "properties": {
-          "activatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "algorithm": {
-            "type": "string",
-            "description": "ISOLATION_FOREST or RANDOM_FOREST."
-          },
-          "approvedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "approvedBy": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Account that approved (promoted) it."
-          },
-          "artifactSha256": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "metrics": {
-            "type": "string",
-            "description": "Metrics card JSON of the version (test-part numbers, baselines, importance)."
-          },
-          "mode": {
-            "type": "string",
-            "description": "BUS or METRO; null for the old FRAUD_GUARD."
-          },
-          "modelCode": {
-            "type": "string",
-            "description": "Model code: FRAUD_GUARD_BUS or FRAUD_GUARD_METRO (the old FRAUD_GUARD before the split by mode)."
-          },
-          "modelId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Registry id."
-          },
-          "modelVersion": {
-            "type": "string",
-            "description": "Version id on the AI service, for example g001-iforest."
-          },
-          "parentModelId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Registry id of the parent version of a RETRAIN."
-          },
-          "retiredAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "scoreType": {
-            "type": "string",
-            "description": "PERCENTILE (a rank among reference cards) or PROBABILITY (not calibrated)."
-          },
-          "status": {
-            "type": "string",
-            "description": "SHADOW, ACTIVE or RETIRED."
-          },
-          "threshold": {
-            "type": "number",
-            "description": "Score threshold for a PROBABILITY model; null for a PERCENTILE model (computed per run as 1 - k / N)."
-          },
-          "trainType": {
-            "type": "string",
-            "description": "TRAIN or RETRAIN."
-          },
-          "trainedBy": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Account that trained it."
-          }
-        }
-      },
-      "ApiResponseAiGuardModelResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/AiGuardModelResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseCccdOcrResponse": {
         "type": "object",
         "properties": {
@@ -12620,6 +11453,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/CccdOcrResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseConcessionRefundReceiptResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ConcessionRefundReceiptResponse"
           },
           "message": {
             "type": "string"
@@ -12650,21 +11498,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/CurrentUserResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseDataSummaryResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/DataSummaryResponse"
           },
           "message": {
             "type": "string"
@@ -12755,36 +11588,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/FareQuoteResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseFraudAlertDetailResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/FraudAlertDetailResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseFraudAlertResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/FraudAlertResponse"
           },
           "message": {
             "type": "string"
@@ -12885,24 +11688,6 @@
           }
         }
       },
-      "ApiResponseListAiGuardModelResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AiGuardModelResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseListEntitlementApplicationResponse": {
         "type": "object",
         "properties": {
@@ -12950,42 +11735,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareMediumResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseListFraudAlertResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudAlertResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseListGateCheckResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GateCheckResponse"
             }
           },
           "message": {
@@ -13119,24 +11868,6 @@
           }
         }
       },
-      "ApiResponseListRandomSampleResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RandomSampleResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseListRouteResponse": {
         "type": "object",
         "properties": {
@@ -13148,24 +11879,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RouteResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseListScoringRunResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ScoringRunResponse"
             }
           },
           "message": {
@@ -13209,24 +11922,6 @@
           }
         }
       },
-      "ApiResponseListSimulationResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SimulationResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseListStaffExceptionResponse": {
         "type": "object",
         "properties": {
@@ -13256,24 +11951,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StopResponse"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseListTicketShelfPrice": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TicketShelfPrice"
             }
           },
           "message": {
@@ -13326,22 +12003,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/LoginResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ApiResponseMapStringObject": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "type": "object",
-            "additionalProperties": {}
           },
           "message": {
             "type": "string"
@@ -13633,21 +12294,6 @@
           }
         }
       },
-      "ApiResponseRetrainSuggestionResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/RetrainSuggestionResponse"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "ApiResponseRouteStopSequenceResponse": {
         "type": "object",
         "properties": {
@@ -13858,6 +12504,21 @@
           }
         }
       },
+      "ApiResponseTrainingProgressResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TrainingProgressResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponseTransitAccountResponse": {
         "type": "object",
         "properties": {
@@ -13943,18 +12604,6 @@
           },
           "message": {
             "type": "string"
-          }
-        }
-      },
-      "ApproveEntitlementRequest": {
-        "type": "object",
-        "description": "Approve a pending entitlement application; the body is optional (UNI-97 SPECS §4.15 Q104).",
-        "properties": {
-          "confirmedDateOfBirth": {
-            "type": "string",
-            "format": "date",
-            "description": "Date of birth the reviewer confirmed from the citizen ID card when the OCR misread it. Only used for FREE_ELDERLY; empty keeps the stored date.",
-            "example": "1962-05-20"
           }
         }
       },
@@ -14055,10 +12704,6 @@
             "type": "string",
             "description": "Nationality."
           },
-          "placeOfIssue": {
-            "type": "string",
-            "description": "Issuing authority printed on the back (nơi cấp)."
-          },
           "placeOfOrigin": {
             "type": "string",
             "description": "Place of origin (quê quán)."
@@ -14095,6 +12740,79 @@
           "newPassword"
         ]
       },
+      "ChooseJourneyRequest": {
+        "type": "object",
+        "description": "The journey the passenger opened, with the signed result of the search it came from.",
+        "properties": {
+          "candidateNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of the journey the passenger opened (its rank in the list, 1 to 5).",
+            "example": 2,
+            "maximum": 5,
+            "minimum": 1
+          },
+          "resultToken": {
+            "type": "string",
+            "description": "resultToken returned by POST /journeys/recommend.",
+            "maxLength": 20000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "candidateNo",
+          "resultToken"
+        ]
+      },
+      "ConcessionRefundReceiptResponse": {
+        "type": "object",
+        "description": "Refund bill of a concession approved after month passes were bought.",
+        "properties": {
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the concession was approved."
+          },
+          "balanceAfterVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wallet balance after the refund, VND."
+          },
+          "entitlementName": {
+            "type": "string",
+            "description": "Name of the approved concession."
+          },
+          "holderName": {
+            "type": "string",
+            "description": "Full name of the ticket holder."
+          },
+          "legalBasis": {
+            "type": "string",
+            "description": "Legal document the concession rests on, empty when unknown."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptNo": {
+            "type": "string",
+            "description": "Readable bill number, HT-YYYYMM-######.",
+            "example": "HT-202611-000001"
+          },
+          "totalRefundVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total refunded to the wallet, VND.",
+            "example": 30000
+          }
+        }
+      },
       "ConfirmStatementRequest": {
         "type": "object",
         "properties": {
@@ -14104,6 +12822,27 @@
             "example": "Số liệu khớp với hệ thống nội bộ",
             "maxLength": 500,
             "minLength": 0
+          }
+        }
+      },
+      "ConvergencePoint": {
+        "type": "object",
+        "properties": {
+          "iteration": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxStep": {
+            "type": "number",
+            "format": "double"
+          },
+          "testLogLikelihood": {
+            "type": "number",
+            "format": "double"
+          },
+          "trainLogLikelihood": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -14269,23 +13008,6 @@
           }
         }
       },
-      "DataSummaryResponse": {
-        "type": "object",
-        "properties": {
-          "simulatedFraud": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "simulatedNormal": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "staffLabels": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
       "Detail": {
         "type": "object",
         "properties": {
@@ -14314,24 +13036,6 @@
             }
           }
         }
-      },
-      "DismissFraudAlertsRequest": {
-        "type": "object",
-        "properties": {
-          "alertIds": {
-            "type": "array",
-            "description": "Ids of the alerts to dismiss, at most 200.",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "maxItems": 200,
-            "minItems": 0
-          }
-        },
-        "required": [
-          "alertIds"
-        ]
       },
       "DisputeStatementRequest": {
         "type": "object",
@@ -14399,11 +13103,6 @@
             "type": "string",
             "description": "Result of comparing the proof with the citizen ID, one line per check; null when it was not compared"
           },
-          "passengerDateOfBirth": {
-            "type": "string",
-            "format": "date",
-            "description": "Date of birth on file (citizen ID, else profile). Filled only for FREE_ELDERLY in the review list so staff can confirm or correct it; null otherwise. UNI-97 SPECS §4.15 Q104"
-          },
           "passengerEntitlementId": {
             "type": "string",
             "format": "uuid"
@@ -14415,10 +13114,6 @@
           "passengerId": {
             "type": "string",
             "format": "uuid"
-          },
-          "passengerIdentityReviewStatus": {
-            "type": "string",
-            "description": "Review status of the newest citizen ID of this passenger (PENDING, APPROVED, REJECTED). Filled only for a PENDING application in the review list, so staff know whether the citizen ID can be rejected with it. UNI-97 SPECS §4.17 Q119"
           },
           "rejectReason": {
             "type": "string"
@@ -14466,16 +13161,6 @@
             "type": "integer",
             "format": "int64",
             "example": 1
-          },
-          "rejectReason": {
-            "type": "string",
-            "description": "Staff note for this part when it was rejected. UNI-97 SPECS §4.18 Q125",
-            "example": "Thẻ sinh viên đã hết hạn"
-          },
-          "reviewStatus": {
-            "type": "string",
-            "description": "ACCEPTED or REJECTED by staff; null until reviewed. UNI-97 SPECS §4.18 Q128",
-            "example": "REJECTED"
           },
           "sha256": {
             "type": "string",
@@ -14597,115 +13282,6 @@
           "message": {
             "type": "string",
             "example": "Invalid request"
-          }
-        }
-      },
-      "EvidenceRide": {
-        "type": "object",
-        "properties": {
-          "alightedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "boardedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "destinationLatitude": {
-            "type": "number",
-            "format": "double"
-          },
-          "destinationLongitude": {
-            "type": "number",
-            "format": "double"
-          },
-          "destinationStopCode": {
-            "type": "string"
-          },
-          "destinationStopName": {
-            "type": "string"
-          },
-          "distanceM": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "modeId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "originLatitude": {
-            "type": "number",
-            "format": "double"
-          },
-          "originLongitude": {
-            "type": "number",
-            "format": "double"
-          },
-          "originStopCode": {
-            "type": "string"
-          },
-          "originStopName": {
-            "type": "string"
-          },
-          "rideBusinessDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "rideId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "roleInAlert": {
-            "type": "string"
-          },
-          "routeCode": {
-            "type": "string"
-          },
-          "routeName": {
-            "type": "string"
-          }
-        }
-      },
-      "EvidenceTap": {
-        "type": "object",
-        "properties": {
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deviceId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "latitude": {
-            "type": "number",
-            "format": "double"
-          },
-          "longitude": {
-            "type": "number",
-            "format": "double"
-          },
-          "modeId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "resultCode": {
-            "type": "string"
-          },
-          "routeCode": {
-            "type": "string"
-          },
-          "stopCode": {
-            "type": "string"
-          },
-          "stopName": {
-            "type": "string"
-          },
-          "tapType": {
-            "type": "string"
           }
         }
       },
@@ -14896,94 +13472,6 @@
           }
         }
       },
-      "FraudAlertDetailResponse": {
-        "type": "object",
-        "properties": {
-          "alertType": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "explanation": {
-            "type": "string",
-            "description": "JSON explanation: reasons, features, threshold, model version."
-          },
-          "fareMediumId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "fraudAlertId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "mediumType": {
-            "type": "string",
-            "description": "APP_QR, NFC_CARD or another medium type of the card. The token itself is never returned."
-          },
-          "modeId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride."
-          },
-          "modelId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "organizationId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Operator organization that handles the alert; null means only the REGULATOR sees it."
-          },
-          "organizationName": {
-            "type": "string",
-            "description": "Name of that operator, for the staff detail screen."
-          },
-          "passengerId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "resolutionAction": {
-            "type": "string"
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reviewedBy": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "rides": {
-            "type": "array",
-            "description": "Evidence rides of this alert, with the boarding and alighting stop so the screen can draw the map.",
-            "items": {
-              "$ref": "#/components/schemas/EvidenceRide"
-            }
-          },
-          "riskScore": {
-            "type": "number"
-          },
-          "severity": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "taps": {
-            "type": "array",
-            "description": "Taps of the card in the 24 hours before the alert, oldest first: allowed taps and refused attempts.",
-            "items": {
-              "$ref": "#/components/schemas/EvidenceTap"
-            }
-          },
-          "transitAccountId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
       "FraudAlertResponse": {
         "type": "object",
         "properties": {
@@ -15008,34 +13496,12 @@
             "format": "uuid",
             "description": "Alert id."
           },
-          "modeId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Transport mode of the alert: 1 BUS, 2 METRO; null for an old alert with no evidence ride."
-          },
           "modelId": {
             "type": "integer",
             "format": "int32",
             "description": "Model that raised the alert."
           },
-          "organizationId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Operator organization that handles the alert; null means only the REGULATOR sees it."
-          },
           "passengerId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "resolutionAction": {
-            "type": "string",
-            "description": "What staff decided to do: NONE in this release (no card is blocked, srs-10b §1.5)."
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reviewedBy": {
             "type": "string",
             "format": "uuid"
           },
@@ -15054,26 +13520,6 @@
           "transitAccountId": {
             "type": "string",
             "format": "uuid"
-          }
-        }
-      },
-      "GateCheckResponse": {
-        "type": "object",
-        "properties": {
-          "actual": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "passed": {
-            "type": "boolean"
-          },
-          "required": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
           }
         }
       },
@@ -15216,39 +13662,44 @@
       },
       "JourneyDatasetResponse": {
         "type": "object",
-        "description": "Card of a journey-choice dataset.",
+        "description": "Card of a journey-query dataset.",
         "properties": {
+          "builtIn": {
+            "type": "boolean",
+            "description": "True for the base set that ships in the AI image: it cannot be edited or deleted."
+          },
           "createdAt": {
             "type": "string",
-            "description": "When the dataset was created, ISO-8601."
+            "format": "date-time",
+            "description": "When the dataset was created."
           },
           "datasetId": {
             "type": "string",
-            "description": "Id made by the system.",
-            "example": "builtin"
+            "description": "Id: 'real' for the real data, 'builtin' for the base set of the image, otherwise made by the system.",
+            "example": "real"
           },
           "enoughData": {
             "type": "boolean",
             "description": "False when the dataset has fewer queries than the minimum (300)."
           },
-          "groupCounts": {
+          "entitlementCounts": {
             "type": "object",
             "additionalProperties": {
               "type": "integer",
               "format": "int32"
             },
-            "description": "Queries per passenger group."
+            "description": "Queries per entitlement code (EntitlementCode of tblEntitlementType)."
           },
           "nQueries": {
             "type": "integer",
             "format": "int32",
-            "description": "Queries with two or more candidates.",
+            "description": "Queries with two or more journeys and a chosen one.",
             "example": 792
           },
           "nRows": {
             "type": "integer",
             "format": "int32",
-            "description": "Candidate rows.",
+            "description": "Journey rows.",
             "example": 1692
           },
           "name": {
@@ -15260,22 +13711,22 @@
           "seed": {
             "type": "integer",
             "format": "int32",
-            "description": "Seed of the simulation, empty for uploaded data."
+            "description": "Seed of the simulation, empty for other sources."
           },
           "source": {
             "type": "string",
-            "description": "BUILT_IN, SIMULATED or UPLOADED.",
-            "example": "BUILT_IN"
+            "description": "BUILT_IN, REAL, SIMULATED or UPLOADED.",
+            "example": "REAL"
           }
         }
       },
       "JourneyDatasetRowsResponse": {
         "type": "object",
-        "description": "One page of the candidate rows of a journey-choice dataset.",
+        "description": "One page of the journey rows of a dataset.",
         "properties": {
           "items": {
             "type": "array",
-            "description": "The rows of this page, in file order.",
+            "description": "The rows of this page, newest query first.",
             "items": {
               "$ref": "#/components/schemas/Row"
             }
@@ -15295,7 +13746,7 @@
           "total": {
             "type": "integer",
             "format": "int64",
-            "description": "All candidate rows in the dataset.",
+            "description": "All rows of the dataset inside the date range.",
             "example": 1692
           }
         }
@@ -15452,11 +13903,11 @@
         "properties": {
           "active": {
             "type": "boolean",
-            "description": "True for the version that answers /journeys/rank now."
+            "description": "True for the version that ranks journeys now."
           },
           "algorithm": {
             "type": "string",
-            "description": "LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING.",
+            "description": "Always LOGIT.",
             "example": "LOGIT"
           },
           "betaMeaning": {
@@ -15465,7 +13916,7 @@
               "type": "number",
               "format": "double"
             },
-            "description": "LOGIT only: each weight in minutes on the vehicle, e.g. transferInVehicleMin = one transfer costs that many minutes."
+            "description": "Each weight in minutes on the vehicle, e.g. transferInVehicleMin = one transfer costs that many minutes."
           },
           "betas": {
             "type": "object",
@@ -15473,51 +13924,88 @@
               "type": "number",
               "format": "double"
             },
-            "description": "LOGIT only: learned weight per minute on the vehicle, waiting, walking, per transfer and per 1,000 VND."
+            "description": "Learned weight per minute on the vehicle, waiting, walking, per transfer and per 1,000 VND."
           },
-          "contribAvailable": {
+          "builtIn": {
             "type": "boolean",
-            "description": "True only for LOGIT: the other algorithms give no factor split on /journey."
+            "description": "True for the base version of the AI image: it cannot be edited or deleted."
+          },
+          "config": {
+            "$ref": "#/components/schemas/TrainConfig",
+            "description": "Split and step limit the run used; empty for the base version."
+          },
+          "converged": {
+            "type": "boolean",
+            "description": "True when the last step changed no weight."
+          },
+          "convergence": {
+            "type": "array",
+            "description": "Mean log-likelihood after each Newton step on the training and held-out queries; empty for the base version.",
+            "items": {
+              "$ref": "#/components/schemas/ConvergencePoint"
+            }
           },
           "dataSource": {
             "type": "string",
-            "description": "SIMULATED_ON_REAL_NETWORK: real candidates, simulated choices. UPLOADED: data sent by an administrator.",
-            "example": "SIMULATED_ON_REAL_NETWORK"
+            "description": "SIMULATED_ON_REAL_NETWORK: real candidates, simulated choices. REAL: what passengers opened. UPLOADED: data sent by an administrator.",
+            "example": "REAL"
           },
           "datasetId": {
             "type": "string",
-            "example": "builtin"
+            "description": "Dataset trained on; empty when that dataset was deleted afterwards.",
+            "example": "real"
           },
           "datasetName": {
-            "type": "string"
+            "type": "string",
+            "description": "Name of the dataset at training time."
+          },
+          "deltas": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "Extra weight of waiting, walking and transfers for each entitlement code that had enough queries."
           },
           "description": {
             "type": "string",
-            "description": "A note set by an administrator, empty when none."
+            "description": "A note an administrator wrote, empty when none."
           },
           "enoughData": {
             "type": "boolean",
-            "description": "False when the dataset has fewer queries than the minimum (300)."
+            "description": "False when the training data has fewer queries than the minimum (300)."
           },
-          "groupCounts": {
+          "entitlementCounts": {
             "type": "object",
             "additionalProperties": {
               "type": "integer",
               "format": "int32"
             },
-            "description": "Queries per passenger group."
+            "description": "Queries per entitlement code in the training data."
           },
-          "importance": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            },
-            "description": "Tree algorithms only: how much each feature matters, adding up to 1."
+          "fitMillis": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds the fit took.",
+            "example": 203
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the range trained on, Vietnam time; empty when none."
+          },
+          "iterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Newton steps the fit took.",
+            "example": 7
           },
           "label": {
             "type": "string",
-            "description": "Display name set by an administrator, empty when none."
+            "description": "Display name; an administrator can change it."
           },
           "metrics": {
             "type": "object",
@@ -15532,24 +14020,24 @@
           },
           "modelVersion": {
             "type": "string",
-            "example": "v1"
+            "example": "v3"
           },
           "nQueries": {
             "type": "integer",
             "format": "int32",
-            "description": "Queries with two or more candidates in the dataset.",
+            "description": "Queries in the training data.",
             "example": 792
           },
           "nTest": {
             "type": "integer",
             "format": "int32",
-            "description": "Held-out queries used for the numbers below (20 percent).",
+            "description": "Held-out queries used for the numbers below (the rest, see config).",
             "example": 159
           },
           "nTrain": {
             "type": "integer",
             "format": "int32",
-            "description": "Queries used to fit the model (80 percent).",
+            "description": "Queries used to fit the model (70, 80 or 90 percent, see config).",
             "example": 633
           },
           "note": {
@@ -15564,26 +14052,32 @@
                 "$ref": "#/components/schemas/RankerMetrics"
               }
             },
-            "description": "The same four rankers when the hidden weights of one factor group move by 30 percent. Empty for uploaded data."
+            "description": "The same four rankers when the hidden weights of one factor group move by 30 percent. Empty for data that is not simulated."
           },
           "testMeanLogLikelihood": {
             "type": "number",
             "format": "double",
-            "description": "Mean log-probability the model gives to the chosen candidate on held-out queries."
+            "description": "Mean log-probability the model gives to the chosen journey on held-out queries."
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the range trained on, Vietnam time; empty when none."
           },
           "trainedAt": {
             "type": "string",
-            "description": "When the version was trained, ISO-8601."
+            "format": "date-time",
+            "description": "When the version was trained."
           },
           "versionId": {
             "type": "string",
-            "description": "Id of the version, e.g. v003-random-forest.",
-            "example": "v001-logit"
+            "description": "Id of the version, e.g. v003-logit.",
+            "example": "v003-logit"
           },
           "versionNo": {
             "type": "integer",
             "format": "int32",
-            "example": 1
+            "example": 3
           },
           "warning": {
             "type": "string",
@@ -15709,7 +14203,7 @@
           },
           "journeys": {
             "type": "array",
-            "description": "Up to three journeys, best first. Empty when none was found; that is not an error.",
+            "description": "Up to five journeys, best first. Empty when none was found; that is not an error.",
             "items": {
               "$ref": "#/components/schemas/JourneyResponse"
             }
@@ -15733,6 +14227,10 @@
             ],
             "example": "BALANCED"
           },
+          "queryId": {
+            "type": "string",
+            "description": "Id of this search; null for a guest or when no journey was found."
+          },
           "rankingModel": {
             "type": "string",
             "description": "Who ordered the journeys: the AI model code, or FALLBACK_RULE when the fixed rule did (service down or mode RULE).",
@@ -15742,6 +14240,10 @@
             "type": "string",
             "description": "Version of the AI model, empty when the rule ranked.",
             "example": "1.0.0"
+          },
+          "resultToken": {
+            "type": "string",
+            "description": "Signed proof of this search, sent back when the passenger opens a journey (POST /journeys/queries/{queryId}/choice). Null for a guest or when no journey was found."
           }
         }
       },
@@ -15837,19 +14339,6 @@
             "format": "int32",
             "description": "Total metres walked, an integer.",
             "example": 0
-          }
-        }
-      },
-      "LabelRandomSampleRequest": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "integer",
-            "format": "int32",
-            "description": "1 = fraud, 0 = normal.",
-            "example": 0,
-            "maximum": 1,
-            "minimum": 0
           }
         }
       },
@@ -16027,6 +14516,54 @@
           "title": {
             "type": "string",
             "description": "Title of the document"
+          }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "concessionPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Price of the concession class, VND."
+          },
+          "differenceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Standard price minus concession price, VND."
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "First day the concession applies."
+          },
+          "productCode": {
+            "type": "string",
+            "description": "Product code of the pass."
+          },
+          "refundDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days on or after the approval day that the refund covers."
+          },
+          "refundVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Refunded for this pass, VND (rounded down)."
+          },
+          "standardPriceVnd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Price the rider paid, VND."
+          },
+          "ticketNo": {
+            "type": "string",
+            "description": "Ticket number."
+          },
+          "validityDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days of validity of the pass."
           }
         }
       },
@@ -17407,26 +15944,6 @@
           }
         }
       },
-      "RandomSampleResponse": {
-        "type": "object",
-        "properties": {
-          "fareMediumId": {
-            "type": "string"
-          },
-          "features": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "labelId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sampledAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "RankerMetrics": {
         "type": "object",
         "properties": {
@@ -17446,49 +15963,17 @@
       },
       "RejectEntitlementRequest": {
         "type": "object",
-        "description": "Reject a pending entitlement application, part by part (UNI-102 Q8 b; UNI-97 SPECS §4.18).",
+        "description": "Reject a pending entitlement application (UNI-102 Q8 b).",
         "properties": {
-          "parts": {
-            "type": "array",
-            "description": "The parts staff found wrong (IDENTITY, PROOF, FACE), each with its note. Parts not listed passed.",
-            "items": {
-              "$ref": "#/components/schemas/RejectPart"
-            },
-            "maxItems": 3,
-            "minItems": 0
-          },
           "rejectReason": {
             "type": "string",
-            "description": "One reason for the whole application. Used only when parts is empty (older clients).",
             "example": "Ảnh thẻ sinh viên không rõ",
-            "maxLength": 300,
-            "minLength": 0
-          }
-        }
-      },
-      "RejectPart": {
-        "type": "object",
-        "description": "A part staff found wrong, with its own note shown to the passenger (UNI-97 SPECS §4.18 Q125).",
-        "properties": {
-          "part": {
-            "type": "string",
-            "enum": [
-              "IDENTITY",
-              "PROOF",
-              "FACE"
-            ],
-            "example": "PROOF"
-          },
-          "reason": {
-            "type": "string",
-            "example": "Thẻ sinh viên đã hết hạn",
             "maxLength": 300,
             "minLength": 0
           }
         },
         "required": [
-          "part",
-          "reason"
+          "rejectReason"
         ]
       },
       "RejectSettlementRunRequest": {
@@ -17504,6 +15989,22 @@
         },
         "required": [
           "comment"
+        ]
+      },
+      "RenameDatasetRequest": {
+        "type": "object",
+        "description": "New name of a dataset.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Dataset name, at most 80 characters, unique among datasets.",
+            "example": "Tháng 12",
+            "maxLength": 80,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "ResetPasswordRequest": {
@@ -17535,37 +16036,6 @@
           "code",
           "email",
           "newPassword"
-        ]
-      },
-      "RetrainSuggestionResponse": {
-        "type": "object",
-        "properties": {
-          "minNewLabels": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "newLabels": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggested": {
-            "type": "boolean"
-          }
-        }
-      },
-      "ReviewFraudAlertRequest": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "New status: UNDER_REVIEW, CONFIRMED, FALSE_POSITIVE or DISMISSED.",
-            "example": "CONFIRMED",
-            "minLength": 1,
-            "pattern": "UNDER_REVIEW|CONFIRMED|FALSE_POSITIVE|DISMISSED"
-          }
-        },
-        "required": [
-          "status"
         ]
       },
       "RideHistoryResponse": {
@@ -17911,22 +16381,40 @@
       "Row": {
         "type": "object",
         "properties": {
+          "candidateNo": {
+            "type": "integer",
+            "format": "int32"
+          },
           "chosen": {
             "type": "boolean"
+          },
+          "entitlements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "fareVnd": {
             "type": "integer",
             "format": "int64"
           },
-          "group": {
-            "type": "string"
-          },
           "inVehicleMin": {
             "type": "integer",
             "format": "int32"
           },
+          "priority": {
+            "type": "string"
+          },
+          "probability": {
+            "type": "number",
+            "format": "double"
+          },
           "queryId": {
             "type": "string"
+          },
+          "searchedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "transfers": {
             "type": "integer",
@@ -17939,35 +16427,6 @@
           "walkMin": {
             "type": "integer",
             "format": "int32"
-          }
-        }
-      },
-      "ScoringRunResponse": {
-        "type": "object",
-        "properties": {
-          "alertsRaised": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "modelVersion": {
-            "type": "string"
-          },
-          "part": {
-            "type": "string"
-          },
-          "randomSamples": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "scoredCards": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "shadowScored": {
-            "type": "boolean"
-          },
-          "threshold": {
-            "type": "number"
           }
         }
       },
@@ -18475,73 +16934,6 @@
               "APPROVE_RUN"
             ],
             "example": "CONFIRM_STATEMENT"
-          }
-        }
-      },
-      "SimulateDatasetRequest": {
-        "type": "object",
-        "description": "A new simulated dataset drawn from the real candidates.",
-        "properties": {
-          "nQueries": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Queries to draw; at most the number of real candidate sets available.",
-            "example": 200,
-            "minimum": 2
-          },
-          "name": {
-            "type": "string",
-            "description": "Name shown in the list; may be empty.",
-            "example": "Thử 200 truy vấn",
-            "maxLength": 80,
-            "minLength": 0
-          },
-          "seed": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Seed; the same seed gives the same dataset.",
-            "example": 42
-          },
-          "shares": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            },
-            "description": "Percent of STUDENT, OFFICE, PASS and SENIOR; they must add up to 100.",
-            "example": {
-              "STUDENT": 40,
-              "OFFICE": 20,
-              "PASS": 20,
-              "SENIOR": 20
-            }
-          }
-        },
-        "required": [
-          "nQueries",
-          "shares"
-        ]
-      },
-      "SimulationResponse": {
-        "type": "object",
-        "properties": {
-          "alreadyExisted": {
-            "type": "boolean"
-          },
-          "fraudCards": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "mode": {
-            "type": "string"
-          },
-          "normalCards": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "seed": {
-            "type": "integer",
-            "format": "int64"
           }
         }
       },
@@ -19161,6 +17553,24 @@
           }
         }
       },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "TRAIN"
+          },
+          "millis": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds; empty while PENDING."
+          },
+          "state": {
+            "type": "string",
+            "example": "DONE"
+          }
+        }
+      },
       "StopCount": {
         "type": "object",
         "properties": {
@@ -19728,39 +18138,6 @@
           }
         }
       },
-      "TicketShelfPrice": {
-        "type": "object",
-        "description": "Catalog price of one time pass for the signed-in passenger.",
-        "properties": {
-          "allowsPriorityPrice": {
-            "type": "boolean",
-            "description": "True only for the month pass."
-          },
-          "appliedPriceVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The price this passenger pays today, in VND."
-          },
-          "appliedRiderClass": {
-            "type": "string",
-            "description": "STANDARD or PRIORITY, the class this passenger pays."
-          },
-          "priorityPriceVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "PRIORITY price in VND, or null when this product has no priority price."
-          },
-          "productCode": {
-            "type": "string",
-            "example": "MULTI_MONTH"
-          },
-          "standardPriceVnd": {
-            "type": "integer",
-            "format": "int64",
-            "description": "STANDARD price in VND."
-          }
-        }
-      },
       "TimetableDetailResponse": {
         "type": "object",
         "description": "One route timetable, including every published terminal departure",
@@ -20175,51 +18552,171 @@
           }
         }
       },
-      "TrainGuardModelRequest": {
+      "TrainConfig": {
         "type": "object",
         "properties": {
-          "algorithm": {
-            "type": "string",
-            "description": "ISOLATION_FOREST (no labels needed) or RANDOM_FOREST (learns from labelled cards).",
-            "example": "ISOLATION_FOREST",
-            "minLength": 1,
-            "pattern": "ISOLATION_FOREST|RANDOM_FOREST"
+          "initialBetas": {
+            "type": "array",
+            "description": "Start and pull of the five common weights; empty on older versions.",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
           },
-          "mode": {
-            "type": "string",
-            "description": "BUS or METRO: the transport mode whose model is trained, on that mode's data only.",
-            "example": "BUS",
-            "minLength": 1,
-            "pattern": "BUS|METRO"
+          "l2Common": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the common weights were pulled to the start; empty on older versions."
+          },
+          "l2Entitlement": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the per-entitlement weights were pulled to zero; empty on older versions."
+          },
+          "maxIterations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "testPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trainPercent": {
+            "type": "integer",
+            "format": "int32"
           }
-        },
-        "required": [
-          "algorithm",
-          "mode"
-        ]
+        }
       },
       "TrainModelRequest": {
         "type": "object",
-        "description": "Which dataset to train on and with which algorithm.",
+        "description": "Which dataset to train the LOGIT model on, optionally which days of it, how to split it, how long the fit may run and where it starts and how hard it is pulled.",
         "properties": {
-          "algorithm": {
-            "type": "string",
-            "description": "LOGIT, DECISION_TREE, RANDOM_FOREST or GRADIENT_BOOSTING.",
-            "example": "RANDOM_FOREST",
-            "minLength": 1,
-            "pattern": "LOGIT|DECISION_TREE|RANDOM_FOREST|GRADIENT_BOOSTING"
-          },
           "datasetId": {
             "type": "string",
             "description": "Id of a dataset from the list.",
-            "example": "builtin",
+            "example": "real",
             "minLength": 1
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the range, Vietnam time, inclusive. Empty: from the first query.",
+            "example": "2026-12-01"
+          },
+          "initialBetas": {
+            "type": "array",
+            "description": "Start and pull of the five common weights, in order in-vehicle minutes, wait minutes, walk minutes, transfers, fare per 1,000 VND; each 0 to 10. Empty: the built-in start [0.05, 0.10, 0.10, 0.75, 0.19455].",
+            "items": {
+              "type": "number",
+              "format": "double",
+              "maximum": 10,
+              "minimum": 0
+            },
+            "maxItems": 5,
+            "minItems": 5
+          },
+          "l2Common": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the five common weights are pulled to the start, 0.1 to 1000. Empty: 30.",
+            "example": 30,
+            "maximum": 1000,
+            "minimum": 0.1
+          },
+          "l2Entitlement": {
+            "type": "number",
+            "format": "double",
+            "description": "How hard the weights of each entitlement type are pulled to zero, 0.1 to 100. Empty: 2.",
+            "example": 2,
+            "maximum": 100,
+            "minimum": 0.1
+          },
+          "maxIterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most Newton steps the fit may take, 10 to 100. Empty: 50.",
+            "example": 50,
+            "maximum": 100,
+            "minimum": 10
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the range, Vietnam time, inclusive. Empty: to the last query.",
+            "example": "2026-12-31"
+          },
+          "trainPercent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Share of the queries that fit the model, 50 to 95 (a slider on the screen); the rest evaluate it. Empty: 80.",
+            "example": 80,
+            "maximum": 95,
+            "minimum": 50
+          },
+          "versionName": {
+            "type": "string",
+            "description": "Display name of the new version, at most 80 characters, unique among versions. Empty: \"Phiên bản N\".",
+            "example": "Bản tháng 12",
+            "maxLength": 80,
+            "minLength": 0
           }
         },
         "required": [
-          "algorithm",
           "datasetId"
         ]
+      },
+      "TrainingProgressResponse": {
+        "type": "object",
+        "description": "State of the latest training run: IDLE when none ran since the server started, RUNNING, DONE or FAILED.",
+        "properties": {
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the run ended; empty while RUNNING."
+          },
+          "maxIterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most Newton steps the fit may take, from the request.",
+            "example": 50
+          },
+          "message": {
+            "type": "string",
+            "description": "Why the run stopped when it is FAILED."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the run started."
+          },
+          "status": {
+            "type": "string",
+            "description": "IDLE, RUNNING, DONE or FAILED.",
+            "example": "RUNNING"
+          },
+          "steps": {
+            "type": "array",
+            "description": "The steps in order: LOAD_DATA (read the rows), TRAIN (split, fit, evaluate in the AI service), SAVE (store the version).",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "trainPercent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Share of the queries used to fit, from the request.",
+            "example": 80
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The saved version when the run is DONE.",
+            "example": "v003-logit"
+          }
+        }
       },
       "TransitAccountResponse": {
         "type": "object",

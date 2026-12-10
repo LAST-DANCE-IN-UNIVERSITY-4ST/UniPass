@@ -35,27 +35,21 @@ export function hitRows(card: JourneyModelCard): Array<{ key: RankerKey; value: 
   return HIT_ORDER.map((key) => ({ key, value: outOf100(card.metrics[key].top1) }))
 }
 
-/** One bar of "what the AI cares about": minutes on the vehicle (LOGIT) or a share in percent (trees). */
-export type FactorRow = { key: string; value: number; unit: "minutes" | "percent" }
+/** One bar of "what the AI cares about": minutes on the vehicle a factor is worth. */
+export type FactorRow = { key: string; value: number; unit: "minutes" }
 
-/** The factors the version weighs most, largest first: LOGIT as minutes on the vehicle, trees as a share of importance. */
+/** The factors the version weighs most, largest first, as minutes on the vehicle (LOGIT is the only algorithm). */
 export function factorRows(card: JourneyModelCard): FactorRow[] {
-  if (card.contribAvailable) {
-    const m = card.betaMeaning
-    return [
-      { key: "transfer", value: m.transferInVehicleMin },
-      { key: "walk", value: m.walkMinInVehicleMin },
-      { key: "wait", value: m.waitMinInVehicleMin },
-      { key: "cost", value: m.thousandVndInVehicleMin },
-    ]
-      .filter((row) => Number.isFinite(row.value))
-      .map((row) => ({ ...row, unit: "minutes" as const }))
-      .sort((a, b) => b.value - a.value)
-  }
-  return Object.entries(card.importance)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([key, share]) => ({ key, value: share * 100, unit: "percent" as const }))
+  const m = card.betaMeaning
+  return [
+    { key: "transfer", value: m.transferInVehicleMin },
+    { key: "walk", value: m.walkMinInVehicleMin },
+    { key: "wait", value: m.waitMinInVehicleMin },
+    { key: "cost", value: m.thousandVndInVehicleMin },
+  ]
+    .filter((row) => Number.isFinite(row.value))
+    .map((row) => ({ ...row, unit: "minutes" as const }))
+    .sort((a, b) => b.value - a.value)
 }
 
 /** Rows of the grouped bar chart in the technical details: one row per metric, one column per ranker. */
@@ -78,4 +72,21 @@ export function betaRows(card: JourneyModelCard): Array<{ key: string; weight: n
   return ["in_vehicle", "wait", "walk", "transfer", "cost"]
     .filter((key) => card.betas[key] !== undefined)
     .map((key) => ({ key, weight: card.betas[key], inVehicleMin: base > 0 ? card.betas[key] / base : 0 }))
+}
+
+/** One row per entitlement code of the version: its query count and the weight of waiting, walking and transfers that group is scored with (the common weight plus its own extra, which is 0 for a group without one; never below 0, as the ranking clamps it, api/domain/journey_ranking.py). UNI-91 SPECS 1.56. */
+export function groupRows(card: JourneyModelCard): Array<{ code: string; count: number; wait: number; walk: number; transfer: number }> {
+  const deltas = card.deltas ?? {}
+  return Object.entries(card.entitlementCounts)
+    .map(([code, count]) => {
+      const d = deltas[code]
+      return {
+        code,
+        count,
+        wait: Math.max(0, (card.betas.wait ?? 0) + (d?.wait ?? 0)),
+        walk: Math.max(0, (card.betas.walk ?? 0) + (d?.walk ?? 0)),
+        transfer: Math.max(0, (card.betas.transfer ?? 0) + (d?.transfer ?? 0)),
+      }
+    })
+    .sort((x, y) => y.count - x.count)
 }

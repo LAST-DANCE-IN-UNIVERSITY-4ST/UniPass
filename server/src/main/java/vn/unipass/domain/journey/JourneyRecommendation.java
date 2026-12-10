@@ -9,5 +9,5 @@ import vn.unipass.enums.JourneyPriority;
 public record JourneyRecommendation(OffsetDateTime departAt, JourneyEndpoint origin, JourneyEndpoint destination,
                                     JourneyPriority priority, boolean hasPass, boolean lowWallet,
                                     JourneyEmptyReason emptyReason, List<PricedJourney> journeys,
-                                    String rankingModel, String rankingModelVersion) {
+                                    String rankingModel, String rankingModelVersion, String queryId, String resultToken) {
 }

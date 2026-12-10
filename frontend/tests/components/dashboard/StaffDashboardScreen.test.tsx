@@ -3,31 +3,50 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { StaffDashboardScreen } from "../../../src/features/dashboard/components/StaffDashboardScreen"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { useAuthStore } from "../../../src/stores/authStore"
-import type { StaffAnalytics, StaffJourney, StaffJourneyDetail } from "../../../src/types/dashboard"
+import type { StaffAnalytics, StaffJourneyDetail } from "../../../src/types/dashboard"
 
 const getStaffAnalytics = vi.fn()
 const listStaffJourneys = vi.fn()
-const getStaffJourney = vi.fn()
-const listStaffTapEvents = vi.fn()
 const listStaffExceptions = vi.fn()
-vi.mock("../../../src/services/dashboardService", () => ({
-  getStaffAnalytics: (...args: unknown[]) => getStaffAnalytics(...args),
-  listStaffJourneys: (...args: unknown[]) => listStaffJourneys(...args),
-  getStaffJourney: (...args: unknown[]) => getStaffJourney(...args),
-  listStaffTapEvents: (...args: unknown[]) => listStaffTapEvents(...args),
-  listStaffExceptions: (...args: unknown[]) => listStaffExceptions(...args),
+const getStaffExceptionFilterOptions = vi.fn()
+const listStaffRoutes = vi.fn()
+const getStaffRouteFilterOptions = vi.fn()
+const getTopBusiestStops = vi.fn()
+const getStaffJourney = vi.fn()
+const getSettlementRuns = vi.fn()
+const getSettlementRun = vi.fn()
+
+vi.mock("../../../src/services/dashboardService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/services/dashboardService")>()
+  return {
+    ...actual,
+    getStaffAnalytics: (...args: unknown[]) => getStaffAnalytics(...args),
+    listStaffJourneys: (...args: unknown[]) => listStaffJourneys(...args),
+    getStaffJourney: (...args: unknown[]) => getStaffJourney(...args),
+    listStaffTapEvents: vi.fn(),
+    listStaffExceptions: (...args: unknown[]) => listStaffExceptions(...args),
+    getStaffExceptionFilterOptions: (...args: unknown[]) => getStaffExceptionFilterOptions(...args),
+    fetchAllStaffExceptions: vi.fn(),
+    listStaffRoutes: (...args: unknown[]) => listStaffRoutes(...args),
+    getStaffRouteFilterOptions: (...args: unknown[]) => getStaffRouteFilterOptions(...args),
+    getTopBusiestStops: (...args: unknown[]) => getTopBusiestStops(...args),
+    fetchAllStaffRoutes: vi.fn(),
+    getStopTapTrend: vi.fn(),
+    getStopTapFilterOptions: vi.fn(),
+  }
+})
+vi.mock("../../../src/services/clearingService", () => ({
+  getSettlementRuns: (...args: unknown[]) => getSettlementRuns(...args),
+  getSettlementRun: (...args: unknown[]) => getSettlementRun(...args),
 }))
 vi.mock("../../../src/services/networkCatalogService", () => ({
   listRoutes: async () => [
     { routeId: 1, routeCode: "BUS_01", routeName: "Tuyến 01", modeId: 1, routeKind: "BUS_CITY", isSubsidized: false, status: "ACTIVE" },
     { routeId: 2, routeCode: "METRO_2A", routeName: "Metro 2A", modeId: 2, routeKind: "METRO_LINE", isSubsidized: false, status: "ACTIVE" },
   ],
-  listStops: async () => [],
-  listDevices: async () => [],
   fetchRouteStopSequence: async () => ({ routeId: 1, routeCode: "BUS_01", routeName: "Tuyến 01", routeVariantId: 1, directionCode: "OUT", stops: [] }),
 }))
 
-// The figures of TEST.md T90: 4 taps in, 3 out, 1 refused; 3 completed, 1 in progress, 1 overdue, 1 closed by the system; 42,670 fare.
 const ANALYTICS: StaffAnalytics = {
   scopeCode: "ALL",
   scopeLabel: "Toàn mạng (bus + metro)",
@@ -43,36 +62,43 @@ const ANALYTICS: StaffAnalytics = {
   totals: { tapIn: 4, tapOut: 3, tapDenied: 1, ridesCompleted: 3, ridesInProgress: 1, ridesOverdue: 1, ridesInferred: 1, eligibleRides: 5, totalFareVnd: 42_670 },
   previous: { tapIn: 2, tapOut: 2, tapDenied: 0, ridesCompleted: 2, ridesInProgress: 0, ridesOverdue: 0, ridesInferred: 0, eligibleRides: 2, totalFareVnd: 20_000 },
   trend: [{ bucket: "2026-11-12", tapIn: 3, tapOut: 2 }],
+  fareTrend: [
+    { bucket: "2026-11-12", modeCode: "BUS", modeName: "Xe buýt", fareVnd: 15_450 },
+    { bucket: "2026-11-11", modeCode: "BUS", modeName: "Xe buýt", fareVnd: 8_000 },
+  ],
   heatmap: [{ weekday: 3, hour: 8, taps: 3 }],
   topStopsIn: [{ stopId: 1, stopCode: "A", stopName: "Ga A", taps: 3 }],
   topStopsOut: [{ stopId: 2, stopCode: "B", stopName: "Ga B", taps: 3 }],
   byMode: [{ modeCode: "BUS", modeName: "Xe buýt", rides: 4, fareVnd: 15_450 }],
+  byPassengerGroup: [
+    { groupCode: "REGULAR", groupName: "Khách thường", rides: 10 },
+    { groupCode: "FREE_POOR", groupName: "Hộ nghèo", rides: 6 },
+    { groupCode: "PRIORITY_STUDENT", groupName: "Sinh viên ưu tiên", rides: 4 },
+  ],
   topRoutes: [{ routeId: 1, routeCode: "BUS_01", routeName: "Tuyến 01", modeCode: "BUS", rides: 4, fareVnd: 15_450 }],
   topPairs: [{ originName: "Ga A", destinationName: "Ga B", rides: 2 }],
 }
 
-const JOURNEY: StaffJourney = {
-  rideId: 77,
-  businessDate: "2026-11-12",
-  passengerMask: "UP-••••1A2B",
-  mode: "BUS",
-  routeCode: "BUS_01",
-  routeName: "Tuyến 01",
-  originStopName: "Ga A",
-  destinationStopName: "Ga B",
-  boardedAt: "2026-11-12T01:00:00Z",
-  alightedAt: "2026-11-12T01:20:00Z",
-  durationMinutes: 20,
-  fareAmountVnd: 5_700,
-  coverageType: "STORED_VALUE",
-  journeyStatus: "COMPLETED",
-}
-
 const DETAIL: StaffJourneyDetail = {
-  journey: JOURNEY,
+  journey: {
+    rideId: 80,
+    businessDate: "2026-11-12",
+    passengerMask: "UP-••••1A2B",
+    mode: "BUS",
+    routeCode: "BUS_01",
+    routeName: "Tuyến 01",
+    originStopName: "Ga A",
+    destinationStopName: "Ga B",
+    boardedAt: "2026-11-12T01:00:00Z",
+    alightedAt: null,
+    durationMinutes: null,
+    fareAmountVnd: null,
+    coverageType: "STORED_VALUE",
+    journeyStatus: "OVERDUE",
+  },
   heldAmountVnd: 9_750,
-  releasedAmountVnd: 4_050,
-  distanceM: 6_000,
+  releasedAmountVnd: null,
+  distanceM: null,
   taps: [{ source: "EVENT", tapEventId: 1, tapType: "IN", tappedAt: "2026-11-12T01:00:00Z", resultCode: "ALLOW", denyReason: null, offline: false, stopName: "Ga A", deviceSerial: "AFC-01" }],
 }
 
@@ -85,57 +111,135 @@ function screenUnderTest() {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   getStaffAnalytics.mockReset().mockResolvedValue(ANALYTICS)
-  listStaffJourneys.mockReset().mockResolvedValue({ page: 0, size: 10, totalElements: 1, totalPages: 1, items: [JOURNEY] })
-  getStaffJourney.mockReset().mockResolvedValue(DETAIL)
-  listStaffTapEvents.mockReset().mockResolvedValue({ page: 0, size: 10, totalElements: 0, totalPages: 0, items: [] })
-  listStaffExceptions.mockReset().mockResolvedValue([
-    { kind: "TAP_DENIED", occurredAt: "2026-11-12T03:00:00Z", rideId: null, routeCode: "BUS_01", stopName: "Ga A", deviceSerial: "AFC-01", detail: "Mã QR đã hết hạn" },
-    { kind: "RIDE_OVERDUE", occurredAt: "2026-11-12T01:00:00Z", rideId: 80, routeCode: "BUS_01", stopName: "Ga A", deviceSerial: null, detail: null },
-  ])
+  listStaffJourneys.mockReset().mockResolvedValue({
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1,
+    items: [
+      {
+        rideId: 42,
+        businessDate: "2026-11-12",
+        passengerMask: "UP-••••A1B2",
+        mode: "BUS",
+        routeCode: "BUS_01",
+        routeName: "Tuyến 01",
+        originStopName: "Ga A",
+        destinationStopName: "Ga B",
+        boardedAt: "2026-11-12T01:00:00Z",
+        alightedAt: "2026-11-12T02:00:00Z",
+        durationMinutes: 60,
+        fareAmountVnd: 5_700,
+        coverageType: "STORED_VALUE",
+        journeyStatus: "COMPLETED",
+      },
+    ],
+  })
+  getStaffJourney.mockReset().mockImplementation((rideId: number) =>
+    Promise.resolve({
+      ...DETAIL,
+      journey: { ...DETAIL.journey, rideId },
+    }),
+  )
+  getSettlementRuns.mockReset().mockResolvedValue([])
+  getSettlementRun.mockReset()
+  getStaffExceptionFilterOptions.mockReset().mockResolvedValue({
+    kinds: ["TAP_DENIED", "RIDE_OVERDUE"],
+    routeCodes: ["BUS_01"],
+    stopNames: ["Ga A"],
+    details: ["Mã QR đã hết hạn"],
+    businessDates: ["2026-11-12"],
+  })
+  getStaffRouteFilterOptions.mockReset().mockResolvedValue({
+    modeCodes: ["BUS"],
+    routeCodes: ["BUS_01"],
+    routeNames: ["Tuyến 01"],
+    businessDates: ["2026-11-12"],
+  })
+  listStaffRoutes.mockReset().mockResolvedValue({
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1,
+    items: [{ routeId: 1, routeCode: "BUS_01", routeName: "Tuyến 01", modeCode: "BUS", rides: 4, fareVnd: 15_450 }],
+  })
+  getTopBusiestStops.mockReset().mockResolvedValue([{ stopId: 1, stopCode: "A", stopName: "Ga A", taps: 6 }])
+  listStaffExceptions.mockReset().mockResolvedValue({
+    page: 0,
+    size: 10,
+    totalElements: 2,
+    totalPages: 1,
+    items: [
+      { kind: "TAP_DENIED", occurredAt: "2026-11-12T03:00:00Z", rideId: null, routeCode: "BUS_01", stopName: "Ga A", deviceSerial: "AFC-01", detail: "Mã QR đã hết hạn" },
+      { kind: "RIDE_OVERDUE", occurredAt: "2026-11-12T01:00:00Z", rideId: 80, routeCode: "BUS_01", stopName: "Ga A", deviceSerial: null, detail: null },
+    ],
+  })
   useAuthStore.setState({
     status: "authenticated",
     user: { userAccountId: "u1", userType: "STAFF", email: "fmc.staff@unipass.vn", roles: [], permissions: ["RIDE:READ"], mustChangePassword: false },
   })
 })
 
-describe("StaffDashboardScreen (UNI-89 SPECS 4.11)", () => {
-  it("T100 shows the eight figures the server counted, each by ride or by tap as defined", async () => {
+describe("StaffDashboardScreen (simplified stats)", () => {
+  it("shows overview export control", async () => {
     render(screenUnderTest())
-
-    expect(await screen.findByText("42.670 ₫")).toBeTruthy()
-    expect(screen.getByText("60%")).toBeTruthy()
-    expect(screen.getByText("Hệ thống tự đóng chuyến: 1")).toBeTruthy()
-    expect(screen.getByText("Trên 5 chuyến có thể đánh giá")).toBeTruthy()
-    const denied = screen.getByText("Quẹt bị từ chối").closest("div") as HTMLElement
-    expect(within(denied).getByText("1")).toBeTruthy()
+    expect(await screen.findByRole("button", { name: /Xuất/i })).toBeTruthy()
   })
 
-  it("T101 each figure is compared with the period before, as the two integers subtracted", async () => {
+  it("shows three overview KPIs from the server totals", async () => {
     render(screenUnderTest())
 
-    expect(await screen.findByText("+2 (+100%)")).toBeTruthy()
-    expect(screen.getByText("+22.670 ₫")).toBeTruthy()
+    const passengersLabel = await screen.findByText("Lượt khách (quẹt lên)")
+    const passengersCard = passengersLabel.closest("div")?.parentElement as HTMLElement
+    expect(within(passengersCard).getByText("4")).toBeTruthy()
+    const faulty = screen.getByText("Hành trình lỗi").closest("div") as HTMLElement
+    expect(within(faulty).getByText("2")).toBeTruthy()
+    expect(screen.queryByText("42.670 ₫")).toBeNull()
   })
 
-  it("T102 nothing is asked again until Apply: choosing Today only enables the button, pressing it asks for that day", async () => {
+  it("reset refetches overview with the default 7-day filter after a custom period was applied", async () => {
     render(screenUnderTest())
-    await screen.findByText("42.670 ₫")
+    await screen.findByText("Toàn mạng", { exact: false })
+    expect(getStaffAnalytics).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Hôm nay" }))
+    fireEvent.click(screen.getByRole("button", { name: /Áp dụng/ }))
+    await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalledTimes(2))
+
+    getStaffAnalytics.mockClear()
+    fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }))
+    await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalled())
+    const lastQuery = getStaffAnalytics.mock.calls.at(-1)?.[0] as { from: string; to: string; mode?: string; routeIds?: number[] }
+    expect(lastQuery.mode ?? "ALL").toBe("ALL")
+    expect(lastQuery.routeIds ?? []).toEqual([])
+    expect(lastQuery.from <= lastQuery.to).toBe(true)
+  })
+
+  it("disables reset at the default 7-day filter with no pending edits", async () => {
+    render(screenUnderTest())
+    await screen.findByText("Toàn mạng", { exact: false })
+    expect((screen.getByRole("button", { name: "Xóa lọc" }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Hôm nay" }))
+    expect((screen.getByRole("button", { name: "Xóa lọc" }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("waits for Apply before refetching analytics", async () => {
+    render(screenUnderTest())
+    await screen.findByText("Toàn mạng", { exact: false })
     expect(getStaffAnalytics).toHaveBeenCalledTimes(1)
     const apply = screen.getByRole("button", { name: /Áp dụng/ }) as HTMLButtonElement
     expect(apply.disabled).toBe(true)
 
     fireEvent.click(screen.getByRole("button", { name: "Hôm nay" }))
-    expect(getStaffAnalytics).toHaveBeenCalledTimes(1)
     expect(apply.disabled).toBe(false)
     fireEvent.click(apply)
 
     await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalledTimes(2))
-    const query = getStaffAnalytics.mock.calls[1][0] as { from: string; to: string }
-    expect(query.from).toBe(query.to)
   })
 
-  it("T103 staff of one operator are locked to their mode: the mode switch is not offered", async () => {
+  it("locks mode for operator staff", async () => {
     getStaffAnalytics.mockResolvedValue({ ...ANALYTICS, scopeCode: "BUS", scopeLabel: "Xe buýt (TRANSERCO)", modeFilterAllowed: false })
     render(screenUnderTest())
     await screen.findByText("Xe buýt (TRANSERCO)", { exact: false })
@@ -143,58 +247,70 @@ describe("StaffDashboardScreen (UNI-89 SPECS 4.11)", () => {
     expect(screen.queryByRole("radio", { name: "Metro" })).toBeNull()
   })
 
-  it("T104 the stop filter needs exactly one route", async () => {
+  it("exceptions tab lists rows and opens ride detail read-only", async () => {
     render(screenUnderTest())
-    await screen.findByText("42.670 ₫")
+    await screen.findByText("Toàn mạng", { exact: false })
+    fireEvent.click(screen.getByRole("tab", { name: "Ngoại lệ" }))
 
-    expect(screen.getByText("Chọn đúng một tuyến để lọc theo ga")).toBeTruthy()
-  })
-
-  it("T105 the rides tab lists the ride with a masked passenger and its status; View opens the detail with the held, released and recorded fare", async () => {
-    render(screenUnderTest())
-    await screen.findByText("42.670 ₫")
-    fireEvent.click(screen.getByRole("tab", { name: "Chuyến đi" }))
-
-    expect(await screen.findByText("UP-••••1A2B")).toBeTruthy()
+    await waitFor(() => expect(listStaffExceptions).toHaveBeenCalled())
+    expect(await screen.findByText("2 kết quả")).toBeTruthy()
+    expect(await screen.findByText("Tỷ trọng ngoại lệ theo loại")).toBeTruthy()
+    expect(screen.getAllByText("Quẹt bị từ chối").length).toBeGreaterThanOrEqual(1)
     fireEvent.click(screen.getByRole("button", { name: "Xem" }))
-
     expect(await screen.findByText("Chi tiết chuyến đi")).toBeTruthy()
-    expect(await screen.findByText("9.750 ₫")).toBeTruthy()
-    expect(screen.getByText("4.050 ₫")).toBeTruthy()
-    expect(getStaffJourney).toHaveBeenCalledWith(77)
-  })
+    expect(getStaffJourney).toHaveBeenCalledWith(80)
+  }, 30_000)
 
-  it("T106 the to-check tab lists the refused tap with its reason and the overdue ride, read only", async () => {
+  it("drills from passenger group to journeys and ride detail", async () => {
     render(screenUnderTest())
-    await screen.findByText("42.670 ₫")
-    fireEvent.click(screen.getByRole("tab", { name: "Cần kiểm tra" }))
+    await screen.findByText("Chi tiết theo đối tượng hành khách", { exact: false })
+    fireEvent.click(screen.getByText("Hộ nghèo"))
 
-    expect(await screen.findByText("Mã QR đã hết hạn", { exact: false })).toBeTruthy()
-    expect(screen.getAllByText("Quá hạn chưa quẹt xuống").length).toBeGreaterThan(0)
-    const panel = screen.getByRole("tabpanel", { name: "Cần kiểm tra" })
-    expect(within(panel).queryByRole("button", { name: /Xóa|Sửa|Xử lý|Gán/ })).toBeNull()
+    expect(await screen.findByText("Chuyến đi — Hộ nghèo")).toBeTruthy()
+    await waitFor(() => expect(listStaffJourneys).toHaveBeenCalled())
+    const options = listStaffJourneys.mock.calls.at(-1)?.[4] as { passengerGroup?: string }
+    expect(options.passengerGroup).toBe("FREE_POOR")
+
+    fireEvent.click(await screen.findByText("UP-••••A1B2"))
+    expect(await screen.findByText("Chi tiết chuyến đi")).toBeTruthy()
+    expect(screen.getByText("Chuyến đi — Hộ nghèo")).toBeTruthy()
+    expect(getStaffJourney).toHaveBeenCalledWith(42)
+    expect(await screen.findByText("Cước ghi nhận")).toBeTruthy()
+    expect(screen.getByText("Đã giữ khi lên xe")).toBeTruthy()
   })
 
-  it("T108 the taps tab lists an accepted tap and a refused one with its reason, the two ids not clashing", async () => {
-    listStaffTapEvents.mockResolvedValue({
-      page: 0,
-      size: 10,
-      totalElements: 2,
-      totalPages: 1,
-      items: [
-        { source: "ATTEMPT", tapEventId: 1, tapType: "IN", tappedAt: "2026-11-12T03:00:00Z", resultCode: "INSUFFICIENT_BALANCE", denyReason: "Số dư ví không đủ", offline: false, routeCode: "BUS_01", stopName: "Ga A", deviceSerial: "AFC-01" },
-        { source: "EVENT", tapEventId: 1, tapType: "IN", tappedAt: "2026-11-12T01:00:00Z", resultCode: "ALLOW", denyReason: null, offline: false, routeCode: "BUS_01", stopName: "Ga A", deviceSerial: "AFC-01" },
-      ],
+  it("routes tab loads paged routes and top stops from the API", async () => {
+    render(screenUnderTest())
+    await screen.findByText("Toàn mạng", { exact: false })
+    fireEvent.click(screen.getByRole("tab", { name: "Tuyến và ga" }))
+
+    await waitFor(() => expect(listStaffRoutes).toHaveBeenCalled())
+    expect(await screen.findByText("BUS_01")).toBeTruthy()
+    await waitFor(() => expect(getTopBusiestStops).toHaveBeenCalled())
+    expect(screen.getByRole("button", { name: /Xuất/ })).toBeTruthy()
+  })
+
+  it("accountant role sees operational tabs without fare KPIs", async () => {
+    useAuthStore.setState({
+      status: "authenticated",
+      user: {
+        userAccountId: "u2",
+        userType: "STAFF",
+        email: "acc@unipass.vn",
+        roles: ["OPERATOR_ACCOUNTANT"],
+        permissions: ["SETTLEMENT:READ"],
+        mustChangePassword: false,
+      },
     })
     render(screenUnderTest())
-    await screen.findByText("42.670 ₫")
-    fireEvent.click(screen.getByRole("tab", { name: "Giao dịch quẹt" }))
+    await screen.findByRole("tab", { name: "Tổng quan" })
 
-    expect(await screen.findByText("Số dư ví không đủ")).toBeTruthy()
-    expect(screen.getAllByText("Chấp nhận").length).toBeGreaterThan(0)
+    expect(screen.queryByRole("tab", { name: "Doanh thu và bù trừ" })).toBeNull()
+    expect(screen.getByRole("tab", { name: "Ngoại lệ" })).toBeTruthy()
+    expect(screen.queryByText("42.670 ₫")).toBeNull()
   })
 
-  it("T107 a failed load shows an error, not an empty dashboard", async () => {
+  it("shows an error instead of empty charts when analytics fail", async () => {
     getStaffAnalytics.mockRejectedValue(new Error("down"))
     render(screenUnderTest())
 

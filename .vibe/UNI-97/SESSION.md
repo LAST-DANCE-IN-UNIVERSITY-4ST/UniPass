@@ -5,7 +5,7 @@
 | Jira key | UNI-97 |
 | Title | UniPass Guard: AI chống gian lận (chấm điểm rủi ro quẹt thẻ, registry model, Train/Retrain, duyệt cảnh báo, màn AI Ops) |
 | Opened | 2026-11-30 |
-| Status | step 3 (implement) |
+| Status | done |
 | Mode | auto |
 | Requested by | Tuấn Anh (human) |
 | Done means | Q1 (a): chấm điểm bằng model, registry có version, Train và Retrain, shadow, thăng cấp có người duyệt khác, duyệt cảnh báo của nhân viên, màn AI Ops, dữ liệu mô phỏng, kiến trúc chuẩn production |
@@ -83,6 +83,8 @@
 | 2026-12-10 | 4 | Người vận hành gõ `approve 4` cho lát §16 đến §18. approvedThrough 4, step 5 |
 | 2026-12-10 | 5 | Viết `DELIVERY.md` (mục 4.16 đến 4.18), `git add` 82 file của lát này và cả thư mục `.vibe/UNI-97/`. Chưa commit. Chờ người vận hành commit rồi gõ `approve 5` |
 | 2026-12-10 | 5 | Người vận hành nhờ stage thêm `.gitignore` (thêm `/assets/`). Mở cổng tạm để stage, rồi đặt lại `awaitingApproval: true`. Chưa commit |
+| 2026-12-10 | 5 | `approve 5` nhận được; người vận hành đã commit `80c7bb5`. Lát §16 đến §18 đóng, trạng thái `done` |
+| 2026-12-10 | merge | Người vận hành nhờ giải conflict với develop (`git merge --no-commit origin/develop`, chưa commit). 17 file conflict đã giải, không còn marker. `V52__ai_guard.sql` đổi thành `V52_1__ai_guard.sql` (trùng version 52 với `V52__journey_dataset_and_model.sql` của develop; người vận hành chọn V52.1). Giữ cả hai bên ở compose, `init-env`, `EntitlementService`, `EntitlementServiceImpl`, `10-ai.md`. Giữ bản nhánh này ở `EntitlementDerivationServiceImpl` (develop bỏ cấp `FREE_CHILD_UNDER6` và `closeChild`, cần Bảo xác nhận). Lấy bản develop ở 7 file dashboard của Bảo (bản mới thay bản cũ cùng chức năng), `application.properties`, seeder, `package-lock.json`, `openapi.json` (sinh lại sau). `mvnw -o compile`, `tsc`, `check-i18n` sạch |
 
 ## Source search
 

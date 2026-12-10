@@ -27,7 +27,7 @@ export function EditVersionModal({ card, otherLabels, onClose, onSaved }: EditVe
 
   useEffect(() => {
     if (card) {
-      form.setFieldsValue({ label: card.label, description: card.description })
+      form.setFieldsValue({ label: card.label, description: card.description ?? undefined })
     }
   }, [card, form])
 

@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.unipass.repository.PassengerEntitlementRepository;
+import vn.unipass.repository.PassengerRepository;
 import vn.unipass.service.SystemLogService;
 
 /**
@@ -19,7 +20,7 @@ class EntitlementPendingApplicationTest {
     private static final UUID PASSENGER = UUID.fromString("11111111-2222-3333-4444-555555555555");
 
     private final PassengerEntitlementRepository repository = mock(PassengerEntitlementRepository.class);
-    private final EntitlementServiceImpl service = new EntitlementServiceImpl(repository, mock(SystemLogService.class));
+    private final EntitlementServiceImpl service = new EntitlementServiceImpl(repository, mock(PassengerRepository.class), mock(SystemLogService.class));
 
     @Test
     @DisplayName("TC-01 U-C2 a PENDING application means the rider is waiting for staff")

@@ -34,5 +34,7 @@ public record JourneyProperties(
         int priorityBalancedPct,
         int prioritySaverPct,
         int lowWalletCostPct,
-        JourneyRankingMode rankingMode) {
+        JourneyRankingMode rankingMode,
+        String resultSigningKey,
+        int realRetentionMonths) {
 }

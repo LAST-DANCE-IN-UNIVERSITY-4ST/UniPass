@@ -26,10 +26,14 @@ public record StaffAnalyticsResponse(
         Totals totals,
         Totals previous,
         List<TrendPoint> trend,
+        @Schema(description = "Recorded fare per bucket and mode on completed and inferred rides, VND integers.")
+        List<FareTrendPoint> fareTrend,
         List<HeatCell> heatmap,
         List<StopCount> topStopsIn,
         List<StopCount> topStopsOut,
         List<ModeShare> byMode,
+        @Schema(description = "Finished rides grouped by approved entitlement on the business date, else pay-as-you-go or pass type.")
+        List<PassengerGroupShare> byPassengerGroup,
         List<RouteShare> topRoutes,
         List<PairCount> topPairs) {
 
@@ -53,6 +57,14 @@ public record StaffAnalyticsResponse(
             long tapOut) {
     }
 
+    /** Recorded fare on finished rides in one bucket for one mode (COMPLETED and EXIT_INFERRED). */
+    public record FareTrendPoint(
+            @Schema(description = "yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR.") String bucket,
+            String modeCode,
+            String modeName,
+            long fareVnd) {
+    }
+
     /** Accepted taps on one weekday (1 = Monday to 7 = Sunday) at one hour (0 to 23). Only cells with taps are sent. */
     public record HeatCell(int weekday, int hour, long taps) {
     }
@@ -63,6 +75,14 @@ public record StaffAnalyticsResponse(
 
     /** Rides and fares of one mode. */
     public record ModeShare(String modeCode, String modeName, long rides, long fareVnd) {
+    }
+
+    /** Finished rides per passenger category ({@code EntitlementCode} or age-derived FREE_ELDERLY, else REGULAR). */
+    public record PassengerGroupShare(
+            @Schema(description = "EntitlementCode from tblEntitlementType, FREE_ELDERLY from DateOfBirth, or REGULAR.")
+            String groupCode,
+            @Schema(description = "Vietnamese label from seed or computed fallback.") String groupName,
+            long rides) {
     }
 
     /** Rides and fares of one route. */

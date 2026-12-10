@@ -28,7 +28,7 @@ import vn.unipass.service.SystemLogService;
 /**
  * Bulk taps and rides on the demo network so staff analytics / ride history look busy. Runs when
  * {@code SEED_ANALYTICS_DEMO=true}. Needs {@link WalletDemoSeeder} and network seed. Idempotent via
- * {@code TripKey = ANALYTICS_DEMO_V2} on taps (V2 = day-of-week OD patterns + missed alight).
+ * {@code TripKey = ANALYTICS_DEMO_V3} on taps (V3 = all city/BRT/metro routes, higher volume, overdue/inferred rides).
  */
 @Slf4j
 @Component
@@ -37,7 +37,7 @@ import vn.unipass.service.SystemLogService;
 @ConditionalOnProperty(name = "unipass.seed.analytics-demo.enabled", havingValue = "true")
 public class TapAnalyticsDemoSeeder implements ApplicationRunner {
 
-    private static final String TRIP_KEY = "ANALYTICS_DEMO_V2";
+    private static final String TRIP_KEY = "ANALYTICS_DEMO_V3";
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final UUID SYSTEM = UserAccount.SYSTEM_ACCOUNT_ID;
     private static final String FARE_MEDIUM = "8005";
@@ -46,10 +46,10 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
     private final SystemLogService systemLogService;
     private final Clock clock;
 
-    @Value("${unipass.seed.analytics-demo.days:45}")
+    @Value("${unipass.seed.analytics-demo.days:90}")
     private int days;
 
-    @Value("${unipass.seed.analytics-demo.pairs-per-day:40}")
+    @Value("${unipass.seed.analytics-demo.pairs-per-day:100}")
     private int pairsPerDay;
 
     @Override
@@ -66,7 +66,7 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
         }
         List<RouteBundle> routes = loadRoutes();
         if (routes.isEmpty()) {
-            log.warn("[TapAnalyticsDemoSeeder.run] No METRO_2A/BRT_01 routes; start network seed first");
+            log.warn("[TapAnalyticsDemoSeeder.run] No city/BRT/metro routes; start network seed first");
             return;
         }
         int deviceId = resolveDeviceId();
@@ -75,10 +75,7 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
         Random rng = new Random(20251203L);
         long tapSeq = 1;
         int completed = 0;
-        int openOnly = 0;
         int denied = 0;
-        // ux_tblride_oneopenpermedium: at most one OPEN ride per fare medium — keep three open demos on "today".
-        boolean[] openUsed = new boolean[4];
         for (int dayOffset = days - 1; dayOffset >= 0; dayOffset--) {
             LocalDate businessDate = today.minusDays(dayOffset);
             int dayPairs = pairsForDay(businessDate, rng);
@@ -91,19 +88,12 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
                 int minute = rng.nextInt(60);
                 OffsetDateTime boarded = businessDate.atTime(LocalTime.of(hour, minute)).atZone(VN).toOffsetDateTime();
                 OdPair od = pickOd(route, businessDate, hour, rng);
-                if (rng.nextInt(100) < 4) {
+                if (rng.nextInt(100) < 7) {
                     insertAttempt(businessDate, deviceId, tapSeq++, boarded, route, od.origin(), medium, transitAccount);
                     denied++;
                     continue;
                 }
                 insertTap(businessDate, deviceId, tapSeq++, boarded, "IN", route, od.origin(), medium, transitAccount);
-                // One OPEN (tap-in, no tap-out) per passenger on the latest day — easy to spot in UI.
-                if (dayOffset == 0 && !openUsed[pax] && rng.nextInt(100) < 70) {
-                    insertRide(businessDate, medium, transitAccount, route, od.origin(), null, boarded, null, "OPEN", null);
-                    openUsed[pax] = true;
-                    openOnly++;
-                    continue;
-                }
                 OffsetDateTime alighted = boarded.plusMinutes(8 + rng.nextInt(42));
                 insertTap(businessDate, deviceId, tapSeq++, alighted, "OUT", route, od.dest(), medium, transitAccount);
                 long fare = fareOf(route, od.originIdx(), od.destIdx());
@@ -111,15 +101,20 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
                 completed++;
             }
         }
+        int overdue = seedOverdueOpen(routes, today, rng, deviceId, tapSeq);
+        tapSeq += overdue;
+        int inferred = seedExitInferred(routes, today, rng, deviceId, tapSeq);
         systemLogService.log(
                 "TapAnalyticsDemoSeeder",
                 "run",
                 "INFO",
-                "Seeded " + completed + " completed + " + openOnly + " open rides, " + denied + " denies (" + TRIP_KEY + ")");
+                "Seeded " + completed + " completed + " + overdue + " overdue + " + inferred
+                        + " inferred, " + denied + " denies (" + TRIP_KEY + ")");
         log.info(
-                "[TapAnalyticsDemoSeeder.run] Done: completed={} open={} denied={} days={}",
+                "[TapAnalyticsDemoSeeder.run] Done: completed={} overdue={} inferred={} denied={} days={}",
                 completed,
-                openOnly,
+                overdue,
+                inferred,
                 denied,
                 days);
     }
@@ -176,7 +171,8 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
                         join tblRouteOperator ro on ro.RouteId = r.RouteId
                             and ro.ValidFrom <= current_date
                             and (ro.ValidTo is null or ro.ValidTo > current_date)
-                        where r.RouteCode in ('METRO_2A', 'BRT_01') and r.Status = 'ACTIVE'
+                        where r.RouteKind in ('BUS_CITY', 'BUS_BRT', 'METRO_LINE')
+                          and r.Status = 'ACTIVE'
                         """);
         List<RouteBundle> out = new ArrayList<>();
         for (Map<String, Object> row : rows) {
@@ -363,6 +359,59 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
                 transitAccount);
     }
 
+    /** Overdue rides: tap-in only, still OPEN, boarded more than 12 hours ago (dashboard exceptions). */
+    private int seedOverdueOpen(List<RouteBundle> routes, LocalDate today, Random rng, int deviceId, long tapSeqStart) {
+        long tapSeq = tapSeqStart;
+        int count = 0;
+        // ux_tblride_oneopenpermedium: one OPEN ride per fare medium — demo wallet has three media only.
+        for (int pax = 1; pax <= 3; pax++) {
+            RouteBundle route = routes.get(rng.nextInt(routes.size()));
+            UUID medium = fareMediumId(pax);
+            UUID transitAccount = WalletDemoSeeder.transitAccountId(pax);
+            int hoursAgo = 14 + rng.nextInt(72);
+            OffsetDateTime boarded = OffsetDateTime.now(clock.withZone(VN)).minusHours(hoursAgo);
+            LocalDate businessDate = boarded.atZoneSameInstant(VN).toLocalDate();
+            OdPair od = pickOd(route, businessDate, 8, rng);
+            insertTap(businessDate, deviceId, tapSeq++, boarded, "IN", route, od.origin(), medium, transitAccount);
+            insertRide(businessDate, medium, transitAccount, route, od.origin(), null, boarded, null, "OPEN", null, false, "TAP_PAIR");
+            count++;
+        }
+        return count;
+    }
+
+    /** System-closed rides without tap-out (EXIT_INFERRED) for the exceptions tab and route totals. */
+    private int seedExitInferred(List<RouteBundle> routes, LocalDate today, Random rng, int deviceId, long tapSeqStart) {
+        long tapSeq = tapSeqStart;
+        int count = 0;
+        for (int i = 0; i < 18; i++) {
+            LocalDate businessDate = today.minusDays(rng.nextInt(Math.min(60, days)));
+            RouteBundle route = routes.get(rng.nextInt(routes.size()));
+            int pax = 1 + rng.nextInt(3);
+            UUID medium = fareMediumId(pax);
+            UUID transitAccount = WalletDemoSeeder.transitAccountId(pax);
+            OdPair od = pickOd(route, businessDate, 17, rng);
+            OffsetDateTime boarded = businessDate.atTime(16 + rng.nextInt(4), rng.nextInt(60)).atZone(VN).toOffsetDateTime();
+            OffsetDateTime alighted = boarded.plusMinutes(25 + rng.nextInt(35));
+            insertTap(businessDate, deviceId, tapSeq++, boarded, "IN", route, od.origin(), medium, transitAccount);
+            long fare = fareOf(route, od.originIdx(), od.destIdx());
+            insertRide(
+                    businessDate,
+                    medium,
+                    transitAccount,
+                    route,
+                    od.origin(),
+                    od.dest(),
+                    boarded,
+                    alighted,
+                    "EXIT_INFERRED",
+                    fare,
+                    true,
+                    "TERMINAL_DEFAULT");
+            count++;
+        }
+        return count;
+    }
+
     private void insertRide(
             LocalDate businessDate,
             UUID medium,
@@ -374,13 +423,29 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
             OffsetDateTime alighted,
             String status,
             Long fare) {
+        insertRide(businessDate, medium, transitAccount, route, origin, dest, boarded, alighted, status, fare, false, "TAP_PAIR");
+    }
+
+    private void insertRide(
+            LocalDate businessDate,
+            UUID medium,
+            UUID transitAccount,
+            RouteBundle route,
+            StopPoint origin,
+            StopPoint dest,
+            OffsetDateTime boarded,
+            OffsetDateTime alighted,
+            String status,
+            Long fare,
+            boolean exitInferred,
+            String distanceSource) {
         int distanceM = dest == null ? 0 : Math.max(1000, Math.abs(dest.sequenceNo() - origin.sequenceNo()) * 900);
         jdbcTemplate.update(
                 """
                         insert into tblRide (BusinessDate, FareMediumId, TransitAccountId, CoverageType, RouteId, RouteVariantId,
                         OrganizationId, ModeId, OriginStopId, DestinationStopId, BoardedAt, AlightedAt, DistanceM, DistanceSource,
                         ExitInferred, FareAmountVnd, PaymentClass, Status, FareStatus, MatchingVersion)
-                        values (?, ?, ?, 'STORED_VALUE', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'TAP_PAIR', false, ?, 'ELECTRONIC', ?, ?, 1)
+                        values (?, ?, ?, 'STORED_VALUE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ELECTRONIC', ?, ?, 1)
                         """,
                 businessDate,
                 medium,
@@ -394,6 +459,8 @@ public class TapAnalyticsDemoSeeder implements ApplicationRunner {
                 boarded,
                 alighted,
                 distanceM,
+                distanceSource,
+                exitInferred,
                 fare,
                 status,
                 fare == null ? "PENDING" : "CHARGED");

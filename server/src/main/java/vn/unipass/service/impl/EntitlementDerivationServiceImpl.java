@@ -23,7 +23,7 @@ import vn.unipass.repository.PassengerRepository;
 import vn.unipass.service.SystemLogService;
 
 /**
- * Daily DOB entitlements FREE_ELDERLY / FREE_CHILD_UNDER6 only after identity verification.
+ * Daily DOB entitlement {@code FREE_ELDERLY} only after identity verification. Under-6 concessions are out of P0 scope.
  * Source: docs/database/03 §4.1 (Đăng ký ưu tiên/miễn phí → EKYC_ID/COUNTER_VERIFIED); §6.1; UP-PAX-03.
  */
 @Slf4j
@@ -96,6 +96,16 @@ public class EntitlementDerivationServiceImpl {
                 || level == PassengerVerificationLevel.COUNTER_VERIFIED;
     }
 
+    private void closeChild(UUID passengerId, short typeId, LocalDate asOf) {
+        passengerEntitlementRepository.findByPassengerIdAndApprovalStatus(passengerId, "APPROVED").stream()
+                .filter(pe -> pe.getEntitlementTypeId().equals(typeId) && pe.getValidTo() == null)
+                .forEach(pe -> {
+                    pe.setValidTo(asOf.minusDays(1));
+                    pe.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
+                    passengerEntitlementRepository.save(pe);
+                });
+    }
+
     private int grantIfMissing(UUID passengerId, short typeId, LocalDate asOf) {
         if (passengerEntitlementRepository.existsByPassengerIdAndEntitlementTypeIdAndApprovalStatus(
                 passengerId, typeId, "PENDING")) {
@@ -118,13 +128,4 @@ public class EntitlementDerivationServiceImpl {
         return 1;
     }
 
-    private void closeChild(UUID passengerId, short typeId, LocalDate asOf) {
-        passengerEntitlementRepository.findByPassengerIdAndApprovalStatus(passengerId, "APPROVED").stream()
-                .filter(pe -> pe.getEntitlementTypeId().equals(typeId) && pe.getValidTo() == null)
-                .forEach(pe -> {
-                    pe.setValidTo(asOf.minusDays(1));
-                    pe.setUpdatedBy(UserAccount.SYSTEM_ACCOUNT_ID);
-                    passengerEntitlementRepository.save(pe);
-                });
-    }
 }

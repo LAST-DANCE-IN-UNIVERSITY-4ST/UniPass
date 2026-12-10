@@ -53,7 +53,7 @@ class SchemaMigrationTest {
         flyway.migrate();
         // UNI-23 TEST T1: every migration applied on an empty database (SPECS §1.1, §1.11); V19 added by UNI-30 (Q6),
         // V20 by UNI-64 (TEST T1, Q1), V21 by UNI-37 (tblAiModelRegistry), V22 route_operator (UNI-59),
-        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90), V51 AI model permissions (UNI-91 Q41), V52 UniPass Guard (UNI-97), V53 passenger consent, V54 UniPass Guard by transport mode (UNI-97 Q53, Q68), V55 route mode FK, V56 drop the concession refund (UNI-90), V57 short balance notice (UNI-97), V58 evidence review status and note per file (UNI-97 SPECS §4.18 Q128).
+        // V23–V25 by UNI-100, V26 clearing_process_sync (UNI-73), V27 to V47 by later tasks, V48 DeletedAt and audit columns last (UNI-90), V49 concession refund and V50 Vietnamese entitlement names (UNI-90), V51 AI model permissions (UNI-91 Q41), V52 journey dataset (UNI-91) and V52.1 UniPass Guard (UNI-97, renamed from V52 when merging develop), V53 passenger consent, V54 UniPass Guard by transport mode, V55 route mode FK, V56 drop the concession refund (UNI-90), V57 short balance notice, V58 evidence review status (UNI-97 Q128), V51 AI model permissions (UNI-91 Q41), V52 UniPass Guard (UNI-97), V53 passenger consent, V54 UniPass Guard by transport mode (UNI-97 Q53, Q68), V55 route mode FK, V56 drop the concession refund (UNI-90), V57 short balance notice (UNI-97), V58 evidence review status and note per file (UNI-97 SPECS §4.18 Q128).
         assertEquals("58", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(testUrl, user, password)) {
             insertActor(connection);
@@ -206,6 +206,71 @@ class SchemaMigrationTest {
             assertTrue(tableExists(statement, "tblmfafactor"));
             assertTrue(tableExists(statement, "tblusersession"));
             assertTrue(tableExists(statement, "tblusersession_attributes"));
+        }
+    }
+
+    private static final String SYSTEM = "'00000000-0000-7000-8000-000000000001'";
+
+    private static String choiceInsert(String queryId, int candidateNo, String priority, int fare) {
+        return "INSERT INTO tblJourneyChoiceRecord (DatasetId, QueryId, SearchedAt, Priority, HasPeriodTicket, WalletLow, CandidateNo, "
+                + "InVehicleMin, WaitMin, WalkMin, Transfers, FareVnd, CreatedBy, UpdatedBy) VALUES ('real', '" + queryId + "', now(), '" + priority
+                + "', false, false, " + candidateNo + ", 20, 5, 3, 0, " + fare + ", " + SYSTEM + ", " + SYSTEM + ")";
+    }
+
+    private static String versionInsert(String id, int no, String name, boolean active) {
+        return "INSERT INTO tblJourneyModelVersion (VersionId, VersionNo, DisplayName, CardJson, ModelJson, TrainedAt, IsActive, CreatedBy, UpdatedBy) "
+                + "VALUES ('" + id + "', " + no + ", '" + name + "', '{}', '{}', now(), " + active + ", " + SYSTEM + ", " + SYSTEM + ")";
+    }
+
+    @Test
+    @DisplayName("T119 V52 UNI-91: the three journey tables exist and the dataset 'real' is seeded with source REAL")
+    void journeyTablesExistAndRealDatasetIsSeeded() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            assertTrue(tableExists(statement, "tbljourneydataset"));
+            assertTrue(tableExists(statement, "tbljourneychoicerecord"));
+            assertTrue(tableExists(statement, "tbljourneymodelversion"));
+            try (java.sql.ResultSet rs = statement.executeQuery("SELECT Source FROM tblJourneyDataset WHERE DatasetId = 'real'")) {
+                assertTrue(rs.next());
+                assertEquals("REAL", rs.getString(1));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V52 UNI-91: a candidate row needs a known priority, non-negative features and one row per (dataset, query, candidate)")
+    void choiceRecordChecksHold() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            statement.execute(choiceInsert("schema-q1", 1, "BALANCED", 5000));
+
+            SQLException badPriority = assertThrows(SQLException.class, () -> statement.execute(choiceInsert("schema-q2", 1, "CHEAPEST", 5000)));
+            SQLException negativeFare = assertThrows(SQLException.class, () -> statement.execute(choiceInsert("schema-q3", 1, "BALANCED", -1)));
+            SQLException sameCandidate = assertThrows(SQLException.class, () -> statement.execute(choiceInsert("schema-q1", 1, "BALANCED", 6000)));
+
+            assertEquals("23514", badPriority.getSQLState());
+            assertEquals("23514", negativeFare.getSQLState());
+            assertEquals("23505", sameCandidate.getSQLState());
+            statement.execute("DELETE FROM tblJourneyChoiceRecord WHERE QueryId = 'schema-q1'");
+        }
+    }
+
+    @Test
+    @DisplayName("V52 UNI-91: a dataset source from the list, one active version, a version name unique ignoring case")
+    void datasetAndVersionRulesHold() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(testUrl, user, password);
+                Statement statement = connection.createStatement()) {
+            SQLException badSource = assertThrows(SQLException.class, () -> statement.execute(
+                    "INSERT INTO tblJourneyDataset (DatasetId, DatasetName, Source, CreatedBy, UpdatedBy) VALUES ('ds-bad', 'Bad', 'GUESSED', "
+                            + SYSTEM + ", " + SYSTEM + ")"));
+            assertEquals("23514", badSource.getSQLState());
+
+            statement.execute(versionInsert("v-schema-1", 9001, "Schema Version", true));
+            SQLException secondActive = assertThrows(SQLException.class, () -> statement.execute(versionInsert("v-schema-2", 9002, "Other", true)));
+            SQLException sameNameOtherCase = assertThrows(SQLException.class, () -> statement.execute(versionInsert("v-schema-3", 9003, "SCHEMA version", false)));
+            assertEquals("23505", secondActive.getSQLState());
+            assertEquals("23505", sameNameOtherCase.getSQLState());
+            statement.execute("DELETE FROM tblJourneyModelVersion WHERE VersionId = 'v-schema-1'");
         }
     }
 
