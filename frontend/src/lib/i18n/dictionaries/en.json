@@ -1441,7 +1441,8 @@
       "freeNoTicketTitle": "You ride free",
       "freeNoTicketHint": "Open the QR code to board. No ticket to buy.",
       "freeReadyHint": "{{subject}} · until {{until}}",
-      "priorityReadyTitle": "Priority profile approved",
+      "priorityReadyTitle": "Your priority profile is approved",
+      "priorityBuyTicket": "Buy a ticket",
       "priorityReadyHint": "{{subject}} · until {{until}}",
       "choosePass": "Choose a pass",
       "passHoldTitle": "Your priority pass is active",
@@ -1616,7 +1617,8 @@
       "step1": "Open the QR code under My tickets.",
       "step2": "Tap the code at the gate or the reader on the bus. The ticket starts on the first tap.",
       "step3": "If you have not used it, you can cancel and get the full amount back under My tickets, Bought tickets.",
-      "openQr": "Open the QR code"
+      "openQr": "Open the QR code",
+      "backHome": "Back to home"
     },
     "riderClassFree": "Free",
     "pendingPurchase": {

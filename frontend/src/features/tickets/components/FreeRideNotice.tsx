@@ -1,12 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { Alert, Button, Descriptions, Tag } from "antd"
+import { Button } from "antd"
 import { CheckCircleFilled, CompassOutlined, QrcodeOutlined } from "@ant-design/icons"
 import type { Translate } from "../../../lib/i18n/i18nContext"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import type { PassengerTicket } from "../../../types/ticket"
+import { FiledApplicationViewButton } from "../../entitlement/components/FiledApplication"
 import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
 import { formatUserWhen } from "../../profile/lib/formatUserWhen"
 
@@ -28,70 +29,50 @@ function concessionRange(entitlement: EntitlementApplicationDto, t: Translate): 
   return t("ticket.purchase.passUntil", { to: until, fallback: "Hiệu lực đến {{to}}" })
 }
 
-/** Approved FREE: chỉ chi tiết hồ sơ miễn phí đang dùng (FREE > ưu tiên). */
+/** Approved FREE: the free-ride status and the concession profile are one card. */
 export function FreeRideNotice({ entitlement, pass = null }: Props) {
   const { t } = useTranslation()
-  const subject = entitlement ? entitlementDisplayName(entitlement.entitlementCode, t) : null
-  const proofHref = "/profile#passenger-verify-history"
+  const subject = entitlement ? entitlementDisplayName(entitlement.entitlementCode, t) : t("ticket.purchase.freeNoTicketTitle", { fallback: "Miễn vé" })
+  const name = entitlement?.passengerFullName?.trim()
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div className="flex flex-col items-center gap-2 rounded-2xl border border-primary/25 bg-primary-soft px-4 py-5 text-center shadow-card">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-2xl text-primary">
+    <section className="relative mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-primary/20 bg-surface shadow-card">
+      {entitlement ? <FiledApplicationViewButton application={entitlement} className="!absolute right-3 top-3 z-10" /> : null}
+
+      <div className="flex flex-col items-center bg-primary-soft px-6 pb-6 pt-8 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface text-3xl text-primary shadow-card">
           <CheckCircleFilled aria-hidden />
         </span>
-        <p className="m-0 text-lg font-bold text-text">
+        <h2 className="m-0 mt-4 text-xl font-bold leading-snug text-text">
           {t("ticket.purchase.freeHeroTitle", { fallback: "Quý khách được miễn tiền vé" })}
-        </p>
-        <p className="m-0 max-w-md text-sm text-text-muted">
-          {t("ticket.purchase.freeOwnedHint", { fallback: "Chi tiết hồ sơ miễn giảm bên dưới." })}
-        </p>
+        </h2>
+        <p className="m-0 mt-2 text-base font-semibold text-primary">{subject}</p>
+        {name ? <p className="m-0 mt-1 text-sm text-text-muted">{name}</p> : null}
+        <span className="mt-3 inline-flex rounded-full bg-surface px-3 py-1 text-xs font-semibold text-success">
+          {t("profile.benefits.approved", { fallback: "Đã duyệt" })}
+        </span>
+        {entitlement ? <p className="m-0 mt-3 text-sm leading-relaxed text-text-muted">{concessionRange(entitlement, t)}</p> : null}
       </div>
 
-      <section className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-base font-bold text-text">
-            {t("ticket.purchase.freeProfileTitle", { fallback: "Hồ sơ miễn giảm" })}
-          </h2>
-          <Tag color="success" className="m-0">
-            {t("profile.benefits.approved", { fallback: "Đã duyệt" })}
-          </Tag>
-        </div>
-        <Descriptions column={{ xs: 1, sm: 2 }} size="small" className="[&_.ant-descriptions-item-label]:text-text-muted">
-          <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>
-            {subject ?? t("ticket.purchase.freeNoTicketTitle", { fallback: "Miễn vé" })}
-          </Descriptions.Item>
-          <Descriptions.Item label={t("ticket.purchase.priorityValidLabel", { fallback: "Hiệu lực hồ sơ" })}>
-            {entitlement ? concessionRange(entitlement, t) : "—"}
-          </Descriptions.Item>
-        </Descriptions>
-        <Link href={proofHref} className="mt-3 inline-block text-sm font-semibold text-primary">
-          {t("ticket.purchase.viewFiled", { fallback: "Xem chi tiết hồ sơ đã nộp" })}
-        </Link>
-      </section>
-
-      {pass ? (
-        <Alert
-          type="info"
-          showIcon
-          message={t("ticket.purchase.freeRefundLine", {
-            fallback: "Vé tháng không bị hủy. Phần chênh lệch từ ngày duyệt được hoàn về ví.",
-          })}
-        />
-      ) : null}
-
-      <div className="flex flex-wrap justify-center gap-3">
-        <Link href="/tickets">
-          <Button type="primary" size="large" icon={<QrcodeOutlined />} className="h-12 rounded-full font-semibold">
+      <div className="flex flex-col gap-3 border-t border-border px-5 py-5">
+        {pass ? (
+          <p className="m-0 text-center text-sm leading-relaxed text-text-muted">
+            {t("ticket.purchase.freeRefundLine", {
+              fallback: "Vé tháng không bị hủy. Phần chênh lệch từ ngày duyệt được hoàn về ví.",
+            })}
+          </p>
+        ) : null}
+        <Link href="/tickets" className="w-full">
+          <Button type="primary" size="large" block icon={<QrcodeOutlined />} className="h-12 rounded-full font-semibold">
             {t("ticket.purchase.freeOpenQr", { fallback: "Mở mã QR đi xe" })}
           </Button>
         </Link>
-        <Link href="/trips?tab=history">
-          <Button size="large" icon={<CompassOutlined />} className="h-12 rounded-full font-semibold">
+        <Link href="/trips?tab=history" className="w-full">
+          <Button size="large" block icon={<CompassOutlined />} className="h-12 rounded-full font-semibold">
             {t("ticket.purchase.freeViewTrips", { fallback: "Xem chuyến đi của tôi" })}
           </Button>
         </Link>
       </div>
-    </div>
+    </section>
   )
 }

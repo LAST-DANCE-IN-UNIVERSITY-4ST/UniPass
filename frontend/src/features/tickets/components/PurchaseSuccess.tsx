@@ -9,6 +9,7 @@ import {
   CreditCardOutlined,
   EnvironmentOutlined,
   FileTextOutlined,
+  HomeOutlined,
   QrcodeOutlined,
   RollbackOutlined,
   ScanOutlined,
@@ -23,6 +24,7 @@ type Props = {
   result: PayTicketOrderResult
   onViewDetail: () => void
   onBuyAnother: () => void
+  onHome?: () => void
 }
 
 const RIDER_CLASS_LABEL: Record<string, { key: string; fallback: string }> = {
@@ -55,7 +57,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * The screen after a paid purchase: a green banner with the amount, the ticket as a card (what it is, who it is for, when it starts),
  * the payment facts (order, method, time, wallet balance after), and what to do next. Every figure comes from the server (UNI-90).
  */
-export function PurchaseSuccess({ result, onViewDetail, onBuyAnother }: Props) {
+export function PurchaseSuccess({ result, onViewDetail, onBuyAnother, onHome }: Props) {
   const { t } = useTranslation()
   const ticket = result.tickets[0]
   const order = result.order
@@ -202,6 +204,11 @@ export function PurchaseSuccess({ result, onViewDetail, onBuyAnother }: Props) {
         <Button size="large" onClick={onBuyAnother} className="h-12 rounded-full px-6">
           {t("ticket.buyAnother", { fallback: "Mua vé khác" })}
         </Button>
+        {onHome ? (
+          <Button size="large" icon={<HomeOutlined aria-hidden />} onClick={onHome} className="h-12 rounded-full px-6">
+            {t("ticket.success.backHome", { fallback: "Về trang chủ" })}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

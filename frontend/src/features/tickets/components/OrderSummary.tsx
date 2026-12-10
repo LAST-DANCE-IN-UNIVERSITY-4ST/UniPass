@@ -28,6 +28,7 @@ export interface OrderSummaryProps {
   onPay: (pin: string) => void
   onChangeSelection: () => void
   onBuyAnother: () => void
+  onHome?: () => void
 }
 
 const RIDER_CLASS_LABEL: Record<string, { key: string; fallback: string }> = {
@@ -47,6 +48,7 @@ export function OrderSummary({
   onPay,
   onChangeSelection,
   onBuyAnother,
+  onHome,
 }: OrderSummaryProps) {
   const { t } = useTranslation()
   const line = order.lines[0]
@@ -91,7 +93,7 @@ export function OrderSummary({
     const paidOrder = payResult.order
     return (
       <>
-        <PurchaseSuccess result={payResult} onViewDetail={() => setInvoiceOpen(true)} onBuyAnother={onBuyAnother} />
+        <PurchaseSuccess result={payResult} onViewDetail={() => setInvoiceOpen(true)} onBuyAnother={onBuyAnother} onHome={onHome} />
         <Modal
           title={t("ticket.invoiceTitle", { fallback: "Chi tiết hóa đơn" })}
           open={invoiceOpen}

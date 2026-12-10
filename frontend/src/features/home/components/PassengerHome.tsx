@@ -153,6 +153,13 @@ export function PassengerHome() {
             onIdentityVerified={activateCard}
             onBusyChange={setFlowBusy}
             onBack={backToChooser}
+            onBuyTicket={() => {
+              setFlow("buy")
+              if (typeof window !== "undefined") {
+                window.history.replaceState(null, "", "#buy")
+                document.getElementById("home-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+            }}
             skipEkycConsent={homeEkycConsent}
             seniorFromBuy={seniorFromBuy}
             carriedCccd={carriedCccd}

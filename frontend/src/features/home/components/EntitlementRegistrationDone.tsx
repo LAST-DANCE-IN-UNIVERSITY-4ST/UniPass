@@ -11,7 +11,7 @@ import { myEntitlementEvidenceDownloadUrl } from "../../../services/entitlementS
 import type { PassengerIdentityApplicationDto } from "../../../types/identity"
 import type { EntitlementApplicationDto } from "../../../types/entitlement"
 import { entitlementDisplayName } from "../../entitlement/lib/entitlementDisplayName"
-import { DetailRows, FiledProof, InfoSection, StatusPill, proofLabel, type DetailRow } from "../../entitlement/components/FiledApplication"
+import { DetailRows, FiledApplicationViewButton, FiledProof, InfoSection, StatusPill, proofLabel, type DetailRow } from "../../entitlement/components/FiledApplication"
 import { PurchaseStepShell } from "../../tickets/components/PurchaseStepShell"
 import { PendingReviewNotice } from "../../tickets/components/PendingReviewNotice"
 import { AutoElderlyConcessionPanel } from "../../profile/components/AutoElderlyConcessionPanel"
@@ -132,10 +132,6 @@ export function EntitlementRegistrationDone({
     }
     return { identity: identityImages, proof, face }
   }, [identity, latest, t])
-  const proofImages = useMemo<EvidenceImageItem[]>(
-    () => [...filedImages.identity, ...filedImages.proof, ...filedImages.face],
-    [filedImages],
-  )
 
   const [submitTermsAccepted, setSubmitTermsAccepted] = useState(false)
 
@@ -308,15 +304,10 @@ export function EntitlementRegistrationDone({
         }
       >
         {latest ? (
+          <div className="relative">
+            <FiledApplicationViewButton application={latest} className="!absolute right-2 top-2 z-10" />
           <Descriptions bordered size="small" column={1} className="rounded-xl">
             <Descriptions.Item label={t("entitlement.type", { fallback: "Đối tượng" })}>{typeLabel}</Descriptions.Item>
-            <Descriptions.Item label={t("home.freeFlow.proofUploaded", { fallback: "Minh chứng đã tải" })}>
-              {proofImages.length > 0 ? (
-                <FiledProof images={proofImages} />
-              ) : (
-                t("home.freeFlow.proofOnFile", { fallback: "Căn cước và ảnh khuôn mặt đã nộp. Nhân viên xem trực tiếp trên hồ sơ." })
-              )}
-            </Descriptions.Item>
             <Descriptions.Item label={t("entitlement.status", { fallback: "Trạng thái" })}>
               {latest.approvalStatus === "APPROVED"
                 ? t("profile.benefits.approved", { fallback: "Đã duyệt" })
@@ -330,6 +321,7 @@ export function EntitlementRegistrationDone({
               </Descriptions.Item>
             ) : null}
           </Descriptions>
+          </div>
         ) : (
           <Alert
             type="info"

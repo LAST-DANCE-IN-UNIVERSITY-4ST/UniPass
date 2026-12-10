@@ -1441,7 +1441,8 @@
       "freeNoTicketTitle": "Bạn được miễn vé",
       "freeNoTicketHint": "Mở mã QR để lên xe. Không cần mua vé.",
       "freeReadyHint": "{{subject}} · đến {{until}}",
-      "priorityReadyTitle": "Hồ sơ ưu tiên đã duyệt",
+      "priorityReadyTitle": "Hồ sơ ưu tiên đã được duyệt",
+      "priorityBuyTicket": "Mua vé",
       "priorityReadyHint": "{{subject}} · đến {{until}}",
       "choosePass": "Chọn vé",
       "passHoldTitle": "Vé ưu tiên đang dùng",
@@ -1616,7 +1617,8 @@
       "step1": "Mở mã QR ở mục Vé của tôi.",
       "step2": "Quẹt mã tại cổng soát vé hoặc đầu đọc trên xe. Vé bắt đầu tính ở lần quẹt đầu tiên.",
       "step3": "Chưa dùng vé thì có thể hủy và nhận lại tiền đầy đủ ở Vé của tôi, mục Vé đã mua.",
-      "openQr": "Mở mã QR để đi"
+      "openQr": "Mở mã QR để đi",
+      "backHome": "Về trang chủ"
     },
     "riderClassFree": "Miễn phí",
     "pendingPurchase": {
