@@ -102,9 +102,21 @@ export interface StatementRouteItem {
   grossAmountVnd?: number
 }
 
+// Boardings (a_i), distance (b_i) and money of one route of a statement, from the API (UNI-99-ui). routeId is null for lines with no route.
+export interface StatementRouteTotal {
+  routeId: number | null
+  routeCode?: string
+  routeName?: string
+  boardingsCount: number
+  totalDistanceM: number
+  totalDistanceKm: number
+  amountVnd: number
+}
+
 export interface StatementDetailResponse {
   statement: OperatorStatementSummary
   routeItems: StatementRouteItem[]
+  routeTotals?: StatementRouteTotal[]
   evidenceFiles: StatementEvidence[]
   lines?: SettlementLine[]
   progress?: StatementProgress
@@ -136,6 +148,13 @@ export interface OperatorStatementSummary {
   cashCollectedVnd?: number
   deductionVnd?: number
   netPayableVnd?: number
+  // Revenue by ticket kind, integers in VND, from the API (UNI-99-ui). Free = free-card subsidy + Ring 1 subsidy; total = the five columns added up.
+  singleRideRevenueVnd?: number
+  dayPassRevenueVnd?: number
+  weekPassRevenueVnd?: number
+  monthPassRevenueVnd?: number
+  freeRevenueVnd?: number
+  totalRevenueVnd?: number
   confirmDeadlineAt?: string
   autoConfirmed?: boolean
   confirmComment?: string
@@ -167,6 +186,8 @@ export interface SettlementLine {
   ticketNo?: string
   ticketCode?: string
   ticketName?: string
+  // Catalog code of the ticket product behind a pass line: MULTI_DAY, MULTI_WEEK or MULTI_MONTH (UNI-99-ui §1J)
+  ticketProductCode?: string
   passengerName?: string
   // Single-ride lines only (UNI-84): up to three rider names and how many riders the line has in all, a guest counting as one.
   passengerNames?: string[]
@@ -182,6 +203,8 @@ export interface SettlementApproval {
   settlementRunId: string
   stepNo: number
   approvalLevel: string
+  // The role the policy required: tells which authority of step 2 (regulator or finance) made this decision.
+  requiredRoleCode?: string
   runVersion: number
   decision: "APPROVED" | "REJECTED"
   decidedBy: string

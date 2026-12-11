@@ -16,6 +16,7 @@ import {
   UsergroupAddOutlined,
   SafetyCertificateOutlined,
   SwapOutlined,
+  TagsOutlined,
 } from "@ant-design/icons"
 import { getOperatorStatement, getSettlementRun } from "../../../services/clearingService"
 import { extractErrorMessage } from "../../clearing/lib/clearingErrorMessage"
@@ -26,6 +27,10 @@ import { progressToRun } from "../lib/statementProgress"
 import { StatementStatusTag } from "./StatementStatusTag"
 import { StatementCountdown } from "./StatementCountdown"
 import { StatementRouteBreakdownTable } from "./StatementRouteBreakdownTable"
+import { OrgRevenueTable } from "../../clearing/components/OrgRevenueTable"
+import { RouteRevenueChart } from "../../clearing/components/RouteRevenueChart"
+import { RevenueByKindChart } from "../../clearing/components/RevenueByKindChart"
+import { countRootTickets } from "../../clearing/components/SettlementBreakdownTreeTable"
 import { StatementEvidenceSection } from "./StatementEvidenceSection"
 import { PrintReportButton } from "../../clearing/components/PrintReportButton"
 import { buildStatementReportDoc } from "../../clearing/lib/reportDocs"
@@ -158,9 +163,14 @@ export function StatementDetailScreen() {
   const runVoided = data.progress?.runStatus === "VOID"
   const versionRun = progressToRun(statement, data.progress)
 
-  const totalBoardings = routeItems.reduce((acc, r) => acc + (r.boardingsCount ?? 0), 0)
-  const totalDistance = routeItems.reduce((acc, r) => acc + (r.totalDistanceKm ?? 0), 0)
+  // Lượt và cự ly cộng trên mọi dòng doanh thu của đơn vị (vé lượt, vé thời gian, miễn phí), từ số API trả theo tuyến (UNI-99-ui)
+  const routeTotals = data.routeTotals ?? []
+  const totalBoardings = routeTotals.reduce((acc, r) => acc + r.boardingsCount, 0)
+  const totalDistance = routeTotals.reduce((acc, r) => acc + r.totalDistanceM, 0) / 1000
   const totalNet = statement.netPayableVnd ?? statement.grossRevenueVnd
+  // The lines the breakdown table draws, and the ticket count of the card is the number of its root rows (UNI-99-ui, "Tổng số vé")
+  const breakdownLines = data.lines && data.lines.length > 0 ? data.lines : statementLines
+  const totalTickets = countRootTickets(breakdownLines, statement.organizationCode)
 
   return (
     <div className="w-full min-w-0 space-y-4">
@@ -195,8 +205,9 @@ export function StatementDetailScreen() {
                 {
                   statement,
                   evidenceFiles,
-                  routeItems,
-                  lines: data?.lines && data.lines.length > 0 ? data.lines : statementLines,
+                  routeTotals,
+                  totalTickets,
+                  lines: breakdownLines,
                   progress: data.progress,
                   meta,
                 },
@@ -267,7 +278,7 @@ export function StatementDetailScreen() {
       {versionRun && <RunProgressSteps run={versionRun} approvals={versionRun.approvals} />}
 
       {/* 4 KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         <div className="bg-surface rounded-xl border border-emerald-100 p-4 shadow-sm flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
             <DollarCircleOutlined className="text-xl" />
@@ -279,6 +290,23 @@ export function StatementDetailScreen() {
             </div>
             <div className="text-[11px] text-text-muted mt-0.5">
               Gốc: {formatMoneyVnd(statement.grossRevenueVnd)}
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-surface rounded-xl border border-sky-100 p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center flex-shrink-0">
+            <TagsOutlined className="text-xl" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-text-muted truncate">
+              {t("clearing.statementTotalTickets", { fallback: "Tổng số vé" })}
+            </div>
+            <div className="text-lg font-black text-text leading-tight mt-0.5 truncate">
+              {totalTickets.toLocaleString("vi-VN")}
+            </div>
+            <div className="text-[11px] text-text-muted mt-0.5">
+              {t("clearing.statementTotalTicketsNote", { fallback: "Số vé gốc được thanh quyết toán" })}
             </div>
           </div>
         </div>
@@ -325,12 +353,31 @@ export function StatementDetailScreen() {
         </div>
       </div>
 
+      {/* Doanh thu theo loại vé của đơn vị (UNI-99-ui Q10) */}
+      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+        <h3 className="text-sm font-bold text-text mb-3">
+          {t("clearing.statementRevenueByTicketTitle", { fallback: "Doanh thu theo loại vé" })}
+        </h3>
+        <OrgRevenueTable statements={[statement]} showTotalRow={false} />
+        <div className="mt-4 border-t border-border pt-4">
+          <RevenueByKindChart statement={statement} />
+        </div>
+      </div>
+
+      {/* Doanh thu theo từng tuyến: vành tròn, tuyến nhỏ gộp thành "Tuyến khác" khi hơn 5 tuyến (UNI-99-ui SPECS §1G.5) */}
+      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+        <h3 className="text-sm font-bold text-text mb-3">
+          {t("clearing.statementRouteTotalsTitle", { fallback: "Doanh thu theo tuyến" })}
+        </h3>
+        <RouteRevenueChart routeTotals={data.routeTotals ?? []} />
+      </div>
+
       {/* Route Breakdown Table */}
       <StatementRouteBreakdownTable
         routeItems={routeItems}
         orgCode={statement.organizationCode}
         orgName={statement.organizationName}
-        lines={data?.lines && data.lines.length > 0 ? data.lines : statementLines}
+        lines={breakdownLines}
         runId={statement.settlementRunId}
       />
 

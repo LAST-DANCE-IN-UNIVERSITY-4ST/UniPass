@@ -1,0 +1,19 @@
+package vn.unipass.repository;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import vn.unipass.entity.Ring1SubsidyCalc;
+import vn.unipass.enums.SubsidyCalcStatus;
+
+@Repository
+public interface Ring1SubsidyCalcRepository extends JpaRepository<Ring1SubsidyCalc, UUID> {
+
+    /** The live (not VOID) calculations of a month: at most one (UX_tblRing1SubsidyCalc_Month). */
+    List<Ring1SubsidyCalc> findByPeriodMonthAndStatus(LocalDate periodMonth, SubsidyCalcStatus status);
+
+    /** The calculations a run took, so voiding the run can void them. */
+    List<Ring1SubsidyCalc> findBySettlementRunIdAndStatus(UUID settlementRunId, SubsidyCalcStatus status);
+}

@@ -20,6 +20,8 @@ import vn.unipass.entity.SettlementLine;
 import vn.unipass.enums.RevenueClass;
 import vn.unipass.mapper.SettlementRunMapper;
 import vn.unipass.repository.PassAllocationJdbcRepository;
+import vn.unipass.repository.SubsidyJdbcRepository;
+import vn.unipass.repository.SubsidyJdbcRepository.SubsidyLineDetail;
 import vn.unipass.service.RideQuery;
 
 /**
@@ -35,6 +37,7 @@ public class SettlementLineEnricher {
     SettlementRunMapper settlementRunMapper;
     PassAllocationJdbcRepository passAllocationJdbcRepository;
     RideQuery rideQuery;
+    SubsidyJdbcRepository subsidyJdbcRepository;
 
     /**
      * Enriches lines for an operator statement with a single organization.
@@ -65,6 +68,9 @@ public class SettlementLineEnricher {
                 : passAllocationJdbcRepository.findTicketDetailsForAllocations(allocationIds);
 
         Map<SingleRideKey, SingleRideUsage> singleRideUsages = singleRideUsagesOf(lines);
+        Map<String, SubsidyLineDetail> freeDetails = subsidyDetailsOf(lines, true);
+        Map<String, SubsidyLineDetail> ring1Details = subsidyDetailsOf(lines, false);
+        Map<UUID, FreeHolders> holders = freeCardHoldersOf(freeDetails);
 
         return lines.stream().map(line -> {
             Organization org = organizations != null ? organizations.get(line.getOrganizationId()) : null;
@@ -74,6 +80,7 @@ public class SettlementLineEnricher {
             String routeName = null;
             String ticketNo = null;
             String ticketName = null;
+            String ticketProductCode = null;
             String passengerName = null;
             List<String> passengerNames = null;
             Integer passengerCount = null;
@@ -94,6 +101,7 @@ public class SettlementLineEnricher {
                             ? detail.ticketNo()
                             : "TK-" + line.getSourcePassAllocationId().toString().substring(0, 8).toUpperCase();
                     ticketName = resolveTicketProductName(detail.productCode(), line.getRevenueClass());
+                    ticketProductCode = detail.productCode();
                     passengerName = detail.passengerName();
                     routeCode = detail.routeCode();
                     routeName = detail.routeName();
@@ -109,6 +117,31 @@ public class SettlementLineEnricher {
                 } else {
                     ticketNo = "TK-" + line.getSourcePassAllocationId().toString().substring(0, 8).toUpperCase();
                     ticketName = resolveTicketProductName(null, line.getRevenueClass());
+                }
+            } else if (line.getSourceFreeCalcId() != null || line.getSourceRing1CalcId() != null) {
+                // A state-paid line belongs to one monthly calculation, not to one ticket: every route of the month shares one code (UNI-99-ui §1J).
+                boolean free = line.getSourceFreeCalcId() != null;
+                UUID calcId = free ? line.getSourceFreeCalcId() : line.getSourceRing1CalcId();
+                SubsidyLineDetail detail = (free ? freeDetails : ring1Details).get(subsidyKey(calcId, line.getRouteId()));
+                String month = detail != null && detail.periodMonth() != null
+                        ? detail.periodMonth().toString().substring(0, 7).replace("-", "") : calcId.toString().substring(0, 6).toUpperCase();
+                ticketNo = (free ? "VMP-" : "VD1-") + month;
+                ticketName = free ? "Vé miễn phí" : "Chuyến buýt miễn cước Vành đai 1";
+                if (detail != null) {
+                    aiBoardings = detail.boardings();
+                    totalDistanceM = detail.distanceM();
+                    if (free) {
+                        FreeHolders calcHolders = holders.get(calcId);
+                        passengerName = holderLabel(calcHolders == null ? null : calcHolders.all());
+                        // The people who rode this route, listed like the riders of a single-ride line
+                        List<String> routeHolders = calcHolders == null ? null : calcHolders.byRoute().get(line.getRouteId());
+                        if (routeHolders != null && !routeHolders.isEmpty()) {
+                            passengerNames = routeHolders;
+                            passengerCount = routeHolders.size();
+                        }
+                    } else {
+                        passengerName = "Hành khách chuyến miễn cước Vành đai 1";
+                    }
                 }
             } else if (line.getSourceRideBusinessDate() != null) {
                 ticketNo = "VL-" + line.getSourceRideBusinessDate().toString().replace("-", "").substring(2);
@@ -129,9 +162,56 @@ public class SettlementLineEnricher {
             String unitPriceModeText = formatUnitPriceModeText(
                     line.getRevenueClass(), modeId, orgCode, routeName, baseFareVndUsed, perKmVndUsed);
 
-            return settlementRunMapper.toLine(line, org, routeCode, routeName, ticketNo, ticketName, passengerName,
+            return settlementRunMapper.toLine(line, org, routeCode, routeName, ticketNo, ticketName, ticketProductCode, passengerName,
                     passengerNames, passengerCount, aiBoardings, totalDistanceM, unitPriceModeText);
         }).toList();
+    }
+
+    // Per-route figures of the free-ticket or Ring 1 calculations the lines come from, read in one call, none when no line has that source.
+    private Map<String, SubsidyLineDetail> subsidyDetailsOf(List<SettlementLine> lines, boolean free) {
+        List<UUID> calcIds = lines.stream()
+                .map(line -> free ? line.getSourceFreeCalcId() : line.getSourceRing1CalcId())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        List<SubsidyLineDetail> details = free ? subsidyJdbcRepository.freeLineDetails(calcIds) : subsidyJdbcRepository.ring1LineDetails(calcIds);
+        Map<String, SubsidyLineDetail> byKey = new HashMap<>();
+        details.forEach(detail -> byKey.put(subsidyKey(detail.calcId(), detail.routeId()), detail));
+        return byKey;
+    }
+
+    // The holders of the free cards behind each free-ticket calculation: all of them, and those who rode each route; one read per month.
+    private Map<UUID, FreeHolders> freeCardHoldersOf(Map<String, SubsidyLineDetail> freeDetails) {
+        Map<UUID, FreeHolders> holders = new HashMap<>();
+        freeDetails.values().stream()
+                .filter(detail -> detail.periodMonth() != null)
+                .forEach(detail -> holders.computeIfAbsent(detail.calcId(), id -> {
+                    LocalDate from = detail.periodMonth();
+                    LocalDate to = from.plusMonths(1).minusDays(1);
+                    Map<Integer, List<String>> byRoute = new HashMap<>();
+                    subsidyJdbcRepository.freeCardHoldersByRoute(from, to)
+                            .forEach(holder -> byRoute.computeIfAbsent(holder.routeId(), r -> new java.util.ArrayList<>()).add(holder.fullName()));
+                    return new FreeHolders(subsidyJdbcRepository.freeCardHolderNames(from, to), byRoute);
+                }));
+        return holders;
+    }
+
+    /** The free-card holders of one month: everyone counted, and the people who rode each route. */
+    private record FreeHolders(List<String> all, Map<Integer, List<String>> byRoute) {}
+
+    // The holder names shown on the free-ticket row: up to three names, then how many more; a generic label when none is known.
+    private static String holderLabel(List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return "Người dùng thẻ miễn phí";
+        }
+        if (names.size() <= 3) {
+            return String.join(", ", names);
+        }
+        return String.join(", ", names.subList(0, 3)) + " và " + (names.size() - 3) + " người khác";
+    }
+
+    private static String subsidyKey(UUID calcId, Integer routeId) {
+        return calcId + ":" + routeId;
     }
 
     // Rides, kilometres and route of the single-ride lines of this list, read in one call over their date range, none when the
@@ -178,7 +258,8 @@ public class SettlementLineEnricher {
 
         // Default standard rates according to locked business rules (Metro: 8,000 + 850đ/km; Bus: 3,000 + 450đ/km)
         if (revenueClass == RevenueClass.SINGLE_RIDE || revenueClass == RevenueClass.PASS_PRORATA
-                || revenueClass == RevenueClass.PASS_DIRECT || revenueClass == RevenueClass.FREE_IMPUTED) {
+                || revenueClass == RevenueClass.PASS_DIRECT || revenueClass == RevenueClass.FREE_IMPUTED
+                || revenueClass == RevenueClass.RING1_SUBSIDY) {
             int defaultBase = isMetro ? 8_000 : 3_000;
             int defaultPerKm = isMetro ? 850 : 450;
             return String.format(Locale.GERMANY, "%s: %,dđ + %,dđ/km", modeLabel, defaultBase, defaultPerKm);
@@ -205,6 +286,8 @@ public class SettlementLineEnricher {
             return "Vé lượt điện tử";
         } else if (revenueClass == RevenueClass.FREE_IMPUTED) {
             return "Vé miễn phí / Ưu tiên";
+        } else if (revenueClass == RevenueClass.RING1_SUBSIDY) {
+            return "Miễn vé buýt Vành đai 1 (ngân sách thành phố)";
         }
         return "Vé tháng liên thông đa phương thức";
     }

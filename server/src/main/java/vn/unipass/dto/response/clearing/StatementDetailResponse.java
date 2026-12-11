@@ -19,6 +19,9 @@ public class StatementDetailResponse {
     @Schema(description = "Route-by-route volume and allocation breakdown (srs-08 UP-CLR-19).")
     List<StatementRouteItemResponse> routeItems;
 
+    @Schema(description = "Boardings, distance and money per route, over all the revenue lines of the operator (UNI-99-ui Q11).")
+    List<StatementRouteTotalResponse> routeTotals;
+
     @Schema(description = "Attached dispute evidence files (srs-08 UP-CLR-29).")
     List<StatementEvidenceResponse> evidenceFiles;
 

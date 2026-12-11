@@ -29,6 +29,9 @@ public class SettlementApprovalResponse {
     @Schema(description = "ID of the approval policy row that was satisfied.", example = "1")
     Short approvalPolicyId;
 
+    @Schema(description = "Role the approval policy requires, for example CLEARING_APPROVER, REGULATOR_APPROVER or FINANCE_APPROVER. "
+            + "Tells which authority of a step decided.", example = "FINANCE_APPROVER")
+    String requiredRoleCode;
     @Schema(description = "Approval step/level number (1 or 2).", example = "1")
     Short stepNo;
 

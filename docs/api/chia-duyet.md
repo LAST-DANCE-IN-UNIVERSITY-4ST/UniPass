@@ -620,7 +620,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -736,7 +736,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -853,7 +853,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1172,7 +1172,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1265,7 +1265,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1358,7 +1358,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1511,7 +1511,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1607,7 +1607,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1697,7 +1697,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.organizations[].lines` | LineChange[] |  | One entry per route and revenue class, lowest route first |
 | `data.organizations[].lines[].deltaVnd` | integer int64 |  | Later minus earlier, in VND, an integer. example `20000` |
 | `data.organizations[].lines[].fromAmountVnd` | integer int64 |  | Amount in the earlier version, 0 if the line was not there. example `100000` |
-| `data.organizations[].lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares). example `"PASS_PRORATA"` |
+| `data.organizations[].lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares). example `"PASS_PRORATA"` |
 | `data.organizations[].lines[].routeCode` | string |  | Route code, empty for an organization-level line. example `"BUS_01"` |
 | `data.organizations[].lines[].routeId` | integer int32 |  | Empty for an organization-level line |
 | `data.organizations[].lines[].routeName` | string |  | Route name, empty for an organization-level line. example `"Tuyến buýt 01"` |
@@ -1891,7 +1891,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -1994,7 +1994,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -2137,7 +2137,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |
@@ -2232,7 +2232,7 @@ Authentication: cookie `SESSION` (`sessionCookie`)
 | `data.lines[].passengerCount` | integer,null int32 |  | Single-ride lines only: number of riders behind the line, a ride with no passenger counting as one guest. More than the size of passengerNames when others are not listed. Null for other lines. example `5` |
 | `data.lines[].passengerName` | string |  | Ticket owner full name. example `"Nguyễn Văn An"` |
 | `data.lines[].passengerNames` | array,null |  | Single-ride lines only: full names of at most three riders of the rides behind the line, one entry per person, in the order of each rider's first ride. Empty when the riders are unknown or all guests |
-| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
+| `data.lines[].revenueClass` | enum (SINGLE_RIDE, PASS_DIRECT, PASS_PRORATA, FREE_IMPUTED, RING1_SUBSIDY, ADJUSTMENT, DEDUCTION, CASH_OFFSET) |  | PASS_PRORATA (time-pass share) or SINGLE_RIDE (single-ride fares of one day). example `"PASS_PRORATA"` |
 | `data.lines[].routeCode` | string,null |  | Route code. Null when the line has no route figure. example `"02"` |
 | `data.lines[].routeId` | integer int32 |  |  |
 | `data.lines[].routeName` | string,null |  | Route display name. Null when the line has no route figure. example `"Tuyến 02: Bác Cổ - BX Yên Nghĩa"` |

@@ -2358,8 +2358,228 @@
     },
     "/api/v1/dashboard/exceptions": {
       "get": {
-        "description": "Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Newest first, at most 100. Read only: nothing can be changed here. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "description": "Refused taps, rides open longer than the overdue limit, rides closed without a tap-out and, for the whole network only, fraud alerts. Paged with multi-select column filters (kind, routeCode, stopName, detail), optional occurredFrom/occurredTo (Vietnam date range within the dashboard period), legacy businessDate list, and sort. Read only. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
         "operationId": "exceptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "description": "TAP_DENIED, RIDE_OVERDUE, RIDE_EXIT_INFERRED, FRAUD_ALERT; repeat for many.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "Route code; use __EMPTY__ for null.",
+            "in": "query",
+            "name": "routeCode",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "Stop name; use __EMPTY__ for null.",
+            "in": "query",
+            "name": "stopName",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "Detail text; use __EMPTY__ for null.",
+            "in": "query",
+            "name": "detail",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "Occurred date yyyy-MM-dd (Vietnam); repeat for many. Prefer occurredFrom/occurredTo.",
+            "in": "query",
+            "name": "businessDate",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          },
+          {
+            "description": "Narrow exceptions to occurredAt dates on or after this day (Vietnam), within the dashboard from/to.",
+            "in": "query",
+            "name": "occurredFrom",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Narrow exceptions to occurredAt dates on or before this day (Vietnam), within the dashboard from/to.",
+            "in": "query",
+            "name": "occurredTo",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "kind, occurredAt, routeCode, stopName or detail.",
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "asc or desc; default desc.",
+            "in": "query",
+            "name": "sortDir",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseStaffExceptionResponse"
+                }
+              }
+            },
+            "description": "from is after to (INVALID_KEY)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff items to check",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/exceptions/filter-options": {
+      "get": {
+        "description": "Distinct route codes, stop names, details and business dates for multi-select column filters on GET /dashboard/exceptions. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "exceptionFilterOptions",
         "parameters": [
           {
             "in": "query",
@@ -2410,15 +2630,25 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffExceptionFilterOptionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListStaffExceptionResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "from is after to (INVALID_KEY)."
+            "description": "Invalid request: validation failed"
           },
           "401": {
             "content": {
@@ -2451,7 +2681,7 @@
             "description": "Unexpected server error"
           }
         },
-        "summary": "Staff items to check",
+        "summary": "Staff exception column filter values",
         "tags": [
           "Dashboard"
         ]
@@ -2519,6 +2749,39 @@
             }
           },
           {
+            "description": "Entitlement or age bucket code (same as overview byPassengerGroup); limits to finished rides in that group.",
+            "in": "query",
+            "name": "passengerGroup",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Route code column filter; repeat for many.",
+            "in": "query",
+            "name": "routeCode",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "CoverageType column filter; repeat for many.",
+            "in": "query",
+            "name": "coverageType",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
             "in": "query",
             "name": "page",
             "required": false,
@@ -2582,6 +2845,125 @@
           }
         },
         "summary": "Staff journey list",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/journeys/filter-options": {
+      "get": {
+        "description": "Distinct route codes for the journey list column filter in the same scope as GET /dashboard/journeys. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "journeyFilterOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "in": "query",
+            "name": "passengerGroup",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListString"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff journey route filter values",
         "tags": [
           "Dashboard"
         ]
@@ -2776,10 +3158,10 @@
         ]
       }
     },
-    "/api/v1/dashboard/tap-events": {
+    "/api/v1/dashboard/routes": {
       "get": {
-        "description": "Taps of the period and filter, newest first, paged. type is IN or OUT; result is ALLOW or DENIED. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
-        "operationId": "tapEvents",
+        "description": "Completed and inferred rides and fares per route, paged with column filters and sort. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "routes",
         "parameters": [
           {
             "in": "query",
@@ -2829,21 +3211,752 @@
             }
           },
           {
-            "description": "IN or OUT; omit for both.",
             "in": "query",
-            "name": "type",
+            "name": "modeCode",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeCode",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeName",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "tblRide.BusinessDate yyyy-MM-dd; repeat for many (column filter).",
+            "in": "query",
+            "name": "businessDate",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          },
+          {
+            "description": "Narrow rides to BusinessDate on or after this day, within the dashboard from/to.",
+            "in": "query",
+            "name": "businessDateFrom",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Narrow rides to BusinessDate on or before this day, within the dashboard from/to.",
+            "in": "query",
+            "name": "businessDateTo",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
             "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "description": "ALLOW or DENIED; omit for both.",
+            "in": "query",
+            "name": "sortDir",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResponseRouteShare"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff route statistics",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/routes/filter-options": {
+      "get": {
+        "description": "Distinct mode, route code and route name for GET /dashboard/routes. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "routeFilterOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffRouteFilterOptionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Staff route column filter values",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/stops/top": {
+      "get": {
+        "description": "Accepted taps IN and OUT combined, busiest first. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "topStops",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "stopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListStopCount"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Top busiest stops",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/stops/{stopId}/tap-trend": {
+      "get": {
+        "description": "Tap-in and tap-out over time for the stop detail modal. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "stopTapTrend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stopId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "dashboardStopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "businessDate",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffStopTapTrendResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Tap trend at one stop",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/stops/{stopId}/tap-trend/filter-options": {
+      "get": {
+        "description": "Tap types and business dates for the stop detail modal. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "stopTapFilterOptions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stopId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "dashboardStopId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseStaffStopTapFilterOptionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request: validation failed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in, or the session is missing or expired (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this, must change the password first, or sent no valid CSRF token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Stop tap trend filter values",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/tap-events": {
+      "get": {
+        "description": "Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds. Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.",
+        "operationId": "tapEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routeIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "description": "Only taps at these stops.",
+            "in": "query",
+            "name": "stopIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "description": "Only taps on these AFC devices.",
+            "in": "query",
+            "name": "deviceIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "description": "IN and/or OUT; omit for both.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "ALLOW and/or DENIED; omit for both.",
             "in": "query",
             "name": "result",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
@@ -11922,7 +13035,7 @@
           }
         }
       },
-      "ApiResponseListStaffExceptionResponse": {
+      "ApiResponseListStopCount": {
         "type": "object",
         "properties": {
           "code": {
@@ -11932,7 +13045,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StaffExceptionResponse"
+              "$ref": "#/components/schemas/StopCount"
             }
           },
           "message": {
@@ -11951,6 +13064,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StopResponse"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseListString": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "message": {
@@ -12144,6 +13275,21 @@
           }
         }
       },
+      "ApiResponsePageResponseRouteShare": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseRouteShare"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponsePageResponseSettlementRunSummaryResponse": {
         "type": "object",
         "properties": {
@@ -12153,6 +13299,21 @@
           },
           "data": {
             "$ref": "#/components/schemas/PageResponseSettlementRunSummaryResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseStaffExceptionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResponseStaffExceptionResponse"
           },
           "message": {
             "type": "string"
@@ -12363,6 +13524,66 @@
           },
           "data": {
             "$ref": "#/components/schemas/StaffAnalyticsResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStaffExceptionFilterOptionsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StaffExceptionFilterOptionsResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStaffRouteFilterOptionsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StaffRouteFilterOptionsResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStaffStopTapFilterOptionsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StaffStopTapFilterOptionsResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseStaffStopTapTrendResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StaffStopTapTrendResponse"
           },
           "message": {
             "type": "string"
@@ -13469,6 +14690,25 @@
               "BRT"
             ],
             "example": "BUS"
+          }
+        }
+      },
+      "FareTrendPoint": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "yyyy-MM-dd, or yyyy-MM-dd'T'HH when the granularity is HOUR."
+          },
+          "fareVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modeCode": {
+            "type": "string"
+          },
+          "modeName": {
+            "type": "string"
           }
         }
       },
@@ -14590,6 +15830,7 @@
               "PASS_DIRECT",
               "PASS_PRORATA",
               "FREE_IMPUTED",
+              "RING1_SUBSIDY",
               "ADJUSTMENT",
               "DEDUCTION",
               "CASH_OFFSET"
@@ -15310,6 +16551,33 @@
           }
         }
       },
+      "PageResponseRouteShare": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteShare"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PageResponseSettlementRunSummaryResponse": {
         "type": "object",
         "properties": {
@@ -15317,6 +16585,33 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SettlementRunSummaryResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageResponseStaffExceptionResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffExceptionResponse"
             }
           },
           "page": {
@@ -15426,6 +16721,23 @@
           },
           "originName": {
             "type": "string"
+          },
+          "rides": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PassengerGroupShare": {
+        "type": "object",
+        "properties": {
+          "groupCode": {
+            "type": "string",
+            "description": "EntitlementCode from tblEntitlementType, FREE_ELDERLY from DateOfBirth, or REGULAR."
+          },
+          "groupName": {
+            "type": "string",
+            "description": "Vietnamese label from seed or computed fallback."
           },
           "rides": {
             "type": "integer",
@@ -16605,6 +17917,7 @@
               "PASS_DIRECT",
               "PASS_PRORATA",
               "FREE_IMPUTED",
+              "RING1_SUBSIDY",
               "ADJUSTMENT",
               "DEDUCTION",
               "CASH_OFFSET"
@@ -17014,6 +18327,20 @@
               "$ref": "#/components/schemas/ModeShare"
             }
           },
+          "byPassengerGroup": {
+            "type": "array",
+            "description": "Finished rides grouped by approved entitlement on the business date, else pay-as-you-go or pass type.",
+            "items": {
+              "$ref": "#/components/schemas/PassengerGroupShare"
+            }
+          },
+          "fareTrend": {
+            "type": "array",
+            "description": "Recorded fare per bucket and mode on completed and inferred rides, VND integers.",
+            "items": {
+              "$ref": "#/components/schemas/FareTrendPoint"
+            }
+          },
           "from": {
             "type": "string",
             "format": "date",
@@ -17109,6 +18436,47 @@
           }
         }
       },
+      "StaffExceptionFilterOptionsResponse": {
+        "type": "object",
+        "description": "Distinct column filter values for the exceptions table.",
+        "properties": {
+          "businessDates": {
+            "type": "array",
+            "description": "Business dates (yyyy-MM-dd, Vietnam) of occurredAt.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "details": {
+            "type": "array",
+            "description": "Detail texts present in the exception list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "description": "Exception kinds present in the list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "routeCodes": {
+            "type": "array",
+            "description": "Route codes present in the exception list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stopNames": {
+            "type": "array",
+            "description": "Stop names present in the exception list.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "StaffExceptionResponse": {
         "type": "object",
         "description": "One item for staff to check. Read only.",
@@ -17198,6 +18566,91 @@
           },
           "routeName": {
             "type": "string"
+          }
+        }
+      },
+      "StaffRouteFilterOptionsResponse": {
+        "type": "object",
+        "description": "Distinct column filter values for GET /dashboard/routes.",
+        "properties": {
+          "businessDates": {
+            "type": "array",
+            "description": "tblRide.BusinessDate values yyyy-MM-DD with completed or inferred rides.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "modeCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "routeCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "routeNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StaffStopTapFilterOptionsResponse": {
+        "type": "object",
+        "description": "Filter values for stop tap trend modal.",
+        "properties": {
+          "businessDates": {
+            "type": "array",
+            "description": "Business dates yyyy-MM-dd with taps at this stop.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tapTypes": {
+            "type": "array",
+            "description": "IN and/or OUT.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StaffStopTapTrendResponse": {
+        "type": "object",
+        "description": "Tap-in and tap-out trend for one stop in the dashboard period.",
+        "properties": {
+          "granularity": {
+            "type": "string",
+            "description": "HOUR or DAY."
+          },
+          "stopCode": {
+            "type": "string"
+          },
+          "stopId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stopName": {
+            "type": "string"
+          },
+          "tapInTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tapOutTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            }
           }
         }
       },

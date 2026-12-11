@@ -26,12 +26,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.domain.auth.RoleGrantValidity;
+import vn.unipass.domain.clearing.StatementRevenueBreakdown;
 import vn.unipass.domain.clearing.PassAllocationWindow;
 import vn.unipass.domain.clearing.SettlementCalculation;
 import vn.unipass.domain.clearing.SettlementCalculation.LineDraft;
 import vn.unipass.domain.clearing.SettlementCalculation.StatementFigures;
 import vn.unipass.domain.clearing.SettlementParty;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.clearing.SubsidyLine;
 import vn.unipass.dto.request.clearing.ApproveSettlementRunRequest;
 import vn.unipass.dto.request.clearing.CreateSettlementRunRequest;
 import vn.unipass.dto.request.clearing.RejectSettlementRunRequest;
@@ -79,6 +81,7 @@ import vn.unipass.repository.StatementEvidenceRepository;
 import vn.unipass.repository.UserRoleRepository;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.EvidenceStorage;
+import vn.unipass.service.FreeTicketSubsidy;
 import vn.unipass.service.PassAllocation;
 import vn.unipass.service.PassAllocationService;
 import vn.unipass.service.RideQuery;
@@ -130,11 +133,13 @@ public class SettlementRunServiceImpl implements SettlementRunService {
     ClearingProperties clearingProperties;
     PassAllocation passAllocation;
     PassAllocationService passAllocationService;
+    FreeTicketSubsidy freeTicketSubsidy;
     RideQuery rideQuery;
     CurrentUserService currentUserService;
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
     SettlementLineEnricher settlementLineEnricher;
+    StatementRevenueReader statementRevenueReader;
     Clock clock;
     SettlementNotifier settlementNotifier;
 
@@ -233,7 +238,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         List<SettlementParty> parties = organizationRepository.findByIsSettlementPartyTrueOrderByOrganizationCode().stream()
                 .map(organization -> new SettlementParty(organization.getOrganizationId(), organization.getOrganizationCode()))
                 .toList();
-        SettlementCalculation calculation = SettlementCalculator.calculate(windows, fares, parties);
+        SettlementCalculation calculation = calculationOf(run, windows, fares, parties);
 
         Map<Integer, UUID> statementIds = writeStatements(run, calculation.statements(), caller);
         writeLines(run, calculation.lines(), statementIds);
@@ -347,7 +352,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         List<SettlementParty> parties = organizationRepository.findByIsSettlementPartyTrueOrderByOrganizationCode().stream()
                 .map(organization -> new SettlementParty(organization.getOrganizationId(), organization.getOrganizationCode()))
                 .toList();
-        SettlementCalculation calculation = SettlementCalculator.calculate(windows, fares, parties);
+        SettlementCalculation calculation = calculationOf(run, windows, fares, parties);
 
         Map<Integer, UUID> statementIds = writeStatements(run, calculation.statements(), caller);
         writeLines(run, calculation.lines(), statementIds);
@@ -394,11 +399,13 @@ public class SettlementRunServiceImpl implements SettlementRunService {
 
         SettlementRunStatus previousStatus = run.getStatus();
         int released = passAllocation.releaseFromRun(settlementRunId);
+        int subsidyReleased = freeTicketSubsidy.voidForRun(settlementRunId);
         run.setStatus(SettlementRunStatus.VOID);
         run.setUpdatedBy(caller);
         settlementRunRepository.saveAndFlush(run);
 
-        log.info("[SettlementRunService.voidRun] Run {} voided (was {}), {} allocation(s) released", run.getRunNo(), previousStatus, released);
+        log.info("[SettlementRunService.voidRun] Run {} voided (was {}), {} allocation(s) and {} subsidy calculation(s) released",
+                run.getRunNo(), previousStatus, released, subsidyReleased);
         systemLogService.log(SERVICE, "voidRun", "INFO", "Settlement run voided: " + run.getRunNo() + " (was " + previousStatus
                 + "), released " + released + " allocation(s) by " + caller);
         return detailOf(run);
@@ -427,9 +434,10 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .findAllById(statements.stream().map(OperatorStatement::getOrganizationId).toList()).stream()
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
 
+        Map<Integer, StatementRevenueBreakdown> revenue = statementRevenueReader.ofRunVersion(settlementRunId, targetVersion);
         return statements.stream()
                 .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
-                        deadlineOf(run, statement)))
+                        deadlineOf(run, statement), StatementRevenueReader.breakdownOf(revenue, statement.getOrganizationId())))
                 .toList();
     }
 
@@ -461,7 +469,7 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         return statements.stream().collect(Collectors.toMap(OperatorStatement::getOrganizationId, OperatorStatement::getOperatorStatementId));
     }
 
-    // CR passenger-fare lines, each already on its organization's statement of the same version (08 §4.9; V20 trigger).
+    // CR lines, passenger-paid or state-paid, each already on its organization's statement of the same version (08 §4.9; V20 trigger).
     private void writeLines(SettlementRun run, List<LineDraft> drafts, Map<Integer, UUID> statementIds) {
         List<SettlementLine> lines = drafts.stream().map(draft -> SettlementLine.builder()
                         .settlementRunId(run.getSettlementRunId())
@@ -470,10 +478,12 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                         .organizationId(draft.organizationId())
                         .routeId(draft.routeId())
                         .revenueClass(draft.revenueClass())
-                        .fundingSource(FundingSource.PASSENGER_FARE)
+                        .fundingSource(draft.fundingSource())
                         .direction(SettlementDirection.CR)
                         .amountVnd(draft.amountVnd())
                         .sourcePassAllocationId(draft.sourcePassAllocationId())
+                        .sourceFreeCalcId(draft.sourceFreeCalcId())
+                        .sourceRing1CalcId(draft.sourceRing1CalcId())
                         .sourceRideBusinessDate(draft.sourceRideBusinessDate())
                         .build())
                 .toList();
@@ -502,11 +512,12 @@ public class SettlementRunServiceImpl implements SettlementRunService {
         List<SettlementLine> lines = settlementLineRepository
                 .findBySettlementRunIdAndRunVersionAndOrganizationIdOrderBySettlementLineId(run.getSettlementRunId(),
                         run.getRunVersion(), organizationId);
+        Map<Integer, StatementRevenueBreakdown> revenue = statementRevenueReader.ofRunVersion(run.getSettlementRunId(), run.getRunVersion());
         return SettlementRunDetailResponse.builder()
                 .run(settlementRunMapper.toHeader(run))
                 .statements(statements.stream()
                         .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
-                                deadlineOf(run, statement)))
+                                deadlineOf(run, statement), StatementRevenueReader.breakdownOf(revenue, statement.getOrganizationId())))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
                 .voidable(isVoidable(run))
@@ -528,11 +539,12 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .collect(Collectors.toMap(Organization::getOrganizationId, Function.identity()));
         List<SettlementLine> lines = settlementLineRepository
                 .findBySettlementRunIdAndRunVersionOrderBySettlementLineId(run.getSettlementRunId(), run.getRunVersion());
+        Map<Integer, StatementRevenueBreakdown> revenue = statementRevenueReader.ofRunVersion(run.getSettlementRunId(), run.getRunVersion());
         return SettlementRunDetailResponse.builder()
                 .run(settlementRunMapper.toSummary(run))
                 .statements(statements.stream()
                         .map(statement -> settlementRunMapper.toStatement(statement, organizations.get(statement.getOrganizationId()),
-                                deadlineOf(run, statement)))
+                                deadlineOf(run, statement), StatementRevenueReader.breakdownOf(revenue, statement.getOrganizationId())))
                         .toList())
                 .lines(settlementLineEnricher.enrich(lines, organizations))
                 .voidable(isVoidable(run))
@@ -831,9 +843,14 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                                 approvals.stream().map(SettlementApproval::getSettlementApprovalId).toList()).stream()
                         .collect(Collectors.groupingBy(StatementEvidence::getSettlementApprovalId,
                                 Collectors.mapping(settlementRunMapper::toEvidence, Collectors.toList())));
+        // The role each decision satisfied, so the screen can tell which authority of step 2 has decided (UNI-99-ui §1K).
+        Map<Short, String> roleByPolicy = approvalPolicyRepository.findAllById(
+                        approvals.stream().map(SettlementApproval::getApprovalPolicyId).filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(ApprovalPolicy::getApprovalPolicyId, ApprovalPolicy::getRequiredRoleCode));
         return approvals.stream().map(approval -> {
             SettlementApprovalResponse response = settlementRunMapper.toApproval(approval);
             response.setEvidenceFiles(filesByApproval.getOrDefault(approval.getSettlementApprovalId(), List.of()));
+            response.setRequiredRoleCode(roleByPolicy.get(approval.getApprovalPolicyId()));
             return response;
         }).toList();
     }
@@ -1005,6 +1022,16 @@ public class SettlementRunServiceImpl implements SettlementRunService {
                 .map(line -> new SettlementVersionComparator.VersionLine(line.getOrganizationId(), line.getRouteId(),
                         line.getRevenueClass(), line.getAmountVnd()))
                 .toList();
+    }
+
+    // The run's lines and figures. A monthly run also takes the state-paid subsidy of its month from module Thu; a daily run has none
+    // (UNI-99 Q11). Writes the subsidy calculation rows, so only the calculate and recalculate steps call it.
+    private SettlementCalculation calculationOf(SettlementRun run, List<PassAllocationWindow> windows, List<SingleRideFare> fares,
+            List<SettlementParty> parties) {
+        List<SubsidyLine> subsidies = run.getPeriodType() == SettlementPeriodType.MONTHLY
+                ? freeTicketSubsidy.subsidyForRun(run.getSettlementRunId(), run.getPeriodStart(), run.getPeriodEnd())
+                : List.of();
+        return SettlementCalculator.calculate(windows, fares, subsidies, parties);
     }
 
     // Recalculates current input data hash for comparison with run.inputDataHash (UP-CLR-21, 26).

@@ -2,12 +2,18 @@
 declare module "pdfmake/build/pdfmake" {
   export type PdfContent = string | PdfContentNode | PdfContent[]
 
+  export type PdfCanvasShape =
+    | { type: "line"; x1: number; y1: number; x2: number; y2: number; lineWidth?: number; lineColor?: string }
+    | { type: "rect"; x: number; y: number; w: number; h: number; r?: number; color?: string }
+    | { type: "ellipse"; x: number; y: number; r1: number; r2: number; color?: string }
+
   export interface PdfContentNode {
     text?: string | PdfContent[]
     table?: {
       headerRows?: number
       widths?: (string | number)[]
       body: PdfContent[][]
+      dontBreakRows?: boolean
     }
     layout?: string
     style?: string | string[]
@@ -26,7 +32,7 @@ declare module "pdfmake/build/pdfmake" {
     stack?: PdfContent[]
     svg?: string
     width?: number | string
-    canvas?: { type: "line"; x1: number; y1: number; x2: number; y2: number; lineWidth?: number; lineColor?: string }[]
+    canvas?: PdfCanvasShape[]
     columnGap?: number
     unbreakable?: boolean
   }

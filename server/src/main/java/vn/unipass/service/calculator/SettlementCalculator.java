@@ -21,28 +21,38 @@ import vn.unipass.domain.clearing.SettlementCalculation.LineDraft;
 import vn.unipass.domain.clearing.SettlementCalculation.StatementFigures;
 import vn.unipass.domain.clearing.SettlementParty;
 import vn.unipass.domain.clearing.SingleRideFare;
+import vn.unipass.domain.clearing.SubsidyLine;
+import vn.unipass.enums.FundingSource;
 import vn.unipass.enums.RevenueClass;
 import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 
 /**
  * The money of one settlement run, as pure long maths: it copies the amounts module Thu and module Đo wrote into CR lines
- * and adds them up per organization. It never splits, rounds or recomputes a fare or a DTi share. Subsidy, cash and
- * deduction are 0 in P0. Source: srs-08 UP-CLR-02, 11, 12, 18, 21, 25; docs/database/08-revenue-clearing.md §4.9, §4.10;
- * UNI-66 Q1, Q4, Q8, Q9.
+ * and adds them up per organization. It never splits, rounds or recomputes a fare, a DTi share or a subsidy. The state-paid
+ * subsidy lines come from module Thu already worked out (UNI-99); cash and deduction are 0 in P0.
+ * Source: srs-08 UP-CLR-02, 11, 12, 18, 21, 25; docs/database/08-revenue-clearing.md §4.9, §4.10; UNI-66 Q1, Q4, Q8, Q9; UNI-99.
  */
 public final class SettlementCalculator {
 
-    // Nothing of these three is built in P0 (UP-CLR-18; Q11; 08 §4.2 on paper).
-    private static final long NO_SUBSIDY = 0L;
+    // Cash and deduction are not built in P0 (Q11; 08 §4.2 on paper).
     private static final long NO_CASH = 0L;
     private static final long NO_DEDUCTION = 0L;
 
     private SettlementCalculator() {}
 
-    /** Turns the windows and single-ride fares a run takes into lines, one statement per party, and run totals. Source: Q8 (a)–(d). */
+    /** A run without state-paid lines: the same as {@link #calculate(List, List, List, List)} with no subsidy. */
     public static SettlementCalculation calculate(List<PassAllocationWindow> windows, List<SingleRideFare> fares,
             List<SettlementParty> parties) {
+        return calculate(windows, fares, List.of(), parties);
+    }
+
+    /**
+     * Turns the windows, single-ride fares and state-paid subsidy lines a run takes into lines, one statement per party, and run
+     * totals. Source: Q8 (a)–(d); UNI-99 SPECS Q3, Q11.
+     */
+    public static SettlementCalculation calculate(List<PassAllocationWindow> windows, List<SingleRideFare> fares,
+            List<SubsidyLine> subsidies, List<SettlementParty> parties) {
         Map<Integer, SettlementParty> partyById = new LinkedHashMap<>();
         parties.forEach(party -> partyById.put(party.organizationId(), party));
         List<LineDraft> lines = new ArrayList<>();
@@ -62,10 +72,15 @@ public final class SettlementCalculator {
             addSingleRideLine(lines, partyById, fare);
         }
 
+        for (SubsidyLine subsidy : subsidies) {
+            addSubsidyLine(lines, partyById, subsidy);
+        }
+
         List<StatementFigures> statements = parties.stream().map(party -> statementOf(party, lines)).toList();
         long totalGross = statements.stream().mapToLong(StatementFigures::grossRevenueVnd).reduce(0L, Math::addExact);
+        long totalSubsidy = statements.stream().mapToLong(StatementFigures::subsidyRevenueVnd).reduce(0L, Math::addExact);
         long totalNet = statements.stream().mapToLong(StatementFigures::netPayableVnd).reduce(0L, Math::addExact);
-        return new SettlementCalculation(lines, statements, totalGross, NO_SUBSIDY, NO_CASH, NO_DEDUCTION, totalNet,
+        return new SettlementCalculation(lines, statements, totalGross, totalSubsidy, NO_CASH, NO_DEDUCTION, totalNet,
                 acceptedAllocationIds, rideIds);
     }
 
@@ -111,12 +126,25 @@ public final class SettlementCalculator {
                 null, fare.businessDate()));
     }
 
-    // Gross is every CR line of the party; Net = Gross + Subsidy − Cash − Deduction (08 §4.10, Q8 (c)).
+    // A state-paid line keeps the amount module Thu worked out; the party check comes first, like every other line (Q9 (A)).
+    private static void addSubsidyLine(List<LineDraft> lines, Map<Integer, SettlementParty> partyById, SubsidyLine subsidy) {
+        requireParty(partyById, subsidy.organizationId());
+        lines.add(new LineDraft(subsidy.organizationId(), subsidy.routeId(), subsidy.revenueClass(), subsidy.amountVnd(), null, null,
+                FundingSource.STATE_SUBSIDY, subsidy.sourceFreeCalcId(), subsidy.sourceRing1CalcId()));
+    }
+
+    // Gross is every passenger-paid CR line of the party, Subsidy every state-paid one; Net = Gross + Subsidy − Cash − Deduction
+    // (08 §4.10, Q8 (c); UNI-99).
     private static StatementFigures statementOf(SettlementParty party, List<LineDraft> lines) {
-        long gross = lines.stream().filter(line -> line.organizationId() == party.organizationId())
+        long gross = sumOf(lines, party, FundingSource.PASSENGER_FARE);
+        long subsidy = sumOf(lines, party, FundingSource.STATE_SUBSIDY);
+        long net = Math.subtractExact(Math.subtractExact(Math.addExact(gross, subsidy), NO_CASH), NO_DEDUCTION);
+        return new StatementFigures(party, gross, subsidy, NO_CASH, NO_DEDUCTION, net);
+    }
+
+    private static long sumOf(List<LineDraft> lines, SettlementParty party, FundingSource source) {
+        return lines.stream().filter(line -> line.organizationId() == party.organizationId() && line.fundingSource() == source)
                 .mapToLong(LineDraft::amountVnd).reduce(0L, Math::addExact);
-        long net = Math.subtractExact(Math.subtractExact(Math.addExact(gross, NO_SUBSIDY), NO_CASH), NO_DEDUCTION);
-        return new StatementFigures(party, gross, NO_SUBSIDY, NO_CASH, NO_DEDUCTION, net);
     }
 
     // Money of an organization without a statement would sit outside every statement (Q9 (A)).

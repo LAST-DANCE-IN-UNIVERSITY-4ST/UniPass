@@ -62,6 +62,10 @@ public class SettlementLineResponse {
             + "More than the size of passengerNames when others are not listed. Null for other lines.", example = "5", nullable = true)
     Integer passengerCount;
 
+    @Schema(description = "Catalog code of the ticket product behind a pass line: MULTI_DAY, MULTI_WEEK or MULTI_MONTH. Null for every other line.",
+            example = "MULTI_WEEK", nullable = true)
+    String ticketProductCode;
+
     @Schema(description = "Route code. Null when the line has no route figure.", example = "02", nullable = true)
     String routeCode;
 

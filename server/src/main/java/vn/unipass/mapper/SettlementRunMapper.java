@@ -6,6 +6,9 @@ import java.util.Map;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import vn.unipass.domain.clearing.StatementRevenueBreakdown;
+import vn.unipass.domain.clearing.StatementRouteTotal;
+import vn.unipass.dto.response.clearing.StatementRouteTotalResponse;
 import vn.unipass.dto.response.clearing.OperatorStatementResponse;
 import vn.unipass.dto.response.clearing.SettlementApprovalResponse;
 import vn.unipass.dto.response.clearing.SettlementLineResponse;
@@ -55,8 +58,17 @@ public interface SettlementRunMapper {
     @Mapping(target = "confirmDeadlineAt", source = "confirmDeadlineAt")
     @Mapping(target = "autoConfirmed",
             expression = "java(statement.getStatus() == OperatorStatementStatus.AUTO_CONFIRMED)")
+    @Mapping(target = "singleRideRevenueVnd", source = "revenue.singleRideVnd")
+    @Mapping(target = "dayPassRevenueVnd", source = "revenue.dayPassVnd")
+    @Mapping(target = "weekPassRevenueVnd", source = "revenue.weekPassVnd")
+    @Mapping(target = "monthPassRevenueVnd", source = "revenue.monthPassVnd")
+    @Mapping(target = "freeRevenueVnd", source = "revenue.freeVnd")
+    @Mapping(target = "totalRevenueVnd", source = "revenue.totalVnd")
     OperatorStatementResponse toStatement(OperatorStatement statement, Organization organization,
-            OffsetDateTime confirmDeadlineAt);
+            OffsetDateTime confirmDeadlineAt, StatementRevenueBreakdown revenue);
+
+    // The totals of one route of a statement (UNI-99-ui SPECS §1C.2, Q11).
+    StatementRouteTotalResponse toRouteTotal(StatementRouteTotal total);
 
     // One line of a run version (08 §4.9, UNI-66 Q11 (b)).
     @Mapping(target = "organizationCode", ignore = true)
@@ -65,6 +77,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "routeName", ignore = true)
     @Mapping(target = "ticketNo", ignore = true)
     @Mapping(target = "ticketName", ignore = true)
+    @Mapping(target = "ticketProductCode", ignore = true)
     @Mapping(target = "passengerName", ignore = true)
     @Mapping(target = "passengerNames", ignore = true)
     @Mapping(target = "passengerCount", ignore = true)
@@ -90,6 +103,7 @@ public interface SettlementRunMapper {
     @Mapping(target = "routeName", source = "routeName")
     @Mapping(target = "ticketNo", source = "ticketNo")
     @Mapping(target = "ticketName", source = "ticketName")
+    @Mapping(target = "ticketProductCode", source = "ticketProductCode")
     @Mapping(target = "passengerName", source = "passengerName")
     @Mapping(target = "passengerNames", source = "passengerNames")
     @Mapping(target = "passengerCount", source = "passengerCount")
@@ -103,6 +117,7 @@ public interface SettlementRunMapper {
             String routeName,
             String ticketNo,
             String ticketName,
+            String ticketProductCode,
             String passengerName,
             List<String> passengerNames,
             Integer passengerCount,
@@ -115,6 +130,7 @@ public interface SettlementRunMapper {
 
     // One approval log record of a run (08 §4.12, UNI-68). The files are added by the service (UNI-73).
     @Mapping(target = "evidenceFiles", ignore = true)
+    @Mapping(target = "requiredRoleCode", ignore = true)
     SettlementApprovalResponse toApproval(SettlementApproval approval);
 
     // One statement's answer state in the run progress (08 §4.10, UNI-78 Q8).

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import vn.unipass.config.ClearingProperties;
+import vn.unipass.domain.clearing.StatementRevenueBreakdown;
 import vn.unipass.dto.request.clearing.ConfirmStatementRequest;
 import vn.unipass.dto.request.clearing.DisputeStatementRequest;
 import vn.unipass.dto.response.clearing.DownloadedEvidence;
@@ -29,6 +30,7 @@ import vn.unipass.dto.response.clearing.StatementDetailResponse;
 import vn.unipass.dto.response.clearing.StatementEvidenceResponse;
 import vn.unipass.dto.response.clearing.StatementProgressResponse;
 import vn.unipass.dto.response.clearing.StatementRouteItemResponse;
+import vn.unipass.dto.response.clearing.StatementRouteTotalResponse;
 import vn.unipass.entity.OperatorStatement;
 import vn.unipass.entity.Organization;
 import vn.unipass.entity.SettlementLine;
@@ -58,6 +60,7 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.service.calculator.NotificationFormats;
 import vn.unipass.service.calculator.NotificationMailDetails;
 import vn.unipass.service.calculator.StatementDeadlineCalculator;
+import vn.unipass.service.calculator.StatementRouteTotalCalculator;
 
 @Slf4j
 @Service
@@ -77,6 +80,7 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
     SystemLogService systemLogService;
     SettlementRunMapper settlementRunMapper;
     SettlementLineEnricher settlementLineEnricher;
+    StatementRevenueReader statementRevenueReader;
     ClearingProperties clearingProperties;
     TransactionTemplate transactionTemplate;
     EvidenceFileStore evidenceFileStore;
@@ -96,7 +100,9 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
                 .orElseThrow(() -> new AppException(ErrorCode.SETTLEMENT_RUN_NOT_FOUND));
         OffsetDateTime deadline = StatementDeadlineCalculator.deadlineOfStatement(run.getCalculatedAt(), run.getRunVersion(),
                 statement.getRunVersion(), clearingProperties.autoConfirmDays());
-        OperatorStatementResponse statementResponse = settlementRunMapper.toStatement(statement, organization, deadline);
+        StatementRevenueBreakdown revenue = StatementRevenueReader.breakdownOf(
+                statementRevenueReader.ofRunVersion(statement.getSettlementRunId(), statement.getRunVersion()), statement.getOrganizationId());
+        OperatorStatementResponse statementResponse = settlementRunMapper.toStatement(statement, organization, deadline, revenue);
 
         List<StatementRouteItemResponse> routeItems = passAllocationJdbcRepository
                 .findRouteBreakdownForRunAndOrganization(statement.getSettlementRunId(), statement.getOrganizationId());
@@ -112,9 +118,16 @@ public class OperatorStatementServiceImpl implements OperatorStatementService {
 
         List<SettlementLineResponse> lineResponses = settlementLineEnricher.enrich(rawLines, organization);
 
+        List<StatementRouteTotalResponse> routeTotals = StatementRouteTotalCalculator.of(lineResponses.stream()
+                .map(line -> new StatementRouteTotalCalculator.Line(line.getRouteId(), line.getRouteCode(), line.getRouteName(),
+                        line.getRevenueClass(), line.getDirection(), line.getAmountVnd(), line.getAiBoardings(),
+                        line.getTotalDistanceM()))
+                .toList()).stream().map(settlementRunMapper::toRouteTotal).toList();
+
         return StatementDetailResponse.builder()
                 .statement(statementResponse)
                 .routeItems(routeItems)
+                .routeTotals(routeTotals)
                 .evidenceFiles(evidenceResponses)
                 .lines(lineResponses)
                 .progress(buildProgress(run))

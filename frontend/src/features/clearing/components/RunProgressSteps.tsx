@@ -116,11 +116,15 @@ export function RunProgressSteps({ run, approvals = [] }: RunProgressStepsProps)
     Boolean(level1Approval && level1Approval.decision === "REJECTED") ||
     (run.status === "REJECTED" && !currentApprovals.some((a) => a.approvalLevel === "LEVEL_2" && a.decision === "REJECTED"))
 
-  // Step 6: Duyệt Cấp 2
-  const level2Approval = currentApprovals.find((a) => a.approvalLevel === "LEVEL_2" || a.stepNo === 2)
-  const isLevel2Approved =
-    run.status === "APPROVED" || Boolean(level2Approval && level2Approval.decision === "APPROVED")
-  const isLevel2Rejected = Boolean(level2Approval && level2Approval.decision === "REJECTED")
+  // Step 6: Duyệt Cấp 2. The step is done only when the run is APPROVED, that is when every authority required for the run has
+  // decided; one authority approving does not finish it (UNI-99-ui §1K).
+  const level2Decisions = useMemo(
+    () => currentApprovals.filter((a) => a.approvalLevel === "LEVEL_2" || a.stepNo === 2),
+    [currentApprovals],
+  )
+  const level2Approval = level2Decisions[level2Decisions.length - 1]
+  const isLevel2Approved = run.status === "APPROVED"
+  const isLevel2Rejected = level2Decisions.some((a) => a.decision === "REJECTED")
 
   // Step 7: Chốt kỳ
   const isClosed = run.status === "APPROVED"
@@ -128,19 +132,22 @@ export function RunProgressSteps({ run, approvals = [] }: RunProgressStepsProps)
   // Danh sách đối tượng thẩm định Cấp 2 (Sở GTVT & Sở Tài chính nếu có trợ giá)
   const level2Participants: StepParticipant[] = useMemo(() => {
     const hasSubsidy = (run.totalSubsidyVnd ?? 0) > 0 || Boolean(run.hasSubsidy)
-    const l2Status: ParticipantStatus = isLevel2Approved
-      ? "confirmed"
-      : isLevel2Rejected
-      ? "rejected"
-      : "pending"
+    // Each authority is judged by its own decision, matched on the role the policy required.
+    const statusOf = (role: string): ParticipantStatus => {
+      if (isLevel2Approved) return "confirmed"
+      const decision = level2Decisions.find((a) => a.requiredRoleCode === role)
+      if (decision?.decision === "APPROVED") return "confirmed"
+      if (decision?.decision === "REJECTED") return "rejected"
+      return "pending"
+    }
     const list: StepParticipant[] = [
-      { name: "Sở GTVT Hà Nội", status: l2Status },
+      { name: "Sở GTVT Hà Nội", status: statusOf("REGULATOR_APPROVER") },
     ]
     if (hasSubsidy) {
-      list.push({ name: "Sở Tài chính", status: l2Status })
+      list.push({ name: "Sở Tài chính", status: statusOf("FINANCE_APPROVER") })
     }
     return list
-  }, [run.totalSubsidyVnd, run.hasSubsidy, isLevel2Approved, isLevel2Rejected])
+  }, [run.totalSubsidyVnd, run.hasSubsidy, isLevel2Approved, level2Decisions])
 
   // 7 Bước theo đúng quy trình nghiệp vụ bù trừ doanh thu
   const steps = [
@@ -235,12 +242,14 @@ export function RunProgressSteps({ run, approvals = [] }: RunProgressStepsProps)
       stepNo: 6,
       title: t("clearing.stepLevel2", { fallback: "Duyệt cấp 2" }),
       participants: level2Participants,
-      time: level2Approval
+      time: isLevel2Approved && level2Approval
         ? formatDateTime(level2Approval.decidedAt)
         : isLevel2Approved
         ? t("clearing.statusApproved", { fallback: "Đã duyệt" })
         : isLevel2Rejected
         ? t("clearing.statusRejected", { fallback: "Từ chối phê duyệt" })
+        : level2Participants.some((p) => p.status === "confirmed")
+        ? `${level2Participants.filter((p) => p.status === "confirmed").length}/${level2Participants.length} ${t("clearing.statusDecidedCount", { fallback: "cơ quan đã duyệt" })}`
         : isLevel1Approved
         ? t("clearing.statusPendingApproval", { fallback: "Chờ phê duyệt" })
         : t("clearing.statusUnapproved", { fallback: "Chưa duyệt" }),
