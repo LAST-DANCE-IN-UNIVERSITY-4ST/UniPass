@@ -1,0 +1,27 @@
+# Log viewer host. Same frontend tree as the passenger app; NEXT_PUBLIC_APP_MODE=logview
+# makes this process serve only the log screen. Inside the compose network it listens on 3000,
+# published on the host as 3010.
+# https://nextjs.org/docs/app/building-your-application/deploying
+
+FROM node:24-alpine
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+ARG API_URL=http://server:8080
+ARG NEXT_PUBLIC_API_BASE_PATH=/api/v1
+ARG NEXT_PUBLIC_APP_MODE=logview
+ARG NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN=unipass.local
+ENV API_URL=$API_URL \
+    NEXT_PUBLIC_API_BASE_PATH=$NEXT_PUBLIC_API_BASE_PATH \
+    NEXT_PUBLIC_APP_MODE=$NEXT_PUBLIC_APP_MODE \
+    NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN=$NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN
+
+RUN npm run build
+
+EXPOSE 3000
+CMD ["npm", "start", "--", "--hostname", "0.0.0.0", "--port", "3000"]

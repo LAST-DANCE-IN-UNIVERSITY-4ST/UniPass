@@ -1,0 +1,451 @@
+{
+  "source": {
+    "metro": "https://raw.githubusercontent.com/Maynard0211/hanoi-gis-map/master/scripts/hanoi_metro.geojson",
+    "bus": "OpenStreetMap relation 12031903 via Overpass API"
+  },
+  "license": "ODbL 1.0 — © OpenStreetMap contributors",
+  "retrievedAt": "2026-11-10",
+  "lines": [
+    {
+      "routeCode": "METRO_2A",
+      "routeName": "Metro 2A Cát Linh–Yên Nghĩa",
+      "organization": "METRO",
+      "kind": "METRO_STATION",
+      "derivation": "12 ga theo OpenStreetMap (hanoi_metro.geojson). Cự ly ga 1→2 = 700 m và ga 1→12 = 12.500 m là số khoá của spec (8.595 và 18.625 VND); cự ly ga ở giữa chia theo tỷ lệ khoảng cách đường chim bay cộng dồn giữa các ga liên tiếp.",
+      "stops": [
+        {
+          "code": "METRO_2A_CAT_LINH",
+          "legacyCode": "METRO_G01",
+          "name": "Cát Linh",
+          "latitude": 21.028169,
+          "longitude": 105.827364,
+          "cumulativeM": 0,
+          "osmId": 6819506968
+        },
+        {
+          "code": "METRO_2A_LA_THANH",
+          "legacyCode": "METRO_G02",
+          "name": "La Thành",
+          "latitude": 21.020144,
+          "longitude": 105.825327,
+          "cumulativeM": 700,
+          "osmId": 6544472077
+        },
+        {
+          "code": "METRO_2A_THAI_HA",
+          "legacyCode": "METRO_G03",
+          "name": "Thái Hà",
+          "latitude": 21.014537,
+          "longitude": 105.819432,
+          "cumulativeM": 1605,
+          "osmId": 6544472078
+        },
+        {
+          "code": "METRO_2A_LANG",
+          "legacyCode": "METRO_G04",
+          "name": "Láng",
+          "latitude": 21.006457,
+          "longitude": 105.81602,
+          "cumulativeM": 2604,
+          "osmId": 6544472079
+        },
+        {
+          "code": "METRO_2A_THUONG_DINH",
+          "legacyCode": "METRO_G05",
+          "name": "Thượng Đình",
+          "latitude": 20.997659,
+          "longitude": 105.812249,
+          "cumulativeM": 3695,
+          "osmId": 6544472080
+        },
+        {
+          "code": "METRO_2A_VANH_DAI_3",
+          "legacyCode": "METRO_G06",
+          "name": "Vành Đai 3",
+          "latitude": 20.992288,
+          "longitude": 105.804433,
+          "cumulativeM": 4739,
+          "osmId": 6544472081
+        },
+        {
+          "code": "METRO_2A_PHUNG_KHOANG",
+          "legacyCode": null,
+          "name": "Phùng Khoang",
+          "latitude": 20.984295,
+          "longitude": 105.793035,
+          "cumulativeM": 6271,
+          "osmId": 6544472082
+        },
+        {
+          "code": "METRO_2A_VAN_QUAN",
+          "legacyCode": null,
+          "name": "Văn Quán",
+          "latitude": 20.977742,
+          "longitude": 105.784762,
+          "cumulativeM": 7437,
+          "osmId": 6544472083
+        },
+        {
+          "code": "METRO_2A_HA_DONG",
+          "legacyCode": null,
+          "name": "Hà Đông",
+          "latitude": 20.970271,
+          "longitude": 105.774986,
+          "cumulativeM": 8795,
+          "osmId": 6544472084
+        },
+        {
+          "code": "METRO_2A_LA_KHE",
+          "legacyCode": null,
+          "name": "La Khê",
+          "latitude": 20.963843,
+          "longitude": 105.766796,
+          "cumulativeM": 9946,
+          "osmId": 6819506960
+        },
+        {
+          "code": "METRO_2A_VAN_KHE",
+          "legacyCode": null,
+          "name": "Văn Khê",
+          "latitude": 20.955622,
+          "longitude": 105.756212,
+          "cumulativeM": 11426,
+          "osmId": 6544495085
+        },
+        {
+          "code": "METRO_2A_YEN_NGHIA",
+          "legacyCode": "METRO_G12",
+          "name": "Yên Nghĩa",
+          "latitude": 20.949796,
+          "longitude": 105.748407,
+          "cumulativeM": 12500,
+          "osmId": 5875623880
+        }
+      ]
+    },
+    {
+      "routeCode": "METRO_3A",
+      "routeName": "Metro 3.1 Nhổn–Ga Hà Nội",
+      "organization": "METRO",
+      "kind": "METRO_STATION",
+      "derivation": "11 ga có trong tệp OpenStreetMap (hanoi_metro.geojson); cự ly tích luỹ là khoảng cách đường chim bay cộng dồn giữa các ga liên tiếp (chưa có số khoá nào cho tuyến này). Ga Cát Linh/các ga ngầm khác không có trong tệp nên không đưa vào.",
+      "stops": [
+        {
+          "code": "METRO_3A_NHON",
+          "legacyCode": "METRO_3A_G01",
+          "name": "Nhổn",
+          "latitude": 21.052611,
+          "longitude": 105.735244,
+          "cumulativeM": 0,
+          "osmId": 8124813843
+        },
+        {
+          "code": "METRO_3A_MINH_KHAI",
+          "legacyCode": "METRO_3A_G02",
+          "name": "Minh Khai",
+          "latitude": 21.048003,
+          "longitude": 105.744817,
+          "cumulativeM": 1118,
+          "osmId": 8124813849
+        },
+        {
+          "code": "METRO_3A_PHU_DIEN",
+          "legacyCode": "METRO_3A_G03",
+          "name": "Phú Diễn",
+          "latitude": 21.043945,
+          "longitude": 105.75528,
+          "cumulativeM": 2294,
+          "osmId": 8124813855
+        },
+        {
+          "code": "METRO_3A_CAU_DIEN",
+          "legacyCode": "METRO_3A_G04",
+          "name": "Cầu Diễn",
+          "latitude": 21.041249,
+          "longitude": 105.762701,
+          "cumulativeM": 3120,
+          "osmId": 8124813861
+        },
+        {
+          "code": "METRO_3A_LE_DUC_THO",
+          "legacyCode": "METRO_3A_G05",
+          "name": "Lê Đức Thọ",
+          "latitude": 21.038066,
+          "longitude": 105.772995,
+          "cumulativeM": 4246,
+          "osmId": 8124813867
+        },
+        {
+          "code": "METRO_3A_DAI_HOC_QUOC_GIA",
+          "legacyCode": "METRO_3A_G06",
+          "name": "Đại học Quốc gia",
+          "latitude": 21.036681,
+          "longitude": 105.782693,
+          "cumulativeM": 5264,
+          "osmId": 8124813873
+        },
+        {
+          "code": "METRO_3A_CHUA_HA",
+          "legacyCode": "METRO_3A_G07",
+          "name": "Chùa Hà",
+          "latitude": 21.034942,
+          "longitude": 105.794382,
+          "cumulativeM": 6492,
+          "osmId": 8124813879
+        },
+        {
+          "code": "METRO_3A_CAU_GIAY",
+          "legacyCode": null,
+          "name": "Cầu Giấy",
+          "latitude": 21.029237,
+          "longitude": 105.803374,
+          "cumulativeM": 7621,
+          "osmId": 8124813885
+        },
+        {
+          "code": "METRO_3A_KIM_MA",
+          "legacyCode": null,
+          "name": "Kim Mã",
+          "latitude": 21.030526,
+          "longitude": 105.814194,
+          "cumulativeM": 8753,
+          "osmId": 8234749167
+        },
+        {
+          "code": "METRO_3A_VAN_MIEU",
+          "legacyCode": null,
+          "name": "Văn Miếu",
+          "latitude": 21.026748,
+          "longitude": 105.836649,
+          "cumulativeM": 11121,
+          "osmId": 8234749163
+        },
+        {
+          "code": "METRO_3A_HA_NOI",
+          "legacyCode": "METRO_3A_G08",
+          "name": "Ga Hà Nội",
+          "latitude": 21.023951,
+          "longitude": 105.842314,
+          "cumulativeM": 11786,
+          "osmId": 8234749161
+        }
+      ]
+    },
+    {
+      "routeCode": "BRT_01",
+      "routeName": "BRT 01 Bến xe Yên Nghĩa–Bến xe Kim Mã",
+      "organization": "TRANSERCO",
+      "kind": "BUS_STOP",
+      "derivation": "OpenStreetMap relation 12031903 (BRT01 Yên Nghĩa–Kim Mã, 23 điểm đón); cự ly tích luỹ là khoảng cách dọc đường tuyến (hình học các đoạn đường của relation), điểm đón sắp theo vị trí dọc tuyến. Chiều về dùng lại cùng các điểm theo thứ tự ngược.",
+      "stops": [
+        {
+          "code": "BRT_01_BEN_XE_YEN_NGHIA",
+          "legacyCode": "BRT_S01",
+          "name": "Bến xe Yên Nghĩa",
+          "latitude": 20.949605,
+          "longitude": 105.747615,
+          "cumulativeM": 0,
+          "offRouteM": 16
+        },
+        {
+          "code": "BRT_01_BA_LA",
+          "legacyCode": null,
+          "name": "Ba La",
+          "latitude": 20.956874,
+          "longitude": 105.757852,
+          "cumulativeM": 1553,
+          "offRouteM": 21
+        },
+        {
+          "code": "BRT_01_VAN_LA",
+          "legacyCode": null,
+          "name": "Văn La",
+          "latitude": 20.960041,
+          "longitude": 105.76196,
+          "cumulativeM": 2049,
+          "offRouteM": 70
+        },
+        {
+          "code": "BRT_01_VAN_PHU",
+          "legacyCode": null,
+          "name": "Văn Phú",
+          "latitude": 20.96283,
+          "longitude": 105.764074,
+          "cumulativeM": 2642,
+          "offRouteM": 16
+        },
+        {
+          "code": "BRT_01_LA_KHE",
+          "legacyCode": null,
+          "name": "La Khê",
+          "latitude": 20.965408,
+          "longitude": 105.759546,
+          "cumulativeM": 3202,
+          "offRouteM": 9
+        },
+        {
+          "code": "BRT_01_KDT_PARK_CITY",
+          "legacyCode": null,
+          "name": "KĐT Park City",
+          "latitude": 20.967681,
+          "longitude": 105.755459,
+          "cumulativeM": 3667,
+          "offRouteM": 31
+        },
+        {
+          "code": "BRT_01_CAU_LA_KHE",
+          "legacyCode": null,
+          "name": "Cầu La Khê",
+          "latitude": 20.97026,
+          "longitude": 105.754685,
+          "cumulativeM": 4046,
+          "offRouteM": 27
+        },
+        {
+          "code": "BRT_01_AN_HUNG",
+          "legacyCode": null,
+          "name": "An Hưng",
+          "latitude": 20.973232,
+          "longitude": 105.757915,
+          "cumulativeM": 4551,
+          "offRouteM": 10
+        },
+        {
+          "code": "BRT_01_VAN_KHE",
+          "legacyCode": null,
+          "name": "Văn Khê",
+          "latitude": 20.97658,
+          "longitude": 105.762231,
+          "cumulativeM": 5097,
+          "offRouteM": 30
+        },
+        {
+          "code": "BRT_01_DUONG_NOI",
+          "legacyCode": null,
+          "name": "Dương Nội",
+          "latitude": 20.979449,
+          "longitude": 105.765881,
+          "cumulativeM": 5588,
+          "offRouteM": 34
+        },
+        {
+          "code": "BRT_01_VAN_PHUC_1",
+          "legacyCode": null,
+          "name": "Vạn Phúc 1",
+          "latitude": 20.982277,
+          "longitude": 105.76979,
+          "cumulativeM": 6141,
+          "offRouteM": 10
+        },
+        {
+          "code": "BRT_01_VAN_PHUC_2",
+          "legacyCode": null,
+          "name": "Vạn Phúc 2",
+          "latitude": 20.984819,
+          "longitude": 105.774834,
+          "cumulativeM": 6706,
+          "offRouteM": 25
+        },
+        {
+          "code": "BRT_01_MO_LAO",
+          "legacyCode": null,
+          "name": "Mỗ Lao",
+          "latitude": 20.987907,
+          "longitude": 105.779352,
+          "cumulativeM": 7328,
+          "offRouteM": 17
+        },
+        {
+          "code": "BRT_01_TRUNG_VAN",
+          "legacyCode": null,
+          "name": "Trung Văn",
+          "latitude": 20.990918,
+          "longitude": 105.783679,
+          "cumulativeM": 7816,
+          "offRouteM": 56
+        },
+        {
+          "code": "BRT_01_LUONG_THE_VINH",
+          "legacyCode": null,
+          "name": "Lương Thế Vinh",
+          "latitude": 20.995336,
+          "longitude": 105.790943,
+          "cumulativeM": 8701,
+          "offRouteM": 74
+        },
+        {
+          "code": "BRT_01_KHUAT_DUY_TIEN",
+          "legacyCode": null,
+          "name": "Khuất Duy Tiến",
+          "latitude": 20.997771,
+          "longitude": 105.794523,
+          "cumulativeM": 9271,
+          "offRouteM": 38
+        },
+        {
+          "code": "BRT_01_NGUYEN_TUAN",
+          "legacyCode": null,
+          "name": "Nguyễn Tuân",
+          "latitude": 21.002575,
+          "longitude": 105.800807,
+          "cumulativeM": 10091,
+          "offRouteM": 13
+        },
+        {
+          "code": "BRT_01_HOANG_DAO_THUY",
+          "legacyCode": null,
+          "name": "Hoàng Đạo Thúy",
+          "latitude": 21.00599,
+          "longitude": 105.805677,
+          "cumulativeM": 10734,
+          "offRouteM": 23
+        },
+        {
+          "code": "BRT_01_VU_NGOC_PHAN",
+          "legacyCode": null,
+          "name": "Vũ Ngọc Phan",
+          "latitude": 21.013418,
+          "longitude": 105.812926,
+          "cumulativeM": 11813,
+          "offRouteM": 32
+        },
+        {
+          "code": "BRT_01_THANH_CONG",
+          "legacyCode": null,
+          "name": "Thành Công",
+          "latitude": 21.018132,
+          "longitude": 105.81599,
+          "cumulativeM": 12485,
+          "offRouteM": 26
+        },
+        {
+          "code": "BRT_01_GIANG_VO",
+          "legacyCode": null,
+          "name": "Giảng Võ",
+          "latitude": 21.024577,
+          "longitude": 105.821045,
+          "cumulativeM": 13353,
+          "offRouteM": 10
+        },
+        {
+          "code": "BRT_01_NUI_TRUC",
+          "legacyCode": null,
+          "name": "Núi Trúc",
+          "latitude": 21.028844,
+          "longitude": 105.826306,
+          "cumulativeM": 14079,
+          "offRouteM": 9
+        },
+        {
+          "code": "BRT_01_BEN_XE_KIM_MA",
+          "legacyCode": "BRT_S04",
+          "name": "Bến xe Kim Mã",
+          "latitude": 21.031969,
+          "longitude": 105.829358,
+          "cumulativeM": 14782,
+          "offRouteM": 4
+        }
+      ]
+    }
+  ]
+}

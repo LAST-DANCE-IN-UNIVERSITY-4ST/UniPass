@@ -1,0 +1,45 @@
+<!-- Body of the top-up receipt mail of TopUpReceiptMailer, placed in mail/layout.html by TopUpReceiptTemplate. Placeholders are filled and HTML-escaped by TopUpReceiptTemplate. Source: .vibe/UNI-98/SPECS.md B1. -->
+<div style="text-align:center;">
+  <div style="font-size:16px; font-weight:700; line-height:24px; color:#159957;">Giao dịch thành công</div>
+  <div style="margin-top:8px; font-size:32px; font-weight:700; line-height:40px; color:#006b45;">{{amount}}</div>
+  <div style="margin-top:4px; font-size:13px; line-height:20px; color:#718582;">{{paidAt}}</div>
+</div>
+<div style="height:16px; line-height:16px;">&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-top:1px solid #e4ebe8;">
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Mã giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{code}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Loại giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{type}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Người chuyển</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{payer}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Tài khoản ví</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{account}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Nội dung</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{content}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Phí giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{fee}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Kênh giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600; border-bottom:1px solid #e4ebe8;">{{channel}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582; border-bottom:1px solid #e4ebe8;">Số dư sau giao dịch</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:700; color:#006b45; border-bottom:1px solid #e4ebe8;">{{balance}}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0; font-size:14px; line-height:22px; color:#718582;">Đang tạm giữ</td>
+                <td align="right" style="padding:12px 0; font-size:14px; line-height:22px; font-weight:600;">{{openHold}}</td>
+              </tr>
+            </table>

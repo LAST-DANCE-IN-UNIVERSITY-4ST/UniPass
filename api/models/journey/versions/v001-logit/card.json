@@ -1,0 +1,235 @@
+{
+  "versionId": "v001-logit",
+  "versionNo": 1,
+  "modelVersion": "v1",
+  "datasetId": "builtin",
+  "datasetName": "Tập mô phỏng gốc",
+  "trainedAt": "2026-12-03T12:53:05.603500+00:00",
+  "algorithm": "LOGIT",
+  "modelCode": "JOURNEY_RANK_MNL",
+  "dataSource": "SIMULATED_ON_REAL_NETWORK",
+  "nQueries": 792,
+  "nTrain": 633,
+  "nTest": 159,
+  "entitlementCounts": {
+    "FREE_POOR": 53,
+    "FREE_DISABLED": 48,
+    "PRIORITY_STUDENT": 85,
+    "NONE": 380,
+    "FREE_MERIT": 52,
+    "FREE_ELDERLY": 85,
+    "FREE_CHILD_UNDER6": 49,
+    "PRIORITY_IZ_WORKER": 40
+  },
+  "enoughData": true,
+  "warning": null,
+  "contribAvailable": true,
+  "betas": {
+    "in_vehicle": 0.06049271881857302,
+    "wait": 0.152650720363875,
+    "walk": 0.13230842108416238,
+    "transfer": 0.693171945273126,
+    "cost": 0.14427954958217976
+  },
+  "deltas": {
+    "FREE_ELDERLY": {
+      "wait": 0.11886675810155096,
+      "walk": 0.17874842792373175,
+      "transfer": 0.18497979213712
+    },
+    "FREE_CHILD_UNDER6": {
+      "wait": 0.217179684899961,
+      "walk": 0.3303743924285451,
+      "transfer": 0.14995311336885386
+    },
+    "FREE_DISABLED": {
+      "wait": 0.2985584965885496,
+      "walk": -0.04050422398708452,
+      "transfer": 0.2781626174859287
+    },
+    "FREE_MERIT": {
+      "wait": 0.07894687197642646,
+      "walk": -0.05615610504765893,
+      "transfer": 0.014023064458217759
+    },
+    "FREE_POOR": {
+      "wait": 0.509487792822719,
+      "walk": 0.16791523730283767,
+      "transfer": 0.1308956763159649
+    },
+    "PRIORITY_STUDENT": {
+      "wait": -0.07501761462535528,
+      "walk": -0.009074982109637572,
+      "transfer": 0.008561792592343753
+    },
+    "PRIORITY_IZ_WORKER": {
+      "wait": 0.004006400726369957,
+      "walk": 0.0659730232021305,
+      "transfer": -0.4518076854724533
+    }
+  },
+  "betaMeaning": {
+    "transferInVehicleMin": 11.458766588951892,
+    "waitMinInVehicleMin": 2.5234561009184926,
+    "walkMinInVehicleMin": 2.1871792782363726,
+    "thousandVndInVehicleMin": 2.385072987294493
+  },
+  "testMeanLogLikelihood": -0.5870493845024016,
+  "metrics": {
+    "alwaysFastest": {
+      "top1": 0.46540880503144655,
+      "mrr": 0.7274633123689727,
+      "ndcg3": 0.7985810080862659
+    },
+    "alwaysCheapest": {
+      "top1": 0.4779874213836478,
+      "mrr": 0.7295597484276729,
+      "ndcg3": 0.7999295708445763
+    },
+    "handWeights": {
+      "top1": 0.7358490566037735,
+      "mrr": 0.8658280922431866,
+      "ndcg3": 0.9008628310871579
+    },
+    "learnedModel": {
+      "top1": 0.7421383647798742,
+      "mrr": 0.8679245283018868,
+      "ndcg3": 0.9023605700359447
+    }
+  },
+  "sensitivity": {
+    "time x0.7": {
+      "alwaysFastest": {
+        "top1": 0.4088050314465409,
+        "mrr": 0.6949685534591195,
+        "ndcg3": 0.7743964091419723
+      },
+      "alwaysCheapest": {
+        "top1": 0.5094339622641509,
+        "mrr": 0.7463312368972745,
+        "ndcg3": 0.8123590110063008
+      },
+      "handWeights": {
+        "top1": 0.610062893081761,
+        "mrr": 0.8039832285115304,
+        "ndcg3": 0.8552623582884195
+      },
+      "learnedModel": {
+        "top1": 0.6037735849056604,
+        "mrr": 0.80083857442348,
+        "ndcg3": 0.8529411617700009
+      }
+    },
+    "time x1.3": {
+      "alwaysFastest": {
+        "top1": 0.4528301886792453,
+        "mrr": 0.7190775681341719,
+        "ndcg3": 0.7922916999101653
+      },
+      "alwaysCheapest": {
+        "top1": 0.4591194968553459,
+        "mrr": 0.720125786163522,
+        "ndcg3": 0.792965981289321
+      },
+      "handWeights": {
+        "top1": 0.6415094339622641,
+        "mrr": 0.8197064989517818,
+        "ndcg3": 0.866868340880512
+      },
+      "learnedModel": {
+        "top1": 0.6352201257861635,
+        "mrr": 0.8165618448637315,
+        "ndcg3": 0.8645471443620935
+      }
+    },
+    "transfer x0.7": {
+      "alwaysFastest": {
+        "top1": 0.44025157232704404,
+        "mrr": 0.7106918238993709,
+        "ndcg3": 0.7860023917340648
+      },
+      "alwaysCheapest": {
+        "top1": 0.48427672955974843,
+        "mrr": 0.7348008385744235,
+        "ndcg3": 0.8038976825022586
+      },
+      "handWeights": {
+        "top1": 0.5974842767295597,
+        "mrr": 0.7966457023060796,
+        "ndcg3": 0.8497965076819506
+      },
+      "learnedModel": {
+        "top1": 0.5911949685534591,
+        "mrr": 0.7935010482180292,
+        "ndcg3": 0.847475311163532
+      }
+    },
+    "transfer x1.3": {
+      "alwaysFastest": {
+        "top1": 0.4339622641509434,
+        "mrr": 0.7085953878406707,
+        "ndcg3": 0.7845046527852781
+      },
+      "alwaysCheapest": {
+        "top1": 0.48427672955974843,
+        "mrr": 0.7327044025157232,
+        "ndcg3": 0.8022507673629952
+      },
+      "handWeights": {
+        "top1": 0.6289308176100629,
+        "mrr": 0.8134171907756812,
+        "ndcg3": 0.8622259478436749
+      },
+      "learnedModel": {
+        "top1": 0.6226415094339622,
+        "mrr": 0.8102725366876309,
+        "ndcg3": 0.8599047513252566
+      }
+    },
+    "cost x0.7": {
+      "alwaysFastest": {
+        "top1": 0.44654088050314467,
+        "mrr": 0.7159329140461216,
+        "ndcg3": 0.7899705033917469
+      },
+      "alwaysCheapest": {
+        "top1": 0.4716981132075472,
+        "mrr": 0.7253668763102725,
+        "ndcg3": 0.7967849167565263
+      },
+      "handWeights": {
+        "top1": 0.610062893081761,
+        "mrr": 0.8029350104821802,
+        "ndcg3": 0.8544389007187877
+      },
+      "learnedModel": {
+        "top1": 0.6037735849056604,
+        "mrr": 0.7997903563941299,
+        "ndcg3": 0.8521177042003691
+      }
+    },
+    "cost x1.3": {
+      "alwaysFastest": {
+        "top1": 0.42138364779874216,
+        "mrr": 0.70230607966457,
+        "ndcg3": 0.779862259748441
+      },
+      "alwaysCheapest": {
+        "top1": 0.4968553459119497,
+        "mrr": 0.7389937106918238,
+        "ndcg3": 0.8068931603998322
+      },
+      "handWeights": {
+        "top1": 0.6415094339622641,
+        "mrr": 0.8197064989517818,
+        "ndcg3": 0.8668683408805121
+      },
+      "learnedModel": {
+        "top1": 0.6352201257861635,
+        "mrr": 0.8165618448637315,
+        "ndcg3": 0.8645471443620935
+      }
+    }
+  },
+  "note": "Nhãn do khách ảo chọn (mô phỏng trên mạng lưới thật), không phải hành vi thật. Kết quả chỉ chứng minh phương pháp ước lượng và lợi thế so với các cách sắp xếp đơn giản."
+}

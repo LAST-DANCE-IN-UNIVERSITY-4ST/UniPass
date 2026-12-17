@@ -1,0 +1,273 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    # The scenario suites keep many Spring contexts (one connection pool each) open at once; the default 100 connections is too few.
+    command: ["postgres", "-c", "max_connections=400"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - unipass_pg:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: unipass-server:local
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-unipass_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      SERVER_PORT: "8080"
+      API_BASE_PATH: ${API_BASE_PATH}
+      AUTH_STAFF_SESSION_IDLE_TIMEOUT: ${AUTH_STAFF_SESSION_IDLE_TIMEOUT}
+      AUTH_STAFF_SESSION_MAX_LIFETIME: ${AUTH_STAFF_SESSION_MAX_LIFETIME}
+      AUTH_PASSENGER_SESSION_MAX_LIFETIME: ${AUTH_PASSENGER_SESSION_MAX_LIFETIME}
+      AUTH_STAFF_LOGIN_OTP_ENABLED: ${AUTH_STAFF_LOGIN_OTP_ENABLED}
+      AUTH_OTP_TTL: ${AUTH_OTP_TTL}
+      AUTH_OTP_MAX_FAILED_ATTEMPTS: ${AUTH_OTP_MAX_FAILED_ATTEMPTS}
+      AUTH_OTP_RESEND_INTERVAL: ${AUTH_OTP_RESEND_INTERVAL}
+      AUTH_OTP_SEND_WINDOW: ${AUTH_OTP_SEND_WINDOW}
+      AUTH_OTP_MAX_SENDS_PER_WINDOW: ${AUTH_OTP_MAX_SENDS_PER_WINDOW}
+      AUTH_LOGIN_MAX_FAILED_ATTEMPTS: ${AUTH_LOGIN_MAX_FAILED_ATTEMPTS}
+      AUTH_LOGIN_LOCK_DURATION: ${AUTH_LOGIN_LOCK_DURATION}
+      AUTH_PASSENGER_PENDING_REUSE_AFTER: ${AUTH_PASSENGER_PENDING_REUSE_AFTER}
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM: ${MAIL_FROM}
+      WEB_BASE_URL: ${WEB_BASE_URL}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      SEED_STAFF_EMAIL_DOMAIN: ${SEED_STAFF_EMAIL_DOMAIN}
+      SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD}
+      GPS_STOP_RADIUS_METERS: ${GPS_STOP_RADIUS_METERS}
+      TAP_SAME_TRIP_MINUTES: ${TAP_SAME_TRIP_MINUTES}
+      SEED_WALLET_DEMO: ${SEED_WALLET_DEMO:-true}
+      SEED_TICKET_DEMO: ${SEED_TICKET_DEMO:-false}
+      SEED_ENTITLEMENT_CATALOG: ${SEED_ENTITLEMENT_CATALOG:-false}
+      SEED_CLEARING_DEMO: ${SEED_CLEARING_DEMO:-false}
+      SEED_ANALYTICS_DEMO: ${SEED_ANALYTICS_DEMO:-true}
+      SEED_ANALYTICS_DEMO_DAYS: ${SEED_ANALYTICS_DEMO_DAYS:-90}
+      SEED_ANALYTICS_DEMO_PAIRS_PER_DAY: ${SEED_ANALYTICS_DEMO_PAIRS_PER_DAY:-100}
+      SEED_DEMO_PASSENGER: ${SEED_DEMO_PASSENGER:-false}
+      SEED_DEMO_PASSENGER_EMAIL: ${SEED_DEMO_PASSENGER_EMAIL:-}
+      SEED_DEMO_PASSENGER_FULL_NAME: ${SEED_DEMO_PASSENGER_FULL_NAME:-}
+      SEED_DEMO_PASSENGER_PASSWORD: ${SEED_DEMO_PASSENGER_PASSWORD:-}
+      SEED_DEMO_PASSENGER_BALANCE_VND: ${SEED_DEMO_PASSENGER_BALANCE_VND:-0}
+      FARE_MEDIUM_QR_SIGNING_KEY: ${FARE_MEDIUM_QR_SIGNING_KEY}
+      FARE_MEDIUM_QR_PUBLIC_KEY: ${FARE_MEDIUM_QR_PUBLIC_KEY}
+      FARE_MEDIUM_TOKEN_PEPPER: ${FARE_MEDIUM_TOKEN_PEPPER}
+      FARE_MEDIUM_QR_KEY_REF: ${FARE_MEDIUM_QR_KEY_REF}
+      FARE_MEDIUM_QR_TTL_SECONDS: ${FARE_MEDIUM_QR_TTL_SECONDS:-30}
+      PHYSICAL_CARD_UPLOAD_DIR: ${PHYSICAL_CARD_UPLOAD_DIR}
+      PHYSICAL_CARD_ID_NUMBER_PEPPER: ${PHYSICAL_CARD_ID_NUMBER_PEPPER}
+      ZALOPAY_ENABLED: ${ZALOPAY_ENABLED:-false}
+      ZALOPAY_APP_ID: ${ZALOPAY_APP_ID:-}
+      ZALOPAY_KEY1: ${ZALOPAY_KEY1:-}
+      ZALOPAY_KEY2: ${ZALOPAY_KEY2:-}
+      ZALOPAY_CREATE_URL: ${ZALOPAY_CREATE_URL:-https://sb-openapi.zalopay.vn/v2/create}
+      ZALOPAY_QUERY_URL: ${ZALOPAY_QUERY_URL:-https://sb-openapi.zalopay.vn/v2/query}
+      ZALOPAY_REDIRECT_URL: ${ZALOPAY_REDIRECT_URL:-http://localhost:3000/wallet/topup-result}
+      ZALOPAY_CALLBACK_URL: ${ZALOPAY_CALLBACK_URL:-}
+      ZALOPAY_EXPIRE_MINUTES: ${ZALOPAY_EXPIRE_MINUTES:-15}
+      ZALOPAY_ALLOW_PRODUCTION: ${ZALOPAY_ALLOW_PRODUCTION:-false}
+      ZALOPAY_RECONCILE_DELAY_SECONDS: ${ZALOPAY_RECONCILE_DELAY_SECONDS:-10}
+      ZALOPAY_RECONCILE_BATCH_SIZE: ${ZALOPAY_RECONCILE_BATCH_SIZE:-100}
+      PAYMENT_DIRECT_TOPUP_ENABLED: ${PAYMENT_DIRECT_TOPUP_ENABLED:-false}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_KEY: ${SUPABASE_KEY}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET}
+      SUPABASE_READ_TIMEOUT_SECONDS: ${SUPABASE_READ_TIMEOUT_SECONDS}
+      SUPABASE_WRITE_TIMEOUT_SECONDS: ${SUPABASE_WRITE_TIMEOUT_SECONDS}
+      SUPABASE_SIGNED_URL_TTL_SECONDS: ${SUPABASE_SIGNED_URL_TTL_SECONDS}
+      FILE_CACHE_PRIVATE_MAX_AGE_SECONDS: ${FILE_CACHE_PRIVATE_MAX_AGE_SECONDS}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-cloudinary}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      CLOUDINARY_SIGNED_URL_TTL_SECONDS: ${CLOUDINARY_SIGNED_URL_TTL_SECONDS:-300}
+      CLOUDINARY_TIMEOUT_SECONDS: ${CLOUDINARY_TIMEOUT_SECONDS:-30}
+      EVIDENCE_MAX_FILE_SIZE_BYTES: ${EVIDENCE_MAX_FILE_SIZE_BYTES}
+      EVIDENCE_MAX_FILES_PER_STATEMENT: ${EVIDENCE_MAX_FILES_PER_STATEMENT}
+      STATEMENT_AUTO_CONFIRM_DAYS: ${STATEMENT_AUTO_CONFIRM_DAYS}
+      STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL: ${STATEMENT_AUTO_CONFIRM_SCAN_INTERVAL}
+      SETTLEMENT_RUN_VOID_ENABLED: ${SETTLEMENT_RUN_VOID_ENABLED:-false}
+      AI_RECOMMENDATION_SERVICE_URL: http://ai:8000
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS}
+      NOTIFICATION_DISPATCH_INTERVAL: ${NOTIFICATION_DISPATCH_INTERVAL}
+      NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS}
+      NOTIFICATION_RETRY_DELAYS: ${NOTIFICATION_RETRY_DELAYS}
+      NOTIFICATION_SSE_HEARTBEAT: ${NOTIFICATION_SSE_HEARTBEAT}
+      NOTIFICATION_REDIS_CHANNEL: ${NOTIFICATION_REDIS_CHANNEL}
+      NOTIFICATION_TIMEZONE: ${NOTIFICATION_TIMEZONE}
+      AI_RECOMMENDATION_TIMEOUT_MS: ${AI_RECOMMENDATION_TIMEOUT_MS}
+      AI_TRAIN_TIMEOUT_MS: ${AI_TRAIN_TIMEOUT_MS}
+      JOURNEY_SEARCH_RADIUS_1_M: ${JOURNEY_SEARCH_RADIUS_1_M}
+      JOURNEY_SEARCH_RADIUS_2_M: ${JOURNEY_SEARCH_RADIUS_2_M}
+      JOURNEY_MAX_NEARBY_STOPS: ${JOURNEY_MAX_NEARBY_STOPS}
+      JOURNEY_TRANSFER_RADIUS_M: ${JOURNEY_TRANSFER_RADIUS_M}
+      JOURNEY_FAR_WALK_M: ${JOURNEY_FAR_WALK_M}
+      JOURNEY_WALK_M_PER_MIN: ${JOURNEY_WALK_M_PER_MIN}
+      JOURNEY_BUS_KMH: ${JOURNEY_BUS_KMH}
+      JOURNEY_METRO_KMH: ${JOURNEY_METRO_KMH}
+      JOURNEY_BUS_HEADWAY_MIN: ${JOURNEY_BUS_HEADWAY_MIN}
+      JOURNEY_METRO_HEADWAY_MIN: ${JOURNEY_METRO_HEADWAY_MIN}
+      JOURNEY_MAX_TRANSFERS: ${JOURNEY_MAX_TRANSFERS}
+      JOURNEY_MAX_CANDIDATES: ${JOURNEY_MAX_CANDIDATES}
+      JOURNEY_MAX_RESULTS: ${JOURNEY_MAX_RESULTS}
+      JOURNEY_LOW_WALLET_VND: ${JOURNEY_LOW_WALLET_VND}
+      JOURNEY_W_IN_VEHICLE: ${JOURNEY_W_IN_VEHICLE}
+      JOURNEY_W_WAIT: ${JOURNEY_W_WAIT}
+      JOURNEY_W_WALK: ${JOURNEY_W_WALK}
+      JOURNEY_W_TRANSFER: ${JOURNEY_W_TRANSFER}
+      JOURNEY_W_COST_PER_VND: ${JOURNEY_W_COST_PER_VND}
+      JOURNEY_PRIORITY_FASTEST_PCT: ${JOURNEY_PRIORITY_FASTEST_PCT}
+      JOURNEY_PRIORITY_BALANCED_PCT: ${JOURNEY_PRIORITY_BALANCED_PCT}
+      JOURNEY_PRIORITY_SAVER_PCT: ${JOURNEY_PRIORITY_SAVER_PCT}
+      JOURNEY_LOW_WALLET_COST_PCT: ${JOURNEY_LOW_WALLET_COST_PCT}
+      JOURNEY_RANKING_MODE: ${JOURNEY_RANKING_MODE}
+      GUARD_ALERTS_PER_RUN_BUS: ${GUARD_ALERTS_PER_RUN_BUS}
+      GUARD_ALERTS_PER_RUN_METRO: ${GUARD_ALERTS_PER_RUN_METRO}
+      GUARD_COST_FN: ${GUARD_COST_FN}
+      GUARD_COST_FP: ${GUARD_COST_FP}
+      GUARD_HIGH_SCORE: ${GUARD_HIGH_SCORE}
+      GUARD_RANDOM_SAMPLES_PER_RUN: ${GUARD_RANDOM_SAMPLES_PER_RUN}
+      GUARD_SHADOW_MIN_DAYS: ${GUARD_SHADOW_MIN_DAYS}
+      GUARD_MIN_NEW_LABELS: ${GUARD_MIN_NEW_LABELS}
+      GUARD_RECALL_MIN: ${GUARD_RECALL_MIN}
+      GUARD_PRECISION_AT_K_MIN: ${GUARD_PRECISION_AT_K_MIN}
+      GUARD_GROUP_RATIO_MAX: ${GUARD_GROUP_RATIO_MAX}
+      GUARD_BUS_CEILING_KMH: ${GUARD_BUS_CEILING_KMH}
+      GUARD_METRO_CEILING_KMH: ${GUARD_METRO_CEILING_KMH}
+      UNIPASS_FRAUD_DUPLICATE_TAP_SECONDS: ${UNIPASS_FRAUD_DUPLICATE_TAP_SECONDS}
+      GUARD_CARD_RULE_FAIL_SHORT: ${GUARD_CARD_RULE_FAIL_SHORT}
+      GUARD_CARD_RULE_SHORT_MINUTES: ${GUARD_CARD_RULE_SHORT_MINUTES}
+      GUARD_CARD_RULE_FAIL_LONG: ${GUARD_CARD_RULE_FAIL_LONG}
+      GUARD_CARD_RULE_LONG_MINUTES: ${GUARD_CARD_RULE_LONG_MINUTES}
+      GUARD_SIM_NORMAL_CARDS: ${GUARD_SIM_NORMAL_CARDS}
+      GUARD_SIM_FRAUD_CARDS: ${GUARD_SIM_FRAUD_CARDS}
+      GUARD_SIM_SEED: ${GUARD_SIM_SEED}
+      JOURNEY_RESULT_SIGNING_KEY: ${JOURNEY_RESULT_SIGNING_KEY:?Set JOURNEY_RESULT_SIGNING_KEY in .env (node scripts/init-env.mjs)}
+      JOURNEY_REAL_RETENTION_MONTHS: ${JOURNEY_REAL_RETENTION_MONTHS:-12}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_OCR_MODEL: ${GEMINI_OCR_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_OCR_FALLBACK_MODELS: ${GEMINI_OCR_FALLBACK_MODELS:-gemini-3.8-flash}
+      GEMINI_OCR_TIMEOUT_MS: ${GEMINI_OCR_TIMEOUT_MS:-90000}
+      GEMINI_OCR_MAX_RETRIES: ${GEMINI_OCR_MAX_RETRIES:-3}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      redis:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      # Hardening. Set SERVER_NO_NEW_PRIVILEGES=false in .env only on a host where Docker
+      # cannot exec any process with it (snap Docker with AppArmor: "exec ...: operation not permitted").
+      - no-new-privileges:${SERVER_NO_NEW_PRIVILEGES:-true}
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+
+  # FastAPI AI service: the ticket-recommendation scorer and the AI Guard trainer and scorer (UNI-97). It never reads or writes money or the database.
+  # The AI Guard versions are kept in a volume so a rebuild of the image does not lose the versions the registry points to.
+  ai:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: unipass-ai:local
+    volumes:
+      - unipass_ai_guard:/app/models/guard
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Dev SMTP server that keeps every OTP mail (srs-01 UP-IAM-16, UNI-11 Q26).
+  # v1.31.4 (2026-10-03) is the newest tag released at least two weeks before UNI-13.
+  # Docs: https://mailpit.axllent.org/docs/
+  mailpit:
+    image: axllent/mailpit:v1.31.4
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  # UNI-81: carries only the "new notification for user X" signal; Postgres keeps every notification.
+  # 8.8.3-alpine (tag pushed 2026-10-26) is the newest 8.8.x tag at least two weeks old on 2026-11-11.
+  # Docs: https://redis.io/docs/latest/
+  redis:
+    image: redis:8.8.3-alpine
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+
+  # Log viewer: the same Next.js app, started with NEXT_PUBLIC_APP_MODE=logview so it only serves /logs.
+  # Published on 3010. The browser calls /api/v1 on this origin; Next proxies to the API.
+  logview:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.logview
+      args:
+        API_URL: http://server:8080
+        NEXT_PUBLIC_API_BASE_PATH: ${API_BASE_PATH:-/api/v1}
+        NEXT_PUBLIC_APP_MODE: logview
+        NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN: ${SEED_STAFF_EMAIL_DOMAIN:-unipass.local}
+    image: unipass-logview:local
+    ports:
+      - "3010:3000"
+    depends_on:
+      server:
+        condition: service_healthy
+
+  # Writes container die, oom, kill and unhealthy events into tblSystemLog (feature Hạ tầng).
+  # The socket is mounted read-only. That stops replacing the socket file; the Docker API
+  # behind it is still privileged, so this service stays on the local demo machine.
+  # Image: official docker CLI plus the Postgres client. No Grafana, no Elasticsearch.
+  log-collector:
+    build:
+      context: ./docker/log-collector
+    image: unipass-log-collector:local
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-unipass_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  unipass_ai_guard:
+  unipass_pg:

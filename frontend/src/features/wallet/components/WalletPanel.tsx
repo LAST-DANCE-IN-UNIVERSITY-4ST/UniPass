@@ -1,0 +1,166 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { PlusOutlined, WalletOutlined } from "@ant-design/icons"
+import { Alert, Button, Skeleton, Tabs } from "antd"
+import { PageHero } from "../../../components/layout/PageHero"
+import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { ApiError } from "../../../lib/api/apiClient"
+import { fetchMyTransitAccount } from "../../../services/transitAccountService"
+import { getWalletBalance } from "../../../services/walletService"
+import type { TopUpChannel } from "../../../types/wallet"
+import { formatVnd } from "../lib/ledgerLabel"
+import { WalletLedgerList } from "./WalletLedgerList"
+import { WalletTopUpForm } from "./WalletTopUpForm"
+
+export type WalletTab = "topup" | "ledger"
+
+/** `?tab=` of the wallet screen; anything else opens the statement. */
+export function walletTabOf(value: string | null): WalletTab {
+  return value === "topup" ? "topup" : "ledger"
+}
+
+/** A top-up amount from a notification link: a multiple of 1,000 from 10,000 to 20,000,000. */
+export function suggestedTopUpVnd(raw: string | null): number | undefined {
+  if (!raw || !/^\d+$/.test(raw)) return undefined
+  const amount = Number(raw)
+  if (!Number.isSafeInteger(amount) || amount < 10_000 || amount > 20_000_000 || amount % 1_000 !== 0) return undefined
+  return amount
+}
+
+/** Balance card, then two tabs: top up, and the statement (UNI-80 Q2, Q6, Q7). */
+export function WalletPanel() {
+  const { t } = useTranslation()
+  const router = useRouter()
+  const params = useSearchParams()
+  const active = walletTabOf(params.get("tab"))
+  const suggestedAmount = suggestedTopUpVnd(params.get("amount"))
+  const [transitAccountId, setTransitAccountId] = useState<string | null>(null)
+  const [balanceVnd, setBalanceVnd] = useState<number | null>(null)
+  const [channel, setChannel] = useState<TopUpChannel>("NONE")
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [refreshToken, setRefreshToken] = useState(0)
+
+  const loadBalance = useCallback(
+    async (accountId: string) => {
+      try {
+        const balance = await getWalletBalance(accountId)
+        setBalanceVnd(balance.balanceVnd)
+        setChannel(balance.topUpChannel ?? "NONE")
+      } catch (err) {
+        setError(err instanceof ApiError && err.message ? err.message : t("wallet.loadError", { fallback: "Không tải được thông tin ví" }))
+      }
+    },
+    [t],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const account = await fetchMyTransitAccount()
+        if (cancelled) return
+        setTransitAccountId(account.transitAccountId)
+        await loadBalance(account.transitAccountId)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof ApiError && err.message ? err.message : t("wallet.loadError", { fallback: "Không tải được thông tin ví" }))
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [loadBalance, t])
+
+  const rawReturn = params.get("returnTo")
+  const returnTo = rawReturn && rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : null
+  const openTab = (tab: WalletTab) => {
+    const query = new URLSearchParams({ tab })
+    if (returnTo) query.set("returnTo", returnTo)
+    router.replace(`/wallet?${query.toString()}`)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHero
+        compact
+        title={t("wallet.title", { fallback: "Nạp tiền vé" })}
+        subtitle={t("wallet.subtitle", { fallback: "Nạp tiền, trả cước và xem lại từng giao dịch." })}
+        icon={WalletOutlined}
+      />
+
+      <div className="flex flex-wrap gap-4">
+        {returnTo ? (
+          <Link href={returnTo} className="text-sm font-semibold text-primary">
+            {t("wallet.backToOrder", { fallback: "Quay lại xác nhận đơn" })}
+          </Link>
+        ) : null}
+        <Link href="/spending" className="text-sm font-semibold text-primary">
+          {t("wallet.spendingLink", { fallback: "Xem thống kê chi tiêu" })}
+        </Link>
+      </div>
+
+      {error ? <Alert type="error" showIcon title={error} /> : null}
+
+      {loading ? (
+        <div className="flex flex-col gap-4">
+          <Skeleton active paragraph={{ rows: 2 }} />
+          <Skeleton active paragraph={{ rows: 4 }} />
+        </div>
+      ) : (
+        <>
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <div className="min-w-0">
+              <p className="m-0 text-xs font-medium text-text-muted">{t("wallet.balanceCaption", { fallback: "Số dư" })}</p>
+              <p className="m-0 text-3xl font-bold tabular-nums text-primary">{balanceVnd != null ? formatVnd(balanceVnd) : "—"}</p>
+            </div>
+            {active !== "topup" && transitAccountId ? (
+              <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => openTab("topup")}>
+                {t("wallet.topUpButton", { fallback: "Nạp tiền" })}
+              </Button>
+            ) : null}
+          </section>
+
+          {transitAccountId ? (
+            <Tabs
+              activeKey={active}
+              onChange={(key) => openTab(walletTabOf(key))}
+              items={[
+                {
+                  key: "ledger",
+                  label: t("wallet.tabLedger", { fallback: "Giao dịch" }),
+                  children: <WalletLedgerList transitAccountId={transitAccountId} refreshToken={refreshToken} />,
+                },
+                {
+                  key: "topup",
+                  label: t("wallet.tabTopUp", { fallback: "Nạp tiền" }),
+                  children: (
+                    <WalletTopUpForm
+                      transitAccountId={transitAccountId}
+                      channel={channel}
+                      initialAmountVnd={suggestedAmount}
+                      onDone={() => openTab("ledger")}
+                      onCredited={(posted) => {
+                        setBalanceVnd(posted.balanceVnd)
+                        setRefreshToken((n) => n + 1)
+                      }}
+                    />
+                  ),
+                },
+              ]}
+            />
+          ) : null}
+        </>
+      )}
+    </div>
+  )
+}
