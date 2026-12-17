@@ -1,7 +1,0 @@
-Phân hệ Thu lo phần tiền vào của hệ thống: ví của hành khách, thẻ và mã QR, giá vé, vé thời gian và việc chia doanh thu của vé thời gian. Biểu đồ dưới đây là biểu đồ use case tổng quan của phân hệ. Mỗi use case là một nhóm chức năng mà một tác nhân làm, và từng nhóm được phân rã thành các use case con trong biểu đồ chi tiết ở mục 2.2.3.
-
-Hệ thống có ba tác nhân. Hành khách là tác nhân chính, vì năm trong sáu use case bắt đầu từ một thao tác của hành khách, trực tiếp trên màn hình hoặc gián tiếp khi quẹt thẻ ở cổng. Người xin thẻ vật lý là người chưa dùng ứng dụng và chỉ gửi yêu cầu xin cấp thẻ, không cần đăng nhập. Nhân viên bù trừ là tác nhân duy nhất làm việc ở cuối kỳ, khi chạy phân bổ doanh thu.
-
-Sáu use case của biểu đồ gồm các nhóm sau. Dùng ví và nạp tiền gồm mở ví khi dùng lần đầu, đặt mã PIN, nạp tiền, xem số dư, xem sao kê và xem thống kê chi tiêu. Dùng thẻ và mã QR gồm kích hoạt thẻ ảo, xem mã QR đổi mỗi 30 giây, khóa hoặc báo mất thẻ và xin cấp thẻ vật lý. Tra giá vé lượt trả số tiền của một chuyến theo phương thức, cách trả tiền, cự ly và ngày đi. Mua và quản lý vé thời gian gồm đặt mua vé, thanh toán đơn vé bằng ví, xem vé đã mua, hủy vé và nhận hoàn tiền. Trả cước chuyến đi gồm tạm giữ cước khi lên xe buýt, hoàn phần thừa khi xuống xe và trừ cước metro một lần khi ra ga, và chỉ chạy khi hành khách quẹt thẻ. Chạy phân bổ doanh thu vé chia giá vé thời gian thành các dòng theo tuyến và theo tháng.
-
-Hình 2.1. Biểu đồ use case tổng quan của phân hệ Thu

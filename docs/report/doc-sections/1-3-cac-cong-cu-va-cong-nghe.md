@@ -1,1 +1,0 @@
-Mục này nêu những thứ nhóm đã dùng để làm ra UniPass. Công cụ là những thứ giúp nhóm làm việc, như quản lý mã nguồn, kiểm thử và vẽ biểu đồ, và không nằm trong hệ thống khi chạy. Công nghệ là những thành phần tạo nên hệ thống khi chạy, như cơ sở dữ liệu, máy chủ và trang web. Phiên bản ghi theo các tệp cấu hình của mã nguồn ở thời điểm 17/11/2026.
