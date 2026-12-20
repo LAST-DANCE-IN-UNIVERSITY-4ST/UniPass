@@ -48,8 +48,7 @@ export function ExceptionKindCharts({ kindCounts, loading }: { kindCounts: KindC
   return (
     <StatsPanel
       title={t("dashboard.stats.exceptionsChartTitle", { fallback: "Tỷ trọng ngoại lệ theo loại" })}
-      hint={t("dashboard.stats.exceptionsChartHint", { fallback: "Phần trăm trên tổng số bản ghi ngoại lệ trong kỳ và bộ lọc hiện tại." })}
-    >
+      >
       {loading && kindCounts == null ? (
         <Skeleton active paragraph={{ rows: 4 }} />
       ) : chartData.length === 0 || total === 0 ? (

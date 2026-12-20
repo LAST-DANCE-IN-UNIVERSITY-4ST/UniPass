@@ -55,6 +55,8 @@ type Props = {
 export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDrill }: Props) {
   const { t } = useTranslation()
   const [drill, setDrill] = useState<DrillState>(null)
+  // Operator staff (Transerco, Metro) see a single mode, so a per-mode breakdown means nothing; only the Fare Management Center sees it.
+  const showModeBreakdown = data.modeFilterAllowed
 
   const modeWidths = useResizableColumnWidths({ mode: 180, rides: 120, share: 120 })
   const groupWidths = useResizableColumnWidths({ ordinal: 56, group: 220, rides: 120, share: 120 })
@@ -327,14 +329,19 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
       </StatsPanel>
 
       <StatsPanel
-        title={t("dashboard.stats.modeShareTitle", { fallback: "Tỷ trọng lượt khách theo phương tiện" })}
-        hint={t("dashboard.stats.byModeHint", { fallback: "Số chuyến hoàn tất theo phương tiện" })}
+        title={
+          showModeBreakdown
+            ? t("dashboard.stats.modeShareTitle", { fallback: "Tỷ trọng lượt khách theo phương tiện" })
+            : t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })
+        }
+        hint={showModeBreakdown ? t("dashboard.stats.byModeHint", { fallback: "Số chuyến hoàn tất theo phương tiện" }) : undefined}
       >
-        {modeShare.length === 0 || totalRides === 0 ? (
+        {(showModeBreakdown ? modeShare.length === 0 || totalRides === 0 : passengerGroups.length === 0 || totalGroupRides === 0) ? (
           <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className={`grid grid-cols-1 gap-4 ${showModeBreakdown ? "lg:grid-cols-2" : ""}`}>
+              {showModeBreakdown ? (
               <div className="flex min-w-0 flex-col">
                 <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
                   {t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}
@@ -353,11 +360,14 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
                   </ResponsiveContainer>
                 </div>
               </div>
+              ) : null}
 
               <div className="flex min-w-0 flex-col">
-                <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
-                  {t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}
-                </p>
+                {showModeBreakdown ? (
+                  <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
+                    {t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}
+                  </p>
+                ) : null}
                 {passengerGroups.length === 0 || totalGroupRides === 0 ? (
                   <Empty className="my-6" description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
                 ) : (
@@ -378,6 +388,7 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
               </div>
             </div>
 
+            {showModeBreakdown ? (
             <section aria-labelledby="mode-share-detail-heading">
               <h4 id="mode-share-detail-heading" className="m-0 mb-2 text-xs font-semibold text-text-muted">
                 {t("dashboard.stats.modeShareDetailTitle", { fallback: "Chi tiết theo phương tiện" })}
@@ -406,23 +417,13 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
                 {...modeWidths.tableLayout}
               />
             </section>
+            ) : null}
 
             {passengerGroupDetails.length > 0 && totalGroupRides > 0 ? (
               <section aria-labelledby="passenger-group-detail-heading">
                 <h4 id="passenger-group-detail-heading" className="m-0 mb-2 text-xs font-semibold text-text-muted">
                   {t("dashboard.stats.passengerGroupDetailTitle", { fallback: "Chi tiết theo đối tượng hành khách" })}
                 </h4>
-                <p className="m-0 mb-2 text-xs text-text-muted">
-                  {t("dashboard.stats.passengerGroupHint", {
-                    fallback:
-                      "Chỉ đối tượng hành khách (ưu tiên/miễn đã duyệt, hoặc từ đủ 60 tuổi theo ngày sinh). Còn lại gộp Khách thường.",
-                  })}
-                </p>
-                <p className="m-0 mb-2 text-xs text-text-muted">
-                  {t("dashboard.stats.passengerGroupDrillHint", {
-                    fallback: "Chọn một nhóm để xem danh sách chuyến, rồi chọn chuyến để xem quẹt và cước.",
-                  })}
-                </p>
                 <Table
                   size="small"
                   rowKey="groupCode"

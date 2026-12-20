@@ -362,8 +362,7 @@ export function RoutesStopsTab({ query, filter, selectedRideId, onOpenRide, onCl
 
       <StatsPanel
         title={t("dashboard.stats.topStopsTitle", { fallback: "Top 10 ga đông nhất" })}
-        hint={t("dashboard.stats.stopTapClickHint", { fallback: "Chọn một cột để xem biểu đồ quẹt lên / xuống tại ga đó." })}
-      >
+        >
         {loadingStops && topStops == null ? (
           <Skeleton active paragraph={{ rows: 4 }} />
         ) : (
@@ -373,10 +372,7 @@ export function RoutesStopsTab({ query, filter, selectedRideId, onOpenRide, onCl
 
       <StatsPanel
         title={t("dashboard.stats.routesTableTitle", { fallback: "Lượt khách theo tuyến" })}
-        hint={t("dashboard.stats.routesTableDrillHint", {
-          fallback: "Số chuyến hoàn tất theo tuyến. Chọn một tuyến để xem danh sách chuyến (có xuất trong modal).",
-        })}
-      >
+        >
         {routesInitialLoading ? (
           <Skeleton active paragraph={{ rows: 5 }} />
         ) : routes != null && total === 0 ? (

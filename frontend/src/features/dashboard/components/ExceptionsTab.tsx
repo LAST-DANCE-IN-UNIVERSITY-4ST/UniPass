@@ -390,9 +390,6 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
                 filterSearchPlaceholder,
               }}
             />
-            <p className="m-0 mt-2 text-xs text-text-muted">
-              {t("dashboard.stats.fraudScopeNote", { fallback: "Cảnh báo gian lận chỉ hiện khi xem toàn mạng và không lọc theo phương tiện, tuyến hay ga." })}
-            </p>
           </>
         )}
       </StatsPanel>
