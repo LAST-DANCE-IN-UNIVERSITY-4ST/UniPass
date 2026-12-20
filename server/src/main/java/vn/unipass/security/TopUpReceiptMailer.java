@@ -1,13 +1,12 @@
 package vn.unipass.security;
 
-import jakarta.mail.internet.MimeMessage;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 import vn.unipass.config.AuthProperties;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
+import vn.unipass.mail.OutboundMailClient;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.security.TopUpReceiptTemplate.ReceiptMail;
@@ -24,7 +23,7 @@ public class TopUpReceiptMailer {
 
     public record ReceiptDelivery(String payerName, String email, boolean sent) {}
 
-    private final JavaMailSender mailSender;
+    private final OutboundMailClient mailSender;
     private final AuthProperties authProperties;
     private final CurrentUserService currentUserService;
     private final UserAccountRepository userAccountRepository;
@@ -51,17 +50,12 @@ public class TopUpReceiptMailer {
             String account = posted.getTransitAccountId() == null ? null : posted.getTransitAccountId().toString();
             ReceiptMail mail = template.render(payer, posted.getPostedAmountVnd(), posted.getBalanceVnd(),
                     posted.getOpenHoldVnd(), code, posted.getUpdatedAt(), account);
-            send(email, mail);
+            mailSender.send(authProperties.mailFrom(), email, mail.subject(), mail.html(), mail.text());
             log.info("[TopUpReceiptMailer.deliver] Top-up receipt mailed");
             return new ReceiptDelivery(payer, email, true);
         } catch (RuntimeException ex) {
             log.warn("[TopUpReceiptMailer.deliver] Receipt mail was not sent: {}", ex.getClass().getSimpleName());
             return new ReceiptDelivery(payer, email, false);
         }
-    }
-
-    private void send(String email, ReceiptMail mail) {
-        MimeMessage message = MailHtml.buildMessage(mailSender, authProperties.mailFrom(), email, mail.subject(), mail.html(), mail.text());
-        mailSender.send(message);
     }
 }

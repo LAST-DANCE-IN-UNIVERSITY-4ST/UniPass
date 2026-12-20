@@ -181,6 +181,7 @@ class TopUpWebSocketScenarioTest extends WalletScenarioSupport {
         assertThat(next(received).path("type").asText()).isEqualTo("subscribed");
 
         String data = "{\"app_id\":553,\"app_trans_id\":\"" + order + "\",\"amount\":100000}";
+        gateway.next = new QueryResult(1, 100_000L);
         HttpResponse<String> callback = post("/payments/zalopay/callback",
                 "{\"data\":" + objectMapper.writeValueAsString(data) + ",\"mac\":\"" + mac(data) + "\",\"type\":1}", null, null);
 

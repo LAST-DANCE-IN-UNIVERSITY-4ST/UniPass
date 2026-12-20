@@ -180,6 +180,7 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
     void t4_validCallbackCredits() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(1, 100_000L);
 
         callback(c, 100_000).andExpect(jsonPath("$.return_code").value(1));
 
@@ -193,8 +194,10 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
     void t5_repeatedCallbackDoesNotCreditTwice() throws Exception {
         Wallet a = newWallet("ACTIVE");
         Created c = create(loginAs(a), a.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(1, 100_000L);
         callback(c, 100_000).andExpect(jsonPath("$.return_code").value(1));
 
+        gateway.next = QueryResult.unavailable();
         callback(c, 100_000).andExpect(jsonPath("$.return_code").value(2));
 
         assertThat(balanceOf(a.transitAccountId())).isEqualTo(100_000L);
@@ -351,6 +354,7 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
         mvc.perform(MockMvcRequestBuilders.get(API + "/" + a.transitAccountId() + "/top-up-requests/" + c.paymentId()).cookie(session))
                 .andExpect(jsonPath("$.data.status").value("FAILED"));
 
+        gateway.next = new QueryResult(1, 100_000L);
         callback(c, 100_000).andExpect(jsonPath("$.return_code").value(1));
         callback(c, 100_000).andExpect(jsonPath("$.return_code").value(2));
 
@@ -558,6 +562,7 @@ class ZaloPayTopUpScenarioTest extends WalletScenarioSupport {
         Created first = create(session, a.transitAccountId(), 100_000);
         Created second = create(session, a.transitAccountId(), 200_000);
         Created paid = create(session, a.transitAccountId(), 50_000);
+        gateway.next = new QueryResult(1, 50_000L);
         callback(paid, 50_000).andExpect(jsonPath("$.return_code").value(1));
 
         listPending(session, a.transitAccountId(), "PENDING").andExpect(status().isOk())

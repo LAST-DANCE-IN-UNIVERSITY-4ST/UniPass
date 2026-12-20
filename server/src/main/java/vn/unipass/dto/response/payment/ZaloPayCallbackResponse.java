@@ -17,7 +17,7 @@ import lombok.experimental.FieldDefaults;
 public class ZaloPayCallbackResponse {
 
     @JsonProperty("return_code")
-    @Schema(description = "1 accepted, 2 already handled, -1 rejected.", example = "1")
+    @Schema(description = "1 accepted, 2 already handled, 0 retry later, -1 rejected.", example = "1")
     int returnCode;
 
     @JsonProperty("return_message")

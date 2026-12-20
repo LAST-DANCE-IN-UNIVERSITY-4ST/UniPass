@@ -26,6 +26,7 @@ import vn.unipass.config.AuthProperties;
 import vn.unipass.dto.response.wallet.WalletBalanceResponse;
 import vn.unipass.entity.Passenger;
 import vn.unipass.entity.UserAccount;
+import vn.unipass.mail.SmtpOutboundMailClient;
 import vn.unipass.repository.PassengerRepository;
 import vn.unipass.repository.UserAccountRepository;
 import vn.unipass.service.CurrentUserService;
@@ -56,7 +57,7 @@ class TopUpReceiptMailerTest {
     private TopUpReceiptMailer mailer(JavaMailSender mailSender, UserAccountRepository accounts, PassengerRepository passengers) {
         CurrentUserService currentUser = mock(CurrentUserService.class);
         when(currentUser.currentUserId()).thenReturn(USER_ID);
-        return new TopUpReceiptMailer(mailSender, properties(), currentUser, accounts, passengers);
+        return new TopUpReceiptMailer(new SmtpOutboundMailClient(mailSender), properties(), currentUser, accounts, passengers);
     }
 
     @Test

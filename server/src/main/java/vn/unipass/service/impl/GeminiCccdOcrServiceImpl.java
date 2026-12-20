@@ -107,16 +107,12 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
                     .documentTypeBack(image2Side)
                     .build();
 
-            systemLogService.log("CccdOcrService", "extract", "INFO",
-                    "gemini ocr ok sides=" + image1Side + "/" + image2Side + " idLast4="
-                            + (result.getIdNumber() != null && result.getIdNumber().length() >= 4
-                                    ? result.getIdNumber().substring(result.getIdNumber().length() - 4)
-                                    : "?"));
+            systemLogService.log("CccdOcrService", "extract", "INFO", "Gemini OCR succeeded");
             return result;
         } catch (AppException ex) {
             throw ex;
         } catch (java.io.IOException ex) {
-            log.warn("[CccdOcrService.extract] parse failed: {}", ex.getMessage());
+            log.warn("[CccdOcrService.extract] parse failed");
             throw new AppException(ErrorCode.IDENTITY_OCR_FAILED);
         }
     }
@@ -125,33 +121,28 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
         List<String> models = modelCandidates();
         int maxRetries = Math.max(1, geminiOcrProperties.maxRetries());
         HttpStatusCodeException lastHttp = null;
-        RestClientException lastRest = null;
 
         for (String model : models) {
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/"
-                    + model
-                    + ":generateContent?key="
-                    + geminiOcrProperties.apiKey().strip();
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
             for (int attempt = 1; attempt <= maxRetries; attempt++) {
                 try {
                     HttpHeaders headers = new HttpHeaders();
                     headers.setContentType(MediaType.APPLICATION_JSON);
+                    headers.set("x-goog-api-key", geminiOcrProperties.apiKey().strip());
                     ResponseEntity<String> response =
                             geminiOcrRestTemplate.postForEntity(url, new HttpEntity<>(jsonBody, headers), String.class);
                     log.info("[CccdOcrService.extract] model={} attempt={} ok", model, attempt);
                     return response.getBody();
                 } catch (HttpStatusCodeException ex) {
                     lastHttp = ex;
-                    log.warn("[CccdOcrService.extract] model={} attempt={} HTTP {}: {}",
-                            model, attempt, ex.getStatusCode(), ex.getResponseBodyAsString());
+                    log.warn("[CccdOcrService.extract] model={} attempt={} HTTP {}",
+                            model, attempt, ex.getStatusCode().value());
                     if (!isTransient(ex.getStatusCode()) || attempt == maxRetries) {
                         break;
                     }
                     sleepQuietly(400L * attempt);
                 } catch (RestClientException ex) {
-                    lastRest = ex;
-                    log.warn("[CccdOcrService.extract] model={} attempt={} unreachable: {}",
-                            model, attempt, ex.getMessage());
+                    log.warn("[CccdOcrService.extract] model={} attempt={} unreachable", model, attempt);
                     if (attempt == maxRetries) {
                         break;
                     }
@@ -161,9 +152,7 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
         }
 
         systemLogService.log("CccdOcrService", "extract", "WARN",
-                lastHttp != null
-                        ? "Gemini OCR HTTP " + lastHttp.getStatusCode()
-                        : "Gemini OCR unreachable: " + (lastRest == null ? "?" : lastRest.getMessage()));
+                lastHttp != null ? "Gemini OCR HTTP " + lastHttp.getStatusCode().value() : "Gemini OCR unreachable");
         if (lastHttp != null && isTransient(lastHttp.getStatusCode())) {
             throw new AppException(ErrorCode.IDENTITY_OCR_UNAVAILABLE);
         }
@@ -240,7 +229,7 @@ public class GeminiCccdOcrServiceImpl implements CccdOcrService {
     private String extractModelText(JsonNode root) {
         JsonNode parts = root.path("candidates").path(0).path("content").path("parts");
         if (!parts.isArray() || parts.isEmpty()) {
-            log.warn("[CccdOcrService.extract] empty Gemini candidates: {}", root.path("error").toString());
+            log.warn("[CccdOcrService.extract] empty Gemini candidates");
             throw new AppException(ErrorCode.IDENTITY_OCR_FAILED);
         }
         StringBuilder sb = new StringBuilder();

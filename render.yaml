@@ -58,8 +58,19 @@ services:
         value: 15m
       - key: AUTH_PASSENGER_PENDING_REUSE_AFTER
         value: 24h
+      # Use a verified sender domain to reach addresses beyond the Resend account owner.
       - key: MAIL_FROM
-        value: no-reply@unipass.local
+        value: onboarding@resend.dev
+      - key: MAIL_TRANSPORT
+        value: resend_api
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_OCR_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_OCR_FALLBACK_MODELS
+        value: gemini-3.8-flash
       - key: SEED_STAFF_EMAIL_DOMAIN
         value: unipass.local
       - key: FARE_MEDIUM_QR_KEY_REF
@@ -83,7 +94,25 @@ services:
       - key: SEED_DEMO_PASSENGER
         value: "true"
       - key: ZALOPAY_ENABLED
+        value: "true"
+      - key: ZALOPAY_ALLOW_PRODUCTION
         value: "false"
+      - key: ZALOPAY_APP_ID
+        value: "553"
+      - key: ZALOPAY_KEY1
+        sync: false
+      - key: ZALOPAY_KEY2
+        sync: false
+      - key: ZALOPAY_CREATE_URL
+        value: https://sb-openapi.zalopay.vn/v2/create
+      - key: ZALOPAY_QUERY_URL
+        value: https://sb-openapi.zalopay.vn/v2/query
+      # Use the public web origin followed by /wallet/topup-result.
+      - key: ZALOPAY_REDIRECT_URL
+        sync: false
+      # Use the public backend origin followed by /api/v1/payments/zalopay/callback.
+      - key: ZALOPAY_CALLBACK_URL
+        sync: false
       - key: PAYMENT_DIRECT_TOPUP_ENABLED
         value: "false"
       - key: STORAGE_PROVIDER

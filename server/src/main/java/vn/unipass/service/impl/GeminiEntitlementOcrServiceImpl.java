@@ -171,12 +171,12 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
                 }
             }
             EntitlementOcrResponse result = b.build();
-            systemLogService.log("EntitlementOcrService", "extract", "INFO", "code=" + code);
+            systemLogService.log("EntitlementOcrService", "extract", "INFO", "Gemini OCR succeeded");
             return result;
         } catch (AppException ex) {
             throw ex;
         } catch (java.io.IOException ex) {
-            log.warn("[EntitlementOcrService.extract] parse failed: {}", ex.getMessage());
+            log.warn("[EntitlementOcrService.extract] parse failed");
             throw new AppException(ErrorCode.IDENTITY_OCR_FAILED);
         }
     }
@@ -185,16 +185,13 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
         List<String> models = modelCandidates();
         int maxRetries = Math.max(1, geminiOcrProperties.maxRetries());
         HttpStatusCodeException lastHttp = null;
-        RestClientException lastRest = null;
         for (String model : models) {
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/"
-                    + model
-                    + ":generateContent?key="
-                    + geminiOcrProperties.apiKey().strip();
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
             for (int attempt = 1; attempt <= maxRetries; attempt++) {
                 try {
                     HttpHeaders headers = new HttpHeaders();
                     headers.setContentType(MediaType.APPLICATION_JSON);
+                    headers.set("x-goog-api-key", geminiOcrProperties.apiKey().strip());
                     ResponseEntity<String> response =
                             geminiOcrRestTemplate.postForEntity(url, new HttpEntity<>(jsonBody, headers), String.class);
                     return response.getBody();
@@ -205,7 +202,6 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
                     }
                     sleepQuietly(400L * attempt);
                 } catch (RestClientException ex) {
-                    lastRest = ex;
                     if (attempt == maxRetries) {
                         break;
                     }
@@ -214,9 +210,7 @@ public class GeminiEntitlementOcrServiceImpl implements EntitlementOcrService {
             }
         }
         systemLogService.log("EntitlementOcrService", "extract", "WARN",
-                lastHttp != null
-                        ? "Gemini OCR HTTP " + lastHttp.getStatusCode()
-                        : "Gemini OCR unreachable: " + (lastRest == null ? "?" : lastRest.getMessage()));
+                lastHttp != null ? "Gemini OCR HTTP " + lastHttp.getStatusCode().value() : "Gemini OCR unreachable");
         if (lastHttp != null && isTransient(lastHttp.getStatusCode())) {
             throw new AppException(ErrorCode.IDENTITY_OCR_UNAVAILABLE);
         }

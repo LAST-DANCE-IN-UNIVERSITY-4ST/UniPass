@@ -49,7 +49,8 @@ public class ZaloPayCallbackController {
 
     @Operation(summary = "ZaloPay callback",
             description = "Called by ZaloPay only after it has collected the money. Public, no session; the HMAC of data with key2 is checked first. "
-                    + "Answers {return_code, return_message}: 1 accepted (including a request already FAILED, credited once), 2 already handled, -1 rejected. A repeat never credits the wallet twice. "
+                    + "Shared sandbox app 553 also requires a paid status query with a matching amount. "
+                    + "Answers {return_code, return_message}: 1 accepted (including a request already FAILED, credited once), 2 already handled, 0 retry later, -1 rejected. A repeat never credits the wallet twice. "
                     + "Source: https://developer.zalopay.vn/v2/general/overview.html#callback")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "ZaloPay callback result.")

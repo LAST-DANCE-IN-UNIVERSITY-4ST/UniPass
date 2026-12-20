@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.mail.javamail.JavaMailSender;
 import vn.unipass.config.AuthProperties;
 import vn.unipass.domain.auth.OtpPurpose;
+import vn.unipass.mail.SmtpOutboundMailClient;
 
 /** UNI-52 TEST.md U7: the mail adapter sends one HTML + plain-text mail (.vibe/UNI-52/SPECS.md §1.2, §1.7, §1.10). */
 class MailOtpSenderTest {
@@ -36,7 +37,7 @@ class MailOtpSenderTest {
     void u7_sendsMultipartMail() throws Exception {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         when(mailSender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
-        MailOtpSender sender = new MailOtpSender(mailSender, properties());
+        MailOtpSender sender = new MailOtpSender(new SmtpOutboundMailClient(mailSender), properties());
 
         sender.send("staff@unipass.test", "123456", OtpPurpose.RESET_PASSWORD);
 

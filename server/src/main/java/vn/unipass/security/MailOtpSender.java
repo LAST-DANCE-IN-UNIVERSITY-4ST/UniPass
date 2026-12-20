@@ -1,13 +1,12 @@
 package vn.unipass.security;
 
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 import vn.unipass.config.AuthProperties;
 import vn.unipass.domain.auth.OtpPurpose;
 import vn.unipass.domain.auth.OtpSender;
+import vn.unipass.mail.OutboundMailClient;
 import vn.unipass.security.OtpMailTemplate.OtpMail;
 
 /**
@@ -19,7 +18,7 @@ import vn.unipass.security.OtpMailTemplate.OtpMail;
 @RequiredArgsConstructor
 public class MailOtpSender implements OtpSender {
 
-    private final JavaMailSender mailSender;
+    private final OutboundMailClient mailSender;
     private final AuthProperties authProperties;
     private final OtpMailTemplate template = OtpMailTemplate.fromClasspath();
 
@@ -27,8 +26,7 @@ public class MailOtpSender implements OtpSender {
     @Override
     public void send(String destination, String code, OtpPurpose purpose) {
         OtpMail mail = template.render(code, purpose, authProperties.otpTtl());
-        MimeMessage message = MailHtml.buildMessage(mailSender, authProperties.mailFrom(), destination, mail.subject(), mail.html(), mail.text());
-        mailSender.send(message);
+        mailSender.send(authProperties.mailFrom(), destination, mail.subject(), mail.html(), mail.text());
         log.info("[MailOtpSender.send] {} code mailed", purpose);
     }
 }

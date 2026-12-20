@@ -89,6 +89,7 @@ class NotificationTopUpGatewayScenarioTest extends WalletScenarioSupport {
     void t9_gatewayCallbackNotifiesTheOwner() throws Exception {
         Wallet w = newWallet("ACTIVE");
         createRequest(loginAs(w), w.transitAccountId(), 100_000);
+        gateway.next = new QueryResult(1, 100_000L);
         String data = "{\"app_id\":553,\"app_trans_id\":\"" + gateway.lastAppTransId + "\",\"amount\":100000}";
         String callback = "{\"data\":\"" + data.replace("\"", "\\\"") + "\",\"mac\":\"" + mac(data) + "\",\"type\":1}";
 

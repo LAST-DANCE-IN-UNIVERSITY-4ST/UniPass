@@ -78,6 +78,7 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
 
     static final String PROVIDER = "ZALOPAY";
     static final String APP_USER = "unipass";
+    static final long SHARED_SANDBOX_APP_ID = 553L;
     static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     static final DateTimeFormatter APP_TRANS_DAY = DateTimeFormatter.ofPattern("yyMMdd");
     static final ObjectMapper JSON = new ObjectMapper();
@@ -389,6 +390,22 @@ public class TopUpPaymentServiceImpl implements TopUpPaymentService {
                 .filter(this::isGatewayTopUp).orElse(null);
         if (payment == null) {
             return new ZaloPayCallbackResponse(-1, "Order not found");
+        }
+        // The shared sandbox publishes its callback key. Confirm payment with ZaloPay before acquiring the row lock.
+        if (properties.sandbox() && data.path("app_id").asLong() == SHARED_SANDBOX_APP_ID) {
+            if (payment.getStatus() == PaymentStatus.SUCCEEDED) {
+                return new ZaloPayCallbackResponse(2, "Order already confirmed");
+            }
+            if (amount != payment.getAmountVnd()) {
+                return new ZaloPayCallbackResponse(-1, "Invalid amount");
+            }
+            QueryResult result = gatewayClient.queryOrder(payment.getProviderTxnId());
+            if (result.returnCode() != 1) {
+                return new ZaloPayCallbackResponse(0, "Awaiting payment confirmation");
+            }
+            if (result.amountVnd() != amount) {
+                return new ZaloPayCallbackResponse(-1, "Invalid amount");
+            }
         }
         int code = acceptCollectedPayment(payment.getPaymentId(), amount);
         if (code == -1) {
