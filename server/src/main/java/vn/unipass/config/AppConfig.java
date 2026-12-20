@@ -5,7 +5,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.web.client.ClientHttpRequestFactories;
 import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +41,15 @@ import org.springframework.web.client.RestTemplate;
 })
 public class AppConfig {
 
+    private final String aiServiceToken;
+
+    public AppConfig(@Value("${AI_SERVICE_TOKEN:}") String aiServiceToken, @Value("${RENDER:false}") boolean render) {
+        this.aiServiceToken = aiServiceToken.strip();
+        if (render && this.aiServiceToken.isEmpty()) {
+            throw new IllegalStateException("AI_SERVICE_TOKEN is required on Render");
+        }
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -64,21 +75,28 @@ public class AppConfig {
     // Short, dedicated timeout so a stalled AI scorer never holds up the recommendation job (ADR-0003 "Sửa đổi 2026-11-02").
     @Bean
     public RestTemplate aiRecommendationRestTemplate(AiRecommendationProperties properties) {
-        Duration timeout = Duration.ofMillis(properties.timeoutMs());
-        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
-                .withConnectTimeout(timeout)
-                .withReadTimeout(timeout);
-        return new RestTemplate(ClientHttpRequestFactories.get(settings));
+        return aiClient(properties.timeoutMs(), properties.timeoutMs());
     }
 
     // Longer timeout for retraining the journey-ranking model, which takes seconds (UNI-91 SPECS 1.31).
     @Bean
     public RestTemplate aiTrainRestTemplate(AiRecommendationProperties properties) {
-        Duration timeout = Duration.ofMillis(properties.trainTimeoutMs());
-        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
-                .withConnectTimeout(Duration.ofMillis(properties.timeoutMs()))
-                .withReadTimeout(timeout);
-        return new RestTemplate(ClientHttpRequestFactories.get(settings));
+        return aiClient(properties.timeoutMs(), properties.trainTimeoutMs());
+    }
+
+    private RestTemplate aiClient(long connectMs, long readMs) {
+        var settings = org.springframework.boot.http.client.ClientHttpRequestFactorySettings.defaults()
+                .withConnectTimeout(Duration.ofMillis(connectMs))
+                .withReadTimeout(Duration.ofMillis(readMs))
+                .withRedirects(org.springframework.boot.http.client.ClientHttpRequestFactorySettings.Redirects.DONT_FOLLOW);
+        RestTemplate client = new RestTemplate(ClientHttpRequestFactoryBuilder.detect().build(settings));
+        if (!aiServiceToken.isEmpty()) {
+            client.getInterceptors().add((request, body, execution) -> {
+                request.getHeaders().setBearerAuth(aiServiceToken);
+                return execution.execute(request, body);
+            });
+        }
+        return client;
     }
 
     /** Timeout for Gemini CCCD OCR (upload base64 images + generateContent). */

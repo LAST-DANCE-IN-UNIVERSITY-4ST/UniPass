@@ -37,13 +37,19 @@ public class AppDatabaseRoleCallback implements Callback {
                     DO $$
                     BEGIN
                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'unipass_app') THEN
-                        CREATE ROLE unipass_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                        CREATE ROLE unipass_app LOGIN;
+                      ELSIF EXISTS (
+                        SELECT 1 FROM pg_roles WHERE rolname = 'unipass_app'
+                          AND (NOT rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole
+                               OR rolreplication OR rolbypassrls OR pg_has_role(oid, current_user, 'MEMBER'))
+                      ) THEN
+                        RAISE EXCEPTION 'unipass_app must be a restricted login separate from the migration owner';
                       END IF;
                     END
                     $$
                     """);
-            statement.execute(
-                    "ALTER ROLE unipass_app NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD " + quoteLiteral(password));
+            // A managed Postgres role administrator can set the password but cannot change superuser status.
+            statement.execute("ALTER ROLE unipass_app PASSWORD " + quoteLiteral(password));
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not prepare the application database role", exception);
         }

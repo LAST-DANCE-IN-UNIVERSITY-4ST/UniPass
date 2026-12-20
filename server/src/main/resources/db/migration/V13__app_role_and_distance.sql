@@ -6,12 +6,11 @@
 do $$
 begin
     if not exists (select 1 from pg_roles where rolname = 'unipass_app') then
-        create role unipass_app login nosuperuser nocreatedb nocreaterole;
+        -- LOGIN alone creates a restricted role, also on managed PostgreSQL.
+        create role unipass_app login;
     end if;
 end
 $$;
-
-alter role unipass_app nosuperuser nocreatedb nocreaterole;
 
 grant usage on schema public to unipass_app;
 grant select, insert, update, delete on all tables in schema public to unipass_app;
