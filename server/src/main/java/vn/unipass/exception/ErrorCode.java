@@ -32,6 +32,8 @@ public enum ErrorCode {
     OTP_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "Không có mã OTP đang chờ, vui lòng yêu cầu mã mới"),
     OTP_RESEND_TOO_SOON(HttpStatus.BAD_REQUEST, "Vui lòng chờ trước khi yêu cầu mã OTP mới"),
     OTP_SEND_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "Đã vượt số lần gửi mã OTP, vui lòng thử lại sau"),
+    DEMO_REGISTRATION_EMAIL_ONLY(HttpStatus.UNPROCESSABLE_ENTITY, "Bản demo chỉ gửi mã OTP đến email chủ tài khoản Resend. Vui lòng dùng email đó để đăng ký."),
+    OTP_DELIVERY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Hiện chưa gửi được mã OTP. Vui lòng thử lại sau hoặc liên hệ quản trị viên."),
     PASSWORD_POLICY_VIOLATION(HttpStatus.BAD_REQUEST,
             "Mật khẩu phải có 8–64 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt"),
     PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "Mật khẩu quá dài"),

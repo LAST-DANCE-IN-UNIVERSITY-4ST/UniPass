@@ -9,8 +9,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
-import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.bind.annotation.*;
@@ -26,6 +29,8 @@ import vn.unipass.dto.response.ApiResponse;
 import vn.unipass.dto.response.auth.CsrfTokenResponse;
 import vn.unipass.dto.response.auth.CurrentUserResponse;
 import vn.unipass.dto.response.auth.LoginResponse;
+import vn.unipass.exception.AppException;
+import vn.unipass.exception.ErrorCode;
 import vn.unipass.service.AuthService;
 
 /**
@@ -36,11 +41,33 @@ import vn.unipass.service.AuthService;
 @Tag(name = "Auth", description = "Login: log in with a server-side session, staff email OTP, passenger sign-up, password reset, current user.")
 @RestController
 @RequestMapping("/auth")
-@RequiredArgsConstructor
+@Slf4j
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AuthController {
 
     AuthService authService;
+    String demoRegistrationEmail;
+
+    public AuthController(AuthService authService,
+            @Value("${MAIL_DEMO_REGISTRATION_EMAIL:}") String demoRegistrationEmail) {
+        this.authService = authService;
+        this.demoRegistrationEmail = demoRegistrationEmail.strip();
+    }
+
+    // Reject unsupported recipients before persisting a pending account. Never redirect another user's OTP.
+    private void checkRegistrationEmail(String email) {
+        if (!demoRegistrationEmail.isEmpty() && !demoRegistrationEmail.equalsIgnoreCase(email.strip())) {
+            throw new AppException(ErrorCode.DEMO_REGISTRATION_EMAIL_ONLY);
+        }
+    }
+
+    // Handle a failed delivery here, after the transactional service has rolled back account and OTP changes.
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<ApiResponse<Void>> otpDeliveryFailed(MailException failure) {
+        log.warn("OTP delivery failed ({})", failure.getClass().getSimpleName());
+        ErrorCode error = ErrorCode.OTP_DELIVERY_UNAVAILABLE;
+        return ResponseEntity.status(error.getStatusCode()).body(ApiResponse.failure(error));
+    }
 
     // ----- Login -----
 
@@ -92,7 +119,12 @@ public class AuthController {
     @SecurityRequirements
     @PostMapping("/login/resend-otp")
     public ApiResponse<Void> resendLoginOtp(@Valid @RequestBody EmailRequest request) {
-        authService.resendLoginOtp(request);
+        try {
+            authService.resendLoginOtp(request);
+        } catch (MailException failure) {
+            // Preserve the same response for accounts with and without a pending code.
+            log.warn("Login OTP resend failed ({})", failure.getClass().getSimpleName());
+        }
         return ApiResponse.success(ResponseMessage.OTP_RESENT_IF_PENDING, null);
     }
 
@@ -105,10 +137,13 @@ public class AuthController {
     @SecurityRequirements
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Weak password, or a code was sent too recently or too often (PASSWORD_POLICY_VIOLATION, OTP_RESEND_TOO_SOON, OTP_SEND_LIMIT_EXCEEDED)."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The email belongs to an existing account (EMAIL_ALREADY_REGISTERED).")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The email belongs to an existing account (EMAIL_ALREADY_REGISTERED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The recipient is outside the demo email restriction."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The OTP could not be sent.")
     })
     @PostMapping("/register")
     public ApiResponse<Void> register(@Valid @RequestBody PassengerRegisterRequest request) {
+        checkRegistrationEmail(request.getEmail());
         authService.register(request);
         return ApiResponse.success(ResponseMessage.REGISTER_OTP_SENT, null);
     }
@@ -132,11 +167,14 @@ public class AuthController {
     @Operation(summary = "Resend the passenger sign-up code",
             description = "Sends a new REGISTER code to a PENDING passenger within the resend limits (srs-01 UP-IAM-22).")
     @SecurityRequirements
-    @ApiResponses(
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No pending sign-up, or a code was sent too recently or too often (NO_PENDING_REGISTRATION, OTP_RESEND_TOO_SOON, OTP_SEND_LIMIT_EXCEEDED).")
-    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No pending sign-up, or a code was sent too recently or too often (NO_PENDING_REGISTRATION, OTP_RESEND_TOO_SOON, OTP_SEND_LIMIT_EXCEEDED)."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The recipient is outside the demo email restriction."),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "The OTP could not be sent.")
+    })
     @PostMapping("/register/resend-otp")
     public ApiResponse<Void> resendRegistrationOtp(@Valid @RequestBody EmailRequest request) {
+        checkRegistrationEmail(request.getEmail());
         authService.resendRegistrationOtp(request);
         return ApiResponse.success(ResponseMessage.REGISTER_OTP_SENT, null);
     }
@@ -150,7 +188,12 @@ public class AuthController {
     @SecurityRequirements
     @PostMapping("/forgot-password")
     public ApiResponse<Void> forgotPassword(@Valid @RequestBody EmailRequest request) {
-        authService.requestPasswordReset(request);
+        try {
+            authService.requestPasswordReset(request);
+        } catch (MailException failure) {
+            // Do not reveal whether the address belongs to an active account.
+            log.warn("Password reset OTP delivery failed ({})", failure.getClass().getSimpleName());
+        }
         return ApiResponse.success(ResponseMessage.RESET_OTP_SENT_IF_EXISTS, null);
     }
 

@@ -65,6 +65,9 @@ services:
         value: resend_api
       - key: RESEND_API_KEY
         sync: false
+      # Restrict registration to the owner during the Resend trial. Clear after verifying the sender domain.
+      - key: MAIL_DEMO_REGISTRATION_EMAIL
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_OCR_MODEL
