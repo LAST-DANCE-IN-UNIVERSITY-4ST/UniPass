@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,8 +32,8 @@ class AuthDemoRegistrationTest {
     private static final String RESEND = REGISTER + "/resend-otp";
     private final AuthService service = mock(AuthService.class);
 
-    private MockMvc controller(String demoEmail) {
-        return MockMvcBuilders.standaloneSetup(new AuthController(service, demoEmail))
+    private MockMvc controller() {
+        return MockMvcBuilders.standaloneSetup(new AuthController(service))
                 .setControllerAdvice(new GlobalExceptionHandler(mock(SystemLogService.class)))
                 .build();
     }
@@ -50,26 +50,19 @@ class AuthDemoRegistrationTest {
     }
 
     @Test
-    void rejectsOtherRecipientsBeforeRegistrationOrResendWithoutDisclosingOwner() throws Exception {
-        MockMvc mvc = controller(OWNER);
-        for (String path : new String[]{REGISTER, RESEND}) {
-            submit(mvc, path, OTHER)
-                    .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.code").value(422))
-                    .andExpect(jsonPath("$.message").value(ErrorCode.DEMO_REGISTRATION_EMAIL_ONLY.getMessage()))
-                    .andExpect(content().string(not(containsString(OWNER))));
-        }
-        verifyNoInteractions(service);
+    void registrationAndResendKeepTheSuppliedLoginIdentifier() throws Exception {
+        assertAllowed(controller(), "  " + OTHER + "  ");
     }
 
     @Test
-    void acceptsOwnerRegardlessOfCaseAndSurroundingSpaces() throws Exception {
-        assertAllowed(controller(OWNER), "  OwnEr@Example.Test  ");
+    void acceptsTheInboxAddressAsARegularAccountToo() throws Exception {
+        assertAllowed(controller(), OWNER);
     }
 
     @Test
-    void blankSettingDoesNotRestrictRegistrationOrResend() throws Exception {
-        assertAllowed(controller("  "), OTHER);
+    void stillValidatesRegistrationEmail() throws Exception {
+        submit(controller(), REGISTER, "not-an-email").andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(service);
     }
 
     private void assertAllowed(MockMvc mvc, String email) throws Exception {
@@ -79,13 +72,13 @@ class AuthDemoRegistrationTest {
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.message").value(ResponseMessage.REGISTER_OTP_SENT.getMessage()));
         }
-        verify(service).register(any());
-        verify(service).resendRegistrationOtp(any());
+        verify(service).register(argThat(r -> email.strip().equals(r.getEmail())));
+        verify(service).resendRegistrationOtp(argThat(r -> email.strip().equals(r.getEmail())));
     }
 
     @Test
     void reportsServiceUnavailableForRegistrationDeliveryFailureWithoutProviderDetails() throws Exception {
-        MockMvc mvc = controller(OWNER);
+        MockMvc mvc = controller();
         doThrow(new MailSendException("Provider rejected " + OWNER)).when(service).register(any());
         doThrow(new MailSendException("Provider rejected " + OWNER)).when(service).resendRegistrationOtp(any());
         for (String path : new String[]{REGISTER, RESEND}) {
@@ -99,7 +92,7 @@ class AuthDemoRegistrationTest {
 
     @Test
     void deliveryFailurePreservesNeutralForgotPasswordAndLoginResendReplies() throws Exception {
-        MockMvc mvc = controller(OWNER);
+        MockMvc mvc = controller();
         doThrow(new MailSendException("Provider rejected " + OTHER)).when(service).requestPasswordReset(any());
         doThrow(new MailSendException("Provider rejected " + OTHER)).when(service).resendLoginOtp(any());
         submit(mvc, "/auth/forgot-password", OTHER)

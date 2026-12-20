@@ -65,8 +65,8 @@ services:
         value: resend_api
       - key: RESEND_API_KEY
         sync: false
-      # Restrict registration to the owner during the Resend trial. Clear after verifying the sender domain.
-      - key: MAIL_DEMO_REGISTRATION_EMAIL
+      # Demo only. Route all outbound mail to this one inbox. Leave empty for normal delivery.
+      - key: MAIL_DEMO_SINK_TO
         sync: false
       - key: GEMINI_API_KEY
         sync: false
@@ -395,6 +395,8 @@ services:
         value: /api/v1
       - key: NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN
         value: ""
+      - key: NEXT_PUBLIC_DEMO_MAIL_SINK
+        value: "true"
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
     branch: render/unipass-20261220

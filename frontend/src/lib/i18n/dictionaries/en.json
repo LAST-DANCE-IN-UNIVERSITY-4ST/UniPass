@@ -628,6 +628,11 @@
     "permFraudView": "View fraud alerts"
   },
   "auth": {
+    "demoMail": {
+      "title": "Demo",
+      "notice": "Use test data only. Your email is your login ID. All codes and emails go to the shared UniPass demo inbox.",
+      "code": "Check the shared UniPass demo inbox for the 6-digit code."
+    },
     "login": {
       "systemTitle": "Log in",
       "systemSubtitle": "Please log in to continue using the interconnected ticket system.",
@@ -1652,6 +1657,7 @@
     "receiptChannelApp": "UniPass app",
     "receiptBalance": "Balance after transaction",
     "receiptEmailed": "Receipt sent to {{email}}.",
+    "receiptDemoInbox": "Receipt sent to the shared UniPass demo inbox.",
     "receiptEmailFailed": "The receipt email could not be sent. The top-up still succeeded.",
     "receiptDone": "Done",
     "filterType": "Transaction type",

@@ -120,7 +120,11 @@ export function TopUpReceipt({ posted, onClose, direct = false, reference: refer
         ) : null}
       </dl>
       {posted.receiptEmailed === true && posted.receiptEmail ? (
-        <p className="mb-3 mt-3 text-sm text-text">{t("wallet.receiptEmailed", { email: posted.receiptEmail, fallback: "Đã gửi biên lai tới {{email}}." })}</p>
+        <p className="mb-3 mt-3 text-sm text-text">
+          {process.env.NEXT_PUBLIC_DEMO_MAIL_SINK === "true"
+            ? t("wallet.receiptDemoInbox", { fallback: "Đã gửi biên lai đến hộp thư demo chung của UniPass." })
+            : t("wallet.receiptEmailed", { email: posted.receiptEmail, fallback: "Đã gửi biên lai tới {{email}}." })}
+        </p>
       ) : null}
       {posted.receiptEmailed === false ? (
         <p className="mb-3 mt-3 text-sm text-text-muted">{t("wallet.receiptEmailFailed", { fallback: "Chưa gửi được biên lai qua email. Giao dịch vẫn thành công." })}</p>

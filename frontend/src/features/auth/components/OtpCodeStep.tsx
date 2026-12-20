@@ -5,6 +5,7 @@ import { Button, Form, Input } from "antd"
 import { MailOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { OTP_VALID_MINUTES, RESEND_WAIT_SECONDS, useCountdown } from "../hooks/useCountdown"
+import { DEMO_MAIL_SINK } from "./DemoMailNotice"
 
 export interface OtpCodeStepProps {
   /** Where the code went, shown above the field. */
@@ -55,7 +56,11 @@ export function OtpCodeStep({ intro, submitLabel, loading, onSubmit, onResend }:
       <div className="flex items-start gap-3 p-3 rounded-md bg-surface-muted border border-border text-sm text-text">
         <MailOutlined className="text-primary text-base mt-0.5" aria-hidden />
         <div className="m-0">
-          <p className="m-0">{intro}</p>
+          <p className="m-0">
+            {DEMO_MAIL_SINK
+              ? t("auth.demoMail.code", { fallback: "Kiểm tra hộp thư demo chung của UniPass để tìm mã 6 chữ số." })
+              : intro}
+          </p>
           <p className="mt-1 mb-0 text-text-muted">
             {t("auth.otp.validFor", { minutes: OTP_VALID_MINUTES, fallback: "Mã có hiệu lực {{minutes}} phút và chỉ dùng được một lần." })}
           </p>

@@ -35,6 +35,7 @@ import vn.unipass.enums.NotificationChannel;
 import vn.unipass.enums.NotificationStatus;
 import vn.unipass.enums.NotificationTemplateCode;
 import vn.unipass.exception.AppException;
+import vn.unipass.mail.DemoMailSink;
 import vn.unipass.repository.NotificationPreferenceRepository;
 import vn.unipass.repository.NotificationRepository;
 import vn.unipass.repository.NotificationTemplateRepository;
@@ -70,6 +71,7 @@ public class NotificationPublisherImpl implements NotificationPublisher {
     NotificationProperties properties;
     ObjectMapper objectMapper;
     Clock clock;
+    DemoMailSink demoMailSink;
 
     /** A rendered row waiting to be saved, with the template it came from. */
     private record Rendered(NotificationTemplate template, RenderedNotification text) {}
@@ -146,6 +148,15 @@ public class NotificationPublisherImpl implements NotificationPublisher {
         if (templates.isEmpty()) {
             warn("publish", "No active template for " + event.code() + "; nothing sent");
             return Optional.of(List.of());
+        }
+        // Direct top-ups already have a receipt. Queue one demo ZaloPay email through the normal preference and retry rules.
+        if (event.code() == NotificationTemplateCode.WALLET_TOPUP && demoMailSink.active()
+                && event.text() != null && "ZaloPay".equals(event.text().get("method"))
+                && templates.stream().noneMatch(t -> t.getChannel() == NotificationChannel.EMAIL)) {
+            templates = new ArrayList<>(templates);
+            templateRepository.findByTemplateCodeAndActiveTrue("WALLET_TOPUP_DEMO").stream()
+                    .filter(t -> t.getChannel() == NotificationChannel.EMAIL)
+                    .forEach(templates::add);
         }
         List<Rendered> rendered = new ArrayList<>();
         for (NotificationTemplate template : templates) {

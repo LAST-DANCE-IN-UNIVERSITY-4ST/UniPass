@@ -12,6 +12,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { PolicyLink } from "../../policy/components/PolicyLink"
 import { authErrorMessage } from "../lib/authErrorMessage"
 import { destinationFor } from "../lib/destination"
+import { DEMO_MAIL_SINK, DemoMailNotice } from "./DemoMailNotice"
 import { OtpCodeStep } from "./OtpCodeStep"
 import { PasswordPolicyHint, newPasswordRule } from "./PasswordPolicyHint"
 
@@ -114,9 +115,13 @@ export function RegisterForm() {
           <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight m-0">
             {t("auth.register.title", { fallback: "Đăng ký tài khoản hành khách" })}
           </h1>
-          <p className="text-sm text-text-muted mt-1.5 mb-0">
-            {t("auth.register.subtitle", { fallback: "Đăng ký bằng email, xác minh bằng mã gửi về hộp thư." })}
-          </p>
+          {DEMO_MAIL_SINK ? (
+            step === "account" && <DemoMailNotice />
+          ) : (
+            <p className="text-sm text-text-muted mt-1.5 mb-0">
+              {t("auth.register.subtitle", { fallback: "Đăng ký bằng email, xác minh bằng mã gửi về hộp thư." })}
+            </p>
+          )}
         </div>
 
         <Steps

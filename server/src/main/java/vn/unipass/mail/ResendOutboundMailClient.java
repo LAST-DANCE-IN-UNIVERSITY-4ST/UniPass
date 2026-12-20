@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
@@ -20,6 +21,7 @@ import org.springframework.web.client.RestTemplate;
 
 /** Resend over HTTPS. The key and OTP may only be sent to the Resend API. */
 @Component
+@Qualifier("mailTransport")
 @ConditionalOnProperty(name = "unipass.mail.transport", havingValue = "resend_api")
 public class ResendOutboundMailClient implements OutboundMailClient {
 

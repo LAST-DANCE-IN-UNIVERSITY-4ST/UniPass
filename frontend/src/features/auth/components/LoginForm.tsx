@@ -14,6 +14,7 @@ import type { CurrentUser } from "../../../types/auth"
 import { authErrorMessage, serverErrorCode } from "../lib/authErrorMessage"
 import { demoStaffGroups, type DemoStaffGroup } from "../lib/demoStaffEmails"
 import { landingFor } from "../lib/destination"
+import { DEMO_MAIL_SINK, DemoMailNotice } from "./DemoMailNotice"
 import { ForgotPasswordModal } from "./ForgotPasswordModal"
 import { StaffOtpModal } from "./StaffOtpModal"
 
@@ -115,11 +116,15 @@ export function LoginForm() {
           <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight m-0">
             {t("auth.login.systemTitle", { fallback: "Đăng nhập" })}
           </h1>
-          <p className="text-sm text-text-muted mt-1.5 mb-0">
-            {t("auth.login.systemSubtitle", {
-              fallback: "Đăng nhập để tiếp tục sử dụng hệ thống vé liên thông.",
-            })}
-          </p>
+          {DEMO_MAIL_SINK ? (
+            <DemoMailNotice />
+          ) : (
+            <p className="text-sm text-text-muted mt-1.5 mb-0">
+              {t("auth.login.systemSubtitle", {
+                fallback: "Đăng nhập để tiếp tục sử dụng hệ thống vé liên thông.",
+              })}
+            </p>
+          )}
         </div>
 
         {notice === "SESSION_ENDED" && (

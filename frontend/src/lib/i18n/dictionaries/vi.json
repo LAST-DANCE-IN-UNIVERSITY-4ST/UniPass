@@ -628,6 +628,11 @@
     "permFraudView": "Xem cảnh báo gian lận"
   },
   "auth": {
+    "demoMail": {
+      "title": "Bản demo",
+      "notice": "Chỉ dùng dữ liệu thử. Email dùng để đăng nhập. Mã OTP và mọi thư đều về hộp thư demo chung của UniPass.",
+      "code": "Kiểm tra hộp thư demo chung của UniPass để tìm mã 6 chữ số."
+    },
     "login": {
       "systemTitle": "Đăng nhập hệ thống",
       "systemSubtitle": "Vui lòng đăng nhập để tiếp tục sử dụng hệ thống vé liên thông.",
@@ -1652,6 +1657,7 @@
     "receiptChannelApp": "Ứng dụng UniPass",
     "receiptBalance": "Số dư sau giao dịch",
     "receiptEmailed": "Đã gửi biên lai tới {{email}}.",
+    "receiptDemoInbox": "Đã gửi biên lai đến hộp thư demo chung của UniPass.",
     "receiptEmailFailed": "Chưa gửi được biên lai qua email. Giao dịch vẫn thành công.",
     "receiptDone": "Hoàn tất",
     "filterType": "Loại giao dịch",

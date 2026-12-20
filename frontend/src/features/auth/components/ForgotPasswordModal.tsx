@@ -6,6 +6,7 @@ import { LockOutlined, MailOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { requestPasswordReset, resetPassword, verifyPasswordResetOtp } from "../../../services/authService"
 import { authErrorMessage } from "../lib/authErrorMessage"
+import { DEMO_MAIL_SINK, DemoMailNotice } from "./DemoMailNotice"
 import { OtpCodeStep } from "./OtpCodeStep"
 import { PasswordPolicyHint, newPasswordRule } from "./PasswordPolicyHint"
 
@@ -117,6 +118,7 @@ function ForgotPasswordFlow({ initialEmail, onSuccess }: ForgotPasswordFlowProps
         ]}
       />
 
+      {DEMO_MAIL_SINK && step === "email" && <DemoMailNotice />}
       {error && <Alert type="error" showIcon title={error} />}
 
       {step === "email" && (
