@@ -138,7 +138,7 @@ function LogScreen() {
     try {
       setLoggingOut(true)
       await logout()
-      anonymous()
+      anonymous(true)
       router.replace("/login")
     } catch {
       setError(t("layout.logoutError", { fallback: "Đăng xuất thất bại. Vui lòng thử lại." }))

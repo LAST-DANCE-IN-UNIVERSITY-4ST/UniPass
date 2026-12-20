@@ -14,9 +14,11 @@ export interface AuthState {
   status: SessionStatus
   user: CurrentUser | null
   notice: SessionNotice | null
+  /** True after the person chose to log out: the login page then must not remember the page they left (`?next=`). */
+  loggedOut: boolean
   signedIn: (user: CurrentUser) => void
   passwordChangeRequired: () => void
-  anonymous: () => void
+  anonymous: (loggedOut?: boolean) => void
   sessionEnded: () => void
   consumeNotice: () => SessionNotice | null
 }
@@ -29,10 +31,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   status: "unknown",
   user: null,
   notice: null,
+  loggedOut: false,
   signedIn: (user) =>
-    set({ status: user.mustChangePassword ? "passwordChangeRequired" : "authenticated", user, notice: null }),
+    set({ status: user.mustChangePassword ? "passwordChangeRequired" : "authenticated", user, notice: null, loggedOut: false }),
   passwordChangeRequired: () => set((state) => ({ status: "passwordChangeRequired", user: state.user })),
-  anonymous: () => set({ status: "anonymous", user: null }),
+  anonymous: (loggedOut = false) => set({ status: "anonymous", user: null, loggedOut }),
   sessionEnded: () => set({ status: "anonymous", user: null, notice: "SESSION_ENDED" }),
   consumeNotice: () => {
     const notice = get().notice

@@ -61,7 +61,7 @@ export function ChangePasswordForm({ inAppShell = false }: ChangePasswordFormPro
     setError(null)
     try {
       await logout()
-      useAuthStore.getState().anonymous()
+      useAuthStore.getState().anonymous(true)
       router.replace("/login")
     } catch (err) {
       setError(authErrorMessage(err, t))

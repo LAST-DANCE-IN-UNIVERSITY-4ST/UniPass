@@ -46,7 +46,7 @@ export function AppHeader({ collapsed = false, onToggleCollapse, onOpenDrawer }:
     try {
       setLoggingOut(true)
       await logout()
-      anonymous()
+      anonymous(true)
       router.replace("/login")
     } catch {
       message.error(t("layout.logoutError", { fallback: "Đăng xuất thất bại. Vui lòng thử lại." }))

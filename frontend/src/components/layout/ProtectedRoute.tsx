@@ -21,11 +21,13 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const pathname = usePathname()
   const status = useAuthStore((s) => s.status)
   const user = useAuthStore((s) => s.user)
+  const loggedOut = useAuthStore((s) => s.loggedOut)
 
   useEffect(() => {
     if (status === "anonymous") {
       // Remember the page, so a link from an email opens it after login (UNI-98 Q5 B).
-      router.replace(loginHrefFor(pathname, window.location.search))
+      // After a chosen logout the next person must not land on the page this one left (an account of another operator gets 403).
+      router.replace(loggedOut ? "/login" : loginHrefFor(pathname, window.location.search))
       return
     }
     if (status === "passwordChangeRequired") {
@@ -39,7 +41,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
         router.replace(destinationFor(user))
       }
     }
-  }, [status, user, pathname, router])
+  }, [status, user, loggedOut, pathname, router])
 
   if (
     status === "unknown" ||
