@@ -12,7 +12,7 @@ import type { DashboardFilter } from "./dashboardFilter"
 import { downloadCsv, toCsv } from "./csv"
 import { exportDocument, exportTable, type DocumentExportPayload, type TableExportPayload } from "./tableExport"
 import { formatWhen } from "./dashboardFormat"
-import { faultyJourneyCount, intermodalPairRides, intermodalPercent, passengerCount } from "./statsMetrics"
+import { faultyJourneyCount, intermodalPercent, intermodalRides, passengerCount } from "./statsMetrics"
 
 const EXCEPTION_KIND_FALLBACK: Record<StaffExceptionKind, string> = {
   TAP_DENIED: "Quẹt bị từ chối",
@@ -199,8 +199,8 @@ export function buildOverviewExport(data: StaffAnalytics, filter: DashboardFilte
   const kpiRows: DocumentExportPayload["sections"][number]["rows"] = [
     [t("dashboard.stats.kpi.passengers", { fallback: "Lượt khách (quẹt lên)" }), passengerCount(data).toLocaleString("vi-VN")],
     [
-      t("dashboard.stats.kpi.intermodal", { fallback: "Lượt liên thông (ước lượng)" }),
-      `${intermodalPairRides(data).toLocaleString("vi-VN")}${intermodalNote ? ` (${intermodalNote})` : ""}`,
+      t("dashboard.stats.kpi.intermodal", { fallback: "Lượt liên thông" }),
+      `${intermodalRides(data)?.toLocaleString("vi-VN") ?? "—"}${intermodalNote ? ` (${intermodalNote})` : ""}`,
     ],
     [t("dashboard.stats.kpi.faulty", { fallback: "Hành trình lỗi" }), faultyJourneyCount(data).toLocaleString("vi-VN")],
     [t("dashboard.stats.kpi.tapIn", { fallback: "Lượt quẹt lên" }), data.totals.tapIn.toLocaleString("vi-VN")],

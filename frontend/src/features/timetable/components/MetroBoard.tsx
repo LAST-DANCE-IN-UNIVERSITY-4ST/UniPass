@@ -3,14 +3,23 @@
 import { useEffect, useMemo, useState } from "react"
 import { Alert, Empty, Spin } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getMetroStation, listMetroLines } from "../../../services/timetableService"
 import type { MetroLine, MetroStationTimetable } from "../../../types/timetable"
-import { catalogRouteCode, dayTypeOf, formatSlash, isoDate, minutesOf, periodOf, type Period } from "../lib/schedule"
+import {
+  catalogRouteCode,
+  dayTypeOf,
+  formatSlash,
+  isoDate,
+  metroOutboundLabel,
+  minutesOf,
+  outboundMetroDepartures,
+  periodOf,
+  type Period,
+} from "../lib/schedule"
 import { CatalogLineMap } from "./CatalogLineMap"
 import { ChoiceChip, TripSheet, TripTimeline, type TimelineTrip, type TripFact } from "./ScheduleParts"
-
-type Direction = "outbound" | "inbound"
 
 /** Published trains at one Hanoi Metro station. Display and trip suggestion only. */
 export function MetroBoard({
@@ -30,7 +39,6 @@ export function MetroBoard({
   const [lines, setLines] = useState<MetroLine[]>([])
   const [lineCode, setLineCode] = useState<string | null>(null)
   const [slug, setSlug] = useState<string | null>(null)
-  const [direction, setDirection] = useState<Direction>("outbound")
   const [detail, setDetail] = useState<MetroStationTimetable | null>(null)
   const [listLoading, setListLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -61,13 +69,13 @@ export function MetroBoard({
     }
   }, [t])
 
-  const needle = query.trim().toLowerCase()
+  const needle = shortDashes(query).trim().toLowerCase()
   const visibleLines = lines.filter((line) => {
     if (!needle) return true
     return (
       line.lineCode.toLowerCase().includes(needle) ||
-      line.lineName.toLowerCase().includes(needle) ||
-      line.stations.some((station) => station.stationName.toLowerCase().includes(needle))
+      shortDashes(line.lineName).toLowerCase().includes(needle) ||
+      line.stations.some((station) => shortDashes(station.stationName).toLowerCase().includes(needle))
     )
   })
   const line = visibleLines.find((item) => item.lineCode === lineCode) ?? visibleLines[0] ?? null
@@ -82,7 +90,7 @@ export function MetroBoard({
 
   useEffect(() => {
     if (!needle || !line) return
-    const hit = line.stations.find((station) => station.stationName.toLowerCase().includes(needle))
+    const hit = line.stations.find((station) => shortDashes(station.stationName).toLowerCase().includes(needle))
     if (hit) setSlug(hit.stationSlug)
   }, [needle, line])
 
@@ -110,23 +118,14 @@ export function MetroBoard({
     }
   }, [lineCode, slug, dayType, t])
 
-  useEffect(() => {
-    if (!detail) return
-    if (detail.departures.some((row) => row.directionCode === direction)) return
-    const other = detail.departures.find((row) => row.directionCode !== direction)
-    if (other) setDirection(other.directionCode)
-  }, [detail, direction])
-
   const isToday = isoDate(day) === isoDate(new Date())
   const stationName = detail?.stationName ?? ""
-
-  const destOf = (value: Direction): string =>
-    detail?.departures.find((row) => row.directionCode === value && row.destName)?.destName ?? ""
+  const sourceDate = line ? formatSlash(line.fetchedOn) : ""
+  const departures = useMemo(() => detail ? outboundMetroDepartures(detail) : [], [detail])
 
   const trips = useMemo(() => {
     if (!detail) return []
-    return detail.departures
-      .filter((row) => row.directionCode === direction)
+    return departures
       .filter((row) => period === "all" || periodOf(row.departTime) === period)
       .map((row) => {
         const wait = isToday ? minutesOf(row.departTime) - nowMinutes : null
@@ -156,16 +155,6 @@ export function MetroBoard({
           runFrom: row.originName ?? stationName,
           runTo: row.destName ?? "",
           extras: [
-            detail.hoursStart && detail.hoursEnd
-              ? {
-                  label: t("recommendation.metroHours", {
-                    start: detail.hoursStart,
-                    end: detail.hoursEnd,
-                    fallback: "Ga mở {{start}}–{{end}}",
-                  }),
-                  value: `${detail.hoursStart}–${detail.hoursEnd}`,
-                }
-              : null,
             detail.frequencyText
               ? { label: t("recommendation.frequencyLabel", { fallback: "Tần suất" }), value: detail.frequencyText }
               : null,
@@ -174,10 +163,9 @@ export function MetroBoard({
               : null,
           ].filter((item): item is { label: string; value: string } => item !== null),
           note: t("recommendation.metroSource", {
-            date: line ? formatSlash(line.fetchedOn) : "",
+            date: sourceDate,
             fallback: "Nguồn metrohanoi.vn, chụp ngày {{date}}. Giờ tại ga, không dùng để tính cước.",
           }),
-          sourceUrl: detail.sourceUrl,
           waitMinutes: wait,
         }
         const item: TimelineTrip = {
@@ -194,7 +182,7 @@ export function MetroBoard({
         return item
       })
       .filter((item) => !upcomingOnly || !item.past)
-  }, [detail, direction, period, isToday, nowMinutes, day, dayType, stationName, upcomingOnly, line, t])
+  }, [detail, departures, period, isToday, nowMinutes, day, dayType, stationName, upcomingOnly, sourceDate, t])
 
   const nextIndex = trips.findIndex((item) => !item.past)
   const timeline = trips.map((item, index) => ({ ...item, next: isToday && index === nextIndex && nextIndex >= 0 }))
@@ -219,7 +207,6 @@ export function MetroBoard({
                 onClick={() => {
                   setLineCode(item.lineCode)
                   setSlug(item.stations[0]?.stationSlug ?? null)
-                  setDirection("outbound")
                 }}
               >
                 {`${item.lineCode} · ${item.lineName}`}
@@ -247,7 +234,7 @@ export function MetroBoard({
                       <span className={`relative z-10 h-3 w-3 rounded-full border-2 border-metro ${active ? "bg-metro" : "bg-surface"}`} aria-hidden />
                     </span>
                     <span className={`mt-1 line-clamp-2 px-1 text-xs font-semibold ${active ? "text-primary-dark" : "text-text-muted"}`}>
-                      {station.stationName}
+                      {shortDashes(station.stationName)}
                     </span>
                   </button>
                 )
@@ -264,19 +251,12 @@ export function MetroBoard({
             <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
               <div>
                 <h3 className="m-0 text-base font-bold text-text">
-                  {detail.lineCode} · {detail.stationName}
+                  {detail.lineCode} · {shortDashes(detail.stationName)}
                 </h3>
-                {detail.address ? <p className="m-0 mt-1 text-sm text-text-muted">{detail.address}</p> : null}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {(["outbound", "inbound"] as const).map((value) => (
-                  <ChoiceChip key={value} active={direction === value} onClick={() => setDirection(value)}>
-                    {t(value === "outbound" ? "recommendation.metroOutbound" : "recommendation.metroInbound", {
-                      dest: destOf(value),
-                      fallback: value === "outbound" ? "Chiều đi · {{dest}}" : "Chiều về · {{dest}}",
-                    })}
-                  </ChoiceChip>
-                ))}
+                {detail.address ? <p className="m-0 mt-1 text-sm text-text-muted">{shortDashes(detail.address)}</p> : null}
+                {departures.length > 0 ? (
+                  <p className="m-0 mt-1 text-sm font-semibold text-primary-dark">{metroOutboundLabel(departures, t)}</p>
+                ) : null}
               </div>
 
               {nextTrip ? (
@@ -291,7 +271,7 @@ export function MetroBoard({
                       : t("recommendation.firstOfDay", { fallback: "Chuyến đầu ngày" })}
                   </span>
                   <span className="mt-1 block text-3xl font-bold tabular-nums text-text">{nextTrip.time}</span>
-                  <span className="mt-1 block text-sm text-text">{nextTrip.title}</span>
+                  <span className="mt-1 block text-sm text-text">{shortDashes(nextTrip.title)}</span>
                 </button>
               ) : null}
             </div>
@@ -300,7 +280,11 @@ export function MetroBoard({
             </div>
             <div className="min-w-0 xl:col-start-1">
               {timeline.length === 0 ? (
-                <Empty description={t("recommendation.metroEmptyDirection", { fallback: "Chiều này không có chuyến tại ga." })} />
+                <Empty
+                  description={departures.length > 0
+                    ? t("recommendation.noTrips", { fallback: "Không có chuyến khớp bộ lọc." })
+                    : t("recommendation.metroEmptyDirection", { fallback: "Ga này không có chuyến chiều đi." })}
+                />
               ) : (
                 <TripTimeline trips={timeline} onSelect={setSelected} />
               )}

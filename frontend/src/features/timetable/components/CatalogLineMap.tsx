@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { fetchRouteStopSequence, listRoutes } from "../../../services/networkCatalogService"
 import type { RouteStopSequenceDto } from "../../../types/routeDiagram"
 import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
@@ -45,12 +46,10 @@ export function CatalogLineMap({ catalogRouteCode }: { catalogRouteCode: string 
   if (!sequence || sequence.stops.length === 0) return null
 
   const metro = sequence.routeCode.toUpperCase().startsWith("METRO")
-  const first = sequence.stops[0]
-  const last = sequence.stops[sequence.stops.length - 1]
   const stops: RouteMapStop[] = sequence.stops.map((stop) => ({
     id: stop.stopId,
     code: stop.stopCode,
-    name: stop.stopName,
+    name: shortDashes(stop.stopName),
     latitude: stop.latitude,
     longitude: stop.longitude,
     kind: stop.terminal ? "terminal" : "stop",
@@ -61,7 +60,7 @@ export function CatalogLineMap({ catalogRouteCode }: { catalogRouteCode: string 
       <div className="border-b border-border px-4 py-3">
         <h3 className="m-0 text-sm font-bold text-text">{t("recommendation.lineMapTitle", { fallback: "Lộ trình trên bản đồ" })}</h3>
         <p className="m-0 mt-1 text-xs text-text-muted">
-          {first?.stopName} → {last?.stopName}
+          {stops[0].name} → {stops[stops.length - 1].name}
           {" · "}
           {t("recommendation.lineMapStops", { count: sequence.stops.length, fallback: "{{count}} điểm dừng" })}
         </p>

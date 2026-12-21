@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -38,7 +39,7 @@ import vn.unipass.service.StaffAnalyticsService;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StaffAnalyticsController {
 
-    private static final String SCOPE_NOTE = " Operator staff (Transeco, Metro) see only their own mode; Fare Management Center staff see the whole network and may "
+    private static final String SCOPE_NOTE = " Operator staff see only their own mode. Staff with network-wide access, including system administrators, may "
             + "filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.";
 
     StaffAnalyticsService staffAnalyticsService;
@@ -156,6 +157,27 @@ public class StaffAnalyticsController {
         return ApiResponse.success(ResponseMessage.STAFF_EXCEPTIONS_SUCCESS,
                 staffAnalyticsService.exceptions(from, to, mode, routeIds, stopId, kind, routeCode, stopName, detail, businessDate, occurredFrom, occurredTo,
                         sortBy, sortDir, page, size));
+    }
+
+    @Operation(summary = "Staff exception counts by kind",
+            description = "Counts for TAP_DENIED, RIDE_OVERDUE, RIDE_EXIT_INFERRED and FRAUD_ALERT, including zeros. "
+                    + "Uses the exception table filters except kind, sorting and pagination." + SCOPE_NOTE)
+    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+    @GetMapping("/exceptions/summary")
+    public ApiResponse<Map<String, Long>> exceptionSummary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) List<Integer> routeIds,
+            @RequestParam(required = false) Integer stopId,
+            @RequestParam(required = false) List<String> routeCode,
+            @RequestParam(required = false) List<String> stopName,
+            @RequestParam(required = false) List<String> detail,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) List<LocalDate> businessDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate occurredFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate occurredTo) {
+        return ApiResponse.success(ResponseMessage.STAFF_EXCEPTIONS_SUCCESS,
+                staffAnalyticsService.exceptionSummary(from, to, mode, routeIds, stopId, routeCode, stopName, detail, businessDate, occurredFrom, occurredTo));
     }
 
     @Operation(summary = "Staff exception column filter values",

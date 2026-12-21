@@ -55,9 +55,6 @@ type Props = {
 export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDrill }: Props) {
   const { t } = useTranslation()
   const [drill, setDrill] = useState<DrillState>(null)
-  // Operator staff (Transerco, Metro) see a single mode, so a per-mode breakdown means nothing; only the Fare Management Center sees it.
-  const showModeBreakdown = data.modeFilterAllowed
-
   const modeWidths = useResizableColumnWidths({ mode: 180, rides: 120, share: 120 })
   const groupWidths = useResizableColumnWidths({ ordinal: 56, group: 220, rides: 120, share: 120 })
   const routeWidths = useResizableColumnWidths({ ordinal: 56, route: 280, rides: 112 })
@@ -67,33 +64,35 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
       data.trend.map((point) => ({
         key: point.bucket,
         label: bucketLabel(point.bucket, data.granularity),
-        passengers: point.tapIn,
+        tapIn: point.tapIn,
+        tapOut: point.tapOut,
       })),
     [data.granularity, data.trend],
   )
 
-  const modeShare = data.byMode.map((row) => ({
-    name: row.modeName,
-    code: row.modeCode,
-    value: row.rides,
-  }))
-  const totalRides = modeShare.reduce((sum, row) => sum + row.value, 0)
+  // Operator staff (Transerco, Metro) see a single mode, so a per-mode breakdown means nothing; only the Fare Management Center sees it.
+  const showModeShare = data.modeFilterAllowed
+  const modeShare = showModeShare
+    ? data.byMode.map((row) => ({ name: row.modeName, code: row.modeCode, value: row.rides }))
+    : []
+  const totalRides = data.byMode.reduce((sum, row) => sum + row.rides, 0)
 
   const modeDetails = useMemo((): OverviewModeDetailRow[] => {
+    if (!showModeShare) return []
     return data.byMode.map((row) => ({
       modeName: row.modeName,
       modeCode: row.modeCode,
       rides: row.rides,
       ridePct: totalRides > 0 ? Math.round((row.rides * 1000) / totalRides) / 10 : 0,
     }))
-  }, [data.byMode, totalRides])
+  }, [data.byMode, showModeShare, totalRides])
 
   const passengerGroups = (data.byPassengerGroup ?? []).map((row) => ({
     code: row.groupCode,
     name: t(`dashboard.stats.passengerGroup.${row.groupCode}`, { fallback: row.groupName }),
     value: row.rides,
   }))
-  const totalGroupRides = passengerGroups.reduce((sum, row) => sum + row.value, 0)
+  const totalGroupRides = (data.byPassengerGroup ?? []).reduce((sum, row) => sum + row.rides, 0)
 
   const passengerGroupDetails = useMemo((): OverviewPassengerGroupRow[] => {
     return [...(data.byPassengerGroup ?? [])]
@@ -299,8 +298,8 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
         title={t("dashboard.stats.trendPassengers", { fallback: "Lượt khách theo thời gian" })}
         hint={
           data.granularity === "HOUR"
-            ? t("dashboard.stats.trendHour", { fallback: "Theo giờ trong ngày, lượt quẹt lên được chấp nhận" })
-            : t("dashboard.stats.trendDay", { fallback: "Theo ngày, lượt quẹt lên được chấp nhận" })
+            ? t("dashboard.stats.trendHour", { fallback: "Theo giờ trong ngày, lượt lên và lượt xuống được chấp nhận" })
+            : t("dashboard.stats.trendDay", { fallback: "Theo ngày, lượt lên và lượt xuống được chấp nhận" })
         }
       >
         {trend.length === 0 ? (
@@ -312,15 +311,26 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                 <YAxis tick={{ fontSize: 11 }} width={48} allowDecimals={false} />
-                <Tooltip />
-                <Legend />
+                <Tooltip itemSorter="dataKey" />
+                <Legend itemSorter="dataKey" iconType="plainline" iconSize={22} />
                 <Line
                   type="monotone"
-                  dataKey="passengers"
+                  dataKey="tapIn"
                   name={t("dashboard.stats.kpi.passengers", { fallback: "Lượt khách (quẹt lên)" })}
                   stroke="var(--color-primary)"
                   strokeWidth={2}
-                  dot={false}
+                  dot={trend.length === 1 ? { r: 5, fill: "var(--color-primary)" } : false}
+                  activeDot={{ r: 6 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="tapOut"
+                  name={t("dashboard.stats.kpi.alightings", { fallback: "Lượt khách (quẹt xuống)" })}
+                  stroke="var(--color-info)"
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  dot={trend.length === 1 ? { r: 3, fill: "var(--color-info)", stroke: "var(--color-surface)" } : false}
+                  activeDot={{ r: 3, strokeWidth: 1 }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -330,40 +340,40 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
 
       <StatsPanel
         title={
-          showModeBreakdown
+          showModeShare
             ? t("dashboard.stats.modeShareTitle", { fallback: "Tỷ trọng lượt khách theo phương tiện" })
-            : t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })
+            : t("dashboard.stats.kpi.completed", { fallback: "Chuyến hoàn tất" })
         }
-        hint={showModeBreakdown ? t("dashboard.stats.byModeHint", { fallback: "Số chuyến hoàn tất theo phương tiện" }) : undefined}
+        hint={showModeShare ? t("dashboard.stats.byModeHint", { fallback: "Số chuyến hoàn tất theo phương tiện" }) : undefined}
       >
-        {(showModeBreakdown ? modeShare.length === 0 || totalRides === 0 : passengerGroups.length === 0 || totalGroupRides === 0) ? (
+        {totalRides === 0 ? (
           <Empty description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
         ) : (
           <div className="flex flex-col gap-4">
-            <div className={`grid grid-cols-1 gap-4 ${showModeBreakdown ? "lg:grid-cols-2" : ""}`}>
-              {showModeBreakdown ? (
-              <div className="flex min-w-0 flex-col">
-                <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
-                  {t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}
-                </p>
-                <div className="h-56 w-full" role="img" aria-label={t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={modeShare} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
-                        {modeShare.map((entry) => (
-                          <Cell key={entry.code} fill={MODE_COLORS[entry.code] ?? "var(--color-primary)"} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value) => pieTooltipWithShare(Number(value), totalRides)} />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
+            <div className={showModeShare ? "grid grid-cols-1 gap-4 lg:grid-cols-2" : undefined}>
+              {showModeShare ? (
+                <div className="flex min-w-0 flex-col">
+                  <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
+                    {t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}
+                  </p>
+                  <div className="h-56 w-full" role="img" aria-label={t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={modeShare} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
+                          {modeShare.map((entry) => (
+                            <Cell key={entry.code} fill={MODE_COLORS[entry.code] ?? "var(--color-primary)"} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value) => pieTooltipWithShare(Number(value), totalRides)} />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
-              </div>
               ) : null}
 
               <div className="flex min-w-0 flex-col">
-                {showModeBreakdown ? (
+                {showModeShare ? (
                   <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
                     {t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}
                   </p>
@@ -388,35 +398,35 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
               </div>
             </div>
 
-            {showModeBreakdown ? (
-            <section aria-labelledby="mode-share-detail-heading">
-              <h4 id="mode-share-detail-heading" className="m-0 mb-2 text-xs font-semibold text-text-muted">
-                {t("dashboard.stats.modeShareDetailTitle", { fallback: "Chi tiết theo phương tiện" })}
-              </h4>
-              <Table
-                size="small"
-                rowKey="modeCode"
-                pagination={false}
-                dataSource={modeDetails}
-                columns={modeColumns}
-                locale={tableLocale}
-                scroll={{ x: modeWidths.scrollX }}
-                summary={() =>
-                  modeDetails.length > 0 ? (
-                    <Table.Summary.Row>
-                      <Table.Summary.Cell index={0}>{t("dashboard.stats.revenueTrendTotal", { fallback: "Tổng" })}</Table.Summary.Cell>
-                      <Table.Summary.Cell index={1} align="right">
-                        {totalRides.toLocaleString("vi-VN")}
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={2} align="right">
-                        100%
-                      </Table.Summary.Cell>
-                    </Table.Summary.Row>
-                  ) : null
-                }
-                {...modeWidths.tableLayout}
-              />
-            </section>
+            {showModeShare ? (
+              <section aria-labelledby="mode-share-detail-heading">
+                <h4 id="mode-share-detail-heading" className="m-0 mb-2 text-xs font-semibold text-text-muted">
+                  {t("dashboard.stats.modeShareDetailTitle", { fallback: "Chi tiết theo phương tiện" })}
+                </h4>
+                <Table
+                  size="small"
+                  rowKey="modeCode"
+                  pagination={false}
+                  dataSource={modeDetails}
+                  columns={modeColumns}
+                  locale={tableLocale}
+                  scroll={{ x: modeWidths.scrollX }}
+                  summary={() =>
+                    modeDetails.length > 0 ? (
+                      <Table.Summary.Row>
+                        <Table.Summary.Cell index={0}>{t("dashboard.stats.revenueTrendTotal", { fallback: "Tổng" })}</Table.Summary.Cell>
+                        <Table.Summary.Cell index={1} align="right">
+                          {totalRides.toLocaleString("vi-VN")}
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={2} align="right">
+                          100%
+                        </Table.Summary.Cell>
+                      </Table.Summary.Row>
+                    ) : null
+                  }
+                  {...modeWidths.tableLayout}
+                />
+              </section>
             ) : null}
 
             {passengerGroupDetails.length > 0 && totalGroupRides > 0 ? (

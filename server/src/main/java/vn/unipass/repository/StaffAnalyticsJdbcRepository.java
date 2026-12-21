@@ -6,12 +6,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.unipass.domain.ride.StaffAnalyticsFilter;
 import vn.unipass.domain.ride.StaffExceptionColumnFilter;
@@ -41,6 +47,7 @@ public class StaffAnalyticsJdbcRepository {
     private static final String VIETNAM = "Asia/Ho_Chi_Minh";
 
     JdbcTemplate jdbcTemplate;
+    NamedParameterJdbcTemplate namedJdbcTemplate;
 
     /** A where clause with its arguments, built once per call. */
     private record Where(String sql, List<Object> args) {
@@ -128,8 +135,49 @@ public class StaffAnalyticsJdbcRepository {
         return all;
     }
 
+    public record IntermodalCounts(long current, long previous) {}
+
+    /**
+     * Count each bus–metro change on the second ride's business date (docs/database/07-afc-events-rides.md §4.3).
+     * Sequence all rides first. Filtering out an intermediate ride would make unrelated legs look consecutive.
+     */
+    public IntermodalCounts intermodalCounts(StaffAnalyticsFilter current, LocalDate previousFrom, int windowMinutes) {
+        Where ride = rideWhere(current.withPeriod(previousFrom, current.to()));
+        // Include the preceding day for a connection across midnight at the start of the comparison period.
+        LocalDate contextFrom = previousFrom.atStartOfDay().minusMinutes(windowMinutes).toLocalDate();
+        String sql = """
+                with sequenced as (
+                    select r.BusinessDate, r.RouteId, r.OriginStopId, r.DestinationStopId,
+                           r.ModeId, r.BoardedAt, r.AlightedAt, r.Status,
+                           lag(r.ModeId) over passenger_rides as previous_mode,
+                           lag(case when r.Status = 'COMPLETED' and r.AlightedAt >= r.BoardedAt
+                                    then r.AlightedAt end) over passenger_rides as previous_exit
+                    from tblRide r
+                    left join tblTransitAccount ta on r.PassengerId is null and ta.TransitAccountId = r.TransitAccountId
+                    where r.BusinessDate between ? and ?
+                      and coalesce(r.PassengerId, ta.PassengerId) is not null
+                    window passenger_rides as (
+                        partition by coalesce(r.PassengerId, ta.PassengerId)
+                        order by r.BoardedAt, r.RideId
+                    )
+                )
+                select count(*) filter (where r.BusinessDate >= ?) as current_count,
+                       count(*) filter (where r.BusinessDate < ?) as previous_count
+                from sequenced r
+                where %s
+                  and r.Status = 'COMPLETED' and r.AlightedAt >= r.BoardedAt
+                  and (r.previous_mode, r.ModeId) in ((1, 2), (2, 1))
+                  and r.BoardedAt between r.previous_exit and r.previous_exit + make_interval(mins => ?)
+                """.formatted(ride.sql());
+        List<Object> args = new ArrayList<>(List.of(contextFrom, current.to(), current.from(), current.from()));
+        args.addAll(ride.args());
+        args.add(windowMinutes);
+        return jdbcTemplate.queryForObject(sql, (rs, i) -> new IntermodalCounts(
+                rs.getLong("current_count"), rs.getLong("previous_count")), args.toArray());
+    }
+
     /** Key figures of one period. {@code overdueBefore}: an open ride boarded before this instant is overdue. */
-    public Totals totals(StaffAnalyticsFilter f, OffsetDateTime overdueBefore) {
+    public Totals totals(StaffAnalyticsFilter f, OffsetDateTime overdueBefore, long intermodalRides) {
         Where tap = tapWhere(f);
         Where ride = rideWhere(f);
         long[] taps = jdbcTemplate.queryForObject(
@@ -150,7 +198,8 @@ public class StaffAnalyticsJdbcRepository {
         Where attempt = attemptWhere(f);
         Long refused = jdbcTemplate.queryForObject("select count(*) from tblTapAttempt a where " + attempt.sql(), Long.class, attempt.args().toArray());
         long denied = taps[2] + (refused == null ? 0L : refused);
-        return new Totals(taps[0], taps[1], denied, rides[0], rides[1], rides[2], rides[3], rides[0] + rides[2] + rides[3], rides[4]);
+        return new Totals(taps[0], taps[1], denied, rides[0], intermodalRides, rides[1], rides[2], rides[3],
+                rides[0] + rides[2] + rides[3], rides[4]);
     }
 
     /** Recorded fare per hour (one day) or per business day, split by mode, on finished rides only. */
@@ -304,128 +353,131 @@ public class StaffAnalyticsJdbcRepository {
             Long tapInId, LocalDate tapInBusinessDate, Long tapOutId, LocalDate tapOutBusinessDate) {
     }
 
-    private static final String RIDE_SELECT = "select r.RideId, r.BusinessDate, r.PassengerId, r.ModeId, rt.RouteCode, rt.RouteName, "
-            + "os.StopName as origin, ds.StopName as destination, r.BoardedAt, r.AlightedAt, r.FareAmountVnd, r.HeldAmountVnd, "
-            + "r.ReleasedAmountVnd, r.DistanceM, r.CoverageType, r.Status, r.TapInId, r.TapInBusinessDate, r.TapOutId, r.TapOutBusinessDate "
-            + "from tblRide r join tblRoute rt on rt.RouteId = r.RouteId left join tblStop os on os.StopId = r.OriginStopId "
-            + "left join tblStop ds on ds.StopId = r.DestinationStopId ";
+    private static final DataClassRowMapper<RideRow> RIDE_MAPPER = DataClassRowMapper.newInstance(RideRow.class);
 
-    private static RideRow rideRow(java.sql.ResultSet rs) throws java.sql.SQLException {
-        return new RideRow(rs.getLong("RideId"), rs.getObject("BusinessDate", LocalDate.class), rs.getObject("PassengerId", UUID.class),
-                rs.getShort("ModeId"), rs.getString("RouteCode"), rs.getString("RouteName"), rs.getString("origin"),
-                rs.getString("destination"), rs.getObject("BoardedAt", OffsetDateTime.class), rs.getObject("AlightedAt", OffsetDateTime.class),
-                (Long) rs.getObject("FareAmountVnd"), (Long) rs.getObject("HeldAmountVnd"), (Long) rs.getObject("ReleasedAmountVnd"),
-                (Integer) rs.getObject("DistanceM"), rs.getString("CoverageType"), rs.getString("Status"),
-                (Long) rs.getObject("TapInId"), rs.getObject("TapInBusinessDate", LocalDate.class),
-                (Long) rs.getObject("TapOutId"), rs.getObject("TapOutBusinessDate", LocalDate.class));
-    }
+    // Both the list and its route-code dropdown use the passenger category on the ride's business date.
+    private static final String PASSENGER_GROUP_JOIN = """
+            left join tblTransitAccount ta on ta.TransitAccountId = r.TransitAccountId
+            left join tblPassenger p on p.PassengerId = coalesce(r.PassengerId, ta.PassengerId)
+            left join lateral (
+                select et.EntitlementCode as code
+                from tblPassengerEntitlement pe
+                join tblEntitlementType et on et.EntitlementTypeId = pe.EntitlementTypeId
+                where pe.PassengerId = p.PassengerId and pe.ApprovalStatus = 'APPROVED'
+                  and r.BusinessDate >= pe.ValidFrom and (pe.ValidTo is null or r.BusinessDate <= pe.ValidTo)
+                order by case et.EntitlementClass when 'FREE' then 0 when 'PRIORITY' then 1 else 2 end,
+                         et.EntitlementCode
+                limit 1
+            ) ent on true
+            cross join lateral (
+                select case
+                    when ent.code is not null then ent.code
+                    when date_part('year', age(r.BusinessDate, p.DateOfBirth)) >= 60 then 'FREE_ELDERLY'
+                    else 'REGULAR'
+                end as group_code
+            ) passenger_group
+            """;
 
-    // The journey status filter as SQL: COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER; null keeps every ride.
-    private static String statusSql(String status) {
-        if (status == null) {
-            return "";
+    public record RidePage(List<RideRow> items, long total) {}
+
+    /** All matching journeys and the requested page share one set of filters and one database snapshot. */
+    public RidePage rides(StaffAnalyticsFilter filter, String status, OffsetDateTime overdueBefore, String passengerGroupCode,
+            List<String> routeCodes, List<String> coverageTypes, int limit, int offset) {
+        var params = new MapSqlParameterSource()
+                .addValue("from", filter.from()).addValue("to", filter.to())
+                .addValue("limit", limit).addValue("offset", offset);
+        List<String> conditions = new ArrayList<>();
+        conditions.add("r.BusinessDate between :from and :to");
+        if (filter.modeId() != null) {
+            conditions.add("r.ModeId = :modeId");
+            params.addValue("modeId", filter.modeId());
         }
-        return switch (status) {
-            case "COMPLETED" -> " and r.Status = 'COMPLETED'";
-            case "IN_PROGRESS" -> " and r.Status = 'OPEN' and r.BoardedAt >= ?";
-            case "OVERDUE" -> " and r.Status = 'OPEN' and r.BoardedAt < ?";
-            case "INFERRED" -> " and r.Status = 'EXIT_INFERRED'";
-            case "OTHER" -> " and r.Status in ('CANCELLED', 'DISPUTED', 'FARE_FAILED')";
-            default -> "";
-        };
-    }
-
-    private static boolean needsCutoff(String status) {
-        return "IN_PROGRESS".equals(status) || "OVERDUE".equals(status);
-    }
-
-    // Same passenger category as byPassengerGroup (docs/database/03 §4.5, §6.1); only appended when filtering journeys by group.
-    private static final String PASSENGER_GROUP_JOIN =
-            " left join tblTransitAccount ta_pg on ta_pg.TransitAccountId = r.TransitAccountId "
-                    + "left join tblPassenger p_pg on p_pg.PassengerId = coalesce(r.PassengerId, ta_pg.PassengerId) "
-                    + "left join lateral ( "
-                    + "    select et.EntitlementCode as code from tblPassengerEntitlement pe "
-                    + "    join tblEntitlementType et on et.EntitlementTypeId = pe.EntitlementTypeId "
-                    + "    where p_pg.PassengerId is not null and pe.PassengerId = p_pg.PassengerId and pe.ApprovalStatus = 'APPROVED' "
-                    + "      and r.BusinessDate >= pe.ValidFrom and (pe.ValidTo is null or r.BusinessDate <= pe.ValidTo) "
-                    + "    order by case et.EntitlementClass when 'FREE' then 0 when 'PRIORITY' then 1 else 2 end, et.EntitlementCode limit 1 "
-                    + ") ent_pg on true cross join lateral (select case when ent_pg.code is not null then ent_pg.code "
-                    + "when p_pg.DateOfBirth is not null and date_part('year', age(r.BusinessDate, p_pg.DateOfBirth)) >= 60 then 'FREE_ELDERLY' "
-                    + "else 'REGULAR' end as pg_code) pg_pick ";
-
-    private record PassengerGroupFilter(String joinSql, String whereSql) {
-        static PassengerGroupFilter none() {
-            return new PassengerGroupFilter("", "");
+        if (!filter.routeIds().isEmpty()) {
+            conditions.add("r.RouteId in (:routeIds)");
+            params.addValue("routeIds", filter.routeIds());
         }
-    }
-
-    private static PassengerGroupFilter passengerGroupFilter(String passengerGroupCode, List<Object> args) {
-        if (passengerGroupCode == null || passengerGroupCode.isBlank()) {
-            return PassengerGroupFilter.none();
+        if (!filter.stopIds().isEmpty()) {
+            conditions.add("(r.OriginStopId in (:stopIds) or r.DestinationStopId in (:stopIds))");
+            params.addValue("stopIds", filter.stopIds());
         }
-        args.add(passengerGroupCode.trim().toUpperCase(Locale.ROOT));
-        return new PassengerGroupFilter(PASSENGER_GROUP_JOIN,
-                " and pg_pick.pg_code = ? and r.Status in ('COMPLETED', 'EXIT_INFERRED')");
-    }
-
-    private static String journeyColumnSql(List<String> routeCodes, List<String> coverageTypes, List<Object> args) {
-        StringBuilder sql = new StringBuilder();
         if (routeCodes != null && !routeCodes.isEmpty()) {
-            sql.append(" and rt.RouteCode in (").append(placeholders(routeCodes.size())).append(")");
-            args.addAll(routeCodes);
+            conditions.add("rt.RouteCode in (:routeCodes)");
+            params.addValue("routeCodes", routeCodes);
         }
         if (coverageTypes != null && !coverageTypes.isEmpty()) {
-            sql.append(" and r.CoverageType in (").append(placeholders(coverageTypes.size())).append(")");
-            args.addAll(coverageTypes);
+            conditions.add("r.CoverageType in (:coverageTypes)");
+            params.addValue("coverageTypes", coverageTypes);
         }
-        return sql.toString();
+
+        switch (status) {
+            case "COMPLETED" -> conditions.add("r.Status = 'COMPLETED'");
+            case "INFERRED" -> conditions.add("r.Status = 'EXIT_INFERRED'");
+            case "IN_PROGRESS", "OVERDUE" -> {
+                conditions.add("r.Status = 'OPEN'");
+                conditions.add("OVERDUE".equals(status) ? "r.BoardedAt < :cutoff" : "r.BoardedAt >= :cutoff");
+                params.addValue("cutoff", overdueBefore);
+            }
+            case "OTHER" -> conditions.add("r.Status in ('CANCELLED', 'DISPUTED', 'FARE_FAILED')");
+            case null, default -> { /* All statuses. */ }
+        }
+
+        String groupJoin = "";
+        if (passengerGroupCode != null && !passengerGroupCode.isBlank()) {
+            groupJoin = PASSENGER_GROUP_JOIN;
+            conditions.add("r.Status in ('COMPLETED', 'EXIT_INFERRED')");
+            conditions.add("passenger_group.group_code = :passengerGroup");
+            params.addValue("passengerGroup", passengerGroupCode.trim().toUpperCase(Locale.ROOT));
+        }
+
+        String sql = """
+                with filtered as (
+                    select r.RideId, r.BusinessDate, r.PassengerId, r.ModeId, rt.RouteCode, rt.RouteName,
+                           r.OriginStopId, r.DestinationStopId, r.BoardedAt, r.AlightedAt,
+                           r.FareAmountVnd, r.HeldAmountVnd, r.ReleasedAmountVnd, r.DistanceM, r.CoverageType, r.Status,
+                           r.TapInId, r.TapInBusinessDate, r.TapOutId, r.TapOutBusinessDate
+                    from tblRide r
+                    join tblRoute rt on rt.RouteId = r.RouteId
+                    %s
+                    where %s
+                ), ride_page as (
+                    select * from filtered
+                    order by BoardedAt desc, RideId desc
+                    limit :limit offset :offset
+                )
+                select totals.total, rp.*, os.StopName as originStopName, ds.StopName as destinationStopName
+                from (select count(*) as total from filtered) totals
+                left join ride_page rp on true
+                left join tblStop os on os.StopId = rp.OriginStopId
+                left join tblStop ds on ds.StopId = rp.DestinationStopId
+                order by rp.BoardedAt desc, rp.RideId desc
+                """.formatted(groupJoin, String.join(" and ", conditions));
+
+        List<RideRow> items = new ArrayList<>();
+        AtomicLong total = new AtomicLong();
+        namedJdbcTemplate.query(sql, params, rs -> {
+            total.set(rs.getLong("total"));
+            if (rs.getObject("RideId") != null) {
+                items.add(RIDE_MAPPER.mapRow(rs, items.size()));
+            }
+        });
+        return new RidePage(items, total.get());
     }
 
     /** Distinct route codes for journey list column filters within the dashboard filter and optional passenger group. */
     public List<String> journeyRouteCodes(StaffAnalyticsFilter f, String passengerGroupCode) {
         Where ride = rideWhere(f);
         List<Object> args = new ArrayList<>(ride.args());
-        PassengerGroupFilter group = passengerGroupFilter(passengerGroupCode, args);
+        String groupJoin = "";
+        String where = ride.sql();
+        if (passengerGroupCode != null && !passengerGroupCode.isBlank()) {
+            groupJoin = PASSENGER_GROUP_JOIN;
+            where += " and passenger_group.group_code = ? and r.Status in ('COMPLETED', 'EXIT_INFERRED')";
+            args.add(passengerGroupCode.trim().toUpperCase(Locale.ROOT));
+        }
         return jdbcTemplate.queryForList(
-                "select distinct rt.RouteCode from tblRide r join tblRoute rt on rt.RouteId = r.RouteId " + group.joinSql()
-                        + "where " + ride.sql() + group.whereSql() + " order by rt.RouteCode",
+                "select distinct rt.RouteCode from tblRide r join tblRoute rt on rt.RouteId = r.RouteId " + groupJoin
+                        + "where " + where + " order by rt.RouteCode",
                 String.class, args.toArray());
-    }
-
-    /** Rides of the period and filter, newest boarding first. */
-    public List<RideRow> rides(StaffAnalyticsFilter f, String status, OffsetDateTime overdueBefore, String passengerGroupCode,
-            List<String> routeCodes, List<String> coverageTypes, int limit, int offset) {
-        Where ride = rideWhere(f);
-        List<Object> args = new ArrayList<>(ride.args());
-        if (needsCutoff(status)) {
-            args.add(overdueBefore);
-        }
-        PassengerGroupFilter group = passengerGroupFilter(passengerGroupCode, args);
-        String columnSql = journeyColumnSql(routeCodes, coverageTypes, args);
-        args.add(limit);
-        args.add(offset);
-        return jdbcTemplate.query(
-                RIDE_SELECT + group.joinSql() + "where " + ride.sql() + group.whereSql() + statusSql(status) + columnSql
-                        + " order by r.BoardedAt desc, r.RideId desc limit ? offset ?",
-                (rs, i) -> rideRow(rs), args.toArray());
-    }
-
-    /** How many rides match the same filter. */
-    public long countRides(StaffAnalyticsFilter f, String status, OffsetDateTime overdueBefore, String passengerGroupCode,
-            List<String> routeCodes, List<String> coverageTypes) {
-        Where ride = rideWhere(f);
-        List<Object> args = new ArrayList<>(ride.args());
-        if (needsCutoff(status)) {
-            args.add(overdueBefore);
-        }
-        PassengerGroupFilter group = passengerGroupFilter(passengerGroupCode, args);
-        String columnSql = journeyColumnSql(routeCodes, coverageTypes, args);
-        boolean needsRouteJoin = routeCodes != null && !routeCodes.isEmpty();
-        String from = needsRouteJoin ? "from tblRide r join tblRoute rt on rt.RouteId = r.RouteId " : "from tblRide r ";
-        Long count = jdbcTemplate.queryForObject(
-                "select count(*) " + from + group.joinSql() + "where " + ride.sql() + group.whereSql() + statusSql(status) + columnSql,
-                Long.class, args.toArray());
-        return count == null ? 0L : count;
     }
 
     /** One ride by id, only when it is inside the mode the staff member may see (null = any mode). */
@@ -436,8 +488,19 @@ public class StaffAnalyticsJdbcRepository {
             modeSql = " and r.ModeId = ?";
             args.add(modeId);
         }
-        return jdbcTemplate.query(RIDE_SELECT + "where r.RideId = ?" + modeSql + " limit 1", (rs, i) -> rideRow(rs), args.toArray())
-                .stream().findFirst();
+        String sql = """
+                select r.RideId, r.BusinessDate, r.PassengerId, r.ModeId, rt.RouteCode, rt.RouteName,
+                       os.StopName as originStopName, ds.StopName as destinationStopName, r.BoardedAt, r.AlightedAt,
+                       r.FareAmountVnd, r.HeldAmountVnd, r.ReleasedAmountVnd, r.DistanceM, r.CoverageType, r.Status,
+                       r.TapInId, r.TapInBusinessDate, r.TapOutId, r.TapOutBusinessDate
+                from tblRide r
+                join tblRoute rt on rt.RouteId = r.RouteId
+                left join tblStop os on os.StopId = r.OriginStopId
+                left join tblStop ds on ds.StopId = r.DestinationStopId
+                where r.RideId = ?%s
+                limit 1
+                """.formatted(modeSql);
+        return jdbcTemplate.query(sql, RIDE_MAPPER, args.toArray()).stream().findFirst();
     }
 
     /** One tap of the list or of a ride. */
@@ -698,29 +761,120 @@ public class StaffAnalyticsJdbcRepository {
                 rs.getString("device_serial"), rs.getString("detail"));
     }
 
+    /** The table, total and chart apply the same conditions to the same exception sources. */
+    private SqlParts filteredExceptions(StaffAnalyticsFilter f, StaffExceptionColumnFilter columnFilter, boolean includeFraud,
+            OffsetDateTime overdueBefore) {
+        SqlParts union = exceptionUnion(f, includeFraud, overdueBefore);
+        List<Object> args = new ArrayList<>(union.args());
+        StringBuilder sql = new StringBuilder(" from (").append(union.sql()).append(") ex where 1=1");
+        appendExceptionColumnFilter(sql, args, columnFilter);
+        return new SqlParts(sql.toString(), args);
+    }
+
     /** Paged exceptions with column filters and sort. */
     public List<ExceptionRow> exceptions(StaffAnalyticsFilter f, StaffExceptionColumnFilter columnFilter, boolean includeFraud,
             OffsetDateTime overdueBefore, String sortBy, String sortDir, int limit, int offset) {
-        SqlParts union = exceptionUnion(f, includeFraud, overdueBefore);
-        List<Object> args = new ArrayList<>(union.args());
-        StringBuilder sql = new StringBuilder("select ex.kind, ex.occurred_at, ex.ride_id, ex.route_code, ex.stop_name, ex.device_serial, ex.detail from (")
-                .append(union.sql()).append(") ex where 1=1");
-        appendExceptionColumnFilter(sql, args, columnFilter);
-        sql.append(" order by ").append(exceptionOrderBy(sortBy, sortDir)).append(" limit ? offset ?");
+        Where attempt = attemptWhere(f);
+        Where ride = rideWhere(f);
+        List<Object> args = new ArrayList<>(attempt.args());
+        args.addAll(ride.args());
+        args.add(overdueBefore);
+        args.addAll(List.of(includeFraud, VIETNAM, f.from(), f.to()));
+        StringBuilder columns = new StringBuilder("1=1");
+        appendExceptionColumnFilter(columns, args, columnFilter);
         args.add(limit);
         args.add(offset);
-        return jdbcTemplate.query(sql.toString(), (rs, i) -> exceptionRow(rs), args.toArray());
+
+        String sql = """
+                select ex.kind, ex.occurred_at, ex.ride_id, ex.route_code, ex.stop_name, ex.device_serial, ex.detail
+                from (
+                    select 'TAP_DENIED', a.AttemptedAt, null, rt.RouteCode, s.StopName, d.DeviceSerial,
+                           coalesce(nullif(trim(a.DenyReason), ''), a.ResultCode)
+                    from tblTapAttempt a
+                    left join tblRoute rt on rt.RouteId = a.RouteId
+                    left join tblStop s on s.StopId = a.StopId
+                    left join tblAfcDevice d on d.DeviceId = a.DeviceId
+                    where %s
+
+                    union all
+                    select case when r.Status = 'OPEN' then 'RIDE_OVERDUE' else 'RIDE_EXIT_INFERRED' end,
+                           r.BoardedAt, r.RideId, rt.RouteCode, os.StopName, null, null
+                    from tblRide r
+                    join tblRoute rt on rt.RouteId = r.RouteId
+                    left join tblStop os on os.StopId = r.OriginStopId
+                    where %s and (r.Status = 'EXIT_INFERRED' or (r.Status = 'OPEN' and r.BoardedAt < ?))
+
+                    union all
+                    select 'FRAUD_ALERT', fa.CreatedAt, null, null, null, null, fa.AlertType || ' · ' || fa.Severity
+                    from tblFraudAlert fa
+                    where ? and (fa.CreatedAt at time zone ?)::date between ? and ?
+                ) ex(kind, occurred_at, ride_id, route_code, stop_name, device_serial, detail)
+                where %s
+                order by %s
+                limit ? offset ?
+                """.formatted(attempt.sql(), ride.sql(), columns, exceptionOrderBy(sortBy, sortDir));
+        return jdbcTemplate.query(sql, (rs, i) -> exceptionRow(rs), args.toArray());
     }
 
     /** How many exceptions match the dashboard filter, column filters and fraud scope. */
     public long countExceptions(StaffAnalyticsFilter f, StaffExceptionColumnFilter columnFilter, boolean includeFraud,
             OffsetDateTime overdueBefore) {
-        SqlParts union = exceptionUnion(f, includeFraud, overdueBefore);
-        List<Object> args = new ArrayList<>(union.args());
-        StringBuilder sql = new StringBuilder("select count(*) from (").append(union.sql()).append(") ex where 1=1");
-        appendExceptionColumnFilter(sql, args, columnFilter);
-        Long count = jdbcTemplate.queryForObject(sql.toString(), Long.class, args.toArray());
+        SqlParts filtered = filteredExceptions(f, columnFilter, includeFraud, overdueBefore);
+        Long count = jdbcTemplate.queryForObject("select count(*)" + filtered.sql(), Long.class, filtered.args().toArray());
         return count == null ? 0L : count;
+    }
+
+    /** Count exceptions by kind for the staff dashboard. Source: UNI-89 SPECS §4.11. */
+    public Map<String, Long> countExceptionsByKind(StaffAnalyticsFilter f, StaffExceptionColumnFilter columnFilter, boolean includeFraud,
+            OffsetDateTime overdueBefore) {
+        Where tap = tapWhere(f);
+        Where attempt = attemptWhere(f);
+        Where ride = rideWhere(f);
+        List<Object> args = new ArrayList<>(tap.args());
+        args.addAll(attempt.args());
+        args.addAll(ride.args());
+        args.add(overdueBefore);
+        args.addAll(List.of(includeFraud, VIETNAM, f.from(), f.to()));
+        StringBuilder columns = new StringBuilder("1=1");
+        appendExceptionColumnFilter(columns, args, columnFilter);
+
+        String sql = """
+                select ex.kind, count(*) as total
+                from (
+                    select 'TAP_DENIED', t.TappedAt, rt.RouteCode, s.StopName,
+                           coalesce(nullif(trim(t.DenyReason), ''), t.ResultCode)
+                    from tblTapEvent t
+                    left join tblRouteVariant rv on rv.RouteVariantId = t.RouteVariantId
+                    left join tblRoute rt on rt.RouteId = rv.RouteId
+                    left join tblStop s on s.StopId = t.StopId
+                    where %s and t.ResultCode <> 'ALLOW'
+
+                    union all
+                    select 'TAP_DENIED', a.AttemptedAt, rt.RouteCode, s.StopName,
+                           coalesce(nullif(trim(a.DenyReason), ''), a.ResultCode)
+                    from tblTapAttempt a
+                    left join tblRoute rt on rt.RouteId = a.RouteId
+                    left join tblStop s on s.StopId = a.StopId
+                    where %s
+
+                    union all
+                    select case when r.Status = 'OPEN' then 'RIDE_OVERDUE' else 'RIDE_EXIT_INFERRED' end,
+                           r.BoardedAt, rt.RouteCode, os.StopName, null
+                    from tblRide r
+                    join tblRoute rt on rt.RouteId = r.RouteId
+                    left join tblStop os on os.StopId = r.OriginStopId
+                    where %s and (r.Status = 'EXIT_INFERRED' or (r.Status = 'OPEN' and r.BoardedAt < ?))
+
+                    union all
+                    select 'FRAUD_ALERT', fa.CreatedAt, null, null, fa.AlertType || ' · ' || fa.Severity
+                    from tblFraudAlert fa
+                    where ? and (fa.CreatedAt at time zone ?)::date between ? and ?
+                ) ex(kind, occurred_at, route_code, stop_name, detail)
+                where %s
+                group by ex.kind
+                """.formatted(tap.sql(), attempt.sql(), ride.sql(), columns);
+        return jdbcTemplate.query(sql, (rs, i) -> Map.entry(rs.getString("kind"), rs.getLong("total")), args.toArray())
+                .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     /** Distinct column values for multi-select filters (dashboard period only, not column-filtered). */
@@ -766,101 +920,104 @@ public class StaffAnalyticsJdbcRepository {
 
     private static final int ROUTE_FILTER_OPTIONS_LIMIT = 200;
 
-    private static StaffAnalyticsFilter routeStatsRideFilter(StaffAnalyticsFilter f, StaffRouteColumnFilter columnFilter) {
-        if (columnFilter == null) {
-            return f;
-        }
-        if (columnFilter.businessDates() != null && !columnFilter.businessDates().isEmpty()) {
-            return f;
-        }
-        LocalDate from = columnFilter.businessDateFrom() != null ? columnFilter.businessDateFrom() : f.from();
-        LocalDate to = columnFilter.businessDateTo() != null ? columnFilter.businessDateTo() : f.to();
-        return f.withPeriod(from, to);
-    }
+    public record RouteStatsPage(List<RouteShare> items, long total) {}
 
-    private SqlParts routeStatsSubquery(StaffAnalyticsFilter f, StaffRouteColumnFilter columnFilter) {
-        Where ride = rideWhere(routeStatsRideFilter(f, columnFilter));
-        List<Object> rideArgs = new ArrayList<>(ride.args());
-        String rideSql = ride.sql();
-        if (columnFilter != null && columnFilter.businessDates() != null && !columnFilter.businessDates().isEmpty()) {
-            rideSql = rideSql + " and r.BusinessDate in (" + placeholders(columnFilter.businessDates().size()) + ")";
-            rideArgs.addAll(columnFilter.businessDates());
-        }
-        String sql = "select rt.RouteId as route_id, rt.RouteCode as route_code, rt.RouteName as route_name, "
-                + "coalesce(m.ModeCode, 'UNKNOWN') as mode_code, "
-                + "count(*) filter (where r.Status in ('COMPLETED', 'EXIT_INFERRED')) as rides, "
-                + "coalesce(sum(r.FareAmountVnd) filter (where r.Status in ('COMPLETED', 'EXIT_INFERRED')), 0) as fare "
-                + "from tblRide r join tblRoute rt on rt.RouteId = r.RouteId left join tblTransportMode m on m.ModeId = r.ModeId "
-                + "where " + rideSql
-                + " group by rt.RouteId, rt.RouteCode, rt.RouteName, m.ModeCode "
-                + "having count(*) filter (where r.Status in ('COMPLETED', 'EXIT_INFERRED')) > 0";
-        return new SqlParts(sql, rideArgs);
-    }
-
-    private static void appendRouteColumnFilter(StringBuilder sql, List<Object> args, StaffRouteColumnFilter filter) {
-        if (filter == null) {
-            return;
-        }
-        appendStringIn(sql, args, "ex.mode_code", filter.modeCodes());
-        appendStringIn(sql, args, "ex.route_code", filter.routeCodes());
-        appendStringIn(sql, args, "ex.route_name", filter.routeNames());
-    }
-
-    private static void appendStringIn(StringBuilder sql, List<Object> args, String column, List<String> values) {
-        if (values == null || values.isEmpty()) {
-            return;
-        }
-        sql.append(" and ").append(column).append(" in (").append(placeholders(values.size())).append(")");
-        args.addAll(values);
-    }
-
-    private static String routeOrderBy(String sortBy, String sortDir) {
-        String column = switch (sortBy == null ? "" : sortBy.strip()) {
-            case "routeCode" -> "ex.route_code";
-            case "routeName" -> "ex.route_name";
-            case "modeCode" -> "ex.mode_code";
-            case "rides" -> "ex.rides";
-            case "fareVnd" -> "ex.fare";
-            default -> "ex.rides";
-        };
-        String direction = "asc".equalsIgnoreCase(sortDir) ? "asc" : "desc";
-        return column + " " + direction + " nulls last, ex.route_code asc";
-    }
-
-    private static RouteShare routeShareRow(java.sql.ResultSet rs) throws java.sql.SQLException {
-        return new RouteShare(rs.getInt("route_id"), rs.getString("route_code"), rs.getString("route_name"),
-                rs.getString("mode_code"), rs.getLong("rides"), rs.getLong("fare"));
-    }
-
-    public List<RouteShare> routeStats(StaffAnalyticsFilter f, StaffRouteColumnFilter columnFilter, String sortBy, String sortDir,
+    /** One row per route and mode, plus the number of groups before pagination. */
+    public RouteStatsPage routeStats(StaffAnalyticsFilter filter, StaffRouteColumnFilter columns, String sortField, String sortDir,
             int limit, int offset) {
-        SqlParts base = routeStatsSubquery(f, columnFilter);
-        List<Object> args = new ArrayList<>(base.args());
-        StringBuilder sql = new StringBuilder("select ex.route_id, ex.route_code, ex.route_name, ex.mode_code, ex.rides, ex.fare from (")
-                .append(base.sql()).append(") ex where 1=1");
-        appendRouteColumnFilter(sql, args, columnFilter);
-        sql.append(" order by ").append(routeOrderBy(sortBy, sortDir)).append(" limit ? offset ?");
-        args.add(limit);
-        args.add(offset);
-        return jdbcTemplate.query(sql.toString(), (rs, i) -> routeShareRow(rs), args.toArray());
-    }
+        var params = new MapSqlParameterSource()
+                .addValue("from", filter.from()).addValue("to", filter.to())
+                .addValue("firstRow", offset + 1).addValue("lastRow", offset + limit);
+        List<String> conditions = new ArrayList<>();
+        conditions.add("r.BusinessDate between :from and :to");
+        conditions.add("r.Status in ('COMPLETED', 'EXIT_INFERRED')");
+        if (filter.modeId() != null) {
+            conditions.add("r.ModeId = :modeId");
+            params.addValue("modeId", filter.modeId());
+        }
+        if (!filter.routeIds().isEmpty()) {
+            conditions.add("r.RouteId in (:routeIds)");
+            params.addValue("routeIds", filter.routeIds());
+        }
+        if (!filter.stopIds().isEmpty()) {
+            conditions.add("(r.OriginStopId in (:stopIds) or r.DestinationStopId in (:stopIds))");
+            params.addValue("stopIds", filter.stopIds());
+        }
+        if (!columns.businessDates().isEmpty()) {
+            conditions.add("r.BusinessDate in (:dates)");
+            params.addValue("dates", columns.businessDates());
+        }
+        if (!columns.modeCodes().isEmpty()) {
+            conditions.add("coalesce(m.ModeCode, 'UNKNOWN') in (:modeCodes)");
+            params.addValue("modeCodes", columns.modeCodes());
+        }
+        if (!columns.routeCodes().isEmpty()) {
+            conditions.add("rt.RouteCode in (:routeCodes)");
+            params.addValue("routeCodes", columns.routeCodes());
+        }
+        if (!columns.routeNames().isEmpty()) {
+            conditions.add("rt.RouteName in (:routeNames)");
+            params.addValue("routeNames", columns.routeNames());
+        }
 
-    public long countRouteStats(StaffAnalyticsFilter f, StaffRouteColumnFilter columnFilter) {
-        SqlParts base = routeStatsSubquery(f, columnFilter);
-        List<Object> args = new ArrayList<>(base.args());
-        StringBuilder sql = new StringBuilder("select count(*) from (").append(base.sql()).append(") ex where 1=1");
-        appendRouteColumnFilter(sql, args, columnFilter);
-        Long count = jdbcTemplate.queryForObject(sql.toString(), Long.class, args.toArray());
-        return count == null ? 0L : count;
+        String sortColumn = switch (sortField) {
+            case "ROUTECODE" -> "route_code";
+            case "ROUTENAME" -> "route_name";
+            case "MODECODE" -> "mode_code";
+            case "FAREVND" -> "fare";
+            case null, default -> "rides";
+        };
+        String direction = "asc".equals(sortDir) ? "asc" : "desc";
+
+        // Keep the total even when the requested page is empty.
+        String sql = """
+                with route_stats as (
+                    select rt.RouteId as route_id, rt.RouteCode as route_code, rt.RouteName as route_name,
+                           coalesce(m.ModeCode, 'UNKNOWN') as mode_code,
+                           count(*) as rides, coalesce(sum(r.FareAmountVnd), 0) as fare
+                    from tblRide r
+                    join tblRoute rt on rt.RouteId = r.RouteId
+                    left join tblTransportMode m on m.ModeId = r.ModeId
+                    where %s
+                    group by rt.RouteId, rt.RouteCode, rt.RouteName, m.ModeCode
+                ), ranked as (
+                    select route_stats.*, row_number() over (order by %s %s nulls last, route_code asc) as row_num
+                    from route_stats
+                )
+                select totals.total, ranked.*
+                from (select count(*) as total from route_stats) totals
+                left join ranked on ranked.row_num between :firstRow and :lastRow
+                order by ranked.row_num
+                """.formatted(String.join(" and ", conditions), sortColumn, direction);
+
+        // The row callback also lets DebugJdbcTemplate trace the prepared statement and its rows.
+        List<RouteShare> items = new ArrayList<>();
+        AtomicLong total = new AtomicLong();
+        namedJdbcTemplate.query(sql, params, rs -> {
+            total.set(rs.getLong("total"));
+            Integer routeId = rs.getObject("route_id", Integer.class);
+            if (routeId != null) {
+                items.add(new RouteShare(routeId, rs.getString("route_code"), rs.getString("route_name"),
+                        rs.getString("mode_code"), rs.getLong("rides"), rs.getLong("fare")));
+            }
+        });
+        return new RouteStatsPage(items, total.get());
     }
 
     public StaffRouteFilterOptionsResponse routeFilterOptions(StaffAnalyticsFilter f) {
-        SqlParts base = routeStatsSubquery(f, StaffRouteColumnFilter.empty());
-        Object[] baseArgs = base.args().toArray();
+        Where ride = rideWhere(f);
+        String sql = """
+                select coalesce(m.ModeCode, 'UNKNOWN') as mode_code, rt.RouteCode as route_code, rt.RouteName as route_name
+                from tblRide r
+                join tblRoute rt on rt.RouteId = r.RouteId
+                left join tblTransportMode m on m.ModeId = r.ModeId
+                where %s and r.Status in ('COMPLETED', 'EXIT_INFERRED')
+                """.formatted(ride.sql());
+        Object[] args = ride.args().toArray();
         return new StaffRouteFilterOptionsResponse(
-                distinctStrings("mode_code", base.sql(), baseArgs, false),
-                distinctStrings("route_code", base.sql(), baseArgs, false),
-                distinctStrings("route_name", base.sql(), baseArgs, false),
+                distinctStrings("mode_code", sql, args, false),
+                distinctStrings("route_code", sql, args, false),
+                distinctStrings("route_name", sql, args, false),
                 distinctRideBusinessDates(f));
     }
 

@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { Alert, Empty, Spin } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { ApiError } from "../../../lib/api/apiClient"
 import { getTimetable, listTimetables } from "../../../services/timetableService"
 import type { TimetableDetail, TimetableRoute } from "../../../types/timetable"
-import { formatSlash, isoDate, minutesOf, periodOf, type Period } from "../lib/schedule"
+import { isoDate, minutesOf, periodOf, type Period } from "../lib/schedule"
 import { EndsMap } from "./EndsMap"
 import { ChoiceChip, TripSheet, TripTimeline, type TimelineTrip, type TripFact } from "./ScheduleParts"
 
@@ -82,16 +83,16 @@ export function BusBoard({
     }
   }, [selectedCode, t])
 
-  const needle = query.trim().toLowerCase()
+  const needle = shortDashes(query).trim().toLowerCase()
   const visibleRoutes = useMemo(
     () =>
       routes.filter((route) => {
         if (!needle) return true
         return (
           route.routeCode.toLowerCase().includes(needle) ||
-          route.routeName.toLowerCase().includes(needle) ||
-          route.terminalAName.toLowerCase().includes(needle) ||
-          route.terminalBName.toLowerCase().includes(needle)
+          shortDashes(route.routeName).toLowerCase().includes(needle) ||
+          shortDashes(route.terminalAName).toLowerCase().includes(needle) ||
+          shortDashes(route.terminalBName).toLowerCase().includes(needle)
         )
       }),
     [routes, needle],
@@ -139,26 +140,12 @@ export function BusBoard({
           stops: directionStops,
           runFrom: fromName,
           runTo: toName,
-          extras: [
-            { label: t("recommendation.dutyLabel", { fallback: "Nốt xe" }), value: String(row.vehicleNo) },
-            {
-              label: t("recommendation.windowLabel", { fallback: "Khung giờ" }),
-              value: `${direction === "A" ? detail.terminalAFirst : detail.terminalBFirst}–${direction === "A" ? detail.terminalALast : detail.terminalBLast}`,
-            },
-          ],
-          note: t("recommendation.notice", {
-            notice: detail.noticeNumber,
-            date: formatSlash(detail.effectiveFrom),
-            fallback: "Đây là giờ xe rời hai đầu tuyến, không phải giờ từng điểm dừng. Nguồn: thông báo Transerco số {{notice}}, hiệu lực {{date}}.",
-          }),
-          sourceUrl: detail.sourceUrl,
           waitMinutes: wait,
         }
         const item: TimelineTrip = {
           id: fact.id,
           time: row.departTime,
           title: t("recommendation.fromTo", { from: fromName, to: toName, fallback: "{{from}} → {{to}}" }),
-          subtitle: t("recommendation.duty", { no: row.vehicleNo, fallback: "Nốt {{no}}" }),
           past,
           next: false,
           fact,
@@ -202,10 +189,10 @@ export function BusBoard({
                   <span className="text-sm font-bold text-text">{route.routeCode}</span>
                 </span>
                 <span className="mt-0.5 block text-xs text-text-muted">
-                  {route.terminalAName} → {route.terminalBName}
+                  {shortDashes(route.terminalAName)} → {shortDashes(route.terminalBName)}
                 </span>
                 <span className="mt-1 block text-xs font-semibold text-text">
-                  {route.terminalAFirst}–{route.terminalALast}
+                  {route.terminalAFirst} - {route.terminalALast}
                 </span>
               </button>
             )
@@ -224,11 +211,11 @@ export function BusBoard({
           <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
             <div>
               <h3 className="m-0 text-base font-bold text-text">
-                {detail.routeCode} · {detail.routeName}
+                {detail.routeCode} · {shortDashes(detail.routeName)}
               </h3>
               <p className="m-0 mt-1 text-sm text-text-muted">
                 {detail.headwayMinutes
-                  ? t("recommendation.headway", { value: detail.headwayMinutes, fallback: "Tần suất {{value}} phút" })
+                  ? t("recommendation.headway", { value: shortDashes(detail.headwayMinutes), fallback: "Tần suất {{value}} phút" })
                   : t("recommendation.noHeadway", { fallback: "Không công bố tần suất" })}
                 {" · "}
                 {t("recommendation.trips", { count: detail.tripsPerDay, fallback: "{{count}} lượt/ngày" })}
@@ -259,7 +246,7 @@ export function BusBoard({
                     : t("recommendation.firstOfDay", { fallback: "Chuyến đầu ngày" })}
                 </span>
                 <span className="mt-1 block text-3xl font-bold tabular-nums text-text">{nextTrip.time}</span>
-                <span className="mt-1 block text-sm text-text">{nextTrip.title}</span>
+                <span className="mt-1 block text-sm text-text">{shortDashes(nextTrip.title)}</span>
               </button>
             ) : null}
           </div>

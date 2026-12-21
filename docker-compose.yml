@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     # The scenario suites keep many Spring contexts (one connection pool each) open at once; the default 100 connections is too few.
     command: ["postgres", "-c", "max_connections=400"]
     environment:
@@ -24,6 +25,7 @@ services:
       context: ./server
       dockerfile: Dockerfile
     image: unipass-server:local
+    restart: unless-stopped
     env_file:
       - .env
     environment:
@@ -57,6 +59,7 @@ services:
       SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD}
       GPS_STOP_RADIUS_METERS: ${GPS_STOP_RADIUS_METERS}
       TAP_SAME_TRIP_MINUTES: ${TAP_SAME_TRIP_MINUTES}
+      DASHBOARD_TRANSFER_MINUTES: ${DASHBOARD_TRANSFER_MINUTES:-30}
       SEED_WALLET_DEMO: ${SEED_WALLET_DEMO:-true}
       SEED_TICKET_DEMO: ${SEED_TICKET_DEMO:-false}
       SEED_ENTITLEMENT_CATALOG: ${SEED_ENTITLEMENT_CATALOG:-false}
@@ -205,6 +208,7 @@ services:
       context: ./api
       dockerfile: Dockerfile
     image: unipass-ai:local
+    restart: unless-stopped
     volumes:
       - unipass_ai_guard:/app/models/guard
     ports:
@@ -215,6 +219,7 @@ services:
   # Docs: https://mailpit.axllent.org/docs/
   mailpit:
     image: axllent/mailpit:v1.31.4
+    restart: unless-stopped
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
@@ -224,6 +229,7 @@ services:
   # Docs: https://redis.io/docs/latest/
   redis:
     image: redis:8.8.3-alpine
+    restart: unless-stopped
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no"]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -242,6 +248,7 @@ services:
         NEXT_PUBLIC_APP_MODE: logview
         NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN: ${SEED_STAFF_EMAIL_DOMAIN:-unipass.local}
     image: unipass-logview:local
+    restart: unless-stopped
     ports:
       - "3010:3000"
     depends_on:
@@ -253,6 +260,7 @@ services:
   # behind it is still privileged, so this service stays on the local demo machine.
   # Image: official docker CLI plus the Postgres client. No Grafana, no Elasticsearch.
   log-collector:
+    restart: unless-stopped
     build:
       context: ./docker/log-collector
     image: unipass-log-collector:local

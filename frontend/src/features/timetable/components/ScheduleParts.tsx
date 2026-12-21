@@ -3,6 +3,7 @@
 import { Drawer } from "antd"
 import { RightOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { addDays, formatSlash, isoDate, isSameDay, startOfToday, type DayType, type Period } from "../lib/schedule"
 import type { PublishedRouteStop } from "../../../types/timetable"
 import { EndsMap } from "./EndsMap"
@@ -25,9 +26,8 @@ export type TripFact = {
   stops: PublishedRouteStop[]
   runFrom: string
   runTo: string
-  extras: { label: string; value: string }[]
-  note: string
-  sourceUrl: string | null
+  extras?: { label: string; value: string }[]
+  note?: string
   waitMinutes: number | null
 }
 
@@ -35,7 +35,7 @@ export type TimelineTrip = {
   id: string
   time: string
   title: string
-  subtitle: string
+  subtitle?: string
   past: boolean
   next: boolean
   fact: TripFact
@@ -61,7 +61,7 @@ export function ChoiceChip({
         active ? "border-primary bg-primary-soft text-primary-dark" : "border-border bg-surface text-text-muted hover:border-primary-border"
       }`}
     >
-      {children}
+      {shortDashes(children)}
     </button>
   )
 }
@@ -186,8 +186,8 @@ export function TripTimeline({
                       {trip.time}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-text">{trip.title}</span>
-                      <span className="block truncate text-xs text-text-muted">{trip.subtitle}</span>
+                      <span className="block truncate text-sm font-semibold text-text">{shortDashes(trip.title)}</span>
+                      {trip.subtitle && <span className="block truncate text-xs text-text-muted">{shortDashes(trip.subtitle)}</span>}
                     </span>
                     {wait ? (
                       <span className={`shrink-0 text-xs font-semibold ${trip.next ? "text-primary-dark" : "text-text-muted"}`}>{wait}</span>
@@ -243,7 +243,7 @@ export function TripDetail({ trip }: { trip: TripFact }) {
           })}
           {wait ? ` · ${wait}` : ""}
         </p>
-        <p className={`m-0 mt-1 text-sm font-semibold ${metro ? "text-text-inverse" : "text-text"}`}>{trip.lineName}</p>
+        <p className={`m-0 mt-1 text-sm font-semibold ${metro ? "text-text-inverse" : "text-text"}`}>{shortDashes(trip.lineName)}</p>
       </header>
 
       <div className="border-t border-dashed border-border px-5 py-4">
@@ -252,18 +252,18 @@ export function TripDetail({ trip }: { trip: TripFact }) {
             <span className={`absolute left-0 top-1 h-3.5 w-3.5 rounded-full ${metro ? "bg-metro" : "bg-bus"}`} aria-hidden />
             <span className="absolute bottom-0 left-[6px] top-5 w-0.5 bg-primary-border" aria-hidden />
             <p className="m-0 text-xs font-semibold text-text-muted">{t("recommendation.boardAt", { fallback: "Lên xe tại" })}</p>
-            <p className="m-0 mt-0.5 text-lg font-bold text-text">{trip.boardPlace}</p>
+            <p className="m-0 mt-0.5 text-lg font-bold text-text">{shortDashes(trip.boardPlace)}</p>
           </li>
           <li className="relative pl-7">
             <span className={`absolute left-0 top-1 h-3.5 w-3.5 rounded-full border-2 bg-surface ${metro ? "border-metro" : "border-bus"}`} aria-hidden />
             <p className="m-0 text-xs font-semibold text-text-muted">{t("recommendation.towards", { fallback: "Hướng đi" })}</p>
-            <p className="m-0 mt-0.5 text-lg font-bold text-text">{trip.destination || "—"}</p>
+            <p className="m-0 mt-0.5 text-lg font-bold text-text">{shortDashes(trip.destination || "-")}</p>
           </li>
         </ol>
         <p className="m-0 mt-4 text-xs text-text-muted">
           {t("recommendation.lineRun", {
-            from: trip.runFrom,
-            to: trip.runTo,
+            from: shortDashes(trip.runFrom),
+            to: shortDashes(trip.runTo),
             fallback: "Hành trình {{from}} → {{to}}",
           })}
         </p>
@@ -284,25 +284,22 @@ export function TripDetail({ trip }: { trip: TripFact }) {
         ) : null}
       </div>
 
-      {trip.extras.length > 0 ? (
-        <dl className="m-0 grid grid-cols-2 gap-px border-t border-border bg-border">
+      {trip.extras?.length ? (
+        <dl className="m-0 grid grid-flow-col auto-cols-fr gap-px border-t border-border bg-border">
           {trip.extras.map((item) => (
             <div key={item.label} className="bg-surface px-4 py-3">
               <dt className="text-xs text-text-muted">{item.label}</dt>
-              <dd className="m-0 mt-0.5 text-sm font-bold text-text">{item.value}</dd>
+              <dd className="m-0 mt-0.5 text-sm font-bold text-text">{shortDashes(item.value)}</dd>
             </div>
           ))}
         </dl>
       ) : null}
 
-      <footer className="border-t border-border bg-surface-muted px-5 py-3">
-        <p className="m-0 text-xs leading-relaxed text-text-muted">{trip.note}</p>
-        {trip.sourceUrl ? (
-          <a className="mt-2 inline-flex text-sm font-semibold text-primary-dark" href={trip.sourceUrl} target="_blank" rel="noreferrer">
-            {t("recommendation.source", { fallback: "Xem thông báo gốc" })}
-          </a>
-        ) : null}
-      </footer>
+      {trip.note && (
+        <footer className="border-t border-border bg-surface-muted px-5 py-3">
+          <p className="m-0 text-xs leading-relaxed text-text-muted">{trip.note}</p>
+        </footer>
+      )}
     </article>
   )
 }

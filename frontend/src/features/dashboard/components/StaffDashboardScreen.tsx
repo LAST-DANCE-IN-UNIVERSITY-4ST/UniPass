@@ -11,6 +11,7 @@ import { vietnamDay } from "../../wallet/lib/ledgerPresentation"
 import type { StaffAnalytics } from "../../../types/dashboard"
 import { initialDashboardFilter, isDashboardFilterDefault, toAnalyticsQuery, type DashboardFilter } from "../lib/dashboardFilter"
 import { formatWhen } from "../lib/dashboardFormat"
+import { dashboardRequest } from "../lib/dashboardRequest"
 import { statsPageLabelKey, visibleStatsPages, type StatsPageKey } from "../lib/statsPageAccess"
 import { DashboardFilters } from "./DashboardFilters"
 import { ExceptionsTab } from "./ExceptionsTab"
@@ -43,23 +44,18 @@ function readStoredFilter(today: string, lockedMode: ReturnType<typeof resolveGa
 export function StaffDashboardScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const roles = user?.roles ?? []
-  const pages = useMemo(() => visibleStatsPages(roles), [roles])
+  const pages = useMemo(() => visibleStatsPages(user?.roles ?? []), [user?.roles])
   const guessedMode = resolveGateNetwork({ organizationType: user?.organizationType, organizationCode: user?.organizationCode, email: user?.email })
   const today = useMemo(() => vietnamDay(new Date()), [])
   const [draft, setDraft] = useState<DashboardFilter>(() => readStoredFilter(today, guessedMode) ?? initialDashboardFilter(today, guessedMode))
   const [applied, setApplied] = useState<DashboardFilter>(draft)
-  const [activePage, setActivePage] = useState<StatsPageKey>(pages[0] ?? "overview")
+  const [selectedPage, setSelectedPage] = useState<StatsPageKey>(pages[0] ?? "overview")
+  const activePage = pages.includes(selectedPage) ? selectedPage : pages[0] ?? "overview"
+  const [overviewVisit, setOverviewVisit] = useState(0)
   const [data, setData] = useState<StaffAnalytics | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openRide, setOpenRide] = useState<number | null>(null)
   const [overviewExporting, setOverviewExporting] = useState(false)
-
-  useEffect(() => {
-    if (!pages.includes(activePage)) {
-      setActivePage(pages[0] ?? "overview")
-    }
-  }, [activePage, pages])
 
   const baselineLockedMode = useMemo((): ReturnType<typeof resolveGateNetwork> => {
     if (data && !data.modeFilterAllowed && (data.scopeCode === "BUS" || data.scopeCode === "METRO")) {
@@ -69,26 +65,27 @@ export function StaffDashboardScreen() {
   }, [data, guessedMode])
 
   const appliedKey = JSON.stringify(applied)
-  const query = useMemo(() => toAnalyticsQuery(JSON.parse(appliedKey) as DashboardFilter), [appliedKey])
+  const analyticsQuery = useMemo(() => toAnalyticsQuery(JSON.parse(appliedKey) as DashboardFilter), [appliedKey])
   const operatorFilterAllowed = data ? data.modeFilterAllowed : guessedMode === null
 
   useEffect(() => {
-    let cancelled = false
-    const analyticsQuery = toAnalyticsQuery(JSON.parse(appliedKey) as DashboardFilter)
-    getStaffAnalytics(analyticsQuery)
-      .then((result) => {
-        if (!cancelled) {
-          setData(result)
-          setError(null)
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError && err.message ? err.message : t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." }))
-      })
-    return () => {
-      cancelled = true
+    return dashboardRequest(
+      () => getStaffAnalytics(analyticsQuery),
+      (result) => {
+        setData(result)
+        setError(null)
+      },
+      (err) => setError(err instanceof ApiError && err.message ? err.message : t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." })),
+    )
+  }, [analyticsQuery, overviewVisit, t])
+
+  function changePage(key: string) {
+    // The shared header stays mounted across tabs. Refresh its overview only on returning to that tab.
+    if (key === "overview" && activePage !== "overview") {
+      setOverviewVisit((visit) => visit + 1)
     }
-  }, [appliedKey, t])
+    setSelectedPage(key as StatsPageKey)
+  }
 
   const dirty = JSON.stringify(draft) !== appliedKey
   const resetDisabled = !dirty && isDashboardFilterDefault(applied, today, baselineLockedMode)
@@ -100,14 +97,14 @@ export function StaffDashboardScreen() {
   }, [draft])
   const reset = useCallback(() => {
     const next = initialDashboardFilter(today, baselineLockedMode)
-    if (!isDashboardFilterDefault(applied, today, baselineLockedMode) || dirty) {
+    if (!isDashboardFilterDefault(applied, today, baselineLockedMode)) {
       setError(null)
       setData(null)
-      setDraft(next)
       setApplied(next)
       sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(next))
     }
-  }, [applied, baselineLockedMode, dirty, today])
+    setDraft(next)
+  }, [applied, baselineLockedMode, today])
 
   const onOverviewExport = useCallback(
     async (format: TableExportFormat) => {
@@ -137,13 +134,15 @@ export function StaffDashboardScreen() {
         if (page === "routes") {
           children = (
             <RoutesStopsTab
-              query={query}
+              query={analyticsQuery}
               filter={applied}
               selectedRideId={openRide}
               onOpenRide={setOpenRide}
               onCloseDrill={() => setOpenRide(null)}
             />
           )
+        } else if (page === "exceptions") {
+          children = <ExceptionsTab key={appliedKey} query={analyticsQuery} filter={applied} onOpenRide={setOpenRide} />
         } else if (data == null) {
           children = <Skeleton active paragraph={{ rows: 6 }} />
         } else if (page === "overview") {
@@ -164,7 +163,7 @@ export function StaffDashboardScreen() {
               <div className="mt-4">
                 <OverviewTab
                   data={data}
-                  query={query}
+                  query={analyticsQuery}
                   selectedRideId={openRide}
                   onOpenRide={setOpenRide}
                   onCloseDrill={() => setOpenRide(null)}
@@ -172,12 +171,10 @@ export function StaffDashboardScreen() {
               </div>
             </>
           )
-        } else {
-          children = <ExceptionsTab query={query} filter={applied} onOpenRide={setOpenRide} />
         }
         return { key: page, label, children: <div className="pt-2">{children}</div> }
       }),
-    [applied, data, onOverviewExport, openRide, overviewExporting, pages, query, t],
+    [applied, appliedKey, data, onOverviewExport, openRide, overviewExporting, pages, analyticsQuery, t],
   )
 
   return (
@@ -220,7 +217,7 @@ export function StaffDashboardScreen() {
         <Alert type="error" showIcon title={error} />
       ) : null}
 
-      <Tabs activeKey={activePage} destroyOnHidden onChange={(key) => setActivePage(key as StatsPageKey)} items={tabItems} />
+      <Tabs activeKey={activePage} destroyOnHidden onChange={changePage} items={tabItems} />
       <JourneyDrawer rideId={openRide} onClose={() => setOpenRide(null)} />
     </div>
   )

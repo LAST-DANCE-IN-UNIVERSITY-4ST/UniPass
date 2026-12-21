@@ -35,6 +35,7 @@ const SHARED = [
   "features/tickets/lib/productLabel.ts",
   "features/tickets/lib/ticketErrorMessage.ts",
   "features/tickets/lib/ticketGrouping.ts",
+  "features/ride/lib/formatRideDistance.ts",
   "features/ride/lib/rideFilter.ts",
   "features/timetable/lib/schedule.ts",
   "features/card/lib/pickQrTicket.ts",

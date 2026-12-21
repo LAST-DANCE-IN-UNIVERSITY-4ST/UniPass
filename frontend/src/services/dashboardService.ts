@@ -153,11 +153,9 @@ export type StaffExceptionFilterOptions = {
 /** Sentinel for null/empty values in column filters; matches backend StaffExceptionColumnFilter.EMPTY_VALUE. */
 export const STAFF_EXCEPTION_EMPTY_FILTER = "__EMPTY__"
 
-function exceptionTableParams(table: StaffExceptionTableParams): URLSearchParams {
-  const params = new URLSearchParams()
-  if (table.kinds) {
-    for (const kind of table.kinds) params.append("kind", kind)
-  }
+/** Filters shared by the table and the breakdown across all exception kinds. */
+function exceptionFilterParams(query: StaffAnalyticsQuery, table: StaffExceptionTableParams): URLSearchParams {
+  const params = filterParams(query)
   if (table.routeCodes) {
     for (const code of table.routeCodes) params.append("routeCode", code)
   }
@@ -170,9 +168,15 @@ function exceptionTableParams(table: StaffExceptionTableParams): URLSearchParams
   if (table.businessDates) {
     for (const day of table.businessDates) params.append("businessDate", day)
   }
-  if (table.sortBy) params.set("sortBy", table.sortBy)
-  if (table.sortDir) params.set("sortDir", table.sortDir)
   return params
+}
+
+export function getStaffExceptionSummary(
+  query: StaffAnalyticsQuery,
+  table: StaffExceptionTableParams,
+): Promise<Record<StaffExceptionKind, number>> {
+  const params = exceptionFilterParams(query, table)
+  return apiRequest<Record<StaffExceptionKind, number>>(`/dashboard/exceptions/summary?${params.toString()}`)
 }
 
 /** Items for staff to check, paged with column filters and sort. Source: GET /dashboard/exceptions. */
@@ -182,10 +186,12 @@ export function listStaffExceptions(
   page: number,
   size: number,
 ): Promise<PageResponse<StaffException>> {
-  const params = filterParams(query)
-  for (const [key, value] of exceptionTableParams(table)) {
-    params.append(key, value)
+  const params = exceptionFilterParams(query, table)
+  if (table.kinds) {
+    for (const kind of table.kinds) params.append("kind", kind)
   }
+  if (table.sortBy) params.set("sortBy", table.sortBy)
+  if (table.sortDir) params.set("sortDir", table.sortDir)
   params.set("page", String(page))
   params.set("size", String(size))
   return apiRequest<PageResponse<StaffException> | StaffException[]>(`/dashboard/exceptions?${params.toString()}`).then(normalizePageResponse)

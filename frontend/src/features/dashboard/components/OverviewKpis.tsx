@@ -5,7 +5,7 @@ import { Tooltip } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { StaffAnalytics } from "../../../types/dashboard"
 import { changeLabel } from "../lib/dashboardFormat"
-import { faultyJourneyCount, intermodalPairRides, intermodalPercent, passengerCount } from "../lib/statsMetrics"
+import { faultyJourneyCount, intermodalPercent, intermodalRides, passengerCount } from "../lib/statsMetrics"
 
 type CardProps = {
   label: string
@@ -38,14 +38,14 @@ function Card({ label, value, help, change, note, tone = "default" }: CardProps)
   )
 }
 
-/** Three headline KPIs on the overview page: passengers, intermodal pairs, faulty journeys. */
+/** Three headline KPIs on the overview page: boardings, transfers and faulty journeys. */
 export function OverviewKpis({ data }: { data: StaffAnalytics }) {
   const { t } = useTranslation()
   const { previous } = data
   const passengers = passengerCount(data)
   const prevPassengers = previous.tapIn
-  const intermodal = intermodalPairRides(data)
-  const prevIntermodal = 0
+  const intermodal = intermodalRides(data)
+  const prevIntermodal = previous.intermodalRides
   const pct = intermodalPercent(data)
   const faulty = faultyJourneyCount(data)
   const prevFaulty = previous.ridesOverdue + previous.ridesInferred
@@ -59,12 +59,17 @@ export function OverviewKpis({ data }: { data: StaffAnalytics }) {
         change={changeLabel(passengers, prevPassengers)}
       />
       <Card
-        label={t("dashboard.stats.kpi.intermodal", { fallback: "Lượt liên thông (ước lượng)" })}
-        value={intermodal.toLocaleString("vi-VN")}
-        help={t("dashboard.stats.help.intermodal", {
-          fallback: "Tổng chuyến thuộc các cặp ga đi–đến phổ biến trong kỳ; dùng để theo dõi nhu cầu liên vùng.",
-        })}
-        change={changeLabel(intermodal, prevIntermodal)}
+        label={t("dashboard.stats.kpi.intermodal", { fallback: "Lượt liên thông" })}
+        value={intermodal?.toLocaleString("vi-VN") ?? "—"}
+        help={
+          intermodal == null
+            ? t("dashboard.stats.help.intermodalUnavailable", { fallback: "Chưa có dữ liệu liên thông trong phạm vi bạn được xem." })
+            : t("dashboard.stats.help.intermodal", {
+                minutes: data.intermodalWindowMinutes,
+                fallback: "Cùng hành khách đổi giữa xe buýt và metro trong tối đa {{minutes}} phút từ lúc quẹt xuống đến khi quẹt lên. Hai chuyến liên tiếp phải hoàn tất. Bộ lọc áp dụng cho chuyến thứ hai.",
+              })
+        }
+        change={intermodal == null || prevIntermodal == null ? null : changeLabel(intermodal, prevIntermodal)}
         note={
           pct == null
             ? null
