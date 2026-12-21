@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native"
 import { AlertBox, Button, Card, EmptyState, Field, FieldList, Icon, Sheet, Skeleton, Tag, Text } from "../../components/ui"
 import { ApiError } from "../../lib/api/apiClient"
 import { useTranslation } from "../../lib/i18n/i18nContext"
+import { shortDashes } from "../../lib/util/shortDashes"
 import { fetchRouteStopSequence, listRoutes } from "../../services/networkCatalogService"
 import { colors, radius } from "../../theme/tokens"
 import type { RouteDto } from "../../types/network"
@@ -35,7 +36,10 @@ export function Routes({ mode, query }: { mode: "bus" | "metro"; query: string }
     let cancelled = false
     listRoutes()
       .then((data) => {
-        if (!cancelled) setRoutes(data.filter((route) => (route.status === "ACTIVE" || !route.status) && !route.routeCode.toUpperCase().startsWith("DEMO-")))
+        if (cancelled) return
+        setRoutes(data
+          .filter((route) => (route.status === "ACTIVE" || !route.status) && !route.routeCode.toUpperCase().startsWith("DEMO-"))
+          .map((route) => ({ ...route, routeCode: shortDashes(route.routeCode), routeName: shortDashes(route.routeName) })))
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof ApiError && err.message ? err.message : t("ticket.routeLoadError", { fallback: "Không tải được danh sách tuyến." }))
@@ -49,7 +53,7 @@ export function Routes({ mode, query }: { mode: "bus" | "metro"; query: string }
   }, [t])
 
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
+    const needle = shortDashes(query).trim().toLowerCase()
     return routes
       .filter((route) => (mode === "metro" ? isMetro(route) : !isMetro(route)))
       .filter((route) => !needle || route.routeCode.toLowerCase().includes(needle) || route.routeName.toLowerCase().includes(needle) || route.routeKind.toLowerCase().includes(needle))
@@ -83,7 +87,7 @@ export function Routes({ mode, query }: { mode: "bus" | "metro"; query: string }
           {visibleCount < filtered.length ? <Button title={t("mobile.loadMore", { fallback: "Xem thêm" })} onPress={() => setVisibleCount((count) => count + PAGE_SIZE)} /> : null}
         </>
       )}
-      <Sheet visible={selected != null} title={selected ? `${selected.routeCode} — ${selected.routeName}` : t("ticket.routeDetailTitle", { fallback: "Chi tiết tuyến" })} onClose={() => setSelected(null)}>
+      <Sheet visible={selected != null} title={selected ? `${selected.routeCode} - ${selected.routeName}` : t("ticket.routeDetailTitle", { fallback: "Chi tiết tuyến" })} onClose={() => setSelected(null)}>
         {selected ? <RouteDetail route={selected} /> : null}
       </Sheet>
     </View>
@@ -116,7 +120,7 @@ function RouteDetail({ route }: { route: RouteDto }) {
   const mapStops: MapStop[] = sequence.stops.map((stop, index) => ({
     id: stop.stopId,
     code: stop.stopCode,
-    name: stop.stopName,
+    name: shortDashes(stop.stopName),
     latitude: stop.latitude as number,
     longitude: stop.longitude as number,
     kind: index === 0 || index === sequence.stops.length - 1 ? "terminal" : "stop",
@@ -136,7 +140,7 @@ function RouteDetail({ route }: { route: RouteDto }) {
       {sequence.stops.map((stop, index) => (
         <View key={stop.stopId} style={styles.stop}>
           <Text variant="caption" style={{ width: 26 }}>{String(index + 1)}</Text>
-          <Text variant="body" style={{ flex: 1 }}>{stop.stopName}</Text>
+          <Text variant="body" style={{ flex: 1 }}>{shortDashes(stop.stopName)}</Text>
           <Text variant="caption">{`${stop.cumulativeDistanceM.toLocaleString("vi-VN")} m`}</Text>
         </View>
       ))}

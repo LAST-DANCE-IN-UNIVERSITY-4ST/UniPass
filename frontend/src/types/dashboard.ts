@@ -5,6 +5,7 @@ export type StaffAnalyticsTotals = {
   tapOut: number
   tapDenied: number
   ridesCompleted: number
+  intermodalRides: number
   ridesInProgress: number
   ridesOverdue: number
   ridesInferred: number
@@ -25,6 +26,7 @@ export type StaffAnalytics = {
   timeZone: string
   generatedAt: string
   overdueAfterHours: number
+  intermodalWindowMinutes: number
   totals: StaffAnalyticsTotals
   previous: StaffAnalyticsTotals
   trend: { bucket: string; tapIn: number; tapOut: number }[]

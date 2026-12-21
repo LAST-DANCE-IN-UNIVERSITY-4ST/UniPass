@@ -9,6 +9,7 @@ import { RouteMap, type RouteMapStop } from "./RouteMap"
 
 type RouteStopDiagramViewProps = {
   sequence: RouteStopSequenceDto
+  showVariant?: boolean
 }
 
 function isBusRoute(routeCode: string): boolean {
@@ -16,7 +17,7 @@ function isBusRoute(routeCode: string): boolean {
 }
 
 /** Dot timeline + a real map (OpenStreetMap, Leaflet) drawn from the stop coordinates the API returns (UNI-79 Q15). */
-export function RouteStopDiagramView({ sequence }: RouteStopDiagramViewProps) {
+export function RouteStopDiagramView({ sequence, showVariant = true }: RouteStopDiagramViewProps) {
   const { t } = useTranslation()
   const { stops } = sequence
   const bus = isBusRoute(sequence.routeCode)
@@ -34,12 +35,14 @@ export function RouteStopDiagramView({ sequence }: RouteStopDiagramViewProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Typography.Text type="secondary" className="text-sm">
-          {t("gate.diagramVariant", {
-            fallback: "Biến thể {{code}} — cự ly tích lũy từ gốc tuyến (m).",
-            code: sequence.directionCode,
-          })}
-        </Typography.Text>
+        {showVariant && (
+          <Typography.Text type="secondary" className="text-sm">
+            {t("gate.diagramVariant", {
+              fallback: "Biến thể {{code}} — cự ly tích lũy từ gốc tuyến (m).",
+              code: sequence.directionCode,
+            })}
+          </Typography.Text>
+        )}
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             bus ? "bg-info-soft text-info" : "bg-primary-soft text-primary-dark"

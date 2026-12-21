@@ -26,10 +26,12 @@ describe("navConfig unit tests", () => {
     ])
   })
 
-  it("U2 getNavItemsForUserType returns 5 items for PASSENGER with correct routes (UNI-80 Q2, U8)", () => {
+  it("U2 registers the passenger routes with trip history at /trips", () => {
     const items = getNavItemsForUserType("PASSENGER")
-    expect(items).toHaveLength(5)
-    expect(items.map((i) => i.href)).toEqual(["/home", "/tickets", "/wallet", "/trips", "/profile"])
+    expect(items.map((i) => i.href)).toEqual([
+      "/home", "/journey", "/tickets", "/wallet", "/trips", "/profile", "/verify-identity",
+    ])
+    expect(items.find((i) => i.href === "/trips")?.fallbackLabel).toBe("Lịch sử chuyến đi")
   })
 
   it("U8 every passenger menu item has its own icon (UNI-80 Q14)", () => {
@@ -80,14 +82,14 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/fraud-alerts", user)).toBe(false)
     })
 
-    it("U6 CLEARING_APPROVER (Người duyệt bước 1) sees only dashboard, statements, approvals", () => {
+    it("U6 CLEARING_APPROVER can open statements directly from approvals (UNI-99-ui §1D)", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["CLEARING_APPROVER"],
         permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/approvals"])
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)
       expect(canAccessRoute("/statements", user)).toBe(true)
@@ -99,14 +101,14 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/gate", user)).toBe(false)
     })
 
-    it("U7 REGULATOR_APPROVER (Người duyệt bước 2) sees only dashboard, statements, approvals", () => {
+    it("U7 REGULATOR_APPROVER can open statements directly from approvals (UNI-99-ui §1D)", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["REGULATOR_APPROVER"],
         permissions: ["SETTLEMENT:READ", "SETTLEMENT:APPROVE", "FRAUD:VIEW"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/statements", "/approvals"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/approvals"])
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)
       expect(canAccessRoute("/statements", user)).toBe(true)
@@ -151,18 +153,19 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/staff", user)).toBe(false)
     })
 
-    it("U10 SYS_ADMIN sees dashboard, staff and the AI model screen (UNI-91 Q41); ORG_ADMIN only dashboard, staff", () => {
+    it("U10 SYS_ADMIN keeps direct staff access while ORG_ADMIN keeps the staff menu item", () => {
       const user = {
         userType: "STAFF" as const,
         roles: ["SYS_ADMIN"],
-        permissions: ["STAFF:READ", "STAFF:CREATE", "AI:READ", "AI:MANAGE"],
+        permissions: ["STAFF:READ", "STAFF:CREATE", "AI:READ", "AI:MANAGE", "RIDE:READ"],
       }
       const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/staff", "/ai-models"])
+      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/ai-models"])
       expect(canAccessRoute("/ai-models", user)).toBe(true)
 
       const orgAdmin = { userType: "STAFF" as const, roles: ["ORG_ADMIN"], permissions: ["STAFF:READ", "STAFF:CREATE"] }
       expect(getNavItemsForUser(orgAdmin).map((i) => i.href)).toEqual(["/dashboard", "/staff"])
+      expect(canAccessRoute("/staff", orgAdmin)).toBe(true)
       expect(canAccessRoute("/ai-models", orgAdmin)).toBe(false)
 
       expect(canAccessRoute("/dashboard", user)).toBe(true)

@@ -1,7 +1,19 @@
-import type { MetroStationTimetable, TimetableDetail } from "../../../types/timetable"
+import type { Translate } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
+import type { MetroDeparture, MetroStationTimetable, TimetableDetail } from "../../../types/timetable"
 
 export type Period = "all" | "morning" | "afternoon" | "evening"
 export type DayType = "weekday" | "weekend"
+
+export function outboundMetroDepartures(board: MetroStationTimetable): MetroDeparture[] {
+  return board.departures.filter((row) => row.directionCode === "outbound")
+}
+
+export function metroOutboundLabel(departures: MetroDeparture[], t: Translate): string {
+  const label = t("recommendation.metroOutbound", { fallback: "Chiều đi" })
+  const destination = departures.find((row) => row.destName?.trim())?.destName
+  return destination ? `${label} · ${shortDashes(destination.trim())}` : label
+}
 
 export type NextTrip = {
   time: string
@@ -116,7 +128,7 @@ export function nextMetroTrip(
   tomorrowSamePattern: boolean,
 ): NextTrip | null {
   return pickNext(
-    board.departures.map((row) => ({
+    outboundMetroDepartures(board).map((row) => ({
       time: row.departTime,
       from: stationName,
       to: row.destName ?? "",

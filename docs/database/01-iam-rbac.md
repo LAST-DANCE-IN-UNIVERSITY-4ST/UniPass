@@ -359,7 +359,7 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 
 | RoleCode | Chủ thể | DataScope | Ghi chú |
 |---|---|---|---|
-| `SYS_ADMIN` | Quản trị hệ thống | ALL | Toàn quyền quản trị tài khoản ở mọi tổ chức, cấp `ORG_ADMIN`. Không có quyền duyệt tiền **[Q37]** |
+| `SYS_ADMIN` | Quản trị hệ thống | ALL | Quản trị tài khoản ở mọi tổ chức, cấp `ORG_ADMIN` và xem thống kê toàn mạng. Không có quyền duyệt tiền **[Q37]** |
 | `ORG_ADMIN` | Quản trị tài khoản của một tổ chức | OWN_ORGANIZATION | Tạo nhân viên và gán vai trò trong tổ chức mình. Không có quyền duyệt tiền **[Q37]** |
 | `PASSENGER` | Hành khách | OWN_RECORDS | |
 | `OPERATOR_STAFF` | Nhân viên quầy/ga | OWN_ORGANIZATION | Bán vé, nạp ví tại quầy |
@@ -396,9 +396,9 @@ Seed: xem srs-01 §3.3 **[Q36, Q37]**. `PASSENGER` không có dòng nào.
 
 **Bổ sung 2026-11-03 (UNI-100 REVIEW-2 R2):** `GATE:TAP` — `POST /taps` chỉ `OPERATOR_STAFF` (Q5 a). Seed `V25__gate_tap_permission.sql`. `FRAUD:VIEW` seed `V23`.
 
-Hai vai trò của Sở Tài chính không có cột ở bảng trên: `FINANCE_VIEWER` có `SETTLEMENT:READ` (UNI-13 Q76). `FINANCE_APPROVER` có `SETTLEMENT:READ` và `SETTLEMENT:APPROVE`, chỉ được tính ở cấp 2 khi kỳ có trợ giá; cấp duyệt lấy từ `tblApprovalPolicy` (domain 08 §4.11) **[Q93, Q100]**.
+Hai vai trò của Sở Tài chính không có cột riêng ở bảng trên. `FINANCE_VIEWER` và `FINANCE_APPROVER` đều có `SETTLEMENT:READ` và `RIDE:READ`. Từ migration V60, cả hai xem thống kê toàn mạng và lọc theo xe buýt hoặc metro như `SUPPORT_AGENT` của FMC. Chỉ `FINANCE_APPROVER` có thêm `SETTLEMENT:APPROVE` và được tính ở cấp 2 khi kỳ có trợ giá. Cấp duyệt lấy từ `tblApprovalPolicy` (domain 08 §4.11) **[Q76, Q93, Q100]**.
 
-Quyền quản trị tài khoản **[Q22, Q37]**:
+Quyền quản trị tài khoản và xem thống kê **[Q22, Q37]**
 
 | Permission | SYS_ADMIN | ORG_ADMIN |
 |---|---|---|
@@ -406,6 +406,7 @@ Quyền quản trị tài khoản **[Q22, Q37]**:
 | `STAFF:CREATE` | ✔ | org |
 | `STAFF:UPDATE` (sửa, khóa, mở, đặt mật khẩu tạm) | ✔ | org |
 | `USER_ROLE:ASSIGN` (gán và thu hồi) | ✔ | org |
+| `RIDE:READ` (xem thống kê toàn mạng, lọc theo xe buýt hoặc metro, V61) | ✔ | |
 
 Người gán ghi vào `tblUserRole.GrantedBy`. P0 seed 11 vai trò ở bảng trên; thêm `FINANCE_APPROVER` thành 12 (30/10/2026, Q93, seed bằng migration mới như UNI-13).
 

@@ -65,7 +65,8 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
       data.trend.map((point) => ({
         key: point.bucket,
         label: bucketLabel(point.bucket, data.granularity),
-        passengers: point.tapIn,
+        tapIn: point.tapIn,
+        tapOut: point.tapOut,
       })),
     [data.granularity, data.trend],
   )
@@ -297,8 +298,8 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
         title={t("dashboard.stats.trendPassengers", { fallback: "Lượt khách theo thời gian" })}
         hint={
           data.granularity === "HOUR"
-            ? t("dashboard.stats.trendHour", { fallback: "Theo giờ trong ngày, lượt quẹt lên được chấp nhận" })
-            : t("dashboard.stats.trendDay", { fallback: "Theo ngày, lượt quẹt lên được chấp nhận" })
+            ? t("dashboard.stats.trendHour", { fallback: "Theo giờ trong ngày, lượt lên và lượt xuống được chấp nhận" })
+            : t("dashboard.stats.trendDay", { fallback: "Theo ngày, lượt lên và lượt xuống được chấp nhận" })
         }
       >
         {trend.length === 0 ? (
@@ -310,15 +311,26 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                 <YAxis tick={{ fontSize: 11 }} width={48} allowDecimals={false} />
-                <Tooltip />
-                <Legend />
+                <Tooltip itemSorter="dataKey" />
+                <Legend itemSorter="dataKey" iconType="plainline" iconSize={22} />
                 <Line
                   type="monotone"
-                  dataKey="passengers"
+                  dataKey="tapIn"
                   name={t("dashboard.stats.kpi.passengers", { fallback: "Lượt khách (quẹt lên)" })}
                   stroke="var(--color-primary)"
                   strokeWidth={2}
-                  dot={false}
+                  dot={trend.length === 1 ? { r: 5, fill: "var(--color-primary)" } : false}
+                  activeDot={{ r: 6 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="tapOut"
+                  name={t("dashboard.stats.kpi.alightings", { fallback: "Lượt khách (quẹt xuống)" })}
+                  stroke="var(--color-info)"
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  dot={trend.length === 1 ? { r: 3, fill: "var(--color-info)", stroke: "var(--color-surface)" } : false}
+                  activeDot={{ r: 3, strokeWidth: 1 }}
                 />
               </LineChart>
             </ResponsiveContainer>

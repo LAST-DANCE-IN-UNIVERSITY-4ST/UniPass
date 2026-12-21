@@ -10,7 +10,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -39,6 +41,7 @@ import vn.unipass.exception.ErrorCode;
 import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository.ExceptionRow;
+import vn.unipass.repository.StaffAnalyticsJdbcRepository.IntermodalCounts;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository.RideRow;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository.TapRow;
 import vn.unipass.service.CurrentUserService;
@@ -98,9 +101,15 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
         log.info("[StaffAnalyticsService.overview] from={} to={} scope={} routes={} stops={}", filter.from(), filter.to(), scope.code(),
                 filter.routeIds(), filter.stopIds());
         systemLogService.log("StaffAnalyticsService", "overview", "INFO", "from=" + filter.from() + " to=" + filter.to() + " scope=" + scope.code());
+        int windowMinutes = rideProperties.intermodalWindowMinutes();
+        // Only staff with network access may correlate rides across operators (UNI-89 Q23).
+        IntermodalCounts transfers = scope.lockedModeId() == null
+                ? repository.intermodalCounts(filter, before[0], windowMinutes)
+                : new IntermodalCounts(0, 0);
         return new StaffAnalyticsResponse(scope.code(), scope.label(), scope.modeFilterAllowed(), filter.from(), filter.to(), before[0],
-                before[1], byHour ? "HOUR" : "DAY", HANOI.getId(), OffsetDateTime.now(clock), rideProperties.maxOpenHours(),
-                repository.totals(filter, cutoff), repository.totals(filter.withPeriod(before[0], before[1]), cutoff),
+                before[1], byHour ? "HOUR" : "DAY", HANOI.getId(), OffsetDateTime.now(clock), rideProperties.maxOpenHours(), windowMinutes,
+                repository.totals(filter, cutoff, transfers.current()),
+                repository.totals(filter.withPeriod(before[0], before[1]), cutoff, transfers.previous()),
                 repository.trend(filter, byHour), repository.fareTrend(filter, byHour), repository.heatmap(filter), repository.topStops(filter, "IN", TOP_STOPS),
                 repository.topStops(filter, "OUT", TOP_STOPS), repository.byMode(filter), repository.byPassengerGroup(filter),
                 repository.topRoutes(filter, TOP_ROUTES), repository.topPairs(filter, TOP_PAIRS));
@@ -119,13 +128,10 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
         String groupFilter = trimmedUpper(passengerGroup);
         List<String> routeCodeFilter = trimmedDistinct(routeCodes);
         List<String> coverageFilter = manyOf(coverageTypes, COVERAGE_TYPES);
-        long total = repository.countRides(filter, statusFilter, cutoff, groupFilter, routeCodeFilter, coverageFilter);
-        List<StaffJourneyResponse> items =
-                repository.rides(filter, statusFilter, cutoff, groupFilter, routeCodeFilter, coverageFilter, safeSize, safePage * safeSize).stream()
-                        .map(row -> journeyRow(row, cutoff))
-                        .toList();
-        log.info("[StaffAnalyticsService.journeys] page={} size={} total={} passengerGroup={}", safePage, safeSize, total, groupFilter);
-        return page(items, safePage, safeSize, total);
+        var result = repository.rides(filter, statusFilter, cutoff, groupFilter, routeCodeFilter, coverageFilter, safeSize, safePage * safeSize);
+        List<StaffJourneyResponse> items = result.items().stream().map(row -> journeyRow(row, cutoff)).toList();
+        log.info("[StaffAnalyticsService.journeys] page={} size={} total={} passengerGroup={}", safePage, safeSize, result.total(), groupFilter);
+        return page(items, safePage, safeSize, result.total());
     }
 
     @Override
@@ -177,18 +183,9 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
             LocalDate occurredFrom, LocalDate occurredTo, String sortBy, String sortDir, int page, int size) {
         Scope scope = scope(mode);
         StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
-        if (occurredFrom != null && occurredTo != null && occurredFrom.isAfter(occurredTo)) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        if (occurredFrom != null && occurredFrom.isBefore(filter.from())) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        if (occurredTo != null && occurredTo.isAfter(filter.to())) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
+        StaffExceptionColumnFilter columnFilter = exceptionColumnFilter(filter, kinds, routeCodes, stopNames, details, businessDates, occurredFrom, occurredTo);
         OffsetDateTime cutoff = overdueCutoff();
         boolean includeFraud = includeFraudAlerts(scope, filter);
-        StaffExceptionColumnFilter columnFilter = exceptionColumnFilter(kinds, routeCodes, stopNames, details, businessDates, occurredFrom, occurredTo);
         String normalizedSortBy = normalizeSortBy(sortBy);
         String normalizedSortDir = normalizeSortDir(sortDir);
         int safePage = Math.min(Math.max(page, 0), MAX_PAGE);
@@ -204,6 +201,18 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<String, Long> exceptionSummary(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
+            List<String> routeCodes, List<String> stopNames, List<String> details, List<LocalDate> businessDates,
+            LocalDate occurredFrom, LocalDate occurredTo) {
+        Scope scope = scope(mode);
+        StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
+        StaffExceptionColumnFilter columnFilter = exceptionColumnFilter(filter, List.of(), routeCodes, stopNames, details, businessDates, occurredFrom, occurredTo);
+        Map<String, Long> counts = repository.countExceptionsByKind(filter, columnFilter, includeFraudAlerts(scope, filter), overdueCutoff());
+        return EXCEPTION_KINDS.stream().collect(Collectors.toMap(kind -> kind, kind -> counts.getOrDefault(kind, 0L)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public StaffExceptionFilterOptionsResponse exceptionFilterOptions(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId) {
         Scope scope = scope(mode);
         StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
@@ -211,32 +220,21 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
         return repository.exceptionFilterOptions(filter, includeFraud, overdueCutoff());
     }
 
-    private static void validateRideBusinessDateRange(StaffAnalyticsFilter filter, LocalDate businessDateFrom, LocalDate businessDateTo) {
-        if (businessDateFrom != null && businessDateTo != null && businessDateFrom.isAfter(businessDateTo)) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        if (businessDateFrom != null && businessDateFrom.isBefore(filter.from())) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        if (businessDateTo != null && businessDateTo.isAfter(filter.to())) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-    }
-
-    private static void validateRideBusinessDates(StaffAnalyticsFilter filter, List<LocalDate> businessDates) {
-        for (LocalDate day : businessDates) {
-            if (day.isBefore(filter.from()) || day.isAfter(filter.to())) {
-                throw new AppException(ErrorCode.INVALID_KEY);
-            }
-        }
-    }
-
     private static boolean includeFraudAlerts(Scope scope, StaffAnalyticsFilter filter) {
         return scope.lockedModeId() == null && filter.routeIds().isEmpty() && filter.stopIds().isEmpty() && filter.modeId() == null;
     }
 
-    private StaffExceptionColumnFilter exceptionColumnFilter(List<String> kinds, List<String> routeCodes, List<String> stopNames, List<String> details,
-            List<LocalDate> businessDates, LocalDate occurredFrom, LocalDate occurredTo) {
+    private static StaffExceptionColumnFilter exceptionColumnFilter(StaffAnalyticsFilter filter, List<String> kinds, List<String> routeCodes,
+            List<String> stopNames, List<String> details, List<LocalDate> businessDates, LocalDate occurredFrom, LocalDate occurredTo) {
+        if (occurredFrom != null && occurredTo != null && occurredFrom.isAfter(occurredTo)) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        if (occurredFrom != null && occurredFrom.isBefore(filter.from())) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        if (occurredTo != null && occurredTo.isAfter(filter.to())) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
         List<String> kindFilter = manyOf(kinds, EXCEPTION_KINDS);
         return new StaffExceptionColumnFilter(kindFilter, copyStrings(routeCodes), copyStrings(stopNames), copyStrings(details),
                 businessDates == null ? List.of() : List.copyOf(businessDates), occurredFrom, occurredTo);
@@ -277,21 +275,33 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
     public PageResponse<RouteShare> routes(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId, List<String> modeCodes,
             List<String> routeCodes, List<String> routeNames, List<LocalDate> businessDates, LocalDate businessDateFrom, LocalDate businessDateTo,
             String sortBy, String sortDir, int page, int size) {
-        Scope scope = scope(mode);
-        StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope);
-        List<LocalDate> dateList = businessDates == null ? List.of() : List.copyOf(businessDates);
-        validateRideBusinessDates(filter, dateList);
-        validateRideBusinessDateRange(filter, businessDateFrom, businessDateTo);
-        StaffRouteColumnFilter columnFilter = new StaffRouteColumnFilter(copyStrings(modeCodes), copyStrings(routeCodes), copyStrings(routeNames),
-                businessDateFrom, businessDateTo, dateList);
-        String normalizedSortBy = normalizeRouteSortBy(sortBy);
-        String normalizedSortDir = normalizeSortDir(sortDir);
+        StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, stopId, scope(mode));
+        List<LocalDate> dates = businessDates == null ? List.of() : List.copyOf(businessDates);
+        if ((businessDateFrom != null && businessDateFrom.isBefore(filter.from()))
+                || (businessDateTo != null && businessDateTo.isAfter(filter.to()))
+                || (businessDateFrom != null && businessDateTo != null && businessDateFrom.isAfter(businessDateTo))) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        for (LocalDate date : dates) {
+            if (date.isBefore(filter.from()) || date.isAfter(filter.to())) {
+                throw new AppException(ErrorCode.INVALID_KEY);
+            }
+        }
+
+        // Explicit column dates take precedence over the optional range.
+        if (dates.isEmpty()) {
+            filter = filter.withPeriod(businessDateFrom == null ? filter.from() : businessDateFrom,
+                    businessDateTo == null ? filter.to() : businessDateTo);
+        }
+        var columns = new StaffRouteColumnFilter(copyStrings(modeCodes), copyStrings(routeCodes), copyStrings(routeNames), dates);
+        String sortField = oneOf(sortBy, ROUTE_SORTS);
+        String direction = normalizeSortDir(sortDir);
         int safePage = Math.min(Math.max(page, 0), MAX_PAGE);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_PAGE_SIZE);
-        long total = repository.countRouteStats(filter, columnFilter);
-        List<RouteShare> items = repository.routeStats(filter, columnFilter, normalizedSortBy, normalizedSortDir, safeSize, safePage * safeSize);
-        log.info("[StaffAnalyticsService.routes] page={} size={} total={}", safePage, safeSize, total);
-        return page(items, safePage, safeSize, total);
+
+        var result = repository.routeStats(filter, columns, sortField, direction, safeSize, safePage * safeSize);
+        log.info("[StaffAnalyticsService.routes] page={} size={} total={}", safePage, safeSize, result.total());
+        return page(result.items(), safePage, safeSize, result.total());
     }
 
     @Override
@@ -334,17 +344,6 @@ public class StaffAnalyticsServiceImpl implements StaffAnalyticsService {
         StaffAnalyticsFilter filter = filter(from, to, mode, routeIds, dashboardStopId, scope);
         repository.stopSummary(filter, stopId).orElseThrow(() -> new AppException(ErrorCode.STOP_NOT_FOUND));
         return new StaffStopTapFilterOptionsResponse(List.of("IN", "OUT"), repository.stopTapBusinessDates(filter, stopId));
-    }
-
-    private static String normalizeRouteSortBy(String sortBy) {
-        if (sortBy == null || sortBy.isBlank()) {
-            return "rides";
-        }
-        String normalized = sortBy.strip().toUpperCase(Locale.ROOT);
-        if (!ROUTE_SORTS.contains(normalized)) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
-        return sortBy.strip();
     }
 
     // Normalises the period and the mode: default today, at most 90 days, no future day; an operator's own mode wins over the request.

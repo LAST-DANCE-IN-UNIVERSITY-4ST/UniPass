@@ -14,7 +14,7 @@ import { BuyTicket } from "../tickets/BuyTicket"
 const ACTIONS: { key: string; href: "/wallet" | "/home" | "/trips"; labelKey: string; fallback: string; icon: IconName }[] = [
   { key: "topup", href: "/wallet", labelKey: "home.actionTopUp", fallback: "Nạp tiền", icon: "wallet" },
   { key: "buy", href: "/home", labelKey: "home.actionBuy", fallback: "Mua vé", icon: "schedule" },
-  { key: "trips", href: "/trips", labelKey: "home.actionTrips", fallback: "Chuyến đi", icon: "compass" },
+  { key: "trips", href: "/trips", labelKey: "nav.trips", fallback: "Lịch sử chuyến đi", icon: "history" },
 ]
 
 /**
@@ -93,7 +93,7 @@ export function HomeScreen() {
         {ACTIONS.map((action) => (
           <Pressable key={action.key} accessibilityRole="button" onPress={() => router.push(action.href)} style={styles.action}>
             <Icon name={action.icon} size={24} color={colors.primary} />
-            <Text variant="body" style={{ fontWeight: "600" }}>
+            <Text variant="body" align="center" style={{ fontWeight: "600" }}>
               {t(action.labelKey, { fallback: action.fallback })}
             </Text>
           </Pressable>

@@ -136,6 +136,7 @@ const KEYS = [
   // Seed flags (CommandLineRunner, off unless true). Default true here so one command gets a fully seeded dev database.
   // Tap tuning (UNI-90): demo assumptions, no document gives these numbers. The real network is seeded without a flag.
   ["GPS_STOP_RADIUS_METERS", "100", "Radius in metres within which a GPS fix of a bus reader matches a stop (UNI-90 U2)"],
+  ["DASHBOARD_TRANSFER_MINUTES", "30", "Maximum minutes between alighting and boarding the other mode on the staff overview"],
   ["TAP_SAME_TRIP_MINUTES", "30", "Minutes window of \"same trip\" when no timetable applies, metro and BRT only (UNI-90 T3)"],
   ["SEED_WALLET_DEMO", "true", "Seed demo passengers and wallets (UNI-26). Set to false to skip"],
   ["SEED_ANALYTICS_DEMO", "true", "Bulk tap/ride demo for /dashboard stats (needs SEED_WALLET_DEMO). Set false on empty DB"],

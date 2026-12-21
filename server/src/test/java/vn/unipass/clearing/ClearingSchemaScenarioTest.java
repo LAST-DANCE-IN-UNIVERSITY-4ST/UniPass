@@ -121,7 +121,7 @@ class ClearingSchemaScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T4 twelve roles; FINANCE_APPROVER is GLOBAL/ALL with SETTLEMENT:READ and SETTLEMENT:APPROVE (UP-IAM-15, 01 §7)")
+    @DisplayName("T4 FINANCE_APPROVER reads network statistics and reads and approves settlements (UP-IAM-15, 01 §7)")
     void t4_financeApproverRole() {
         JdbcTemplate db = admin();
 
@@ -134,7 +134,7 @@ class ClearingSchemaScenarioTest extends AuthScenarioSupport {
 
         assertThat(roles).isEqualTo(14); // 01 §7 dòng 404, Q93; 12 + AI_TRAINER, AI_APPROVER (UNI-97 Q33)
         assertThat(scope).containsExactly("GLOBAL|ALL"); // 01 §7 dòng 371
-        assertThat(permissions).containsExactlyInAnyOrder("SETTLEMENT:READ", "SETTLEMENT:APPROVE"); // 01 §7 dòng 393
+        assertThat(permissions).containsExactlyInAnyOrder("SETTLEMENT:READ", "SETTLEMENT:APPROVE", "RIDE:READ");
     }
 
     @Test

@@ -9,7 +9,9 @@ import {
   dayTypeOf,
   formatSlash,
   isoDate,
+  metroOutboundLabel,
   minutesOf,
+  outboundMetroDepartures,
   periodOf,
   publishedBusCode,
   publishedMetroCode,
@@ -104,26 +106,12 @@ function BusTimes({ routeCode }: { routeCode: string }) {
         stops: directionStops,
         runFrom: fromName,
         runTo: toName,
-        extras: [
-          { label: t("recommendation.dutyLabel", { fallback: "Nốt xe" }), value: String(row.vehicleNo) },
-          {
-            label: t("recommendation.windowLabel", { fallback: "Khung giờ" }),
-            value: `${direction === "A" ? detail.terminalAFirst : detail.terminalBFirst}–${direction === "A" ? detail.terminalALast : detail.terminalBLast}`,
-          },
-        ],
-        note: t("recommendation.notice", {
-          notice: detail.noticeNumber,
-          date: formatSlash(detail.effectiveFrom),
-          fallback: "Đây là giờ xe rời hai đầu tuyến, không phải giờ từng điểm dừng. Nguồn: thông báo Transerco số {{notice}}, hiệu lực {{date}}.",
-        }),
-        sourceUrl: detail.sourceUrl,
         waitMinutes: wait,
       }
       return {
         id: fact.id,
         time: row.departTime,
         title: t("recommendation.fromTo", { from: fromName, to: toName, fallback: "{{from}} → {{to}}" }),
-        subtitle: t("recommendation.duty", { no: row.vehicleNo, fallback: "Nốt {{no}}" }),
         past: wait != null && wait < 0,
         next: false,
         fact,
@@ -192,7 +180,6 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
   const [day, setDay] = useState(startOfToday)
   const [line, setLine] = useState<MetroLine | null>(null)
   const [slug, setSlug] = useState<string | null>(null)
-  const [direction, setDirection] = useState<"outbound" | "inbound">("outbound")
   const [detail, setDetail] = useState<MetroStationTimetable | null>(null)
   const [loadingLine, setLoadingLine] = useState(true)
   const [loadingBoard, setLoadingBoard] = useState(false)
@@ -233,7 +220,8 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
     setLoadingBoard(true)
     getMetroStation(lineCode, slug, dayType)
       .then((board) => {
-        if (!cancelled) setDetail(board)
+        if (cancelled) return
+        setDetail(board)
       })
       .catch(() => {
         if (!cancelled) setDetail(null)
@@ -247,10 +235,10 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
   }, [lineCode, slug, dayType])
 
   const isToday = isoDate(day) === isoDate(new Date())
+  const departures = useMemo(() => detail ? outboundMetroDepartures(detail) : [], [detail])
   const timeline = useMemo(() => {
     if (!detail) return []
-    const rows = detail.departures.filter((row) => row.directionCode === direction)
-    const items: TimelineTrip[] = rows.map((row) => {
+    const items: TimelineTrip[] = departures.map((row) => {
       const wait = isToday ? minutesOf(row.departTime) - clock : null
       const fact: TripFact = {
         id: `${detail.stationSlug}-${row.directionCode}-${row.sortOrder}-${row.departTime}`,
@@ -277,7 +265,6 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
           date: line ? formatSlash(line.fetchedOn) : "",
           fallback: "Nguồn metrohanoi.vn, chụp ngày {{date}}. Giờ tại ga, không dùng để tính cước.",
         }),
-        sourceUrl: detail.sourceUrl,
         waitMinutes: wait,
       }
       return {
@@ -292,7 +279,7 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
     })
     const nextIndex = items.findIndex((item) => !item.past)
     return items.map((item, index) => ({ ...item, next: isToday && index === nextIndex }))
-  }, [detail, direction, isToday, clock, day, dayType, line, t])
+  }, [detail, departures, isToday, clock, day, dayType, line, t])
 
   if (missing) return null
 
@@ -301,7 +288,7 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
       <div className="border-b border-border px-3 py-3">
         <h3 className="m-0 text-sm font-bold text-text">{t("ticket.publishedTimes", { fallback: "Giờ chạy đã công bố" })}</h3>
         <p className="m-0 mt-1 text-xs text-text-muted">
-          {t("ticket.publishedTimesHint", { fallback: "Chọn ngày, ga và chiều. Bấm một chuyến để xem giờ đi." })}
+          {t("ticket.publishedMetroTimesHint", { fallback: "Chọn ngày và ga. Bấm một chuyến để xem giờ đi." })}
         </p>
       </div>
       <div className="flex flex-col gap-3 px-3 py-3">
@@ -319,20 +306,13 @@ function MetroTimes({ lineCode }: { lineCode: string }) {
                 </ChoiceChip>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {(["outbound", "inbound"] as const).map((value) => (
-                <ChoiceChip key={value} active={direction === value} onClick={() => setDirection(value)}>
-                  {t(value === "outbound" ? "recommendation.metroOutbound" : "recommendation.metroInbound", {
-                    dest: detail?.departures.find((row) => row.directionCode === value)?.destName ?? "",
-                    fallback: value === "outbound" ? "Chiều đi · {{dest}}" : "Chiều về · {{dest}}",
-                  })}
-                </ChoiceChip>
-              ))}
-            </div>
             {timeline.length === 0 ? (
-              <Empty description={t("recommendation.metroEmptyDirection", { fallback: "Chiều này không có chuyến tại ga." })} />
+              <Empty description={t("recommendation.metroEmptyDirection", { fallback: "Ga này không có chuyến chiều đi." })} />
             ) : (
-              <TripTimeline trips={timeline} onSelect={setSelected} />
+              <>
+                <p className="m-0 text-sm font-semibold text-primary-dark">{metroOutboundLabel(departures, t)}</p>
+                <TripTimeline trips={timeline} onSelect={setSelected} />
+              </>
             )}
           </>
         )}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Alert, Empty, Input, Pagination, Spin } from "antd"
 import { ClockCircleOutlined, EnvironmentOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { ApiError } from "../../../lib/api/apiClient"
 import { listRoutes } from "../../../services/networkCatalogService"
 import { getMetroStation, getTimetable, listMetroLines, listTimetables } from "../../../services/timetableService"
@@ -94,9 +95,9 @@ export function RouteExplorer({ embedded }: { embedded?: EmbeddedRouteSearch }) 
         const data = await listRoutes()
         if (!cancelled) {
           setRoutes(
-            data.filter(
-              (r) => (r.status === "ACTIVE" || !r.status) && !r.routeCode.toUpperCase().startsWith("DEMO-"),
-            ),
+            data
+              .filter((r) => (r.status === "ACTIVE" || !r.status) && !r.routeCode.toUpperCase().startsWith("DEMO-"))
+              .map((route) => ({ ...route, routeName: shortDashes(route.routeName) })),
           )
         }
       } catch (err) {
@@ -176,7 +177,7 @@ export function RouteExplorer({ embedded }: { embedded?: EmbeddedRouteSearch }) 
       if (mode === "all") return true
       return mode === "metro" ? isMetro(route) : !isMetro(route)
     })
-    const q = query.trim().toLowerCase()
+    const q = shortDashes(query).trim().toLowerCase()
     if (!q) return byMode
     return byMode.filter(
       (r) =>
@@ -316,7 +317,7 @@ export function RouteExplorer({ embedded }: { embedded?: EmbeddedRouteSearch }) 
                             <span className="min-w-0">
                               <span className="block text-xs text-text-muted">{hint.when}</span>
                               <span className="block truncate text-sm font-bold tabular-nums text-text">
-                                {hint.time} · {hint.path}
+                                {hint.time} · {shortDashes(hint.path)}
                               </span>
                             </span>
                           </span>

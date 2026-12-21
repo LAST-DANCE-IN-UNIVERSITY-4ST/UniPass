@@ -2,6 +2,7 @@ package vn.unipass.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.RouteShare;
@@ -15,8 +16,8 @@ import vn.unipass.dto.response.dashboard.StaffStopTapTrendResponse;
 import vn.unipass.dto.response.dashboard.StaffTapEventResponse;
 
 /**
- * Tap analytics for staff of Transeco, Metro and the Fare Management Center (UNI-89 SPECS 4.11). Operator staff are locked to
- * their own mode; FMC staff see the whole network and may filter by mode. Every call takes the same filter: days, mode, routes,
+ * Tap analytics for staff (UNI-89 SPECS 4.11, docs/database/01-iam-rbac.md §7). Operator staff are locked to their own mode.
+ * Staff with network-wide access can filter by mode. Every call takes the same filter: days, mode, routes,
  * one stop. A period is at most 90 days, ends no later than today (Vietnam time), and from after to is 400 INVALID_KEY.
  */
 public interface StaffAnalyticsService {
@@ -42,6 +43,11 @@ public interface StaffAnalyticsService {
     PageResponse<StaffExceptionResponse> exceptions(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
             List<String> kinds, List<String> routeCodes, List<String> stopNames, List<String> details, List<LocalDate> businessDates,
             LocalDate occurredFrom, LocalDate occurredTo, String sortBy, String sortDir, int page, int size);
+
+    /** Counts for all four chart categories, independent of the table's selected kinds, sort and page. */
+    Map<String, Long> exceptionSummary(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId,
+            List<String> routeCodes, List<String> stopNames, List<String> details, List<LocalDate> businessDates,
+            LocalDate occurredFrom, LocalDate occurredTo);
 
     /** Distinct values for multi-select column filters on the exceptions table, within the dashboard filter only. */
     StaffExceptionFilterOptionsResponse exceptionFilterOptions(LocalDate from, LocalDate to, String mode, List<Integer> routeIds, Integer stopId);

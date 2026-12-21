@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { AlertBox, Button, Card, EmptyState, Field, FieldList, Segmented, Sheet, Skeleton, Tag, Text, TextField, type Tone } from "../../components/ui"
 import { ApiError } from "../../lib/api/apiClient"
 import { useTranslation, type Translate } from "../../lib/i18n/i18nContext"
+import { shortDashes } from "../../lib/util/shortDashes"
 import { listMyRides } from "../../services/rideService"
 import { colors, radius } from "../../theme/tokens"
 import type { RideHistory as Ride } from "../../types/ride"
 import { formatDateTime } from "../clearing/lib/clearingFormat"
 import type { MapStop } from "../map/buildMapHtml"
 import { MapView } from "../map/MapView"
+import { formatRideDistance } from "../ride/lib/formatRideDistance"
 import { EMPTY_RIDE_FILTER, hasRideFilter, toRideQuery, type RideFilterState } from "../ride/lib/rideFilter"
 import { formatVnd } from "../wallet/lib/ledgerLabel"
 
@@ -24,15 +26,10 @@ function dayOf(text: string): string | null {
   return Number.isNaN(Date.parse(iso)) ? null : iso
 }
 
-function distanceLabel(metres: number | null, t: Translate): string {
-  if (metres == null) return t("ride.unknownDistance", { fallback: "Chưa có" })
-  return metres >= 1000 ? `${(metres / 1000).toFixed(1).replace(".", ",")} km` : `${metres} m`
-}
-
 function durationLabel(from: string, to: string | null, t: Translate): string {
   if (!to) return t("ride.onBoard", { fallback: "Đang trên xe" })
   const minutes = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000))
-  if (Number.isNaN(minutes)) return "—"
+  if (Number.isNaN(minutes)) return "-"
   return minutes >= 60 ? `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút` : `${minutes} phút`
 }
 
@@ -48,7 +45,7 @@ function rideMapStops(ride: Ride, t: Translate): MapStop[] {
 }
 
 /** The rider's own rides, newest first, with a text box, bus or metro, and a date range (UNI-80 Q8). "Load more" adds the next page. */
-export function RideHistory() {
+export function RideHistory({ active }: { active: boolean }) {
   const { t } = useTranslation()
   const [fromText, setFromText] = useState("")
   const [toText, setToText] = useState("")
@@ -61,6 +58,7 @@ export function RideHistory() {
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Ride | null>(null)
+  const latestRequest = useRef(0)
 
   // The text box waits for a pause in typing before it asks the server.
   useEffect(() => {
@@ -76,28 +74,52 @@ export function RideHistory() {
 
   const load = useCallback(
     async (nextPage: number) => {
-      if (dateError) return
+      const request = ++latestRequest.current
+      if (dateError) {
+        setLoading(false)
+        setMore(false)
+        return
+      }
       if (nextPage === 0) setLoading(true)
       else setMore(true)
       setError(null)
       try {
         const result = await listMyRides(nextPage, PAGE_SIZE, JSON.parse(queryKey) as ReturnType<typeof toRideQuery>)
-        setItems((current) => (nextPage === 0 ? result.items : [...current, ...result.items]))
+        if (request !== latestRequest.current) return
+        const rides = result.items.map((ride) => ({
+          ...ride,
+          routeCode: ride.routeCode && shortDashes(ride.routeCode),
+          routeName: ride.routeName && shortDashes(ride.routeName),
+          originStopName: ride.originStopName && shortDashes(ride.originStopName),
+          destinationStopName: ride.destinationStopName && shortDashes(ride.destinationStopName),
+        }))
+        setItems((current) => (nextPage === 0 ? rides : [...current, ...rides]))
         setTotal(result.totalElements)
         setPage(nextPage)
       } catch (err) {
+        if (request !== latestRequest.current) return
         setError(err instanceof ApiError && err.message ? err.message : t("ride.loadError", { fallback: "Không tải được lịch sử chuyến đi" }))
       } finally {
-        setLoading(false)
-        setMore(false)
+        if (request === latestRequest.current) {
+          setLoading(false)
+          setMore(false)
+        }
       }
     },
     [queryKey, dateError, t],
   )
 
   useEffect(() => {
+    if (!active) return
     void load(0)
-  }, [load])
+    return () => {
+      // A request from before opening search must not overwrite the refreshed history.
+      latestRequest.current++
+    }
+  }, [active, load])
+
+  // Keep the current filters while the passenger is looking up another trip.
+  if (!active) return null
 
   const filtered = hasRideFilter({ ...filter, text: debouncedText, fromDay, toDay })
 
@@ -170,7 +192,7 @@ export function RideHistory() {
               <View style={{ alignItems: "flex-end", gap: 4 }}>
                 <Tag tone={STATUS_TONE[ride.status]} label={t(`ride.status.${ride.status}`, { fallback: ride.status })} />
                 <Text variant="body" color={ride.fareAmountVnd != null ? colors.primary : colors.textMuted} style={{ fontWeight: "700" }}>
-                  {ride.fareAmountVnd != null ? formatVnd(ride.fareAmountVnd) : "—"}
+                  {ride.fareAmountVnd != null ? formatVnd(ride.fareAmountVnd) : "-"}
                 </Text>
               </View>
             </Pressable>
@@ -187,7 +209,7 @@ export function RideHistory() {
 }
 
 function RideDetail({ ride }: { ride: Ride }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const mapStops = rideMapStops(ride, t)
   return (
     <View style={{ gap: 12 }}>
@@ -199,10 +221,10 @@ function RideDetail({ ride }: { ride: Ride }) {
       <FieldList>
         <Field label={t("ride.boardedAt", { fallback: "Giờ lên" })}>{formatDateTime(ride.boardedAt)}</Field>
         <Field label={t("ride.originStop", { fallback: "Điểm lên" })}>{ride.originStopName ?? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" })}</Field>
-        <Field label={t("ride.alightedAt", { fallback: "Giờ xuống" })}>{ride.alightedAt ? formatDateTime(ride.alightedAt) : "—"}</Field>
+        <Field label={t("ride.alightedAt", { fallback: "Giờ xuống" })}>{ride.alightedAt ? formatDateTime(ride.alightedAt) : "-"}</Field>
         <Field label={t("ride.destinationStop", { fallback: "Điểm xuống" })}>{ride.destinationStopName ?? (ride.alightedAt ? t("ride.unknownStop", { fallback: "Không rõ điểm dừng" }) : t("ride.notYetAlighted", { fallback: "Chưa quẹt xuống" }))}</Field>
         <Field label={t("ride.duration", { fallback: "Thời gian trên xe" })}>{durationLabel(ride.boardedAt, ride.alightedAt, t)}</Field>
-        <Field label={t("ride.distance", { fallback: "Quãng đường" })}>{distanceLabel(ride.distanceM, t)}</Field>
+        <Field label={t("ride.distance", { fallback: "Quãng đường" })}>{formatRideDistance(ride.distanceM, locale, t)}</Field>
         <Field label={t("ride.farePending", { fallback: "Cước" })} strong>
           {ride.fareAmountVnd != null ? formatVnd(ride.fareAmountVnd) : t("ride.farePending", { fallback: "Chưa chốt cước" })}
         </Field>

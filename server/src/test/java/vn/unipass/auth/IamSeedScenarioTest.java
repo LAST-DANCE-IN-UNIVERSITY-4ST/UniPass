@@ -41,7 +41,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T7 admin roles hold only the four account permissions; FINANCE_VIEWER reads settlements; two sensitive permissions (01 §7, Q76)")
+    @DisplayName("T7 admin permissions, FINANCE_VIEWER read access to settlements and dashboard statistics, sensitive permissions (01 §7)")
     void t7_permissionMatrix() {
         JdbcTemplate db = admin();
         String byRole = "select p.PermissionCode from tblRolePermission rp join tblRole r on r.RoleId = rp.RoleId "
@@ -56,9 +56,10 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         List<String> sensitive = db.queryForList("select PermissionCode from tblPermission where IsSensitive", String.class);
 
         // AI:READ and AI:MANAGE: UNI-91 Q41 (V51), the "Mô hình AI" screen. They are not money permissions and are not sensitive.
-        assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN", "AI:READ", "AI:MANAGE");
+        assertThat(sysAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN",
+                "AI:READ", "AI:MANAGE", "RIDE:READ");
         assertThat(orgAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
-        assertThat(financeViewer).contains("SETTLEMENT:READ");
+        assertThat(financeViewer).containsExactlyInAnyOrder("SETTLEMENT:READ", "RIDE:READ");
         // UNI-97 V52 (Q19, Q33, Q39 a): staff review alerts, the trainer trains, a different approver promotes; SYS_ADMIN has no AI:MODEL_PROMOTE.
         assertThat(operatorStaff).contains("AI:FRAUD_REVIEW");
         assertThat(aiTrainer).containsExactlyInAnyOrder("AI:READ", "AI:MODEL_TRAIN");

@@ -10,16 +10,14 @@ export function faultyJourneyCount(data: StaffAnalytics): number {
   return data.totals.ridesOverdue + data.totals.ridesInferred
 }
 
-/**
- * Top origin–destination pairs in the period; used as the intermodal demand indicator until a dedicated counter exists.
- */
-export function intermodalPairRides(data: StaffAnalytics): number {
-  return data.topPairs.reduce((sum, pair) => sum + pair.rides, 0)
+/** Transfers require access to both modes. A server predating this field cannot report them either. */
+export function intermodalRides(data: StaffAnalytics): number | null {
+  return data.modeFilterAllowed ? data.totals.intermodalRides ?? null : null
 }
 
 export function intermodalPercent(data: StaffAnalytics): number | null {
   const total = data.totals.ridesCompleted
-  if (total <= 0) return null
-  const pairs = intermodalPairRides(data)
-  return Math.round((pairs * 1000) / total) / 10
+  const transfers = intermodalRides(data)
+  if (total <= 0 || transfers == null) return null
+  return Math.round((transfers * 1000) / total) / 10
 }
