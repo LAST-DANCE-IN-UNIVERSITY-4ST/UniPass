@@ -9,6 +9,7 @@ import { ApiError } from "../../../lib/api/apiClient"
 import {
   fetchAllStaffExceptions,
   getStaffExceptionFilterOptions,
+  getStaffExceptionSummary,
   listStaffExceptions,
   STAFF_EXCEPTION_EMPTY_FILTER,
   type StaffAnalyticsQuery,
@@ -22,6 +23,7 @@ import type { TableExportFormat } from "../lib/tableExport"
 import { TableExportModal } from "./TableExportModal"
 import type { DashboardFilter } from "../lib/dashboardFilter"
 import { formatBusinessDate, formatWhen } from "../lib/dashboardFormat"
+import { dashboardRequest } from "../lib/dashboardRequest"
 import { ResizableHeaderCell, resizableColumnProps } from "../lib/resizableTable"
 import { StatsPanel } from "./StatsPanel"
 import { ExceptionKindCharts } from "./ExceptionKindCharts"
@@ -89,8 +91,6 @@ type Props = {
 /** Exceptions to handle: kind share charts plus a server-paged table with column filters, sort and export. */
 export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
   const { t } = useTranslation()
-  const queryKey = JSON.stringify(query)
-  const parsedQuery = useMemo(() => JSON.parse(queryKey) as StaffAnalyticsQuery, [queryKey])
 
   const [tableParams, setTableParams] = useState<StaffExceptionTableParams>(DEFAULT_TABLE)
   const [page, setPage] = useState(0)
@@ -98,95 +98,72 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
   const [total, setTotal] = useState(0)
   const [items, setItems] = useState<StaffException[] | null>(null)
   const [filterOptions, setFilterOptions] = useState<StaffExceptionFilterOptions | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [colWidths, setColWidths] = useState(DEFAULT_EXCEPTION_COL_WIDTHS)
   const [kindCounts, setKindCounts] = useState<{ kind: StaffExceptionKind; count: number }[] | null>(null)
-  const [loadingKindCounts, setLoadingKindCounts] = useState(false)
+  const [loadingKindCounts, setLoadingKindCounts] = useState(true)
   const [selectedException, setSelectedException] = useState<StaffException | null>(null)
 
-  const tableKey = JSON.stringify(tableParams)
+  // The chart compares every kind. Changing the table's kind, sort or page leaves its counts unchanged.
+  const summaryKey = JSON.stringify({
+    routeCodes: tableParams.routeCodes,
+    stopNames: tableParams.stopNames,
+    details: tableParams.details,
+    businessDates: tableParams.businessDates,
+  })
   const setColWidth = (key: ExceptionColKey) => (next: number) => setColWidths((prev) => ({ ...prev, [key]: next }))
   const tableScrollX = useMemo(() => Object.values(colWidths).reduce((sum, w) => sum + w, 0), [colWidths])
 
   useEffect(() => {
-    setTableParams(DEFAULT_TABLE)
-    setPage(0)
-  }, [queryKey])
-
-  useEffect(() => {
-    let cancelled = false
-    setFilterOptions(null)
-    getStaffExceptionFilterOptions(parsedQuery)
-      .then((options) => {
-        if (!cancelled) setFilterOptions(options)
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setFilterOptions({ kinds: [], routeCodes: [], stopNames: [], details: [], businessDates: [] })
-          const message =
-            err instanceof ApiError && err.message
-              ? err.message
-              : t("dashboard.stats.filterOptionsError", { fallback: "Không tải được danh sách lọc cột. Hãy rebuild server và thử lại." })
-          setError(message)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [parsedQuery, queryKey])
-
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    listStaffExceptions(parsedQuery, JSON.parse(tableKey) as StaffExceptionTableParams, page, pageSize)
-      .then((result) => {
-        if (!cancelled) {
-          setItems(result.items ?? [])
-          setTotal(result.totalElements ?? result.items?.length ?? 0)
-          setError(null)
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof ApiError && err.message ? err.message : t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." }))
-        }
-      })
-      .finally(() => {
-        setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [page, pageSize, parsedQuery, queryKey, t, tableKey])
-
-  useEffect(() => {
-    let cancelled = false
-    setLoadingKindCounts(true)
-    setKindCounts(null)
-    const chartParams = JSON.parse(tableKey) as StaffExceptionTableParams
-    Promise.all(
-      EXCEPTION_KINDS.map((kind) =>
-        listStaffExceptions(parsedQuery, { ...chartParams, kinds: [kind] }, 0, 1).then((result) => ({
-          kind,
-          count: result.totalElements ?? 0,
-        })),
-      ),
+    return dashboardRequest(
+      () => getStaffExceptionFilterOptions(query),
+      setFilterOptions,
+      (err) => {
+        setFilterOptions({ kinds: [], routeCodes: [], stopNames: [], details: [], businessDates: [] })
+        const message =
+          err instanceof ApiError && err.message
+            ? err.message
+            : t("dashboard.stats.filterOptionsError", { fallback: "Không tải được danh sách lọc cột. Hãy rebuild server và thử lại." })
+        setError(message)
+      },
     )
-      .then((rows) => {
-        if (!cancelled) setKindCounts(rows)
-      })
-      .catch(() => {
-        if (!cancelled) setKindCounts(EXCEPTION_KINDS.map((kind) => ({ kind, count: 0 })))
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingKindCounts(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [parsedQuery, queryKey, tableKey])
+  }, [query, t])
+
+  useEffect(() => {
+    return dashboardRequest(
+      () => {
+        setLoading(true)
+        return listStaffExceptions(query, tableParams, page, pageSize)
+      },
+      (result) => {
+        setItems(result.items ?? [])
+        setTotal(result.totalElements ?? result.items?.length ?? 0)
+        setError(null)
+        setLoading(false)
+      },
+      (err) => {
+        setError(err instanceof ApiError && err.message ? err.message : t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." }))
+        setLoading(false)
+      },
+    )
+  }, [page, pageSize, query, t, tableParams])
+
+  useEffect(() => {
+    return dashboardRequest(
+      () => {
+        setLoadingKindCounts(true)
+        setKindCounts(null)
+        return getStaffExceptionSummary(query, JSON.parse(summaryKey) as StaffExceptionTableParams)
+      },
+      (summary) => {
+        setKindCounts(EXCEPTION_KINDS.map((kind) => ({ kind, count: summary[kind] })))
+        setLoadingKindCounts(false)
+      },
+      () => setLoadingKindCounts(false),
+    )
+  }, [query, summaryKey])
 
   const emptyLabel = t("dashboard.stats.filterEmpty", { fallback: "(trống)" })
   const filterSearchPlaceholder = t("dashboard.stats.filterSearch", { fallback: "Tìm trong danh sách" })
@@ -336,7 +313,7 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
   const onExport = async (format: TableExportFormat) => {
     setExporting(true)
     try {
-      const all = await fetchAllStaffExceptions(parsedQuery, JSON.parse(tableKey) as StaffExceptionTableParams)
+      const all = await fetchAllStaffExceptions(query, tableParams)
       await exportExceptionsTable(all, filter, t, format)
     } catch {
       setError(t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." }))
@@ -358,7 +335,16 @@ export function ExceptionsTab({ query, filter, onOpenRide }: Props) {
         <TableExportModal disabled={(total ?? 0) === 0} loading={exporting} onExport={onExport} />
       </div>
       {error ? <Alert type="error" showIcon title={error} /> : null}
-      <ExceptionKindCharts kindCounts={kindCounts} loading={loadingKindCounts} />
+      {!loadingKindCounts && kindCounts == null ? (
+        <Alert
+          type="error"
+          showIcon
+          title={t("dashboard.stats.exceptionsChartTitle", { fallback: "Tỷ trọng ngoại lệ theo loại" })}
+          description={t("dashboard.stats.loadError", { fallback: "Không tải được dữ liệu. Hãy thử lại." })}
+        />
+      ) : (
+        <ExceptionKindCharts kindCounts={kindCounts} loading={loadingKindCounts} />
+      )}
       <StatsPanel
         title={t("dashboard.stats.exceptionsTableTitle", { fallback: "Chi tiết cần xử lý" })}
         hint={t("dashboard.stats.exceptionsDrillHint", {

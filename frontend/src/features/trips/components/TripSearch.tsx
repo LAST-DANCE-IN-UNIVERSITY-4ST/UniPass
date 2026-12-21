@@ -14,11 +14,14 @@ type SearchMode = "bus" | "metro"
  * One search box and one bus/metro switch drive both views: departure times, and the route list with its map
  * (UNI-80 Q9). Times are published clocks, not a fare.
  */
-export function TripSearch() {
+export function TripSearch({ active }: { active: boolean }) {
   const { t } = useTranslation()
   const [view, setView] = useState<SearchView>("schedule")
   const [mode, setMode] = useState<SearchMode>("bus")
   const [query, setQuery] = useState("")
+
+  // Remember the search controls without loading the timetable behind the history list.
+  if (!active) return null
 
   return (
     <div className="flex flex-col gap-3">

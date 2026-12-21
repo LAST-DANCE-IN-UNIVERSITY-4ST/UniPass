@@ -53,7 +53,12 @@ public class RideHistoryServiceImpl implements RideHistoryService {
         int safePage = Math.max(page, 0);
         int safeSize = size < 1 ? 20 : Math.min(size, MAX_PAGE_SIZE);
         RideHistoryFilter filter = checked(requested);
-        UUID transitAccountId = passengerAccountService.findMine().getTransitAccountId();
+        // Reading history must not open a transit account for a first-time passenger.
+        var accountId = passengerAccountService.findMyOpenAccountId();
+        if (accountId.isEmpty()) {
+            return PageResponse.<RideHistoryResponse>builder().page(safePage).size(safeSize).build();
+        }
+        UUID transitAccountId = accountId.get();
         log.info("[RideHistoryService.listMine] account={}, page={}, size={}, mode={}, hasText={}", transitAccountId, safePage,
                 safeSize, filter.mode(), filter.query() != null);
 

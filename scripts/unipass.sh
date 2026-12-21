@@ -37,6 +37,10 @@ load_env() {
   # shellcheck disable=SC1091
   . "$ROOT/.env"
   set +a
+  # Git Bash converts exported /api/... values to Windows paths when launching Docker or Java.
+  if [[ "$OSTYPE" == msys* && "${MSYS2_ENV_CONV_EXCL:-}" != "*" ]]; then
+    export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+${MSYS2_ENV_CONV_EXCL};}API_BASE_PATH;NEXT_PUBLIC_API_BASE_PATH"
+  fi
   [ "${#SEED_STAFF_PASSWORD}" -ge 8 ] \
     || die "SEED_STAFF_PASSWORD has only ${#SEED_STAFF_PASSWORD} characters after loading .env. Put the value in single quotes: SEED_STAFF_PASSWORD='...'"
 }

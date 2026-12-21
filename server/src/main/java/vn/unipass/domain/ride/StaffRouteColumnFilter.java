@@ -8,11 +8,5 @@ public record StaffRouteColumnFilter(
         List<String> modeCodes,
         List<String> routeCodes,
         List<String> routeNames,
-        LocalDate businessDateFrom,
-        LocalDate businessDateTo,
         List<LocalDate> businessDates) {
-
-    public static StaffRouteColumnFilter empty() {
-        return new StaffRouteColumnFilter(List.of(), List.of(), List.of(), null, null, List.of());
-    }
 }

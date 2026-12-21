@@ -14,11 +14,11 @@ describe("SidebarNavigation", () => {
     currentPathname = "/dashboard"
   })
 
-  it("T3 renders all 7 staff menu items for STAFF user with all permissions", () => {
+  it("T3 includes staff management for an ORG_ADMIN with other staff roles", () => {
     useAuthStore.getState().signedIn(
       aUser({
         userType: "STAFF",
-        roles: ["SYS_ADMIN", "CLEARING_OPERATOR", "CLEARING_APPROVER", "OPERATOR_STAFF"],
+        roles: ["ORG_ADMIN", "CLEARING_OPERATOR", "CLEARING_APPROVER", "OPERATOR_STAFF"],
         permissions: [
           "SETTLEMENT:RUN",
           "SETTLEMENT:READ",
@@ -44,6 +44,22 @@ describe("SidebarNavigation", () => {
     // Does not render passenger items
     expect(screen.queryByText("Vé của tôi")).toBeNull()
     expect(screen.queryByText("Ví điện tử")).toBeNull()
+  })
+
+  it("hides staff management for SYS_ADMIN even with STAFF:READ", () => {
+    useAuthStore.getState().signedIn(
+      aUser({
+        userType: "STAFF",
+        roles: ["SYS_ADMIN"],
+        permissions: ["STAFF:READ", "AI:READ", "RIDE:READ"],
+      })
+    )
+
+    render(<SidebarNavigation />)
+
+    expect(screen.queryByRole("link", { name: "Quản lý nhân viên" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Tổng quan" }).getAttribute("href")).toBe("/dashboard")
+    expect(screen.getByRole("link", { name: "Mô hình AI" }).getAttribute("href")).toBe("/ai-models")
   })
 
   it("renders role-specific menu items for CLEARING_OPERATOR (Người lập kỳ)", () => {
@@ -79,7 +95,7 @@ describe("SidebarNavigation", () => {
     render(<SidebarNavigation />)
 
     expect(screen.getByText("Tổng quan")).toBeDefined()
-    expect(screen.getByText("Sao kê đơn vị")).toBeDefined()
+    expect(screen.queryByRole("link", { name: "Sao kê đơn vị" })).toBeNull()
     expect(screen.getByText("Duyệt bù trừ")).toBeDefined()
     expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
 
@@ -109,16 +125,16 @@ describe("SidebarNavigation", () => {
     expect(screen.queryByText("Cảnh báo gian lận")).toBeNull()
   })
 
-  it("T4 renders all 5 passenger menu items for PASSENGER user (UNI-80 Q2)", () => {
+  it("T4 renders the passenger menu for PASSENGER user (UNI-80 Q2)", () => {
     currentPathname = "/tickets"
     useAuthStore.getState().signedIn(aUser({ userType: "PASSENGER" }))
 
     render(<SidebarNavigation />)
 
     expect(screen.getByText("Trang chủ")).toBeDefined()
-    expect(screen.getByText("Vé")).toBeDefined()
+    expect(screen.getByText("Vé của tôi")).toBeDefined()
     expect(screen.getByText("Nạp tiền vé")).toBeDefined()
-    expect(screen.getByText("Chuyến đi")).toBeDefined()
+    expect(screen.getByRole("link", { name: "Lịch sử chuyến đi" }).getAttribute("href")).toBe("/trips")
     expect(screen.getByText("Hồ sơ cá nhân")).toBeDefined()
 
     // Does not render staff items

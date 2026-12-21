@@ -6,15 +6,25 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import vn.unipass.domain.ride.StaffAnalyticsFilter;
+import vn.unipass.domain.ride.StaffExceptionColumnFilter;
+import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.RouteShare;
 import vn.unipass.dto.response.dashboard.StaffAnalyticsResponse.Totals;
+import vn.unipass.enums.UserType;
+import vn.unipass.logging.DebugEntityBuffer;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository;
+import vn.unipass.repository.StaffAnalyticsJdbcRepository.RideRow;
+import vn.unipass.security.AuthenticatedUser;
+import vn.unipass.service.StaffAnalyticsService;
 import vn.unipass.wallet.WalletScenarioSupport;
 
 /**
@@ -31,6 +41,9 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
 
     @Autowired
     StaffAnalyticsJdbcRepository repository;
+
+    @Autowired
+    StaffAnalyticsService service;
 
     private record Fixture(UUID medium, UUID otherMedium, int busRoute, int metroRoute, int busVariant, int metroVariant, int stopA, int stopB, String stopAName, String stopBName) {}
 
@@ -120,7 +133,7 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     @Test
     @DisplayName("UNI-89 T90 taps in 4, taps out 3, refused 1; completed 3, in progress 1, overdue 1, inferred 1; fare 42,670 (SPECS 4.11)")
     void t90_totals() {
-        Totals totals = repository.totals(filter(seedDay(), null), CUTOFF);
+        Totals totals = repository.totals(filter(seedDay(), null), CUTOFF, 0);
 
         assertThat(totals.tapIn()).isEqualTo(4);
         assertThat(totals.tapOut()).isEqualTo(3);
@@ -136,7 +149,7 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     @Test
     @DisplayName("UNI-89 T91 the metro filter keeps 1 tap in, 1 tap out, 2 completed rides and the fare 8,595 + 18,625 = 27,220")
     void t91_modeFilter() {
-        Totals totals = repository.totals(filter(seedDay(), (short) 2), CUTOFF);
+        Totals totals = repository.totals(filter(seedDay(), (short) 2), CUTOFF, 0);
 
         assertThat(totals.tapIn()).isEqualTo(1);
         assertThat(totals.tapOut()).isEqualTo(1);
@@ -187,6 +200,87 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
                 org.assertj.core.groups.Tuple.tuple("BUS", 2L, 15_450L), org.assertj.core.groups.Tuple.tuple("METRO", 2L, 27_220L));
     }
 
+    private void asStaff(Runnable test) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                new AuthenticatedUser(SYSTEM_ID, UserType.STAFF), null, List.of()));
+        try {
+            test.run();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void routesPageFinishedRidesByFareAndKeepTotalPastLastPage() {
+        Fixture f = seedDay();
+        var ids = List.of(f.busRoute(), f.metroRoute());
+        asStaff(() -> {
+            var first = service.routes(DAY, DAY, null, ids, null, null, null, null, null, null, null, "fareVnd", "desc", 0, 1);
+            var second = service.routes(DAY, DAY, null, ids, null, null, null, null, null, null, null, "fareVnd", "desc", 1, 1);
+            var pastEnd = service.routes(DAY, DAY, null, ids, null, null, null, null, null, null, null, "fareVnd", "desc", 2, 1);
+
+            assertThat(first.getTotalElements()).isEqualTo(2);
+            assertThat(first.getItems()).extracting(RouteShare::routeId).containsExactly(f.metroRoute());
+            assertThat(second.getItems()).singleElement().satisfies(bus -> {
+                assertThat(bus.routeId()).isEqualTo(f.busRoute());
+                assertThat(bus.rides()).isEqualTo(2);
+                assertThat(bus.fareVnd()).isEqualTo(15_450L);
+            });
+            assertThat(pastEnd.getItems()).isEmpty();
+            assertThat(pastEnd.getTotalElements()).isEqualTo(2);
+            assertThat(pastEnd.getTotalPages()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void routeFiltersApplyToBothTheRowsAndTheTotal() {
+        Fixture f = seedDay();
+        var ids = List.of(f.busRoute(), f.metroRoute());
+        LocalDate previous = DAY.minusDays(1);
+        asStaff(() -> {
+            var options = service.routeFilterOptions(previous, DAY, null, ids, f.stopB());
+            assertThat(options.modeCodes()).containsExactly("BUS", "METRO");
+            assertThat(options.routeNames()).containsExactly("Test route");
+            assertThat(options.businessDates()).containsExactly(DAY.toString());
+            assertThat(options.routeCodes()).hasSize(2);
+            String busCode = options.routeCodes().getFirst();
+            assertThat(busCode).startsWith("AB-");
+
+            var bus = service.routes(previous, DAY, null, ids, f.stopB(), options.modeCodes(), List.of(busCode), options.routeNames(),
+                    List.of(DAY), null, null, null, null, 0, 10);
+            assertThat(bus.getTotalElements()).isEqualTo(1);
+            assertThat(bus.getItems()).containsExactly(new RouteShare(f.busRoute(), busCode, "Test route", "BUS", 1, 5_700L));
+
+            var noRides = service.routes(previous, DAY, null, ids, null, null, null, null, List.of(previous), null, null, null, null, 0, 10);
+            assertThat(noRides.getTotalElements()).isZero();
+            assertThat(noRides.getItems()).isEmpty();
+        });
+    }
+
+    @Test
+    void routeDatesOverrideTheRangeAndKeepTheModeFilterInOneQuery() {
+        Fixture f = seedDay();
+        var ids = List.of(f.busRoute(), f.metroRoute());
+        LocalDate previous = DAY.minusDays(1);
+        asStaff(() -> {
+            var range = service.routes(previous, DAY, "BUS", ids, null, null, null, null,
+                    null, previous, previous, null, null, 0, 10);
+            assertThat(range.getItems()).isEmpty();
+
+            DebugEntityBuffer.start();
+            String trace;
+            try {
+                var selected = service.routes(previous, DAY, "BUS", ids, null, null, null, null,
+                        List.of(DAY), previous, previous, "routeCode", "asc", 0, 10);
+                assertThat(selected.getTotalElements()).isOne();
+                assertThat(selected.getItems()).extracting(RouteShare::routeId).containsExactly(f.busRoute());
+            } finally {
+                trace = DebugEntityBuffer.drain();
+            }
+            assertThat(trace.lines().filter(line -> line.contains("from tblRide"))).hasSize(1);
+        });
+    }
+
     @Test
     @DisplayName("UNI-89 T95b finished rides without entitlement roll up as REGULAR")
     void t95b_passengerGroup() {
@@ -211,11 +305,60 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t97_statusFilter() {
         StaffAnalyticsFilter filter = filter(seedDay(), null);
 
-        assertThat(repository.countRides(filter, "COMPLETED", CUTOFF, null, List.of(), List.of())).isEqualTo(3);
-        assertThat(repository.countRides(filter, "IN_PROGRESS", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
-        assertThat(repository.countRides(filter, "OVERDUE", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
-        assertThat(repository.countRides(filter, "INFERRED", CUTOFF, null, List.of(), List.of())).isEqualTo(1);
-        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of())).isEqualTo(6);
+        assertThat(repository.rides(filter, "COMPLETED", CUTOFF, null, List.of(), List.of(), 10, 0).total()).isEqualTo(3);
+        assertThat(repository.rides(filter, "IN_PROGRESS", CUTOFF, null, List.of(), List.of(), 10, 0).total()).isEqualTo(1);
+        assertThat(repository.rides(filter, "OVERDUE", CUTOFF, null, List.of(), List.of(), 10, 0).total()).isEqualTo(1);
+        assertThat(repository.rides(filter, "INFERRED", CUTOFF, null, List.of(), List.of(), 10, 0).total()).isEqualTo(1);
+        assertThat(repository.rides(filter, null, CUTOFF, null, List.of(), List.of(), 10, 0).total()).isEqualTo(6);
+    }
+
+    @Test
+    void journeyPageKeepsOrderNullFieldsAndTotalInOneQuery() {
+        Fixture f = seedDay();
+        var filter = filter(f, null);
+        DebugEntityBuffer.start();
+        String trace;
+        try {
+            var page = repository.rides(filter, null, CUTOFF, null, List.of(), List.of(), 3, 0);
+            assertThat(page.total()).isEqualTo(6);
+            assertThat(page.items()).extracting(RideRow::status).containsExactly("OPEN", "EXIT_INFERRED", "COMPLETED");
+            assertThat(page.items().getFirst().destinationStopName()).isNull();
+            assertThat(page.items().getFirst().alightedAt()).isNull();
+            assertThat(page.items().getFirst().fareAmountVnd()).isNull();
+            assertThat(page.items().getLast().originStopName()).isEqualTo(f.stopAName());
+            assertThat(page.items().getLast().destinationStopName()).isEqualTo(f.stopBName());
+        } finally {
+            trace = DebugEntityBuffer.drain();
+        }
+        assertThat(trace.lines().filter(line -> line.contains("from tblRide"))).hasSize(1);
+
+        var tied = repository.rides(filter, null, CUTOFF, null, List.of(), List.of(), 3, 3);
+        assertThat(tied.items()).extracting(RideRow::fareAmountVnd).containsExactly(null, 8_595L, 5_700L);
+        assertThat(tied.items()).extracting(RideRow::rideId).isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        RideRow metro = tied.items().get(1);
+        assertThat(repository.rideById(metro.rideId(), (short) 2)).contains(metro);
+        assertThat(repository.rideById(metro.rideId(), (short) 1)).isEmpty();
+        var pastEnd = repository.rides(filter, null, CUTOFF, null, List.of(), List.of(), 3, 6);
+        assertThat(pastEnd.total()).isEqualTo(6);
+        assertThat(pastEnd.items()).isEmpty();
+    }
+
+    @Test
+    void journeyGroupMatchesTheRouteDropdownAndOnlyIncludesFinishedRides() {
+        Fixture f = seedDay();
+        var filter = filter(f, null);
+        var codes = repository.journeyRouteCodes(filter, "REGULAR");
+        assertThat(codes).hasSize(2);
+        var all = repository.rides(filter, null, CUTOFF, "REGULAR", codes, List.of("STORED_VALUE", "TIME_PASS"), 10, 0);
+        assertThat(all.total()).isEqualTo(4);
+        assertThat(all.items()).extracting(RideRow::fareAmountVnd).containsExactly(9_750L, 18_625L, 8_595L, 5_700L);
+        var bus = repository.rides(filter, "COMPLETED", CUTOFF, "REGULAR", List.of(codes.getFirst()), List.of(), 10, 0);
+        assertThat(bus.items()).extracting(RideRow::fareAmountVnd).containsExactly(5_700L);
+        for (String status : List.of("IN_PROGRESS", "OVERDUE")) {
+            var open = repository.rides(filter, status, CUTOFF, "REGULAR", List.of(), List.of(), 10, 0);
+            assertThat(open.total()).isZero();
+            assertThat(open.items()).isEmpty();
+        }
     }
 
     @Test
@@ -223,8 +366,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t98b_coverageTypeFilter() {
         StaffAnalyticsFilter filter = filter(seedDay(), null);
 
-        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of("STORED_VALUE"))).isEqualTo(6);
-        assertThat(repository.countRides(filter, null, CUTOFF, null, List.of(), List.of("TIME_PASS"))).isZero();
+        assertThat(repository.rides(filter, null, CUTOFF, null, List.of(), List.of("STORED_VALUE"), 10, 0).total()).isEqualTo(6);
+        assertThat(repository.rides(filter, null, CUTOFF, null, List.of(), List.of("TIME_PASS"), 10, 0).total()).isZero();
     }
 
     @Test
@@ -232,8 +375,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
     void t98_stopFilter() {
         Fixture f = seedDay();
 
-        long count = repository.countRides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), List.of(f.stopB()), List.of()), null,
-                CUTOFF, null, List.of(), List.of());
+        long count = repository.rides(new StaffAnalyticsFilter(DAY, DAY, null, List.of(f.busRoute(), f.metroRoute()), List.of(f.stopB()), List.of()), null,
+                CUTOFF, null, List.of(), List.of(), 10, 0).total();
 
         assertThat(count).isEqualTo(3);
     }
@@ -264,8 +407,8 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
         attempt(f, "INSUFFICIENT_BALANCE", "Số dư ví không đủ", 8);
         attempt(f, "QR_CODE_EXPIRED", "Mã QR đã hết hạn", 9);
 
-        assertThat(repository.totals(filter(f, null), CUTOFF).tapDenied()).isEqualTo(3);
-        assertThat(repository.totals(filter(f, (short) 2), CUTOFF).tapDenied()).isZero();
+        assertThat(repository.totals(filter(f, null), CUTOFF, 0).tapDenied()).isEqualTo(3);
+        assertThat(repository.totals(filter(f, (short) 2), CUTOFF, 0).tapDenied()).isZero();
     }
 
     @Test
@@ -283,5 +426,21 @@ class StaffAnalyticsRepositoryScenarioTest extends WalletScenarioSupport {
         assertThat(repository.countTaps(filter(f, null), List.of(), List.of("DENIED"))).isEqualTo(3);
         assertThat(repository.countTaps(filter(f, null), List.of(), List.of("ALLOW"))).isEqualTo(7);
         assertThat(repository.countTaps(filter(f, null), List.of(), List.of())).isEqualTo(10);
+    }
+
+    @Test
+    void exceptionCountsMatchTheFilteredListAcrossBothTapSourcesAndRides() {
+        Fixture f = seedDay();
+        attempt(f, "QR_CODE_EXPIRED", "Mã QR đã hết hạn", 11);
+        tap(f, f.busVariant(), f.stopB(), "IN", "DENIED_BALANCE", 11, 30);
+        var filter = filter(f, null);
+        var columns = new StaffExceptionColumnFilter(List.of(), List.of(), List.of(f.stopAName()), List.of(), List.of(DAY), DAY, DAY);
+
+        var counts = repository.countExceptionsByKind(filter, columns, false, CUTOFF);
+
+        assertThat(counts).containsExactlyInAnyOrderEntriesOf(Map.of("TAP_DENIED", 2L, "RIDE_OVERDUE", 1L, "RIDE_EXIT_INFERRED", 1L));
+        assertThat(counts.values().stream().mapToLong(Long::longValue).sum())
+                .isEqualTo(repository.countExceptions(filter, columns, false, CUTOFF));
+        assertThat(repository.countExceptionsByKind(filter(f, (short) 2), columns, false, CUTOFF)).isEmpty();
     }
 }

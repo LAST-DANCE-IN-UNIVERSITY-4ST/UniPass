@@ -9,7 +9,7 @@ import {
   AlertOutlined,
   ScheduleOutlined,
   HomeOutlined,
-  CompassOutlined,
+  HistoryOutlined,
   NodeIndexOutlined,
   WalletOutlined,
   UserOutlined,
@@ -96,6 +96,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     icon: TeamOutlined,
     permission: "STAFF:READ",
     roles: ["SYS_ADMIN", "ORG_ADMIN"],
+    menuExcludedRoles: ["SYS_ADMIN"],
   },
   {
     key: "ai-models",
@@ -179,8 +180,8 @@ export const PASSENGER_NAV_ITEMS: readonly NavItem[] = [
     key: "trips",
     href: "/trips",
     labelKey: "nav.trips",
-    fallbackLabel: "Chuyến đi",
-    icon: CompassOutlined,
+    fallbackLabel: "Lịch sử chuyến đi",
+    icon: HistoryOutlined,
   },
   {
     key: "profile",

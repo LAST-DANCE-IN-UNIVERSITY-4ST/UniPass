@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Alert, Modal, Spin, Typography } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { ApiError } from "../../../lib/api/apiClient"
 import { fetchRouteStopSequence } from "../../../services/networkCatalogService"
 import type { RouteStopSequenceDto } from "../../../types/routeDiagram"
@@ -42,7 +43,13 @@ export function RouteDetailModal({ open, routeId, onClose }: RouteDetailModalPro
       setError(null)
       try {
         const data = await fetchRouteStopSequence(routeId)
-        if (!cancelled) setSequence(data)
+        if (!cancelled) {
+          setSequence({
+            ...data,
+            routeName: shortDashes(data.routeName),
+            stops: data.stops.map((stop) => ({ ...stop, stopName: shortDashes(stop.stopName) })),
+          })
+        }
       } catch (err) {
         if (!cancelled) {
           setSequence(null)
@@ -81,7 +88,7 @@ export function RouteDetailModal({ open, routeId, onClose }: RouteDetailModalPro
       width={880}
       title={
         sequence
-          ? `${sequence.routeCode} — ${sequence.routeName}`
+          ? `${sequence.routeCode} - ${sequence.routeName}`
           : t("ticket.routeDetailTitle", { fallback: "Chi tiết tuyến" })
       }
       destroyOnHidden
@@ -116,7 +123,7 @@ export function RouteDetailModal({ open, routeId, onClose }: RouteDetailModalPro
           </div>
         ) : null}
 
-        {sequence ? <RouteStopDiagramView sequence={sequence} /> : null}
+        {sequence ? <RouteStopDiagramView sequence={sequence} showVariant={false} /> : null}
         {sequence ? <PublishedTimesPanel routeCode={sequence.routeCode} /> : null}
       </Spin>
     </Modal>

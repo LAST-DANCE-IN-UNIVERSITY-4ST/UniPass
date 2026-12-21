@@ -46,7 +46,7 @@ export function PublishedTimetable({ showHero = true, embedded }: { showHero?: b
         <PageHero
           title={t("recommendation.title", { fallback: "Gợi ý chuyến đi" })}
           subtitle={t("recommendation.subtitle", {
-            fallback: "Chọn ngày, tuyến và chiều để xem giờ buýt Transerco hoặc tàu metro. Bấm một chuyến để xem chi tiết.",
+            fallback: "Chọn ngày và tuyến để xem giờ buýt Transerco hoặc tàu metro. Bấm một chuyến để xem chi tiết.",
           })}
           icon={ClockCircleOutlined}
         />

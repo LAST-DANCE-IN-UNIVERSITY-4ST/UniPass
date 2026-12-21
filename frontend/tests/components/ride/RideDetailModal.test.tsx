@@ -63,6 +63,18 @@ beforeEach(() => {
 })
 
 describe("RideDetailModal (UNI-89 C3, C1b)", () => {
+  it.each([
+    [3695, "3,7 km"],
+    [850, "0,85 km"],
+    [4, "< 0,01 km"],
+    [0, "0 km"],
+    [null, "Chưa có"],
+  ] as const)("shows %s metres consistently in the timeline and distance field", async (distanceM, expected) => {
+    render(modal({ ...BASE, distanceM }))
+
+    expect(await screen.findAllByText(expected)).toHaveLength(2)
+  })
+
   it("T46 a finished ride shows the timeline from boarding to the fare", async () => {
     render(modal(BASE))
 

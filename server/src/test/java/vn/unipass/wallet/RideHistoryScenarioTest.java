@@ -1,5 +1,6 @@
 package vn.unipass.wallet;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +88,28 @@ class RideHistoryScenarioTest extends WalletScenarioSupport {
                 .andExpect(jsonPath("$.data.items[0].destinationStopName").value("Destination stop"))
                 .andExpect(jsonPath("$.data.items[0].status").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.items[1].fareAmountVnd").value(4500));
+    }
+
+    @Test
+    @DisplayName("Opening ride history before the first transit account exists returns an empty page without creating an account")
+    void historyBeforeFirstTransitAccount() throws Exception {
+        Wallet rider = newWallet("ACTIVE");
+        JdbcTemplate db = admin();
+        db.update("delete from tblWalletPin where TransitAccountId = ?", rider.transitAccountId());
+        db.update("delete from tblTransitAccount where TransitAccountId = ?", rider.transitAccountId());
+        Cookie session = loginAs(rider);
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/rides/mine")
+                        .param("page", "0").param("size", "10").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(10))
+                .andExpect(jsonPath("$.data.totalElements").value(0))
+                .andExpect(jsonPath("$.data.totalPages").value(0))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+
+        assertThat(db.queryForObject("select count(*) from tblTransitAccount where PassengerId = ?",
+                Long.class, rider.passengerId())).isZero();
     }
 
     @Test

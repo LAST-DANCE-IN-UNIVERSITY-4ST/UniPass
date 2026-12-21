@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Modal } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { RouteMap, type RouteMapStop } from "../../gate/components/RouteMap"
 
 export type MapStop = {
@@ -40,6 +41,8 @@ export function EndsMap({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const fromLabel = shortDashes(fromName)
+  const toLabel = shortDashes(toName)
   const along = stops.filter((stop) => Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude))
   const markers: RouteMapStop[] = []
   if (along.length >= 2) {
@@ -48,7 +51,7 @@ export function EndsMap({
       markers.push({
         id: `${kind}-${index}`,
         code: String(index + 1),
-        name: stop.stopName,
+        name: shortDashes(stop.stopName),
         latitude: stop.latitude,
         longitude: stop.longitude,
         kind,
@@ -59,24 +62,15 @@ export function EndsMap({
     const to = point(toLatitude, toLongitude)
     if (from && to) {
       markers.push(
-        { id: "from", code: fromName, name: fromName, latitude: from.latitude, longitude: from.longitude, kind: "board" },
-        { id: "to", code: toName, name: toName, latitude: to.latitude, longitude: to.longitude, kind: "alight" },
+        { id: "from", code: fromLabel, name: fromLabel, latitude: from.latitude, longitude: from.longitude, kind: "board" },
+        { id: "to", code: toLabel, name: toLabel, latitude: to.latitude, longitude: to.longitude, kind: "alight" },
       )
     }
   }
 
-  const title = t("recommendation.fromTo", { from: fromName, to: toName, fallback: "{{from}} → {{to}}" })
+  const title = t("recommendation.fromTo", { from: fromLabel, to: toLabel, fallback: "{{from}} → {{to}}" })
   const stopCount =
     along.length >= 2 ? t("recommendation.lineMapStops", { count: along.length, fallback: "{{count}} điểm dừng" }) : ""
-  const caption =
-    along.length >= 2
-      ? t("recommendation.lineMapStopPath", {
-          count: along.length,
-          fallback: "{{count}} điểm dừng theo chiều này. Nét nối theo thứ tự điểm dừng, chưa phải mép đường.",
-        })
-      : t("recommendation.lineMapEnds", {
-          fallback: "Hai đầu bến. Nét nối là hướng đi, chưa phải lộ trình từng điểm dừng.",
-        })
   const mapLabel = t("recommendation.lineMapTitle", { fallback: "Lộ trình trên bản đồ" })
 
   const openButton =
@@ -91,10 +85,7 @@ export function EndsMap({
     ) : null
 
   const map = (
-    <>
-      <RouteMap stops={markers} mode={mode} frameClassName={compact ? "h-[320px]" : undefined} ariaLabel={mapLabel} />
-      {markers.length >= 2 ? <p className="m-0 mt-2 text-xs text-text-muted">{caption}</p> : null}
-    </>
+    <RouteMap stops={markers} mode={mode} frameClassName={compact ? "h-[320px]" : undefined} ariaLabel={mapLabel} />
   )
 
   const detail = (
@@ -123,7 +114,6 @@ export function EndsMap({
             frameClassName="h-[68dvh] lg:h-[calc(100dvh-8.5rem)]"
             ariaLabel={mapLabel}
           />
-          <p className="m-0 mt-2 text-xs text-text-muted">{caption}</p>
         </div>
         <div className="lg:w-80">
           <h4 className="m-0 text-sm font-bold text-text">{t("recommendation.lineMapStopList", { fallback: "Điểm dừng" })}</h4>

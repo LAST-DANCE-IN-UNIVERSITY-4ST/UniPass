@@ -5,8 +5,10 @@ import { Alert, Button, Empty, Modal, Pagination, Skeleton, Tag } from "antd"
 import { ArrowRightOutlined } from "@ant-design/icons"
 import { FormPanel, FormPanelTitle } from "../../../components/layout/FormPanel"
 import { useTranslation, type Translate } from "../../../lib/i18n/i18nContext"
+import { shortDashes } from "../../../lib/util/shortDashes"
 import { ApiError } from "../../../lib/api/apiClient"
 import { RideHistoryFilters } from "./RideHistoryFilters"
+import { formatRideDistance } from "../lib/formatRideDistance"
 import { EMPTY_RIDE_FILTER, hasRideFilter, toRideQuery, type RideFilterState, type RideQuery } from "../lib/rideFilter"
 import { listMyRides } from "../../../services/rideService"
 import { fetchRouteStopSequence, listRoutes } from "../../../services/networkCatalogService"
@@ -61,17 +63,10 @@ function formatDay(iso: string, tag: string): string | null {
 }
 
 function routeTitle(ride: RideHistory, t: Translate): string {
-  const code = ride.routeCode ?? "—"
+  const code = ride.routeCode ?? "-"
   if (ride.mode === "METRO") return t("ride.metroLine", { code, fallback: "Tuyến metro {{code}}" })
   if (ride.mode === "BRT") return t("ride.brtRoute", { code, fallback: "Tuyến BRT {{code}}" })
   return t("ride.busRoute", { code, fallback: "Tuyến xe buýt {{code}}" })
-}
-
-function distanceLabel(metres: number | null, tag: string, t: Translate): string {
-  if (metres == null) return t("ride.distanceUnknown", { fallback: "Chưa có" })
-  const km = (metres / 1000).toLocaleString(tag, { maximumFractionDigits: 3 })
-  const metresLabel = metres.toLocaleString(tag)
-  return t("ride.distanceValue", { km, metres: metresLabel, fallback: "{{km}} km · {{metres}} m" })
 }
 
 function elapsedLabel(boardedAt: string, nowMs: number, t: Translate): string {
@@ -106,7 +101,7 @@ function durationLabel(boardedAt: string, alightedAt: string | null, t: Translat
 }
 
 /** The rider's own ride history, newest boarding first, read from GET /rides/mine (UNI-75 Q7). */
-export function RideHistoryList() {
+export function RideHistoryList({ active }: { active: boolean }) {
   const { t, locale } = useTranslation()
   const tag = localeTag(locale)
   const [page, setPage] = useState(0)
@@ -133,6 +128,7 @@ export function RideHistoryList() {
   }
 
   useEffect(() => {
+    if (!active) return
     let cancelled = false
     const load = async () => {
       setLoading(true)
@@ -140,7 +136,12 @@ export function RideHistoryList() {
       try {
         const result = await listMyRides(page, PAGE_SIZE, JSON.parse(queryKey) as RideQuery)
         if (cancelled) return
-        setItems(result.items)
+        setItems(result.items.map((ride) => ({
+          ...ride,
+          routeName: ride.routeName && shortDashes(ride.routeName),
+          originStopName: ride.originStopName && shortDashes(ride.originStopName),
+          destinationStopName: ride.destinationStopName && shortDashes(ride.destinationStopName),
+        })))
         setTotal(result.totalElements)
       } catch (err) {
         if (cancelled) return
@@ -149,11 +150,17 @@ export function RideHistoryList() {
         if (!cancelled) setLoading(false)
       }
     }
-    void load()
+    // Skip the discarded first effect when Strict Mode replays the initial mount.
+    queueMicrotask(() => {
+      if (!cancelled) void load()
+    })
     return () => {
       cancelled = true
     }
-  }, [page, queryKey, t])
+  }, [active, page, queryKey, t])
+
+  // Keep the current page and filters while the passenger looks up another trip.
+  if (!active) return null
 
   return (
     <FormPanel>
@@ -216,7 +223,8 @@ export function RideHistoryList() {
           </>
         )}
       </div>
-      <RideDetailModal ride={selected} tag={tag} t={t} onClose={() => setSelected(null)} />
+      {/* Ant Design retains hidden children. Unmount the map so reopening the same ride reloads its stops. */}
+      {selected && <RideDetailModal ride={selected} tag={tag} t={t} onClose={() => setSelected(null)} />}
     </FormPanel>
   )
 }
@@ -228,7 +236,7 @@ function fareLabel(ride: RideHistory, tag: string): string | null {
 
 function formatListWhen(iso: string, tag: string): string {
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return "—"
+  if (Number.isNaN(date.getTime())) return "-"
   const day = date.toLocaleDateString(tag, { day: "2-digit", month: "2-digit", year: "numeric" })
   const clock = date.toLocaleTimeString(tag, { hour: "2-digit", minute: "2-digit", hour12: false })
   return `${clock} · ${day}`
@@ -278,7 +286,7 @@ function RideHistoryRow({
           {t(`ride.status.${ride.status}`, { fallback: ride.status })}
         </Tag>
         <p className={`m-0 font-semibold tabular-nums ${fare != null ? "text-primary" : "text-text-muted"}`}>
-          {fare ?? "—"}
+          {fare ?? "-"}
         </p>
         <Button size="small" onClick={onOpen}>
           {t("ride.viewDetail", { fallback: "Xem chi tiết" })}
@@ -349,7 +357,7 @@ function sameStop(code: string | null, name: string | null, stopCode: string, st
   if (leftCode && rightCode && leftCode === rightCode) return true
   const leftName = name?.trim().toLowerCase()
   const rightName = stopName.trim().toLowerCase()
-  return Boolean(leftName && rightName && leftName === rightName)
+  return Boolean(leftName && rightName && shortDashes(leftName) === shortDashes(rightName))
 }
 
 let catalogRoutes: ReturnType<typeof listRoutes> | null = null
@@ -381,6 +389,7 @@ function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
     catalogRoutes ??= listRoutes()
     catalogRoutes
       .then(async (routes) => {
+        if (cancelled) return null
         const match = routes.find((route) => route.routeCode.toUpperCase() === routeCode.toUpperCase())
         if (!match) return null
         return fetchRouteStopSequence(match.routeId)
@@ -395,7 +404,7 @@ function RideRouteMap({ ride, t }: { ride: RideHistory; t: Translate }) {
           sequence.stops.map((stop) => ({
             id: stop.stopId,
             code: stop.stopCode,
-            name: stop.stopName,
+            name: shortDashes(stop.stopName),
             latitude: stop.latitude,
             longitude: stop.longitude,
             kind: sameStop(originCode, originName, stop.stopCode, stop.stopName)
@@ -477,6 +486,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
   const alightedClock = ride.alightedAt ? formatClock(ride.alightedAt, tag) : null
   const alightedDay = ride.alightedAt ? formatDay(ride.alightedAt, tag) : null
   const fare = fareLabel(ride, tag)
+  const distance = formatRideDistance(ride.distanceM, tag, t)
   const riding = ride.status === "OPEN" && ride.alightedAt == null
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -504,7 +514,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
             {t(`ride.status.${ride.status}`, { fallback: ride.status })}
           </Tag>
           <p className={`m-0 mt-1 text-lg font-bold tabular-nums ${ride.fareAmountVnd != null ? "text-primary" : "text-text-muted"}`}>
-            {ride.fareAmountVnd != null ? fare : "—"}
+            {ride.fareAmountVnd != null ? fare : "-"}
           </p>
           <p className="m-0 text-[11px] text-text-muted">
             {ride.fareAmountVnd != null
@@ -545,7 +555,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
                 {t("ride.duration", { fallback: "Thời gian trên xe" })}
               </p>
               <p className="m-0 mt-0.5 text-sm font-semibold text-text">{onBoard}</p>
-              <p className="m-0 mt-0.5 text-xs text-text-muted">{distanceLabel(ride.distanceM, tag, t)}</p>
+              <p className="m-0 mt-0.5 text-xs text-text-muted">{distance}</p>
             </div>
           </li>
 
@@ -569,7 +579,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
                     : t("ride.notYetAlighted", { fallback: "Chưa quẹt xuống" }))}
               </p>
               <p className="m-0 mt-0.5 text-xs tabular-nums text-text-muted">
-                {alightedClock ?? "—"}
+                {alightedClock ?? "-"}
                 {alightedDay ? ` · ${alightedDay}` : ""}
               </p>
               {ride.status === "EXIT_INFERRED" ? (
@@ -595,7 +605,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
                   : t("ride.farePending", { fallback: "Chưa chốt cước" })}
               </p>
               <p className="m-0 mt-0.5 text-sm font-bold tabular-nums text-primary">
-                {ride.fareAmountVnd != null ? fare : "—"}
+                {ride.fareAmountVnd != null ? fare : "-"}
               </p>
               <p className="m-0 mt-0.5 text-xs text-text-muted">
                 {t(`ride.coverageType.${ride.coverageType}`, { fallback: ride.coverageType })}
@@ -607,7 +617,7 @@ function RideDetail({ ride, tag, t }: { ride: RideHistory; tag: string; t: Trans
 
       <dl className="m-0 mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Fact label={t("ride.rideId", { fallback: "Mã chuyến" })} value={`#${ride.rideId}`} />
-        <Fact label={t("ride.distance", { fallback: "Quãng đường" })} value={distanceLabel(ride.distanceM, tag, t)} />
+        <Fact label={t("ride.distance", { fallback: "Quãng đường" })} value={distance} />
         <Fact
           label={t("ride.payment", { fallback: "Thanh toán" })}
           value={

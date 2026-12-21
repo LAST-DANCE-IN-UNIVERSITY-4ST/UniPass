@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import vn.unipass.config.RideProperties;
 import vn.unipass.domain.ride.StaffAnalyticsFilter;
+import vn.unipass.domain.ride.StaffExceptionColumnFilter;
 import vn.unipass.dto.response.PageResponse;
 import vn.unipass.dto.response.dashboard.StaffJourneyResponse;
 import vn.unipass.entity.Organization;
@@ -31,6 +34,8 @@ import vn.unipass.exception.AppException;
 import vn.unipass.exception.ErrorCode;
 import vn.unipass.repository.OrganizationRepository;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository;
+import vn.unipass.repository.StaffAnalyticsJdbcRepository.IntermodalCounts;
+import vn.unipass.repository.StaffAnalyticsJdbcRepository.RidePage;
 import vn.unipass.repository.StaffAnalyticsJdbcRepository.RideRow;
 import vn.unipass.service.CurrentUserService;
 import vn.unipass.service.SystemLogService;
@@ -53,8 +58,9 @@ class StaffAnalyticsServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        when(repository.intermodalCounts(any(), any(), anyInt())).thenReturn(new IntermodalCounts(0, 0));
         service = new StaffAnalyticsServiceImpl(repository, organizations, currentUser, mock(SystemLogService.class),
-                new RideProperties(12, 60), CLOCK);
+                new RideProperties(12, 60, 30), CLOCK);
     }
 
     private void staffOf(String organizationType, String organizationCode) {
@@ -120,9 +126,8 @@ class StaffAnalyticsServiceImplTest {
     void u34_passengerIsMasked() {
         when(currentUser.currentOrganizationId()).thenReturn(null);
         UUID passenger = UUID.fromString("00000000-0000-0000-0000-00000000a1b2");
-        when(repository.countRides(any(), isNull(), any(), isNull(), any(), any())).thenReturn(1L);
         when(repository.rides(any(), isNull(), any(), isNull(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(List.of(ride(passenger, "COMPLETED", OffsetDateTime.now(CLOCK))));
+                .thenReturn(new RidePage(List.of(ride(passenger, "COMPLETED", OffsetDateTime.now(CLOCK))), 1L));
 
         PageResponse<StaffJourneyResponse> page = service.journeys(null, null, null, null, null, null, null, null, null, 0, 10);
 
@@ -134,9 +139,8 @@ class StaffAnalyticsServiceImplTest {
     void u35_journeyStatus() {
         when(currentUser.currentOrganizationId()).thenReturn(null);
         OffsetDateTime now = OffsetDateTime.now(CLOCK);
-        when(repository.countRides(any(), isNull(), any(), isNull(), any(), any())).thenReturn(3L);
-        when(repository.rides(any(), isNull(), any(), isNull(), any(), any(), anyInt(), anyInt())).thenReturn(List.of(
-                ride(null, "OPEN", now.minusHours(13)), ride(null, "OPEN", now.minusHours(2)), ride(null, "EXIT_INFERRED", now.minusHours(20))));
+        when(repository.rides(any(), isNull(), any(), isNull(), any(), any(), anyInt(), anyInt())).thenReturn(new RidePage(List.of(
+                ride(null, "OPEN", now.minusHours(13)), ride(null, "OPEN", now.minusHours(2)), ride(null, "EXIT_INFERRED", now.minusHours(20))), 3L));
 
         List<StaffJourneyResponse> items = service.journeys(null, null, null, null, null, null, null, null, null, 0, 10).getItems();
 
@@ -161,6 +165,8 @@ class StaffAnalyticsServiceImplTest {
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
         assertThatThrownBy(() -> service.taps(null, null, null, null, null, null, java.util.List.of("SIDEWAYS"), null, 0, 10))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
+        when(repository.rides(any(), isNull(), any(), isNull(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(new RidePage(List.of(), 0L));
         assertThat(service.journeys(null, null, null, null, null, " ", null, null, null, 0, 10).getItems()).isEmpty();
     }
 
@@ -194,5 +200,42 @@ class StaffAnalyticsServiceImplTest {
         service.exceptions(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 10);
         verify(repository, org.mockito.Mockito.times(1)).countExceptions(any(), any(), eq(true), any());
         verify(repository, org.mockito.Mockito.times(3)).countExceptions(any(), any(), eq(false), any());
+    }
+
+    @Test
+    void exceptionSummaryReturnsAllFourKindsFromOneGroupedQuery() {
+        when(currentUser.currentOrganizationId()).thenReturn(null);
+        when(repository.countExceptionsByKind(any(), eq(StaffExceptionColumnFilter.empty()), eq(true), any()))
+                .thenReturn(Map.of("TAP_DENIED", 3L, "FRAUD_ALERT", 2L));
+
+        var counts = service.exceptionSummary(null, null, null, null, null, null, null, null, null, null, null);
+
+        assertThat(counts).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "TAP_DENIED", 3L, "RIDE_OVERDUE", 0L, "RIDE_EXIT_INFERRED", 0L, "FRAUD_ALERT", 2L));
+        verify(repository).countExceptionsByKind(any(), any(), eq(true), any());
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void exceptionSummaryKeepsOperatorModeAndColumnFiltersAndExcludesFraud() {
+        staffOf("BUS_OPERATOR", "TRANSERCO");
+        LocalDate day = LocalDate.of(2026, 11, 12);
+        var columns = new StaffExceptionColumnFilter(List.of(), List.of("BUS_01"), List.of("Ga A"),
+                List.of("DENIED_BALANCE"), List.of(day), day, day);
+
+        service.exceptionSummary(day, day, "METRO", null, null, columns.routeCodes(), columns.stopNames(),
+                columns.details(), columns.businessDates(), day, day);
+
+        verify(repository).countExceptionsByKind(
+                new StaffAnalyticsFilter(day, day, (short) 1, List.of(), List.of(), List.of()),
+                columns, false, OffsetDateTime.now(CLOCK).minusHours(12));
+    }
+
+    @Test
+    void exceptionSummaryRejectsOccurrenceRangeOutsideDashboardPeriod() {
+        LocalDate day = LocalDate.of(2026, 11, 12);
+
+        assertThatThrownBy(() -> service.exceptionSummary(day, day, null, null, null, null, null, null, null, day.minusDays(1), day))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_KEY));
     }
 }

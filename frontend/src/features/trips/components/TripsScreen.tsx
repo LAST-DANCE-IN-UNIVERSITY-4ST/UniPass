@@ -1,41 +1,51 @@
 "use client"
 
-import { CompassOutlined } from "@ant-design/icons"
+import { HistoryOutlined } from "@ant-design/icons"
 import { Tabs } from "antd"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { PageHero } from "../../../components/layout/PageHero"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import { RideHistoryList } from "../../ride/components/RideHistoryList"
 import { TripSearch } from "./TripSearch"
 
-export type TripsTab = "search" | "history"
+export type TripsTab = "history" | "search"
 
-/** `?tab=` of the trips screen; anything else opens the search. */
 export function tripsTabOf(value: string | null): TripsTab {
-  return value === "history" ? value : "search"
+  return value === "search" ? "search" : "history"
 }
 
-/** Search for a trip and the rides already taken (UNI-80 Q2, Q3, Q8, Q9). */
 export function TripsScreen() {
   const { t } = useTranslation()
-  const router = useRouter()
-  const params = useSearchParams()
-  const active = tripsTabOf(params.get("tab"))
+  const active = tripsTabOf(useSearchParams().get("tab"))
+
+  function changeTab(key: string) {
+    const url = new URL(window.location.href)
+    url.searchParams.set("tab", key)
+    window.history.pushState(null, "", url)
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHero
         compact
-        title={t("trips.title", { fallback: "Chuyến đi" })}
-        subtitle={t("trips.subtitle", { fallback: "Tìm giờ chạy và tuyến, xem lại các chuyến đã đi." })}
-        icon={CompassOutlined}
+        title={t("trips.title", { fallback: "Lịch sử chuyến đi" })}
+        subtitle={t("trips.subtitle", { fallback: "Xem lại các chuyến đã đi hoặc tra cứu giờ chạy và bản đồ tuyến." })}
+        icon={HistoryOutlined}
       />
       <Tabs
         activeKey={active}
-        onChange={(key) => router.replace(`/trips?tab=${tripsTabOf(key)}`)}
+        onChange={changeTab}
         items={[
-          { key: "search", label: t("trips.tabSearch", { fallback: "Tìm chuyến" }), children: <TripSearch /> },
-          { key: "history", label: t("trips.tabHistory", { fallback: "Đã đi" }), children: <RideHistoryList /> },
+          {
+            key: "history",
+            label: t("trips.tabHistory", { fallback: "Đã đi" }),
+            children: <RideHistoryList active={active === "history"} />,
+          },
+          {
+            key: "search",
+            label: t("trips.tabSearch", { fallback: "Tìm chuyến" }),
+            children: <TripSearch active={active === "search"} />,
+          },
         ]}
       />
     </div>
