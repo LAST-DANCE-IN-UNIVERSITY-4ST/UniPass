@@ -255,12 +255,38 @@ describe("StaffDashboardScreen (simplified stats)", () => {
     await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalledTimes(2))
   })
 
-  it("locks mode for operator staff", async () => {
-    getStaffAnalytics.mockResolvedValue({ ...ANALYTICS, scopeCode: "BUS", scopeLabel: "Xe buýt (TRANSERCO)", modeFilterAllowed: false })
+  it.each([
+    ["BUS", "Xe buýt (TRANSERCO)", "Xe buýt"],
+    ["METRO", "Metro (METRO)", "Metro"],
+  ])("locks mode and hides the mode share chart and table for %s operator staff", async (scopeCode, scopeLabel, modeName) => {
+    getStaffAnalytics.mockResolvedValue({
+      ...ANALYTICS,
+      scopeCode,
+      scopeLabel,
+      modeFilterAllowed: false,
+      byMode: [{ ...ANALYTICS.byMode[0], modeCode: scopeCode, modeName }],
+    })
     render(screenUnderTest())
-    await screen.findByText("Xe buýt (TRANSERCO)", { exact: false })
+    await screen.findByText(scopeLabel, { exact: false })
 
     expect(screen.queryByRole("radio", { name: "Metro" })).toBeNull()
+    expect(screen.queryByRole("img", { name: "Tỷ trọng chuyến hoàn tất" })).toBeNull()
+    expect(screen.queryByText("Tỷ trọng lượt khách theo phương tiện")).toBeNull()
+    expect(screen.queryByText("Số chuyến hoàn tất theo phương tiện")).toBeNull()
+    expect(screen.getByRole("heading", { name: "Chuyến hoàn tất" })).toBeTruthy()
+    expect(screen.getByRole("img", { name: "Tỷ trọng theo đối tượng hành khách" })).toBeTruthy()
+    expect(screen.queryByText("Chi tiết theo phương tiện")).toBeNull()
+    expect(screen.getByText("Chi tiết theo đối tượng hành khách")).toBeTruthy()
+  })
+
+  it("keeps the mode share chart and table for network staff filtering to one mode", async () => {
+    getStaffAnalytics.mockResolvedValue({ ...ANALYTICS, scopeCode: "BUS", scopeLabel: "Xe buýt" })
+    render(screenUnderTest())
+
+    expect(await screen.findByRole("img", { name: "Tỷ trọng chuyến hoàn tất" })).toBeTruthy()
+    expect(screen.getByText("Tỷ trọng lượt khách theo phương tiện")).toBeTruthy()
+    expect(screen.getByText("Số chuyến hoàn tất theo phương tiện")).toBeTruthy()
+    expect(screen.getByText("Chi tiết theo phương tiện")).toBeTruthy()
   })
 
   it("reloads overview once on return from either tab using the applied filter, not pending edits", async () => {
