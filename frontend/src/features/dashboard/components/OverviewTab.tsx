@@ -356,10 +356,11 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
                   <p className="m-0 mb-2 text-center text-xs font-semibold text-text-muted sm:text-left">
                     {t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}
                   </p>
-                  <div className="h-56 w-full" role="img" aria-label={t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}>
+                  <div className="h-56 w-full shrink-0" role="img" aria-label={t("dashboard.stats.modeShareRidesChart", { fallback: "Tỷ trọng chuyến hoàn tất" })}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={modeShare} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
+                        {/* Radii are a share of the room left above the legend, so the ring never clips or runs under it (fixed px did). */}
+                        <Pie data={modeShare} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="85%" paddingAngle={2}>
                           {modeShare.map((entry) => (
                             <Cell key={entry.code} fill={MODE_COLORS[entry.code] ?? "var(--color-primary)"} />
                           ))}
@@ -381,10 +382,10 @@ export function OverviewTab({ data, query, selectedRideId, onOpenRide, onCloseDr
                 {passengerGroups.length === 0 || totalGroupRides === 0 ? (
                   <Empty className="my-6" description={t("dashboard.stats.noData", { fallback: "Chưa có dữ liệu trong kỳ này" })} />
                 ) : (
-                  <div className="h-56 w-full" role="img" aria-label={t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}>
+                  <div className="h-56 w-full shrink-0" role="img" aria-label={t("dashboard.stats.passengerGroupChart", { fallback: "Tỷ trọng theo đối tượng hành khách" })}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={passengerGroups} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
+                        <Pie data={passengerGroups} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="85%" paddingAngle={2}>
                           {passengerGroups.map((entry) => (
                             <Cell key={entry.code} fill={PASSENGER_GROUP_COLORS[entry.code] ?? "var(--color-primary)"} />
                           ))}

@@ -56,13 +56,14 @@ export function ExceptionKindCharts({ kindCounts, loading }: { kindCounts: KindC
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div
-            className="h-56 w-full"
+            className="h-56 w-full shrink-0"
             role="img"
             aria-label={t("dashboard.stats.exceptionsChartTitle", { fallback: "Tỷ trọng ngoại lệ theo loại" })}
           >
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={52} outerRadius={80} paddingAngle={2}>
+                {/* Radii are a share of the room left above the legend, so the ring never clips or runs under it (fixed px did). */}
+                <Pie data={chartData} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="85%" paddingAngle={2}>
                   {chartData.map((entry) => (
                     <Cell key={entry.kind} fill={KIND_COLOR[entry.kind]} />
                   ))}
