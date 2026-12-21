@@ -1,7 +1,0 @@
-- tblTimetableNotice: TimetableNoticeId (PK), NoticeCode (UK), NoticeNumber, OperatorName, Title, SourceUrl, PublishedOn, EffectiveFrom.
-- tblRouteServiceWindow: RouteServiceWindowId (PK), TimetableNoticeId (FK → tblTimetableNotice), RouteCode, RouteName, TerminalAName, TerminalBName, HeadwayMinutes, TerminalAFirst, TerminalALast, TerminalBFirst, TerminalBLast, TripsPerDay, VehicleCount, TerminalALatitude, TerminalALongitude, TerminalBLatitude, TerminalBLongitude.
-- tblTerminalDeparture: TerminalDepartureId (PK), RouteServiceWindowId (FK → tblRouteServiceWindow), DirectionCode, TerminalName, VehicleNo, DepartTime, SortOrder.
-- tblMetroLineSnapshot: MetroLineSnapshotId (PK), LineCode (UK), LineName, OperatingHoursText, Status, SourceUrl, FetchedOn.
-- tblMetroStationSnapshot: MetroStationSnapshotId (PK), MetroLineSnapshotId (FK → tblMetroLineSnapshot), StationSlug, StationName, SortOrder, Address, Latitude, Longitude, PublishedDistanceM, StationType, Status, HoursStart, HoursEnd, FrequencyText, FrequencyMin, FrequencyMax, HasParking, HasElevator, HasWc, HasWifi.
-- tblMetroStationDeparture: MetroStationDepartureId (PK), MetroStationSnapshotId (FK → tblMetroStationSnapshot), DayType, DirectionCode, DepartTime, ArriveTime, DwellSeconds, OriginName, DestName, SortOrder.
-- tblPublishedRouteStop: PublishedRouteStopId (PK), RouteServiceWindowId (FK → tblRouteServiceWindow), DirectionCode, SortOrder, StopName, Latitude, Longitude.

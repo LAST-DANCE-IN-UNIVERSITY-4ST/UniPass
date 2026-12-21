@@ -1,9 +1,0 @@
-- tblTransportMode: ModeId (PK), ModeCode (UK), ModeName.
-- tblRoute: RouteId (PK), RouteCode (UK), RouteName, ModeId, RouteKind, IsSubsidized, OpenedDate, ClosedDate, Status.
-- tblRouteOperator: RouteId (PK, FK → tblRoute), OrganizationId (PK, FK → tblOrganization), ValidFrom (PK), ValidTo, ShareRatio, OperatorRole.
-- tblRouteVariant: RouteVariantId (PK), RouteId (FK → tblRoute), DirectionCode, VariantName, Version, TotalDistanceM, ValidFrom, ValidTo.
-- tblStop: StopId (PK), StopCode (UK), StopName, StopKind, ParentStopId (FK → tblStop), Latitude, Longitude, ZoneCode, Status.
-- tblRouteVariantStop: RouteVariantId (PK, FK → tblRouteVariant), SeqNo (PK), StopId (FK → tblStop), CumulativeDistanceM, IsTerminal.
-- tblAfcDevice: DeviceId (PK), DeviceSerial (UK), DeviceType, OrganizationId (FK → tblOrganization), StopId (FK → tblStop), VehicleId (FK → tblVehicle), FirmwareVersion, ClockOffsetSeconds, LastHeartbeatAt, Status, DoorRole.
-- tblVehicle: VehicleId (PK), PlateNo (UK), OrganizationId (FK → tblOrganization), ModeId, Status.
-- tblVehicleAssignment: VehicleAssignmentId (PK), VehicleId (FK → tblVehicle), RouteVariantId (FK → tblRouteVariant), DriverStaffId (FK → tblStaff), DepartTime, StartAt, EndAt, EndReason, Source.
