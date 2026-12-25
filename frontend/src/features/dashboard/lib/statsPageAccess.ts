@@ -3,36 +3,23 @@ export type StatsPageKey = "overview" | "routes" | "exceptions"
 
 const ALL_PAGES: readonly StatsPageKey[] = ["overview", "routes", "exceptions"]
 
-const FULL_ACCESS_ROLES = [
+const RIDE_READ_ROLES: readonly string[] = [
   "SYS_ADMIN",
-  "ORG_ADMIN",
+  "OPERATOR_MANAGER",
+  "OPERATOR_ACCOUNTANT",
   "CLEARING_OPERATOR",
   "CLEARING_APPROVER",
   "REGULATOR_APPROVER",
   "FINANCE_APPROVER",
   "FINANCE_VIEWER",
+  "SUPPORT_AGENT",
   "AUDITOR",
-] as const
+]
 
-/** Which statistics tabs a staff role may open. Fare and clearing figures use the settlement screen. */
-export function visibleStatsPages(roles: readonly string[]): StatsPageKey[] {
-  const roleSet = new Set(roles)
-  if (FULL_ACCESS_ROLES.some((role) => roleSet.has(role))) {
-    return [...ALL_PAGES]
-  }
-
-  const pages: StatsPageKey[] = []
-  const accountant = roleSet.has("OPERATOR_ACCOUNTANT")
-  const gateOps = roleSet.has("OPERATOR_STAFF")
-
-  if (accountant || gateOps || roleSet.size === 0) {
-    pages.push("overview", "routes", "exceptions")
-  }
-
-  if (pages.length === 0) {
-    return [...ALL_PAGES]
-  }
-  return pages.filter((page, index) => pages.indexOf(page) === index)
+/** Use the API's RIDE:READ grant when present. Only role-only callers need the role mapping. */
+export function visibleStatsPages(roles: readonly string[], permissions?: readonly string[]): readonly StatsPageKey[] {
+  const allowed = permissions?.includes("RIDE:READ") ?? roles.some((role) => RIDE_READ_ROLES.includes(role))
+  return allowed ? ALL_PAGES : []
 }
 
 export function statsPageLabelKey(page: StatsPageKey): string {

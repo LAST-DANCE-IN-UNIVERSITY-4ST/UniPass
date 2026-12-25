@@ -12,8 +12,8 @@ import { useAuthStore } from "../../../stores/authStore"
 import { PolicyLink } from "../../policy/components/PolicyLink"
 import type { CurrentUser } from "../../../types/auth"
 import { authErrorMessage, serverErrorCode } from "../lib/authErrorMessage"
-import { demoPassengerAccounts, type DemoPassengerAccount } from "../lib/demoPassengers"
-import { demoStaffGroups, type DemoStaffGroup } from "../lib/demoStaffEmails"
+import { demoPassengerAccounts } from "../lib/demoPassengers"
+import { demoStaffGroups } from "../lib/demoStaffEmails"
 import { landingFor } from "../lib/destination"
 import { ForgotPasswordModal } from "./ForgotPasswordModal"
 import { StaffOtpModal } from "./StaffOtpModal"
@@ -44,11 +44,21 @@ export function LoginForm() {
   const [otpOpen, setOtpOpen] = useState<boolean>(false)
   const [forgotOpen, setForgotOpen] = useState<boolean>(false)
   const [forgotEmail, setForgotEmail] = useState<string>("")
-  const [demoGroups] = useState<DemoStaffGroup[]>(() => demoStaffGroups(process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN))
+  const demoDomain = process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN
   const demoPassword = process.env.NEXT_PUBLIC_DEMO_STAFF_PASSWORD ?? ""
-  const [demoPassengers] = useState<DemoPassengerAccount[]>(() =>
-    demoPassengerAccounts(process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN),
-  )
+  const demoPassengers = demoPassengerAccounts(demoDomain)
+  const passengerGroup = (org: string, seeded: boolean) => ({
+    org,
+    accounts: demoPassengers.filter((account) => account.seeded === seeded).map(({ email, key, fallback }) => ({
+      email,
+      role: t(`auth.login.demoPassengers.${key}`, { fallback }),
+    })),
+  })
+  const demoGroups = [
+    ...demoStaffGroups(demoDomain, t),
+    passengerGroup(t("auth.login.demoPassengersTitle", { fallback: "Hành khách" }), true),
+    passengerGroup(t("auth.login.registeredPassengersTitle", { fallback: "Hành khách cần đăng ký trước" }), false),
+  ].filter((group) => group.accounts.length > 0)
 
   // Marks the session as started and leaves for the user's landing page (SPECS §1.4 mục 16).
   const enter = (user: CurrentUser) => {
@@ -103,6 +113,7 @@ export function LoginForm() {
 
   // One click: fill the form and submit it. With no demo password configured, only the email is filled.
   const quickLogin = (email: string) => {
+    setError(null)
     form.setFieldsValue({ email, password: demoPassword })
     if (demoPassword) form.submit()
   }
@@ -221,17 +232,23 @@ export function LoginForm() {
                 ▼
               </span>
             </summary>
-            <div className="mt-1 space-y-2">
+            <div className="mt-1 space-y-3">
+              <p className="text-xs text-text-muted">
+                {demoPassword
+                  ? t("auth.login.quickLoginHint", { fallback: "Chọn tài khoản để đăng nhập nhanh." })
+                  : t("auth.login.fillEmailHint", { fallback: "Chọn tài khoản để điền email, sau đó nhập mật khẩu." })}
+              </p>
               {demoGroups.map((group) => (
-                <div key={group.org}>
-                  <p className="text-xs font-semibold text-text-muted mb-1 mt-0">{group.org}</p>
+                <div key={group.org} role="group" aria-label={group.org}>
+                  <p className="text-xs font-semibold text-text mb-1 mt-0">{group.org}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {group.accounts.map((account) => (
                       <button
                         key={account.email}
                         type="button"
-                        onClick={() => form.setFieldsValue({ email: account.email, password: demoPassword })}
-                        className="text-xs px-2 py-1 rounded bg-surface-muted hover:bg-primary-soft text-text hover:text-primary border border-border cursor-pointer transition-colors"
+                        onClick={() => quickLogin(account.email)}
+                        disabled={loading}
+                        className="text-xs min-h-9 px-2.5 py-1 rounded-md bg-surface-muted hover:bg-primary-soft text-text hover:text-primary border border-border cursor-pointer disabled:cursor-wait disabled:opacity-60 transition-colors"
                         title={account.email}
                       >
                         {account.role}
@@ -240,25 +257,6 @@ export function LoginForm() {
                   </div>
                 </div>
               ))}
-              <div>
-                <p className="text-xs font-semibold text-text-muted mb-1 mt-0">
-                  {t("auth.login.demoPassengersTitle", { fallback: "Hành khách" })}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {demoPassengers.map((account) => (
-                    <button
-                      key={account.email}
-                      type="button"
-                      onClick={() => quickLogin(account.email)}
-                      disabled={loading}
-                      className="text-xs px-2 py-1 rounded bg-surface-muted hover:bg-primary-soft text-text hover:text-primary border border-border cursor-pointer transition-colors"
-                      title={account.email}
-                    >
-                      {t(`auth.login.demoPassengers.${account.key}`, { fallback: account.fallback })}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
           </details>
         )}

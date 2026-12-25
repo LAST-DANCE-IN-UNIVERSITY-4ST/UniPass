@@ -56,6 +56,17 @@ Web chạy bằng `npm run dev` trong `frontend/`. Lần đầu cần tạo `fro
 
 Mật khẩu của mọi tài khoản nhân viên mẫu là `SEED_STAFF_PASSWORD` trong `.env` (email dạng `<tên>@unipass.local`, danh sách trong `StaffSeeder.java`). Hành khách mẫu: `pax01`, `pax02`, `pax03` cùng tên miền đó; pax02 có sẵn 100.000 đ.
 
+Tại Transerco và Metro Hà Nội, nhân viên vận hành (`OPERATOR_STAFF`) vào thẳng **Cổng soát vé** và có thể mở **Cảnh báo gian lận**. Quản lý vận hành (`OPERATOR_MANAGER`) vào **Tổng quan** để xem thống kê của đơn vị và có thể mở **Cảnh báo gian lận**. Quyền soát vé chỉ dành cho nhân viên vận hành.
+
+| Đơn vị | Nhân viên | Quản lý |
+|---|---|---|
+| Transerco | `transerco.operator-staff` | `transerco.operator-manager` |
+| Metro Hà Nội | `metro.operator-staff` | `metro.operator-manager` |
+
+Mở **Tài khoản thử nghiệm** trên trang đăng nhập để chọn tài khoản theo đơn vị. Khi có mật khẩu demo, trang tự gửi biểu mẫu và tiếp tục bước OTP nếu được yêu cầu. Nếu chưa cấu hình mật khẩu, trang chỉ điền email. Chỉ bật đăng nhập nhanh trong môi trường demo vì trình duyệt có thể đọc các biến `NEXT_PUBLIC_*`.
+
+Khi backend khởi động, Flyway áp dụng V62 và V63 để tạo vai trò quản lý và giới hạn quyền. `StaffSeeder` tạo các tài khoản quản lý còn thiếu. Nếu email quản lý đã thuộc về nhân sự đang hoạt động của đúng đơn vị, hệ thống giữ nguyên tài khoản và mật khẩu, chỉ bổ sung vai trò quản lý nếu chưa từng được cấp.
+
 Dừng: `docker compose down` (giữ dữ liệu). Xóa sạch để dựng lại từ đầu, kể cả sau khi pull migration mới: `docker compose down -v`.
 
 Muốn đọc CCCD tự động hoặc lưu ảnh minh chứng, điền `GEMINI_API_KEY` và khóa lưu ảnh (`CLOUDINARY_*`) vào `.env` rồi chạy lại `docker compose up -d --build`. Không có khóa thì phần đó báo chưa cấu hình, các phần còn lại vẫn chạy.

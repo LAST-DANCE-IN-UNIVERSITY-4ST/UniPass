@@ -20,6 +20,7 @@ import vn.unipass.service.StaffTapDashboardService;
 @Tag(name = "Dashboard", description = "Đo (Measure): staff tap-in / tap-out overview for /dashboard.")
 @RestController
 @RequestMapping("/dashboard")
+@PreAuthorize("hasAuthority('RIDE:READ')")
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StaffDashboardController {
@@ -30,8 +31,7 @@ public class StaffDashboardController {
             summary = "Staff tap & ride stats",
             description = "Period KPIs, daily series, top routes, hourly taps, mode split. "
                     + "Pass from+to (ISO date) to filter charts; default last 14 days ending today. "
-                    + "Optional mode=ALL|BUS|METRO (default ALL). Requires RIDE:READ or GATE:TAP.")
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
+                    + "Requires RIDE:READ. Optional mode=ALL|BUS|METRO (default ALL). Operators are restricted to their own mode.")
     @GetMapping("/tap-stats")
     public ApiResponse<StaffTapDashboardResponse> tapStats(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

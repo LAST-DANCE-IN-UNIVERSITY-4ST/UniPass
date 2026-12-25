@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { demoStaffEmails } from "../../../src/features/auth/lib/demoStaffEmails"
+import { demoStaffEmails, demoStaffGroups } from "../../../src/features/auth/lib/demoStaffEmails"
 
 describe("demoStaffEmails", () => {
   it("U7 an empty domain gives no email, so the box is hidden", () => {
@@ -7,13 +7,23 @@ describe("demoStaffEmails", () => {
     expect(demoStaffEmails("")).toEqual([])
   })
 
-  it("U7 unipass.local gives the 16 seeded accounts in StaffSeeder order", () => {
-    // When
-    const emails = demoStaffEmails("unipass.local")
-
-    // Then — Q17; StaffSeeder.java dòng 44 (first) and 59 (last); UNI-13 Q78 domain
-    expect(emails).toHaveLength(16)
-    expect(emails[0]).toBe("fmc.sys-admin@unipass.local")
-    expect(emails[15]).toBe("metro.operator-staff@unipass.local")
+  it("U7 groups demo accounts by organization and excludes organization admins", () => {
+    const groups = demoStaffGroups(" unipass.local ")
+    expect(groups.map(({ org, accounts }) => [org, accounts.length])).toEqual([
+      ["FMC", 7], ["Sở GTVT", 1], ["Sở Tài chính", 2], ["Transerco", 3], ["Metro Hà Nội", 3],
+    ])
+    const emails = groups.flatMap(({ accounts }) => accounts.map(({ email }) => email))
+    expect(new Set(emails).size).toBe(16)
+    expect(emails).toContain("fmc.sys-admin@unipass.local")
+    expect(emails).toContain("fmc.auditor@unipass.local")
+    expect(emails).toContain("stc.finance-viewer@unipass.local")
+    for (const org of ["fmc", "sgtvt", "stc", "transerco", "metro"]) {
+      expect(emails).not.toContain(`${org}.org-admin@unipass.local`)
+    }
+    for (const org of ["transerco", "metro"]) {
+      for (const role of ["accountant", "staff", "manager"]) {
+        expect(emails).toContain(`${org}.operator-${role}@unipass.local`)
+      }
+    }
   })
 })

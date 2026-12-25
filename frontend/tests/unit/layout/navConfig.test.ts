@@ -135,22 +135,27 @@ describe("navConfig unit tests", () => {
       expect(canAccessRoute("/gate", user)).toBe(false)
     })
 
-    it("U9 OPERATOR_STAFF (Nhân viên quầy/ga nhà vận hành) sees dashboard, gate and the fraud alerts to review (UNI-97 Q19)", () => {
-      const user = {
-        userType: "STAFF" as const,
-        roles: ["OPERATOR_STAFF"],
-        permissions: ["GATE:TAP", "TICKET:SELL_COUNTER", "AI:FRAUD_REVIEW"],
+    it.each([
+      { role: "OPERATOR_STAFF", home: "/gate", blocked: "/dashboard" },
+      { role: "OPERATOR_MANAGER", home: "/dashboard", blocked: "/gate" },
+    ])("U9 $role sees only $home and fraud review, even with stale permissions", ({ role, home, blocked }) => {
+      for (const permissions of [undefined, ["GATE:TAP", "AI:FRAUD_REVIEW", "RIDE:READ"]]) {
+        const user = { userType: "STAFF" as const, roles: [role], permissions }
+        expect(getNavItemsForUser(user).map((i) => i.href)).toEqual([home, "/fraud-alerts"])
+        expect(canAccessRoute(home, user)).toBe(true)
+        expect(canAccessRoute("/fraud-alerts", user)).toBe(true)
+        expect(canAccessRoute(blocked, user)).toBe(false)
+        expect(canAccessRoute(blocked + "/details", user)).toBe(false)
+        expect(canAccessRoute("/settlement", user)).toBe(false)
+        expect(canAccessRoute("/statements", user)).toBe(false)
+        expect(canAccessRoute("/approvals", user)).toBe(false)
+        expect(canAccessRoute("/staff", user)).toBe(false)
       }
-      const items = getNavItemsForUser(user)
-      expect(items.map((i) => i.href)).toEqual(["/dashboard", "/gate", "/fraud-alerts"])
-      expect(canAccessRoute("/fraud-alerts", user)).toBe(true)
+    })
 
-      expect(canAccessRoute("/dashboard", user)).toBe(true)
-      expect(canAccessRoute("/gate", user)).toBe(true)
-      expect(canAccessRoute("/settlement", user)).toBe(false)
-      expect(canAccessRoute("/statements", user)).toBe(false)
-      expect(canAccessRoute("/approvals", user)).toBe(false)
-      expect(canAccessRoute("/staff", user)).toBe(false)
+    it("keeps both grants when an account holds both operator roles", () => {
+      const user = { userType: "STAFF" as const, roles: ["OPERATOR_MANAGER", "OPERATOR_STAFF"] }
+      expect(getNavItemsForUser(user).map((item) => item.href)).toEqual(["/dashboard", "/gate", "/fraud-alerts"])
     })
 
     it("U10 SYS_ADMIN keeps direct staff access while ORG_ADMIN keeps the staff menu item", () => {

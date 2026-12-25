@@ -1,11 +1,11 @@
 import type { Translate } from "../../../lib/i18n/i18nContext"
 
-/** `tblRole.RoleCode`, Vietnamese name from `V17__iam_seed.sql`. */
+/** Vietnamese labels for `tblRole.RoleCode`. */
 const ROLE_LABEL: Record<string, { key: string; fallback: string }> = {
   SYS_ADMIN: { key: "profile.roleSysAdmin", fallback: "Quản trị hệ thống" },
-  ORG_ADMIN: { key: "profile.roleOrgAdmin", fallback: "Quản trị đơn vị" },
   PASSENGER: { key: "profile.rolePassenger", fallback: "Hành khách" },
   OPERATOR_STAFF: { key: "profile.roleOperatorStaff", fallback: "Nhân viên quầy / ga" },
+  OPERATOR_MANAGER: { key: "profile.roleOperatorManager", fallback: "Quản lý vận hành" },
   OPERATOR_ACCOUNTANT: { key: "profile.roleOperatorAccountant", fallback: "Kế toán nhà vận hành" },
   CLEARING_OPERATOR: { key: "profile.roleClearingOperator", fallback: "Trung tâm điều hành — lập bù trừ" },
   CLEARING_APPROVER: { key: "profile.roleClearingApprover", fallback: "Trung tâm điều hành — duyệt bước 1" },
@@ -21,7 +21,7 @@ const PERMISSION_LABEL: Record<string, { key: string; fallback: string }> = {
   "TICKET:SELL_COUNTER": { key: "profile.permTicketSellCounter", fallback: "Bán vé tại quầy" },
   "WALLET:TOPUP": { key: "profile.permWalletTopup", fallback: "Nạp tiền vào ví" },
   "RIDE:READ_OWN": { key: "profile.permRideReadOwn", fallback: "Xem chuyến đi của mình" },
-  "RIDE:READ": { key: "profile.permRideRead", fallback: "Xem chuyến đi (toàn hệ thống)" },
+  "RIDE:READ": { key: "profile.permRideRead", fallback: "Xem chuyến đi và thống kê theo phân quyền" },
   "ENTITLEMENT:REVIEW": { key: "profile.permEntitlementReview", fallback: "Duyệt hồ sơ miễn giảm" },
   "IDENTITY:REVIEW": { key: "profile.permIdentityReview", fallback: "Duyệt xác thực danh tính" },
   "SETTLEMENT:RUN": { key: "profile.permSettlementRun", fallback: "Lập kỳ bù trừ" },

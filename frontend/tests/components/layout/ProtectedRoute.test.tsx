@@ -85,6 +85,17 @@ describe("ProtectedRoute", () => {
     expect(router.replace).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ["OPERATOR_STAFF", "/dashboard", "/gate"],
+    ["OPERATOR_MANAGER", "/gate", "/dashboard"],
+  ])("redirects %s from %s to %s without rendering the restricted page", (role, path, home) => {
+    currentPathname = path
+    useAuthStore.getState().signedIn(aUser({ userType: "STAFF", roles: [role] }))
+    render(<ProtectedRoute>restricted page</ProtectedRoute>)
+    expect(router.replace).toHaveBeenCalledWith(home)
+    expect(screen.queryByText("restricted page")).toBeNull()
+  })
+
   it("redirects CLEARING_OPERATOR trying to access unauthorized route /approvals to /dashboard", async () => {
     currentPathname = "/approvals"
     useAuthStore.getState().signedIn(
