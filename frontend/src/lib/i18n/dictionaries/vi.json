@@ -641,7 +641,14 @@
       "submitting": "Đang đăng nhập...",
       "noAccount": "Hành khách chưa có tài khoản?",
       "registerNow": "Đăng ký tài khoản hành khách",
-      "seedAccountsTitle": "Tài khoản nhân viên thử nghiệm (mật khẩu trong .env)",
+      "seedAccountsTitle": "Tài khoản thử nghiệm",
+      "demoPassengersTitle": "Hành khách",
+      "demoPassengers": {
+        "normal": "Hành khách thường",
+        "student": "Sinh viên",
+        "poorHousehold": "Hộ nghèo",
+        "senior": "Người trên 60 tuổi"
+      },
       "footer": "© 2026 - Sở Giao thông Vận tải Hà Nội • Trung tâm Quản lý và Điều hành giao thông Thành phố",
       "version": "Phiên bản 1.0.0"
     },

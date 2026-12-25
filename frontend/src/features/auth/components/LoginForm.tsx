@@ -12,6 +12,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { PolicyLink } from "../../policy/components/PolicyLink"
 import type { CurrentUser } from "../../../types/auth"
 import { authErrorMessage, serverErrorCode } from "../lib/authErrorMessage"
+import { demoPassengerAccounts, type DemoPassengerAccount } from "../lib/demoPassengers"
 import { demoStaffGroups, type DemoStaffGroup } from "../lib/demoStaffEmails"
 import { landingFor } from "../lib/destination"
 import { ForgotPasswordModal } from "./ForgotPasswordModal"
@@ -45,6 +46,9 @@ export function LoginForm() {
   const [forgotEmail, setForgotEmail] = useState<string>("")
   const [demoGroups] = useState<DemoStaffGroup[]>(() => demoStaffGroups(process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN))
   const demoPassword = process.env.NEXT_PUBLIC_DEMO_STAFF_PASSWORD ?? ""
+  const [demoPassengers] = useState<DemoPassengerAccount[]>(() =>
+    demoPassengerAccounts(process.env.NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN),
+  )
 
   // Marks the session as started and leaves for the user's landing page (SPECS §1.4 mục 16).
   const enter = (user: CurrentUser) => {
@@ -95,6 +99,12 @@ export function LoginForm() {
     } finally {
       setLoading(false)
     }
+  }
+
+  // One click: fill the form and submit it. With no demo password configured, only the email is filled.
+  const quickLogin = (email: string) => {
+    form.setFieldsValue({ email, password: demoPassword })
+    if (demoPassword) form.submit()
   }
 
   const openForgotPassword = () => {
@@ -206,7 +216,7 @@ export function LoginForm() {
         {demoGroups.length > 0 && (
           <details className="mt-2 pt-2 border-t border-border group">
             <summary className="flex items-center justify-between min-h-12 text-sm text-text-muted hover:text-primary cursor-pointer select-none">
-              <span>{t("auth.login.seedAccountsTitle", { fallback: "Tài khoản nhân viên thử nghiệm (mật khẩu ở .env)" })}</span>
+              <span>{t("auth.login.seedAccountsTitle", { fallback: "Tài khoản thử nghiệm" })}</span>
               <span className="text-xs group-open:rotate-180 transition-transform" aria-hidden>
                 ▼
               </span>
@@ -230,6 +240,25 @@ export function LoginForm() {
                   </div>
                 </div>
               ))}
+              <div>
+                <p className="text-xs font-semibold text-text-muted mb-1 mt-0">
+                  {t("auth.login.demoPassengersTitle", { fallback: "Hành khách" })}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {demoPassengers.map((account) => (
+                    <button
+                      key={account.email}
+                      type="button"
+                      onClick={() => quickLogin(account.email)}
+                      disabled={loading}
+                      className="text-xs px-2 py-1 rounded bg-surface-muted hover:bg-primary-soft text-text hover:text-primary border border-border cursor-pointer transition-colors"
+                      title={account.email}
+                    >
+                      {t(`auth.login.demoPassengers.${account.key}`, { fallback: account.fallback })}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </details>
         )}

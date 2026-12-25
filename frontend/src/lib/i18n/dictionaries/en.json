@@ -641,7 +641,14 @@
       "submitting": "Logging in...",
       "noAccount": "Passenger without an account?",
       "registerNow": "Register a passenger account",
-      "seedAccountsTitle": "Seeded staff accounts for testing (password in .env)",
+      "seedAccountsTitle": "Test accounts",
+      "demoPassengersTitle": "Passengers",
+      "demoPassengers": {
+        "normal": "Regular passenger",
+        "student": "Student",
+        "poorHousehold": "Poor household",
+        "senior": "Over 60"
+      },
       "footer": "© 2026 - Hanoi Department of Transport • Hanoi Traffic Management and Operation Center",
       "version": "Version 1.0.0"
     },

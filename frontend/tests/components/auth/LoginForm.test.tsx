@@ -102,7 +102,7 @@ describe("LoginForm", () => {
     render(<LoginForm />)
 
     // Then — SPECS §1.2 mục 10 (Q17)
-    expect(screen.queryByText("Tài khoản nhân viên thử nghiệm (mật khẩu ở .env)")).toBeNull()
+    expect(screen.queryByText("Tài khoản thử nghiệm")).toBeNull()
     expect(screen.queryAllByRole("button", { name: /@/ })).toHaveLength(0)
   })
 
