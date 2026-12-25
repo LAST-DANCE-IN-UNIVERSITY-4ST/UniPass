@@ -277,6 +277,8 @@
         "alightings": "Passengers (tap-out)",
         "intermodal": "Bus–metro transfers",
         "intermodalPct": "{{pct}}% of completed rides",
+        "intermodalSamplePct": "{{pct}}% of completed rides · Sample data",
+        "intermodalSampleChange": "{{change}} · Estimated comparison",
         "faulty": "Faulty journeys",
         "missingTapOut": "Tap-in, no tap-out",
         "missingTapIn": "Tap-out, no tap-in",
