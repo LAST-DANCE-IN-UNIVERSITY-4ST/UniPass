@@ -80,6 +80,19 @@ describe("landingFor (T16, T17, T18)", () => {
     expect(landingFor(staff)).toBe("/dashboard")
   })
 
+  it.each([
+    ["OPERATOR_STAFF", "/dashboard", "/gate"],
+    ["OPERATOR_MANAGER", "/gate", "/dashboard"],
+  ])("directs %s to a permitted page after login", (role, blocked, home) => {
+    const user = { ...staff, roles: [role] }
+    setAddress("/login")
+    expect(landingFor(user)).toBe(home)
+    setAddress("/login?next=" + encodeURIComponent(blocked + "?tab=1"))
+    expect(landingFor(user)).toBe(home)
+    setAddress("/login?next=" + encodeURIComponent("/fraud-alerts?status=OPEN"))
+    expect(landingFor(user)).toBe("/fraud-alerts?status=OPEN")
+  })
+
   it("T18 a user who must change the password goes there first, whatever next says", () => {
     setAddress("/login?next=%2Fsettlement%2FS")
 

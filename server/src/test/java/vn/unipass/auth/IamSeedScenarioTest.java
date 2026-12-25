@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import vn.unipass.UniPassApplication;
 import vn.unipass.database.StaffSeeder;
 
@@ -25,19 +26,24 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     @Autowired
     StaffSeeder staffSeeder;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @Test
-    @DisplayName("T6 fourteen roles (FINANCE_APPROVER added by UNI-64, Q93); ORGANIZATION scope for OPERATOR_STAFF, OPERATOR_ACCOUNTANT, ORG_ADMIN (UP-IAM-15, srs-01 §3.3)")
-    void t6_twelveRolesSeeded() {
+    @DisplayName("T6 seeded roles and organization scopes (UP-IAM-15, srs-01 §3.3)")
+    void t6_rolesSeeded() {
         JdbcTemplate db = admin();
 
         List<String> roles = db.queryForList("select RoleCode from tblRole order by RoleCode", String.class);
         List<String> organizationScoped = db.queryForList(
                 "select RoleCode from tblRole where RoleScopeType = 'ORGANIZATION' order by RoleCode", String.class);
 
-        assertThat(roles).containsExactlyInAnyOrder("SYS_ADMIN", "ORG_ADMIN", "PASSENGER", "OPERATOR_STAFF",
+        assertThat(roles).containsExactlyInAnyOrder("SYS_ADMIN", "ORG_ADMIN", "PASSENGER", "OPERATOR_STAFF", "OPERATOR_MANAGER",
                 "OPERATOR_ACCOUNTANT", "CLEARING_OPERATOR", "CLEARING_APPROVER", "REGULATOR_APPROVER", "FINANCE_VIEWER",
                 "FINANCE_APPROVER", "SUPPORT_AGENT", "AUDITOR", "AI_TRAINER", "AI_APPROVER"); // FINANCE_APPROVER: UNI-64 Q10, Q93; AI_TRAINER, AI_APPROVER: UNI-97 Q33, Q39
-        assertThat(organizationScoped).containsExactlyInAnyOrder("OPERATOR_STAFF", "OPERATOR_ACCOUNTANT", "ORG_ADMIN");
+        assertThat(organizationScoped).containsExactlyInAnyOrder("OPERATOR_STAFF", "OPERATOR_MANAGER", "OPERATOR_ACCOUNTANT", "ORG_ADMIN");
+        assertThat(db.queryForObject("select DataScope from tblRole where RoleCode = 'OPERATOR_MANAGER'", String.class))
+                .isEqualTo("OWN_ORGANIZATION");
     }
 
     @Test
@@ -51,6 +57,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         List<String> orgAdmin = db.queryForList(byRole, String.class, "ORG_ADMIN");
         List<String> financeViewer = db.queryForList(byRole, String.class, "FINANCE_VIEWER");
         List<String> operatorStaff = db.queryForList(byRole, String.class, "OPERATOR_STAFF");
+        List<String> operatorManager = db.queryForList(byRole, String.class, "OPERATOR_MANAGER");
         List<String> aiTrainer = db.queryForList(byRole, String.class, "AI_TRAINER");
         List<String> aiApprover = db.queryForList(byRole, String.class, "AI_APPROVER");
         List<String> sensitive = db.queryForList("select PermissionCode from tblPermission where IsSensitive", String.class);
@@ -61,7 +68,8 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         assertThat(orgAdmin).containsExactlyInAnyOrder("STAFF:READ", "STAFF:CREATE", "STAFF:UPDATE", "USER_ROLE:ASSIGN");
         assertThat(financeViewer).containsExactlyInAnyOrder("SETTLEMENT:READ", "RIDE:READ");
         // UNI-97 V52 (Q19, Q33, Q39 a): staff review alerts, the trainer trains, a different approver promotes; SYS_ADMIN has no AI:MODEL_PROMOTE.
-        assertThat(operatorStaff).contains("AI:FRAUD_REVIEW");
+        assertThat(operatorStaff).contains("GATE:TAP", "AI:FRAUD_REVIEW").doesNotContain("RIDE:READ");
+        assertThat(operatorManager).containsExactlyInAnyOrder("RIDE:READ", "AI:FRAUD_REVIEW");
         assertThat(aiTrainer).containsExactlyInAnyOrder("AI:READ", "AI:MODEL_TRAIN");
         assertThat(aiApprover).containsExactlyInAnyOrder("AI:READ", "AI:MODEL_PROMOTE");
         assertThat(sysAdmin).doesNotContain("AI:MODEL_PROMOTE");
@@ -81,7 +89,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T9 five organizations and nineteen staff (STC-003 added by UNI-64, Q93e) with profile, EMAIL_OTP factor and role (srs-01 §3.3, Q58, Q59b, Q78)")
+    @DisplayName("T9 five organizations and staff with profile, EMAIL_OTP factor and role (srs-01 §3.3, Q58, Q59b, Q78)")
     void t9_organizationsAndStaff() {
         JdbcTemplate db = admin();
 
@@ -99,17 +107,18 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
 
         assertThat(organizations).containsExactlyInAnyOrder("FMC", "SGTVT", "STC", "TRANSERCO", "METRO");
         assertThat(settlementParties).containsExactlyInAnyOrder("TRANSERCO", "METRO");
-        assertThat(staff).hasSize(19); // UNI-64 Q10, Q93e: STC-003; two AI accounts added by UNI-97 Q33
+        assertThat(staff).hasSize(21);
         assertThat(staff).allSatisfy(row -> {
             assertThat(row.get("status")).isEqualTo("ACTIVE");
             assertThat(row.get("factortype")).isEqualTo("EMAIL_OTP");
             assertThat(row.get("destination")).isEqualTo(String.valueOf(row.get("loginidentifier")));
         });
-        // PLAN §4.1: 5 ORG_ADMIN + 2 OPERATOR_ACCOUNTANT + 2 OPERATOR_STAFF are ORGANIZATION-scoped, the other 8 GLOBAL
-        // (7 of UNI-13 + FINANCE_APPROVER of UNI-64 Q10, Q93e).
+        // Five organization admins, plus an accountant, a staff member and a manager at each operator.
         assertThat(staff).filteredOn(row -> "ORGANIZATION".equals(row.get("rolescopetype")))
-                .hasSize(9)
+                .hasSize(11)
                 .allSatisfy(row -> assertThat(row.get("organizationid")).isEqualTo(row.get("stafforganizationid")));
+        assertThat(staff).filteredOn(row -> "OPERATOR_MANAGER".equals(row.get("rolecode")))
+                .extracting(row -> row.get("organizationcode")).containsExactlyInAnyOrder("TRANSERCO", "METRO");
         assertThat(staff).filteredOn(row -> "GLOBAL".equals(row.get("rolescopetype")))
                 .hasSize(10) // 8 plus fmc.ai-trainer and fmc.ai-approver (UNI-97 Q33)
                 .allSatisfy(row -> assertThat(row.get("organizationid")).isNull());
@@ -131,9 +140,11 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
                         "TRANSERCO-001 " + seedEmail("transerco.org-admin") + " ORG_ADMIN",
                         "TRANSERCO-002 " + seedEmail("transerco.operator-accountant") + " OPERATOR_ACCOUNTANT",
                         "TRANSERCO-003 " + seedEmail("transerco.operator-staff") + " OPERATOR_STAFF",
+                        "TRANSERCO-004 " + seedEmail("transerco.operator-manager") + " OPERATOR_MANAGER",
                         "METRO-001 " + seedEmail("metro.org-admin") + " ORG_ADMIN",
                         "METRO-002 " + seedEmail("metro.operator-accountant") + " OPERATOR_ACCOUNTANT",
-                        "METRO-003 " + seedEmail("metro.operator-staff") + " OPERATOR_STAFF");
+                        "METRO-003 " + seedEmail("metro.operator-staff") + " OPERATOR_STAFF",
+                        "METRO-004 " + seedEmail("metro.operator-manager") + " OPERATOR_MANAGER");
     }
 
     @Test
@@ -142,7 +153,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         List<String> hashes = admin().queryForList(
                 "select PasswordHash from tblUserAccount where UserType = 'STAFF'", String.class);
 
-        assertThat(hashes).hasSize(19).allSatisfy(hash -> { // UNI-64 Q10, Q93e: STC-003; two AI accounts added by UNI-97 Q33
+        assertThat(hashes).hasSize(21).allSatisfy(hash -> {
             assertThat(hash).startsWith("$2").isNotEqualTo(seedPassword());
             assertThat(bcrypt.matches(seedPassword(), hash)).isTrue();
         });
@@ -167,7 +178,7 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
     }
 
     @Test
-    @DisplayName("T12 running the seeder again keeps 19 staff (UNI-64 Q10) and does not overwrite a changed password (Q77 (2))")
+    @DisplayName("T12 running the seeder again keeps staff and does not overwrite a changed password (Q77 (2))")
     void t12_seederIsIdempotent() {
         JdbcTemplate db = admin();
         UUID fmc001 = accountId(seedEmail(FMC_001));
@@ -176,9 +187,43 @@ class IamSeedScenarioTest extends AuthScenarioSupport {
         staffSeeder.run();
 
         assertThat(db.queryForObject("select count(*) from tblUserAccount where UserType = 'STAFF'", Integer.class))
-                .isEqualTo(19); // UNI-64 Q10, Q93e: STC-003; two AI accounts added by UNI-97 Q33
+                .isEqualTo(21);
         assertThat(db.queryForObject("select PasswordHash from tblUserAccount where UserAccountId = ?", String.class, fmc001))
                 .isEqualTo("changed-by-t12");
+    }
+
+    @Test
+    @Transactional
+    void existingManagerLoginGetsOneGrantWithoutChangingCredentialsOrStaffCode() {
+        String email = seedEmail("transerco.operator-manager");
+        UUID manager = accountId(email);
+        jdbc.update("update tblStaff set StaffCode = 'TRANSERCO-099' where StaffId = ?", manager);
+        jdbc.update("update tblUserAccount set PasswordHash = 'existing-hash' where UserAccountId = ?", manager);
+        jdbc.update("delete from tblUserRole where UserAccountId = ?", manager);
+
+        staffSeeder.run();
+        staffSeeder.run();
+
+        assertThat(jdbc.queryForObject("select PasswordHash from tblUserAccount where LoginIdentifier = ?::citext", String.class, email))
+                .isEqualTo("existing-hash");
+        assertThat(jdbc.queryForObject("select StaffCode from tblStaff where StaffId = ?", String.class, manager))
+                .isEqualTo("TRANSERCO-099");
+        assertThat(jdbc.queryForList("select r.RoleCode from tblUserRole ur join tblRole r on r.RoleId = ur.RoleId "
+                + "join tblStaff s on s.StaffId = ur.UserAccountId and s.OrganizationId = ur.OrganizationId "
+                + "where ur.UserAccountId = ?", String.class, manager)).containsExactly("OPERATOR_MANAGER");
+    }
+
+    @Test
+    @Transactional
+    void managerLoginOutsideItsOperatorIsNotPromoted() {
+        UUID manager = accountId(seedEmail("transerco.operator-manager"));
+        jdbc.update("update tblStaff set OrganizationId = (select OrganizationId from tblOrganization where OrganizationCode = 'METRO') "
+                + "where StaffId = ?", manager);
+        jdbc.update("delete from tblUserRole where UserAccountId = ?", manager);
+
+        staffSeeder.run();
+
+        assertThat(jdbc.queryForObject("select count(*) from tblUserRole where UserAccountId = ?", Integer.class, manager)).isZero();
     }
 
     @Test

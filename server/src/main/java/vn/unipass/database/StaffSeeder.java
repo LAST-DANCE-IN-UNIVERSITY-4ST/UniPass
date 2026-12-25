@@ -31,8 +31,8 @@ import vn.unipass.service.SystemLogService;
 import vn.unipass.validator.password.PasswordValidator;
 
 /**
- * Creates the 19 staff accounts (the 17 of srs-01 §3.3 plus the AI trainer and the AI approver of UNI-97 Q33) at startup. Email domain and the shared password come from .env;
- * no password or hash is written in migrations or code. Existing accounts are skipped, never overwritten.
+ * Creates missing staff accounts at startup, including a manager for each operator. Email domain and the shared password come from .env;
+ * no password or hash is written in migrations or code. Existing manager accounts can receive the new role without changing credentials.
  * Source: srs-01 §3.3, UP-IAM-17; UNI-13 Q59b, Q77, Q78; PLAN §4.1; UNI-64 B17 (STC-003, Q93e); UNI-73 Q1 (SGTVT replaces SXD); UNI-97 Q33, Q39 (a) (FMC-007 AI_TRAINER, FMC-008 AI_APPROVER).
  */
 @Slf4j
@@ -57,9 +57,11 @@ public class StaffSeeder implements CommandLineRunner {
             new SeedStaff("TRANSERCO-001", "TRANSERCO", "Quản trị tổ chức", "ORG_ADMIN", "transerco.org-admin"),
             new SeedStaff("TRANSERCO-002", "TRANSERCO", "Kế toán", "OPERATOR_ACCOUNTANT", "transerco.operator-accountant"),
             new SeedStaff("TRANSERCO-003", "TRANSERCO", "Nhân viên quầy", "OPERATOR_STAFF", "transerco.operator-staff"),
+            new SeedStaff("TRANSERCO-004", "TRANSERCO", "Quản lý vận hành", "OPERATOR_MANAGER", "transerco.operator-manager"),
             new SeedStaff("METRO-001", "METRO", "Quản trị tổ chức", "ORG_ADMIN", "metro.org-admin"),
             new SeedStaff("METRO-002", "METRO", "Kế toán", "OPERATOR_ACCOUNTANT", "metro.operator-accountant"),
-            new SeedStaff("METRO-003", "METRO", "Nhân viên quầy, ga", "OPERATOR_STAFF", "metro.operator-staff"));
+            new SeedStaff("METRO-003", "METRO", "Nhân viên quầy, ga", "OPERATOR_STAFF", "metro.operator-staff"),
+            new SeedStaff("METRO-004", "METRO", "Quản lý vận hành", "OPERATOR_MANAGER", "metro.operator-manager"));
 
     // Short organization names of srs-01 §3.3, used in FullName (Q59b).
     private static final Map<String, String> SHORT_ORGANIZATION_NAMES = Map.of(
@@ -114,25 +116,52 @@ public class StaffSeeder implements CommandLineRunner {
 
         int created = 0;
         for (SeedStaff seed : STAFF) {
+            String email = seed.emailLocalPart() + "@" + emailDomain.strip();
+            if ("OPERATOR_MANAGER".equals(seed.roleCode()) && reuseManagerAccount(seed, email)) {
+                continue;
+            }
             if (staffRepository.existsByStaffCode(seed.staffCode())) {
                 continue;
             }
-            createStaff(seed);
+            createStaff(seed, email);
             created++;
         }
         log.info("[StaffSeeder.run] Created {} seed staff accounts", created);
         systemLogService.log("StaffSeeder", "run", "INFO", "Seed staff accounts created: " + created);
     }
 
-    // One seed row: account, staff profile, EMAIL_OTP factor and role grant, all created by SYSTEM (srs-01 §3.3).
-    private void createStaff(SeedStaff seed) {
-        UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        String email = seed.emailLocalPart() + "@" + emailDomain.strip();
-        Organization organization = organizationRepository.findByOrganizationCode(seed.organizationCode())
+    // An operator may already have provisioned this login under a different staff code.
+    private boolean reuseManagerAccount(SeedStaff seed, String email) {
+        UserAccount account = userAccountRepository.findByLoginIdentifier(email).orElse(null);
+        if (account == null) {
+            return false;
+        }
+        UUID id = account.getUserAccountId();
+        Organization organization = organizationFor(seed);
+        if (account.getUserType() != UserType.STAFF || account.getDeletedAt() != null
+                || account.getStatus() != UserAccountStatus.ACTIVE
+                || staffRepository.findById(id).filter(staff -> staff.getDeletedAt() == null && Boolean.TRUE.equals(staff.getIsActive())
+                        && organization.getOrganizationId().equals(staff.getOrganizationId())).isEmpty()) {
+            log.warn("[StaffSeeder] Skipping {} because its login is not active staff of the expected operator", seed.staffCode());
+            return true;
+        }
+        // A past grant may have been revoked. Never reopen it on restart.
+        if (userRoleRepository.findWithRoleAndPermissions(id).stream()
+                .noneMatch(grant -> seed.roleCode().equals(grant.getRole().getRoleCode()))) {
+            grantRole(id, seed, organization);
+        }
+        return true;
+    }
+
+    private Organization organizationFor(SeedStaff seed) {
+        return organizationRepository.findByOrganizationCode(seed.organizationCode())
                 .orElseThrow(() -> new IllegalStateException("Missing organization " + seed.organizationCode()));
-        Role role = roleRepository.findByRoleCode(seed.roleCode())
-                .orElseThrow(() -> new IllegalStateException("Missing role " + seed.roleCode()));
+    }
+
+    // One seed row: account, staff profile, EMAIL_OTP factor and role grant, all created by SYSTEM (srs-01 §3.3).
+    private void createStaff(SeedStaff seed, String email) {
+        UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
+        Organization organization = organizationFor(seed);
 
         // Assigned ids with a null version are persisted as new rows (Hibernate 6.6 does not insert on merge).
         UserAccount account = userAccountRepository.save(UserAccount.builder()
@@ -170,17 +199,24 @@ public class StaffSeeder implements CommandLineRunner {
                 .updatedBy(system)
                 .build());
 
+        grantRole(account.getUserAccountId(), seed, organization);
+        log.info("[StaffSeeder.createStaff] Seeded {} with role {}", seed.staffCode(), seed.roleCode());
+    }
+
+    private void grantRole(UUID id, SeedStaff seed, Organization organization) {
+        UUID system = UserAccount.SYSTEM_ACCOUNT_ID;
+        Role role = roleRepository.findByRoleCode(seed.roleCode())
+                .orElseThrow(() -> new IllegalStateException("Missing role " + seed.roleCode()));
         userRoleRepository.save(UserRole.builder()
-                .userAccountId(account.getUserAccountId())
+                .userAccountId(id)
                 .role(role)
                 .organizationId(role.getRoleScopeType() == RoleScopeType.ORGANIZATION
                         ? organization.getOrganizationId() : null)
-                .validFrom(now)
+                .validFrom(OffsetDateTime.now(clock))
                 .grantedBy(system)
                 .createdBy(system)
                 .updatedBy(system)
                 .build());
-        log.info("[StaffSeeder.createStaff] Seeded {} with role {}", seed.staffCode(), seed.roleCode());
     }
 
     private record SeedStaff(String staffCode, String organizationCode, String jobTitle, String roleCode,

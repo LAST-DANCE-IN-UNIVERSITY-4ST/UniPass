@@ -132,13 +132,13 @@ class ClearingSchemaScenarioTest extends AuthScenarioSupport {
                 + "join tblRole r on r.RoleId = rp.RoleId join tblPermission p on p.PermissionId = rp.PermissionId "
                 + "where r.RoleCode = 'FINANCE_APPROVER'", String.class);
 
-        assertThat(roles).isEqualTo(14); // 01 §7 dòng 404, Q93; 12 + AI_TRAINER, AI_APPROVER (UNI-97 Q33)
+        assertThat(roles).isEqualTo(15);
         assertThat(scope).containsExactly("GLOBAL|ALL"); // 01 §7 dòng 371
         assertThat(permissions).containsExactlyInAnyOrder("SETTLEMENT:READ", "SETTLEMENT:APPROVE", "RIDE:READ");
     }
 
     @Test
-    @DisplayName("T5 STC-003 is the finance approver of STC; seventeen staff (srs-01 §3.3, Q93e)")
+    @DisplayName("T5 STC-003 is the finance approver of STC (srs-01 §3.3, Q93e)")
     void t5_financeApproverStaff() {
         JdbcTemplate db = admin();
 
@@ -155,7 +155,7 @@ class ClearingSchemaScenarioTest extends AuthScenarioSupport {
                 .containsEntry("rolecode", "FINANCE_APPROVER")
                 .containsEntry("grantorganizationid", null); // GLOBAL role: no organization on the grant
         assertThat(String.valueOf(stc003.get("loginidentifier"))).isEqualTo(seedEmail("stc.finance-approver"));
-        assertThat(staff).isEqualTo(19);
+        assertThat(staff).isEqualTo(21);
     }
 
     // ----- checks and unique keys -----

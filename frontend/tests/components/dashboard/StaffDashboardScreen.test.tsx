@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { StrictMode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import DashboardPage from "../../../src/app/(dashboard)/dashboard/DashboardHome"
 import { StaffDashboardScreen } from "../../../src/features/dashboard/components/StaffDashboardScreen"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { useAuthStore } from "../../../src/stores/authStore"
 import type { StaffAnalytics, StaffJourneyDetail } from "../../../src/types/dashboard"
+import { aUser } from "../../support/fakeApi"
 
 const getStaffAnalytics = vi.fn()
 const listStaffJourneys = vi.fn()
@@ -192,6 +194,64 @@ beforeEach(() => {
   useAuthStore.setState({
     status: "authenticated",
     user: { userAccountId: "u1", userType: "STAFF", email: "fmc.staff@unipass.vn", roles: [], permissions: ["RIDE:READ"], mustChangePassword: false },
+  })
+})
+
+describe("operator dashboard", () => {
+  const managerPermissions = ["RIDE:READ", "AI:FRAUD_REVIEW"]
+
+  it.each(["TRANSERCO", "METRO"])("does not render a dashboard or request analytics for %s staff", (organizationCode) => {
+    useAuthStore.getState().signedIn(aUser({
+      userType: "STAFF", organizationCode, roles: ["OPERATOR_STAFF"], permissions: ["GATE:TAP", "AI:FRAUD_REVIEW"],
+    }))
+    const view = render(<I18nProvider><DashboardPage /></I18nProvider>)
+    expect(view.container.childElementCount).toBe(0)
+    view.rerender(screenUnderTest())
+    expect(view.container.childElementCount).toBe(0)
+    expect(getStaffAnalytics).not.toHaveBeenCalled()
+  })
+
+  it.each([["TRANSERCO", "BUS"], ["METRO", "METRO"]])("shows %s managers statistics and only the fraud review task", async (organizationCode, mode) => {
+    sessionStorage.setItem("unipass.dashboard.filter.v2", JSON.stringify({
+      from: "2026-11-01", to: "2026-11-02", mode: mode === "BUS" ? "METRO" : "BUS", routeIds: [99],
+    }))
+    useAuthStore.getState().signedIn(aUser({
+      userType: "STAFF", organizationCode, roles: ["OPERATOR_MANAGER"], permissions: managerPermissions,
+    }))
+    render(<I18nProvider><DashboardPage /></I18nProvider>)
+    expect(screen.getByText("Quản lý vận hành")).toBeTruthy()
+    expect(screen.getByRole("tab", { name: /Thống kê/ }).getAttribute("aria-selected")).toBe("true")
+    await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalledWith(expect.objectContaining({ mode, routeIds: [] })))
+    fireEvent.click(screen.getByRole("tab", { name: /Công việc/ }))
+    expect(screen.queryByRole("link", { name: "Cổng soát vé" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Cảnh báo gian lận" }).getAttribute("href")).toBe("/fraud-alerts")
+  })
+
+  it("keeps filters for the same manager only", async () => {
+    function signIn(userAccountId: string) {
+      useAuthStore.getState().signedIn(aUser({
+        userAccountId, userType: "STAFF", organizationCode: "TRANSERCO", roles: ["OPERATOR_MANAGER"],
+        permissions: managerPermissions,
+      }))
+    }
+    signIn("manager-1")
+    const first = render(screenUnderTest())
+    fireEvent.click(await screen.findByRole("button", { name: "Hôm nay" }))
+    fireEvent.click(screen.getByRole("button", { name: /Áp dụng/ }))
+    await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalledTimes(2))
+    const today = getStaffAnalytics.mock.calls[1][0]
+    expect(today.from).toBe(today.to)
+    first.unmount()
+
+    signIn("manager-2")
+    const second = render(screenUnderTest())
+    await waitFor(() => expect(getStaffAnalytics).toHaveBeenCalledTimes(3))
+    expect(getStaffAnalytics.mock.calls[2][0]).toEqual(getStaffAnalytics.mock.calls[0][0])
+    second.unmount()
+
+    signIn("manager-1")
+    render(screenUnderTest())
+    await waitFor(() => expect(getStaffAnalytics).toHaveBeenLastCalledWith(today))
   })
 })
 
@@ -402,7 +462,7 @@ describe("StaffDashboardScreen (simplified stats)", () => {
         userType: "STAFF",
         email: "acc@unipass.vn",
         roles: ["OPERATOR_ACCOUNTANT"],
-        permissions: ["SETTLEMENT:READ"],
+        permissions: ["SETTLEMENT:READ", "RIDE:READ"],
         mustChangePassword: false,
       },
     })

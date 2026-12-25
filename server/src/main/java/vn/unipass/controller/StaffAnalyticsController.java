@@ -35,12 +35,13 @@ import vn.unipass.service.StaffAnalyticsService;
 @Tag(name = "Dashboard", description = "Đo (Measure): staff tap analytics for /dashboard (UNI-89).")
 @RestController
 @RequestMapping("/dashboard")
+@PreAuthorize("hasAuthority('RIDE:READ')")
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StaffAnalyticsController {
 
-    private static final String SCOPE_NOTE = " Operator staff see only their own mode. Staff with network-wide access, including system administrators, may "
-            + "filter by mode. A period is at most 90 days and ends no later than today in Vietnam time. Requires RIDE:READ or GATE:TAP.";
+    private static final String SCOPE_NOTE = " Requires RIDE:READ. Operator managers and accountants see only their own mode. "
+            + "Users with network-wide access may filter by mode. A period is at most 90 days and ends no later than today in Vietnam time.";
 
     StaffAnalyticsService staffAnalyticsService;
 
@@ -50,7 +51,6 @@ public class StaffAnalyticsController {
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The analytics of the period."),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY).")})
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/overview")
     public ApiResponse<StaffAnalyticsResponse> overview(
             @Parameter(description = "First day, default today.") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -64,7 +64,6 @@ public class StaffAnalyticsController {
     @Operation(summary = "Staff journey list",
             description = "Rides of the period and filter, newest first, paged. The passenger is shown masked. status is COMPLETED, IN_PROGRESS, OVERDUE, INFERRED or OTHER." + SCOPE_NOTE)
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/journeys")
     public ApiResponse<PageResponse<StaffJourneyResponse>> journeys(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -85,7 +84,6 @@ public class StaffAnalyticsController {
 
     @Operation(summary = "Staff journey route filter values",
             description = "Distinct route codes for the journey list column filter in the same scope as GET /dashboard/journeys." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/journeys/filter-options")
     public ApiResponse<List<String>> journeyFilterOptions(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -101,7 +99,6 @@ public class StaffAnalyticsController {
     @Operation(summary = "Staff journey detail",
             description = "One ride with its fare in three numbers (held, released, recorded) and the taps that made it. The passenger is shown masked." + SCOPE_NOTE)
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "The ride does not exist or is outside the staff member's mode (RIDE_NOT_FOUND)."))
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/journeys/{rideId}")
     public ApiResponse<StaffJourneyResponse.Detail> journey(@PathVariable long rideId) {
         return ApiResponse.success(ResponseMessage.STAFF_JOURNEY_DETAIL_SUCCESS, staffAnalyticsService.journey(rideId));
@@ -111,7 +108,6 @@ public class StaffAnalyticsController {
             description = "Taps of the period and filter, newest first, paged. types are IN/OUT; results are ALLOW/DENIED; optional stopIds and deviceIds."
                     + SCOPE_NOTE)
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/tap-events")
     public ApiResponse<PageResponse<StaffTapEventResponse>> tapEvents(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -133,7 +129,6 @@ public class StaffAnalyticsController {
                     + "Paged with multi-select column filters (kind, routeCode, stopName, detail), optional occurredFrom/occurredTo (Vietnam date "
                     + "range within the dashboard period), legacy businessDate list, and sort. Read only." + SCOPE_NOTE)
     @ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to (INVALID_KEY)."))
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/exceptions")
     public ApiResponse<PageResponse<StaffExceptionResponse>> exceptions(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -162,7 +157,6 @@ public class StaffAnalyticsController {
     @Operation(summary = "Staff exception counts by kind",
             description = "Counts for TAP_DENIED, RIDE_OVERDUE, RIDE_EXIT_INFERRED and FRAUD_ALERT, including zeros. "
                     + "Uses the exception table filters except kind, sorting and pagination." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/exceptions/summary")
     public ApiResponse<Map<String, Long>> exceptionSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -182,7 +176,6 @@ public class StaffAnalyticsController {
 
     @Operation(summary = "Staff exception column filter values",
             description = "Distinct route codes, stop names, details and business dates for multi-select column filters on GET /dashboard/exceptions." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/exceptions/filter-options")
     public ApiResponse<StaffExceptionFilterOptionsResponse> exceptionFilterOptions(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -195,7 +188,6 @@ public class StaffAnalyticsController {
 
     @Operation(summary = "Staff route statistics",
             description = "Completed and inferred rides and fares per route, paged with column filters and sort." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/routes")
     public ApiResponse<PageResponse<RouteShare>> routes(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -222,7 +214,6 @@ public class StaffAnalyticsController {
     }
 
     @Operation(summary = "Staff route column filter values", description = "Distinct mode, route code and route name for GET /dashboard/routes." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/routes/filter-options")
     public ApiResponse<StaffRouteFilterOptionsResponse> routeFilterOptions(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -235,7 +226,6 @@ public class StaffAnalyticsController {
 
     @Operation(summary = "Top busiest stops",
             description = "Accepted taps IN and OUT combined, busiest first." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/stops/top")
     public ApiResponse<List<StopCount>> topStops(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -248,7 +238,6 @@ public class StaffAnalyticsController {
     }
 
     @Operation(summary = "Tap trend at one stop", description = "Tap-in and tap-out over time for the stop detail modal." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/stops/{stopId}/tap-trend")
     public ApiResponse<StaffStopTapTrendResponse> stopTapTrend(
             @PathVariable int stopId,
@@ -264,7 +253,6 @@ public class StaffAnalyticsController {
     }
 
     @Operation(summary = "Stop tap trend filter values", description = "Tap types and business dates for the stop detail modal." + SCOPE_NOTE)
-    @PreAuthorize("hasAnyAuthority('RIDE:READ', 'GATE:TAP')")
     @GetMapping("/stops/{stopId}/tap-trend/filter-options")
     public ApiResponse<StaffStopTapFilterOptionsResponse> stopTapFilterOptions(
             @PathVariable int stopId,

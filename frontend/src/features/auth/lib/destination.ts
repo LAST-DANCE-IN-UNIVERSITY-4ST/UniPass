@@ -1,25 +1,26 @@
 import type { CurrentUser } from "../../../types/auth"
-import { AI_ONLY_ROLES } from "../../../components/layout/navConfig"
+import { canAccessRoute, getNavItemsForUser, type NavUser } from "../../../components/layout/navConfig"
 import { nextFromLocation } from "./nextPath"
 
+type LandingUser = NavUser & Pick<CurrentUser, "mustChangePassword">
+
 /**
- * Where a logged-in user lands. Password change comes first. On the log viewer host
- * (NEXT_PUBLIC_APP_MODE=logview) everyone lands on /logs. Otherwise staff go to /dashboard
- * and passengers to /home (UNI-14 SPECS §1.4 mục 16; Q12 (d), Q19; srs-01 UP-IAM-23; UNI-80 Q2). A staff account that only holds AI_TRAINER or AI_APPROVER lands on /ai-models (UNI-97 Q39 a).
+ * The first available staff menu item doubles as the home link. This takes gate staff to /gate,
+ * AI accounts to /ai-models and managers to /dashboard without redirecting to a restricted page.
  */
-export function destinationFor(user: Pick<CurrentUser, "userType" | "mustChangePassword"> & Partial<Pick<CurrentUser, "roles">>): string {
+export function destinationFor(user: LandingUser): string {
   if (user.mustChangePassword) return "/change-password"
   if (process.env.NEXT_PUBLIC_APP_MODE === "logview") return "/logs"
-  if (user.userType === "STAFF" && user.roles && user.roles.length > 0 && user.roles.every((r) => AI_ONLY_ROLES.includes(r))) {
-    return "/ai-models"
-  }
-  return user.userType === "STAFF" ? "/dashboard" : "/home"
+  if (user.userType === "PASSENGER") return "/home"
+  return getNavItemsForUser(user)[0]?.href ?? "/dashboard"
 }
 
 /**
  * Where a user goes right after login: the page the link wanted (`?next=`) when the address carries a safe one, otherwise the
  * landing page. A user who must change the password goes there first, whatever `next` says. Source: UNI-98 SPECS Q5 B.
  */
-export function landingFor(user: Pick<CurrentUser, "userType" | "mustChangePassword"> & Partial<Pick<CurrentUser, "roles">>): string {
-  return (user.mustChangePassword ? null : nextFromLocation()) ?? destinationFor(user)
+export function landingFor(user: LandingUser): string {
+  const next = user.mustChangePassword ? null : nextFromLocation()
+  if (next && (!user.roles || canAccessRoute(next.split(/[?#]/, 1)[0], user))) return next
+  return destinationFor(user)
 }

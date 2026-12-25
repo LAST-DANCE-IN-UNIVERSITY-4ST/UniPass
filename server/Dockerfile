@@ -5,11 +5,13 @@
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY .mvn .mvn
-COPY mvnw pom.xml ./
+COPY --chmod=755 mvnw ./
+# Keep the Maven distribution in a verified image layer, separate from the dependency cache.
+RUN ./mvnw -B --version
+COPY pom.xml ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 \
-    chmod +x mvnw \
-    && ./mvnw -B -DskipTests package || ./mvnw -B -DskipTests package
+RUN --mount=type=cache,id=unipass-maven-repository,target=/root/.m2/repository,sharing=locked \
+    ./mvnw -B -DskipTests package
 
 FROM eclipse-temurin:21-jre AS extract
 WORKDIR /builder

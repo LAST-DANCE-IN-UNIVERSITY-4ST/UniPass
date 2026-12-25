@@ -8,6 +8,7 @@ import { useAuthStore } from "../../../stores/authStore"
 import { getStaffAnalytics } from "../../../services/dashboardService"
 import { resolveGateNetwork } from "../../gate/lib/routesForStaffOrg"
 import { vietnamDay } from "../../wallet/lib/ledgerPresentation"
+import type { CurrentUser } from "../../../types/auth"
 import type { StaffAnalytics } from "../../../types/dashboard"
 import { initialDashboardFilter, isDashboardFilterDefault, toAnalyticsQuery, type DashboardFilter } from "../lib/dashboardFilter"
 import { formatWhen } from "../lib/dashboardFormat"
@@ -23,15 +24,13 @@ import { TableExportModal } from "./TableExportModal"
 import { exportOverviewReport, overviewHasExportData } from "../lib/statsExport"
 import type { TableExportFormat } from "../lib/tableExport"
 
-const FILTER_STORAGE_KEY = "unipass.dashboard.filter.v2"
-
-function readStoredFilter(today: string, lockedMode: ReturnType<typeof resolveGateNetwork>): DashboardFilter | null {
+function readStoredFilter(storageKey: string, today: string, lockedMode: ReturnType<typeof resolveGateNetwork>): DashboardFilter | null {
   if (typeof sessionStorage === "undefined") return null
   try {
-    const raw = sessionStorage.getItem(FILTER_STORAGE_KEY)
+    const raw = sessionStorage.getItem(storageKey)
     if (!raw) return null
     const parsed = JSON.parse(raw) as DashboardFilter
-    if (!parsed.from || !parsed.to) return null
+    if (!parsed.from || !parsed.to || (lockedMode && parsed.mode !== lockedMode)) return null
     return { ...initialDashboardFilter(today, lockedMode), ...parsed }
   } catch {
     return null
@@ -42,12 +41,19 @@ function readStoredFilter(today: string, lockedMode: ReturnType<typeof resolveGa
  * Staff statistics: shared filters and pages (overview, routes, exceptions) by role — no fare amounts here.
  */
 export function StaffDashboardScreen() {
-  const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const pages = useMemo(() => visibleStatsPages(user?.roles ?? []), [user?.roles])
-  const guessedMode = resolveGateNetwork({ organizationType: user?.organizationType, organizationCode: user?.organizationCode, email: user?.email })
+  if (user?.userType !== "STAFF") return null
+  const pages = visibleStatsPages(user.roles, user.permissions)
+  if (!pages.length) return null
+  return <StaffAnalyticsView key={user.userAccountId} user={user} pages={pages} />
+}
+
+function StaffAnalyticsView({ user, pages }: { user: CurrentUser; pages: readonly StatsPageKey[] }) {
+  const { t } = useTranslation()
+  const guessedMode = resolveGateNetwork(user)
+  const storageKey = `unipass.dashboard.filter.v2.${user.userAccountId}`
   const today = useMemo(() => vietnamDay(new Date()), [])
-  const [draft, setDraft] = useState<DashboardFilter>(() => readStoredFilter(today, guessedMode) ?? initialDashboardFilter(today, guessedMode))
+  const [draft, setDraft] = useState<DashboardFilter>(() => readStoredFilter(storageKey, today, guessedMode) ?? initialDashboardFilter(today, guessedMode))
   const [applied, setApplied] = useState<DashboardFilter>(draft)
   const [selectedPage, setSelectedPage] = useState<StatsPageKey>(pages[0] ?? "overview")
   const activePage = pages.includes(selectedPage) ? selectedPage : pages[0] ?? "overview"
@@ -93,18 +99,18 @@ export function StaffDashboardScreen() {
   const apply = useCallback(() => {
     setData(null)
     setApplied(draft)
-    sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(draft))
-  }, [draft])
+    sessionStorage.setItem(storageKey, JSON.stringify(draft))
+  }, [draft, storageKey])
   const reset = useCallback(() => {
     const next = initialDashboardFilter(today, baselineLockedMode)
     if (!isDashboardFilterDefault(applied, today, baselineLockedMode)) {
       setError(null)
       setData(null)
       setApplied(next)
-      sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(next))
+      sessionStorage.setItem(storageKey, JSON.stringify(next))
     }
     setDraft(next)
-  }, [applied, baselineLockedMode, today])
+  }, [applied, baselineLockedMode, storageKey, today])
 
   const onOverviewExport = useCallback(
     async (format: TableExportFormat) => {

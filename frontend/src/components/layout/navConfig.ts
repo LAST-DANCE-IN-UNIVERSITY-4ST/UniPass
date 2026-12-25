@@ -35,6 +35,8 @@ export interface NavItem {
   menuExcludedRoles?: readonly string[]
   /** A user holding any of these roles never sees the item, whatever else they hold (UNI-97: AI accounts see only their own pages) */
   excludeRoles?: readonly string[]
+  /** Hide the route for this role alone, while retaining access granted by a second role. */
+  excludeSoleRole?: string
   /** When true, omit from the sidebar and block direct URL access */
   hidden?: boolean
 }
@@ -50,6 +52,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     fallbackLabel: "Tổng quan",
     icon: DashboardOutlined,
     excludeRoles: AI_ONLY_ROLES,
+    excludeSoleRole: "OPERATOR_STAFF",
   },
   {
     key: "settlement",
@@ -115,6 +118,8 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     icon: ScanOutlined,
     permission: "GATE:TAP",
     roles: ["OPERATOR_STAFF"],
+    // Older sessions may still include the manager's previous GATE:TAP grant.
+    excludeSoleRole: "OPERATOR_MANAGER",
   },
   {
     key: "fraud-alerts",
@@ -133,7 +138,7 @@ export const STAFF_NAV_ITEMS: readonly NavItem[] = [
     fallbackLabel: "Cảnh báo gian lận",
     icon: AlertOutlined,
     permission: "AI:FRAUD_REVIEW",
-    roles: ["OPERATOR_STAFF"],
+    roles: ["OPERATOR_STAFF", "OPERATOR_MANAGER"],
   },
   {
     key: "entitlement-review",
@@ -242,6 +247,9 @@ export type NavUser = Pick<CurrentUser, "userType"> &
   Partial<Pick<CurrentUser, "permissions" | "roles">>
 
 export function holds(user: NavUser, item: NavItem): boolean {
+  if (item.excludeSoleRole && user.roles?.length === 1 && user.roles[0] === item.excludeSoleRole) {
+    return false
+  }
   if (item.excludeRoles && user.roles && item.excludeRoles.some((r) => user.roles?.includes(r))) {
     return false
   }
@@ -312,7 +320,7 @@ export function canAccessRoute(pathname: string, user: NavUser): boolean {
   }
 
   if (user.userType === "STAFF") {
-    // Several items may share one href (UNI-97: the hidden FRAUD:VIEW entry and the OPERATOR_STAFF review entry on /fraud-alerts);
+    // Several items may share one href (UNI-97: the hidden FRAUD:VIEW entry and the operator review entry on /fraud-alerts);
     // the route opens when a visible one is held.
     const pages = STAFF_NAV_ITEMS.filter(
       (item) => pathname === item.href || pathname.startsWith(item.href + "/")

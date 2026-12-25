@@ -103,20 +103,52 @@ describe("LoginForm", () => {
 
     // Then — SPECS §1.2 mục 10 (Q17)
     expect(screen.queryByText("Tài khoản thử nghiệm")).toBeNull()
-    expect(screen.queryAllByRole("button", { name: /@/ })).toHaveLength(0)
+    expect(screen.queryAllByTitle(/@/)).toHaveLength(0)
   })
 
-  it("T21b the seeded-account box lists 16 emails and fills only the email", () => {
-    // Given — vitest.config.ts sets NEXT_PUBLIC_DEMO_STAFF_EMAIL_DOMAIN=unipass.local
+  it("T21b the demo box fills the selected operator manager's email", () => {
+    vi.stubEnv("NEXT_PUBLIC_DEMO_STAFF_PASSWORD", "")
     render(<LoginForm />)
 
-    // When
-    fireEvent.click(screen.getByRole("button", { name: "fmc.sys-admin@unipass.local" }))
-
-    // Then — SPECS §1.2 mục 10; StaffSeeder.java dòng 44–59
-    expect(screen.getAllByRole("button", { name: /@unipass\.local$/ })).toHaveLength(16)
-    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe("fmc.sys-admin@unipass.local")
+    fireEvent.click(screen.getByText("Tài khoản thử nghiệm"))
+    for (const org of ["transerco", "metro"]) {
+      const email = `${org}.operator-manager@unipass.local`
+      const button = screen.getByTitle(email)
+      expect(button.textContent).toBe("Quản lý vận hành")
+      fireEvent.click(button)
+      expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(email)
+    }
     expect(screen.getByLabelText<HTMLInputElement>("Mật khẩu").value).toBe("")
+  })
+
+  it("submits a selected manager with the configured demo password and still requires OTP", async () => {
+    setCsrfCookie()
+    vi.stubEnv("NEXT_PUBLIC_DEMO_STAFF_PASSWORD", "demo-only")
+    const calls = installFakeApi({ "POST /api/v1/auth/login": ok({ otpRequired: true }) })
+    render(<LoginForm />)
+
+    fireEvent.click(screen.getByText("Tài khoản thử nghiệm"))
+    const email = "metro.operator-manager@unipass.local"
+    fireEvent.click(screen.getByTitle(email))
+    expect(await screen.findByText("Nhập mã đăng nhập")).toBeTruthy()
+    expect(calls.map((call) => call.body)).toEqual([{ email, password: "demo-only" }])
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it("lists the wallet demos separately from passengers needing registration", async () => {
+    setCsrfCookie()
+    vi.stubEnv("NEXT_PUBLIC_DEMO_STAFF_PASSWORD", "demo-only")
+    const calls = installFakeApi({ "POST /api/v1/auth/login": ok({ otpRequired: false, user: aUser() }) })
+    render(<LoginForm />)
+    fireEvent.click(screen.getByText("Tài khoản thử nghiệm"))
+    const passengers = screen.getByRole("group", { name: "Hành khách" })
+    for (const name of ["pax01", "pax02", "pax03"]) {
+      expect(passengers.contains(screen.getByTitle(`${name}@unipass.local`))).toBe(true)
+    }
+    expect(passengers.contains(screen.getByTitle("passenger.student@unipass.local"))).toBe(false)
+    fireEvent.click(screen.getByTitle("pax02@unipass.local"))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/home"))
+    expect(calls[0].body).toEqual({ email: "pax02@unipass.local", password: "demo-only" })
   })
 
   it("T26 on the English page a known server error is shown in English", async () => {
