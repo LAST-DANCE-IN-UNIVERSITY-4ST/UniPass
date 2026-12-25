@@ -5,7 +5,7 @@ import { Tooltip } from "antd"
 import { useTranslation } from "../../../lib/i18n/i18nContext"
 import type { StaffAnalytics } from "../../../types/dashboard"
 import { changeLabel } from "../lib/dashboardFormat"
-import { faultyJourneyCount, intermodalPercent, intermodalRides, passengerCount } from "../lib/statsMetrics"
+import { faultyJourneyCount, overviewIntermodal, passengerCount } from "../lib/statsMetrics"
 
 type CardProps = {
   label: string
@@ -44,9 +44,9 @@ export function OverviewKpis({ data }: { data: StaffAnalytics }) {
   const { previous } = data
   const passengers = passengerCount(data)
   const prevPassengers = previous.tapIn
-  const intermodal = intermodalRides(data)
-  const prevIntermodal = previous.intermodalRides
-  const pct = intermodalPercent(data)
+  const intermodal = overviewIntermodal(data)
+  const transferChange = intermodal?.prior == null ? null : changeLabel(intermodal.current, intermodal.prior)
+  const pct = intermodal?.pct?.toLocaleString("vi-VN")
   const faulty = faultyJourneyCount(data)
   const prevFaulty = previous.ridesOverdue + previous.ridesInferred
 
@@ -60,7 +60,7 @@ export function OverviewKpis({ data }: { data: StaffAnalytics }) {
       />
       <Card
         label={t("dashboard.stats.kpi.intermodal", { fallback: "Lượt liên thông" })}
-        value={intermodal?.toLocaleString("vi-VN") ?? "—"}
+        value={intermodal?.current.toLocaleString("vi-VN") ?? "—"}
         help={
           intermodal == null
             ? t("dashboard.stats.help.intermodalUnavailable", { fallback: "Chưa có dữ liệu liên thông trong phạm vi bạn được xem." })
@@ -69,11 +69,17 @@ export function OverviewKpis({ data }: { data: StaffAnalytics }) {
                 fallback: "Cùng hành khách đổi giữa xe buýt và metro trong tối đa {{minutes}} phút từ lúc quẹt xuống đến khi quẹt lên. Hai chuyến liên tiếp phải hoàn tất. Bộ lọc áp dụng cho chuyến thứ hai.",
               })
         }
-        change={intermodal == null || prevIntermodal == null ? null : changeLabel(intermodal, prevIntermodal)}
+        change={
+          transferChange && intermodal?.samplePrevious && !intermodal.sampleCurrent
+            ? { ...transferChange, text: t("dashboard.stats.kpi.intermodalSampleChange", { change: transferChange.text, fallback: "{{change}} · So sánh ước tính" }) }
+            : transferChange
+        }
         note={
           pct == null
             ? null
-            : t("dashboard.stats.kpi.intermodalPct", { pct: pct.toLocaleString("vi-VN"), fallback: "{{pct}}% trên chuyến hoàn tất" })
+            : intermodal?.sampleCurrent
+              ? t("dashboard.stats.kpi.intermodalSamplePct", { pct, fallback: "{{pct}}% trên chuyến hoàn tất · Dữ liệu mẫu" })
+              : t("dashboard.stats.kpi.intermodalPct", { pct, fallback: "{{pct}}% trên chuyến hoàn tất" })
         }
       />
       <Card

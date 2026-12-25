@@ -5,7 +5,8 @@ export type StaffAnalyticsTotals = {
   tapOut: number
   tapDenied: number
   ridesCompleted: number
-  intermodalRides: number
+  /** Older responses may omit the field. Only an explicit null requests a sample on the overview. */
+  intermodalRides?: number | null
   ridesInProgress: number
   ridesOverdue: number
   ridesInferred: number

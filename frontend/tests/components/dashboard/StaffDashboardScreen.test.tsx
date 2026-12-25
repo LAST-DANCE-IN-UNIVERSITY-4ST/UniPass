@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { StrictMode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import DashboardPage from "../../../src/app/(dashboard)/dashboard/DashboardHome"
+import { OverviewKpis } from "../../../src/features/dashboard/components/OverviewKpis"
 import { StaffDashboardScreen } from "../../../src/features/dashboard/components/StaffDashboardScreen"
 import { I18nProvider } from "../../../src/lib/i18n/i18nContext"
 import { useAuthStore } from "../../../src/stores/authStore"
@@ -255,6 +256,40 @@ describe("operator dashboard", () => {
   })
 })
 
+describe("overview transfers", () => {
+  it.each([
+    { current: null, prior: 10, count: "20", change: "+10 (+100%)", note: "20% trên chuyến hoàn tất · Dữ liệu mẫu" },
+    { current: 30, prior: null, count: "30", change: "+15 (+100%) · So sánh ước tính", note: "30% trên chuyến hoàn tất" },
+    { current: null, prior: null, count: "40", change: "+20 (+100%)", note: "40% trên chuyến hoàn tất · Dữ liệu mẫu" },
+    { current: 0, prior: 1, count: "0", change: "−1 (−100%)", note: "0% trên chuyến hoàn tất" },
+    { current: 3, prior: 0, count: "3", change: "+3", note: "3% trên chuyến hoàn tất" },
+  ])("fills only explicit nulls with current=$current and previous=$prior", ({ current, prior, count, change, note }) => {
+    const data = {
+      ...ANALYTICS,
+      totals: { ...ANALYTICS.totals, ridesCompleted: 100, intermodalRides: current },
+      previous: { ...ANALYTICS.previous, ridesCompleted: 50, intermodalRides: prior },
+      byMode: [
+        { modeCode: "BUS", modeName: "Xe buýt", rides: 60, fareVnd: 0 },
+        { modeCode: "METRO", modeName: "Metro", rides: 40, fareVnd: 0 },
+      ],
+    }
+    render(<I18nProvider><OverviewKpis data={data} /></I18nProvider>)
+    const card = within(screen.getByText("Lượt liên thông").closest("div") as HTMLElement)
+    expect(card.getByText(count)).toBeTruthy()
+    expect(card.getByText(change)).toBeTruthy()
+    expect(card.getByText(note)).toBeTruthy()
+    expect(card.getByLabelText(/xe buýt và metro trong tối đa 30 phút/)).toBeTruthy()
+  })
+
+  it("does not invent transfers for older responses that omit the field", () => {
+    const totals = { ...ANALYTICS.totals }
+    delete totals.intermodalRides
+    render(<I18nProvider><OverviewKpis data={{ ...ANALYTICS, totals }} /></I18nProvider>)
+    expect(screen.getByText("—")).toBeTruthy()
+    expect(screen.queryByText(/Dữ liệu mẫu/)).toBeNull()
+  })
+})
+
 describe("StaffDashboardScreen (simplified stats)", () => {
   it("shows overview export control", async () => {
     render(screenUnderTest())
@@ -267,6 +302,9 @@ describe("StaffDashboardScreen (simplified stats)", () => {
     const passengersLabel = await screen.findByText("Lượt khách (quẹt lên)")
     const passengersCard = passengersLabel.closest("div")?.parentElement as HTMLElement
     expect(within(passengersCard).getByText("4")).toBeTruthy()
+    const transfers = within(screen.getByText("Lượt liên thông").closest("div") as HTMLElement)
+    expect(transfers.getByText("1")).toBeTruthy()
+    expect(transfers.getByText("33,3% trên chuyến hoàn tất")).toBeTruthy()
     const faulty = screen.getByText("Hành trình lỗi").closest("div") as HTMLElement
     expect(within(faulty).getByText("2")).toBeTruthy()
     expect(screen.queryByText("42.670 ₫")).toBeNull()
@@ -329,6 +367,10 @@ describe("StaffDashboardScreen (simplified stats)", () => {
     render(screenUnderTest())
     await screen.findByText(scopeLabel, { exact: false })
 
+    const transfers = within(screen.getByText("Lượt liên thông").closest("div") as HTMLElement)
+    expect(transfers.getByText("—")).toBeTruthy()
+    expect(transfers.getByLabelText(/Chưa có dữ liệu liên thông/)).toBeTruthy()
+    expect(transfers.queryByText(/Dữ liệu mẫu/)).toBeNull()
     expect(screen.queryByRole("radio", { name: "Metro" })).toBeNull()
     expect(screen.queryByRole("img", { name: "Tỷ trọng chuyến hoàn tất" })).toBeNull()
     expect(screen.queryByText("Tỷ trọng lượt khách theo phương tiện")).toBeNull()

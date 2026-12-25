@@ -277,6 +277,8 @@
         "alightings": "Lượt khách (quẹt xuống)",
         "intermodal": "Lượt liên thông",
         "intermodalPct": "{{pct}}% trên chuyến hoàn tất",
+        "intermodalSamplePct": "{{pct}}% trên chuyến hoàn tất · Dữ liệu mẫu",
+        "intermodalSampleChange": "{{change}} · So sánh ước tính",
         "faulty": "Hành trình lỗi",
         "missingTapOut": "Tap-in chưa tap-out",
         "missingTapIn": "Tap-out không tap-in",
